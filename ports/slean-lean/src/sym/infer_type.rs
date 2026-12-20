@@ -6,15 +6,11 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::name;
-use lean_obj::Value;
-use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentHashMapExt;
 
 type Res<T> = Result<T, Exception>;
 
@@ -31,35 +27,23 @@ fn without_cache<R>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> Res<R>)
 /// `inferType e`: the type of `e`, maximally shared, cached by `e`'s address.
 #[lean_obj::lean_export("Lean.Meta.Sym.inferType", boxed)]
 pub fn infer_type(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
-    type Cache = PersistentHashMap<ExprPtr, Expr>;
-    let key = ExprPtr::mk(e.clone());
-    if let Some(t) = s.with_state(|st| Cache::cast_ref(st.infer_type()).find(&key).cloned()) {
+    if let Some(t) = crate::sym::sym_store::infer_type_get(s, &e) {
         return Ok(t);
     }
-    let t = infer_type_without_cache(s.inner_mut(), e)?;
+    let t = infer_type_without_cache(s.inner_mut(), e.clone())?;
     let t = crate::sym::sym_m::share_common_inc(s, t)?;
-    let mut st = s.state();
-    st.update(|st| {
-        let cache = Cache::from_obj(st.infer_type().clone()).insert(key, t.clone());
-        st.with_infer_type(cache.into_obj())
-    });
+    crate::sym::sym_store::infer_type_insert(s, e, t.clone());
     Ok(t)
 }
 
 /// `getLevel type`, cached by `type`'s address.
 #[lean_obj::lean_export("Lean.Meta.Sym.getLevel", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn get_level(s: &mut SymM<'_>, ty: Expr) -> Res<Level> {
-    type Cache = PersistentHashMap<ExprPtr, Level>;
-    let key = ExprPtr::mk(ty.clone());
-    if let Some(u) = s.with_state(|st| Cache::cast_ref(st.get_level()).find(&key).cloned()) {
+    if let Some(u) = crate::sym::sym_store::get_level_get(s, &ty) {
         return Ok(u);
     }
-    let u = get_level_without_cache(s.inner_mut(), ty)?;
-    let mut st = s.state();
-    st.update(|st| {
-        let cache = Cache::from_obj(st.get_level().clone()).insert(key, u.clone());
-        st.with_get_level(cache.into_obj())
-    });
+    let u = get_level_without_cache(s.inner_mut(), ty.clone())?;
+    crate::sym::sym_store::get_level_insert(s, ty, u.clone());
     Ok(u)
 }
 

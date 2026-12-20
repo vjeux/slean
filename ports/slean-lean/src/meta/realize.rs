@@ -9,13 +9,8 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::OptionApi as _;
 use lean_types::lean::data::position::Position;
-use lean_types::lean::language::basic::{
-    Diagnostics, DiagnosticsApi as _, Snapshot, SnapshotApi as _, SnapshotTask,
-    SnapshotTaskApi as _, SnapshotTree, SnapshotTreeApi as _,
-};
-use lean_types::lean::message::{BaseMessageApi as _, MessageLogApi as _};
+use lean_types::lean::language::basic::{Diagnostics, Snapshot, SnapshotTask, SnapshotTree};
 
 type Message = lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
 
@@ -319,92 +314,98 @@ pub fn realize_const(
     const_name: lean_types::init::prelude::Name,
     realize: Obj,
 ) -> MetaResult<()> {
-    note_realized(&const_name);
-    let _nested = RealizeDepth::enter();
-    let env = m.env();
-    if crate::env::environment::contains_on_branch(&env, &const_name) {
-        return Ok(());
-    }
-    let cn = const_name.clone();
-    crate::core::rt::trace::with_trace_node(
-        m,
-        C_REALIZE_CONST.get(),
-        crate::core::rt::trace::default_trace_result,
-        move |_, _| Ok(crate::core::rt::message::of_name(&cn)),
-        |m| {
-            use lean_types::lean::meta::basic::RealizeConstantResultApi as _;
-            let core_ctx = realization_core_context(m);
-            let report = realize_const_realize_and_report(const_name.clone(), realize, core_ctx);
-            let r = match crate::env::environment::realize_const(
-                env,
-                for_const,
-                const_name,
-                report.into_obj(),
-            ) {
-                Ok(r) => r,
-                Err(err) => return Err(io_error_exception(m, err)),
-            };
-            let env = r.fst().clone();
-            let ex_task = r.snd().fst().clone();
-            let dyn_ = r.snd().snd().clone();
-            // `Core.wrapAsyncAsSnapshot (cancelTk? := none) fun | none => return | some ex =>
-            // logError <| ex.toMessageData (← getOptionsUnrestricted)`; the action runs on the
-            // task's thread and holds no Lean value.
-            let act = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-                Vec::new(),
-                1,
-                |m, _caps, args| {
-                    use crate::core::rt::core_m::CoreOps as _;
-                    let ex: lean_types::Option<lean_types::lean::environment::Exception> =
-                        lean_types::Option::from_obj(
-                            args.into_iter().next().expect("one argument"),
-                        );
-                    let Some(ex) = ex.get().cloned() else {
-                        return Ok(Obj::boxed(0));
-                    };
-                    let opts = m.options().clone();
-                    let msg = crate::data::vocab::message_format::kernel_exception_to_message_data(
-                        ex, opts,
-                    );
-                    // `logError msg` at CoreM: slean-core's (realizeConst's compiled
-                    // specialization is not in the all-Rust binary).
-                    crate::core::rt::log::log_error(m, msg)
-                        .map(|()| Obj::boxed(0))
-                        .map_err(|e| e.into_obj())
-                },
-            );
-            let ex_act = crate::env::core_m_ops::wrap_async_as_snapshot(
-                m.inner_mut(),
-                act.into_obj(),
-                lean_types::Option::none(),
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    slean_init::core_data::init::prelude::name_mk_str3(
-                        lean_obj::LString::new("Lean"),
-                        lean_obj::LString::new("Meta"),
-                        lean_obj::LString::new("realizeConst"),
-                    ),
-                    true,
-                ),
-            )?;
-            let t: lean_types::Task<SnapshotTree> =
-                lean_types::externs::init::system::io::base_io_map_task(
-                    ex_act,
-                    ex_task,
-                    Nat::small(0),
-                    false,
+    // Tasks of the environment's own constants and realizations, whose effects a rollback
+    // discards with the environment, or which Lean shares across branches anyway: a native
+    // `simp` run's journal does not count them (spec 027 FR27).
+    slean_rt::refs::spawns_unwatched(move || {
+        note_realized(&const_name);
+        let _nested = RealizeDepth::enter();
+        let env = m.env();
+        if crate::env::environment::contains_on_branch(&env, &const_name) {
+            return Ok(());
+        }
+        let cn = const_name.clone();
+        crate::core::rt::trace::with_trace_node(
+            m,
+            C_REALIZE_CONST.get(),
+            crate::core::rt::trace::default_trace_result,
+            move |_, _| Ok(crate::core::rt::message::of_name(&cn)),
+            |m| {
+                use lean_types::lean::meta::basic::RealizeConstantResultApi as _;
+                let core_ctx = realization_core_context(m);
+                let report =
+                    realize_const_realize_and_report(const_name.clone(), realize, core_ctx);
+                let r = match crate::env::environment::realize_const(
+                    env,
+                    for_const,
+                    const_name,
+                    report.into_obj(),
+                ) {
+                    Ok(r) => r,
+                    Err(err) => return Err(io_error_exception(m, err)),
+                };
+                let env = r.fst().clone();
+                let ex_task = r.snd().fst().clone();
+                let dyn_ = r.snd().snd().clone();
+                // `Core.wrapAsyncAsSnapshot (cancelTk? := none) fun | none => return | some ex =>
+                // logError <| ex.toMessageData (← getOptionsUnrestricted)`; the action runs on the
+                // task's thread and holds no Lean value.
+                let act = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                    Vec::new(),
+                    1,
+                    |m, _caps, args| {
+                        use crate::core::rt::core_m::CoreOps as _;
+                        let ex: lean_types::Option<lean_types::lean::environment::Exception> =
+                            lean_types::Option::from_obj(
+                                args.into_iter().next().expect("one argument"),
+                            );
+                        let Some(ex) = ex.get().cloned() else {
+                            return Ok(Obj::boxed(0));
+                        };
+                        let opts = m.options().clone();
+                        let msg =
+                            crate::data::vocab::message_format::kernel_exception_to_message_data(
+                                ex, opts,
+                            );
+                        // `logError msg` at CoreM: slean-core's (realizeConst's compiled
+                        // specialization is not in the all-Rust binary).
+                        crate::core::rt::log::log_error(m, msg)
+                            .map(|()| Obj::boxed(0))
+                            .map_err(|e| e.into_obj())
+                    },
                 );
-            // `{ stx? := none, task, cancelTk? := none }`: the default reporting range of no syntax.
-            let task = {
-                use lean_types::lean::language::basic::ReportingRangeApi as _;
-                SnapshotTask::mk(
+                let ex_act = crate::env::core_m_ops::wrap_async_as_snapshot(
+                    m.inner_mut(),
+                    act.into_obj(),
                     lean_types::Option::none(),
-                    lean_types::lean::language::basic::ReportingRange::inherit(),
-                    lean_types::Option::none(),
-                    t,
-                )
-            };
-            crate::env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
-            if let Some(res) = slean_init::system::init::dynamic::get_q_impl(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        slean_init::core_data::init::prelude::name_mk_str3(
+                            lean_obj::LString::new("Lean"),
+                            lean_obj::LString::new("Meta"),
+                            lean_obj::LString::new("realizeConst"),
+                        ),
+                        true,
+                    ),
+                )?;
+                let t: lean_types::Task<SnapshotTree> =
+                    lean_types::externs::init::system::io::base_io_map_task(
+                        ex_act,
+                        ex_task,
+                        Nat::small(0),
+                        false,
+                    );
+                // `{ stx? := none, task, cancelTk? := none }`: the default reporting range of no syntax.
+                let task = {
+                    use lean_types::lean::language::basic::ReportingRangeApi as _;
+                    SnapshotTask::mk(
+                        lean_types::Option::none(),
+                        lean_types::lean::language::basic::ReportingRange::inherit(),
+                        lean_types::Option::none(),
+                        t,
+                    )
+                };
+                crate::env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
+                if let Some(res) = slean_init::system::init::dynamic::get_q_impl(
                 &dyn_,
                 ::lean_obj::retype_ref(
                     crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
@@ -422,12 +423,13 @@ pub fn realize_const(
                     return Err(e);
                 }
             }
-            crate::meta::imports::meta_modify_env(m, |_| env);
-            Ok(())
-        },
-        true,
-        "",
-    )
+                crate::meta::imports::meta_modify_env(m, |_| env);
+                Ok(())
+            },
+            true,
+            "",
+        )
+    })
 }
 
 /// `{ env }`: the Core state with its declared defaults (as `CoreM.run`'s callers build it).

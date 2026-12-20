@@ -42,12 +42,12 @@ pub const USER_VARS: &[Entry] = &[
         "Prebuilt dependencies from slean's CDN: a channel, or `0` for none.",
     ),
     e(
-        "SLEAN_OLEAN",
-        "`1`: read and write `.olean` files as Lean does, rather than slean's native stores.",
+        "SLEAN_LAKE_SHARE",
+        "Lake's sharing of the modules it builds with a package's other checkouts (spec 031 FR105): `0` saves and restores none.",
     ),
     e(
-        "SLEAN_IMAGES",
-        "Import images: `0` uses none, `load` reads them but writes none, `always` writes one on the first miss; a compile Lake drives uses none unless `lake` or `always` (spec 011 FR28).",
+        "SLEAN_PACK",
+        "`0` (or `off`, `false`): read and write Lean's and Lake's loose files (`.olean`, `.ilean`, `.c`, traces) as stock Lean does, rather than slean's packs.",
     ),
     e(
         "SLEAN_JIT",
@@ -78,12 +78,20 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
-        "SLEAN_INTERNAL_WORKER_ZYGOTE",
-        "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
+        "SLEAN_INTERNAL_INCR_PUBLISH",
+        "`<file>:<slot>`: set by Lake on its background `--incr-save` (spec 043 FR8): once the snapshot is saved, `lean` writes `<slot>` to `<file>` (through a renamed temporary file), naming it the module's current snapshot.",
     ),
     e(
-        "SLEAN_INTERNAL_NO_FORK_SERVER",
-        "Set for a `lean` that runs by itself what the fork server (spec 042 FR4) could not take (a run its import parent sent back fresh), and by `xtask pack-bench` for the path of a platform without `fork`.",
+        "SLEAN_INTERNAL_SESSION_SERVER",
+        "The session server's socket, which the language server gives the workers it spawns: such a `lean --worker` runs as a session of the server (spec 044 FR23).",
+    ),
+    e(
+        "SLEAN_INTERNAL_OBSERVE",
+        "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
+    ),
+    e(
+        "SLEAN_INTERNAL_NO_SESSION_SERVER",
+        "Set for a `lean` that runs by itself what it would ask the session server for (spec 044 FR23): Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and a measurement of the path of a platform without the server.",
     ),
     e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
@@ -100,14 +108,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_PANIC_EXPORT_CHILD",
         "Marks the child process of slean-panic's test of a panic in an export (spec 003 FR9).",
-    ),
-    e(
-        "SLEAN_INTERNAL_EPOCH_ROLE",
-        "Marks the child processes of slean-image's build-epoch test.",
-    ),
-    e(
-        "SLEAN_INTERNAL_EPOCH_DIR",
-        "The directory of slean-image's build-epoch test's links (`lake`, and the wrappers `perf` and `lean`).",
     ),
     e(
         "SLEAN_INTERNAL_MEMCHECK_CHILD",
@@ -134,12 +134,20 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
-        "zygote",
-        "The worker zygote and fork server: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time; in a fork server run's `lean`, the CPU time and peak memory of the process forked for it (spec 042 FR4).",
+        "incr",
+        "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
+    ),
+    e(
+        "session-server",
+        "The session server (spec 044 FR23): its global cells once set up; in a run's `lean`, the server's CPU time while the run ran and its peak memory.",
+    ),
+    e(
+        "held-parts",
+        "Each module part file a pack holds that was read in its place (spec 017 FR57: a compiled program reading a pack-only build): the pack that gave it, or why none did.",
     ),
     e(
         "import-census",
-        "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
+        "When an import finishes: the resident memory by kind of mapping (module regions, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),
     e(
         "jit",
@@ -150,20 +158,12 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
     ),
     e(
+        "lake-plan",
+        "`lake build`'s plan cache (spec 031 FR106): whether the workspace's plan was taken, or the first observation that no longer holds; whether a run was saved as the plan, or why not.",
+    ),
+    e(
         "probe",
         "The all-Rust binary's gaps: a native of Lean's own modules this process lacks (`native-miss`, once per symbol; spec 015 FR17).",
-    ),
-    e(
-        "image",
-        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed, and small-delta for a miss within 200 modules of its best base, which saves no image of its own (spec 011 FR29).",
-    ),
-    e(
-        "image-stats",
-        "What each import image saved or loaded holds and costs (sizes and times).",
-    ),
-    e(
-        "image-key",
-        "Every part of each import key computed, to find what differs between two keys.",
     ),
     e(
         "simp-arena",
@@ -202,6 +202,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
+        "lake-load",
+        "How `lake` loaded its workspace (spec 031 FR113): `native: <n> packages` and what it read (`input file|absent|dir|git <path>`), or `fell back: <why>` to Lake's own load; under `SLEAN_DEBUG=lake-catalog-check`, the native workspace's catalog (`catalog <line>`, spec 031 FR105).",
+    ),
+    e(
         "lake-init",
         "`lake`'s startup (spec 031 FR85): how many module initializers it deferred (`deferred <n>`), and Lean's frontend initialized after all on its first use (`frontend initialized`).",
     ),
@@ -216,6 +220,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "exact-index",
         "Each library-search index lookup (hit, miss, refused) and save (saved, skipped, removed).",
+    ),
+    e(
+        "simp-journal",
+        "A native `simp` run whose closures spawned a task before it declined: its rollback could not put back what the task may have written (spec 027 FR27).",
     ),
     e(
         "proof-cache",
@@ -243,15 +251,19 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "env-loader",
-        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `image <modules>` (an image hit), `extend <base modules> <modules> <memory|image|manifest>`, or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
     e(
         "lake-worker",
         "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
     ),
     e(
+        "lake-share",
+        "Why `lake build` saves each module it built in Lake's artifact cache for the package's other checkouts, or keeps it (spec 031 FR105): `share <source>` or `keep <source> (<why>)`; and in a lake worker's runs, what each observed of the workspace: `currentDir`, `<variable or realPath> <value>`, `read <file>`, `spawn <command>`. A run's own standard error is its module's, so send this area to a file (`SLEAN_LOG=lake-share=<file>`).",
+    ),
+    e(
         "region-stats",
-        "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked> <shared>` (spec 017 FR47; the reads a region an earlier read loaded served, spec 011 FR32).",
+        "What the run read of regions, as it exits: `region-reads <read> <relocated> <walked> <shared>` (spec 017 FR47; the reads a region an earlier read loaded served, spec 011 FR32).",
     ),
 ];
 
@@ -277,20 +289,20 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The largest JIT batch (IR instructions) that counts references inline rather than through helpers (default 64; 0: always helpers).",
     ),
     e(
-        "image-max-bytes",
-        "The size the import-image directory is kept under (default 2 GiB: 8/100ths of `cache-max-gb`, spec 011 FR29).",
+        "session-bases",
+        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none: a server asks for some with `session_base::keep_bases`; each is never freed; spec 044 FR17).",
     ),
     e(
-        "image-build-savers",
-        "How many import images one Lake build saves at once (default a quarter of the machine's threads, from 1 to 4; spec 011 FR24).",
+        "session-pins",
+        "How many pinned bases (`prepare` requests' imports, spec 044 FR26) a process keeps at once, the oldest going first (default 16).",
     ),
     e(
-        "image-evicted-days",
-        "How long, in days, a key whose import image was evicted before any load is not saved again (spec 011 FR20; default 7, 0 saves again at once).",
+        "session-base-min-modules",
+        "The fewest modules an import needs to be kept as such a base (default 500; spec 044 FR17).",
     ),
     e(
-        "image-threads",
-        "The threads that authenticate and validate an import image (default: the cores, up to 8).",
+        "incr-max-bytes",
+        "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default: its share of the caches' budget, 2 GiB of 25; spec 043 FR8).",
     ),
     e(
         "memcheck-quarantine-mib",
@@ -314,11 +326,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "glibc-mmap-threshold-kib",
-        "slean's processes: glibc's fixed mmap threshold in KiB (default 256; 0: glibc's growing default), unless MALLOC_MMAP_THRESHOLD_ is set (spec 010 FR38).",
+        "slean's processes: glibc's fixed mmap threshold in KiB (default 32768; 0: glibc's growing default), unless MALLOC_MMAP_THRESHOLD_ is set (spec 010 FR38).",
     ),
     e(
         "glibc-trim-threshold-kib",
-        "slean's processes: glibc's trim threshold in KiB (default 128; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
+        "slean's processes: glibc's trim threshold in KiB (default 4096; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
     ),
     e(
         "nbe-session-log2",
@@ -402,7 +414,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 11.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
@@ -414,63 +426,51 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "module-summaries-max-bytes",
-        "The module summaries' cache budget (default: its share less the `lean --version` answers', about 0.25 GiB; spec 007 FR9).",
-    ),
-    e(
-        "lean-version-max-bytes",
-        "The budget of the `lean --version` answers Lake keeps (default: a 256th of the module summaries' share, 1 MiB; spec 007 FR9).",
+        "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
     ),
     e(
         "par-kernel-workers",
         "The most threads that run speculative kernel checks (spec 014 FR41; default: half the CPUs, at most 8; 0: none).",
     ),
     e(
-        "region-cache-days",
-        "Days a region cache entry is kept unused (default 30; 0 keeps every entry; spec 017 FR49).",
-    ),
-    e(
-        "region-cache-max-gb",
-        "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 017 FR49).",
-    ),
-    e(
-        "slean-writer",
-        "`pack`: `lean -o M.slean` writes a module pack (spec 017 DEC-9) instead of a one-module value store, until the benchmark of every use case (vjeux, Dec 17) picks one; then the other writer and this key go (spec 006 FR11).",
-    ),
-    e(
         "region-archives",
-        "`build`: builds archive their directories' regions too, not only the region cache (spec 017 DEC-7).",
-    ),
-    e(
-        "decode-threads",
-        "The segments of a store decoded at once (default: the cores, at most 16; spec 017 FR40).",
-    ),
-    e(
-        "fill-threads",
-        "The modules whose files a store fills the region cache with at once (default: the cores, at most 8; spec 017 FR49).",
-    ),
-    e(
-        "db-cache-dir",
-        "Where unpacked compact databases are kept (default: the cache's `unpacked-db`; spec 017 FR39).",
-    ),
-    e(
-        "db-proof-cache-mb",
-        "The MiB of decompressed proof blocks a database keeps (default 256; spec 017 FR37).",
+        "`build`: builds archive their directories' regions even where copies share no blocks (spec 017 FR49).",
     ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
+        "lake-catalog-check",
+        "`lake` loads its workspace both natively (spec 031 FR113) and with Lake's own load, returns Lake's, and prints one line on standard error: `slean lake-catalog-check: matched: <n> packages, <m> modules`, `differs: …` (the first line of the two catalogs that differs, or the two logs) or `fell back (<kind>): <why>` (spec 031 FR114).",
+    ),
+    e(
         "whnf-core-shadow",
         "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
     ),
     e(
-        "defeq-shadow",
-        "Step 3 Phase 3.1.d: each outermost `isDefEq` of terms without metavariables is redone on the reference checker's `is_def_eq` under Meta's context and its verdict compared, the real one returned (spec 027 FR15); counts and times on standard error.",
-    ),
-    e(
         "whnf-shadow-samples",
         "The `whnfCore` and `whnf` shadows' reports add a few differing terms per head (spec 027 FR15).",
+    ),
+    e(
+        "defeq-native-stats",
+        "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
+    ),
+    e(
+        "synth-native-stats",
+        "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
+    ),
+    e(
+        "simp-shadow",
+        "Step 4a: Meta answers each outermost `Simp.main` call the native simp engine would, and the engine's answer is compared with it; counts, times and differing calls on standard error (spec 027 FR27).",
+    ),
+    e(
+        "simp-shadow-calls",
+        "The `simp-shadow` report names each call with its outcome (spec 027 FR27).",
+    ),
+    e(
+        "simp-native-stats",
+        "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
     ),
     e(
         "whnf-shadow",
@@ -487,10 +487,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "perf-map",
         "Lists each function compiled just in time in `/tmp/perf-<pid>.map`, Linux perf's map of JIT code, under its Lean name and tier, so that profiles attribute the samples in it (spec 015 FR35).",
-    ),
-    e(
-        "image-sync",
-        "Saves import images in the importing process rather than a forked child.",
     ),
     e(
         "memcheck-sites",
@@ -520,6 +516,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "record-frameless",
         "Prints the extension writes made outside command frames.",
+    ),
+    e(
+        "base-paths",
+        "The walk of an import base (spec 044 FR19) logs the path to each reference cell it finds each session's (`SLEAN_LOG=env-loader`).",
     ),
     e(
         "pp-unresolve-check",
@@ -739,11 +739,11 @@ mod tests {
     /// areas not named; spaces and empty items are ignored.
     #[test]
     fn log_areas_go_to_stderr_or_their_file() {
-        let l = list(" jit , image=/tmp/i.log,,probe=");
+        let l = list(" jit , session-server=/tmp/s.log,,probe=");
         assert_eq!(log_target(&l, "jit"), Some(LogTarget::Stderr));
         assert_eq!(
-            log_target(&l, "image"),
-            Some(LogTarget::File(PathBuf::from("/tmp/i.log")))
+            log_target(&l, "session-server"),
+            Some(LogTarget::File(PathBuf::from("/tmp/s.log")))
         );
         assert_eq!(log_target(&l, "probe"), Some(LogTarget::Stderr));
         assert_eq!(log_target(&l, "cdn"), None);

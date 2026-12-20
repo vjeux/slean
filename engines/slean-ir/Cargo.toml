@@ -10,8 +10,6 @@ repository.workspace = true
 # spec 015 FR34: Lean's `Name.hash`, by which a module file's declarations are found.
 slean-base = { path = "../slean-base" }
 slean-olean = { path = "../slean-olean" }
-# spec 017 FR46: a module held in a store (a release's Lean core) for `init!`'s constants.
-slean-db = { path = "../slean-db" }
 # spec 017 FR54, FR56: the IR and attributes of the modules a pack holds, read from its rows.
 slean-pack = { path = "../slean-pack" }
 slean-term = { path = "../slean-term" }

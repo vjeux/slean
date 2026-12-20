@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex};
 
 /// spec 015, spec 031 FR84: the workspace as the AOT library sees it, once slean's `lake build`
 /// (slean-lake, the one Lake) built it: its packages as its manifest lists them (the root first:
-/// `slean_db::cdn::install::packages`), each package module whose IR is in its library directory (a
+/// `slean_pack::cdn::install::packages`), each package module whose IR is in its library directory (a
 /// module's `.ir`, else, outside the module system, its `.olean`), and the toolchain's sysroot.
 pub struct AotWorkspace {
     pub packages: Vec<AotPackage>,
@@ -51,36 +51,13 @@ impl AotWorkspace {
     /// The workspace at `dir`, its packages' library directories scanned for their modules'
     /// IR, with the toolchain `sysroot`.
     pub fn scan(dir: &Path, sysroot: &Path) -> Result<AotWorkspace, String> {
-        let listed = slean_db::cdn::install::packages(dir)?;
+        let listed = slean_pack::cdn::install::packages(dir)?;
         let mut packages = Vec::new();
         let mut modules = Vec::new();
         for (name, build_dir) in listed {
             let lib_dir = build_dir.join("lib").join("lean");
             let pkg = packages.len();
-            let mut found: HashMap<String, PathBuf> = HashMap::new();
-            let mut stack = vec![lib_dir.clone()];
-            while let Some(d) = stack.pop() {
-                let Ok(rd) = std::fs::read_dir(&d) else {
-                    continue;
-                };
-                for e in rd.flatten() {
-                    let path = e.path();
-                    if path.is_dir() {
-                        stack.push(path);
-                        continue;
-                    }
-                    let Ok(rel) = path.strip_prefix(&lib_dir) else {
-                        continue;
-                    };
-                    let rel = rel.to_string_lossy().replace('\\', "/");
-                    // A module's `.ir` wins over its `.olean` (the module system's IR file).
-                    if let Some(stem) = rel.strip_suffix(".ir") {
-                        found.insert(stem.to_string(), path.clone());
-                    } else if let Some(stem) = rel.strip_suffix(".olean") {
-                        found.entry(stem.to_string()).or_insert(path.clone());
-                    }
-                }
-            }
+            let found = crate::aot_scan::module_ir_files(&lib_dir);
             let mut names: Vec<String> = found.keys().cloned().collect();
             names.sort();
             for stem in names {
@@ -201,6 +178,26 @@ pub fn load_from_env() {
 /// The import hook: called with each imported module's `.olean` path as it is read.
 pub fn note_import(olean: &Path) {
     aot::note_import(olean);
+}
+
+/// spec 015 FR4: the packages' native code as a process that runs Lean code takes it: the package
+/// library directories of `LEAN_PATH` noted ([`load_from_env`]), and each imported module noted as
+/// it is read ([`note_import`]). Not in a process running sessions (a lake worker, the session
+/// server: spec 044 FR4), whose packages' `[init]` values would be process-wide.
+pub fn set_up() {
+    load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(note_import);
+    slean_olean_abi::externs::set_region_library_hook(load_region_libraries);
+}
+
+/// spec 043 FR10: the libraries a snapshot's closures sit in (`--incr-load`, read instead of
+/// importing), loaded as the import that saved it loaded them: those of [`load_from_env`]'s
+/// directories, taken as decided ([`aot::note_libraries`], as import images were: the snapshot's
+/// library table names the files of the import that saved it, and its users key it by those
+/// modules) and loaded now, still checked for their compiler and seal ([`aot::ensure_loaded`]).
+fn load_region_libraries(files: &[&Path]) {
+    aot::note_libraries(files);
+    let _ = aot::ensure_loaded();
 }
 
 /// The base library and the overlay (spec 015 FR7): the base holds every object as of its last
@@ -444,7 +441,7 @@ fn update_running(root: &Path) -> bool {
 /// is running (it finishes; a later command starts the next). The generation is the current one:
 /// a newer `slean build` still supersedes it, and it supersedes nothing.
 fn auto_update_plan(dir: &Path) -> Option<(PathBuf, u64)> {
-    let packages = slean_db::cdn::install::packages(dir).ok()?;
+    let packages = slean_pack::cdn::install::packages(dir).ok()?;
     if packages.len() < 2 {
         return None;
     }

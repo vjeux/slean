@@ -747,7 +747,7 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
         });
     }
     // spec 017 FR46: the candidate's own format. Pickles to paths not ending in `.olean` are `.slean`
-    // files (a value store's `SLEANDB1`), which the candidate reads back and answers on as the
+    // files (one-part module packs), which the candidate reads back and answers on as the
     // reference does on its own `.olean` pickles (the reference cannot read them).
     let nd = dir.join("candidate-native");
     std::fs::create_dir_all(&nd).map_err(|e| e.to_string())?;

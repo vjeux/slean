@@ -556,30 +556,3 @@ pub fn main(args: List<LString>) -> Result<u32, IoError> {
         check_olean(&args, fresh, verbose, silent)
     }
 }
-
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`, called
-/// the version's way: from v4.37 the compiled function takes the import state owned.
-#[allow(clippy::too_many_arguments)]
-fn finalize_import(
-    s: &ImportState,
-    imports: lean_obj::LArray<lean_types::lean::setup::Import>,
-    opts: lean_types::lean::data::options::Options,
-    trust_level: u32,
-    leak_env: bool,
-    load_exts: bool,
-    level: u8,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<lean_types::lean::environment::LeanEnvironment, IoError> {
-    slean_lean::env::module_data::finalize_import(
-        s,
-        imports,
-        opts,
-        trust_level,
-        leak_env,
-        load_exts,
-        lean_types::lean::environment::OLeanLevel::from_repr(level),
-        is_module,
-        load_ir_sig,
-    )
-}

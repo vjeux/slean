@@ -21,6 +21,7 @@ pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
+pub mod sym_store;
 // spec 036 FR4: held on <= v4.34 and >= v4.37 (ports-compat.txt).
 
 pub mod bv_decide;

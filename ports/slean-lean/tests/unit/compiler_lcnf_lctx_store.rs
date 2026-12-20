@@ -130,4 +130,34 @@ mod tests {
             same(lean.obj(), &mirror.to_lean());
         }
     }
+
+    /// spec 023 FR75: the dead-branch pass's final maps. A mirror given each key once, in the order
+    /// the keys first entered, with its last value, is the map Lean's inserts build when each key
+    /// is inserted again and again, across the expansions (an insert of a key already there keeps
+    /// its place).
+    #[test]
+    fn first_inserts_with_last_values_build_leans_map() {
+        let keys: Vec<FVarId> = (0..300).map(fvar).collect();
+        let mut lean: HashMap<FVarId, Obj> = HashMapExt::empty();
+        let mut order: Vec<usize> = Vec::new();
+        let mut last: Vec<Option<Obj>> = vec![None; keys.len()];
+        let mut x: u64 = 777;
+        for step in 0..4000u64 {
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let i = ((x >> 33) % keys.len() as u64) as usize;
+            let v = Nat::from_u64(step).into_obj();
+            lean = lean.insert(keys[i].clone(), v.clone());
+            if last[i].is_none() {
+                order.push(i);
+            }
+            last[i] = Some(v);
+        }
+        let mut mirror = MirrorMap::empty();
+        for &i in &order {
+            mirror.insert(keys[i].clone(), last[i].clone().expect("inserted"));
+        }
+        same(lean.obj(), &mirror.to_lean());
+    }
 }

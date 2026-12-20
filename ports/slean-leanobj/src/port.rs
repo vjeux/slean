@@ -71,7 +71,6 @@ macro_rules! module_init {
                 $(
                     pub fn $imp_init(builtin: u8) -> *mut $crate::__lean::lean_object;
                 )*
-                pub fn lean_initialize_runtime_module();
             }
             pub mod rt {
                 unsafe extern "C" {
@@ -87,121 +86,216 @@ macro_rules! module_init {
                     )*
                 }
             }
-            pub static mut RUNTIME: bool = false;
-            pub static mut META: bool = false;
-            pub static mut INIT: bool = false;
-            // spec 031 FR85: skipped while initializers are deferred (`port::begin_deferral`).
-            pub static mut DEFERRED: bool = false;
+            pub static STATE: $crate::port::ModuleState = $crate::port::ModuleState::new();
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $rt(builtin: u8) -> *mut $crate::__lean::lean_object {
+            // The body's names (lean.h's functions) as the compiled initializer's.
+            #[allow(unused_imports)]
             use $crate::__lean::*;
-            let body: fn(u8) -> Option<*mut lean_object> = $runtime;
-            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces.
+            // SAFETY: called by Lean's module initialization with the `builtin` flag, as the
+            // compiled initializer it replaces; the imports' initializers have its C signature.
             unsafe {
-                if __module_init::RUNTIME {
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                // spec 031 FR85: a deferred module, by name or as an importer of one, is left
-                // uninitialized for a later call.
-                if $crate::port::deferring()
-                    && (__module_init::DEFERRED || $crate::port::defer_by_name($module))
-                {
-                    __module_init::DEFERRED = true;
-                    $crate::port::note_deferred();
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                __module_init::RUNTIME = true;
-                let __deferred = $crate::port::deferred_count();
-                __module_init::lean_initialize_runtime_module();
-                $(
-                    let res = __module_init::rt::$rimp(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                )*
-                if $crate::port::deferring()
-                    && $crate::port::deferred_count() != __deferred
-                    && !$crate::port::init_independent($module)
-                {
-                    __module_init::RUNTIME = false;
-                    __module_init::DEFERRED = true;
-                    $crate::port::note_deferred();
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                if let Some(err) = $crate::port::with_init_module($module, || body(builtin)) {
-                    return err;
-                }
-                lean_io_result_mk_ok(lean_box(0))
+                $crate::port::run_runtime(
+                    &__module_init::STATE,
+                    $module,
+                    builtin,
+                    &[$(__module_init::rt::$rimp),*],
+                    $runtime,
+                )
             }
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $meta(builtin: u8) -> *mut $crate::__lean::lean_object {
+            #[allow(unused_imports)]
             use $crate::__lean::*;
-            let body: fn(u8) -> Option<*mut lean_object> = $meta_body;
-            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces.
+            // SAFETY: as the runtime initializer's.
             unsafe {
-                if __module_init::META {
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                __module_init::META = true;
-                $(
-                    let res = __module_init::meta::$mimp(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                )*
-                if let Some(err) = $crate::port::with_init_module($module, || body(builtin)) {
-                    return err;
-                }
-                lean_io_result_mk_ok(lean_box(0))
+                $crate::port::run_meta(
+                    &__module_init::STATE,
+                    $module,
+                    builtin,
+                    &[$(__module_init::meta::$mimp),*],
+                    $meta_body,
+                )
             }
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $init(builtin: u8) -> *mut $crate::__lean::lean_object {
-            use $crate::__lean::*;
-            type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
-            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces; the initializers called as `Init` have that C
-            // signature.
+            // SAFETY: as the runtime initializer's; `$rt` and `$meta` are this module's.
             unsafe {
-                if __module_init::INIT {
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                // spec 031 FR85: as the runtime initializer, while initializers are deferred.
-                if $crate::port::deferring()
-                    && (__module_init::DEFERRED || $crate::port::defer_by_name($module))
-                {
-                    __module_init::DEFERRED = true;
-                    $crate::port::note_deferred();
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                __module_init::INIT = true;
-                $(
-                    let res = __module_init::$imp_init(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                )*
-                for step in [$rt as Init, $meta] {
-                    let res = step(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                }
-                lean_io_result_mk_ok(lean_box(0))
+                $crate::port::run_init(
+                    &__module_init::STATE,
+                    $module,
+                    builtin,
+                    &[$(__module_init::$imp_init),*],
+                    [$rt, $meta],
+                )
             }
         }
     };
+}
+
+/// A module initializer's C signature (`initialize_<M>`, `runtime_initialize_<M>`, ...).
+pub type InitFn = unsafe extern "C" fn(u8) -> *mut lean_object;
+
+/// A ported module's initialization state ([`module_init!`]): which of its initializers ran, and
+/// whether one was deferred (spec 031 FR85). Initializers run on one thread, as Lean's.
+pub struct ModuleState {
+    runtime: std::sync::atomic::AtomicBool,
+    meta: std::sync::atomic::AtomicBool,
+    init: std::sync::atomic::AtomicBool,
+    deferred: std::sync::atomic::AtomicBool,
+}
+
+impl ModuleState {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> ModuleState {
+        use std::sync::atomic::AtomicBool;
+        ModuleState {
+            runtime: AtomicBool::new(false),
+            meta: AtomicBool::new(false),
+            init: AtomicBool::new(false),
+            deferred: AtomicBool::new(false),
+        }
+    }
+}
+
+unsafe extern "C" {
+    fn lean_initialize_runtime_module();
+}
+
+/// Runs `inits` in order with `builtin`: the first error's IO result, or `None`.
+///
+/// # Safety
+/// Each of `inits` is a module initializer.
+unsafe fn run_all(inits: &[InitFn], builtin: u8) -> Option<*mut lean_object> {
+    for f in inits {
+        // SAFETY: a module initializer (the caller's contract); its result is an owned IO result.
+        unsafe {
+            let res = f(builtin);
+            if lean_io_result_is_error(res) {
+                return Some(res);
+            }
+            lean_dec_ref(res);
+        }
+    }
+    None
+}
+
+/// The IO result `ok ()`.
+fn io_ok() -> *mut lean_object {
+    // SAFETY: a boxed scalar, wrapped in a fresh IO result.
+    unsafe { lean_io_result_mk_ok(lean_box(0)) }
+}
+
+/// spec 031 FR85: whether `module`'s initializer is deferred now (by its name, or as the importer
+/// of a deferred module): marks it so and counts it.
+fn defer_now(st: &ModuleState, module: &str) -> bool {
+    if deferring() && (st.deferred.load(Ordering::Relaxed) || defer_by_name(module)) {
+        st.deferred.store(true, Ordering::Relaxed);
+        note_deferred();
+        return true;
+    }
+    false
+}
+
+/// `runtime_initialize_<M>` ([`module_init!`]): once, the runtime module, the imports' runtime
+/// initializers (`imports`), then `body`, unless deferred (spec 031 FR85).
+///
+/// # Safety
+/// Called by Lean's module initialization; each of `imports` is a module initializer.
+#[doc(hidden)]
+pub unsafe fn run_runtime(
+    st: &ModuleState,
+    module: &'static str,
+    builtin: u8,
+    imports: &[InitFn],
+    body: fn(u8) -> Option<*mut lean_object>,
+) -> *mut lean_object {
+    if st.runtime.load(Ordering::Relaxed) || defer_now(st, module) {
+        return io_ok();
+    }
+    st.runtime.store(true, Ordering::Relaxed);
+    let deferred = deferred_count();
+    // SAFETY: the runtime's own initializer, idempotent; then the imports' (the caller's
+    // contract).
+    unsafe {
+        lean_initialize_runtime_module();
+        if let Some(err) = run_all(imports, builtin) {
+            return err;
+        }
+    }
+    // spec 031 FR85: an import was deferred: this module waits for it, unless independent.
+    if deferring() && deferred_count() != deferred && !init_independent(module) {
+        st.runtime.store(false, Ordering::Relaxed);
+        st.deferred.store(true, Ordering::Relaxed);
+        note_deferred();
+        return io_ok();
+    }
+    if let Some(err) = with_init_module(module, || body(builtin)) {
+        return err;
+    }
+    io_ok()
+}
+
+/// `meta_initialize_<M>` ([`module_init!`]): once, the `meta` imports' runtime initializers
+/// (`imports`), then `body`.
+///
+/// # Safety
+/// As [`run_runtime`].
+#[doc(hidden)]
+pub unsafe fn run_meta(
+    st: &ModuleState,
+    module: &'static str,
+    builtin: u8,
+    imports: &[InitFn],
+    body: fn(u8) -> Option<*mut lean_object>,
+) -> *mut lean_object {
+    if st.meta.load(Ordering::Relaxed) {
+        return io_ok();
+    }
+    st.meta.store(true, Ordering::Relaxed);
+    // SAFETY: the caller's contract.
+    if let Some(err) = unsafe { run_all(imports, builtin) } {
+        return err;
+    }
+    if let Some(err) = with_init_module(module, || body(builtin)) {
+        return err;
+    }
+    io_ok()
+}
+
+/// `initialize_<M>` ([`module_init!`]): once, every import's initializer (`imports`), then the
+/// module's runtime and meta initializers (`own`), unless deferred (spec 031 FR85).
+///
+/// # Safety
+/// As [`run_runtime`]; `own` are this module's runtime and meta initializers.
+#[doc(hidden)]
+pub unsafe fn run_init(
+    st: &ModuleState,
+    module: &'static str,
+    builtin: u8,
+    imports: &[InitFn],
+    own: [InitFn; 2],
+) -> *mut lean_object {
+    if st.init.load(Ordering::Relaxed) || defer_now(st, module) {
+        return io_ok();
+    }
+    st.init.store(true, Ordering::Relaxed);
+    // SAFETY: the caller's contract.
+    unsafe {
+        if let Some(err) = run_all(imports, builtin) {
+            return err;
+        }
+        if let Some(err) = run_all(&own, builtin) {
+            return err;
+        }
+    }
+    io_ok()
 }
 
 /// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary

@@ -44,8 +44,8 @@ mod frozen_import_tests {
         Options::from_obj(lean_types::List::from_vec(vec![entry.into_obj()]).into_obj())
     }
 
-    /// spec 042 FR2: the key of an import is its arguments' values: equal arguments built apart
-    /// give the same key (a worker's import and the zygote's of the same header meet), and another
+    /// spec 011 FR32: the key of an import is its arguments' values: equal arguments built apart
+    /// give the same key (a process's later import of the same header meets its kept one), and another
     /// module, option, trust level, import level or search path another key.
     #[test]
     fn frozen_imports_are_keyed_by_the_arguments_values() {

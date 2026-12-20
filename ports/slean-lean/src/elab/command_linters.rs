@@ -759,10 +759,8 @@ fn promise_result_d<T: Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task
 /// `modify fun s => { s with codeQualityEntryTasks := s.codeQualityEntryTasks.push t }`.
 fn push_code_quality_task(m: &mut CommandM<'_>, t: lean_types::Task<LArray<CodeQualityLogEntry>>) {
     {
-        m.state().update(|s| {
-            let tasks = s.code_quality_entry_tasks().clone().push(t);
-            s.with_code_quality_entry_tasks(tasks)
-        });
+        m.state()
+            .update(|s| s.update_code_quality_entry_tasks(|tasks| tasks.push(t)));
     }
 }
 

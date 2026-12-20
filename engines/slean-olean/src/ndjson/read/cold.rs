@@ -617,6 +617,8 @@ pub struct ColdProofs {
     /// A number no other one has (the threads' decoding states are this one's while they
     /// hold it).
     id: usize,
+    /// Binder names and infos are kept (`ReadOptions::skip_binder_names` unset).
+    binders: bool,
     src: super::FileSource,
     size: u64,
     remap: Remap,
@@ -687,9 +689,11 @@ impl ColdProofs {
         values: FxHashMap<slean_term::NameId, (u64, u64)>,
         file: std::fs::File,
         size: u64,
+        binders: bool,
     ) -> ColdProofs {
         static NEXT: AtomicUsize = AtomicUsize::new(1);
         ColdProofs {
+            binders,
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             src: super::FileSource(file),
             size,
@@ -1062,12 +1066,35 @@ impl ColdProofs {
             decoded(x).ok_or_else(|| format!("expression {x} not decoded"))
         };
         let small = |v: u64, what: &str| u32::try_from(v).map_err(|_| format!("{what} too large"));
-        let binder = |bi: crate::ndjson::BinderInfo| slean_term::BinderInfo::from_bits(bi as u8);
+        // As the bulk load reads them: without binder names and infos when it keeps none (spec
+        // 014 DEC-20); the names must still be names.
+        let keep = self.binders;
+        let binder = |n: u64, bi: crate::ndjson::BinderInfo| {
+            name(n).map(|n| {
+                if keep {
+                    (n, slean_term::BinderInfo::from_bits(bi as u8))
+                } else {
+                    (
+                        slean_term::NameId::ANONYMOUS,
+                        slean_term::BinderInfo::Default,
+                    )
+                }
+            })
+        };
         let v = match *e {
             ERec::App(f, a) => ExprView::App(kid(f)?, kid(a)?),
-            ERec::Lam(n, t, bd, bi) => ExprView::Lam(name(n)?, kid(t)?, kid(bd)?, binder(bi)),
-            ERec::Pi(n, t, bd, bi) => ExprView::Pi(name(n)?, kid(t)?, kid(bd)?, binder(bi)),
-            ERec::Let(n, t, v, bd, nd) => ExprView::Let(name(n)?, kid(t)?, kid(v)?, kid(bd)?, nd),
+            ERec::Lam(n, t, bd, bi) => {
+                let (n, bi) = binder(n, bi)?;
+                ExprView::Lam(n, kid(t)?, kid(bd)?, bi)
+            }
+            ERec::Pi(n, t, bd, bi) => {
+                let (n, bi) = binder(n, bi)?;
+                ExprView::Pi(n, kid(t)?, kid(bd)?, bi)
+            }
+            ERec::Let(n, t, v, bd, nd) => {
+                let (n, _) = binder(n, crate::ndjson::BinderInfo::Default)?;
+                ExprView::Let(n, kid(t)?, kid(v)?, kid(bd)?, nd)
+            }
             ERec::Proj(s, i, x) => {
                 ExprView::Proj(name(s)?, small(i, "a projection index")?, kid(x)?)
             }

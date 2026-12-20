@@ -2,7 +2,6 @@
 //! Apache 2.0): `reduceCtorIdx`.
 
 use super::*;
-use lean_types::lean::declaration::{ConstructorValApi as _, InductiveValApi as _};
 
 /// The compiled entries.
 pub mod exports {

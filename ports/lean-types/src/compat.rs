@@ -497,3 +497,166 @@ pub fn attribute_mk(
 
     Attribute::mk(kind, name, stx)
 }
+
+
+/// Construct `Lean.MonadOptions` (unboxed 1-field `getOptions` in <= v4.35; spec 036 FR4).
+#[inline]
+pub fn monad_options_mk(
+    get_options: Obj,
+    get_options_unrestricted: Obj,
+) -> crate::lean::data::options::MonadOptions<Obj> {
+    let _ = &get_options_unrestricted;
+    lean_obj::Value::from_obj(get_options)
+}
+
+/// `inst.getOptionsUnrestricted` (>= v4.36) or `inst.getOptions` (<= v4.35) (spec 036 FR4).
+#[inline]
+pub fn monad_options_get_unrestricted(
+    inst: &crate::lean::data::options::MonadOptions<Obj>,
+) -> &Obj {
+    lean_obj::Value::as_obj(inst)
+}
+
+/// `RecordedDeps` does not exist in <= v4.35: returns boxed 0 placeholder (spec 036 FR4).
+#[inline]
+pub fn recorded_deps_mk(
+    _options: LArray<Name>,
+    _base: crate::lean::data::options::Options,
+    _ext_gens: LArray<crate::Prod<lean_obj::Nat, lean_obj::Nat>>,
+    _base_tracked_gen: lean_obj::Nat,
+    _base_change_log_pos: lean_obj::Nat,
+    _base_const_gen: lean_obj::Nat,
+) -> Obj {
+    Obj::boxed(0)
+}
+
+/// `ctx.isRecordingDeps` (>= v4.36) or `false` (<= v4.35) (spec 036 FR4).
+#[inline]
+pub fn core_ctx_is_recording_deps(_ctx: &CoreContext) -> bool {
+    false
+}
+
+/// Version-neutral `Lean.EnvExtension.WriteLog`: zero-sized `()` on <= v4.35 (spec 036 FR4).
+pub type CompatWriteLog = ();
+
+#[inline]
+pub fn write_log_missing() -> CompatWriteLog {}
+
+#[inline]
+pub fn write_log_decl(_decl_name: Name) -> CompatWriteLog {}
+
+#[inline]
+pub fn write_log_unlogged() -> CompatWriteLog {}
+
+/// Version-neutral view of `Lean.Meta.DiscrTree.Trie` (`node` only in <= v4.35; spec 036 FR4).
+pub enum CompatTrieView<'a, T0> {
+    Chain {
+        key: &'a crate::lean::meta::discr_tree::types::Key,
+        child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
+    },
+    Node {
+        vs: &'a LArray<T0>,
+        children: &'a LArray<
+            crate::Prod<
+                crate::lean::meta::discr_tree::types::Key,
+                crate::lean::meta::discr_tree::types::Trie<T0>,
+            >,
+        >,
+    },
+}
+
+#[inline]
+pub fn discr_trie_view<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> CompatTrieView<'_, T0> {
+    use crate::lean::meta::discr_tree::types::TrieApi as _;
+    CompatTrieView::Node {
+        vs: t.vs(),
+        children: t.children(),
+    }
+}
+
+#[inline]
+pub fn discr_trie_force<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> std::borrow::Cow<'_, crate::lean::meta::discr_tree::types::Trie<T0>> {
+    std::borrow::Cow::Borrowed(t)
+}
+
+#[inline]
+pub fn discr_trie_node<T0: lean_obj::Value>(
+    vs: LArray<T0>,
+    children: LArray<
+        crate::Prod<
+            crate::lean::meta::discr_tree::types::Key,
+            crate::lean::meta::discr_tree::types::Trie<T0>,
+        >,
+    >,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+    Trie::mk(vs, children)
+}
+
+#[inline]
+pub fn discr_trie_chain<T0: lean_obj::Value>(
+    key: crate::lean::meta::discr_tree::types::Key,
+    child: crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use lean_obj::Value as _;
+    let pair = crate::Prod::from_obj(
+        Obj::new_ctor(0, [key.into_obj(), child.into_obj()], 0).finish(),
+    );
+    discr_trie_node(LArray::new(), LArray::from_vec(vec![pair]))
+}
+
+/// Construct `Lean.EnvExtension` (drops `name`, `gen_idx_q`, `log_writes` in <= v4.35; spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn env_ext_mk<T0: lean_obj::Value>(
+    idx: lean_obj::Nat,
+    mk_initial: Obj,
+    async_mode: crate::lean::environment::AsyncMode,
+    replay_q: crate::Option<Obj>,
+    _name: Name,
+    _gen_idx_q: crate::Option<lean_obj::Nat>,
+    _log_writes: bool,
+) -> crate::lean::environment::EnvExtension<T0> {
+    use crate::lean::environment::{EnvExtension, EnvExtensionApi as _};
+    EnvExtension::mk(idx, mk_initial, async_mode, replay_q)
+}
+
+/// Construct `Lean.Environment` (drops v4.36 dep-recording fields in <= v4.35; spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn lean_env_mk(
+    base: crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
+    server_base_exts: LArray<Obj>,
+    checked: crate::Task<crate::lean::environment::KernelEnvironment>,
+    async_consts_map: crate::lean::environment::VisibilityMap<
+        crate::lean::environment::AsyncConsts,
+    >,
+    async_ctx_q: crate::Option<crate::lean::environment::AsyncContext>,
+    import_realization_ctx_q: crate::Option<crate::lean::environment::RealizationContext>,
+    local_realization_ctx_map: Obj,
+    all_realizations: crate::Task<Obj>,
+    is_exporting: bool,
+    _is_recording_deps: bool,
+    _synth_cache_raw_q: crate::Option<crate::init::core::NonScalar>,
+    _decl_change_log: Obj,
+    _recording_const_gen: lean_obj::Nat,
+    _const_added_gens: Obj,
+    _const_gen: lean_obj::Nat,
+) -> crate::lean::environment::LeanEnvironment {
+    use crate::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+    LeanEnvironment::mk(
+        base,
+        server_base_exts,
+        checked,
+        async_consts_map,
+        async_ctx_q,
+        import_realization_ctx_q,
+        local_realization_ctx_map,
+        all_realizations,
+        is_exporting,
+    )
+}

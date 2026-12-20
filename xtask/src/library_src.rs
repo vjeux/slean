@@ -382,7 +382,7 @@ fn build_env(
     let mut env = vec![("PATH", path)];
     env.extend(home.map(|h| ("HOME", h)));
     env.extend(log.map(|l| ("SLEAN_LOG", l)));
-    // The build's caches (its region cache, about 2 GB of the library's modules) are its own, in its
+    // The build's caches (the region cache was about 2 GB of the library's modules) are its own, in its
     // directory: on its drive and removed with it, not in the user's cache (the Windows runner's system
     // drive, which held the user's cache, filled up during the release's verify on Dec 17).
     env.push(("XDG_CACHE_HOME", cache));

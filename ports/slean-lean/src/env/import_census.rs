@@ -1,6 +1,6 @@
 //! `SLEAN_LOG=import-census`: where an import's memory is, printed when it finishes (the lazy
 //! import work's measure, olean/db Dec 14): the process's resident pages by kind of mapping
-//! (`/proc/self/smaps`: the module regions, import images and stores mapped from files, the code,
+//! (`/proc/self/smaps`: the module regions and stores mapped from files, the code,
 //! the heap), and the heap objects the new environment reaches, by part (the constant maps, each
 //! environment extension's state, the header), objects mapped from files left out (a module
 //! region's objects are paid for by its file's pages, not the heap).
@@ -21,12 +21,8 @@ struct Resident {
 
 /// What a mapping holds, by its path.
 fn kind(path: &str) -> &'static str {
-    if path.contains("/slean/regions/") {
-        "module regions (region cache)"
-    } else if path.contains("/slean/images/") {
-        "import images"
-    } else if path.ends_with(".slean") {
-        "stores (.slean)"
+    if path.ends_with(".slean") {
+        "packs (.slean)"
     } else if [
         ".olean",
         ".olean.server",
@@ -50,6 +46,12 @@ fn kind(path: &str) -> &'static str {
 }
 
 /// `/proc/self/smaps` summed by [`kind`], and the address ranges mapped from files.
+/// The address ranges of the process's file mappings (module regions, code): objects in them are
+/// not the heap's (spec 044's shared import bases walk only the heap).
+pub(crate) fn mapped_file_ranges() -> Vec<(usize, usize)> {
+    mappings().1
+}
+
 fn mappings() -> (Vec<(&'static str, Resident)>, Vec<(usize, usize)>) {
     let text = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
     let mut by_kind: Vec<(&'static str, Resident)> = Vec::new();
@@ -153,6 +155,70 @@ fn mb(b: u64) -> String {
     format!("{:.1} MB", b as f64 / 1e6)
 }
 
+/// The imported declarations' parts, in this order, each the objects it reaches first: their names
+/// and universe parameters, their types, the values of definitions and opaque constants, the values
+/// of theorems (their proofs), the rest of the declarations (the records, inductive types' and
+/// recursors' data), and the modules' extension entries.
+fn declaration_parts(
+    c: &mut Census,
+    header: &lean_types::lean::environment::EnvironmentHeader,
+) -> Vec<(&'static str, (u64, u64))> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
+    let field = |o: &Obj, i: usize| -> Option<Obj> {
+        match node(o) {
+            Node::Ctor { fields, .. } => fields.get(i).cloned(),
+            _ => None,
+        }
+    };
+    let mut decls: Vec<Obj> = Vec::new();
+    let mut entries: Vec<Obj> = Vec::new();
+    for md in header.module_data().iter() {
+        decls.extend(md.constants().iter().map(|ci| ci.as_obj().clone()));
+        entries.push(md.entries().as_obj().clone());
+    }
+    let mut add = |part: &mut (u64, u64), o: Option<Obj>| {
+        if let Some(o) = o {
+            let (b, n) = c.walk(&o);
+            part.0 += b;
+            part.1 += n;
+        }
+    };
+    let (mut names, mut types, mut defs, mut proofs, mut rest, mut ents) =
+        ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0));
+    // `ConstantInfo`'s constructors hold their record, whose first field is the `ConstantVal`
+    // (name, level parameters, type); a definition's (1), theorem's (2) and opaque constant's (3)
+    // value is the record's second field.
+    for ci in &decls {
+        let cv = field(ci, 0).and_then(|v| field(&v, 0));
+        add(&mut names, cv.as_ref().and_then(|cv| field(cv, 0)));
+        add(&mut names, cv.as_ref().and_then(|cv| field(cv, 1)));
+    }
+    for ci in &decls {
+        let cv = field(ci, 0).and_then(|v| field(&v, 0));
+        add(&mut types, cv.as_ref().and_then(|cv| field(cv, 2)));
+    }
+    for ci in decls.iter().filter(|ci| matches!(ci.tag(), Some(1 | 3))) {
+        add(&mut defs, field(ci, 0).and_then(|v| field(&v, 1)));
+    }
+    for ci in decls.iter().filter(|ci| ci.tag() == Some(2)) {
+        add(&mut proofs, field(ci, 0).and_then(|v| field(&v, 1)));
+    }
+    for ci in &decls {
+        add(&mut rest, Some(ci.clone()));
+    }
+    for e in entries {
+        add(&mut ents, Some(e));
+    }
+    vec![
+        ("declarations' names and universe parameters", names),
+        ("declarations' types", types),
+        ("definitions' and opaque constants' values", defs),
+        ("theorems' values (proofs)", proofs),
+        ("the rest of the declarations", rest),
+        ("the modules' extension entries", ents),
+    ]
+}
+
 /// The report of [`report`]'s census of `env`.
 pub fn census(env: &LeanEnvironment) -> String {
     use lean_types::lean::environment::{
@@ -191,6 +257,12 @@ pub fn census(env: &LeanEnvironment) -> String {
         seen: HashSet::new(),
     };
     let mut parts: Vec<(String, (u64, u64))> = Vec::new();
+    // spec 017 FR47's measure: the imported declarations by part (what a lazy import could leave
+    // unbuilt), each counting what it reaches first, before the constants' map that holds them.
+    let header = kenv.header();
+    for (name, bytes) in declaration_parts(&mut c, &header) {
+        parts.push((name.into(), bytes));
+    }
     let consts = kenv.constants();
     parts.push(("constants (map\u{2081})".into(), c.walk(consts.as_obj())));
     // v4.37 keeps the imports' constant index in the constants' map (`ConstMap.map₁`).
@@ -200,7 +272,22 @@ pub fn census(env: &LeanEnvironment) -> String {
         c.walk(kenv.const2_mod_idx().as_obj()),
     ));
 
-    let header = kenv.header();
+    // The header's fields (its object fields in declaration order), then the rest of it.
+    if let Node::Ctor { fields, .. } = node(header.as_obj()) {
+        let names = [
+            "main module",
+            "imports",
+            "regions",
+            "modules",
+            "module names",
+            "module name index",
+            "imported-all modules",
+            "the rest of the module data",
+        ];
+        for (f, n) in fields.iter().zip(names) {
+            parts.push((format!("header: {n}"), c.walk(f)));
+        }
+    }
     parts.push(("header".into(), c.walk(header.as_obj())));
     // Each extension's state, named by its persistent extension when it is one.
     let mut names: Vec<Option<String>> = Vec::new();

@@ -641,10 +641,7 @@ pub fn elab_app_args_erase_named_arg(m: &mut ElabAppArgsM<'_>, binder_name: &Nam
 /// `pushFoundNamedArg name`.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.pushFoundNamedArg", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn push_found_named_arg(m: &mut ElabAppArgsM<'_>, name: Name) -> Result<()> {
-    modify(m, move |s| {
-        let a = s.found_named_args().clone().push(name);
-        s.with_found_named_args(a)
-    });
+    modify(m, move |s| s.update_found_named_args(|a| a.push(name)));
     Ok(())
 }
 
@@ -718,10 +715,7 @@ pub fn elab_app_args_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Resu
 /// `addInstMVar mvarId`.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addInstMVar", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn add_inst_mvar(m: &mut ElabAppArgsM<'_>, mvar_id: MVarId) -> Result<()> {
-    modify(m, move |s| {
-        let a = s.inst_m_vars().clone().push(mvar_id);
-        s.with_inst_m_vars(a)
-    });
+    modify(m, move |s| s.update_inst_m_vars(|a| a.push(mvar_id)));
     Ok(())
 }
 
@@ -754,9 +748,10 @@ pub fn add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Expr) -> Resul
     let a3 = arg.clone();
     modify(m, move |s| {
         let f = crate::data::vocab::expr::mk_app(s.f().clone(), a3.clone());
-        let f_args = s.f_args().clone().push(a3);
         let f_type = crate::data::vocab::expr::binding_body_bang(s.f_type());
-        s.with_f(f).with_f_args(f_args).with_f_type(f_type)
+        s.with_f(f)
+            .update_f_args(|f_args| f_args.push(a3))
+            .with_f_type(f_type)
     });
     if let ExprView::Mvar { mvar_id } = arg.view() {
         crate::elab::term::term_elab_m::register_mvar_arg_name(
@@ -995,10 +990,7 @@ pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr
         )?
     };
     let id = mvar_id_of(&arg);
-    modify(m, move |s| {
-        let a = s.to_set_error_ctx().clone().push(id);
-        s.with_to_set_error_ctx(a)
-    });
+    modify(m, move |s| s.update_to_set_error_ctx(|a| a.push(id)));
     add_new_arg(m, arg_name, arg)?;
     elab_app_args_main(m)
 }
@@ -1460,8 +1452,7 @@ pub fn add_eta_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
         use lean_types::ProdApi;
         let (n, x2) = (arg_name.clone(), x.clone());
         modify(m, move |s| {
-            let a = s.eta_args().clone().push(lean_types::Prod::new(n, x2));
-            s.with_eta_args(a)
+            s.update_eta_args(|a| a.push(lean_types::Prod::new(n, x2)))
         });
         add_new_arg(m, arg_name, x)?;
         elab_app_args_main(m)
@@ -1752,10 +1743,7 @@ pub fn elab_elim_mk_implicit_arg(
     )?;
     if inst {
         let id = mvar_id_of(&arg);
-        emodify(m, move |s| {
-            let a = s.inst_m_vars().clone().push(id);
-            s.with_inst_m_vars(a)
-        });
+        emodify(m, move |s| s.update_inst_m_vars(|a| a.push(id)));
     }
     Ok(arg)
 }
@@ -3142,47 +3130,33 @@ pub fn elab_app_fn_resolutions(
             lvals2.extend(lvals.iter().cloned());
             let all_lvals = List::from_vec(lvals2);
             let (na, aa, et) = (named_args.clone(), args.clone(), expected_type_q.clone());
-            let x =
-                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-                    (|| -> Result<Obj> {
-                        crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
-                        let f = crate::elab::term::term_elab_m::add_term_info(
-                            m,
-                            f_ident.clone(),
-                            f.clone(),
-                            et.clone(),
-                            LOption::none(),
-                            Name::anonymous(),
-                            false,
-                            force_term_info,
-                            false,
-                        )?;
-                        let e = elab_app_lvals(
-                            m,
-                            f,
-                            all_lvals.clone(),
-                            na.clone(),
-                            aa.clone(),
-                            et.clone(),
-                            explicit,
-                            ellipsis,
-                        )?;
-                        if overloaded {
-                            Ok(crate::elab::term::term_elab_m::ensure_has_type(
-                                m,
-                                et.clone(),
-                                e,
-                                LOption::none(),
-                                LOption::none(),
-                            )?
-                            .into_obj())
-                        } else {
-                            Ok(e.into_obj())
-                        }
-                    })()
-                    .map_err(|e| e.into_obj())
-                });
-            let s = crate::elab::term::term_elab_m::observing(m, x.into_obj())?;
+            let s = crate::elab::term::term_elab_m::observing_r(m, move |m| {
+                crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                let f = crate::elab::term::term_elab_m::add_term_info(
+                    m,
+                    f_ident,
+                    f,
+                    et.clone(),
+                    LOption::none(),
+                    Name::anonymous(),
+                    false,
+                    force_term_info,
+                    false,
+                )?;
+                let e = elab_app_lvals(m, f, all_lvals, na, aa, et.clone(), explicit, ellipsis)?;
+                if overloaded {
+                    crate::elab::term::term_elab_m::ensure_has_type(
+                        m,
+                        et,
+                        e,
+                        LOption::none(),
+                        LOption::none(),
+                    )
+                } else {
+                    Ok(e)
+                }
+            })?
+            .into_obj();
             acc = acc.push(s);
         }
         Ok(acc)

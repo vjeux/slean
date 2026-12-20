@@ -169,6 +169,22 @@ pub fn elab_rewrite(
     symm: bool,
     config: &RewriteConfig,
 ) -> TacticResult<RewriteResult> {
+    // spec 027 FR21: the rule elaborated and `e` rewritten in one native question.
+    if let Some(r) = native_elab_rewrite(t, mvar_id, e, stx, symm, config)? {
+        return Ok(r);
+    }
+    elab_rewrite_meta(t, mvar_id, e, stx, symm, config)
+}
+
+/// `elabRewrite` by Meta: the rule elaborated by `elabTerm`, then `MVarId.rewrite`.
+fn elab_rewrite_meta(
+    t: &mut TacticM<'_>,
+    mvar_id: &MVarId,
+    e: &Expr,
+    stx: &Syntax,
+    symm: bool,
+    config: &RewriteConfig,
+) -> TacticResult<RewriteResult> {
     let saved = calls::mvar_counter(meta(t));
     let thm = elab_term(t, stx, None, true)?;
     if crate::data::util::sorry::has_synthetic_sorry(&thm) {
@@ -201,6 +217,108 @@ pub fn elab_rewrite(
         }
     }
     Ok(r.with_mvar_ids(List::from_vec(kept)))
+}
+
+/// `elabRewrite mvarId e stx symm config` as one native question (spec 027 FR21): the rule
+/// lowered for Stage 4c's elaborator, elaborated and rewritten with by the native engine; then
+/// `elabTerm`'s effects committed (its macro scopes, term infos and metavariables' error
+/// contexts, the instance arguments left pending registered as `elabApp` registers them) and
+/// `MVarId.rewrite`'s end. `None`: Meta elaborates and rewrites.
+fn native_elab_rewrite(
+    t: &mut TacticM<'_>,
+    mvar_id: &MVarId,
+    e: &Expr,
+    stx: &Syntax,
+    symm: bool,
+    config: &RewriteConfig,
+) -> TacticResult<Option<RewriteResult>> {
+    use crate::elab::arena_elab;
+    use crate::elab::term::term_elab_m as tem;
+    use crate::tactic::runtime::TacticCtxOps as _;
+    use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
+    use lean_types::lean::expr::ExprView;
+    if meta(t).get_expr_mvar_assignment(mvar_id).is_some() {
+        return Ok(None);
+    }
+    let saved = calls::mvar_counter(meta(t));
+    let kind = syntax::kind(stx);
+    // `elabTermAux`'s `withFreshMacroScope`: the rule takes one macro scope, current while it is
+    // lowered (its macros expand under it); a rule left to Meta gives it back.
+    let scope = arena_elab::next_macro_scope(t.inner());
+    let Some(lowered) = t.with_ref_tactic(stx, |t| {
+        tem::with_fresh_macro_scope_r(t.inner_mut(), |m| arena_elab::lower_term(m, stx, &kind, 1))
+    })?
+    else {
+        arena_elab::restore_macro_scope(t.inner_mut(), scope);
+        return Ok(None);
+    };
+    let native = crate::meta::whnf_shadow::rewrite_rule(
+        meta(t),
+        lowered.fvar_objs(),
+        |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
+        lowered.info_enabled(),
+        arena_elab::is_app_kind(&kind),
+        &Expr::mvar(mvar_id.clone()),
+        e,
+        symm,
+        config,
+        lowered.aux_full_names(),
+    )?;
+    let Some(rr) = native else {
+        arena_elab::restore_macro_scope(t.inner_mut(), scope);
+        return Ok(None);
+    };
+    lowered.commit(
+        t.inner_mut(),
+        rr.infos,
+        rr.errs,
+        rr.skipped_hole_scopes,
+        &[],
+    )?;
+    let heq = rr.heq;
+    // `synthesizeAppInstMVars`: an instance argument whose search is stuck is left to
+    // `synthesizeSyntheticMVars`, at the rule's syntax.
+    t.with_ref_tactic(stx, |t| -> TacticResult<()> {
+        for p in &rr.pending {
+            let ExprView::Mvar { mvar_id: p } = p.view() else {
+                continue;
+            };
+            tem::register_synthetic_mvar_with_curr_ref(
+                t.inner_mut(),
+                p.clone(),
+                SyntheticMVarKind::type_class(lean_types::Option::none()),
+            )?;
+            tem::register_mvar_error_implicit_arg_info(
+                t.inner_mut(),
+                p.clone(),
+                stx.clone(),
+                heq.clone(),
+            )?;
+        }
+        Ok(())
+    })?;
+    if crate::data::util::sorry::has_synthetic_sorry(&heq) {
+        return throw_abort_tactic();
+    }
+    let r = with_instances_type_check_note(meta(t), e, |m| {
+        m.with_mvar_context(mvar_id, |m| {
+            crate::tactic::meta::tactic::rewrite::finish_native(
+                m,
+                mvar_id,
+                config,
+                heq.clone(),
+                rr.rewritten,
+            )
+        })
+    })?;
+    let mut kept = Vec::new();
+    for g in r.mvar_ids().iter() {
+        let d = calls::mctx_get_decl(meta(t), g);
+        if d.index() >= &saved {
+            kept.push(g.clone());
+        }
+    }
+    Ok(Some(r.with_mvar_ids(List::from_vec(kept))))
 }
 
 /// `finishElabRewrite r`: the new goals left unassigned, the propositions among them made

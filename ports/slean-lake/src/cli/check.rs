@@ -203,11 +203,16 @@ fn sandbox_args(sa: &Obj, env: &[(String, String)], project_dir: &str) -> Vec<St
             "--setenv",
             "SLEAN_PROOF_CACHE",
             "0",
+            // spec 031 FR105: an audit builds every module itself, neither restoring a module
+            // another checkout saved nor saving one for others.
+            "--setenv",
+            "SLEAN_LAKE_SHARE",
+            "0",
             // spec 017 FR45: the sandbox builds `.olean` files, which the audit's tools read (Lake's
             // tests/lake/tests/challenge-numeric-namespace).
             "--setenv",
-            "SLEAN_OLEAN",
-            "1",
+            "SLEAN_PACK",
+            "0",
             "--setenv",
             "HOME",
             "/tmp/home",

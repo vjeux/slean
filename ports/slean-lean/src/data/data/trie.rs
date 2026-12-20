@@ -256,20 +256,15 @@ pub fn find_prefix(t: &Trie<Obj>, pre: &LString) -> LArray<Obj> {
     values_into(&t, &mut out);
     LArray::from_vec(out)
 }
-/// `matchPrefix s t i endByte`: the value of the longest prefix of `s[i:endByte]` in `t`.
-#[lean_obj::lean_export("Lean.Data.Trie.matchPrefix", erased = [0, 5], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4 borrowed), red_arg_boxed)]
-pub fn match_prefix(
-    s: &LString,
+/// `matchPrefix` over raw byte slice and `usize` positions (avoids `PosRaw`/`Nat` boxing).
+#[inline]
+pub(crate) fn match_prefix_bytes(
+    bytes: &[u8],
     t: &Trie<Obj>,
-    i: lean_types::init::prelude::PosRaw,
-    end_byte: &Nat,
+    mut i: usize,
+    end: usize,
 ) -> LOption<Obj> {
-    let i = Nat::cast_ref(i.as_obj()).clone();
-    let bytes = s.as_str().as_bytes();
-    let end = end_byte
-        .to_u64()
-        .map_or(bytes.len(), |e| (e as usize).min(bytes.len()));
-    let mut i = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    let end = end.min(bytes.len());
     // Walked by reference (as `find_q`), the last value seen kept as a reference until returned.
     let mut t: &Obj = t.as_obj();
     let mut res: Option<&Obj> = None;
@@ -294,7 +289,8 @@ pub fn match_prefix(
                 if i >= end {
                     return done(res);
                 }
-                let Some(idx) = cs.as_slice().iter().position(|&x| x == bytes[i]) else {
+                let b = bytes[i];
+                let Some(idx) = cs.as_slice().iter().position(|&x| x == b) else {
                     return done(res);
                 };
                 match ts.get(idx) {
@@ -309,6 +305,22 @@ pub fn match_prefix(
         }
         i += 1;
     }
+}
+
+/// `matchPrefix s t i endByte`: the value of the longest prefix of `s[i:endByte]` in `t`.
+#[lean_obj::lean_export("Lean.Data.Trie.matchPrefix", erased = [0, 5], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4 borrowed), red_arg_boxed)]
+pub fn match_prefix(
+    s: &LString,
+    t: &Trie<Obj>,
+    i: lean_types::init::prelude::PosRaw,
+    end_byte: &Nat,
+) -> LOption<Obj> {
+    let bytes = s.as_str().as_bytes();
+    let end = end_byte.to_u64().map_or(bytes.len(), |e| e as usize);
+    let i = Nat::cast_ref(i.as_obj())
+        .to_u64()
+        .map_or(usize::MAX, |i| i as usize);
+    match_prefix_bytes(bytes, t, i, end)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

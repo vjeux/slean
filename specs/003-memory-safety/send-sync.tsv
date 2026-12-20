@@ -1,0 +1,44 @@
+# spec 003 FR21: every manual `unsafe impl Send`/`unsafe impl Sync` of the crates' sources (`cargo xtask unsafe-report --check`, xtask/src/send_sync_check.rs).
+# file<TAB>type<TAB>trait<TAB>class<TAB>reason. class: core, static-object, no-lean-object, runtime, or TODO (holds counted Lean objects: still to move onto Shared/Persistent).
+engines/lean-obj/src/builtin.rs	BuiltinEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static builtin registration entry (Windows link-section slot)
+engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	an external class descriptor: finalizer and foreach code addresses
+engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	an external class descriptor: finalizer and foreach code addresses
+engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	the local closures' external class descriptor: code addresses
+engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	the local closures' external class descriptor: code addresses
+engines/lean-obj/src/dynsym.rs	Table	Send	no-lean-object	the dynamic symbol table: names and code addresses
+engines/lean-obj/src/dynsym.rs	Table	Sync	no-lean-object	the dynamic symbol table: names and code addresses, filled once
+engines/lean-obj/src/lean_export.rs	GlobalSlot	Sync	no-lean-object	the address of a 'static C global, only compared and read through its forcer
+engines/lean-obj/src/lean_export.rs	GlobalSlot	Send	no-lean-object	the address of a 'static C global, never dereferenced here
+engines/lean-obj/src/lean_export.rs	ExportEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static export entry (Windows link-section slot)
+engines/lean-obj/src/statics.rs	LeanStatic	Sync	static-object	a global compiled C reads by symbol: set once during module initialization, marked persistent
+engines/lean-obj/src/threads.rs	Shared	Send	core	a multi-threaded object (marked by Shared::new): atomic counts
+engines/lean-obj/src/threads.rs	Shared	Sync	core	a multi-threaded object (marked by Shared::new): atomic counts, read only
+engines/lean-obj/src/threads.rs	Persistent	Send	core	a persistent object or scalar: count 0, never freed
+engines/lean-obj/src/threads.rs	Persistent	Sync	core	a persistent object or scalar: count 0, never freed, read only
+engines/slean-cadical/src/app.rs	Terminate	Send	no-lean-object	CaDiCaL's terminator handle (a C library's)
+engines/slean-cadical/src/lib.rs	Solving	Send	no-lean-object	a CaDiCaL solver handle (a C library's)
+engines/slean-cadical/src/lib.rs	Terminator	Send	no-lean-object	CaDiCaL's terminator callback state (a C library's)
+engines/slean-cadical/src/lib.rs	Terminator	Sync	no-lean-object	CaDiCaL's terminator callback state (a C library's)
+engines/slean-ir/src/interp.rs	Abi	Send	no-lean-object	the runtime's entry points: code addresses
+engines/slean-ir/src/interp.rs	Abi	Sync	no-lean-object	the runtime's entry points: code addresses
+engines/slean-ir/src/interp.rs	Native	Send	no-lean-object	a native function's code address
+engines/slean-ir/src/interp.rs	Native	Sync	no-lean-object	a native function's code address
+engines/slean-ir/src/jit/mod.rs	Jit	Send	no-lean-object	the Cranelift compiler's state, used by one thread at a time, and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
+engines/slean-ir/src/jit/mod.rs	Backend	Send	no-lean-object	a kept Cranelift module (code memory) and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
+engines/slean-rt-core/src/alloc.rs	SyncCell	Sync	no-lean-object	the allocator's own state, each field's access documented at its use
+engines/slean-rt-core/src/init.rs	SendPtr	Send	runtime	lean_run_main's function, argv and result, handed to the one thread that runs main and joined
+engines/slean-rt-core/src/startup.rs	SendPtr	Send	runtime	lean_main's argv pointers and shell options, handed to the one thread that runs the shell
+engines/slean-rt-core/src/task.rs	TaskPtr	Send	runtime	a task object, multi-threaded: the task manager's queue entry
+engines/slean-rt-core/src/task.rs	TaskManager	Sync	runtime	the task manager: its queues and workers, under its own locks
+engines/slean-rt-core/src/uv/dns.rs	SendPtr	Send	runtime	a multi-threaded promise, a socket address and getaddrinfo's list, handed to the resolver thread
+engines/slean-rt-core/src/uv/ev.rs	Loop	Send	no-lean-object	a libuv loop handle
+engines/slean-rt-core/src/uv/event_loop.rs	EventLoop	Sync	no-lean-object	the libuv event loop, under its own lock
+engines/slean-rt-core/src/uv/event_loop.rs	EventLoop	Send	no-lean-object	the libuv event loop, under its own lock
+engines/slean-term/src/chunked.rs	Chunked	Send	no-lean-object	arena rows of Copy data
+engines/slean-term/src/chunked.rs	Chunked	Sync	no-lean-object	arena rows of Copy data, appended under the store's discipline
+engines/slean-term/src/local.rs	Local	Send	no-lean-object	an arena overlay: rows of plain data
+engines/slean-term/src/store.rs	Data	Send	no-lean-object	an arena's frozen rows: plain data
+engines/slean-term/src/store.rs	Data	Sync	no-lean-object	an arena's frozen rows: plain data, read only
+ports/slean-leanobj/src/statics.rs	SyncPtr	Sync	static-object	a pointer to a persistent object in static memory, or a scalar
+ports/slean-leanobj/src/statics.rs	StaticClosure	Sync	static-object	a closure object in static memory, laid out as Lean's compiled C: count 0, never written
+ports/slean-leanobj/src/statics.rs	ObjOnce	Sync	static-object	a closed term computed once (lean_obj_once serializes it), then persistent

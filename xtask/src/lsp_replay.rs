@@ -43,11 +43,6 @@ pub(crate) struct Lsp {
 }
 
 impl Lsp {
-    /// The server's process id.
-    pub(crate) fn pid(&self) -> u32 {
-        self.child.id()
-    }
-
     pub(crate) fn start(
         bin: &Path,
         args: &[String],
@@ -215,16 +210,81 @@ impl Lsp {
         Ok((done, diagnostics))
     }
 
-    /// The workers' resident and peak resident memory in KiB: the server's children's.
-    pub(crate) fn worker_memory(&self) -> (u64, u64) {
+    /// The workers' resident, peak resident and anonymous resident memory in KiB: the server's
+    /// children's (anonymous: 0 where there is no /proc).
+    pub(crate) fn worker_memory(&self) -> (u64, u64, u64) {
         children_of(self.child.id())
             .iter()
-            .fold((0, 0), |(r, p), c| (r + c.rss_kib, p + c.peak_kib))
+            .fold((0, 0, 0), |(r, p, a), c| {
+                (r + c.rss_kib, p + c.peak_kib, a + c.anon_kib)
+            })
     }
 
-    /// The server's children (its file workers).
+    /// The server and every process below it, each with its anonymous memory in KiB, a page
+    /// shared among processes counted once (`Pss_Anon` of /proc's `smaps_rollup`), its resident
+    /// memory and its command line's first arguments (empty where there is no /proc).
+    pub(crate) fn tree_memory(&self) -> Vec<(u64, u64, u64, String)> {
+        if !cfg!(target_os = "linux") {
+            return Vec::new();
+        }
+        let procs = proc_table();
+        let mut tree = vec![self.child.id()];
+        let mut i = 0;
+        while i < tree.len() {
+            let parent = tree[i];
+            tree.extend(procs.iter().filter(|p| p.ppid == parent).map(|p| p.pid));
+            i += 1;
+        }
+        tree.iter()
+            .map(|pid| {
+                let rollup = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup"))
+                    .unwrap_or_default();
+                let kib = |name: &str| {
+                    rollup
+                        .lines()
+                        .find_map(|l| l.strip_prefix(name))
+                        .and_then(|v| v.split_whitespace().next())
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .unwrap_or(0)
+                };
+                let pss_anon = kib("Pss_Anon:");
+                let private = kib("Private_Dirty:");
+                let rss = procs
+                    .iter()
+                    .find(|p| p.pid == *pid)
+                    .map_or(0, |p| p.mem.rss_kib);
+                let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+                let args: Vec<String> = cmdline
+                    .split(|&b| b == 0)
+                    .skip(1)
+                    .take(1)
+                    .map(|a| String::from_utf8_lossy(a).into_owned())
+                    .collect();
+                (pss_anon, private, rss, args.join(" "))
+            })
+            .collect()
+    }
+
+    /// Whether the server's children (its session server, which holds the workers' sessions, and
+    /// the workers' shims) run without transparent huge pages (spec 042 FR6); `None` without a
+    /// session server (stock Lean's server, or no /proc).
+    pub(crate) fn workers_without_thp(&self) -> Option<bool> {
+        if !cfg!(target_os = "linux") {
+            return None;
+        }
+        let w = workers_below(proc_table(), self.child.id());
+        w.iter()
+            .any(|w| w.session_server)
+            .then(|| w.iter().all(|w| !w.thp))
+    }
+
+    /// The server's file workers: its children but its session server, which serves them all and
+    /// ends with the server.
     pub(crate) fn workers(&self) -> usize {
-        children_of(self.child.id()).len()
+        children_of(self.child.id())
+            .iter()
+            .filter(|c| !c.session_server)
+            .count()
     }
 
     /// `shutdown` (its answer awaited), then `exit`: the server's exit status, once it has exited.
@@ -479,13 +539,26 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
             session_versions.push((k, *kind, desc.clone(), took, diagnostics));
         }
-        let (rss, peak) = lsp.worker_memory();
+        let (rss, peak, anon) = lsp.worker_memory();
+        let tree = lsp.tree_memory();
         println!(
-            "lsp-replay: {}: worker memory at the end {} MiB, peak {} MiB",
+            "lsp-replay: {}: worker memory at the end {} MiB ({} MiB anonymous), peak {} MiB; \
+             the server's processes {} MiB anonymous (proportional)",
             rel.display(),
             rss / 1024,
-            peak / 1024
+            anon / 1024,
+            peak / 1024,
+            tree.iter().map(|t| t.0).sum::<u64>() / 1024
         );
+        for (pss_anon, private, rss, args) in &tree {
+            println!(
+                "lsp-replay:   {} MiB anonymous (proportional), {} MiB private, {} MiB resident: \
+                 {args}",
+                pss_anon / 1024,
+                private / 1024,
+                rss / 1024
+            );
+        }
         lsp.stop();
         let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
         let text = std::fs::read_to_string(&log).unwrap_or_default();
@@ -647,62 +720,25 @@ mod tests {
     }
 }
 
-/// A child process: its resident and peak resident memory in KiB.
+/// A child process: its resident, peak resident and anonymous resident memory in KiB, whether it
+/// may map transparent huge pages (`THP_enabled` of /proc's status; true where there is none), and
+/// whether it is the language server's session server (spec 044 FR23).
 pub(crate) struct Worker {
     pub rss_kib: u64,
     pub peak_kib: u64,
+    pub anon_kib: u64,
+    pub thp: bool,
+    pub session_server: bool,
 }
 
-/// The processes whose parent is `pid`. On Linux from /proc (`VmRSS`, `VmHWM`;
-/// `/proc/PID/task/TID/children` needs a kernel option). Elsewhere (macOS, which has no /proc)
-/// from `ps -A -o pid=,ppid=,rss=`, whose resident size is the current one: the peak there is the
-/// resident size when asked.
+/// The processes below the process `pid` (the language server), with their memory: its children,
+/// its session server among them (spec 044 FR23), which holds the workers' sessions.
+/// On Linux from /proc (`VmRSS`, `VmHWM`, `RssAnon`; `/proc/PID/task/TID/children` needs a
+/// kernel option). Elsewhere (macOS, which has no /proc) from `ps -A -o pid=,ppid=,rss=`, whose
+/// resident size is the current one: the peak there is the resident size when asked.
 pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
     if cfg!(target_os = "linux") {
-        let mut out = Vec::new();
-        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
-            if !e
-                .file_name()
-                .to_string_lossy()
-                .bytes()
-                .all(|b| b.is_ascii_digit())
-            {
-                continue;
-            }
-            let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
-            let ppid = status
-                .lines()
-                .find_map(|l| l.strip_prefix("PPid:"))
-                .and_then(|v| v.trim().parse::<u32>().ok());
-            if ppid != Some(pid) {
-                continue;
-            }
-            // spec 042 FR1: the language server's worker zygote is not a worker; the workers it
-            // forks are.
-            let cmdline = std::fs::read(e.path().join("cmdline")).unwrap_or_default();
-            if cmdline
-                .split(|&b| b == 0)
-                .any(|a| a == b"--slean-worker-zygote")
-            {
-                if let Ok(zygote) = e.file_name().to_string_lossy().parse::<u32>() {
-                    out.extend(children_of(zygote));
-                }
-                continue;
-            }
-            let field = |name: &str| -> u64 {
-                status
-                    .lines()
-                    .find_map(|l| l.strip_prefix(name))
-                    .and_then(|v| v.split_whitespace().next())
-                    .and_then(|v| v.parse().ok())
-                    .unwrap_or(0)
-            };
-            out.push(Worker {
-                rss_kib: field("VmRSS:"),
-                peak_kib: field("VmHWM:"),
-            });
-        }
-        return out;
+        return workers_below(proc_table(), pid);
     }
     let Ok(o) = std::process::Command::new("ps")
         .args(["-A", "-o", "pid=,ppid=,rss="])
@@ -713,15 +749,74 @@ pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
     ps_children(&String::from_utf8_lossy(&o.stdout), pid)
 }
 
+/// A process as /proc shows it: its id, its parent's, and its memory (whether its command line is
+/// the language server's session server's, `--slean-session-server`, among it).
+struct Proc {
+    pid: u32,
+    ppid: u32,
+    mem: Worker,
+}
+
+/// Every process of /proc.
+fn proc_table() -> Vec<Proc> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Ok(pid) = e.file_name().to_string_lossy().parse::<u32>() else {
+            continue;
+        };
+        let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
+        let field = |name: &str| -> u64 {
+            status
+                .lines()
+                .find_map(|l| l.strip_prefix(name))
+                .and_then(|v| v.split_whitespace().next())
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0)
+        };
+        let cmdline = std::fs::read(e.path().join("cmdline")).unwrap_or_default();
+        out.push(Proc {
+            pid,
+            ppid: field("PPid:") as u32,
+            mem: Worker {
+                rss_kib: field("VmRSS:"),
+                peak_kib: field("VmHWM:"),
+                anon_kib: field("RssAnon:"),
+                thp: !status.lines().any(|l| {
+                    l.strip_prefix("THP_enabled:")
+                        .is_some_and(|v| v.trim() == "0")
+                }),
+                session_server: cmdline
+                    .split(|&b| b == 0)
+                    .any(|a| a == b"--slean-session-server"),
+            },
+        });
+    }
+    out
+}
+
+/// The processes below `pid` in `procs`: its children (its file workers' shims and its session
+/// server, whose sessions they are), not theirs.
+fn workers_below(procs: Vec<Proc>, pid: u32) -> Vec<Worker> {
+    procs
+        .into_iter()
+        .filter(|p| p.ppid == pid)
+        .map(|p| p.mem)
+        .collect()
+}
+
 /// [`children_of`] from `ps -o pid=,ppid=,rss=` lines.
 fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
     ps.lines()
         .filter_map(|l| {
             let mut w = l.split_whitespace().map(|v| v.parse::<u64>().ok());
             let (_child, ppid, rss) = (w.next()??, w.next()??, w.next()??);
+            // no session server off Linux (spec 044 FR23)
             (ppid == u64::from(pid)).then_some(Worker {
                 rss_kib: rss,
                 peak_kib: rss,
+                anon_kib: 0,
+                thp: true,
+                session_server: false,
             })
         })
         .collect()
@@ -730,6 +825,37 @@ fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
 #[cfg(test)]
 mod children_tests {
     use super::*;
+
+    /// spec 004 FR29, spec 044 FR23: the language server's children are measured, its session
+    /// server among them (the workers' sessions live there), but the server is no worker; the
+    /// workers' own children are not measured.
+    #[test]
+    fn the_session_server_is_measured_but_is_no_worker() {
+        let p = |pid, ppid, session_server, rss_kib| Proc {
+            pid,
+            ppid,
+            mem: Worker {
+                rss_kib,
+                peak_kib: rss_kib,
+                anon_kib: rss_kib / 2,
+                thp: false,
+                session_server,
+            },
+        };
+        // The server 10: a worker 11, its session server 12 and the worker's child 14; 20 is
+        // another server's session server.
+        let procs = vec![
+            p(10, 1, false, 100),
+            p(11, 10, false, 20),
+            p(12, 10, true, 1500),
+            p(14, 11, false, 7),
+            p(20, 1, true, 300),
+        ];
+        let w = workers_below(procs, 10);
+        assert_eq!(w.iter().map(|w| w.rss_kib).collect::<Vec<_>>(), [20, 1500]);
+        assert_eq!(w.iter().map(|w| w.anon_kib).sum::<u64>(), 760);
+        assert_eq!(w.iter().filter(|w| !w.session_server).count(), 1);
+    }
 
     /// spec 004 FR29: the file workers are found and measured without /proc (macOS): from `ps`,
     /// the children of the server's pid, their resident size in KiB.

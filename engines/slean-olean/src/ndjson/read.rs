@@ -131,6 +131,10 @@ pub struct ReadOptions {
     /// needs one). Only for a file the fast path reads (with no `mdata`); otherwise every
     /// expression is held.
     pub cold_proofs: bool,
+    /// The store keeps no binder name or binder info (of a `Lam`, a `Pi` or a `let`: they read
+    /// back anonymous and the default, spec 014 DEC-20), for a checker, which reads neither;
+    /// the names must still be names. An elaborator needs them (implicit arguments).
+    pub skip_binder_names: bool,
 }
 
 /// Reads an export file with `threads` parsing threads.
@@ -227,6 +231,9 @@ struct Chunk {
     /// Fast path: the placed expressions [`fix_up`] translates (all but applications,
     /// variables and small literals, which refer to nothing chunk-local), in id order.
     fix: Vec<u32>,
+    /// Fast path, without binder names ([`ReadOptions::skip_binder_names`]): the names the
+    /// binders and `let`s placed give their variables, which [`fix_up`] checks are names.
+    binder_names: Vec<u32>,
     /// Fast path: for each declaration record of `recs`, in order, the expressions placed before
     /// its line (a declaration refers only to expressions of earlier lines: spec 014 FR21); with
     /// cold proofs (spec 014 FR26), the expression lines before it, held or not.
@@ -264,6 +271,8 @@ struct Placer<'s> {
     /// spec 014 FR26: the expressions the store holds, at their store ids (the others are
     /// read again when a check needs them); `None`: every expression, at its export id.
     remap: Option<&'s cold::Remap>,
+    /// The store keeps binder names ([`ReadOptions::skip_binder_names`]).
+    binders: bool,
 }
 
 /// Where [`place`] and [`place_app`] put a record.
@@ -312,9 +321,10 @@ fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) -> bool {
     p.writer.claim_write(id, raw)
 }
 
-/// [`place`] of an application (the lines [`fast::app_line`] reads): writing nothing if the
-/// store does not hold it, or if an id is out of the fast path's range or already written (the
-/// chunk then falls back).
+/// [`place`] of an application (the lines [`fast::app_line`] reads) when the store holds only
+/// some expressions (spec 014 FR26; when it holds them all, runs of applications go through
+/// [`BulkWriter::claim_write_apps`]): writing nothing if the store does not hold it, or if an id
+/// is out of the fast path's range or already written (the chunk then falls back).
 #[inline(always)]
 fn place_app<const COLD: bool>(p: Placer<'_>, id: u64, f: u64, a: u64) -> Placed {
     if id >= p.id_bound {
@@ -415,7 +425,12 @@ fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         return;
     }
     chunk.n_exprs += 1;
-    if !(matches!(kind, ExprKind::App | ExprKind::BVar)
+    // Without binder names (spec 014 DEC-20), binders and `let`s are not rewritten: `fix_up`
+    // only checks their names' ids.
+    let binder = matches!(kind, ExprKind::Lam | ExprKind::Pi | ExprKind::Let);
+    if binder && !p.binders {
+        chunk.binder_names.push(a);
+    } else if !(matches!(kind, ExprKind::App | ExprKind::BVar)
         || (kind == ExprKind::NatLit && bits & 8 == 0))
     {
         chunk.fix.push(id as u32);
@@ -481,6 +496,7 @@ fn parse_chunk<const COLD: bool>(
         expr_end: 0,
         fallback: false,
         fix: Vec::new(),
+        binder_names: Vec::new(),
         decl_exprs: Vec::new(),
 
         seen: 0,
@@ -513,6 +529,10 @@ fn parse_chunk<const COLD: bool>(
     };
     let end_rel = (end - read_start) as usize;
     chunk.recs.reserve((end - start) as usize / 48);
+    // A batch of applications, read before their ids are claimed (below): kept across runs, as
+    // every line that is not an application starts the loop again.
+    const BATCH: usize = 64;
+    let mut batch = [(0u32, 0u32); BATCH];
     while pos < end_rel && (read_start + pos as u64) < size {
         // Applications first (nine lines in ten), straight into the store: a run of them at a
         // time, the chunk's counts kept in locals until the run ends.
@@ -522,23 +542,56 @@ fn parse_chunk<const COLD: bool>(
             // The id the chunk's next expression must have (consecutive ids, spec 014 FR21).
             let mut next = (chunk.seen > 0).then_some(chunk.next_id);
             let (mut lines, mut n, mut lo, mut hi) = (0u64, 0u64, u64::MAX, 0u64);
-            while pos < limit
+            // Every expression in the store, at its id: a run of applications is read a batch
+            // at a time (consecutive ids, children in range), the batch's ids claimed a word of
+            // the claims at a time and written ([`BulkWriter::claim_write_apps`]); any other
+            // application falls back.
+            while !COLD && pos < limit {
+                let mut k = 0usize;
+                let mut first = 0u64;
+                while k < BATCH
+                    && pos < limit
+                    && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
+                {
+                    // The batch's ids follow on from `next` (the claim checks them against the
+                    // bound), and the children fit below the local bit.
+                    if k == 0 {
+                        if next.is_some_and(|x| x != id) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        first = id;
+                    } else if id != first + k as u64 {
+                        chunk.fallback = true;
+                        return chunk;
+                    }
+                    if (f | a) >= u64::from(slean_term::LOCAL_BIT) {
+                        chunk.fallback = true;
+                        return chunk;
+                    }
+                    batch[k] = (f as u32, a as u32);
+                    k += 1;
+                    pos += nl + 1;
+                }
+                if k == 0 {
+                    break;
+                }
+                next = Some(first + k as u64);
+                if first + k as u64 > p.id_bound || !p.writer.claim_write_apps(first, &batch[..k]) {
+                    chunk.fallback = true;
+                    return chunk;
+                }
+                lines += k as u64;
+                n += k as u64;
+                lo = lo.min(first);
+                hi = hi.max(first + k as u64);
+            }
+            while COLD
+                && pos < limit
                 && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
             {
                 lines += 1;
-                if !COLD {
-                    // Every expression in the store, at its id.
-                    if next.is_none_or(|x| x == id)
-                        && matches!(place_app::<false>(p, id, f, a), Placed::At(_))
-                    {
-                        n += 1;
-                        lo = lo.min(id);
-                        hi = hi.max(id + 1);
-                        next = Some(id + 1);
-                    } else {
-                        chunk.fallback = true;
-                    }
-                } else if next.is_some_and(|x| x != id) {
+                if next.is_some_and(|x| x != id) {
                     chunk.fallback = true;
                 } else {
                     next = Some(id + 1);
@@ -633,8 +686,11 @@ fn parse_chunk<const COLD: bool>(
         chunk.lines += 1;
         let rec = match fast::fast_line(line, &mut chunk.ar) {
             Some(r) => Some(Ok(Rec::from(r))),
-            None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
-            None => Some(parse::parse_line(line, &mut chunk.ar)),
+            None => match fast::decl_line(line, &mut chunk.ar) {
+                Some(d) => Some(Ok(Rec::FastDecl(d))),
+                None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
+                None => Some(parse::parse_line(line, &mut chunk.ar)),
+            },
         };
         if let Some(rec) = rec {
             match rec {
@@ -656,7 +712,7 @@ fn parse_chunk<const COLD: bool>(
 /// Keeps a record for the thread interning records in file order; for a declaration, with the
 /// expression lines before its line ([`Chunk::decl_exprs`]).
 fn push_rec(chunk: &mut Chunk, r: Rec) {
-    if matches!(r, Rec::Decl(_)) {
+    if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
         chunk.decl_exprs.push(chunk.seen);
     }
     chunk.recs.push(r);
@@ -676,7 +732,7 @@ fn read_source(
     if let Some(e) = read_fast(src, size, threads, opts) {
         return Ok(e);
     }
-    read_slow(src, size, threads)
+    read_slow(src, size, threads, !opts.skip_binder_names)
 }
 
 fn chunking(size: u64, threads: usize) -> (u64, usize) {
@@ -719,6 +775,9 @@ fn read_fast_with(
     let t_hot = t0.elapsed();
     let remap = hot.as_ref().map(|h| &h.remap);
     let store = Store::new();
+    // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
+    // index's tables as they came cost 0.4 G instructions.
+    store.reserve_index((size / 1024) as usize, (size / 8192) as usize);
     // The shortest expression line (`{"bvar":0,"ie":5}` and a newline) has 18 bytes:
     // an over-estimate of the expression count, for one contiguous block.
     store.reserve_exprs(match remap {
@@ -726,7 +785,8 @@ fn read_fast_with(
         None => (size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1,
     });
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
-    let bulk = store.bulk_exprs((size / 18 + 1).min(id_bound));
+    let binders = !opts.skip_binder_names;
+    let bulk = store.bulk_exprs((size / 18 + 1).min(id_bound), binders);
     let next = AtomicUsize::new(0);
     let records_at = AtomicUsize::new(0);
     let bail = AtomicBool::new(false);
@@ -734,7 +794,7 @@ fn read_fast_with(
     // the workers parse later chunks. The expression count is only known once every
     // chunk is parsed, so references to expressions are checked against it at the end.
     let maps = Maps::new();
-    let mut load = Load::new(&store, &maps);
+    let mut load = Load::new(&store, &maps, !opts.skip_binder_names);
     load.dense_exprs = Some((id_bound.min(u64::from(u32::MAX))) as u32);
     let mut consumed = 0usize;
     // The expressions of the chunks consumed so far: chunk k's are `lo..hi`.
@@ -782,6 +842,7 @@ fn read_fast_with(
                         id_bound,
                         writer: &writer,
                         remap,
+                        binders,
                     };
                     let c = if remap.is_some() {
                         parse_chunk::<true>(src, size, start, end, Some(placer), &mut rb)
@@ -914,7 +975,7 @@ fn read_fast_with(
                 // its line (consecutive ids from `n_all`, checked below).
                 let mut before = c.decl_exprs.iter();
                 for r in recs {
-                    if matches!(r, Rec::Decl(_)) {
+                    if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
                         let seen = n_all.saturating_add(before.next().copied().unwrap_or(u64::MAX));
                         load.dense_exprs = Some(u32::try_from(seen).unwrap_or(u32::MAX));
                     }
@@ -1014,7 +1075,9 @@ fn read_fast_with(
         (Some(hot), Some(file)) => {
             let values = cold::translate_decls(&mut decls, &hot.remap, &hot.decl_pos)?;
             let file = file.try_clone().ok()?;
-            Some(cold::ColdProofs::new(hot, maps, values, file, size))
+            Some(cold::ColdProofs::new(
+                hot, maps, values, file, size, binders,
+            ))
         }
         _ => None,
     };
@@ -1036,6 +1099,15 @@ fn read_fast_with(
 /// from export ids and chunk-relative references to store ids. False if a reference is
 /// undefined, or refers to another chunk's literals, or an expression is not held.
 fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<'_>>) -> bool {
+    // Without binder names, the names binders and `let`s give their variables are not kept,
+    // but they must be names.
+    if !c
+        .binder_names
+        .iter()
+        .all(|&x| maps.names.get(u64::from(x)).is_some())
+    {
+        return false;
+    }
     let Some(held) = held else {
         return c.fix.is_empty();
     };
@@ -1102,12 +1174,17 @@ fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<
     true
 }
 
-fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, ExportError> {
+fn read_slow(
+    src: &dyn Source,
+    size: u64,
+    threads: usize,
+    binders: bool,
+) -> Result<Export, ExportError> {
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
     let store = Store::new();
     let maps = Maps::new();
-    let mut load = Load::new(&store, &maps);
+    let mut load = Load::new(&store, &maps, binders);
     let next = AtomicUsize::new(0);
     let abort = AtomicBool::new(false);
     let mut result: Result<(), ExportError> = Ok(());
@@ -1266,11 +1343,14 @@ struct Load<'s, 'm> {
     mdata: std::collections::HashSet<u64>,
     /// [`Export::mdata_types`].
     mdata_types: Vec<NameId>,
+    /// The store keeps binder names and infos ([`ReadOptions::skip_binder_names`]).
+    binders: bool,
 }
 
 impl<'s, 'm> Load<'s, 'm> {
-    fn new(store: &'s Store, maps: &'m Maps) -> Self {
+    fn new(store: &'s Store, maps: &'m Maps, binders: bool) -> Self {
         Load {
+            binders,
             b: store.builder(),
             maps,
             decls: Vec::new(),
@@ -1351,15 +1431,34 @@ impl<'s, 'm> Load<'s, 'm> {
         u32::try_from(v).map_err(|_| format!("{what} {v} is too large"))
     }
 
+    /// A binder's name and info as the store keeps them: the export's
+    /// ([`ReadOptions::skip_binder_names`] unset), or anonymous and the default.
+    fn binder(
+        &mut self,
+        n: u64,
+        bi: crate::ndjson::BinderInfo,
+    ) -> Result<(NameId, BinderInfo), String> {
+        let n = self.name(n)?;
+        Ok(if self.binders {
+            (n, BinderInfo::from_bits(bi as u8))
+        } else {
+            (NameId::ANONYMOUS, BinderInfo::Default)
+        })
+    }
+
     fn cval(&mut self, c: &CVal) -> Result<ConstantVal, String> {
-        let name = self.name(c.name)?;
-        if self.mdata.contains(&c.ty) {
+        self.cval_of(c.name, &c.lps, c.ty)
+    }
+
+    fn cval_of(&mut self, name: u64, lps: &[u64], ty: u64) -> Result<ConstantVal, String> {
+        let name = self.name(name)?;
+        if self.mdata.contains(&ty) {
             self.mdata_types.push(name);
         }
         Ok(ConstantVal {
             name,
-            level_params: self.names(&c.lps)?,
-            ty: self.expr(c.ty)?,
+            level_params: self.names(lps)?,
+            ty: self.expr(ty)?,
         })
     }
 
@@ -1411,6 +1510,21 @@ impl<'s, 'm> Load<'s, 'm> {
             Rec::Decl(d) => {
                 let d = self.decl(*d)?;
                 self.decls.push(d);
+            }
+            Rec::FastDecl(f) => {
+                let cval = self.cval_of(f.name, ar.nums(f.lps), f.ty)?;
+                let value = self.expr(f.value)?;
+                let all = self.names(ar.nums(f.all))?;
+                self.decls.push(ExportDecl::Constant(match f.def {
+                    Some((hints, safety)) => ConstantInfo::Defn(DefinitionVal {
+                        cval,
+                        value,
+                        hints: hints_of(hints),
+                        safety: safety_of(safety),
+                        all,
+                    }),
+                    None => ConstantInfo::Thm(TheoremVal { cval, value, all }),
+                }));
             }
             Rec::Meta(m) => {
                 if self.meta.is_some() {
@@ -1468,16 +1582,20 @@ impl<'s, 'm> Load<'s, 'm> {
                 let (f, a) = (self.expr(f)?, self.expr(a)?);
                 self.b.mk_app(f, a)
             }
+            // Without binder names, as the bulk load reads them; the names must still be names.
             ERec::Lam(n, t, b, bi) => {
-                let (n, t, b) = (self.name(n)?, self.expr(t)?, self.expr(b)?);
-                self.b.mk_lam(n, t, b, BinderInfo::from_bits(bi as u8))
+                let (n, bi) = self.binder(n, bi)?;
+                let (t, b) = (self.expr(t)?, self.expr(b)?);
+                self.b.mk_lam(n, t, b, bi)
             }
             ERec::Pi(n, t, b, bi) => {
-                let (n, t, b) = (self.name(n)?, self.expr(t)?, self.expr(b)?);
-                self.b.mk_pi(n, t, b, BinderInfo::from_bits(bi as u8))
+                let (n, bi) = self.binder(n, bi)?;
+                let (t, b) = (self.expr(t)?, self.expr(b)?);
+                self.b.mk_pi(n, t, b, bi)
             }
             ERec::Let(n, t, v, b, nd) => {
-                let (n, t, v, b) = (self.name(n)?, self.expr(t)?, self.expr(v)?, self.expr(b)?);
+                let (n, _) = self.binder(n, crate::ndjson::BinderInfo::Default)?;
+                let (t, v, b) = (self.expr(t)?, self.expr(v)?, self.expr(b)?);
                 self.b.mk_let(n, t, v, b, nd)
             }
             ERec::Proj(s, i, e) => {

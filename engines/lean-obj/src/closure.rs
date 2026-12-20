@@ -563,26 +563,42 @@ impl Closure {
     pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
         let mut a = AbiArgs::new();
         m.push_args(&mut a);
-        let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
-        for (i, &p) in a.as_slice().iter().enumerate() {
+        let a_slice = a.as_slice();
+        let total = args.len() + a_slice.len() + 1;
+        let mut stack = [std::ptr::null_mut::<lean_object>(); 16];
+        let mut heap: Vec<*mut lean_object>;
+        let buf: &mut [*mut lean_object] = if total <= stack.len() {
+            &mut stack[..total]
+        } else {
+            heap = vec![std::ptr::null_mut(); total];
+            &mut heap[..total]
+        };
+        let mut k = 0;
+        for arg in args {
+            buf[k] = arg.into_raw();
+            k += 1;
+        }
+        for (i, &p) in a_slice.iter().enumerate() {
             if M::SCALARS >> i & 1 == 1 {
                 // Closure application takes a scalar context argument boxed.
-                all.push(Obj::boxed(p as usize).into_raw());
+                buf[k] = Obj::boxed(p as usize).into_raw();
+                k += 1;
                 continue;
             }
             // SAFETY: the context arguments are borrowed by the handle; the application consumes
             // its arguments, so each gets one more reference.
             unsafe { lean_inc(p) };
-            all.push(p);
+            buf[k] = p;
+            k += 1;
         }
-        all.push(lean_box(0));
+        buf[k] = lean_box(0);
         // SAFETY: `lean_apply_m` consumes the closure reference and the arguments; the closure
         // is a monadic action of exactly these arguments, so the result is an `EST.Out`.
         let r = unsafe {
             Obj::from_raw(lean_apply_m(
                 self.0.clone().into_raw(),
-                all.len() as u32,
-                all.as_mut_ptr(),
+                total as u32,
+                buf.as_mut_ptr(),
             ))
         };
         decode_est_out(r)
@@ -590,13 +606,24 @@ impl Closure {
 
     /// `f args`, a pure application (the arguments owned).
     pub fn apply(&self, args: Vec<Obj>) -> Obj {
-        let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
+        let total = args.len();
+        let mut stack = [std::ptr::null_mut::<lean_object>(); 16];
+        let mut heap: Vec<*mut lean_object>;
+        let buf: &mut [*mut lean_object] = if total <= stack.len() {
+            &mut stack[..total]
+        } else {
+            heap = vec![std::ptr::null_mut(); total];
+            &mut heap[..total]
+        };
+        for (dst, arg) in buf.iter_mut().zip(args) {
+            *dst = arg.into_raw();
+        }
         // SAFETY: `lean_apply_m` consumes the closure reference and the arguments.
         unsafe {
             Obj::from_raw(lean_apply_m(
                 self.0.clone().into_raw(),
-                all.len() as u32,
-                all.as_mut_ptr(),
+                total as u32,
+                buf.as_mut_ptr(),
             ))
         }
     }

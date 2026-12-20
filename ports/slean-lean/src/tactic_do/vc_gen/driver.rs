@@ -35,10 +35,7 @@ pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal) -> MetaResult<()> {
     };
     calls::set_kind(meta_v(v), &mvar_id, MetavarKind::SyntheticOpaque);
     let g = goal.with_mvar_id(mvar_id);
-    v.state().update(|s| {
-        let vcs = s.vcs().clone().push(g);
-        s.with_vcs(vcs)
-    });
+    v.state().update(|s| s.update_vcs(|vcs| vcs.push(g)));
     Ok(())
 }
 
@@ -57,10 +54,8 @@ pub fn handle_invariant_subgoals(
         let ty = crate::tactic::meta::tactic::util::get_type(meta_v(v), sg)?;
         if crate::tactic_do::do_::attr::is_spec_invariant_type(&env, &ty) {
             let n = v.state().invariants().len() + 1;
-            v.state().update(|s| {
-                let invs = s.invariants().clone().push(sg.clone());
-                s.with_invariants(invs)
-            });
+            v.state()
+                .update(|s| s.update_invariants(|invs| invs.push(sg.clone())));
             let alts = v.ctx().invariant_alts().clone();
             let handled = elab_invariant(sym_v(v), &alts, &lean_obj::Nat::small(n), sg)?;
             if handled {

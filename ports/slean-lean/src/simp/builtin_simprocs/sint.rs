@@ -9,7 +9,6 @@ use super::util::eval_prop_step;
 use super::*;
 use lean_obj::Int;
 use lean_obj::closure::Closure;
-use lean_types::lean::to_expr::ToExprApi as _;
 
 crate::static_name! {
     N_HADD = "HAdd.hAdd";

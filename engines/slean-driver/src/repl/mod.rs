@@ -571,7 +571,7 @@ pub fn main(args: &[String]) -> i32 {
             return 2;
         };
         let _ = SERVE_PATH.set(std::path::PathBuf::from(path));
-        crate::verify_batch::link_ports();
+        slean_frontend::set_up();
         read_proof_cache();
         crate::aot::load_from_env();
         slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
@@ -587,7 +587,7 @@ pub fn main(args: &[String]) -> i32 {
     if !args.iter().any(|a| a == "--worker") {
         return supervise::main(args);
     }
-    crate::verify_batch::link_ports();
+    slean_frontend::set_up();
     read_proof_cache();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     crate::aot::load_from_env();

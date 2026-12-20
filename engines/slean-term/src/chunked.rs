@@ -24,12 +24,13 @@ pub(crate) struct Chunked<T: Copy> {
     /// 32,768 slots read the table's 64 pages of zeroes, a page fault each and eight tables to a
     /// store, for every store dropped (14% of a Mathlib-heavy file's page faults, perf-daemon).
     used: AtomicUsize,
-    /// The chunks point into memory owned elsewhere (a mapped file): never freed here.
-    mapped: bool,
     /// Null, or one zeroed block holding the first `region_chunks` chunks
     /// ([`Chunked::reserve_contiguous`]), freed as one block.
     region: AtomicPtr<T>,
     region_chunks: AtomicUsize,
+    /// The leading entries whose chunks are the block's: [`Chunked::slot`] finds those in the
+    /// block, without reading their chunk's pointer.
+    flat: AtomicUsize,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -62,30 +63,9 @@ impl<T: Copy> Chunked<T> {
         Chunked {
             chunks: null_table(MAX_CHUNKS),
             used: AtomicUsize::new(0),
-            mapped: false,
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
-        }
-    }
-
-    /// An array whose chunks are the consecutive `CHUNK`-entry blocks at `ptr`, which must
-    /// hold `len` entries rounded up to a whole number of chunks, stay valid and never
-    /// change for the life of the array.
-    pub(crate) fn mapped(ptr: *const T, len: u32) -> Self {
-        let mut v = null_table(MAX_CHUNKS);
-        for (i, c) in v
-            .iter_mut()
-            .enumerate()
-            .take((len as usize).div_ceil(CHUNK))
-        {
-            *c = AtomicPtr::new(ptr.wrapping_add(i * CHUNK) as *mut T);
-        }
-        Chunked {
-            chunks: v,
-            used: AtomicUsize::new((len as usize).div_ceil(CHUNK)),
-            mapped: true,
-            region: AtomicPtr::new(ptr::null_mut()),
-            region_chunks: AtomicUsize::new(0),
+            flat: AtomicUsize::new(0),
         }
     }
 
@@ -115,10 +95,10 @@ impl<T: Copy> Chunked<T> {
     /// that the entries below `n` can be contiguous ([`Chunked::contiguous`]). Entries
     /// at or above `n`, and chunks allocated before, keep the usual per-chunk growth. At
     /// most once per array (later calls, and a block the allocator refuses, do
-    /// nothing); not for mapped arrays. The zeroed block's pages are only touched when
+    /// nothing). The zeroed block's pages are only touched when
     /// written, so an over-estimate of `n` costs address space, not memory.
     pub(crate) fn reserve_contiguous(&self, n: u32) {
-        if self.mapped || n == 0 || !self.region.load(Ordering::Acquire).is_null() {
+        if n == 0 || !self.region.load(Ordering::Acquire).is_null() {
             return;
         }
         // A power-of-two number of entries, so that a reader can mask any id into it.
@@ -154,6 +134,14 @@ impl<T: Copy> Chunked<T> {
                 Ordering::Acquire,
             );
         }
+        let lead = self
+            .chunks
+            .iter()
+            .take(k)
+            .enumerate()
+            .take_while(|(i, c)| c.load(Ordering::Acquire) == base.wrapping_add(i * CHUNK))
+            .count();
+        self.flat.store(lead * CHUNK, Ordering::Release);
     }
 
     /// The reserved block and its number of entries (a power of two, a multiple of the
@@ -206,31 +194,40 @@ impl<T: Copy> Chunked<T> {
     }
 
     /// A pointer to slot `i`, allocating its chunk if needed.
+    #[inline(always)]
     pub(crate) fn slot(&self, i: u32) -> *mut T {
-        let cell = &self.chunks[(i >> CHUNK_BITS) as usize];
-        let mut c = cell.load(Ordering::Acquire);
+        // A chunk pointer never changes once stored, so an entry below `flat` stays the block's.
+        if (i as usize) < self.flat.load(Ordering::Acquire) {
+            return self.region.load(Ordering::Acquire).wrapping_add(i as usize);
+        }
+        let mut c = self.chunks[(i >> CHUNK_BITS) as usize].load(Ordering::Acquire);
         if c.is_null() {
-            // SAFETY: the layout has a nonzero size.
-            let fresh = unsafe { alloc::alloc_zeroed(Self::layout()) } as *mut T;
-            if fresh.is_null() {
-                alloc::handle_alloc_error(Self::layout());
+            c = self.allocate_chunk(i >> CHUNK_BITS);
+        }
+        c.wrapping_add((i & CHUNK_MASK) as usize)
+    }
+
+    /// Chunk `k`, allocated (zeroed) here unless another thread allocated it first.
+    #[cold]
+    #[inline(never)]
+    fn allocate_chunk(&self, k: u32) -> *mut T {
+        let cell = &self.chunks[k as usize];
+        // SAFETY: the layout has a nonzero size.
+        let fresh = unsafe { alloc::alloc_zeroed(Self::layout()) } as *mut T;
+        if fresh.is_null() {
+            alloc::handle_alloc_error(Self::layout());
+        }
+        match cell.compare_exchange(ptr::null_mut(), fresh, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => {
+                self.used.fetch_max(k as usize + 1, Ordering::AcqRel);
+                fresh
             }
-            match cell.compare_exchange(ptr::null_mut(), fresh, Ordering::AcqRel, Ordering::Acquire)
-            {
-                Ok(_) => {
-                    self.used
-                        .fetch_max((i >> CHUNK_BITS) as usize + 1, Ordering::AcqRel);
-                    c = fresh
-                }
-                Err(existing) => {
-                    // SAFETY: `fresh` was allocated above with this layout.
-                    unsafe { alloc::dealloc(fresh as *mut u8, Self::layout()) };
-                    c = existing;
-                }
+            Err(existing) => {
+                // SAFETY: `fresh` was allocated above with this layout.
+                unsafe { alloc::dealloc(fresh as *mut u8, Self::layout()) };
+                existing
             }
         }
-        // SAFETY: in bounds of the chunk.
-        unsafe { c.add((i & CHUNK_MASK) as usize) }
     }
 
     /// Allocates (zeroed) every missing chunk holding an entry below `len`, so that each of
@@ -246,10 +243,28 @@ impl<T: Copy> Chunked<T> {
 
     /// Writes slot `i`. The caller guarantees that no other thread reads or writes it
     /// until its id is published.
-    #[inline]
+    #[inline(always)]
     pub(crate) fn write(&self, i: u32, v: T) {
         // SAFETY: see the caller's guarantee.
         unsafe { self.slot(i).write(v) }
+    }
+
+    /// Writes `vs` to the slots from `first` on, under [`Chunked::write`]'s guarantee for each:
+    /// straight into the contiguous block, slot after slot, when the run is inside it.
+    #[inline(always)]
+    pub(crate) fn write_run(&self, first: u32, vs: impl ExactSizeIterator<Item = T>) {
+        if first as usize + vs.len() <= self.flat.load(Ordering::Acquire) {
+            let base = self.region.load(Ordering::Acquire);
+            for (k, v) in vs.enumerate() {
+                // SAFETY: slot `first + k` is below `flat`, inside the block (whose chunks are the
+                // block's for good); the caller's guarantee holds for it.
+                unsafe { base.add(first as usize + k).write(v) };
+            }
+        } else {
+            for (k, v) in vs.enumerate() {
+                self.write(first + k as u32, v);
+            }
+        }
     }
 
     /// Calls `f` on every slot of every allocated chunk below `len`.
@@ -279,9 +294,6 @@ impl<T: Copy> Chunked<T> {
 
 impl<T: Copy> Drop for Chunked<T> {
     fn drop(&mut self) {
-        if self.mapped {
-            return;
-        }
         let used = *self.used.get_mut();
         for c in self.chunks[..used].iter() {
             let p = c.load(Ordering::Acquire);

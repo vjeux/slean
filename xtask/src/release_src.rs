@@ -340,7 +340,7 @@ fn fetch_archive(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
     if !verified(&archive) {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let part = dir.join(format!("{name}.part.{}", std::process::id()));
-        slean_db::cdn::curl(Path::new("curl"), asset.url, &part, false)?;
+        slean_pack::cdn::curl(Path::new("curl"), asset.url, &part, false)?;
         if !verified(&part) {
             let _ = std::fs::remove_file(&part);
             return Err(format!(

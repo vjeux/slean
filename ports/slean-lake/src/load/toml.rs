@@ -978,10 +978,6 @@ use lean_types::init::system::file_path::FilePath;
 lean_obj::import! {
     /// `IO.FS.readFile`
     fn read_file(p: &FilePath) -> Result<LString, lean_types::init::system::io_error::Error> = "l_IO_FS_readFile";
-    /// `Lean.Parser.mkInputContext`
-    fn mk_input_context(input: LString, file_name: LString, normalize: u8, end_pos: Obj, valid: Obj) -> Obj = "l_Lean_Parser_mkInputContext";
-    /// `Lake.Toml.loadToml` (`EIO MessageLog Table`, the raw `EStateM.Result`)
-    fn load_toml(ictx: Obj) -> Obj = "l_Lake_Toml_loadToml";
     /// `Lean.Name.toString n escape`
     fn name_to_string(n: Obj, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.FileMap.toPosition`
@@ -1159,6 +1155,25 @@ fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj {
     )
 }
 
+/// `loadToml (mkInputContext input fileName)` (spec 031 FR113: read natively): the table and the
+/// input context (whose file map places the decode errors), or the failure, its messages logged as
+/// errors (`log.forM fun msg => do logError (← msg.toString)`).
+fn read_toml(log: &mut Log, input: LString, file_name: LString) -> Result<(Obj, Obj), Failed> {
+    let ictx = crate::toml::read::input_context(input, file_name);
+    match crate::toml::load::load_toml(ictx.clone()) {
+        Ok(table) => Ok((table, ictx.into_obj())),
+        Err(msgs) => {
+            let msgs = list_items(message_log_to_list(msgs.as_obj()));
+            error_with_log(log, |log| {
+                for m in msgs {
+                    let s = message_to_string(m, 0);
+                    log.push(ERROR, s.as_str());
+                }
+            })
+        }
+    }
+}
+
 /// `Lake.loadTomlConfig cfg`, a `LogIO` computation: the package's `lakefile.toml` decoded.
 #[lean_obj::lean_export("Lake.loadTomlConfig", world, boxed)]
 pub fn load_toml_config(cfg: Obj, log: Obj) -> Obj {
@@ -1171,21 +1186,8 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     let c = cfg.ctor().expect("a LoadConfig");
     let config_file = FilePath::cast_ref(c.field(8)).clone();
     let input = log.io(read_file(&config_file))?;
-    let end_pos = Nat::from_u64(input.as_str().len() as u64).into_obj();
     let rel = LString::cast_ref(c.field(7)).clone();
-    let ictx = mk_input_context(input, rel, 1, end_pos, Obj::boxed(0));
-    let r = load_toml(ictx.clone());
-    let rc = r.ctor().expect("an EStateM.Result");
-    if rc.tag() != 0 {
-        let msgs = list_items(message_log_to_list(rc.field(0)));
-        return error_with_log(log, |log| {
-            for m in msgs {
-                let s = message_to_string(m, 0);
-                log.push(ERROR, s.as_str());
-            }
-        });
-    }
-    let table = rc.field(0).clone();
+    let (table, ictx) = read_toml(log, input, rel)?;
     let es = LArray::<Obj>::new().into_obj();
     let (orig, es) = table_try_decode(
         &table,
@@ -1359,22 +1361,9 @@ fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj {
 fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     let path = FilePath::from_obj(path);
     let input = log.io(read_file(&path))?;
-    let end_pos = Nat::from_u64(input.as_str().len() as u64).into_obj();
     // `path.toString`: a `FilePath` is its string.
     let file_name = LString::cast_ref(path.as_obj()).clone();
-    let ictx = mk_input_context(input, file_name, 1, end_pos, Obj::boxed(0));
-    let r = load_toml(ictx.clone());
-    let rc = r.ctor().expect("an EStateM.Result");
-    if rc.tag() != 0 {
-        let msgs = list_items(message_log_to_list(rc.field(0)));
-        return error_with_log(log, |log| {
-            for m in msgs {
-                let s = message_to_string(m, 0);
-                log.push(ERROR, s.as_str());
-            }
-        });
-    }
-    let table = rc.field(0).clone();
+    let (table, ictx) = read_toml(log, input, file_name)?;
     let (config, es) = decoded(crate::config::encoding::lake_config_decode_toml(
         table,
         LArray::new(),

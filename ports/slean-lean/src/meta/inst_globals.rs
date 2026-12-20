@@ -16,9 +16,9 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::init::data::format::basic::Format;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
-use lean_types::lean::to_expr::{ToExpr, ToExprApi as _};
+use lean_types::lean::to_expr::ToExpr;
 
 crate::static_name! {
     N_KEY = "Lean.Meta.DiscrTree.Key";

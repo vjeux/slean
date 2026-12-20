@@ -2571,10 +2571,7 @@ fn process_field_proj(
         use lean_types::lean::expr::ExprApi as _;
         Expr::fvar(fvar_id.clone())
     };
-    m.state().update(|s| {
-        let v = s.lifted_f_vars().clone().push(fv);
-        s.with_lifted_f_vars(v)
-    });
+    m.state().update(|s| s.update_lifted_f_vars(|v| v.push(fv)));
     with_existing_local_decls(m, &[decl], |m| {
         process_proj_aux(
             m,
@@ -2620,10 +2617,8 @@ pub fn process_no_field(
         if binfo == BinderInfo::InstImplicit {
             let e = add_struct_field_mvar(m, field_name, field_type, MetavarKind::Synthetic)?;
             let mvar_id = crate::data::vocab::expr::mvar_id_bang(&e);
-            m.state().update(|s| {
-                let v = s.inst_m_vars().clone().push(mvar_id);
-                s.with_inst_m_vars(v)
-            });
+            m.state()
+                .update(|s| s.update_inst_m_vars(|v| v.push(mvar_id)));
             return run(m, &r#loop);
         } else if let Some(ExprView::Const {
             decl_name: tactic_decl,
@@ -2697,11 +2692,12 @@ pub fn process_no_field(
     )?;
     let explicit = binfo == BinderInfo::Default;
     m.state().update(|s| {
-        let v = s.opt_param_fields().clone().push(lean_types::Prod::new(
-            field_name,
-            lean_types::Prod::new(field_type, lean_types::Boxed::<bool>::new(explicit)),
-        ));
-        s.with_opt_param_fields(v)
+        s.update_opt_param_fields(|v| {
+            v.push(lean_types::Prod::new(
+                field_name,
+                lean_types::Prod::new(field_type, lean_types::Boxed::<bool>::new(explicit)),
+            ))
+        })
     });
     run(m, &r#loop)
 }

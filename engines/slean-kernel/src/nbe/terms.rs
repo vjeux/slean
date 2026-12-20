@@ -143,7 +143,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut body = e;
         if sub != Sub::ID {
             let (ps, vs) = self.sub_args[sub.0 as usize].clone();
-            body = crate::expr::instantiate_lparams(&mut self.st, body, &ps, &vs);
+            body = crate::expr::instantiate_lparams(&mut self.st, body, &ps, &vs, false);
         }
         Ok(crate::expr::instantiate_rev(&mut self.st, body, &subst))
     }
@@ -151,21 +151,46 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The type of a lambda ([`Tag::PiTyped`]): its binder, then the type of its body under a local
     /// for it, abstracted. The local's term is the same for every local of its index (above any
     /// query local's), so the terms read back under it stay good for the next local of that index.
+    /// A chain of them (the type of `fun a b c => …`) is read back under one local per binder and
+    /// abstracted once: abstracting each binder's local over all of the type below it was
+    /// quadratic in the chain (a fifth of an inductive block's check on Mathlib's first types).
     fn lambda_type_term(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
-        let n = self.node(v);
-        let lam = self.ex(ExprId(n.a));
-        let (x, bi) = (lam.binder_name(), lam.binder_info());
-        let dom = self.dom(v)?;
-        let dom_term = self.term_of(dom, rb)?;
-        let local = self.open_local(dom, V::NONE);
-        let i = self.node(local).a;
-        let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
-        rb.locals.insert(i, fv);
-        let b = self.inst(v, local).and_then(|body| self.term_of(body, rb));
-        rb.locals.remove(&i);
-        self.close(local);
-        let body = crate::expr::abstract_fvars(&mut self.st, b?, &[fv]);
-        Ok(self.st.mk_pi(x, dom_term, body, bi))
+        // (binder name and info, domain read back, local, its term), outermost first.
+        let mut levels: smallvec::SmallVec<[(NameId, BinderInfo, ExprId, V, ExprId); 8]> =
+            smallvec::SmallVec::new();
+        let mut cur = v;
+        let body = loop {
+            let n = self.node(cur);
+            let (x, bi) = (
+                self.st.binder_name(ExprId(n.a)),
+                self.st.binder_info(ExprId(n.a)),
+            );
+            let dom = match self.dom(cur).and_then(|d| Ok((d, self.term_of(d, rb)?))) {
+                Ok(d) => d,
+                Err(err) => break Err(err),
+            };
+            let local = self.open_local(dom.0, V::NONE);
+            let i = self.node(local).a;
+            let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
+            rb.locals.insert(i, fv);
+            levels.push((x, bi, dom.1, local, fv));
+            match self.inst(cur, local) {
+                Ok(b) if self.node(b).tag == Tag::PiTyped && !rb.done.contains_key(&b) => cur = b,
+                Ok(b) => break self.term_of(b, rb),
+                Err(err) => break Err(err),
+            }
+        };
+        for &(_, _, _, local, _) in levels.iter().rev() {
+            rb.locals.remove(&self.node(local).a);
+            self.close(local);
+        }
+        let fvs: smallvec::SmallVec<[ExprId; 8]> = levels.iter().map(|l| l.4).collect();
+        let mut t = crate::expr::abstract_fvars(&mut self.st, body?, &fvs);
+        for (k, &(x, bi, dom, _, _)) in levels.iter().enumerate().rev() {
+            let dom = crate::expr::abstract_fvars(&mut self.st, dom, &fvs[..k]);
+            t = self.st.mk_pi(x, dom, t, bi);
+        }
+        Ok(t)
     }
 
     /// The query's answer ([`super::Worker::query`]), its locals open (`locals[i]` the value of
@@ -361,11 +386,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// local `x`, kept in its declaration for the local context of an exception (spec 014 FR31).
     #[inline]
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
-        let b = self.ex(binder);
+        let (name, bi) = (self.st.binder_name(binder), self.st.binder_info(binder));
         let i = self.node(x).a as usize;
         let d = &mut self.lctx[i];
-        d.name = b.binder_name();
-        d.bi = b.binder_info();
+        d.name = name;
+        d.bi = bi;
     }
 
     /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's

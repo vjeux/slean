@@ -24,7 +24,6 @@ use std::cell::RefCell;
 /// the state of the module that owns it, which reads and writes it through a [`Field`].
 #[derive(Default)]
 pub struct ElabSession {
-    pub(crate) whnf_memo: crate::meta::whnf_memo::Session,
     pub(crate) whnf: crate::meta::whnf::Session,
     pub(crate) offset: crate::meta::offset::Session,
     pub proof_cache: crate::elab::proof_cache::Session,
@@ -78,7 +77,6 @@ impl ElabSession {
     }
 
     fn reset(&self) {
-        self.whnf_memo.reset();
         self.whnf.reset();
         self.offset.reset();
         self.proof_cache.reset();
@@ -89,10 +87,17 @@ impl ElabSession {
     }
 }
 
+/// spec 044 FR3: resets this thread's session and releases its identity memos, on a thread that
+/// starts running another session's work (a task manager's worker).
+pub fn reset_thread() {
+    reset();
+}
+
 /// Resets this thread's session and releases its identity memos.
 fn reset() {
     SESSION.with(ElabSession::reset);
     slean_rt::containers::id_memo::release_thread_memos();
+    crate::env::pack_read::release_open();
 }
 
 /// Replaces a cell's value with its default (the part's reset).

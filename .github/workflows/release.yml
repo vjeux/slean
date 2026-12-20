@@ -15,7 +15,7 @@ on:
       lean_version:
         description: "The tag's Lean version, for example 4.35.0"
         required: true
-        default: "4.35.0"
+        default: "4.36.0"
       commit:
         description: "The commit to build (the release draft's); empty: the run's ref"
         required: false
@@ -145,11 +145,9 @@ jobs:
           llvm-strip --version
           zstd --version
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
-      # version's tag (target/lean4 for 4.35.0, target/lean4-<minor> for another version).
-      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.35.0'
+      # version's tag (`target/lean4`).
+      - if: runner.os != 'Windows' && env.PROFILE == 'pgo'
         run: rm -rf target/lean4 && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
-      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version != '4.35.0'
-        run: rm -rf "target/lean4-${LEAN%.*}" && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 "target/lean4-${LEAN%.*}"
       # Zero stock Lean, zero elan, zero bootstrap across all 5 platforms (spec 004 FR31, spec 035 FR4, DEC-9).
       - if: runner.os != 'Windows' && matrix.platform != 'linux'
         run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" --jobs 3

@@ -302,11 +302,14 @@ fn keys_as_pattern_go(
     match key.view() {
         KeyView::Const { a0, a1 } => {
             // `mkConstWithLevelParams declName`.
-            let Some(info) = crate::meta::imports::environment_find_q(&m.env(), a0) else {
+            use lean_types::lean::declaration::ConstantValApi as _;
+            let Some(cval) =
+                m.with_env_ref(|env| crate::env::environment::find_const_val_info(env, a0, false))
+            else {
                 // `getConstInfo`'s unknown-constant error.
                 return crate::core::rt::monad_env::throw_unknown_constant(m, a0.clone());
             };
-            let ps = crate::data::vocab::declaration::level_params(&info);
+            let ps = cval.level_params();
             let us =
                 lean_types::List::from_vec(ps.iter().map(|p| Level::param(p.clone())).collect());
             let f = of_expr(&Expr::r#const(a0.clone(), us));

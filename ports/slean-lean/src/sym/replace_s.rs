@@ -188,12 +188,8 @@ fn call_lean_fn(
     use lean_types::OptionApi as _;
     use lean_types::init::prelude::ResultView;
     use lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonStateApi as _;
-    use slean_rt::containers::PersistentHashSetExt as _;
-    let set = std::mem::replace(
-        &mut b.set,
-        crate::sym::alpha_share_common_safe::Set::empty(),
-    );
-    let st = ShareState::mk(set.into_obj());
+    let set = std::mem::replace(&mut b.set, lean_obj::Obj::boxed(0));
+    let st = ShareState::mk(set);
     let r = lean_obj::closure::Closure::cast_ref(f).clone().apply(vec![
         e.clone().into_obj(),
         lean_obj::Nat::from_u64(offset as u64).into_obj(),
@@ -207,7 +203,7 @@ fn call_lean_fn(
         ResultView::Error { a0, a1 } => (Err(a0.clone()), a1.clone()),
         _ => unreachable!("EStateM.Result: a constructor"),
     };
-    b.set = crate::sym::alpha_share_common_safe::Set::cast_ref(st.set()).clone();
+    b.set = st.set().clone();
     out
 }
 

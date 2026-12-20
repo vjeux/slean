@@ -7,8 +7,8 @@ use crate::core::rt::core_m::CoreM;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::elab::info_tree::types::{
-    ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoState, InfoStateApi as _, InfoTree,
-    InfoTreeApi as _, TermInfo, TermInfoApi as _,
+    ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoStateApi as _, InfoTree, InfoTreeApi as _,
+    TermInfo, TermInfoApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -25,11 +25,8 @@ pub fn push_info_leaf_core(m: &mut CoreM<'_>, info: Info) {
         info,
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
-    m.state().update(|s| {
-        let is: InfoState = s.info_state().clone();
-        let trees = is.trees().clone().push(leaf);
-        s.with_info_state(is.with_trees(trees))
-    });
+    m.state()
+        .update(|s| s.update_info_state(|is| is.update_trees(|trees| trees.push(leaf))));
 }
 
 /// `addConstInfo stx n expectedType?` in `CoreM`: a term info leaf for the constant at its own

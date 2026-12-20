@@ -1,8 +1,8 @@
 //! spec 003 FR18: every untrusted-input boundary takes mutated inputs (bits, words set to
 //! boundary values, plausible pointers and offsets, truncations, chunks deleted, duplicated and
 //! swapped) and accepts or refuses each, never panicking: `.olean` regions as Lean's reader
-//! validates them and as slean-olean decodes them, `.slean-regions` archives, `.slean` value
-//! stores, databases, heap image sections and sealed images, and JSON texts. The seeds are
+//! validates them and as slean-olean decodes them, `.slean-regions` archives, JSON texts, REPL
+//! sessions and language server input. The seeds are
 //! written by slean's own writers from two modules compiled by `$LEAN_SYSROOT`'s Lean v4.36.0
 //! (the binary-format suites are skipped without it); each case's input is the same on every run
 //! (`slean_fuzz::run::input` gives a failing case's back). `SLEAN_FUZZ_CASES=N` runs N mutations
@@ -102,8 +102,8 @@ fn olean_files_decode_or_refuse() {
     report("olean_decode", &r, f.oleans.len(), start);
 }
 
-/// spec 003 FR18, spec 017 FR22: `.slean-regions` archives, plain and content-addressed: their
-/// tables, and each entry's region read through them.
+/// spec 003 FR18, spec 017 FR22: `.slean-regions` archives: their tables, and each entry's
+/// region read through them.
 #[test]
 fn region_archives_open_or_refuse() {
     let Some(f) = fixture() else { return };
@@ -115,59 +115,6 @@ fn region_archives_open_or_refuse() {
         targets::regions_archive(b, &run_dir)
     });
     report("regions_archive", &r, seeds.len(), start);
-}
-
-/// spec 003 FR18, spec 017 FR40, spec 017 FR49: `.slean` value stores, shipped and local: decoded
-/// whole and segment by segment (`values::Lazy`), each module's files re-compacted.
-#[test]
-fn value_stores_decode_or_refuse() {
-    let Some(f) = fixture() else { return };
-    let seeds = seeds::stores(&f.modules).unwrap();
-    let start = std::time::Instant::now();
-    let r = run("store", &seeds, cases(800), targets::store);
-    report("store", &r, seeds.len(), start);
-}
-
-/// spec 003 FR18, spec 017: database files opened, checked whole, and read back when valid.
-#[test]
-fn databases_open_or_refuse() {
-    let Some(f) = fixture() else { return };
-    let seeds = seeds::databases(&f.modules).unwrap();
-    let dir = scratch("databases");
-    let start = std::time::Instant::now();
-    let r = run("database", &seeds, cases(100), |b| {
-        targets::database(b, &dir)
-    });
-    report("database", &r, seeds.len(), start);
-}
-
-/// spec 003 FR18, spec 011 FR16: heap image data sections validated as slean-image validates
-/// them after their MAC.
-#[test]
-fn image_sections_validate_or_refuse() {
-    let Some(f) = fixture() else { return };
-    let seeds = seeds::image_sections(&f.oleans);
-    let start = std::time::Instant::now();
-    let r = run("image_section", &seeds, cases(3000), targets::image_section);
-    report("image_section", &r, seeds.len(), start);
-}
-
-/// spec 003 FR18, spec 011 FR11: a sealed image is accepted unchanged only; every mutation of it
-/// fails its MAC.
-#[test]
-fn sealed_images_open_only_unchanged() {
-    let Some(f) = fixture() else { return };
-    let (_, sealed) = seeds::image_trailers(&f.oleans);
-    let start = std::time::Instant::now();
-    let r = run("image_sealed", &sealed, cases(2000), |b| {
-        let o = targets::image_sealed(b);
-        assert!(
-            o == Outcome::Refused || sealed.iter().any(|s| s.as_slice() == b),
-            "a changed sealed image was accepted"
-        );
-        o
-    });
-    report("image_sealed", &r, sealed.len(), start);
 }
 
 /// spec 003 FR18: JSON texts (the language server's messages and the REPL's commands) parse or
@@ -203,10 +150,6 @@ fn replay() {
         "olean_region" => Box::new(targets::olean_region),
         "olean_decode" => Box::new(targets::olean_decode),
         "regions_archive" => Box::new(|b| targets::regions_archive(b, &scratch("replay-run"))),
-        "store" => Box::new(targets::store),
-        "database" => Box::new(|b| targets::database(b, &scratch("replay-run"))),
-        "image_section" => Box::new(targets::image_section),
-        "image_sealed" => Box::new(targets::image_sealed),
         "json" => Box::new(targets::json),
         "repl" => Box::new(targets::repl),
         "lsp" => Box::new(targets::lsp),
@@ -220,10 +163,6 @@ fn replay() {
             let seeds = match suite {
                 "olean_region" | "olean_decode" => f.oleans.clone(),
                 "regions_archive" => seeds::archives(&f.modules, &f.lib, &dir).unwrap(),
-                "store" => seeds::stores(&f.modules).unwrap(),
-                "database" => seeds::databases(&f.modules).unwrap(),
-                "image_section" => seeds::image_sections(&f.oleans),
-                "image_sealed" => seeds::image_trailers(&f.oleans).1,
                 "json" => seeds::json(),
                 "lsp" => seeds::lsp(),
                 _ => seeds::repl(),

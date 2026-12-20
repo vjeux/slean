@@ -1176,11 +1176,6 @@ fn synth_instance_search(
             m.ctx().synth_pending_depth().clone(),
         );
         let cached = m.with_state(|s| s.cache().synth_instance().find(&key).cloned());
-        crate::meta::whnf_memo::log_lookup(
-            crate::meta::imports::CACHE_SYNTH_INSTANCE,
-            key.as_obj(),
-            cached.as_ref().map(|a| a.as_obj()),
-        );
         if let Some(abst) = cached {
             trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
             let result = cache::apply_cached_abstract_result_q(m, ty.clone(), abst)?;
@@ -1793,3 +1788,6 @@ pub mod lean_consts {
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
 }
+
+/// No-op on v4.35 (no v4.36 SynthInstanceCacheKey template).
+pub(crate) fn nested_key_template(_m: &MetaM<'_>) {}

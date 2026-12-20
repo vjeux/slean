@@ -26,21 +26,64 @@ struct ToPull {
     used: FVarIdHashSet,
 }
 
-/// `PullM`'s state, the `List ToPull` with its head first: pass-internal (spec 023 FR71).
-type PullState = Vec<ToPull>;
+/// `PullM`'s state, the `List ToPull` with its head first, and how many of the declarations being
+/// pulled (in the list, or in an enclosing `addToPull`'s saved one) use each variable: a variable
+/// none uses has no dependents, found without asking each declaration (a long run of `let`s asked
+/// every pending declaration at each `let`). Pass-internal (spec 023 FR71).
+#[derive(Default)]
+struct PullState {
+    list: Vec<ToPull>,
+    uses: rustc_hash::FxHashMap<FVarId, u32>,
+}
+
+impl PullState {
+    /// The state holding `list`.
+    fn of_list(list: Vec<ToPull>) -> PullState {
+        let mut st = PullState {
+            list: Vec::new(),
+            uses: Default::default(),
+        };
+        for p in &list {
+            st.count(p);
+        }
+        st.list = list;
+        st
+    }
+
+    /// `p`'s variables counted as used by a declaration being pulled.
+    fn count(&mut self, p: &ToPull) {
+        p.used
+            .fold((), |(), x| *self.uses.entry(x.clone()).or_insert(0) += 1);
+    }
+
+    /// `p`, out of the state, no longer counted.
+    fn uncount(&mut self, p: &ToPull) {
+        p.used.fold((), |(), x| {
+            if let Some(n) = self.uses.get_mut(x) {
+                *n -= 1;
+                if *n == 0 {
+                    self.uses.remove(x);
+                }
+            }
+        });
+    }
+}
 
 /// `PullFunDecls.findFVarDirectDeps`: takes out of the state the declarations that use
 /// `fvar_id`. Lean's `go` prepends, so both the kept state and the result come out reversed.
 fn find_fvar_direct_deps(st: &mut PullState, fvar_id: &FVarId) -> Vec<ToPull> {
-    if !st.iter().any(|info| info.used.contains(fvar_id)) {
+    if !st.uses.contains_key(fvar_id) || !st.list.iter().any(|info| info.used.contains(fvar_id)) {
         return Vec::new();
     }
-    let (mut dep, mut keep): (Vec<ToPull>, Vec<ToPull>) = std::mem::take(st)
+    let (mut dep, mut keep): (Vec<ToPull>, Vec<ToPull>) = std::mem::take(&mut st.list)
         .into_iter()
         .partition(|a| a.used.contains(fvar_id));
     keep.reverse();
     dep.reverse();
-    *st = keep;
+    st.list = keep;
+    for p in &dep {
+        st.uncount(p);
+    }
     dep
 }
 
@@ -122,16 +165,21 @@ fn attach_params_deps(st: &mut PullState, params: &LArray<Param>, k: Code) -> Co
 
 /// `PullFunDecls.attachJps`.
 fn attach_jps(st: &mut PullState, k: Code) -> Code {
-    let (funs, jps): (Vec<ToPull>, Vec<ToPull>) =
-        std::mem::take(st).into_iter().partition(|info| info.is_fun);
-    *st = funs;
+    let (funs, jps): (Vec<ToPull>, Vec<ToPull>) = std::mem::take(&mut st.list)
+        .into_iter()
+        .partition(|info| info.is_fun);
+    st.list = funs;
+    for p in &jps {
+        st.uncount(p);
+    }
     let jps = find_fvar_deps_fixpoint(st, jps);
     attach(&jps, k)
 }
 
 /// `PullFunDecls.addToPull`.
 fn add_to_pull(m: &mut CompilerM<'_>, st: &mut PullState, is_fun: bool, decl: &FunDecl) -> Res<()> {
-    let saved = std::mem::take(st);
+    // The saved declarations stay counted: a variable of the code below is none of theirs.
+    let saved = std::mem::take(&mut st.list);
     let mut value = pull(m, st, decl.value())?;
     value = attach_params_deps(st, decl.params(), value);
     if is_fun {
@@ -149,10 +197,12 @@ fn add_to_pull(m: &mut CompilerM<'_>, st: &mut PullState, is_fun: bool, decl: &F
     )?;
     let used = fun_decl_used(&decl, FVarIdHashSet::empty());
     // `{ isFun, decl, used } :: s ++ saved`.
-    let mut new = vec![ToPull { is_fun, decl, used }];
-    new.append(st);
+    let p = ToPull { is_fun, decl, used };
+    st.count(&p);
+    let mut new = vec![p];
+    new.append(&mut st.list);
     new.extend(saved);
-    *st = new;
+    st.list = new;
     Ok(())
 }
 
@@ -206,12 +256,12 @@ fn pull(m: &mut CompilerM<'_>, st: &mut PullState, code: &Code) -> Res<Code> {
 /// `Lean.Compiler.LCNF.Decl.pullFunDecls`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.pullFunDecls", boxed)]
 pub fn decl_pull_fun_decls(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
-    let mut st = PullState::new();
+    let mut st = PullState::default();
     let value = match decl.value().view() {
         // `mapCodeM pull` then `mapCode (attach ps.toArray)`.
         DeclValueView::Code { code } => {
             let c = pull(m, &mut st, code)?;
-            DeclValue::code(attach(&st, c))
+            DeclValue::code(attach(&st.list, c))
         }
         // `mapCode` rebuilds an extern value.
         DeclValueView::Extern { extern_attr_data } => DeclValue::r#extern(extern_attr_data.clone()),
@@ -276,9 +326,9 @@ pub mod entries {
         m: &mut PullFunDeclsM<'_>,
         run: impl FnOnce(&mut CompilerM<'_>, &mut PullState) -> Res<T>,
     ) -> Res<T> {
-        let mut st: PullState = m.with_state(|s| s.iter().map(from_lean).collect());
+        let mut st = PullState::of_list(m.with_state(|s| s.iter().map(from_lean).collect()));
         let r = run(m.inner_mut(), &mut st);
-        m.state().update(|_| list(st));
+        m.state().update(|_| list(st.list));
         r
     }
 

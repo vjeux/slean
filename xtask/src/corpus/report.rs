@@ -587,6 +587,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
             outputs: Default::default(),
@@ -952,6 +953,7 @@ mod noop_tests {
             instructions: None,
             cycles: None,
             load1: None,
+            pss_anon_kb: None,
         }
     }
 

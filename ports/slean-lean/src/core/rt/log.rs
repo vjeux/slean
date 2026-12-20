@@ -77,10 +77,8 @@ pub fn core_log_message_at(
     let naming = NamingContext::mk(cold.curr_namespace().clone(), cold.open_decls().clone());
     let data = MessageData::with_naming_context(naming, msg.data().clone());
     let msg = msg.with_data(data);
-    st.modify(|s| {
-        let log = s.messages().clone();
-        s.with_messages(crate::data::vocab::message::add(msg, log))
-    });
+    // The log taken out of the state, so the message is pushed onto it in place.
+    st.modify(|s| s.update_messages(|log| crate::data::vocab::message::add(msg, log)));
 }
 
 /// What `logAt` needs of a monad: its `MonadLog` (reference, file map and name, `logMessage`),
@@ -182,10 +180,8 @@ impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
         let data =
             MessageData::with_naming_context(NamingContext::mk(ns, opens), msg.data().clone());
         let msg = msg.with_data(data);
-        self.state().update(|s| {
-            let log = s.messages().clone();
-            s.with_messages(crate::data::vocab::message::add(msg, log))
-        });
+        self.state()
+            .update(|s| s.update_messages(|log| crate::data::vocab::message::add(msg, log)));
     }
 }
 

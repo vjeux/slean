@@ -125,6 +125,37 @@ runtime_fns! {
     lean_profileit(category: Obj, opts: Obj, f: Obj, decl: Obj) -> Obj;
 }
 
+/// spec 044: how the interpreter learns the session bound to the calling thread and hands a session
+/// a reference to release when it ends (slean-rt-core's `session::bound_session_id` and
+/// `session::hold`), set by a process that runs sessions.
+/// The binding that changes `id`'s answer calls `slean_base::session_cache::follow` with it, as
+/// slean-rt-core's does, so that the interpreter's session caches start over (spec 003 FR22).
+#[derive(Clone, Copy)]
+pub struct SessionHooks {
+    /// The bound session's number, 0 for none.
+    pub id: fn() -> u64,
+    /// The bound session takes an owned reference to an object (its address).
+    pub hold: unsafe fn(usize),
+}
+
+static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
+
+/// spec 044 FR5: sets [`SessionHooks`], once, before any session runs.
+pub fn set_session_hooks(hooks: SessionHooks) {
+    let _ = SESSION_HOOKS.set(hooks);
+}
+
+/// spec 044 FR5: the number of the session bound to the calling thread, 0 for none or in a process
+/// that runs no sessions.
+pub fn session_id() -> u64 {
+    SESSION_HOOKS.get().map_or(0, |h| (h.id)())
+}
+
+/// The hooks a process running sessions set ([`set_session_hooks`]).
+pub fn session_hooks() -> Option<SessionHooks> {
+    SESSION_HOOKS.get().copied()
+}
+
 static FNS: OnceLock<Fns> = OnceLock::new();
 
 #[inline]
@@ -374,6 +405,15 @@ pub fn register_symbol(name: &str, addr: usize) {
         .write()
         .unwrap()
         .insert(name.to_string(), addr);
+    if name.starts_with("initialize_") {
+        note_initializers_changed();
+    }
+}
+
+/// A library was loaded, or a module initializer registered: a module found without a native
+/// initializer may have one now (spec 044 FR18: `slean_base::natives`).
+pub fn note_initializers_changed() {
+    slean_base::natives::note_initializers_changed();
 }
 
 /// The compiled code this process does not resolve by name (spec 004 FR26): `(exact names,
@@ -546,6 +586,7 @@ fn open_global(path: &Path) -> Result<*mut c_void, String> {
     let h = dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
         .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
     allow_native_object(path);
+    note_initializers_changed();
     Ok(h)
 }
 

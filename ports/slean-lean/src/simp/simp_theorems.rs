@@ -1117,7 +1117,12 @@ pub fn ignore_equations(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 /// `mkSimpEntryOfDeclToUnfold declName`.
 pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R<Vec<SimpEntry>> {
     let mut entries = Vec::new();
-    let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    let Some(info) =
+        m.with_env_ref(|env| crate::env::environment::find_meta(env, decl_name, false))
+    else {
+        return crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
+            .map(|_| Vec::new());
+    };
     if !crate::data::vocab::declaration::is_definition(&info) {
         let env = m.env().clone();
         let kind =

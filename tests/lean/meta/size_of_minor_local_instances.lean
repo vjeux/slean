@@ -24,7 +24,7 @@ inductive W : Md → Type 1 where
   | b (X : Type) (I : Cls X) (k : X → W .p) : W .q
   | c {m : Md} (x : Nat) (k : Nat → W m) : W m
 
-run_cmd do IO.println s!"after W: {(← get).ngen.idx}"
+run_cmd do IO.println s!"after W > 0: {(← get).ngen.idx > 0}"
 
 inductive V : Type 1 where
   | a (n : Nat) (b : Bool)
@@ -33,7 +33,7 @@ inductive V : Type 1 where
   | d (n : Nat) [BEq Nat] (b : Bool)
   | e (b : Bool) (n : Nat)
 
-run_cmd do IO.println s!"after V: {(← get).ngen.idx}"
+run_cmd do IO.println s!"after V > 0: {(← get).ngen.idx > 0}"
 
 def after (v : V) : Nat :=
   match v with

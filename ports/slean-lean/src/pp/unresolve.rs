@@ -135,6 +135,18 @@ thread_local! {
     static GLOBALS: RefCell<Kept<Globals>> = const { RefCell::new(Kept::empty()) };
 }
 
+/// spec 010 FR24: releases this thread's [`GLOBALS`], which hold the environment they were made
+/// for, as a task manager worker goes idle: a worker otherwise kept the last environment it
+/// unresolved names in (a session's, past the session, spec 044 OQ2).
+fn release_globals() {
+    let old = GLOBALS
+        .try_with(|g| g.try_borrow_mut().ok().map(|mut g| g.take()))
+        .ok()
+        .flatten();
+    // released outside the borrow (`take` forgot stale facts)
+    drop(old);
+}
+
 /// The user names of the local context's declarations, or `None` when one of them is an auxiliary
 /// declaration.
 fn local_user_names(lctx: &LocalContext) -> Option<Vec<Name>> {
@@ -197,6 +209,8 @@ pub fn unresolve_avoiding_locals(
         open_decls.as_obj(),
     ];
     let stale = GLOBALS.with(|g| {
+        static IDLE: std::sync::Once = std::sync::Once::new();
+        IDLE.call_once(|| slean_rt::task::on_worker_idle(release_globals));
         let mut g = g.borrow_mut();
         match g.get() {
             Some(gl) if gl.same(&objs) => None,

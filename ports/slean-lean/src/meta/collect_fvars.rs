@@ -12,8 +12,7 @@ use crate::meta::imports::MetaResult;
 use lean_obj::LArray;
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::metavar_context::LocalInstance;
-use lean_types::lean::util::collect_f_vars::{State, StateApi as _};
-use lean_types::prelude::*;
+use lean_types::lean::util::collect_f_vars::State;
 use slean_rt::containers::TreeSetExt as _;
 use slean_rt::containers::name::quick_cmp;
 

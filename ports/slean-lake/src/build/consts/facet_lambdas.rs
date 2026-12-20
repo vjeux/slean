@@ -215,6 +215,7 @@ fn fetch_art_core(
         "{}:{facet}",
         slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
     );
+    let module = lean_obj::Shared::new(m.clone());
     let info = crate::build::infos::module_facet_core(src.clone(), m);
     let pkg = lean_types::Option::<Obj>::cast_ref(pkg);
     let store = crate::build::job_m::Store::cast_ref(store);
@@ -228,7 +229,26 @@ fn fetch_art_core(
     // The JobM continuation: `(arts, fetch, pkg, stack, store, ctx, state, world)`.
     let k = Closure::from_fn(8, move |args| {
         let mut state = args[6].clone();
-        let Some(art) = pick(&args[0]) else {
+        // spec 017 FR63: in native mode a module's build wrote no C: its `:c` compiles it.
+        let picked = match pick(&args[0]) {
+            None if facet == "c" && crate::build::native_slean::enabled() => {
+                let pkg = lean_types::Option::<Obj>::cast_ref(&args[2]).clone();
+                let store = crate::build::job_m::Store::cast_ref(&args[4]);
+                let mut jm =
+                    crate::build::job_m::JobM::of(&args[1], &pkg, &args[3], store, &args[5], state);
+                let r =
+                    crate::build::module_imports::compile_c(&mut jm, module.get(), args[0].clone());
+                match r {
+                    Ok(a) => {
+                        state = jm.take_state();
+                        Some(a)
+                    }
+                    Err(f) => return jm.finish(Err(f)),
+                }
+            }
+            p => p,
+        };
+        let Some(art) = picked else {
             let log = lean_obj::LArray::<Obj>::cast_ref(state.ctor().expect("a JobState").field(0))
                 .clone();
             let pos = lean_obj::Nat::from_u64(log.len() as u64).into_obj();

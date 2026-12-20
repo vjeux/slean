@@ -1,12 +1,25 @@
-//! A global allocator for the plain `slean` build (no Lean runtime linked): the system
-//! allocator, asking for transparent huge pages on every large block.
+//! A global allocator for the plain `slean` build (no Lean runtime linked): small blocks from
+//! slean-rt's heap, large ones from the system allocator, asking for transparent huge pages on
+//! every large block.
 //!
 //! Checking a large export reads gigabytes at random: terms, values, the workers' tables.
 //! With 4 KB pages most of those reads also miss the TLB. On systems whose transparent
 //! huge pages are left to `madvise` (as on many Linux distributions), only memory that
 //! asks for them gets them. With them, LTS checked in 18.5 s instead of 23.5 s.
+//!
+//! spec 014 FR51: on Linux the blocks of up to 32 KB come from slean-rt's heap (a small-object
+//! allocator after mimalloc, [`slean_rt_core::alloc::RustAlloc`], which hands larger ones to the
+//! C library): the C library's `malloc`, `free` and `realloc` were 1.5% of a Mathlib check's
+//! instructions.
 
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout};
+
+/// The allocator the blocks come from.
+#[cfg(target_os = "linux")]
+const INNER: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
+/// The allocator the blocks come from.
+#[cfg(not(target_os = "linux"))]
+const INNER: std::alloc::System = std::alloc::System;
 
 /// Blocks at least this large ask for huge pages.
 #[cfg(target_os = "linux")]
@@ -15,8 +28,9 @@ const HUGE_MIN: usize = 4 << 20;
 #[cfg(target_os = "linux")]
 const HUGE_PAGE: usize = 2 << 20;
 
-/// The system allocator, with `MADV_HUGEPAGE` on the whole huge pages inside every block
-/// of at least 4 MB (Linux; elsewhere, the system allocator alone).
+/// slean-rt's heap for small blocks and the system allocator for large ones, with
+/// `MADV_HUGEPAGE` on the whole huge pages inside every block of at least 4 MB (Linux; elsewhere,
+/// the system allocator alone).
 pub struct HugePageAlloc;
 
 /// Asks for huge pages on the whole huge pages of `size` bytes at `p`.
@@ -37,34 +51,39 @@ fn hint(p: *mut u8, size: usize) {
     let _ = (p, size);
 }
 
-// SAFETY: every method passes its arguments on to the system allocator unchanged, so the
-// `GlobalAlloc` contract holds as it does for `System`; `hint` reads and writes no memory.
+// SAFETY: every method passes its arguments on to `INNER` unchanged, so the `GlobalAlloc`
+// contract holds as it does for `INNER` (which routes each block back by its layout); `hint`
+// reads and writes no memory.
 unsafe impl GlobalAlloc for HugePageAlloc {
+    #[inline]
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         // SAFETY: the caller's guarantees for `alloc`, passed on.
-        let p = unsafe { System.alloc(l) };
+        let p = unsafe { INNER.alloc(l) };
         hint(p, l.size());
         p
     }
 
+    #[inline]
     unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
         // SAFETY: the caller's guarantees for `alloc_zeroed`, passed on.
-        let p = unsafe { System.alloc_zeroed(l) };
+        let p = unsafe { INNER.alloc_zeroed(l) };
         hint(p, l.size());
         p
     }
 
+    #[inline]
     unsafe fn realloc(&self, p: *mut u8, l: Layout, new_size: usize) -> *mut u8 {
-        // SAFETY: the caller's guarantees for `realloc` (`p` came from this allocator,
-        // which is `System`'s), passed on.
-        let q = unsafe { System.realloc(p, l, new_size) };
+        // SAFETY: the caller's guarantees for `realloc` (`p` came from this allocator, which is
+        // `INNER`'s), passed on.
+        let q = unsafe { INNER.realloc(p, l, new_size) };
         hint(q, new_size);
         q
     }
 
+    #[inline]
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
-        // SAFETY: the caller's guarantees for `dealloc` (`p` came from `System`), passed on.
-        unsafe { System.dealloc(p, l) }
+        // SAFETY: the caller's guarantees for `dealloc` (`p` came from `INNER`), passed on.
+        unsafe { INNER.dealloc(p, l) }
     }
 }
 

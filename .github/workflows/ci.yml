@@ -26,8 +26,8 @@ env:
   #   (`initialize_Init_Meta`, ...), which only slean-cli's binary PROVIDEs as no-ops;
   #   slean-lake's tests/core_state.rs too (its other C entries come from its dev-dependencies);
   # - slean-lean (lib test), slean-leanexport (lib test), slean-leanchecker (lib test,
-  #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s, slean-image's
-  #   and slean-frontend's symbols (`lean_eval_const`, `slean_import_image_fast`, ...);
+  #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s and
+  #   slean-frontend's symbols (`lean_eval_const`, ...);
   # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs): their own
   #   `lean_io_eprintln`, which slean-init now defines too.
   REST: >-
@@ -37,7 +37,7 @@ env:
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.36.0's own toolchain (`LEAN_SYSROOT`, or `lean` on PATH: its
   # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (6), slean-cli's (1),
-  # slean-db's (41), slean-image's (8), slean-ir's (33), slean-olean's (11) and slean-pack's (3).
+  # slean-ir's (33), slean-olean's (11) and slean-pack's (3).
   # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
     --skip module_packs_give_back_the_module_files
@@ -50,55 +50,6 @@ env:
     --skip abi::tests_safe_views::hot_views_are_inline
     --skip abi::tests_safe_views::in_place_updates_on_request
     --skip serve_uses_slean_setup_file
-    --skip a_written_module_is_cached_as_written
-    --skip every_cut_and_change_of_a_database_is_refused_or_read_safely
-    --skip a_store_fills_the_region_cache_once
-    --skip database_constant_fingerprints_are_content_hashes
-    --skip extension_entry_fingerprints_are_content_hashes
-    --skip fingerprints_are_store_independent
-    --skip index_merkle_fingerprints_are_content_hashes
-    --skip table_builder_matches_fingerprinter
-    --skip a_store_held_part_reads_as_its_file
-    --skip a_module_record_past_the_imports_table_is_refused
-    --skip instance_tree_is_leans
-    --skip simp_trees_are_leans
-    --skip rust_readers_find_modules_held_natively
-    --skip a_database_builds_to_the_same_file_twice
-    --skip compressed_proofs_stay_within_the_cache_budget
-    --skip interface_and_proof_tiers_resolve_like_one_database
-    --skip a_read_only_cache_is_read_and_not_filled
-    --skip a_store_asked_from_rayon_jobs_does_not_deadlock_their_pool
-    --skip threads_asking_at_once_share_one_store
-    --skip stores_follow_their_files_and_stay_bounded
-    --skip build_open_and_look_up
-    --skip coded_sections_open_to_the_same_database
-    --skip compact_database_unpacks_to_the_same_database
-    --skip an_unwritable_cache_is_no_cache
-    --skip a_compact_database_keeps_its_value_store
-    --skip a_delta_of_parts_is_the_delta_of_their_files
-    --skip a_delta_store_holds_what_its_base_lacks
-    --skip a_hydrated_directory_holds_the_module_files
-    --skip a_hydrated_file_is_announced_once_in_place
-    --skip a_local_slean_file_round_trips_with_its_modules_ids
-    --skip a_module_given_as_bytes_encodes_like_its_files
-    --skip a_module_hydrates_from_a_prefix_of_the_store
-    --skip a_module_needs_the_shared_table_and_its_own_segment
-    --skip a_shipped_store_keeps_its_module_table_raw
-    --skip a_slean_file_stores_proof_term_cache_entries
-    --skip a_store_counting_more_objects_than_it_holds_is_refused
-    --skip a_store_records_lakes_hashes_of_its_modules_parts
-    --skip malformed_value_stores_are_refused
-    --skip the_same_closure_gives_the_same_store
-    --skip value_store_unpacks_to_the_module_files
-    --skip version_4_parts_round_trip
-    --skip an_image_never_overlaps_its_dependency_regions
-    --skip census_counts_without_forcing
-    --skip every_cut_and_flip_of_an_image_is_refused
-    --skip graph_round_trips_mapped_and_relocated
-    --skip images_of_unlisted_code_are_not_saved
-    --skip import_cache_hits_only_identical_keys
-    --skip markers_certify_only_the_identity_they_name
-    --skip tampered_images_are_refused
     --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer
     --skip compile_pile
@@ -182,6 +133,8 @@ jobs:
       # Every SLEAN_* variable the crates name is one slean-config lists (spec 007 FR8).
       - run: cargo xtask env-check
       - run: cargo xtask unsafe-report --check
+      # spec 003 FR22: no `thread_local!` keeps a session's values (a `session_cache!` does).
+      - run: cargo xtask global-state --thread-locals
       # (`cargo xtask abi-verify` reads Lean's Init and Std from the stock toolchain,
       # xtask/src/stock_lean.rs: it runs here again once that is retired.)
       # The disk left after the build and tests (the job outgrew the runner's disk on Dec 10).
@@ -209,7 +162,6 @@ jobs:
         --skip cache_keys_cover_the_environment_and_the_harness_version
         --skip checks_run_in_the_clients_directory
         --skip daemons_exit_over_budget_or_when_their_binary_changes
-        --skip daemons_read_images_without_writing_them
         --skip daemons_stop_and_exit_when_idle
         --skip executables_plan_as_lake_does
         --skip lake_command_lines_reach_a_lake_daemon
@@ -258,10 +210,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: >-
           cargo clippy --no-deps --all-targets
-          -p lean-glue -p slean-db -p slean-frontend -p slean-install
+          -p lean-glue -p slean-frontend -p slean-install
           -p slean-ir -p slean-olean -p slean-base -p slean-rt
           -p lean-obj-macros -p slean-rt-static -p slean-sat -p slean-sat-lean
-          -p slean-db
           -- -D warnings
 
   # slean itself, on a fresh clone and both platforms, built as a release builds it: from Rust and

@@ -409,6 +409,38 @@ static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
     >,
 );
 
+
+/// The unification hints' tree in `env` (`unificationHintExtension`'s state) for `whnf_shadow`.
+pub(crate) fn recorded_hints_tree(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::init::prelude::Name> {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::unification_hint::UnificationHintEntry,
+        lean_types::lean::meta::unification_hint::UnificationHints,
+    > = lean_obj::Value::from_obj(
+        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let env_ext = ext.ext().to_env_extension().clone();
+    use lean_obj::Value as _;
+    let st = crate::env::scoped_env_extension::get_state(
+        lean_types::init::prelude::Inhabited::<lean_obj::Obj>::cast_ref(
+            INST_INHABITED_UNIFICATION_HINTS.get().as_obj(),
+        ),
+        ScopedEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext.as_obj()),
+        env.clone(),
+        env_ext.async_mode(),
+    );
+    let hints: lean_types::lean::meta::unification_hint::UnificationHints =
+        lean_obj::Value::from_obj(st);
+    hints.discr_tree().clone()
+}
+
 /// `unificationHintExtension.getState (← getEnv)`: the unification hints in effect. Also simp's
 /// candidate rejector's (spec 023, tactics): a hint keyed by a head it compares may equate what
 /// the heads tell apart.

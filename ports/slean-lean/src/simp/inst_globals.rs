@@ -13,7 +13,7 @@
 use crate::core::rt::views::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::init::data::format::basic::Format;
 use lean_types::lean::to_expr::{ToExpr, ToExprApi};
 
 crate::static_name! {

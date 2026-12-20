@@ -21,8 +21,8 @@ use crate::core::rt::views::*;
 use crate::simp::runtime::*;
 use crate::simp::types::{R, mk_result};
 use lean_obj::Nat;
-use lean_types::lean::meta::tactic::simp::types::{ContextApi as _, Step, StepApi as _};
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
+use lean_types::lean::meta::tactic::simp::types::Step;
+use lean_types::lean::meta::transform::TransformStep;
 
 crate::static_name! {
     N_TRUE = "True";

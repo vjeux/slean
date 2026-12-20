@@ -115,9 +115,98 @@ fn root_lio(lg: &Logger, config: Obj) -> Result<Obj, ()> {
 }
 
 /// `Lake.loadWorkspace config`: the workspace with its dependencies resolved, from the manifest,
-/// or updated when `updateDeps` is set or there is no manifest.
+/// or updated when `updateDeps` is set or there is no manifest. spec 031 FR113: loaded natively
+/// when Lake's load would only read it (`super::native`), else by Lake's load below. Under
+/// `SLEAN_DEBUG=lake-catalog-check` (spec 031 FR114) both run, Lake's for the result, and the two
+/// workspaces' catalogs and logs are compared: one line on standard error says whether they
+/// match, or why the native load fell back.
 #[lean_obj::lean_export("Lake.loadWorkspace", io, boxed)]
 pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
+    let check = slean_base::debug("lake-catalog-check");
+    match super::native::load(&config) {
+        Ok(native) if !check => {
+            slean_base::logln!(
+                "lake-load",
+                "native: {} packages",
+                super::resolve::ws_size(&native.ws)
+            );
+            for i in &native.inputs {
+                slean_base::logln!("lake-load", "input {i}");
+            }
+            let lg = Logger(logger);
+            for e in native.log {
+                lg.entry(e);
+            }
+            Ok(native.ws)
+        }
+        Ok(native) => catalog_check(native, config, logger),
+        Err(why) => {
+            slean_base::logln!("lake-load", "fell back: {why}");
+            if check {
+                eprintln!(
+                    "slean lake-catalog-check: fell back ({}): {why}",
+                    why.kind()
+                );
+            }
+            lake_load_workspace(config, logger)
+        }
+    }
+}
+
+/// spec 031 FR114: Lake's load of `config` beside the native one's result, their catalogs and
+/// logs compared; Lake's workspace is the result.
+fn catalog_check(native: super::native::Loaded, config: Obj, logger: &Obj) -> Result<Obj, Obj> {
+    use std::sync::{Arc, Mutex};
+    let entries: Arc<Mutex<Vec<(u8, String)>>> = Arc::default();
+    let recorded = entries.clone();
+    let real = lean_obj::Shared::new(logger.clone());
+    // `logEntry e`, recorded, then the real logger's.
+    let recording = lean_obj::closure::Closure::from_fn(2, move |a: Vec<Obj>| {
+        if let Some(c) = a[0].ctor() {
+            let msg = LString::cast_ref(c.field(0)).as_str().to_string();
+            recorded.lock().unwrap().push((c.u8(0), msg));
+        }
+        let f = lean_obj::closure::Closure::from_obj(real.get().clone());
+        f.apply2(a[0].clone(), a[1].clone())
+    })
+    .into_obj();
+    let r = lake_load_workspace(config, &recording);
+    let lake_log = entries.lock().unwrap().clone();
+    let native_log: Vec<(u8, String)> = native
+        .log
+        .iter()
+        .filter_map(|e| {
+            let c = e.ctor()?;
+            Some((c.u8(0), LString::cast_ref(c.field(0)).as_str().to_string()))
+        })
+        .collect();
+    let a = super::catalog::project(&native.ws);
+    let verdict = match &r {
+        Err(_) => "differs: Lake's load failed".to_string(),
+        Ok(ws) => {
+            let b = super::catalog::project(ws);
+            if let Some(d) = a.first_difference(&b) {
+                format!("differs: catalog {d}")
+            } else if native_log != lake_log {
+                format!("differs: log\n  native: {native_log:?}\n  lake:   {lake_log:?}")
+            } else {
+                format!(
+                    "matched: {} packages, {} modules",
+                    a.packages(),
+                    a.modules()
+                )
+            }
+        }
+    };
+    for l in &a.lines {
+        slean_base::logln!("lake-load", "catalog {l}");
+    }
+    eprintln!("slean lake-catalog-check: {verdict}");
+    r
+}
+
+/// Lake's own `loadWorkspace config` (`src/lake/Lake/Load/Workspace.lean`).
+fn lake_load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
     let lg = Logger(logger);
     let c = config.ctor().expect("a LoadConfig");
     let (reconfigure, update_deps, update_toolchain) = (c.u8(0) != 0, c.u8(1) != 0, c.u8(2) != 0);

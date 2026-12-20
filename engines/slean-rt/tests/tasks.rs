@@ -101,6 +101,22 @@ fn lean_finalize_thread_runs_the_threads_finalizers() {
     assert_eq!(runs_in(201..204), [202, 203, 201]);
 }
 
+/// spec 044 OQ2: a thread `spawn_lean_thread` made runs its finalizers when its function returns, the
+/// newest first, as `thread_main` in Lean's thread.cpp does: a session's threads end with it, and
+/// otherwise left what they kept for themselves over its objects (identity memos, slean-ir's
+/// cached interpreter), and with them the session's environment.
+#[test]
+fn a_lean_threads_finalizers_run_when_it_ends() {
+    slean_rt_core::init::spawn_lean_thread(None, || {
+        slean_rt_core::init::register_thread_finalizer(record, 401 as *mut c_void);
+        slean_rt_core::init::register_thread_finalizer(record, 402 as *mut c_void);
+    })
+    .expect("the thread")
+    .join()
+    .unwrap();
+    assert_eq!(runs_in(401..403), [402, 401]);
+}
+
 unsafe extern "C-unwind" fn slow_eight(_unit: *mut lean_object) -> *mut lean_object {
     std::thread::sleep(Duration::from_millis(100));
     lean_box(8)

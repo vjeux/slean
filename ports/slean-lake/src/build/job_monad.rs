@@ -366,6 +366,21 @@ lean_obj::import! {
     fn task_map_core(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
 }
 
+/// spec 045 FR6: `f` run with the job `j`'s value once its task has finished successfully (`None`
+/// when it failed; at once when it has finished), the map kept alive by the runtime: nothing holds
+/// its result.
+pub(crate) fn on_finished(j: &Obj, f: impl FnOnce(Option<&Obj>) + Send + 'static) {
+    let f = std::sync::Mutex::new(Some(f));
+    let map = Closure::from_fn(1, move |args| {
+        if let Some(f) = f.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let (tag, value, _) = result_parts(&args[0]);
+            f((tag == 0).then_some(&value));
+        }
+        Obj::boxed(0)
+    });
+    drop(task_map_core(map.into_obj(), job_field(j, 0), 0, 1, 1));
+}
+
 fn job_field(j: &Obj, i: usize) -> Obj {
     j.ctor().expect("a Job").field(i).clone()
 }
@@ -683,7 +698,8 @@ lean_obj::import! {
 
 /// The SpawnM/JobM context: index build function, package, call stack, store and build context,
 /// shared with the task threads.
-struct Ctx {
+#[derive(Clone)]
+pub(crate) struct Ctx {
     fetch: lean_obj::Shared<Obj>,
     pkg: lean_obj::Shared<Obj>,
     stack: lean_obj::Shared<Obj>,
@@ -692,7 +708,13 @@ struct Ctx {
 }
 
 impl Ctx {
-    fn new(fetch: Obj, pkg: &LOption<Obj>, stack: &Obj, store: &Store, ctx: &Obj) -> Ctx {
+    pub(crate) fn new(
+        fetch: Obj,
+        pkg: &LOption<Obj>,
+        stack: &Obj,
+        store: &Store,
+        ctx: &Obj,
+    ) -> Ctx {
         Ctx {
             fetch: lean_obj::Shared::new(fetch),
             pkg: lean_obj::Shared::new(pkg.as_obj().clone()),
@@ -700,6 +722,25 @@ impl Ctx {
             store: lean_obj::Shared::new(store.as_obj().clone()),
             ctx: lean_obj::Shared::new(ctx.clone()),
         }
+    }
+
+    /// Runs `f` with a `JobM` built from this `Ctx` and `state`.
+    pub(crate) fn with_job_m<R>(
+        &self,
+        state: Obj,
+        f: impl FnOnce(&mut crate::build::job_m::JobM<'_>) -> R,
+    ) -> R {
+        let pkg = LOption::<Obj>::cast_ref(self.pkg.get());
+        let store = Store::cast_ref(self.store.get());
+        let mut jm = crate::build::job_m::JobM::of(
+            self.fetch.get(),
+            pkg,
+            self.stack.get(),
+            store,
+            self.ctx.get(),
+            state,
+        );
+        f(&mut jm)
     }
 
     /// `act.toFn fetch pkg? stack store ctx s` (a `JobM` action).
@@ -883,6 +924,77 @@ fn with_task(j: &Obj, task: Obj, kind: Obj) -> Obj {
 fn mixed_state(trace: &Obj, s: Obj) -> Obj {
     let st = s.ctor().expect("a JobState").field(1).clone();
     with_trace(s, crate::build::trace::build_trace_mix(trace.clone(), st))
+}
+
+/// Outcome of a continuation passed to [`bind_job_task`]: either an already-finished `EResult`
+/// (`Done`) or a `Task (EResult ...)` (`Async`, e.g. an `IO.Promise` resolved by `lean_runner`).
+pub(crate) enum JobStep {
+    Done(Obj),
+    Async(Obj),
+}
+
+/// Creates a fresh `(promise, task)` pair where `task : Task α` resolves directly to `val` once
+/// [`resolve_promise`] is called on `promise` (unwrapping `Option α` inline via `sync = 1`).
+pub(crate) fn promise_task() -> (lean_obj::Shared<Obj>, Obj) {
+    let p = lean_types::externs::init::system::promise::new::<Obj>();
+    let opt_task = lean_types::externs::init::system::promise::result_q(&p);
+    let unwrap = Closure::from_fn(1, move |args| {
+        args[0]
+            .ctor()
+            .expect("Lake lean_runner promise dropped without resolving")
+            .field(0)
+            .clone()
+    });
+    let task = task_map_core(unwrap.into_obj(), opt_task.into_obj(), 0, 1, 0);
+    (lean_obj::Shared::new(p.into_obj()), task)
+}
+
+/// Resolves a promise created by [`promise_task`] with `value`.
+pub(crate) fn resolve_promise(promise: &lean_obj::Shared<Obj>, value: Obj) {
+    let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise.get());
+    let _ = lean_types::externs::init::system::promise::resolve(value, p);
+}
+
+/// Like [`map_m`], except `body` runs directly in Rust and may return either a finished `EResult`
+/// (`JobStep::Done`, zero overhead) or an asynchronous `Task` (`JobStep::Async`), freeing the
+/// `TaskManager` worker immediately while waiting for an external or in-process slot (spec 044 DEC-8).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn bind_job_task(
+    kind: Obj,
+    j: Obj,
+    body: impl Fn(Ctx, Obj, Obj) -> JobStep + Send + Sync + 'static,
+    sync: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let c = Ctx::new(fetch, pkg, stack, store, ctx);
+    let trace = lean_obj::Shared::new(trace.clone());
+    let k = Closure::from_fn(2, move |args| {
+        let (tag, a, s) = result_parts(&args[0]);
+        if tag != 0 {
+            return lean_obj::LTask::pure(args[0].clone()).into_obj();
+        }
+        if c.canceled() {
+            return lean_obj::LTask::pure(canceled_result(s)).into_obj();
+        }
+        let s = mixed_state(trace.get(), s);
+        match body(c.clone(), a, s) {
+            JobStep::Done(r) => lean_obj::LTask::pure(r).into_obj(),
+            JobStep::Async(t) => t,
+        }
+    });
+    let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
+    let t: lean_types::Task<Obj> = lean_types::externs::init::system::io::base_io_bind_task(
+        task,
+        k.into_obj(),
+        Nat::from_u64(0),
+        sync,
+    );
+    with_task(&j, t.into_obj(), kind)
 }
 
 /// `Lake.Job.mapM self f prio sync`: `f` on the job's value, in a task once it has finished

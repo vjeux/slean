@@ -560,9 +560,6 @@ fn lib_has_root(lib: &std::path::Path, r: &str) -> bool {
     lib.join(format!("{r}.ir")).is_file()
         || lib.join(format!("{r}.olean")).is_file()
         || lib.join(format!("{r}.slean")).is_file()
-        || slean_db::native::store_modules(&lib.to_string_lossy())
-            .iter()
-            .any(|m| m == r)
 }
 
 /// Path to `lean.h`: prefer the toolchain's `include/lean/lean.h` if present, else slean's own
@@ -577,8 +574,7 @@ fn resolve_lean_h(base: &std::path::Path) -> PathBuf {
     }
 }
 
-/// The module roots of a build directory: its top-level `.olean`/`.slean` files or `.store.slean`
-/// top-level entries.
+/// The module roots of a build directory: its top-level `.olean`/`.slean` files.
 fn roots_of(lib: &std::path::Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(lib)
         .into_iter()
@@ -586,20 +582,11 @@ fn roots_of(lib: &std::path::Path) -> Vec<String> {
         .flatten()
         .filter_map(|e| {
             let p = e.path();
-            let name = e.file_name().to_string_lossy().into_owned();
-            if name == slean_db::native::STORE_FILE {
-                return None;
-            }
             (p.extension().is_some_and(|x| x == "olean" || x == "slean"))
                 .then(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
                 .flatten()
         })
         .collect();
-    for m in slean_db::native::store_modules(&lib.to_string_lossy()) {
-        if !m.contains('.') {
-            v.push(m);
-        }
-    }
     v.sort();
     v.dedup();
     v

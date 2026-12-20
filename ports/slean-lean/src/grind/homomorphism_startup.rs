@@ -43,8 +43,10 @@ fn initial_state() -> Obj {
     boxed
 )]
 pub fn init_fn_hom_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    crate::grind::types_solvers::register_solver_extension(initial_pap(initial_state()).into_obj())
-        .map(lean_obj::Value::into_obj)
+    crate::grind::types_solvers::register_builtin_solver_extension(
+        initial_pap(initial_state()).into_obj(),
+    )
+    .map(lean_obj::Value::into_obj)
 }
 
 /// `return s` (`initFn._lam_0`, over the initial state): the `EST.Out` the compiled lambda

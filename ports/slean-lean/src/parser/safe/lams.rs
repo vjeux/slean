@@ -206,8 +206,7 @@ pub fn with_forbidden_lam_0(tk: Obj, c: Obj) -> Obj {
         if c.forbidden_tks().iter().any(|t| t.as_str() == tk.as_str()) {
             return c.into_obj();
         }
-        let tks = c.forbidden_tks().clone().push(tk);
-        c.with_forbidden_tks(tks).into_obj()
+        c.update_forbidden_tks(|tks| tks.push(tk)).into_obj()
     }
 }
 /// `mergeForbiddenTks init tks`: `init` with each token of `tks` not among `init`'s own appended.

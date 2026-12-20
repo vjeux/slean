@@ -3,8 +3,10 @@
 //! from an earlier run. [`fast`] holds the decisions that need no Lean objects (where the edit
 //! is, whether a recorded read sees a change), [`lean`] the Lean side (a processed file's
 //! commands, what the edited commands changed, the report of a spliced run), for the language
-//! server's file worker (slean-server).
+//! server's file worker (slean-server), and [`batch`] the same cut-off for a batch run loading a
+//! snapshot (`--incr-load`, spec 043).
 #![forbid(unsafe_code)]
 
+pub mod batch;
 pub mod fast;
 pub mod lean;

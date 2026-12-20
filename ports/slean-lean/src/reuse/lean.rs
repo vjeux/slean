@@ -201,7 +201,7 @@ fn same_scopes(
 
 /// The constants a command added: the environment's private async constants (every constant it
 /// adds, synchronously or not, newest first) past those of the state before it.
-fn added_after(env: &LeanEnvironment, before: &LeanEnvironment) -> Vec<Name> {
+pub(crate) fn added_after(env: &LeanEnvironment, before: &LeanEnvironment) -> Vec<Name> {
     use lean_types::lean::environment::{
         AsyncConstApi as _, AsyncConstantInfoApi as _, AsyncConstsApi as _, VisibilityMapApi as _,
     };
@@ -1119,3 +1119,5 @@ pub fn parse_logged(cmd: &CommandParsedSnapshot) -> bool {
     let log = cmd.to_snapshot().diagnostics().msg_log();
     log.reported().view().size != &Nat::small(0) || log.unreported().view().size != &Nat::small(0)
 }
+
+pub(crate) fn same_obj(a: &Obj, b: &Obj) -> bool { same(a, b) }

@@ -1,7 +1,7 @@
-//! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (v4.36.0, as ported
-//! in [`crate::tc`]): quick checks, an argument probe for a common head, `whnf_core`,
-//! proof irrelevance, lazy delta reduction by definitional height, then congruence, eta,
-//! structure eta, string literal expansion and unit-like types.
+//! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (lean4
+//! `src/kernel/type_checker.cpp`, v4.36.0): quick checks, an argument probe for a common head,
+//! `whnf_core`, proof irrelevance, lazy delta reduction by definitional height, then congruence,
+//! eta, structure eta, string literal expansion and unit-like types.
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -112,6 +112,11 @@ fn pair(a: V, b: V) -> (u32, u32) {
 /// Steps for comparing the arguments of two applications of the same abbreviation or
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
+
+/// The definitions [`Vk::case_major`] looks through to the recursor a value cases with (a
+/// definition whose value applies a matcher, whose value applies `casesOn`, whose value applies
+/// the recursor), at most.
+const CASE_DEPTH: u32 = 3;
 
 /// Steps of Lean's lazy delta reduction replayed for its refusals, at most (spec 014 FR42).
 const REPLAY_STEPS: u32 = 32;
@@ -324,7 +329,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && self.levels_equiv(la, lb)
         {
             let key = pair(t, s);
-            if !self.deq_fail.contains_key(&key) {
+            if !self.deq_fail.contains_key(&key) && !self.cases_alike(t, s)? {
                 let budget = match h {
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
@@ -461,11 +466,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn type_of_data(&self, ty: ExprId) -> bool {
         let mut h = ty;
         let mut k = 0u32;
-        while let ExprView::App(f, _) = self.ex(h).view() {
+        while let Shape::App(f, _) = self.ex(h).shape() {
             h = f;
             k += 1;
         }
-        let ExprView::Const(n, _) = self.ex(h).view() else {
+        let Shape::Const(n, _) = self.ex(h).shape() else {
             return false;
         };
         self.decl(n).is_some_and(|d| {
@@ -477,7 +482,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Term `ty` past `k` Pi binders, if it has them.
     fn strip_pis(&self, mut ty: ExprId, k: u32) -> Option<ExprId> {
         for _ in 0..k {
-            let ExprView::Pi(_, _, b, _) = self.ex(ty).view() else {
+            let Shape::Pi(_, b) = self.ex(ty).shape() else {
                 return None;
             };
             ty = b;
@@ -487,7 +492,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// Whether term `s` is a sort whose level is never zero.
     fn positive_sort(&self, s: ExprId) -> bool {
-        let ExprView::Sort(l) = self.ex(s).view() else {
+        let Shape::Sort(l) = self.ex(s).shape() else {
             return false;
         };
         self.positive_level(l)
@@ -526,8 +531,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 (x > 0).then(|| self.mk_nat_small(x - 1))
             }
             Tag::NatBig => {
-                let x = self.big(n.a).clone() - 1u32;
-                Some(self.mk_nat(&x))
+                let x = self.big(n.a) - 1u32;
+                Some(self.mk_nat_owned(x))
             }
             Tag::App if n.c == 1 && V(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),
             _ => None,
@@ -540,14 +545,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.is_nat_zero(t) && self.is_nat_zero(s) {
             return Ok(self.builtins().nat.then_some(true));
         }
-        let pt = self.nat_pred(t);
-        let ps = self.nat_pred(s);
-        if let (Some(a), Some(b)) = (pt, ps)
-            && self.builtins().nat
-        {
-            return Ok(Some(self.def_eq_core(a, b)?));
+        // spec 014 FR59: both sides' predecessors only when both have one (Lean's
+        // `is_def_eq_offset` tests both first): a literal's is a value made for nothing otherwise.
+        if !(self.is_nat_offset(t) && self.is_nat_offset(s)) || !self.builtins().nat {
+            return Ok(None);
         }
-        Ok(None)
+        let (Some(a), Some(b)) = (self.nat_pred(t), self.nat_pred(s)) else {
+            return Ok(None);
+        };
+        Ok(Some(self.def_eq_core(a, b)?))
+    }
+
+    /// Whether [`Vk::nat_pred`] of `v` is a value: a literal past zero, or `Nat.succ` applied.
+    #[inline]
+    fn is_nat_offset(&self, v: V) -> bool {
+        let n = self.node(v);
+        match n.tag {
+            Tag::Nat => n.a != 0 || n.b != 0,
+            Tag::NatBig => true,
+            Tag::App => n.c == 1 && V(n.a) == self.w.nat_succ,
+            _ => false,
+        }
     }
 
     /// Lean's `try_unfold_proj_app`: an applied projection reduced with its structure in `whnf`,
@@ -727,7 +745,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     {
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
-                        if regular && !self.deq_fail.contains_key(&key) {
+                        if regular
+                            && !self.deq_fail.contains_key(&key)
+                            && !self.cases_alike(*t_n, *s_n)?
+                        {
                             // On a budget when the head is shallow (`EARLY_PROBE`; spec 014 FR38):
                             // a failing comparison of the arguments may cost what unfolding both
                             // sides does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG *
@@ -783,6 +804,113 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
+    /// spec 014 FR47: whether `t` and `s`, applications of one definition whose value cases on an
+    /// argument ([`Vk::case_major`]), take the same branch: that argument is the same constructor
+    /// application or literal on both sides, or reduces (within [`ABBREV_PROBE`] steps) to an
+    /// application of the same constructor on both. Unfolding both sides then lands on the same
+    /// branch, which reads only some of the other arguments, while comparing every argument
+    /// first may compare what neither side reads (`false && x =?= false && y` compared `x` with
+    /// `y`, two 600-element array computations, before taking the branch `false` of both: the
+    /// Lean Kernel Arena's `perf/short-circuit-and`).
+    fn cases_alike(&mut self, t: V, s: V) -> R<bool> {
+        let Some((c, _, k)) = self.const_head(t) else {
+            return Ok(false);
+        };
+        let Some(j) = self.case_major(c)? else {
+            return Ok(false);
+        };
+        if j >= k || self.head(s).1 != k {
+            return Ok(false);
+        }
+        let (a, b) = (self.arg(t, j), self.arg(s, j));
+        if a == b {
+            return Ok(self.ctor_of(a).is_some());
+        }
+        let (Some(a), Some(b)) = (
+            self.probe(ABBREV_PROBE, |k| k.whnf(a))?,
+            self.probe(ABBREV_PROBE, |k| k.whnf(b))?,
+        ) else {
+            return Ok(false);
+        };
+        Ok(match (self.ctor_of(a), self.ctor_of(b)) {
+            (Some(x), Some(y)) => x == y,
+            _ => false,
+        })
+    }
+
+    /// The constructor `v` applies: a constructor application's, `Nat.zero` or `Nat.succ` for a
+    /// `Nat` literal (of the built-in `Nat`, spec 014 FR20), `String.mk`'s name's stand-in
+    /// `NameId::ANONYMOUS` for a string literal.
+    fn ctor_of(&mut self, v: V) -> Option<NameId> {
+        match self.node(v).tag {
+            Tag::Nat | Tag::NatBig if self.builtins().nat => Some(if self.is_nat_zero(v) {
+                self.names.nat_zero
+            } else {
+                self.names.nat_succ
+            }),
+            Tag::Str => Some(NameId::ANONYMOUS),
+            _ => {
+                let (c, _, _) = self.const_head(v)?;
+                matches!(self.decl(c), Some(ConstantInfo::Ctor(_))).then_some(c)
+            }
+        }
+    }
+
+    /// spec 014 FR47: the argument definition `c`'s value cases on: the value is `fun x₁ … xₙ =>
+    /// r a₁ … aₘ` for a recursor `r` whose major premise is one of the `xᵢ`, or for a definition
+    /// `r` that cases on its argument `aⱼ`, one of the `xᵢ` (a matcher), at most [`CASE_DEPTH`]
+    /// definitions deep; once a session.
+    fn case_major(&mut self, c: NameId) -> R<Option<u32>> {
+        if let Some(&m) = self.case_majors.get(&c) {
+            return Ok(m);
+        }
+        let m = self.case_major_in(c, CASE_DEPTH)?;
+        self.case_majors.insert(c, m);
+        Ok(m)
+    }
+
+    fn case_major_in(&mut self, c: NameId, depth: u32) -> R<Option<u32>> {
+        self.ensure_const(c)?;
+        let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
+            return Ok(None);
+        };
+        let mut e = if L::LOADS {
+            self.def_value(c, d.value)?
+        } else {
+            d.value
+        };
+        let mut arity = 0u32;
+        while let Shape::Lam(_, b) = self.ex(e).shape() {
+            arity += 1;
+            e = b;
+        }
+        let mut args: smallvec::SmallVec<[ExprId; 8]> = smallvec::SmallVec::new();
+        while let Shape::App(f, a) = self.ex(e).shape() {
+            args.push(a);
+            e = f;
+        }
+        args.reverse();
+        let Shape::Const(h, _) = self.ex(e).shape() else {
+            return Ok(None);
+        };
+        self.ensure_const(h)?;
+        let at = match self.decl(h) {
+            Some(ConstantInfo::Rec(r)) => {
+                Some((r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize)
+            }
+            Some(ConstantInfo::Defn(_)) if depth > 0 => {
+                self.case_major_in(h, depth - 1)?.map(|j| j as usize)
+            }
+            _ => None,
+        };
+        Ok(
+            match at.and_then(|j| args.get(j)).map(|&a| self.ex(a).shape()) {
+                Some(Shape::BVar(i)) if i < arity => Some(arity - 1 - i),
+                _ => None,
+            },
+        )
+    }
+
     /// spec 014 FR42: Lean's kernel evaluates a closed built-in `Nat` operation at the top of each
     /// lazy delta step (`reduce_nat`), its arguments first, where the limits on its numerals, or on
     /// those an argument computes (`Nat.mod (…) (2 ^ 4294967296)`), can refuse the declaration. Where this kernel settles a comparison without evaluating such a side (the
@@ -791,9 +919,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// arguments are not literals within the budget is left as it is.
     fn refuse_as_lean(&mut self, v: V) -> R<()> {
         if self.is_nat_op_app(v) {
-            self.probe(ABBREV_PROBE, |k| k.reduce_nat(v))?;
+            self.replay_on_own_budget(|k| k.reduce_nat(v))?;
         }
         Ok(())
+    }
+
+    /// spec 014 FR42: `f`, a replay for Lean's refusals, on [`ABBREV_PROBE`] steps of its own: never
+    /// on the budget of a probe it runs in, which it would spend (a comparison settled inside an
+    /// argument probe replayed the evaluation of `[2, slowC, 1].sum`'s other side, spent the probe's
+    /// budget, and the probe's failure had `slowC`, 2^21 steps, evaluated: the Lean Kernel Arena's
+    /// unfold-before-literal, 1.2 s).
+    fn replay_on_own_budget<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
+        let outer = std::mem::replace(&mut self.budget, u64::MAX);
+        let r = self.probe(ABBREV_PROBE, f);
+        self.budget = outer;
+        r
     }
 
     /// spec 014 FR42: Lean's kernel compares the arguments of a common head first only for a regular
@@ -807,7 +947,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.open(t) || self.open(s) || !(self.holds_big_nat(t, 3) || self.holds_big_nat(s, 3)) {
             return Ok(());
         }
-        self.probe(ABBREV_PROBE, |k| k.replay_lazy_delta(t, s))?;
+        self.replay_on_own_budget(|k| k.replay_lazy_delta(t, s))?;
         Ok(())
     }
 
@@ -1050,7 +1190,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(mut body) = value {
             let mut consumed = 0u32;
             while consumed < k64
-                && let ExprView::Lam(_, _, b, _) = self.ex(body).view()
+                && let Shape::Lam(_, b) = self.ex(body).shape()
             {
                 body = b;
                 consumed += 1;
@@ -1077,7 +1217,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut ty = d.cval().ty;
         let mut doms: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
         for i in 0..k64 {
-            let ExprView::Pi(_, dom, b, _) = self.ex(ty).view() else {
+            let Shape::Pi(dom, b) = self.ex(ty).shape() else {
                 break;
             };
             if mask >> i & 1 == 1 && self.is_prop_type(dom, &mut doms) {
@@ -1110,7 +1250,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Whether term `e` (under binders whose types are `doms`, innermost last) is a
     /// proposition, judging by its head's declared type (nano-lean's `prop_type`).
     fn is_prop_type(&self, e: ExprId, doms: &mut smallvec::SmallVec<[ExprId; 16]>) -> bool {
-        if let ExprView::Pi(_, d, b, _) = self.ex(e).view() {
+        if let Shape::Pi(d, b) = self.ex(e).shape() {
             doms.push(d);
             let r = self.is_prop_type(b, doms);
             doms.pop();
@@ -1118,23 +1258,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let mut h = e;
         let mut nargs = 0u32;
-        while let ExprView::App(f, _) = self.ex(h).view() {
+        while let Shape::App(f, _) = self.ex(h).shape() {
             h = f;
             nargs += 1;
         }
-        let ty = match self.ex(h).view() {
-            ExprView::Const(n, _) => match self.decl(n) {
+        let ty = match self.ex(h).shape() {
+            Shape::Const(n, _) => match self.decl(n) {
                 Some(d) => d.cval().ty,
                 None => return false,
             },
-            ExprView::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
+            Shape::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
                 Some(i) => doms[i],
                 None => return false,
             },
             _ => return false,
         };
         self.strip_pis(ty, nargs).is_some_and(|s| {
-            matches!(self.ex(s).view(), ExprView::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
+            matches!(self.ex(s).shape(), Shape::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
         })
     }
 
@@ -1278,6 +1418,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 mod tests {
     use super::super::{EnvId, Sub, Vk};
     use slean_term::{BinderInfo, LevelId, NameId, TermsMut};
+
+    /// spec 014 FR59: a value has a predecessor for the offset comparison only when it is a
+    /// literal past zero or `Nat.succ` applied to one argument, and comparing one that has with
+    /// one that has not makes no value (a literal's predecessor was made for nothing).
+    #[test]
+    fn only_offsets_have_predecessors_and_a_comparison_with_another_makes_no_value() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let (zero, five) = (w.mk_nat_small(0), w.mk_nat_small(5));
+        let succ = w.mk_app(w.w.nat_succ, five);
+        let sort = w.w.sort0;
+        assert!(w.is_nat_offset(five));
+        assert!(w.is_nat_offset(succ));
+        assert!(!w.is_nat_offset(zero));
+        assert!(!w.is_nat_offset(sort));
+        let made = w.vals.len();
+        assert_eq!(w.def_eq_offset(five, sort).expect("no failure"), None);
+        assert_eq!(w.def_eq_offset(sort, succ).expect("no failure"), None);
+        assert_eq!(w.vals.len(), made, "no value made");
+    }
 
     /// spec 014 FR33: a side that reaches the very form the other side unfolded through settles
     /// the comparison, and an abbreviation's application is remembered as a regular

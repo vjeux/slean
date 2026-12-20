@@ -511,6 +511,15 @@ unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
 
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
 
+/// spec 044 FR7: an `IO.FS.Stream` over the C stream `f`, which its handle closes when freed.
+///
+/// # Safety
+/// `f` is an open C stream that nothing else closes.
+pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
+    // SAFETY: the handle takes `f` (the caller's contract), the stream the handle.
+    unsafe { lean_stream_of_handle(io_wrap_handle(f)) }
+}
+
 pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
     // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
     unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
@@ -536,14 +545,21 @@ fn get_stream(i: usize) -> lean_obj_res {
     // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
     // reference its slot owns; the caller gets a new one.
     unsafe {
-        let o = CUR_STREAMS
-            .with(|c| c.borrow()[i])
-            .map(|p| p as *mut lean_object)
-            .unwrap_or(match i {
-                0 => STREAM_STDIN,
-                1 => STREAM_STDOUT,
-                _ => STREAM_STDERR,
-            });
+        if let Some(p) = CUR_STREAMS.with(|c| c.borrow()[i]) {
+            let o = p as *mut lean_object;
+            lean_inc(o);
+            return o;
+        }
+        // spec 044 FR7: a session's own streams (the bound session holds them)
+        if let Some(o) = crate::session::current().and_then(|s| s.stream(i)) {
+            lean_inc(o);
+            return o;
+        }
+        let o = match i {
+            0 => STREAM_STDIN,
+            1 => STREAM_STDOUT,
+            _ => STREAM_STDERR,
+        };
         if !o.is_null() {
             lean_inc(o);
         }
@@ -552,22 +568,34 @@ fn get_stream(i: usize) -> lean_obj_res {
 }
 
 unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO1, O2: the slot takes the owned `h`; the stream it held (its own reference, or a
-    // new reference to the default) goes to the caller.
+    // SAFETY: IO1, O2: the slot takes the owned `h` (released instead when it is the default); the
+    // stream it held (its own reference, or a new reference to the default) goes to the caller.
     unsafe {
-        let old = CUR_STREAMS.with(|c| c.borrow_mut()[i].replace(h as usize));
+        // spec 044 FR7: the thread's default is the bound session's stream, else the process's:
+        // what the call returns when the thread set none, and what setting back clears the slot
+        // to (`withIsolatedStreams` restores what it got: the process's stream once sent a
+        // session's messages to the worker's own standard output, and a task manager's thread
+        // then carried it into other work)
+        let default = match crate::session::current().and_then(|s| s.stream(i)) {
+            Some(o) => o,
+            None => match i {
+                0 => STREAM_STDIN,
+                1 => STREAM_STDOUT,
+                _ => STREAM_STDERR,
+            },
+        };
+        let new = (h != default).then_some(h as usize);
+        if new.is_none() && !h.is_null() {
+            lean_dec(h);
+        }
+        let old = CUR_STREAMS.with(|c| core::mem::replace(&mut c.borrow_mut()[i], new));
         match old {
             Some(p) => p as *mut lean_object,
             None => {
-                let d = match i {
-                    0 => STREAM_STDIN,
-                    1 => STREAM_STDOUT,
-                    _ => STREAM_STDERR,
-                };
-                if !d.is_null() {
-                    lean_inc(d);
+                if !default.is_null() {
+                    lean_inc(default);
                 }
-                d
+                default
             }
         }
     }
@@ -679,6 +707,8 @@ pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
         if libc::strlen(p) != lean_string_size(s) - 1 {
             None
         } else {
+            // spec 035 FR21: a file under a build directory being installed waits for it.
+            slean_base::fsgate::wait_bytes(core::ffi::CStr::from_ptr(p).to_bytes());
             Some(p)
         }
     }
@@ -690,12 +720,16 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
     filename: b_lean_obj_arg,
     mode: u8,
 ) -> lean_obj_res {
-    // SAFETY: IO3: a checked path and C string literal modes; the opened descriptor becomes a
-    // stream owned by a fresh handle (IO2).
+    // SAFETY: IO3: a checked path (its bytes, NUL-terminated, live with the borrow) and C string
+    // literal modes; the opened descriptor becomes a stream owned by a fresh handle (IO2).
     unsafe {
         let Some(fname) = c_path(filename) else {
             return embedded_nul_error(filename);
         };
+        // spec 031 FR105: a file read by a lake worker's run.
+        if mode == 0 || mode == 3 {
+            crate::observe::open_read(core::ffi::CStr::from_ptr(fname).to_bytes());
+        }
         #[cfg(unix)]
         let (fd, fp_mode) = {
             let flags = libc::O_CLOEXEC
@@ -707,6 +741,23 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
                     _ => libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND,
                 };
             let fd = libc::open(fname, flags, 0o666);
+            if slean_base::observe::on() {
+                // The opened file's own metadata (`fstat`; the descriptor stays the stream's).
+                let md = (fd != -1)
+                    .then(|| {
+                        let f = std::mem::ManuallyDrop::new(
+                            <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd),
+                        );
+                        f.metadata().ok()
+                    })
+                    .flatten();
+                slean_base::observe::opened(
+                    lean_string_bytes(filename),
+                    mode,
+                    fd != -1,
+                    md.as_ref(),
+                );
+            }
             let fp_mode: &core::ffi::CStr = match mode {
                 0 => c"r",
                 1 | 2 => c"w",
@@ -1016,12 +1067,18 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_write(
     // SAFETY: IO2, IO3: the borrowed byte array's `n` bytes go to the borrowed handle's stream.
     unsafe {
         let n = lean_sarray_size(buf);
-        let m = libc::fwrite(
-            lean_sarray_cptr(buf) as *const c_void,
-            1,
-            n,
-            io_get_handle(h),
-        );
+        let fp = io_get_handle(h);
+        if slean_base::observe::on() {
+            let fd = if fp == stdio_out() {
+                1
+            } else if fp == stdio_err() {
+                2
+            } else {
+                0
+            };
+            slean_base::observe::output(fd, std::slice::from_raw_parts(lean_sarray_cptr(buf), n));
+        }
+        let m = libc::fwrite(lean_sarray_cptr(buf) as *const c_void, 1, n, fp);
         if m == n {
             lean_io_result_mk_ok(lean_box(0))
         } else {
@@ -1072,7 +1129,21 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_put_str(
     // stream.
     unsafe {
         let n = lean_string_size(s) - 1;
-        let m = libc::fwrite(lean_string_cstr(s) as *const c_void, 1, n, io_get_handle(h));
+        let fp = io_get_handle(h);
+        if slean_base::observe::on() {
+            let fd = if fp == stdio_out() {
+                1
+            } else if fp == stdio_err() {
+                2
+            } else {
+                0
+            };
+            slean_base::observe::output(
+                fd,
+                std::slice::from_raw_parts(lean_string_cstr(s).cast(), n),
+            );
+        }
+        let m = libc::fwrite(lean_string_cstr(s) as *const c_void, 1, n, fp);
         if m == n {
             lean_io_result_mk_ok(lean_box(0))
         } else {
@@ -1145,6 +1216,12 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
     // SAFETY: IO3: each call fills bytes `done..` of a fresh byte array of capacity `nbytes`,
     // within its remaining room; the size is set once all are filled.
     unsafe {
+        // spec 031 FR106: random bytes after initialization are an input no plan observes
+        // (`IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`, which
+        // reports itself).
+        if slean_base::observe::on() && !INITIALIZING.load(Ordering::Relaxed) {
+            slean_base::observe::emit(&slean_base::observe::Event::Volatile { what: "randomness" });
+        }
         // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space
         // is an out-of-memory IO error, before anything is allocated (not an abort).
         if lean_alloc_sarray_would_overflow(1, nbytes) {
@@ -1228,9 +1305,32 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     if name.contains(&0) {
         return Owned::none();
     }
-    match std::env::var_os(path_str(name).as_ref()) {
-        Some(v) => Owned::some(Owned::string(v.as_encoded_bytes())),
-        None => Owned::none(),
+    // spec 044 FR8: check the bound session's environment overrides first so sessions never share
+    // or mutate process-wide environment variables.
+    let key = path_str(name);
+    let found: Option<std::ffi::OsString> = match crate::session::env_var(key.as_ref()) {
+        Some(Some(v)) => Some(std::ffi::OsString::from(v)),
+        Some(None) => None,
+        None => std::env::var_os(key.as_ref()),
+    };
+    match found {
+        Some(v) => {
+            // spec 031 FR105: a value a lake worker's run got.
+            crate::observe::value(&String::from_utf8_lossy(name), v.as_encoded_bytes());
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::Env {
+                    name,
+                    value: Some(v.as_encoded_bytes()),
+                });
+            }
+            Owned::some(Owned::string(v.as_encoded_bytes()))
+        }
+        None => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::Env { name, value: None });
+            }
+            Owned::none()
+        }
     }
 }
 
@@ -1299,11 +1399,18 @@ fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
 
 #[abi]
 pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
+    // spec 044 FR10: Lean code's exit in a session ends the session, not the process
+    if crate::session::end_by_exit(i32::from(code)) {
+        return io_result_mk_error_str("the session exited");
+    }
     exit_impl(i32::from(code), true, true)
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
+    if crate::session::end_by_exit(i32::from(code)) {
+        return io_result_mk_error_str("the session exited");
+    }
     exit_impl(i32::from(code), false, false)
 }
 
@@ -1401,22 +1508,58 @@ pub fn lean_io_app_path() -> Owned {
     match std::env::current_exe() {
         Ok(p) => {
             let p = app_path_as(p, APP_NAME.get().map(|n| n.as_os_str()));
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::AppPath {
+                    path: Some(p.as_os_str().as_encoded_bytes()),
+                });
+            }
             Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
         }
-        Err(_) => Owned::io_user_error("failed to locate application"),
+        Err(_) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::AppPath { path: None });
+            }
+            Owned::io_user_error("failed to locate application")
+        }
     }
 }
 
 #[abi(frame)]
 pub fn lean_io_current_dir() -> Owned {
+    // spec 031 FR105: a lake worker's run asked where it runs.
+    crate::observe::current_dir();
     match std::env::current_dir() {
-        Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
-        Err(_) => Owned::io_user_error("failed to retrieve current working directory"),
+        Ok(p) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::CurrentDir {
+                    dir: Some(p.as_os_str().as_encoded_bytes()),
+                });
+            }
+            Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
+        }
+        Err(_) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::CurrentDir { dir: None });
+            }
+            Owned::io_user_error("failed to retrieve current working directory")
+        }
     }
 }
 
 // ---------------------------------------------------------------------------------------------
 // File system
+
+/// spec 031 FR106: a change to the file system at `path` (`changed`: it changed something), for a
+/// recorder.
+fn mutated(what: &'static str, path: &[u8], changed: bool) {
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Mutate {
+            what,
+            path,
+            changed,
+        });
+    }
+}
 
 /// spec 017 FR45: a file the file system lacks that slean serves (a store-only release's Lean core:
 /// the module part files `findOLean` names, which user code passes to `realPath` and `pathExists`):
@@ -1452,9 +1595,29 @@ pub fn path_exists(path: &[u8]) -> bool {
     if path.contains(&0) {
         return false;
     }
-    match std::fs::metadata(path_str(path).as_ref()) {
+    // spec 035 FR21: a file under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(path);
+    let md = std::fs::metadata(path_str(path).as_ref());
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Stat {
+            path,
+            follow: true,
+            stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
+        });
+    }
+    match md {
         Ok(_) => true,
-        Err(e) => e.kind() == std::io::ErrorKind::NotFound && virtual_file(path, false).is_some(),
+        Err(e) => {
+            e.kind() == std::io::ErrorKind::NotFound && {
+                let v = virtual_file(path, false).is_some();
+                if v && slean_base::observe::on() {
+                    slean_base::observe::emit(&slean_base::observe::Event::Volatile {
+                        what: "a file slean serves",
+                    });
+                }
+                v
+            }
+        }
     }
 }
 
@@ -1503,9 +1666,25 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
                 let s = real.to_string_lossy().into_owned();
                 std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
             };
+            // spec 031 FR105: a value a lake worker's run got.
+            crate::observe::value("realPath", real.as_os_str().as_encoded_bytes());
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::RealPath {
+                    path: name.str_bytes().unwrap_or_default(),
+                    real: Some(real.as_os_str().as_encoded_bytes()),
+                });
+            }
             Owned::io_ok(Owned::string(real.as_os_str().as_encoded_bytes()))
         }
-        Err(_) => Owned::io_file_not_found(name),
+        Err(_) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::RealPath {
+                    path: name.str_bytes().unwrap_or_default(),
+                    real: None,
+                });
+            }
+            Owned::io_file_not_found(name)
+        }
     }
 }
 
@@ -1516,20 +1695,41 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         Ok(path) => path,
         Err(e) => return e,
     };
+    // spec 031 FR105: a directory a lake worker's run listed reads its entries.
+    crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
     // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
     let rd = match std::fs::read_dir(path.as_ref()) {
         Ok(rd) => rd,
-        Err(e) => return Owned::io_os_error(errno_of(&e), Some(&dirname)),
+        Err(e) => {
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&slean_base::observe::Event::List {
+                    path: dirname.str_bytes().unwrap_or_default(),
+                    names: None,
+                });
+            }
+            return Owned::io_os_error(errno_of(&e), Some(&dirname));
+        }
     };
+    let mut seen: Vec<Vec<u8>> = Vec::new();
+    let observing = slean_base::observe::on();
     let entries = rd
         // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
         .filter_map(Result::ok)
         .map(|entry| {
+            if observing {
+                seen.push(entry.file_name().as_encoded_bytes().to_vec());
+            }
             // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
             let name = Owned::string(entry.file_name().as_encoded_bytes());
             Owned::ctor(0, vec![dirname.to_owned(), name], &[])
         })
         .collect();
+    if observing {
+        slean_base::observe::emit(&slean_base::observe::Event::List {
+            path: dirname.str_bytes().unwrap_or_default(),
+            names: Some(&seen),
+        });
+    }
     Owned::io_ok(Owned::array(entries))
 }
 
@@ -1554,6 +1754,13 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
     } else {
         std::fs::symlink_metadata(path.as_ref())
     };
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&slean_base::observe::Event::Stat {
+            path: filename.str_bytes().unwrap_or_default(),
+            follow,
+            stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
+        });
+    }
     let (accessed, modified, size, nlink, ty) = match md {
         Ok(md) => {
             let ft = md.file_type();
@@ -1593,6 +1800,11 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
                 .flatten();
             match v {
                 Some(v) => {
+                    if slean_base::observe::on() {
+                        slean_base::observe::emit(&slean_base::observe::Event::Volatile {
+                            what: "a file slean serves",
+                        });
+                    }
                     let t = (v.mtime_sec, i64::from(v.mtime_nsec));
                     (t, t, v.size, 1, 1)
                 }
@@ -1632,7 +1844,9 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     // `mkdir` with mode 0777 on Unix (std's `create_dir`)
-    match std::fs::create_dir(path.as_ref()) {
+    let r = std::fs::create_dir(path.as_ref());
+    mutated("create-dir", p.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
     }
@@ -1644,7 +1858,9 @@ pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
         Ok(path) => path,
         Err(e) => return e,
     };
-    match std::fs::remove_dir(path.as_ref()) {
+    let r = std::fs::remove_dir(path.as_ref());
+    mutated("remove", p.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
     }
@@ -1657,7 +1873,10 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
         (Err(e), _) | (_, Err(e)) => return e,
     };
     // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
-    match std::fs::rename(f.as_ref(), t.as_ref()) {
+    let r = std::fs::rename(f.as_ref(), t.as_ref());
+    mutated("rename", from.str_bytes().unwrap_or_default(), r.is_ok());
+    mutated("rename", to.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => {
             // the error names "`from` and/or `to`"
@@ -1692,6 +1911,8 @@ unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res
 /// `from` and `to` are live strings (borrowed).
 pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
+        mutated("rename", lean_string_bytes(from), true);
+        mutated("rename", lean_string_bytes(to), true);
         let Some(f) = c_path(from) else {
             return embedded_nul_error(from);
         };
@@ -1737,7 +1958,9 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
     };
-    match std::fs::hard_link(o.as_ref(), l.as_ref()) {
+    let r = std::fs::hard_link(o.as_ref(), l.as_ref());
+    mutated("link", link.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&orig)),
     }
@@ -1798,6 +2021,7 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
     // SAFETY: IO3: creates a fresh exclusive temporary file, wraps its descriptor in a stream
     // owned by a fresh handle (IO2), and returns a fresh pair with both fields set.
     unsafe {
+        mutated("temp", b"", true);
         #[cfg(unix)]
         {
             let mut path = match temp_template() {
@@ -1878,6 +2102,7 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
 pub unsafe extern "C-unwind" fn lean_io_create_tempdir() -> lean_obj_res {
     // SAFETY: IO3: creates a fresh unique temporary directory and returns its path.
     unsafe {
+        mutated("temp", b"", true);
         #[cfg(unix)]
         {
             let mut path = match temp_template() {
@@ -1925,7 +2150,13 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         Ok(p) => p,
         Err(e) => return e,
     };
-    match std::fs::remove_file(p.as_ref()) {
+    let r = std::fs::remove_file(p.as_ref());
+    mutated(
+        "remove",
+        filename.str_bytes().unwrap_or_default(),
+        r.is_ok(),
+    );
+    match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&filename)),
     }
@@ -1943,6 +2174,7 @@ pub unsafe extern "C-unwind" fn lean_chmod(filename: b_lean_obj_arg, mode: u32) 
         let rc = libc::chmod(p, mode as libc::mode_t);
         #[cfg(windows)]
         let rc = libc::chmod(p, (mode & 0o600) as c_int);
+        mutated("chmod", lean_string_bytes(filename), rc == 0);
         if rc == 0 {
             lean_io_result_mk_ok(lean_box(0))
         } else {
@@ -1968,6 +2200,7 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
     // an embedded NUL ends the path, as `chdir` of the string's C string in Lean's runtime
     let bytes = path.str_bytes().expect("a String");
     let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
+    mutated("chdir", bytes, true);
     match std::env::set_current_dir(path_str(bytes).as_ref()) {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
@@ -2364,5 +2597,7 @@ fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
     if bytes.contains(&0) {
         return Err(Owned::io_embedded_nul(p));
     }
+    // spec 035 FR21: a file under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(bytes);
     Ok(path_str(bytes))
 }

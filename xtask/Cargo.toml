@@ -18,8 +18,8 @@ cpp_demangle = { workspace = true }
 slean-base = { path = "../engines/slean-base" }
 slean-oracle = { path = "../engines/slean-oracle" }
 # `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
+slean-snapshot = { path = "../engines/slean-snapshot" }
 # `cargo xtask cdn` (spec 035): the CDN index and its entries.
-slean-db = { path = "../engines/slean-db" }
 slean-pack = { path = "../engines/slean-pack" }
 slean-ir = { path = "../engines/slean-ir" }
 serde = { workspace = true, features = ["derive"] }

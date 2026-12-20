@@ -42,6 +42,47 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 044 FR23: the session server serves a language server's worker (`--worker`) and a run
+/// loading no native code, and declines a run loading plugins or dynamic libraries (on its command
+/// line or through its setup file), an option that changes the process otherwise and a setup file
+/// that cannot be read.
+#[test]
+fn the_session_server_serves_workers_and_runs_without_native_code() {
+    use worker_decline::served;
+    let dir = std::env::temp_dir().join(format!("slean-session-native-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, json: &str| std::fs::write(dir.join(name), json).unwrap();
+    write(
+        "plain.json",
+        r#"{"name": "A", "dynlibs": [], "plugins": []}"#,
+    );
+    write(
+        "plugin.json",
+        r#"{"name": "A", "dynlibs": [], "plugins": [{"path": "/p/libP.so"}]}"#,
+    );
+    write(
+        "dynlib.json",
+        r#"{"name": "A", "dynlibs": ["/p/libD.so"], "plugins": []}"#,
+    );
+    let argv = |setup: &str| -> Vec<String> {
+        ["A.lean", "-o", "A.olean", "--setup", setup]
+            .map(String::from)
+            .to_vec()
+    };
+    assert_eq!(served(&argv("plain.json"), &dir), Ok(()));
+    assert!(served(&argv("plugin.json"), &dir).is_err());
+    assert!(served(&argv("dynlib.json"), &dir).is_err());
+    assert!(served(&argv("missing.json"), &dir).is_err());
+    let s = |v: &[&str]| v.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+    assert!(served(&s(&["--plugin=/p/libP.so", "A.lean"]), &dir).is_err());
+    assert!(served(&s(&["--load-dynlib", "/p/libD.so", "A.lean"]), &dir).is_err());
+    assert_eq!(served(&s(&["A.lean"]), &dir), Ok(()));
+    assert_eq!(served(&s(&["--worker", "file:///A.lean"]), &dir), Ok(()));
+    assert!(served(&s(&["--server", "A.lean"]), &dir).is_err());
+    assert!(served(&s(&["--tstack=100", "A.lean"]), &dir).is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 031 FR66: a request's imports are its setup file's `importArts` (every module it imports
 /// outside the toolchain's own), what the worker holds against the modules whose initializers ran in
 /// it (slean-lean's `an_import_lacking_an_initialized_module_is_told_which`); a request without a

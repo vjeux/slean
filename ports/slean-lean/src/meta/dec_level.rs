@@ -11,7 +11,7 @@ use crate::core::rt::message::of_level;
 use crate::core::rt::views::*;
 use crate::m;
 use lean_obj::Nat;
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, ConstructorValApi as _};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 
 crate::static_name! {
     N_NAT_SUCC = "Nat.succ";
@@ -108,7 +108,8 @@ pub fn get_dec_level_q(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>
 
 /// `getConstructorVal? env ctorName`.
 fn get_constructor_val_q(m: &mut MetaM<'_>, ctor_name: &Name) -> Option<ConstructorVal> {
-    let info = m.with_env_ref(|env| crate::meta::imports::environment_find_q(env, ctor_name))?;
+    let info =
+        m.with_env_ref(|env| crate::env::environment::find_non_thm(env, ctor_name, false))?;
     match info.view() {
         ConstantInfoView::CtorInfo { val } => Some(val.clone()),
         _ => None,

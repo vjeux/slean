@@ -19,7 +19,6 @@ use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, Literal, LiteralView};
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::discr_tree::types::Key;
-use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
 crate::static_name! {
@@ -104,8 +103,7 @@ pub fn rigid_mismatch(
     }
     // The failure's remaining effects.
     for (p, t) in std::mem::take(&mut ctx.irrel) {
-        let r =
-            crate::meta::expr_def_eq::exports::is_def_eq_proof_irrel_e(m, p.clone(), t.clone())?;
+        let r = crate::meta::expr_def_eq::is_def_eq_proof_irrel_lean(m, p.clone(), t.clone())?;
         if r != lean_types::lean::data::l_bool::LBool::Undef {
             slean_base::logln!(
                 "simp-arena",
@@ -212,7 +210,7 @@ thread_local! {
 }
 
 fn classify_const(ctx: &Ctx<'_>, n: &Name) -> ConstClass {
-    let Some(info) = crate::env::environment::find(&ctx.env, n, false) else {
+    let Some(info) = crate::env::environment::find_meta(&ctx.env, n, false) else {
         return ConstClass {
             kind: ConstKind::Other,
             never_proof: false,
@@ -224,7 +222,7 @@ fn classify_const(ctx: &Ctx<'_>, n: &Name) -> ConstClass {
         | ConstantInfoView::OpaqueInfo { .. } => ConstKind::Rigid,
         ConstantInfoView::CtorInfo { val } => {
             let induct = val.induct().clone();
-            match crate::env::environment::find(&ctx.env, &induct, false)
+            match crate::env::environment::find_non_thm(&ctx.env, &induct, false)
                 .as_ref()
                 .map(|i| i.view())
             {
@@ -431,7 +429,7 @@ fn never_proof_type(ctx: &Ctx<'_>, ty: &Expr) -> bool {
     let Some(d) = c.get_app_fn().const_name() else {
         return false;
     };
-    let Some(info) = crate::env::environment::find(&ctx.env, d, false) else {
+    let Some(info) = crate::env::environment::find_non_thm(&ctx.env, d, false) else {
         return false;
     };
     let never_zero =
@@ -449,7 +447,7 @@ fn never_proof_type(ctx: &Ctx<'_>, ty: &Expr) -> bool {
             }
             let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
             match ctors.as_slice() {
-                [only] => match crate::env::environment::find(&ctx.env, only, false)
+                [only] => match crate::env::environment::find_non_thm(&ctx.env, only, false)
                     .as_ref()
                     .map(|i| i.view())
                 {

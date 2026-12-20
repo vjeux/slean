@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod corpus;
 pub mod olean_check;
 
 /// A digest of every expression node of a store (fields and cached data, in id order), to
@@ -12,11 +11,11 @@ pub mod olean_check;
 /// each node's fields as little-endian words. Names, levels and literals enter through the
 /// nodes' content hashes, not their ids (which a parallel read assigns in any order).
 pub fn store_digest(store: &slean_term::Frozen) -> u64 {
-    use slean_term::ExprView;
+    use slean_term::{ExprView, Terms as _};
     let mut h = blake3::Hasher::new();
     let mut buf: Vec<u8> = Vec::with_capacity((1 << 16) + 64);
     store.for_each_expr(|id, n| {
-        let (bits, kids) = match n.view() {
+        let (bits, kids) = match store.expr_view(id) {
             ExprView::App(f, a) => (0, [f.0, a.0, u32::MAX]),
             ExprView::Lam(_, t, b, bi) | ExprView::Pi(_, t, b, bi) => {
                 (bi as u64, [t.0, b.0, u32::MAX])
@@ -33,7 +32,7 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
             u64::from(n.loose_bvar_range()),
             u64::from(kids[0]) | (u64::from(kids[1]) << 32),
             u64::from(kids[2]),
-            n.hash(),
+            store.expr_leaf_hash(id),
             u64::from(n.support_mask().unwrap_or(u32::MAX)),
         ] {
             buf.extend_from_slice(&x.to_le_bytes());
@@ -87,10 +86,6 @@ fn run() {
     #[allow(unused_imports)]
     use slean_term::Terms;
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // `corpus`: replay a Step 3 call corpus (spec 014 FR25).
-    if args.first().is_some_and(|a| a == "corpus") {
-        std::process::exit(crate::kcheck::corpus::main(&args[1..]));
-    }
     // `--olean`: re-verify .olean files, as `slean check --olean` does.
     if args.iter().any(|a| a == "--olean") {
         let rest = match args.first().map(String::as_str) {
@@ -154,10 +149,16 @@ fn run() {
     let read_opts = slean_olean::ndjson::ReadOptions {
         defer_index: !read_only,
         cold_proofs,
+        // A checker reads no binder name (spec 014 DEC-20).
+        skip_binder_names: true,
     };
+    // spec 014 FR48: one reader thread for each MiB of the file, up to the kernel's threads: a
+    // small export is read on one.
+    let mib = std::fs::metadata(&file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
+    let read_threads = threads.min(mib.saturating_add(1)).max(1);
     let mut export = match slean_olean::ndjson::read_file_with(
         std::path::Path::new(&file),
-        threads,
+        read_threads,
         read_opts,
     ) {
         Ok(e) => e,
@@ -230,14 +231,18 @@ fn run() {
         theorem_values: cold_values,
         session_budget: None,
     };
-    // Only the reference port looks terms up in the store's expression index: it is built
-    // beside the workers, and a lookup before it is done waits for it.
+    // The store's expression index is built beside the workers: a lookup before it is done
+    // waits for it.
     let report = std::thread::scope(|s| {
         s.spawn(|| export.store.build_deferred_index());
         crate::nbe::check_export_nbe(&export.store, &export.decls, &opts)
     });
     if stats {
-        eprintln!("checked in {:.2?}", t1.elapsed());
+        eprintln!(
+            "checked in {:.2?} on {} of {threads} workers",
+            t1.elapsed(),
+            report.workers
+        );
     }
     if !report.slowest.is_empty() {
         eprintln!("slowest declarations:");
@@ -254,7 +259,12 @@ fn run() {
         }
     }
     match report.result {
-        Ok(()) => println!("accepted {} declarations", export.decls.len()),
+        // The process ends here, without dropping the export and the report: freeing Mathlib's
+        // 722 K declarations and the store's blocks one by one took 0.4 G instructions.
+        Ok(()) => {
+            println!("accepted {} declarations", export.decls.len());
+            std::process::exit(0);
+        }
         Err(e) => match e.error.failure {
             crate::Failure::Reject => {
                 println!("rejected: declaration #{} {e}", e.decl);

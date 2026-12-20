@@ -9,9 +9,7 @@ use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
 use crate::meta::basic::MetaOps;
 use lean_obj::Obj;
-use lean_types::lean::environment::{
-    AsyncMode, EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-};
+use lean_types::lean::environment::{AsyncMode, PersistentEnvExtension};
 
 fn ext_async_mode(ext: &Obj) -> AsyncMode {
     PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)

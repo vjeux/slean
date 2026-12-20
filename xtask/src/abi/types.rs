@@ -14,14 +14,14 @@
 //! `Lake`), and [`TypeDb::rust_type`] maps a Lean type to its [`RustTy`], the one place both
 //! halves of the generator learn what a type is in Rust.
 
+use crate::abi::decls::Decls;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_db::Db;
-use slean_db::format::kind;
 use slean_olean::closure::mod_name;
 use slean_olean::decode::ConstantInfo;
 use slean_olean::image::{Image, Ptr};
 use slean_olean::module::ModuleData;
+use slean_pack::format::const_kind as kind;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -317,7 +317,7 @@ pub struct Inductive {
 pub type StructFields = FxHashMap<String, Vec<(String, Option<String>)>>;
 
 pub struct TypeDb {
-    pub db: Db,
+    pub db: Decls,
     pub modules: Vec<String>,
     /// Constructor name -> layout.
     pub layouts: FxHashMap<String, CtorLayout>,
@@ -397,7 +397,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-/// Every module under `dir` (`.olean` or `.slean`), as dotted names starting with `prefix`.
+/// Every module under `dir` (its `.olean` files), as dotted names starting with `prefix`.
 fn modules_under(dir: &Path, prefix: &str, out: &mut Vec<String>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
@@ -408,10 +408,6 @@ fn modules_under(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         if p.is_dir() {
             modules_under(&p, &format!("{prefix}.{name}"), out);
         } else if let Some(stem) = name.strip_suffix(".olean") {
-            out.push(format!("{prefix}.{stem}"));
-        } else if name != slean_db::native::STORE_FILE
-            && let Some(stem) = name.strip_suffix(".slean")
-        {
             out.push(format!("{prefix}.{stem}"));
         }
     }
@@ -610,9 +606,8 @@ pub fn rust_ident(s: &str) -> String {
 }
 
 impl TypeDb {
-    /// Loads the closure of `Init`, `Std`, `Lean` and `Lake` from a toolchain's `lib/lean`
-    /// (supporting `.olean`, per-module `.slean`, and packed `.store.slean`, spec 017 FR46 /
-    /// spec 036 FR2).
+    /// Loads the closure of `Init`, `Std`, `Lean` and `Lake` from a toolchain's `lib/lean`: the
+    /// stock toolchain's `.olean` files (spec 036 DEC-4).
     pub fn load(lib: &Path) -> Result<TypeDb, String> {
         const ROOTS: &[&str] = &["Init", "Std", "Lean", "Lake", "LeanExport"];
         let mut modules: Vec<String> = Vec::new();
@@ -620,17 +615,9 @@ impl TypeDb {
             modules.push((*root).to_string());
             modules_under(&lib.join(root), root, &mut modules);
         }
-        for m in slean_db::native::store_modules(&lib.to_string_lossy()) {
-            if ROOTS
-                .iter()
-                .any(|r| m == *r || m.starts_with(&format!("{r}.")))
-            {
-                modules.push(m);
-            }
-        }
         modules.sort();
         modules.dedup();
-        let search = slean_db::native::search_path(vec![lib.to_path_buf()]);
+        let search = slean_olean::closure::SearchPath::new(vec![lib.to_path_buf()]);
         let mut resolved: Vec<(String, PathBuf)> = Vec::with_capacity(modules.len());
         for m in modules {
             if let Some(p) = search.find_module(&mod_name(&m)).map_err(err)? {
@@ -639,8 +626,8 @@ impl TypeDb {
         }
         let modules: Vec<String> = resolved.iter().map(|(m, _)| m.clone()).collect();
         let roots: Vec<_> = modules.iter().map(|m| mod_name(m)).collect();
-        let (bytes, _) = slean_db::build(&search, &roots).map_err(err)?;
-        let db = Db::from_vec(bytes).map_err(err)?;
+        let closure = slean_olean::closure::open_closure(&search, &roots).map_err(err)?;
+        let db = Decls::decode(&closure)?;
         let per_module: Vec<Result<ModuleLayouts, String>> = resolved
             .par_iter()
             .map(|(m, p)| read_module(p).map_err(|e| format!("{m}: {e}")))
@@ -1067,54 +1054,6 @@ mod tests {
             "crate::Array<crate::Nat>"
         );
         assert_eq!(RustTy::Erased.abi(), Abi::Erased);
-    }
-
-    /// spec 036 FR2, spec 017 FR46: `TypeDb::load`, `calls::module_ir`, `calls::decl_ranges`, and
-    /// `FileEnv::open_modules` read a `.store.slean` directory with zero `.olean` or `.ir` files
-    /// on disk, matching direct `.olean` loading identically.
-    #[test]
-    fn type_db_and_calls_load_from_slean_store_without_oleans() {
-        let Ok(sysroot) = slean_ir::abi::toolchain_dir() else {
-            return;
-        };
-        let stock = sysroot.join("lib").join("lean");
-        let tmp =
-            std::env::temp_dir().join(format!("slean-abi-slean-store-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(&tmp).unwrap();
-        let search = slean_olean::closure::SearchPath::new(vec![stock.clone()]);
-        let roots = [mod_name("Init.Prelude")];
-        let closure = slean_olean::closure::open_closure(&search, &roots).unwrap();
-        let enc = slean_db::values::encode(&closure).unwrap();
-        let packed = slean_db::values::to_file(enc).unwrap();
-        std::fs::write(tmp.join(slean_db::native::STORE_FILE), packed).unwrap();
-
-        // Confirm zero .olean or .ir files exist in `tmp`.
-        assert!(!tmp.join("Init/Prelude.olean").exists());
-        assert!(!tmp.join("Init/Prelude.ir").exists());
-
-        let tdb = TypeDb::load(&tmp).expect("TypeDb::load from .store.slean");
-        assert!(tdb.modules.iter().any(|m| m == "Init.Prelude"));
-        assert!(tdb.layouts.contains_key("Nat.succ"));
-        let ir_store = crate::abi::calls::module_ir(std::slice::from_ref(&tmp), "Init.Prelude")
-            .expect("module_ir");
-        let ir_stock =
-            crate::abi::calls::module_ir(std::slice::from_ref(&stock), "Init.Prelude").unwrap();
-        assert_eq!(ir_store.decls.len(), ir_stock.decls.len());
-        let ranges_store =
-            crate::abi::calls::decl_ranges(std::slice::from_ref(&tmp), "Init.Prelude")
-                .expect("decl_ranges");
-        let ranges_stock =
-            crate::abi::calls::decl_ranges(std::slice::from_ref(&stock), "Init.Prelude").unwrap();
-        assert_eq!(ranges_store.len(), ranges_stock.len());
-        let env = slean_ir::fileenv::FileEnv::open_modules(
-            &[slean_ir::name::Name::from_dotted("Init.Prelude")],
-            std::slice::from_ref(&tmp),
-        )
-        .expect("FileEnv::open_modules from .store.slean");
-        assert!(!env.module_infos().unwrap().is_empty());
-
-        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
 

@@ -6,7 +6,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
-use lean_types::expr_data::ExprDataApi as _;
 
 /// `ACLt.ReduceMode`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

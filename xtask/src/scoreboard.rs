@@ -63,8 +63,7 @@ pub fn specs_section() -> Result<String, String> {
     Ok(s)
 }
 
-/// The unsafe-code table: every crate's `unsafe` blocks and functions against its tier and
-/// budget.
+/// The unsafe-code table: every crate's `unsafe` blocks and functions, and its tier.
 pub fn unsafe_section() -> Result<String, String> {
     let mut crates: Vec<String> = crate::util::read_crate_dirs(&repo_root())
         .map_err(|e| e.to_string())?
@@ -77,16 +76,8 @@ pub fn unsafe_section() -> Result<String, String> {
     args.extend(crates.iter().map(|c| c.as_str()));
     let v: serde_json::Value = serde_json::from_str(&xtask_stdout(&args)?)
         .map_err(|e| format!("unsafe-report --json: {e}"))?;
-    let tier1: BTreeMap<&str, usize> = crate::unsafe_report::TIER1_BUDGETS
-        .iter()
-        .copied()
-        .collect();
-    let pending: BTreeMap<&str, usize> = crate::unsafe_report::PENDING_BUDGETS
-        .iter()
-        .copied()
-        .collect();
     let mut s = String::from(
-        "## Unsafe code\n\n`cargo xtask unsafe-report` per crate (SAFETY.md, spec 003): `unsafe` blocks against the crate's budget (the blocks it may hold), and its `unsafe fn`s. Tier 1 holds hand-written `unsafe` with a SAFETY comment on each block; a pending budget may only go down (to tier 1 once audited, or to `forbid` at zero); tier 3 is `#![forbid(unsafe_code)]`. `cargo xtask unsafe-report --check` enforces the budgets in CI and pre-push.\n\n| crate | tier | unsafe blocks | unsafe fns | budget | under budget by |\n|---|---|--:|--:|--:|--:|\n",
+        "## Unsafe code\n\n`cargo xtask unsafe-report` per crate (SAFETY.md, spec 003): `unsafe` blocks and `unsafe fn`s. Tier 1 holds hand-written `unsafe` with a SAFETY comment on each block, counted but not capped (spec 003 DEC-7); tier 3 is `#![forbid(unsafe_code)]`. `cargo xtask unsafe-report --check` enforces both in CI and pre-push.\n\n| crate | tier | unsafe blocks | unsafe fns |\n|---|---|--:|--:|\n",
     );
     let (mut total_blocks, mut total_fns) = (0u64, 0u64);
     for c in &crates {
@@ -101,29 +92,21 @@ pub fn unsafe_section() -> Result<String, String> {
         let forbid = crate::unsafe_report::FORBID.contains(&c.as_str())
             || std::fs::read_to_string(crate::util::crate_dir(&repo_root(), c).join("src/lib.rs"))
                 .is_ok_and(|t| t.contains("#![forbid(unsafe_code)]"));
-        let (tier, budget) = if let Some(b) = tier1.get(c.as_str()) {
-            ("1", Some(*b as u64))
-        } else if let Some(b) = pending.get(c.as_str()) {
-            ("pending", Some(*b as u64))
+        let tier = if crate::unsafe_report::TIER1.contains(&c.as_str()) {
+            "1"
         } else if crate::unsafe_report::GLUE.contains(&c.as_str()) {
-            ("2 (glue)", None)
+            "2 (glue)"
         } else if forbid {
-            ("3 (forbid)", Some(0))
+            "3 (forbid)"
         } else {
-            ("—", None)
+            "—"
         };
         if blocks + fns == 0 && tier == "—" {
             continue;
         }
-        let headroom = budget
-            .map(|b| format!("{}", b as i64 - blocks as i64))
-            .unwrap_or_else(|| "—".to_string());
-        s += &format!(
-            "| {c} | {tier} | {blocks} | {fns} | {} | {headroom} |\n",
-            budget.map(|b| b.to_string()).unwrap_or_else(|| "—".into())
-        );
+        s += &format!("| {c} | {tier} | {blocks} | {fns} |\n");
     }
-    s += &format!("| **all** | | **{total_blocks}** | **{total_fns}** | | |\n");
+    s += &format!("| **all** | | **{total_blocks}** | **{total_fns}** |\n");
     Ok(s)
 }
 

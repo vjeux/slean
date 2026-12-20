@@ -43,7 +43,6 @@ lean_obj::import! {
     pap fn p_monad_lam_9() -> Closure = "l_StateT_instMonad___redArg___lam__9" / 6;
     pap fn p_except_of_lam_0() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__0" / 3;
     pap fn p_except_of_lam_1() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__1" / 5;
-    pap fn p_except_of_lam_2() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__2" / 3;
     pap fn p_except_of_lam_3() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__3" / 5;
     pap fn p_monad_functor_lam_0() -> Closure = "l_StateT_instMonadFunctor___redArg___lam__0" / 4;
     pap fn p_control_lam_0() -> Closure = "l_StateT_monadControl___redArg___lam__0" / 3;
@@ -54,7 +53,6 @@ lean_obj::import! {
     pap fn p_control_lam_5() -> Closure = "l_StateT_monadControl___redArg___lam__5" / 2;
     pap fn p_control_lam_6() -> Closure = "l_StateT_monadControl___redArg___lam__6" / 3;
     pap fn p_control_lam_7() -> Closure = "l_StateT_monadControl___redArg___lam__7" / 5;
-    pap fn p_run2_lam_0_boxed() -> Closure = "l_StateT_run_x27___redArg___lam__0___boxed" / 1;
     pap fn p_try_finally_lam_0() -> Closure = "l_StateT_tryFinally___redArg___lam__0" / 2;
     pap fn p_try_finally_lam_1() -> Closure = "l_StateT_tryFinally___redArg___lam__1" / 3;
     pap fn p_try_finally_lam_2() -> Closure = "l_StateT_tryFinally___redArg___lam__2" / 8;

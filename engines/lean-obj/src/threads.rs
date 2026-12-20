@@ -145,6 +145,56 @@ impl<T: Value> Persistent<T> {
     }
 }
 
+/// A slot a persistent value is stored into once, by whichever thread comes first, and read by
+/// any thread: one atomic pointer (spec 017 FR58: the memo tables the threads building an import's
+/// closure ahead share).
+/// A store is one compare-and-swap and a read one load, where a `OnceLock<Persistent<T>>` takes
+/// twice the space and runs its `Once` (three atomics) at every store: a Mathlib import's build
+/// threads spent a fifth of their time there.
+pub struct PersistentCell<T: Value> {
+    ptr: std::sync::atomic::AtomicPtr<lean_object>,
+    _t: PhantomData<fn() -> T>,
+}
+
+impl<T: Value> Default for PersistentCell<T> {
+    fn default() -> Self {
+        PersistentCell {
+            ptr: std::sync::atomic::AtomicPtr::new(std::ptr::null_mut()),
+            _t: PhantomData,
+        }
+    }
+}
+
+impl<T: Value> PersistentCell<T> {
+    /// The value stored, if any.
+    pub fn get(&self) -> Option<Persistent<T>> {
+        // A scalar or an object pointer is never null: null is the empty slot.
+        let ptr = self.ptr.load(std::sync::atomic::Ordering::Acquire);
+        (!ptr.is_null()).then_some(Persistent {
+            ptr,
+            _t: PhantomData,
+        })
+    }
+
+    /// Stores `v` unless a value is stored already, and returns the value stored now (another
+    /// thread's when it stored first).
+    pub fn set(&self, v: Persistent<T>) -> Persistent<T> {
+        use std::sync::atomic::Ordering;
+        match self.ptr.compare_exchange(
+            std::ptr::null_mut(),
+            v.ptr,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => v,
+            Err(ptr) => Persistent {
+                ptr,
+                _t: PhantomData,
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +204,33 @@ mod tests {
     #[unsafe(no_mangle)]
     extern "C" fn lean_io_eprintln(_s: *mut lean_object) -> *mut lean_object {
         slean_rt::lean::lean_box(0)
+    }
+
+    /// spec 003 FR20: of the values eight threads store into one cell at once, the first stays:
+    /// every thread gets it back, and the cell gives it from then on (an empty cell gives none).
+    #[test]
+    fn a_persistent_cell_keeps_the_first_value_stored() {
+        let cell = std::sync::Arc::new(PersistentCell::<LString>::default());
+        assert!(cell.get().is_none(), "an empty cell holds nothing");
+        let threads: Vec<_> = (0..8)
+            .map(|i| {
+                let cell = cell.clone();
+                std::thread::spawn(move || {
+                    let v = LString::new(&format!("value {i}"));
+                    v.as_obj().mark_persistent();
+                    let p = Persistent::of(&v).expect("a persistent value");
+                    cell.set(p).get().as_str().to_string()
+                })
+            })
+            .collect();
+        let got: Vec<String> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+        let kept = cell
+            .get()
+            .expect("a value stored")
+            .get()
+            .as_str()
+            .to_string();
+        assert!(got.iter().all(|g| *g == kept), "{got:?} all {kept}");
     }
 
     /// spec 003 FR8: a shared value crosses threads with balanced counts: a thousand clones
