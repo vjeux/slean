@@ -1420,12 +1420,14 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
                 lean_dec(old);
             }
         } else {
+            // spec 010 FR59: the ref holds `a` before its old value is released, as the shared
+            // ref's swap above has it.
             let old = (*lean_to_ref(r)).m_value;
             crate::init_watch::note_write(r);
+            (*lean_to_ref(r)).m_value = a;
             if !old.is_null() {
                 lean_dec(old);
             }
-            (*lean_to_ref(r)).m_value = a;
         }
     }
     lean_box(0)

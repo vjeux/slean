@@ -879,12 +879,15 @@ static inline void lean_ctor_set_tag(b_lean_obj_arg o, uint8_t new_tag) {
 static inline void lean_ctor_release(b_lean_obj_arg o, unsigned i) {
     assert(i < lean_ctor_num_objs(o));
     lean_object ** objs = lean_ctor_obj_cptr(o);
-    lean_dec(objs[i]);
+    lean_object * old = objs[i];
+    // slean (spec 010 FR59): the field holds its new value before the old one is released, so
+    // that what the release runs (an external object's finalizer) never finds the freed object.
     // Note: This assignment is crucial. `lean_ctor_release` is called when we are preparing a
     // `reset` for a unique object. However, in some control paths the object might not be able to
     // be reused. In these paths we just call `dec` on the object. In this situation not having this
     // write would cause a use-after free as we would try to `lean_dec(objs[i])` again.
     objs[i] = lean_box(0);
+    lean_dec(old);
 }
 
 static inline size_t lean_ctor_get_usize(b_lean_obj_arg o, unsigned i) {
@@ -1150,8 +1153,9 @@ static inline lean_obj_res lean_array_propagate_mark(b_lean_obj_arg src, lean_ob
 static inline lean_object * lean_array_uset(lean_obj_arg a, size_t i, lean_obj_arg v) {
     lean_object * r   = lean_ensure_exclusive_array(a);
     lean_object ** it = lean_array_cptr(r) + i;
-    lean_dec(*it);
+    lean_object * old = *it;  /* slean (spec 010 FR59): stored before it is released */
     *it = v;
+    lean_dec(old);
     return r;
 }
 
