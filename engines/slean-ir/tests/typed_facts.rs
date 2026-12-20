@@ -213,6 +213,7 @@ fn typed_bounds_drop_the_tests_of_small_numbers() {
     let fin256 = Arc::new(DeclFacts {
         params: vec![below(256), below(256)],
         ret: ValFact::Any,
+        elems: vec![],
     });
     let typed = Arc::new(Decls {
         decls: decls(),
@@ -266,6 +267,7 @@ fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
             }),
         ],
         ret: ValFact::Any,
+        elems: vec![],
     });
     let env = Arc::new(Decls {
         decls: decls(),
@@ -290,6 +292,7 @@ fn literal_divisors_drop_the_zero_test() {
     let fin = Arc::new(DeclFacts {
         params: vec![below(65536), ValFact::Any],
         ret: ValFact::Any,
+        elems: vec![],
     });
     let env = Arc::new(Decls {
         decls: decls(),
@@ -325,6 +328,7 @@ fn object_code_depends_on_the_facts_it_read() {
     let fin = |n: u128| DeclFacts {
         params: vec![below(n), below(n)],
         ret: ValFact::Any,
+        elems: vec![],
     };
     let hash = |env: Arc<Decls>| slean_ir::jit::aot::signature_hash(&*env, &f).unwrap();
     assert_ne!(hash(with(None)), hash(with(Some(fin(256)))));

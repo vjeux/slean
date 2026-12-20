@@ -137,9 +137,22 @@ impl ValFact {
 pub struct DeclFacts {
     pub params: Vec<ValFact>,
     pub ret: ValFact,
+    /// The element type `S` of an `Array S` (its head constant), for each parameter and then the
+    /// result; empty when none is an array whose element type is a constant application.
+    pub elems: Vec<Option<Name>>,
 }
 
 impl DeclFacts {
+    /// The element type of parameter `i`, an `Array S`.
+    pub fn param_elem(&self, i: usize) -> Option<&Name> {
+        self.elems.get(i).and_then(Option::as_ref)
+    }
+
+    /// The element type of the result, an `Array S`.
+    pub fn ret_elem(&self) -> Option<&Name> {
+        self.elems.get(self.params.len()).and_then(Option::as_ref)
+    }
+
     /// The range of the result of a call with arguments in `args`.
     pub fn ret_range(&self, args: &[Range]) -> Range {
         self.ret.range(args)
@@ -161,7 +174,9 @@ impl DeclFacts {
 
     /// Whether any fact says something.
     pub fn is_informative(&self) -> bool {
-        self.ret != ValFact::Any || self.params.iter().any(|f| *f != ValFact::Any)
+        self.ret != ValFact::Any
+            || self.params.iter().any(|f| *f != ValFact::Any)
+            || self.elems.iter().any(Option::is_some)
     }
 }
 
@@ -408,17 +423,34 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
 /// binders (the IR's parameters then do not match them one by one) or says nothing.
 pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<DeclFacts>> {
     let mut params = Vec::with_capacity(arity);
+    let mut elems = Vec::with_capacity(arity + 1);
     let mut t = ty;
     for i in 0..arity {
         let Node::Pi(dom, body) = strip(x, t)?.1 else {
             return Ok(None);
         };
         params.push(type_fact(x, dom, i)?);
+        elems.push(array_elem(x, dom)?);
         t = body;
     }
     let ret = type_fact(x, t, arity)?;
-    let f = DeclFacts { params, ret };
+    elems.push(array_elem(x, t)?);
+    if elems.iter().all(Option::is_none) {
+        elems.clear();
+    }
+    let f = DeclFacts { params, ret, elems };
     Ok(f.is_informative().then_some(f))
+}
+
+/// The element type's head constant of `Array S`.
+fn array_elem<X: Exprs>(x: &mut X, ty: X::E) -> Result<Option<Name>> {
+    let Some((h, args)) = head_const(x, ty)? else {
+        return Ok(None);
+    };
+    if h != "Array" || args.len() != 1 {
+        return Ok(None);
+    }
+    Ok(head_const(x, args[0])?.map(|(s, _)| Name::from_dotted(&s)))
 }
 
 /// The kernel type of a `ConstantInfo` object (`ConstantInfo.*Info val`, `val.toConstantVal`,
@@ -1049,10 +1081,29 @@ mod kernel_type_tests {
             vec![Range { lo: 0, hi: 255 }, Range { lo: 0, hi: 65535 }]
         );
         assert_eq!(f.ret, ValFact::Any);
+        assert_eq!(f.param_elem(0), None);
         // More parameters than the type has binders: the IR's parameters do not match them.
         assert_eq!(facts(&lits, 3), None);
         // Nothing to say.
         assert_eq!(facts(&arrow(vec![cnst("Nat")], cnst("Nat")), 1), None);
+    }
+
+    /// spec 047 FR8: an `Array S` parameter or result names its elements' type, for layouts that
+    /// depend on it (multi-version's flat arrays of structures).
+    #[test]
+    fn array_element_types_are_read() {
+        let arrays = arrow(
+            vec![app(cnst("Array"), vec![cnst("Point")]), cnst("Nat")],
+            app(
+                cnst("Array"),
+                vec![app(cnst("Prod"), vec![cnst("Nat"), cnst("Nat")])],
+            ),
+        );
+        let f = facts(&arrays, 2).expect("element facts");
+        assert_eq!(f.param_elem(0), Some(&Name::from_dotted("Point")));
+        assert_eq!(f.param_elem(1), None);
+        assert_eq!(f.ret_elem(), Some(&Name::from_dotted("Prod")));
+        assert_eq!(f.params, vec![ValFact::Any, ValFact::Any]);
     }
 
     /// spec 047 FR1: a subtype of `Nat` bounds its values by its predicate: `x < c`, `x ≤ c`,
@@ -1252,6 +1303,7 @@ mod tests {
         let facts = DeclFacts {
             params: vec![ValFact::Any, ValFact::BelowParam(0), ValFact::BelowParam(0)],
             ret: ValFact::BelowParam(0),
+            elems: vec![],
         };
         let ret_of = |f: &Name, args: &[Range]| -> Option<Range> {
             (f.to_string() == "Fin.add").then(|| facts.ret_range(args))
