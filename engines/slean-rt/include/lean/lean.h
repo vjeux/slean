@@ -521,6 +521,10 @@ LEAN_EXPORT void lean_free_small_object_core(lean_object * o);
 LEAN_EXPORT lean_object * lean_alloc_object(size_t sz);
 LEAN_EXPORT void lean_free_object(lean_object * o);
 
+#ifndef __cplusplus
+void * malloc(size_t);  // avoid including big `stdlib.h`
+#endif
+
 static inline lean_object * lean_alloc_small_object(unsigned sz) {
     // NOTE: `sz` is known at compile time for most callers, folding the branch below
     sz = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
@@ -556,6 +560,10 @@ static inline lean_object * lean_alloc_ctor_memory(unsigned sz) {
 static inline unsigned lean_small_object_size(lean_object * o) {
     return o->m_cs_sz;
 }
+
+#ifndef __cplusplus
+void free(void *);  // avoid including big `stdlib.h`
+#endif
 
 static inline void lean_free_small_object(lean_object * o) {
     // We must NOT use `m_cs_sz` here as it is repurposed for the deletion list.
