@@ -926,6 +926,13 @@ impl SimpHost for MetaCtx<'_> {
         foreign::forget_thrown();
     }
 
+    fn simp_throw(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        what: slean_meta_arena::simp::SimpThrow,
+    ) -> Box<slean_kernel::KernelError> {
+        foreign::throw(chk, what)
+    }
+
     fn simp_record_tried(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
         if let Some(d) = &mut seed(chk).diag {
             d.tried.push(o);

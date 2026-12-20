@@ -135,6 +135,15 @@ pub enum TracedOrigin {
     Decl(NameId),
 }
 
+/// A Lean exception the engine throws where Lean's simp throws it ([`SimpHost::simp_throw`]).
+#[derive(Clone, Copy, Debug)]
+pub enum SimpThrow {
+    /// `withIncRecDepth`'s `maxRecDepth` (a runtime exception).
+    MaxRecDepth,
+    /// ``throwError "`simp` failed: maximum number of steps exceeded"``
+    MaxSteps,
+}
+
 /// `discharge?'`'s outcome (`DischargeResult`), which its trace node's message prints.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DischargeOutcome {
@@ -458,6 +467,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// of Lean's simp: the host forgets it.
     fn simp_thrown_caught(chk: &mut Checker<'_, Self>);
 
+    /// The Lean exception `what`, made and kept by the host, as [`crate::throw_lean`]'s error.
+    fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<slean_kernel::KernelError>;
+
     /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
     fn simp_record_congr(chk: &mut Checker<'_, Self>, n: NameId);
 
@@ -758,7 +770,7 @@ fn with_inc_rec_depth<C: SimpHost, T>(
         s.max_depth = C::simp_max_rec_depth(chk);
     }
     if s.depth + 1 >= s.max_depth {
-        return decline("simp: maxRecDepth");
+        return Err(C::simp_throw(chk, SimpThrow::MaxRecDepth));
     }
     s.depth += 1;
     let r = f(chk, s);
@@ -1922,7 +1934,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             }
         }
         if s.num_steps > s.cfg.max_steps {
-            return decline("simp: maximum number of steps exceeded");
+            return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
         C::simp_check_system(chk, STEP_HEARTBEATS)?;
         s.num_steps += 1;

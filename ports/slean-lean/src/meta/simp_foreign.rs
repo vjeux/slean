@@ -38,6 +38,37 @@ pub(super) fn forget_thrown() {
     THROWN.with(|t| *t.borrow_mut() = None);
 }
 
+/// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
+/// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::throw_lean`'s error.
+pub(super) fn throw(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    what: slean_meta_arena::simp::SimpThrow,
+) -> Box<slean_kernel::KernelError> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use slean_meta_arena::simp::SimpThrow as T;
+    let r = match &seed(chk).reentry {
+        Some(re) => re.core_ctx.r#ref().clone(),
+        None => lean_types::init::prelude::Syntax::missing(),
+    };
+    let (ex, runtime) = match what {
+        T::MaxRecDepth => (crate::core::rt::core_m::max_rec_depth_error(r), true),
+        T::MaxSteps => (
+            lean_types::lean::exception::Exception::error(
+                r,
+                crate::core::rt::message::of_text(
+                    "`simp` failed: maximum number of steps exceeded",
+                ),
+            ),
+            false,
+        ),
+    };
+    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+    match slean_meta_arena::throw_lean::<()>(runtime) {
+        Err(e) => e,
+        Ok(()) => unreachable!("an error"),
+    }
+}
+
 /// The interrupt Lean's code met inside the run ([`INTERRUPT`]), taken: the caller throws it
 /// once the run stops.
 pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception> {
