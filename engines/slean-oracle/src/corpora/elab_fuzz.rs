@@ -346,6 +346,82 @@ impl Gen {
         }
     }
 
+    /// A private declaration read from public ones: `backward.privateInPublic` (and its `.warn`)
+    /// at the declaration or the use, exposed bodies, abbreviations, theorem statements, instance
+    /// bodies and a private method in dot notation, each resolved by `resolveName` and its
+    /// `checkPrivateInPublic` (an error, a warning, or neither).
+    fn frag_private_public(&mut self) {
+        let (p, q, st) = (self.fresh("pp"), self.fresh("pp"), self.fresh("PP"));
+        let n = self.num();
+        let module = self.module;
+        let public = |m: &str| if module { m.to_string() } else { String::new() };
+        let at_use = self.rng.pick(&[
+            "",
+            "set_option backward.privateInPublic true in\n",
+            "set_option backward.privateInPublic true in\nset_option backward.privateInPublic.warn false in\n",
+        ]);
+        let at_decl = self
+            .rng
+            .pick(&["", "set_option backward.privateInPublic true in\n"]);
+        let (exposed, plain) = (public("@[expose] public "), public("public "));
+        match self.rng.below(4) {
+            0 => {
+                self.cmd(&format!(
+                    "{at_decl}private theorem {p} (x : Nat) : x + 0 = x := by simp"
+                ));
+                match self.rng.below(3) {
+                    0 => self.cmd(&format!("{at_use}{plain}theorem {q} : 1 + 0 = 1 := {p} 1")),
+                    1 => self.cmd(&format!("{at_use}{exposed}def {q} : 1 + 0 = 1 := {p} 1")),
+                    _ => self.cmd(&format!(
+                        "{at_use}{plain}theorem {q} : 1 + 0 = 1 := by exact {p} 1"
+                    )),
+                }
+            }
+            1 | 2 => {
+                let (decl, term) = if self.rng.chance(50) {
+                    (format!("private def {p} : Nat := {n}"), p.clone())
+                } else {
+                    (
+                        format!("private def {p} (x : Nat) : Nat := x * {n}"),
+                        format!("{p} 2"),
+                    )
+                };
+                self.cmd(&format!("{at_decl}{decl}"));
+                match self.rng.below(6) {
+                    0 => self.cmd(&format!("{at_use}{exposed}def {q} := {term}")),
+                    1 => self.cmd(&format!("{at_use}{plain}def {q} := {term}")),
+                    2 => self.cmd(&format!("{at_use}{plain}abbrev {q} := {term}")),
+                    3 => self.cmd(&format!(
+                        "{at_use}{plain}theorem {q} : {term} = {term} := rfl"
+                    )),
+                    4 => self.cmd(&format!(
+                        "{at_use}instance {q} : Inhabited Nat := ⟨{term} + 1⟩"
+                    )),
+                    _ => self.cmd(&format!(
+                        "{at_use}{exposed}def {q} : Nat → Nat := fun y => y + {term}"
+                    )),
+                }
+            }
+            _ => {
+                self.cmd(&format!("{plain}structure {st} where\n  x : Nat"));
+                self.cmd(&format!(
+                    "{at_decl}private def {st}.dbl (s : {st}) : Nat := s.x * {n}"
+                ));
+                match self.rng.below(3) {
+                    0 => self.cmd(&format!(
+                        "{at_use}{exposed}def {q} (s : {st}) : Nat := s.dbl"
+                    )),
+                    1 => self.cmd(&format!(
+                        "{at_use}{plain}def {q} (s : {st}) : Nat := s.dbl + 1"
+                    )),
+                    _ => self.cmd(&format!(
+                        "{at_use}{exposed}def {q} (s : {st}) : Nat := (s.dbl, s.x).1"
+                    )),
+                }
+            }
+        }
+    }
+
     fn frag_module_decls(&mut self) {
         let (f, g, t) = (self.fresh("m"), self.fresh("m"), self.fresh("m"));
         let n = self.num();
@@ -373,7 +449,7 @@ fn program(i: usize) -> String {
     }
     let frags = 3 + g.rng.below(4);
     for _ in 0..frags {
-        match g.rng.below(12) {
+        match g.rng.below(13) {
             0 => g.frag_binop(),
             1 => g.frag_universes(),
             2 => g.frag_named_inst(),
@@ -385,6 +461,7 @@ fn program(i: usize) -> String {
             8 => g.frag_ctor(),
             9 => g.frag_explicit(),
             10 => g.frag_pending(),
+            11 => g.frag_private_public(),
             _ => g.frag_module_decls(),
         }
     }
@@ -465,5 +542,9 @@ mod tests {
         let all: std::collections::HashSet<String> = (0..PROGRAMS).map(program).collect();
         assert!(all.len() > PROGRAMS * 9 / 10);
         assert!(all.iter().any(|p| p.starts_with("module")));
+        assert!(
+            all.iter()
+                .any(|p| p.starts_with("module") && p.contains("backward.privateInPublic"))
+        );
     }
 }
