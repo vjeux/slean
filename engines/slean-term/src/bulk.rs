@@ -583,9 +583,14 @@ impl Store {
             let hs: Vec<_> = (0..threads as u32)
                 .map(|t| {
                     s.spawn(move || {
-                        let mut b: Vec<Vec<[u32; 3]>> = vec![Vec::new(); nshards];
                         let start = t * per;
                         let end = (start + per).min(n);
+                        // Each shard's bucket sized for its share and some (hashes spread the
+                        // ids evenly): grown as they came, the buckets' copies were 16% of the
+                        // index's instructions.
+                        let room = (end.saturating_sub(start) as usize / nshards) * 9 / 8 + 64;
+                        let mut b: Vec<Vec<[u32; 3]>> =
+                            (0..nshards).map(|_| Vec::with_capacity(room)).collect();
                         for id in start..end {
                             let h = exprs.get(id).hash();
                             b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
