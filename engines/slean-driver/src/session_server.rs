@@ -84,6 +84,11 @@ pub const EVICT_IDLE: Duration = Duration::from_secs(60);
 /// `#eval` loop) checks no interrupt.
 pub const ORPHAN_GRACE: Duration = Duration::from_secs(5);
 
+/// spec 044 FR17: the import bases a server started by a run keeps (one environment's runs, most of
+/// one or two headers), and the language server's (its files' headers).
+const RUN_BASES: usize = 2;
+const LANGUAGE_SERVER_BASES: usize = 8;
+
 /// How recent an environment's last run must be for a run of it to start its server
 /// ([`seen_recently`]).
 pub const SEEN: Duration = Duration::from_secs(IDLE_S);
@@ -257,6 +262,14 @@ fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result
     }
     let global = crate::lake_worker::set_up()?;
     slean_base::logln!("session-server", "sessions: {global} global cells");
+    // spec 044 FR17: a server's sessions import the same headers again (a user's reruns, a
+    // benchmark's rounds, the language server's files): it keeps bases, which lake workers, each
+    // session importing another module's header, do not
+    slean_lean::env::session_base::keep_bases(if idle.is_some() {
+        RUN_BASES
+    } else {
+        LANGUAGE_SERVER_BASES
+    });
     let server = Arc::new(Server {
         running: AtomicUsize::new(0),
         orphans: AtomicUsize::new(0),
@@ -334,6 +347,7 @@ fn warm_up(file: &Path, counted: Counted) {
     if captured {
         let file = file.to_path_buf();
         let _ = crate::lake_worker::run_session(&session, move || {
+            slean_lean::env::session_base::walk_at_offer();
             let text = std::fs::read_to_string(&file).ok()?;
             let n = slean_lean::elab::parse_imports_fast::header_len(&text)?;
             std::fs::write(&copy, &text[..n]).ok()?;
@@ -488,8 +502,16 @@ fn run(
             .ok()
     };
     let before = usage();
-    let ran =
-        crate::lake_worker::run_session(&session, move || slean_rt::startup::run_shell(&args));
+    let took = Arc::new(AtomicBool::new(false));
+    let noted = took.clone();
+    let ran = crate::lake_worker::run_session(&session, move || {
+        let code = slean_rt::startup::run_shell(&args);
+        noted.store(
+            slean_lean::env::session_base::took_base(),
+            Ordering::Relaxed,
+        );
+        code
+    });
     ended.store(true, Ordering::Release);
     let code = match ran {
         Ok(Ok(code)) | Ok(Err(slean_rt::session::Ended::Exit(code))) => code,
@@ -512,6 +534,7 @@ fn run(
         "user_us": after.0.saturating_sub(before.0),
         "sys_us": after.1.saturating_sub(before.1),
         "maxrss_kb": after.2,
+        "base": took.load(Ordering::Relaxed),
     })
 }
 
@@ -747,10 +770,15 @@ fn relay_to(
                             let n = |k: &str| v.get(k).and_then(Json::as_i64).unwrap_or(0);
                             slean_base::logln!(
                                 "session-server",
-                                "the server used {:.3} s user, {:.3} s system while the run ran, peak {} KB",
+                                "the server used {:.3} s user, {:.3} s system while the run ran, peak {} KB{}",
                                 u as f64 / 1e6,
                                 n("sys_us") as f64 / 1e6,
-                                n("maxrss_kb")
+                                n("maxrss_kb"),
+                                if v.get("base").and_then(Json::as_bool) == Some(true) {
+                                    "; its import a kept base"
+                                } else {
+                                    ""
+                                }
                             );
                         }
                         if let Some(c) = v.get("code").and_then(Json::as_i64) {

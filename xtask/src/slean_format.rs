@@ -406,6 +406,57 @@ fn served_runs_write_their_errors(_lean: &Path, _dir: &Path) -> Result<(), Strin
     Ok(())
 }
 
+/// spec 044 FR17, FR23: a server started by a run keeps import bases: of three runs of an
+/// `import Lean` file in one environment (the first by itself, its server importing what it
+/// imports beside it), the third takes a kept base (`SLEAN_LOG=session-server`: "its import a kept
+/// base"). Red first: no process kept a base unless asked, and no server asked, so every served
+/// run imported cold. In a runtime directory of its own, whose servers are asked to end
+/// afterwards.
+#[cfg(target_os = "linux")]
+fn served_runs_take_a_kept_base(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-ssb-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-bases");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    std::fs::write(work.join("ImportLean.lean"), "import Lean\n#eval 6 * 7\n")
+        .map_err(|e| e.to_string())?;
+    let run = || {
+        Command::new(lean)
+            .arg("ImportLean.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))
+    };
+    let runs: Result<Vec<_>, String> = (0..3).map(|_| run()).collect();
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let runs = runs?;
+    let err = |o: &std::process::Output| String::from_utf8_lossy(&o.stderr).into_owned();
+    if runs
+        .iter()
+        .any(|o| !o.status.success() || !String::from_utf8_lossy(&o.stdout).contains("42"))
+        || !err(&runs[2]).contains("its import a kept base")
+    {
+        return Err(format!(
+            "a served run's import: the third run {}\n{}",
+            runs[2].status,
+            err(&runs[2])
+        ));
+    }
+    println!("ok: the third run of an `import Lean` file in one environment took a kept base");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn served_runs_take_a_kept_base(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 /// The processes whose command line holds `needle` (`/proc`).
 #[cfg(target_os = "linux")]
 fn pids_with(needle: &str) -> Vec<u32> {
@@ -837,6 +888,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     served_package_imports(lean, dir)?;
     session_server_runs_speculate(lean, dir)?;
     served_runs_write_their_errors(lean, dir)?;
+    served_runs_take_a_kept_base(lean, dir)?;
     a_killed_runs_session_ends_with_its_server(lean, dir)?;
     a_killed_runs_elaboration_stops_and_its_server_stays(lean, dir)?;
     two_servers_of_one_socket_leave_one(lean, dir)?;
