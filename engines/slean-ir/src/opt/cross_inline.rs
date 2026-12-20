@@ -36,6 +36,7 @@ pub struct CrossInlinePlan {
 pub fn optimize_module(
     funcs: &[Arc<Decl>],
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
 ) -> CrossInlinePlan {
     let mut local_map: HashMap<Name, Arc<Decl>> = funcs
         .iter()
@@ -132,6 +133,36 @@ pub fn optimize_module(
         }
     }
     clones.extend(loop_clones);
+
+    // Pass 2b: Loop-invariant pure-call hoisting (LICM) backed by spec 047 FR10 (`DeclFacts::pure`,
+    // proof-free & total). Hoists loop-invariant pure unboxed-scalar calls (e.g. `Float.ofScientific`
+    // inside `Float` physics/math loops) out of self-tail-recursive loops (including `._slean_loop`
+    // workers!) into a thin entry wrapper + `Linkage::Local` `<f>._slean_licm` worker.
+    let mut licm_targets: Vec<Name> = funcs.iter().map(|d| d.name().clone()).collect();
+    licm_targets.extend(clones.iter().map(|c| c.name().clone()));
+    let mut licm_clones: Vec<Arc<Decl>> = Vec::new();
+    for target in licm_targets {
+        if should_skip_caller(&target) {
+            continue;
+        }
+        let Some(cur) = local_map.get(&target).cloned() else {
+            continue;
+        };
+        if let Some((wrapper, worker)) = try_hoist_pure_loop_calls(&cur, facts) {
+            slean_base::logln!("jit", "cross-inline licm: {} -> {}", target, worker.name());
+            let worker_arc = Arc::new(worker);
+            let wrapper_arc = Arc::new(wrapper.clone());
+            local_map.insert(worker_arc.name().clone(), worker_arc.clone());
+            local_map.insert(target.clone(), wrapper_arc.clone());
+            if local_names.contains(&target) {
+                rewritten.insert(target, wrapper);
+            } else if let Some(slot) = clones.iter_mut().find(|c| *c.name() == target) {
+                *slot = wrapper_arc;
+            }
+            licm_clones.push(worker_arc);
+        }
+    }
+    clones.extend(licm_clones);
 
     // Pass 3: Whole-module constant-constructor / scalar-flag monomorphic cloning.
     let (mono_rewritten, mono_clones) = specialize_const_args(funcs, &local_map, &local_names);
@@ -2041,6 +2072,451 @@ fn try_unpack_tail_loop(d: &Decl) -> Option<(Decl, Decl)> {
 }
 
 // =================================================================================================
+// =================================================================================================
+// Pass 2b: Loop-invariant pure-call hoisting (LICM via spec 047 FR10 `DeclFacts::pure`)
+// =================================================================================================
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum PureScalarLit {
+    Small(u64, LitObj, IrType),
+    NullaryCtor(Name, u32, IrType),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum LicmArg {
+    Erased,
+    InvParam(VarId),
+    Lit(PureScalarLit),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct LicmCallKey {
+    callee: Name,
+    ty: IrType,
+    args: Vec<LicmArg>,
+}
+
+/// Checks self-calls in `b`: returns `(tail_calls, non_tail_calls)` and intersects invariant
+/// unboxed-scalar params (parameters passed unchanged at every self-tail-call).
+fn analyze_self_tail_calls(
+    name: &Name,
+    b: &FnBody,
+    params: &[Param],
+    inv_mask: &mut Vec<bool>,
+) -> (usize, usize) {
+    let mut tail = 0usize;
+    let mut non_tail = 0usize;
+    let len = b.instrs.len();
+    for (idx, instr) in b.instrs.iter().enumerate() {
+        match instr {
+            Instr::Jdecl(_, _, jb) => {
+                let (t, nt) = analyze_self_tail_calls(name, jb, params, inv_mask);
+                tail += t;
+                non_tail += nt;
+            }
+            Instr::Vdecl(x, _, Expr::Fap(f, args)) if f == name => {
+                if idx + 1 == len && b.term == Terminal::Ret(Arg::Var(*x)) {
+                    tail += 1;
+                    for (i, (p, inv)) in params.iter().zip(inv_mask.iter_mut()).enumerate() {
+                        if *inv && args.get(i) != Some(&Arg::Var(p.x)) {
+                            *inv = false;
+                        }
+                    }
+                } else {
+                    non_tail += 1;
+                }
+            }
+            Instr::Vdecl(_, _, Expr::Pap(f, _)) if f == name => {
+                non_tail += 1;
+            }
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            let (t, nt) = analyze_self_tail_calls(name, a.body(), params, inv_mask);
+            tail += t;
+            non_tail += nt;
+        }
+    }
+    (tail, non_tail)
+}
+
+fn collect_scalar_lits(b: &FnBody, lits: &mut HashMap<VarId, PureScalarLit>) {
+    for instr in &b.instrs {
+        match instr {
+            Instr::Jdecl(_, _, jb) => collect_scalar_lits(jb, lits),
+            Instr::Vdecl(x, ty, Expr::Lit(LitVal::Num(Nat::Small(n)), obj)) => {
+                lits.insert(*x, PureScalarLit::Small(*n, *obj, ty.clone()));
+            }
+            Instr::Vdecl(x, ty, Expr::Ctor(ci, args)) if !ci.is_ref() && args.is_empty() => {
+                lits.insert(
+                    *x,
+                    PureScalarLit::NullaryCtor(ci.name.clone(), ci.cidx, ty.clone()),
+                );
+            }
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            collect_scalar_lits(a.body(), lits);
+        }
+    }
+}
+
+fn collect_hoistable_pure_calls(
+    self_name: &Name,
+    b: &FnBody,
+    inv_params: &HashSet<VarId>,
+    lits: &HashMap<VarId, PureScalarLit>,
+    facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
+    out: &mut Vec<LicmCallKey>,
+    seen: &mut HashSet<LicmCallKey>,
+) {
+    const MAX_HOISTED: usize = 8;
+    for instr in &b.instrs {
+        match instr {
+            Instr::Jdecl(_, _, jb) => {
+                collect_hoistable_pure_calls(self_name, jb, inv_params, lits, facts, out, seen);
+            }
+            Instr::Vdecl(_, ty, Expr::Fap(f, args))
+                if !args.is_empty()
+                    && f != self_name
+                    && !ty.is_obj()
+                    && !matches!(ty, IrType::Erased)
+                    && facts(f).is_some_and(|df| df.pure) =>
+            {
+                let mut largs = Vec::with_capacity(args.len());
+                let mut ok = true;
+                for a in args {
+                    match a {
+                        Arg::Erased => largs.push(LicmArg::Erased),
+                        Arg::Var(v) if inv_params.contains(v) => largs.push(LicmArg::InvParam(*v)),
+                        Arg::Var(v) => {
+                            if let Some(lit) = lits.get(v) {
+                                largs.push(LicmArg::Lit(lit.clone()));
+                            } else {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if ok && out.len() < MAX_HOISTED {
+                    let key = LicmCallKey {
+                        callee: f.clone(),
+                        ty: ty.clone(),
+                        args: largs,
+                    };
+                    if seen.insert(key.clone()) {
+                        out.push(key);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            collect_hoistable_pure_calls(self_name, a.body(), inv_params, lits, facts, out, seen);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rewrite_licm_worker_body(
+    self_name: &Name,
+    worker_name: &Name,
+    b: &FnBody,
+    inv_params: &HashSet<VarId>,
+    lits: &HashMap<VarId, PureScalarLit>,
+    key_to_param: &HashMap<LicmCallKey, VarId>,
+    hoisted_params: &[VarId],
+    var_map: &mut HashMap<VarId, Arg>,
+) -> FnBody {
+    let mut instrs = Vec::with_capacity(b.instrs.len());
+    let len = b.instrs.len();
+    for (idx, instr) in b.instrs.iter().enumerate() {
+        match instr {
+            Instr::Jdecl(j, ps, jb) => {
+                let jb2 = rewrite_licm_worker_body(
+                    self_name,
+                    worker_name,
+                    jb,
+                    inv_params,
+                    lits,
+                    key_to_param,
+                    hoisted_params,
+                    var_map,
+                );
+                instrs.push(Instr::Jdecl(*j, ps.clone(), jb2));
+            }
+            Instr::Vdecl(x, ty, Expr::Fap(f, args))
+                if f == self_name && idx + 1 == len && b.term == Terminal::Ret(Arg::Var(*x)) =>
+            {
+                let mut new_args = args.clone();
+                for &hp in hoisted_params {
+                    new_args.push(Arg::Var(hp));
+                }
+                instrs.push(Instr::Vdecl(
+                    *x,
+                    ty.clone(),
+                    Expr::Fap(worker_name.clone(), new_args),
+                ));
+            }
+            Instr::Vdecl(x, ty, Expr::Fap(f, args))
+                if !args.is_empty() && f != self_name && !ty.is_obj() =>
+            {
+                let mut largs = Vec::with_capacity(args.len());
+                let mut ok = true;
+                for a in args {
+                    match a {
+                        Arg::Erased => largs.push(LicmArg::Erased),
+                        Arg::Var(v) if inv_params.contains(v) => largs.push(LicmArg::InvParam(*v)),
+                        Arg::Var(v) => {
+                            if let Some(lit) = lits.get(v) {
+                                largs.push(LicmArg::Lit(lit.clone()));
+                            } else {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if ok {
+                    let key = LicmCallKey {
+                        callee: f.clone(),
+                        ty: ty.clone(),
+                        args: largs,
+                    };
+                    if let Some(&hp) = key_to_param.get(&key) {
+                        var_map.insert(*x, Arg::Var(hp));
+                        continue;
+                    }
+                }
+                instrs.push(instr.clone());
+            }
+            other => instrs.push(other.clone()),
+        }
+    }
+    let term = match &b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid: tid.clone(),
+            x: *x,
+            x_ty: x_ty.clone(),
+            alts: alts
+                .iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(
+                        ci.clone(),
+                        rewrite_licm_worker_body(
+                            self_name,
+                            worker_name,
+                            ab,
+                            inv_params,
+                            lits,
+                            key_to_param,
+                            hoisted_params,
+                            var_map,
+                        ),
+                    ),
+                    Alt::Default(ab) => Alt::Default(rewrite_licm_worker_body(
+                        self_name,
+                        worker_name,
+                        ab,
+                        inv_params,
+                        lits,
+                        key_to_param,
+                        hoisted_params,
+                        var_map,
+                    )),
+                })
+                .collect(),
+        },
+        other => other.clone(),
+    };
+    FnBody { instrs, term }
+}
+
+/// Hoists loop-invariant proof-free pure unboxed-scalar calls (`DeclFacts::pure`, spec 047 FR10)
+/// out of a strict self-tail-recursive loop `decl` into a thin entry wrapper + `Linkage::Local`
+/// `<name>._slean_licm` worker.
+fn try_hoist_pure_loop_calls(
+    decl: &Decl,
+    facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
+) -> Option<(Decl, Decl)> {
+    let Decl::Fdecl {
+        name,
+        params,
+        ty,
+        body,
+        info,
+    } = decl
+    else {
+        return None;
+    };
+    let mut inv_mask: Vec<bool> = params
+        .iter()
+        .map(|p| !p.ty.is_obj() && !matches!(p.ty, IrType::Erased))
+        .collect();
+    let (tail, non_tail) = analyze_self_tail_calls(name, body, params, &mut inv_mask);
+    if tail == 0 || non_tail > 0 {
+        return None;
+    }
+    let inv_params: HashSet<VarId> = params
+        .iter()
+        .zip(&inv_mask)
+        .filter_map(|(p, &inv)| inv.then_some(p.x))
+        .collect();
+    let mut lits = HashMap::new();
+    collect_scalar_lits(body, &mut lits);
+    let mut hoisted = Vec::new();
+    let mut seen = HashSet::new();
+    collect_hoistable_pure_calls(
+        name,
+        body,
+        &inv_params,
+        &lits,
+        facts,
+        &mut hoisted,
+        &mut seen,
+    );
+    if hoisted.is_empty() {
+        return None;
+    }
+
+    let worker_name = name.str("_slean_licm");
+    let (mut next_var, _) = recompute_max_ids(params, body);
+    let mut worker_params = params.clone();
+    let mut hoisted_param_ids = Vec::with_capacity(hoisted.len());
+    let mut key_to_param = HashMap::with_capacity(hoisted.len());
+    for key in &hoisted {
+        next_var += 1;
+        let hp = next_var;
+        worker_params.push(Param {
+            x: hp,
+            borrow: false,
+            ty: key.ty.clone(),
+        });
+        hoisted_param_ids.push(hp);
+        key_to_param.insert(key.clone(), hp);
+    }
+
+    let mut var_map = HashMap::new();
+    let raw_worker_body = rewrite_licm_worker_body(
+        name,
+        &worker_name,
+        body,
+        &inv_params,
+        &lits,
+        &key_to_param,
+        &hoisted_param_ids,
+        &mut var_map,
+    );
+    if var_map.is_empty() {
+        return None;
+    }
+    let worker_body = subst_vars(&raw_worker_body, &var_map);
+    if crate::opt::verify_vars_defined(&worker_params, &worker_body).is_err() {
+        return None;
+    }
+
+    let mut w_next_var = params.iter().map(|p| p.x).max().unwrap_or(0);
+    let mut w_instrs = Vec::new();
+    let mut w_hoisted_vars = Vec::with_capacity(hoisted.len());
+    for key in &hoisted {
+        let mut call_args = Vec::with_capacity(key.args.len());
+        for a in &key.args {
+            match a {
+                LicmArg::Erased => call_args.push(Arg::Erased),
+                LicmArg::InvParam(pv) => call_args.push(Arg::Var(*pv)),
+                LicmArg::Lit(PureScalarLit::Small(n, obj, lty)) => {
+                    w_next_var += 1;
+                    let lv = w_next_var;
+                    w_instrs.push(Instr::Vdecl(
+                        lv,
+                        lty.clone(),
+                        Expr::Lit(LitVal::Num(Nat::Small(*n)), *obj),
+                    ));
+                    call_args.push(Arg::Var(lv));
+                }
+                LicmArg::Lit(PureScalarLit::NullaryCtor(cname, cidx, lty)) => {
+                    w_next_var += 1;
+                    let lv = w_next_var;
+                    w_instrs.push(Instr::Vdecl(
+                        lv,
+                        lty.clone(),
+                        Expr::Ctor(
+                            CtorInfo {
+                                name: cname.clone(),
+                                cidx: *cidx,
+                                size: 0,
+                                usize: 0,
+                                ssize: 0,
+                            },
+                            Vec::new(),
+                        ),
+                    ));
+                    call_args.push(Arg::Var(lv));
+                }
+            }
+        }
+        w_next_var += 1;
+        let hv = w_next_var;
+        w_instrs.push(Instr::Vdecl(
+            hv,
+            key.ty.clone(),
+            Expr::Fap(key.callee.clone(), call_args),
+        ));
+        w_hoisted_vars.push(hv);
+    }
+    let mut tail_args: Vec<Arg> = params.iter().map(|p| Arg::Var(p.x)).collect();
+    for hv in w_hoisted_vars {
+        tail_args.push(Arg::Var(hv));
+    }
+    w_next_var += 1;
+    let res_v = w_next_var;
+    w_instrs.push(Instr::Vdecl(
+        res_v,
+        ty.clone(),
+        Expr::Fap(worker_name.clone(), tail_args),
+    ));
+    let wrapper_body = FnBody {
+        instrs: w_instrs,
+        term: Terminal::Ret(Arg::Var(res_v)),
+    };
+    if crate::opt::verify_vars_defined(params, &wrapper_body).is_err() {
+        return None;
+    }
+
+    let (wmv, wmj) = recompute_max_ids(&worker_params, &worker_body);
+    let mut worker_info = info.clone();
+    worker_info.max_var = wmv;
+    worker_info.max_jp = wmj;
+    let worker = Decl::Fdecl {
+        name: worker_name,
+        params: worker_params,
+        ty: ty.clone(),
+        body: worker_body,
+        info: worker_info,
+    };
+
+    let (mv, mj) = recompute_max_ids(params, &wrapper_body);
+    let mut wrapper_info = info.clone();
+    wrapper_info.max_var = mv;
+    wrapper_info.max_jp = mj;
+    let wrapper = Decl::Fdecl {
+        name: name.clone(),
+        params: params.clone(),
+        ty: ty.clone(),
+        body: wrapper_body,
+        info: wrapper_info,
+    };
+    Some((wrapper, worker))
+}
+
+// =================================================================================================
 // Pass 3: Monomorphic Constant-Ctor / Scalar-Flag Cloning (`<f>._slean_mono_N`)
 // =================================================================================================
 
@@ -2545,7 +3021,7 @@ mod tests {
 
         let funcs = vec![caller];
         let helper_map: HashMap<Name, Arc<Decl>> = [(helper.name().clone(), helper)].into();
-        let plan = optimize_module(&funcs, &|n| helper_map.get(n).cloned());
+        let plan = optimize_module(&funcs, &|n| helper_map.get(n).cloned(), &|_| None);
 
         let rw = plan
             .rewritten
@@ -2761,7 +3237,7 @@ mod tests {
         );
 
         let funcs = vec![loop_fn];
-        let plan = optimize_module(&funcs, &|_| None);
+        let plan = optimize_module(&funcs, &|_| None, &|_| None);
 
         let worker = plan
             .clones
@@ -2821,10 +3297,124 @@ mod tests {
             },
         );
         let funcs = vec![non_tail];
-        let plan = optimize_module(&funcs, &|_| None);
+        let plan = optimize_module(&funcs, &|_| None, &|_| None);
         assert!(
             plan.clones.is_empty(),
             "negative control: non-tail recursion must NOT produce _slean_loop"
+        );
+    }
+
+    #[test]
+    fn licm_hoists_pure_scalar_call_out_of_tail_loop_and_skips_impure_call() {
+        // Loop calling `Float.ofScientific(1, 1, 2)` (pure = true) AND `Impure.read(1)` (pure = false).
+        let loop_fn = mk_fdecl(
+            "Physics.step",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::UInt64,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Float,
+                },
+            ],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Tagged,
+                        Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(3)),
+                    ),
+                    Instr::Vdecl(
+                        4,
+                        IrType::UInt8,
+                        Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(1)),
+                    ),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Tagged,
+                        Expr::Lit(LitVal::Num(Nat::Small(2)), LitObj(5)),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Float,
+                        Expr::Fap(
+                            Name::from_dotted("Float.ofScientific"),
+                            vec![Arg::Var(3), Arg::Var(4), Arg::Var(5)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        7,
+                        IrType::Float,
+                        Expr::Fap(Name::from_dotted("Impure.read"), vec![Arg::Var(4)]),
+                    ),
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 4,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            mk_ctor("Bool.false", 0, 0),
+                            FnBody {
+                                instrs: Vec::new(),
+                                term: Terminal::Ret(Arg::Var(6)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            mk_ctor("Bool.true", 1, 0),
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    8,
+                                    IrType::Float,
+                                    Expr::Fap(
+                                        Name::from_dotted("Physics.step"),
+                                        vec![Arg::Var(1), Arg::Var(7)],
+                                    ),
+                                )],
+                                term: Terminal::Ret(Arg::Var(8)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let mut pure_f = crate::facts::DeclFacts::none(3);
+        pure_f.pure = true;
+        let pure_arc = Arc::new(pure_f);
+        let impure_arc = Arc::new(crate::facts::DeclFacts::none(1));
+        let facts = |n: &Name| -> Option<Arc<crate::facts::DeclFacts>> {
+            if *n == Name::from_dotted("Float.ofScientific") {
+                Some(pure_arc.clone())
+            } else if *n == Name::from_dotted("Impure.read") {
+                Some(impure_arc.clone())
+            } else {
+                None
+            }
+        };
+        let plan = optimize_module(&[loop_fn], &|_| None, &facts);
+        let worker = plan
+            .clones
+            .iter()
+            .find(|c| *c.name() == Name::from_dotted("Physics.step._slean_licm"))
+            .expect("pure Float.ofScientific call must hoist into Physics.step._slean_licm");
+        let Decl::Fdecl { params, body, .. } = &**worker else {
+            panic!("expected Fdecl");
+        };
+        assert_eq!(params.len(), 3, "1 hoisted Float param added to worker");
+        let mut worker_callees = Vec::new();
+        body.callees(&mut worker_callees);
+        assert!(
+            !worker_callees.contains(&Name::from_dotted("Float.ofScientific")),
+            "hoisted pure call must no longer appear inside worker loop body"
+        );
+        assert!(
+            worker_callees.contains(&Name::from_dotted("Impure.read")),
+            "non-pure call must remain inside worker loop body"
         );
     }
 }

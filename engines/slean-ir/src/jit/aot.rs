@@ -891,6 +891,7 @@ fn compile_module_with(
         Some(crate::opt::cross_inline::optimize_module(
             &funcs,
             &|f: &Name| env.decl(f),
+            &|f: &Name| env.facts(f),
         ))
     } else {
         None
