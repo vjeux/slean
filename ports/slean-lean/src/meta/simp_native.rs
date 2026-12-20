@@ -922,6 +922,10 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).trace_names.push((m, n));
     }
 
+    fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        foreign::forget_thrown();
+    }
+
     fn simp_record_tried(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
         if let Some(d) = &mut seed(chk).diag {
             d.tried.push(o);
@@ -1586,9 +1590,13 @@ fn promote_at(
         // run then counts as stock Lean's does.
         let heartbeats = slean_leanobj::abi::heartbeats();
         let ran = run(sm, e, before, Mode::Promote, entry);
-        // An interrupt Lean's code met inside the run passes on now.
+        // An interrupt Lean's code met inside the run passes on now, and so does the exception a
+        // closure threw: Meta's run throws it there too.
         if let Some(interrupt) = foreign::take_interrupt() {
             return Err(interrupt);
+        }
+        if let Some(ex) = foreign::take_thrown() {
+            return Err(ex);
         }
         match ran {
             Ok(Ran::Answer(Some(p))) => return Ok(Some(p)),
@@ -2149,6 +2157,10 @@ fn run(
                 }
                 let native_ns = t0.elapsed().as_nanos() as u64;
                 let (res, (r, rid, pid)) = match (res, meta) {
+                    // A closure's exception, which the caller throws ([`foreign::take_thrown`]).
+                    (Err(err), _) if slean_meta_arena::thrown(&err).is_some() => {
+                        return Out::Declined(format!("thrown: {}", err.msg));
+                    }
                     (Err(err), _) => return Out::Declined(err.msg.clone()),
                     (Ok(res), None) => {
                         return match promoted(chk, &mut s, res, cache_start) {

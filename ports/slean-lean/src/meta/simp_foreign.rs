@@ -9,8 +9,7 @@ use lean_types::lean::meta::basic::State as MetaState;
 use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 
 thread_local! {
-    /// How many closures the engine is running: their own `Simp.main` calls and Meta questions
-    /// are Meta's (the engine's session is in use).
+    /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
     /// The constant the run declined for, to realize before running the call again ([`want`]).
     static WANTED: std::cell::RefCell<Option<Realize>> = const { std::cell::RefCell::new(None) };
@@ -22,6 +21,21 @@ thread_local! {
     /// ([`realize_here`]).
     static INTERRUPT: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
         const { std::cell::RefCell::new(None) };
+    /// The exception a closure the run called threw, which unwinds the engine
+    /// (`slean_meta_arena::throw_lean`) to the run's caller, who throws it ([`take_thrown`]),
+    /// unless a `try … catch` of Lean's simp catches it ([`forget_thrown`]).
+    static THROWN: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The exception a closure the run called threw ([`THROWN`]), taken: the run's caller throws it.
+pub(super) fn take_thrown() -> Option<lean_types::lean::exception::Exception> {
+    THROWN.with(|t| t.borrow_mut().take())
+}
+
+/// Forgets the exception a closure threw: a `try … catch` of Lean's simp caught it.
+pub(super) fn forget_thrown() {
+    THROWN.with(|t| *t.borrow_mut() = None);
 }
 
 /// The interrupt Lean's code met inside the run ([`INTERRUPT`]), taken: the caller throws it
@@ -498,9 +512,12 @@ fn call_with<T>(
     // and resolutions ([`in_closure`]).
     IN_CLOSURE.with(|c| c.set(c.get() + 1));
     DEPTH.with(|d| d.set(d.get() + 1));
-    // A closure that throws (`try_catch_runtime`: a runtime exception too) leaves the call to Meta,
-    // whose own run throws it again. An interrupt, which it passes on, is kept for the code after:
-    // the call is Meta's as well, and Meta's run meets it again (the cancellation token stays set).
+    // An exception the closure throws (`try_catch_runtime`: a runtime exception too) is kept
+    // ([`THROWN`]): it unwinds the engine to the run's caller, who throws it where Meta's run would
+    // have, unless a `try … catch` of Lean's simp catches it. An interrupt, which it passes on, is
+    // kept for the code after: the call is Meta's as well, and Meta's run meets it again (the
+    // cancellation token stays set).
+    let mut threw = None;
     let out = re.run(&locals.meta_ctx, &simp_ctx, |sm| {
         declare(sm, &exports);
         lean_obj::except::try_catch_runtime(
@@ -529,7 +546,10 @@ fn call_with<T>(
                 let ctx = ctx.with_simp_theorems(s);
                 sm.with_simp_ctx(&ctx, |sm| run(sm, eo)).map(Some)
             },
-            |_, _| Ok(None),
+            |_, ex| {
+                threw = Some(ex);
+                Ok(None)
+            },
         )
     });
     DEPTH.with(|d| d.set(d.get() - 1));
@@ -563,7 +583,15 @@ fn call_with<T>(
         None => {
             // A leaky rollback makes the run's journal leaky, which the run reports.
             let _ = journal.rollback();
-            Ok(None)
+            match threw {
+                Some(ex) => {
+                    use lean_obj::except::LeanException as _;
+                    let runtime = ex.is_runtime();
+                    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+                    slean_meta_arena::throw_lean(runtime)
+                }
+                None => Ok(None),
+            }
         }
     }
 }

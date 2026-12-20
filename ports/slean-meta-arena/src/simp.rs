@@ -454,6 +454,10 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The binder name `n` of the telescope metavariable `m`, for the messages that print it.
     fn simp_trace_mvar_name(chk: &mut Checker<'_, Self>, m: ExprId, n: NameId);
 
+    /// The Lean exception code of Lean's threw ([`crate::throw_lean`]) caught by a `try … catch`
+    /// of Lean's simp: the host forgets it.
+    fn simp_thrown_caught(chk: &mut Checker<'_, Self>);
+
     /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
     fn simp_record_congr(chk: &mut Checker<'_, Self>, n: NameId);
 
@@ -2271,7 +2275,16 @@ fn try_simp_congr_theorem<C: SimpHost>(
             } else {
                 h_ty
             };
-            match process_congr_hypothesis(chk, s, h, h_ty)? {
+            // `try … catch _ => return none`: an exception the closures it ran threw too, but a
+            // runtime one.
+            let processed = match process_congr_hypothesis(chk, s, h, h_ty) {
+                Err(e) if crate::thrown(&e) == Some(false) => {
+                    C::simp_thrown_caught(chk);
+                    None
+                }
+                r => r?,
+            };
+            match processed {
                 Some(true) => modified = true,
                 Some(false) => {}
                 // `catch _ => return none`

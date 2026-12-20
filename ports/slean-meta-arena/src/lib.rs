@@ -432,6 +432,34 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
+/// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
+/// keeps the exception. It unwinds the engine as a decline does, but Lean's `try … catch` points
+/// catch it, a runtime exception (`maxHeartbeats`, `maxRecDepth`) apart ([`thrown`]).
+const THROWN: &str = "a Lean exception";
+const THROWN_RUNTIME: &str = "a Lean runtime exception";
+
+/// [`THROWN`]'s error, a runtime exception's under `runtime`.
+pub fn throw_lean<T>(runtime: bool) -> R<T> {
+    trace(|| "THROWN".to_string());
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: if runtime { THROWN_RUNTIME } else { THROWN }.to_string(),
+        detail: None,
+    }))
+}
+
+/// `Some(runtime)` where `e` is a Lean exception code of Lean's threw ([`throw_lean`]).
+pub fn thrown(e: &KernelError) -> Option<bool> {
+    if e.failure != Failure::Decline {
+        return None;
+    }
+    match e.msg.as_str() {
+        THROWN => Some(false),
+        THROWN_RUNTIME => Some(true),
+        _ => None,
+    }
+}
+
 /// A traversal's record of the terms it visited, made only after its first visits: most
 /// traversals are small, and a node visited twice before the record exists is visited again,
 /// which a check that only reads the term may afford.
