@@ -2600,6 +2600,11 @@ slean-rt-core	alloc::burst_segments	BURST	once	immutable	an allocator setting re
 slean-rt-core	alloc::now_ms	BASE	once	immutable	the process's start instant, set once
 slean-rt-core	alloc::pool_reserve_segments	RESERVE	once	immutable	an allocator setting read once from the process environment or configuration, before any session
 slean-rt-core	alloc::purge_delay_ms	DELAY	once	immutable	an allocator setting read once from the process environment or configuration, before any session
+slean-rt-core	heap_sites	DROPPED	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites), a statistic read only for a log
+slean-rt-core	heap_sites	ENTRY_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its tables of live samples, read only for a log
+slean-rt-core	heap_sites	ON	atomic	process	whether the live-heap census runs (read once from the process environment or configuration, before any session)
+slean-rt-core	heap_sites	SITE_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its table of call stacks, read only for a log
+slean-rt-core	heap_sites	TABLES	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): its tables, mapped once at initialization, read only for a log
 slean-rt-core	init	BATCH_ELABORATION	atomic	process	whether the process is one batch elaboration, read only outside any session (batch_elaboration checks that no session is bound)
 slean-rt-core	init	INITIALIZED	atomic	immutable	set once when the runtime is initialized, before any session
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	this thread's heartbeat count, as Lean's C++ keeps it thread_local (the computation on the thread owns it, a task's included)
@@ -2656,6 +2661,7 @@ slean-rt-core	rc_census	RELEASED_BY	lock	process	the reference-count census (SLE
 slean-rt-core	rc_census	SHAPES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	SITES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	TOTALS	static	process	the reference-count census's totals, read only for a log
+slean-rt-core	rc_census::Symbols::shared	S	once	process	the executable's function symbols, loaded once for the censuses' reports (SLEAN_LOG=rc-census, heap-sites), read only for a log
 slean-rt-core	session	ENABLED	atomic	immutable	whether the process runs sessions, set once before them (enable)
 slean-rt-core	session	FREED	atomic	process	how many sessions were freed, a count
 slean-rt-core	session	NEXT_ID	atomic	process	a counter giving each session its id, which is never reused

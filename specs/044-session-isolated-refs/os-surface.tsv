@@ -23,6 +23,9 @@ engines/slean-rt-core/src/alloc.rs	trim_system_heap	libc::malloc_trim	process	th
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	libc::mallopt	process	the C library's heap, the process's (spec 010 FR19, FR38)
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var	process	the pristine phase: `main` tunes the C library's heap from the process's environment (`GLIBC_TUNABLES`, `MALLOC_*`) before anything runs (spec 010 FR38)
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var_os	process	the pristine phase: `main` tunes the C library's heap from the process's environment (`GLIBC_TUNABLES`, `MALLOC_*`) before anything runs (spec 010 FR38)
+engines/slean-rt-core/src/heap_sites.rs	init	libc::atexit	process	`SLEAN_LOG=heap-sites`: a census of the process's live allocations by site, written at its exit and at each collection
+engines/slean-rt-core/src/heap_sites.rs	map	libc::mmap	process	`SLEAN_LOG=heap-sites`: a census of the process's live allocations by site, written at its exit and at each collection
+engines/slean-rt-core/src/heap_sites.rs	stack	libc::backtrace	process	`SLEAN_LOG=heap-sites`: a census of the process's live allocations by site, written at its exit and at each collection
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_destroy	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_getstack	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_get_stackaddr_np	process	threads are the process's: the calling thread's own
@@ -150,7 +153,8 @@ engines/slean-rt-core/src/process.rs	spawn	std::process::Command::new	subprocess
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::inherit	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::null	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::piped	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/rc_census.rs	Symbols::load	std::fs::read	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
+engines/slean-rt-core/src/rc_census.rs	map_executable	libc::mmap	process	`SLEAN_LOG=rc-census`, `SLEAN_LOG=heap-sites`: censuses of the process's objects and allocations, written at its exit
+engines/slean-rt-core/src/rc_census.rs	map_executable	std::fs::File::open	process	`SLEAN_LOG=rc-census`, `SLEAN_LOG=heap-sites`: censuses of the process's objects and allocations, written at its exit
 engines/slean-rt-core/src/rc_census.rs	callers	libc::backtrace	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	dl_name	libc::dladdr	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	image_base	libc::dladdr	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit

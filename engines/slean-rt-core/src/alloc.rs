@@ -271,10 +271,51 @@ const fn empty_heap() -> *mut Heap {
 struct Tls {
     heartbeat: Cell<u64>,
     heap: Cell<*mut Heap>,
+    /// spec 010 FR56: the bytes this thread allocates before its next sampled Rust allocation, and
+    /// whether it is in the census's own code (whose allocations it does not sample).
+    sample_left: Cell<isize>,
+    in_sites: Cell<bool>,
 }
 
 thread_local! {
-    static TLS: Tls = const { Tls { heartbeat: Cell::new(0), heap: Cell::new(empty_heap()) } };
+    static TLS: Tls = const {
+        Tls {
+            heartbeat: Cell::new(0),
+            heap: Cell::new(empty_heap()),
+            sample_left: Cell::new(crate::heap_sites::SAMPLE_BYTES as isize),
+            in_sites: Cell::new(false),
+        }
+    };
+}
+
+/// spec 010 FR56: counts a Rust allocation of `size` bytes at `p` toward the thread's next sample
+/// (`SLEAN_LOG=heap-sites`): the allocation that ends a countdown of
+/// [`crate::heap_sites::SAMPLE_BYTES`] is sampled, weighted by the larger of its size and the
+/// countdown (each byte allocated has one chance in that many to be sampled).
+#[inline(never)]
+fn sites_alloc(p: *mut u8, size: usize) {
+    let _ = TLS.try_with(|t| {
+        if t.in_sites.get() {
+            return;
+        }
+        let left = t.sample_left.get() - size as isize;
+        if left > 0 {
+            t.sample_left.set(left);
+            return;
+        }
+        t.sample_left.set(crate::heap_sites::SAMPLE_BYTES as isize);
+        t.in_sites.set(true);
+        crate::heap_sites::sample(p, size.max(crate::heap_sites::SAMPLE_BYTES));
+        t.in_sites.set(false);
+    });
+}
+
+/// spec 010 FR56: runs `f` as the census's own code: its allocations are not sampled.
+pub(crate) fn in_heap_sites<R>(f: impl FnOnce() -> R) -> R {
+    let was = TLS.try_with(|t| t.in_sites.replace(true)).unwrap_or(true);
+    let r = f();
+    let _ = TLS.try_with(|t| t.in_sites.set(was));
+    r
 }
 
 // An exiting thread abandons its heap from a POSIX thread-specific data destructor (spec 010
@@ -1045,20 +1086,20 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
 /// locked on Darwin, and from this allocator (Rust's global allocator in slean's binaries) that
 /// allocation came back here and locked the same `Mutex` again, until the stack overflowed before
 /// `main` (spec 035 FR7). The critical sections are a few loads and stores, or one segment walk.
-struct WordLock {
+pub(crate) struct WordLock {
     locked: AtomicBool,
     word: AtomicUsize,
 }
 
 impl WordLock {
-    const fn new(word: usize) -> WordLock {
+    pub(crate) const fn new(word: usize) -> WordLock {
         WordLock {
             locked: AtomicBool::new(false),
             word: AtomicUsize::new(word),
         }
     }
 
-    fn lock(&self) -> WordGuard<'_> {
+    pub(crate) fn lock(&self) -> WordGuard<'_> {
         let mut spins = 0u32;
         while self
             .locked
@@ -1076,7 +1117,7 @@ impl WordLock {
     }
 }
 
-struct WordGuard<'a>(&'a WordLock);
+pub(crate) struct WordGuard<'a>(&'a WordLock);
 
 impl WordGuard<'_> {
     fn get(&self) -> usize {
@@ -2084,7 +2125,11 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // SAFETY: as the impl states.
         unsafe {
             if from_heap(l.size(), l.align()) {
-                alloc_block(heap_size(l.size(), l.align()))
+                let p = alloc_block(heap_size(l.size(), l.align()));
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
+                p
             } else {
                 #[cfg(unix)]
                 let p = {
@@ -2112,6 +2157,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 };
                 #[cfg(feature = "memcheck")]
                 crate::memcheck::on_alloc(p);
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
                 p
             }
         }
@@ -2131,6 +2179,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if p.is_null() {
                     out_of_memory();
                 }
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
                 return p;
             }
             let p = self.alloc(l);
@@ -2143,6 +2194,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 
     #[inline]
     unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
+        if crate::heap_sites::on() {
+            crate::heap_sites::forget(p);
+        }
         // SAFETY: `p` was allocated by `alloc` with layout `l` (`GlobalAlloc`'s contract).
         unsafe {
             if from_heap(l.size(), l.align()) {
@@ -2173,6 +2227,10 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 let q = libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
                 if q.is_null() {
                     out_of_memory();
+                }
+                if crate::heap_sites::on() {
+                    crate::heap_sites::forget(p);
+                    sites_alloc(q, new_size);
                 }
                 return q;
             }

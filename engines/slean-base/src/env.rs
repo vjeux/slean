@@ -242,6 +242,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "At exit, the reference-count census (spec 010 FR35): releases of thread-shared objects (atomic) against single-threaded last references, their objects' shapes and callers, and what lean_mark_mt marks and for whom.",
     ),
     e(
+        "heap-sites",
+        "The live heap by allocation site (spec 010 FR56): Rust's allocations (slean's heap and the C library's) sampled about once per 16 KiB, and the bytes still live reported by call site at each task collection and at exit, on standard error or in the file `heap-sites=<file>` names.",
+    ),
+    e(
         "fast-kernel-all",
         "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
