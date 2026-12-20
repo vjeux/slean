@@ -2051,6 +2051,9 @@ struct Facts {
     /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
     /// and initializer), read where they are used rather than where they are bound.
     consts: HashMap<VarId, Name>,
+    /// spec 015 FR49: the small numbers this code boxed, each with the value it boxed, which their
+    /// unboxing ([`Translator::unbox_small`]) gives back rather than shifting the box.
+    unboxed: HashMap<ir::Value, ir::Value>,
 }
 
 /// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
@@ -3992,7 +3995,9 @@ impl Translator<'_, '_> {
             IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => {
                 let w = self.b.ins().uextend(types::I64, v);
                 let s = self.b.ins().ishl_imm_u(w, 1);
-                self.b.ins().bor_imm_u(s, 1)
+                let b = self.b.ins().bor_imm_u(s, 1);
+                self.facts.unboxed.insert(b, w);
+                b
             }
             IrType::UInt64 | IrType::USize | IrType::Float => {
                 let o = self.alloc_ctor(0, 0, 8);
@@ -4035,7 +4040,7 @@ impl Translator<'_, '_> {
     fn unbox_value(&mut self, o: ir::Value, t: &IrType) -> ir::Value {
         match t {
             IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => {
-                let s = self.b.ins().ushr_imm_u(o, 1);
+                let s = self.unbox_small(o);
                 self.b.ins().ireduce(cl_ty(t), s)
             }
             IrType::UInt64 | IrType::USize => self.b.ins().load(types::I64, NOTRAP, o, 8),

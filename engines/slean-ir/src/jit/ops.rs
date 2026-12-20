@@ -198,11 +198,11 @@ impl Translator<'_, '_> {
             "lean_array_uget" => self.array_elem(args[0], args[1], true),
             "lean_array_uget_borrowed" => self.array_elem(args[0], args[1], false),
             "lean_array_fget" => {
-                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                let i = self.unbox_small(args[1]);
                 self.array_elem(args[0], i, true)
             }
             "lean_array_fget_borrowed" => {
-                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                let i = self.unbox_small(args[1]);
                 self.array_elem(args[0], i, false)
             }
             "lean_array_get" => self.array_get(
@@ -220,7 +220,7 @@ impl Translator<'_, '_> {
             }
             "lean_byte_array_uget" => self.byte_elem(args[0], args[1]),
             "lean_byte_array_fget" => {
-                let idx = self.b.ins().ushr_imm_u(args[1], 1);
+                let idx = self.unbox_small(args[1]);
                 self.byte_elem(args[0], idx)
             }
             "lean_byte_array_get" if k(1).scalar() => self.byte_array_get_small(args[0], args[1]),
@@ -234,14 +234,14 @@ impl Translator<'_, '_> {
             ),
             "lean_array_uset" => self.array_uset(args[0], args[1], args[2]),
             "lean_array_fset" => {
-                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                let i = self.unbox_small(args[1]);
                 self.array_uset(args[0], i, args[2])
             }
             "lean_array_set" => self.array_set(args[0], args[1], args[2], k(1).scalar()),
             "lean_array_uswap" => self.array_uswap(args[0], args[1], args[2]),
             "lean_array_fswap" => {
-                let i = self.b.ins().ushr_imm_u(args[1], 1);
-                let j = self.b.ins().ushr_imm_u(args[2], 1);
+                let i = self.unbox_small(args[1]);
+                let j = self.unbox_small(args[2]);
                 self.array_uswap(args[0], i, j)
             }
             "lean_array_swap" => {
@@ -320,7 +320,7 @@ impl Translator<'_, '_> {
                 self.b.set_cold_block(slow);
                 self.b.ins().brif(scalar, fast, &[], slow, &[]);
                 self.b.switch_to_block(fast);
-                let u = self.b.ins().ushr_imm_u(a[0], 1);
+                let u = self.unbox_small(a[0]);
                 let v = if ty == types::I64 {
                     u
                 } else {
@@ -339,7 +339,18 @@ impl Translator<'_, '_> {
     /// `lean_box(n)` for `n <= LEAN_MAX_SMALL_NAT`.
     fn box_usize_small(&mut self, n: ir::Value) -> ir::Value {
         let s = self.b.ins().ishl_imm_u(n, 1);
-        self.b.ins().bor_imm_u(s, 1)
+        let v = self.b.ins().bor_imm_u(s, 1);
+        self.facts.unboxed.insert(v, n);
+        v
+    }
+
+    /// The number the boxed small `Nat` `v` holds: the value this code boxed it from (spec 015
+    /// FR49), else `v >> 1`.
+    pub(super) fn unbox_small(&mut self, v: ir::Value) -> ir::Value {
+        match self.facts.unboxed.get(&v) {
+            Some(&n) => n,
+            None => self.b.ins().ushr_imm_u(v, 1),
+        }
     }
 
     /// `lean_usize_to_nat`.
@@ -451,8 +462,8 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(slow);
         self.b.ins().brif(scalar, small, &[], big, &[]);
         self.b.switch_to_block(small);
-        let x = self.b.ins().ushr_imm_u(a, 1);
-        let y = self.b.ins().ushr_imm_u(b, 1);
+        let x = self.unbox_small(a);
+        let y = self.unbox_small(b);
         let n = self.b.ins().iadd(x, y);
         let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
@@ -498,14 +509,14 @@ impl Translator<'_, '_> {
     fn nat_mul(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         let scalars = ka.scalar() && kb.scalar();
         if scalars && ka.range.hi.saturating_mul(kb.range.hi) <= MAX_SMALL {
-            let x = self.b.ins().ushr_imm_u(a, 1);
-            let y = self.b.ins().ushr_imm_u(b, 1);
+            let x = self.unbox_small(a);
+            let y = self.unbox_small(b);
             let r = self.b.ins().imul(x, y);
             return self.box_usize_small(r);
         }
         self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_mul", |t, a, b| {
-            let x = t.b.ins().ushr_imm_u(a, 1);
-            let y = t.b.ins().ushr_imm_u(b, 1);
+            let x = t.unbox_small(a);
+            let y = t.unbox_small(b);
             let r = t.b.ins().imul(x, y);
             let hi = t.b.ins().umulhi(x, y);
             // Small when the high half is zero and the product fits in 63 bits.
@@ -564,8 +575,8 @@ impl Translator<'_, '_> {
                     self.b.ins().bor_imm_u(r, 1)
                 };
             }
-            let x = self.b.ins().ushr_imm_u(a, 1);
-            let y = self.b.ins().ushr_imm_u(b, 1);
+            let x = self.unbox_small(a);
+            let y = self.unbox_small(b);
             let r = if div {
                 self.b.ins().udiv(x, y)
             } else {
@@ -574,8 +585,8 @@ impl Translator<'_, '_> {
             return self.box_usize_small(r);
         }
         self.nat_binop_known(a, b, scalars, types::I64, slow, |t, a, b| {
-            let x = t.b.ins().ushr_imm_u(a, 1);
-            let y = t.b.ins().ushr_imm_u(b, 1);
+            let x = t.unbox_small(a);
+            let y = t.unbox_small(b);
             let zero = t.b.ins().icmp_imm_s(IntCC::Equal, y, 0);
             let one = t.b.ins().iconst(types::I64, 1);
             let d = t.b.ins().select(zero, one, y);
@@ -600,7 +611,7 @@ impl Translator<'_, '_> {
 
     /// `lean_scalar_to_int64`: a small `Int`'s value (32 bits on 64-bit platforms, as in `lean.h`).
     fn int_unbox(&mut self, a: ir::Value) -> ir::Value {
-        let x = self.b.ins().ushr_imm_u(a, 1);
+        let x = self.unbox_small(a);
         let x = self.b.ins().ireduce(types::I32, x);
         self.b.ins().sextend(types::I64, x)
     }
@@ -706,7 +717,7 @@ impl Translator<'_, '_> {
             self.b.ins().brif(scalar, check, &[], panic, &[]);
         }
         self.b.switch_to_block(check);
-        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let idx = self.unbox_small(i);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
         self.b.ins().brif(inb, ok, &[], panic, &[]);
@@ -736,7 +747,7 @@ impl Translator<'_, '_> {
     fn byte_array_get(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
         // One branch: a small index (its low bit set) below the size.
         let scalar = self.b.ins().band_imm_u(i, 1);
-        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let idx = self.unbox_small(i);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let below = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
         let below = self.b.ins().uextend(types::I64, below);
@@ -760,7 +771,7 @@ impl Translator<'_, '_> {
     /// spec 015 FR46: `lean_byte_array_get` at an index known to be a small number: the bounds
     /// check alone.
     pub(super) fn byte_array_get_small(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
-        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let idx = self.unbox_small(i);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
         let ok = self.b.create_block();
@@ -827,7 +838,7 @@ impl Translator<'_, '_> {
             self.b.ins().brif(scalar, check, &[], panic, &[]);
         }
         self.b.switch_to_block(check);
-        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let idx = self.unbox_small(i);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
         self.b.ins().brif(inb, ok, &[], panic, &[]);
@@ -875,8 +886,8 @@ impl Translator<'_, '_> {
             self.b.ins().brif(scalar, check, &[], join, &[a.into()]);
         }
         self.b.switch_to_block(check);
-        let ui = self.b.ins().ushr_imm_u(i, 1);
-        let uj = self.b.ins().ushr_imm_u(j, 1);
+        let ui = self.unbox_small(i);
+        let uj = self.unbox_small(j);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let ini = self.b.ins().icmp(IntCC::UnsignedLessThan, ui, size);
         let inj = self.b.ins().icmp(IntCC::UnsignedLessThan, uj, size);
