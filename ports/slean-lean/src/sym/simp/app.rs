@@ -629,7 +629,12 @@ fn arg_kind(kinds: &LArray<Boxed<CongrArgKind>>, i: usize) -> CongrArgKind {
 
 /// `simpUsingCongrThm e thm` (private): the `.eq` arguments simplified, the proof by the
 /// congruence theorem, the subsingleton instances re-synthesized when their types changed.
-fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<SResult> {
+fn simp_using_congr_thm(
+    d: &mut SimpM<'_>,
+    e: &Expr,
+    thm: &CongrTheorem,
+    rhs_var_mask: &Nat,
+) -> Res<SResult> {
     let arg_kinds = thm.arg_kinds().clone();
     let n = arg_kinds.len();
     let num_args = e.get_app_num_args();
@@ -639,6 +644,7 @@ fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<
                 d,
                 e,
                 thm,
+                rhs_var_mask,
                 &arg_kinds,
                 e2,
                 n.wrapping_sub(1),
@@ -655,6 +661,7 @@ fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<
             d,
             e,
             thm,
+            rhs_var_mask,
             &arg_kinds,
             e,
             n.wrapping_sub(1),
@@ -674,6 +681,7 @@ fn simp_eq_args(
     d: &mut SimpM<'_>,
     e0: &Expr,
     thm: &CongrTheorem,
+    rhs_var_mask: &Nat,
     arg_kinds: &LArray<Boxed<CongrArgKind>>,
     e: &Expr,
     i: usize,
@@ -691,6 +699,7 @@ fn simp_eq_args(
                     d,
                     e0,
                     thm,
+                    rhs_var_mask,
                     arg_kinds,
                     f,
                     prev,
@@ -703,6 +712,7 @@ fn simp_eq_args(
                     d,
                     e0,
                     thm,
+                    rhs_var_mask,
                     arg_kinds,
                     f,
                     prev,
@@ -719,6 +729,7 @@ fn simp_eq_args(
                         d,
                         e0,
                         thm,
+                        rhs_var_mask,
                         arg_kinds,
                         f,
                         prev,
@@ -737,7 +748,7 @@ fn simp_eq_args(
             } else {
                 let mut rs = arg_results;
                 rs.reverse();
-                let r = mk_non_rfl_result(d, e0, thm, arg_kinds, &rs, has_inst)?;
+                let r = mk_non_rfl_result(d, e0, thm, rhs_var_mask, arg_kinds, &rs, has_inst)?;
                 Ok(if any_cd && !result_is_context_dependent(&r) {
                     result_with_context_dependent(r)
                 } else {
@@ -754,6 +765,7 @@ fn mk_non_rfl_result(
     d: &mut SimpM<'_>,
     e: &Expr,
     thm: &CongrTheorem,
+    rhs_var_mask: &Nat,
     arg_kinds: &LArray<Boxed<CongrArgKind>>,
     arg_results: &[SResult],
     has_inst: bool,
@@ -851,13 +863,29 @@ fn mk_non_rfl_result(
                         proof: h,
                         ..
                     } => {
+                        subst.push(arg2.clone());
+                        // Lean v4.38 (`App.lean`): a proof substituted into the RHS must be shared
+                        // before rebuilding the application.
+                        let bit_idx = subst.len();
+                        let bit_set = if let Some(v) = rhs_var_mask.to_u64() {
+                            bit_idx < 64 && ((v >> bit_idx) & 1) != 0
+                        } else if let Some(limbs) = rhs_var_mask.limbs() {
+                            let w = bit_idx / 64;
+                            w < limbs.len() && ((limbs[w] >> (bit_idx % 64)) & 1) != 0
+                        } else {
+                            false
+                        };
+                        let h = if bit_set {
+                            crate::sym::sym_m::share_common(sym(d), h.clone())?
+                        } else {
+                            h.clone()
+                        };
                         proof = Expr::app(Expr::app(proof, arg2.clone()), h.clone());
                         if keep_old {
                             subst_old.push(arg.clone());
                             subst_old.push(h.clone());
                         }
-                        subst.push(arg2.clone());
-                        subst.push(h.clone());
+                        subst.push(h);
                     }
                     ResultView::_Phantom(..) => unreachable!(),
                 }
@@ -905,7 +933,9 @@ pub fn simp_app_args(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             simp_fixed_prefix(d, e, p, s)
         }
         CongrInfoView::Interlaced { rewritable } => simp_interlaced(d, e, rewritable),
-        CongrInfoView::CongrTheorem { thm, .. } => simp_using_congr_thm(d, e, thm),
+        CongrInfoView::CongrTheorem { thm, rhs_var_mask } => {
+            simp_using_congr_thm(d, e, thm, rhs_var_mask)
+        }
         CongrInfoView::_Phantom(..) => unreachable!(),
     }
 }
@@ -1075,9 +1105,9 @@ pub fn entry_simp_using_congr_thm(
     d: &mut SimpM<'_>,
     e: Expr,
     thm: CongrTheorem,
-    _num_args: Nat,
+    rhs_var_mask: Nat,
 ) -> Res<SResult> {
-    simp_using_congr_thm(d, &e, &thm)
+    simp_using_congr_thm(d, &e, &thm, &rhs_var_mask)
 }
 
 /// `simpAppArgs e`.

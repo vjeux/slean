@@ -153,8 +153,14 @@ pub fn mk_funext_for(m: &mut MetaM<'_>, xs: &LArray<Expr>, beta: &Expr) -> Res<E
                                     mk_const(QUOT_MK.get(), vec![w.clone()]),
                                     vec![ty.clone(), eqv.clone(), g.clone()],
                                 );
+                                let w_max = crate::data::vocab::level::mk_level_max_prime(
+                                    lean_types::lean::level::Level::succ(
+                                        lean_types::lean::level::Level::zero(),
+                                    ),
+                                    w.clone(),
+                                );
                                 let result = mk_app_n(
-                                    mk_const(CONGR_ARG.get(), vec![w.clone(), w.clone()]),
+                                    mk_const(CONGR_ARG.get(), vec![w_max, w.clone()]),
                                     vec![
                                         quot_eqv,
                                         ty.clone(),

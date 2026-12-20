@@ -137,9 +137,26 @@ fn mk_congr_theorem_info(thm: lean_types::lean::meta::congr_theorems::CongrTheor
 }
 
 /// Bitmask of loose bvars `< arity` occurring in `e` (`Expr.looseBVarMask`, Lean v4.38).
+/// Uses `loose_bvar_range` pruning + DAG memoization so shared congruence theorems stay linear.
 fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
-    fn go(e: &Expr, depth: usize, arity: usize, bits: &mut u128) {
+    fn go(
+        e: &Expr,
+        depth: usize,
+        arity: usize,
+        bits: &mut u128,
+        seen: &mut std::collections::HashSet<(usize, usize)>,
+    ) {
         use lean_types::lean::expr::ExprView;
+        if (crate::data::vocab::expr::loose_bvar_range(e)
+            .to_u64()
+            .unwrap_or(u64::MAX) as usize)
+            <= depth
+        {
+            return;
+        }
+        if !seen.insert((e.as_obj().addr(), depth)) {
+            return;
+        }
         match e.view() {
             ExprView::Bvar { de_bruijn_index } => {
                 if let Some(i) = de_bruijn_index.to_small()
@@ -152,8 +169,8 @@ fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
                 }
             }
             ExprView::App { r#fn, arg } => {
-                go(r#fn, depth, arity, bits);
-                go(arg, depth, arity, bits);
+                go(r#fn, depth, arity, bits, seen);
+                go(arg, depth, arity, bits, seen);
             }
             ExprView::Lam {
                 binder_type, body, ..
@@ -161,8 +178,8 @@ fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
             | ExprView::ForallE {
                 binder_type, body, ..
             } => {
-                go(binder_type, depth, arity, bits);
-                go(body, depth + 1, arity, bits);
+                go(binder_type, depth, arity, bits, seen);
+                go(body, depth + 1, arity, bits, seen);
             }
             ExprView::LetE {
                 r#type,
@@ -170,18 +187,19 @@ fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
                 body,
                 ..
             } => {
-                go(r#type, depth, arity, bits);
-                go(value, depth, arity, bits);
-                go(body, depth + 1, arity, bits);
+                go(r#type, depth, arity, bits, seen);
+                go(value, depth, arity, bits, seen);
+                go(body, depth + 1, arity, bits, seen);
             }
             ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
-                go(expr, depth, arity, bits);
+                go(expr, depth, arity, bits, seen);
             }
             _ => {}
         }
     }
     let mut bits = 0u128;
-    go(e, 0, arity, &mut bits);
+    let mut seen = std::collections::HashSet::new();
+    go(e, 0, arity, &mut bits, &mut seen);
     if bits <= u64::MAX as u128 {
         Nat::from_u64(bits as u64)
     } else {
