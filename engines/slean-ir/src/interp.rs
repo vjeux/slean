@@ -2184,7 +2184,17 @@ impl Interp {
             for o in &all[..3] {
                 abi::lean_dec(*o);
             }
-            let r = r?;
+            let r = match r {
+                Ok(r) => r,
+                // The arguments past the stub's arity were for its result, which the failed call
+                // never gave: released, as they are owned (alloc-proof's bug IR-3: they leaked).
+                Err(e) => {
+                    for &o in &args[take..] {
+                        abi::lean_dec(o);
+                    }
+                    return Err(e);
+                }
+            };
             if take < args.len() {
                 self.apply(r, &mut args[take..])
             } else {
@@ -2703,6 +2713,35 @@ mod native_lookup_tests {
         fn closure_ctx(&self) -> (Obj, Obj) {
             let (a, b) = self.identity();
             (a as Obj, b as Obj)
+        }
+    }
+
+    /// spec 015 FR29: a stub closure of the interpreter's environment applied to more arguments
+    /// than it takes, whose call fails, releases the arguments past its arity (owned, for the
+    /// result the failed call never gave): the reference the test gives one comes back (they
+    /// leaked: alloc-proof's bug IR-3).
+    #[test]
+    fn a_failed_stub_call_releases_the_arguments_past_its_arity() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        let i = Interp::new(Arc::new(Asked(Mutex::new(Vec::new()))));
+        let f = intern(&Name::from_dotted("ir3FailedApply.unary"));
+        let (code, _) = i.slot(f).unwrap();
+        // SAFETY: a stub closure of `i`'s environment over `code` (one parameter, whose body
+        // fails), applied to two owned arguments: one for the parameter, one past its arity.
+        unsafe {
+            let cls = i.stub_closure(code, &mut []);
+            let param = abi::lean_alloc_ctor(0, 0, 0);
+            let extra = abi::lean_alloc_ctor(0, 0, 0);
+            abi::lean_inc(extra);
+            let r = i.apply(cls, &mut [param, extra]);
+            assert!(r.is_err(), "the call fails");
+            assert_eq!(
+                (*extra).m_rc,
+                1,
+                "the reference given with the argument past the arity is released"
+            );
+            abi::lean_dec(extra);
         }
     }
 

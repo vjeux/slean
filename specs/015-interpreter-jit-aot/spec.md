@@ -87,7 +87,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR26 | slean-ir `plugin_shim::closure_calls_use_lean_apply_n_direct` | integration |
 | FR27 | tests/lean/compiler/int_fast_paths.lean (slean-tests: every edge of the small range, and the loop after the JIT compiled it, against stock Lean) | integration |
 | FR28 | slean-ir `interp::env_factory_tests::closures_set_the_factory_before_reading_it` | integration, review |
-| FR29 | slean-ir `interp::reuse_tests::interpreter_errors_return_without_unwinding` (outside any `catch`, and through `catch`); `oracle lean-tests --full-corpus` on a `panic = "abort"` build (tests/elab/decideNative.lean among them) | unit, integration |
+| FR29 | slean-ir `interp::reuse_tests::interpreter_errors_return_without_unwinding` (outside any `catch`, and through `catch`); `interp::native_lookup_tests::a_failed_stub_call_releases_the_arguments_past_its_arity` (what a failed call owned is released); `oracle lean-tests --full-corpus` on a `panic = "abort"` build (tests/elab/decideNative.lean among them) | unit, integration |
 | FR30 | slean-ir `interp::reuse_tests::init_values_are_stored_and_listed_by_name` | unit |
 | FR31 | slean-ir `interp::env_factory_tests::the_stub_entry_binds_the_runtime_first` | unit |
 | FR32 | slean-ir `code::runtime_binding_tests::literal_bits_binds_the_runtime_first`; `oracle lean-tests` on the all-Rust binary (tests/compile/uv_signal_abandoned_waiter.lean, compile_bench/http_server.lean: Std.Async.Timer compiled into their shim) | unit, integration |
