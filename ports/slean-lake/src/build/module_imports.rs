@@ -3781,10 +3781,21 @@ fn elab_fetch_prepare(
         }
         Ok(true)
     };
+    // spec 043 FR18: a module the cache restores to another version tells its importers what
+    // that changed.
+    let trace_path = std::path::PathBuf::from(md::trace_file(m.clone()).to_string().as_str());
+    let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3))
+        .to_string()
+        .as_str()
+        .to_owned();
     if crate::build::common::artifact_cache_writable(jm, &p) {
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
+        crate::build::cutoff::before_fetch(&trace_path);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
-            FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
+            FetchState::Complete(arts) => {
+                crate::build::cutoff::after_fetch(&trace_path, &src);
+                Ok(ElabPlan::Ready(arts))
+            }
             FetchState::Incomplete(saved, ltar) => {
                 let status =
                     crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
@@ -3834,8 +3845,12 @@ fn elab_fetch_prepare(
                 jm, m, is_module, postpone,
             )?))
         } else if crate::build::common::artifact_cache_readable(jm, &p) {
+            crate::build::cutoff::before_fetch(&trace_path);
             match fetch_from_cache(jm, m, presetup, saved, true)? {
-                FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
+                FetchState::Complete(arts) => {
+                    crate::build::cutoff::after_fetch(&trace_path, &src);
+                    Ok(ElabPlan::Ready(arts))
+                }
                 FetchState::Incomplete(saved, ltar) => {
                     let s = crate::build::common::replay_if_in(
                         jm, &ce, &gm, m, &dep_trace, &saved, &old,

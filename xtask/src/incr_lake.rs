@@ -21,6 +21,8 @@ pub struct Step {
     pub also: Vec<(String, String)>,
     pub cut: Vec<String>,
     pub rebuilt: Vec<String>,
+    /// The modules the edit's build must restore from Lake's artifact cache (spec 043 FR18).
+    pub restored: Vec<String>,
 }
 
 /// A scenario's files (path, text) and its edits.
@@ -33,15 +35,17 @@ pub fn parse(text: &str) -> Result<(Vec<(String, String)>, Vec<Step>), String> {
             match words.next() {
                 Some("edit") => {
                     let file = words.next().ok_or("an edit names its file")?.to_string();
-                    let (mut cut, mut rebuilt) = (Vec::new(), Vec::new());
+                    let (mut cut, mut rebuilt, mut restored) = (Vec::new(), Vec::new(), Vec::new());
                     for w in words {
                         if let Some(v) = w.strip_prefix("cut=") {
                             cut.extend(v.split(',').map(String::from));
                         } else if let Some(v) = w.strip_prefix("rebuilt=") {
                             rebuilt.extend(v.split(',').map(String::from));
+                        } else if let Some(v) = w.strip_prefix("restored=") {
+                            restored.extend(v.split(',').map(String::from));
                         } else {
                             return Err(format!(
-                                "an edit's word is `cut=` or `rebuilt=`, not `{w}`"
+                                "an edit's word is `cut=`, `rebuilt=` or `restored=`, not `{w}`"
                             ));
                         }
                     }
@@ -51,6 +55,7 @@ pub fn parse(text: &str) -> Result<(Vec<(String, String)>, Vec<Step>), String> {
                         also: Vec::new(),
                         cut,
                         rebuilt,
+                        restored,
                     });
                 }
                 Some("also") => {
@@ -131,8 +136,8 @@ fn module_of(ws: &Path, src: &str) -> Option<String> {
 }
 
 /// The modules the log says were cut off, and those elaborated again.
-fn decisions(ws: &Path, log: &str) -> (BTreeSet<String>, BTreeSet<String>) {
-    let (mut cut, mut again) = (BTreeSet::new(), BTreeSet::new());
+fn decisions(ws: &Path, log: &str) -> (BTreeSet<String>, BTreeSet<String>, BTreeSet<String>) {
+    let (mut cut, mut again, mut restored) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for line in log.lines() {
         let Some(rest) = line.strip_prefix("slean incr: ") else {
             continue;
@@ -147,9 +152,11 @@ fn decisions(ws: &Path, log: &str) -> (BTreeSet<String>, BTreeSet<String>) {
             cut.insert(m);
         } else if what.starts_with("rebuilt") || what.starts_with("elaborated again") {
             again.insert(m);
+        } else if what.starts_with("restored from the cache") {
+            restored.insert(m);
         }
     }
-    (cut, again)
+    (cut, again, restored)
 }
 
 /// Every output under `ws/.lake/build` (its `lib` and `ir`), each pack cut at its payload's end
@@ -173,7 +180,21 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
                 .map_err(|e| e.to_string())?
                 .to_string_lossy()
                 .into_owned();
-            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            // The registry of the regions a build directory's runs mapped: no module's output.
+            if rel.ends_with(".slean-regions") {
+                continue;
+            }
+            let mut bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            // A setup names an import's artifacts in the build's artifact cache, each build here
+            // its own (`cache`, `clean-cache`): the same files by their hashes.
+            if rel.ends_with(".setup.json")
+                && let Some(dir) = ws.parent()
+            {
+                let text = String::from_utf8_lossy(&bytes)
+                    .replace(&format!("{}/clean-cache/", dir.display()), "<cache>/")
+                    .replace(&format!("{}/cache/", dir.display()), "<cache>/");
+                bytes = text.into_bytes();
+            }
             if rel.ends_with(".slean") {
                 out.insert(rel.clone(), payload(&bytes));
                 for (k, r) in slean_pack::lake_traces::read_pack(&p).unwrap_or_default() {
@@ -245,7 +266,7 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
         let _ = std::fs::remove_file(&log);
         let built = lake(lake_bin, &ws, &cache, &log, false);
         let logged = std::fs::read_to_string(&log).unwrap_or_default();
-        let (cut, again) = decisions(&ws, &logged);
+        let (cut, again, restored) = decisions(&ws, &logged);
         // The clean build of the same files, in the same directory, with a cache of its own.
         let kept = ws.join(".lake-incr");
         let _ = std::fs::remove_dir_all(&kept);
@@ -269,19 +290,45 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
             (Err(e), Err(_)) => return Err(format!("{at}: the build failed:\n{e}")),
         }
         let outs = outputs(&ws)?;
+        // A module Lake's artifact cache restored has the trace the cache writes (`synthetic`, its
+        // artifacts named by their hashes), not a build's: its other outputs are compared.
+        let restored_traces: Vec<String> = restored
+            .iter()
+            .map(|m| format!("{}.trace", m.replace('.', "/")))
+            .collect();
         let differ: Vec<&String> = outs
             .keys()
             .chain(clean_outs.keys())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .filter(|k| outs.get(*k) != clean_outs.get(*k))
+            .filter(|k| !restored_traces.iter().any(|t| k.ends_with(t.as_str())))
             .collect();
         if !differ.is_empty() {
             let show: Vec<String> = differ.iter().take(8).map(|k| k.to_string()).collect();
+            // A trace's or a setup's two texts, for the reader (both are JSON).
+            let texts: Vec<String> = differ
+                .iter()
+                .filter(|k| k.ends_with(".trace") || k.ends_with(".setup.json"))
+                .take(3)
+                .map(|k| {
+                    let text = |m: &BTreeMap<String, Vec<u8>>| {
+                        m.get(*k)
+                            .map(|b| String::from_utf8_lossy(b).into_owned())
+                            .unwrap_or_default()
+                    };
+                    format!(
+                        "{k}:\n  this build:  {}\n  clean build: {}",
+                        text(&outs),
+                        text(&clean_outs)
+                    )
+                })
+                .collect();
             return Err(format!(
-                "{at}: {} outputs differ from a clean build's: {}\n{logged}",
+                "{at}: {} outputs differ from a clean build's: {}\n{}\n{logged}",
                 differ.len(),
-                show.join(", ")
+                show.join(", "),
+                texts.join("\n")
             ));
         }
         for m in &step.cut {
@@ -294,6 +341,13 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
         for m in &step.rebuilt {
             if cut.contains(m) {
                 return Err(format!("{at}: {m} was cut off\n{logged}"));
+            }
+        }
+        for m in &step.restored {
+            if !restored.contains(m) {
+                return Err(format!(
+                    "{at}: {m} was not restored from the cache (restored: {restored:?})\n{logged}"
+                ));
             }
         }
         println!(
