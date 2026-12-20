@@ -258,11 +258,15 @@ fn a_fun_with_a_typed_binder_elaborates_under_its_local() {
             infos,
             vec![
                 (3, root, out.expr, NO_SCOPE, false),
+                // An identifier elaborated as a term: `elabIdent`'s node around `elabAppFnId`'s
+                // (spec 027 FR37); a head, `elabAppFnId`'s alone.
                 (5, 0, t_c, NO_SCOPE, false),
+                (5, 1, t_c, NO_SCOPE, false),
                 (0, 0, x, 0, true),
                 (2, 0, fx, 0, false),
-                (4, 3, f_c, 0, false),
-                (1, 3, x, 0, false),
+                (4, 4, f_c, 0, false),
+                (1, 4, x, 0, false),
+                (1, 6, x, 0, false),
             ]
         );
     });
@@ -352,9 +356,12 @@ fn a_forall_elaborates_its_body_as_a_type_under_its_local() {
             infos,
             vec![
                 (3, u32::MAX, out.expr, NO_SCOPE, false),
+                // Each identifier: `elabIdent`'s node around `elabAppFnId`'s (spec 027 FR37).
                 (5, 0, t_c, NO_SCOPE, false),
+                (5, 1, t_c, NO_SCOPE, false),
                 (0, 0, xv, 0, true),
                 (1, 0, t_c, 0, false),
+                (1, 4, t_c, 0, false),
             ]
         );
     });
@@ -418,9 +425,12 @@ fn a_let_elaborates_value_and_body_under_its_local() {
             vec![
                 (3, u32::MAX, out.expr, NO_SCOPE, false),
                 (5, 0, ty, NO_SCOPE, false),
+                // Each identifier: `elabIdent`'s node around `elabAppFnId`'s (spec 027 FR37).
                 (6, 0, f_c, NO_SCOPE, false),
+                (6, 2, f_c, NO_SCOPE, false),
                 (0, 0, xv, 0, true),
                 (1, 0, xv, 0, false),
+                (1, 5, xv, 0, false),
             ]
         );
     });

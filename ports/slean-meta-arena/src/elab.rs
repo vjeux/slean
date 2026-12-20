@@ -3214,7 +3214,9 @@ mod tests {
                 info_idx: 5,
             };
             let out = elab_term(chk, &term, Some(t_ty), true).expect("elaborates cleanly");
-            assert_eq!(out.infos.len(), 5);
+            // spec 027 FR37: the two applications and their heads, and `t`, an argument: its
+            // `elabIdent` node around `elabAppFnId`'s.
+            assert_eq!(out.infos.len(), 6);
             let e = inst(chk, out.expr);
             let ty = infer::infer_type(chk, e).expect("infers type");
             assert!(defeq::is_def_eq(chk, ty, t_ty).expect("defeq"));
@@ -3397,8 +3399,9 @@ mod tests {
             let t_to_t = chk
                 .st
                 .mk_pi(NameId::ANONYMOUS, t_ty, t_ty, BinderInfo::Default);
-            // Standalone `myId` against `T → T`: must emit raw `Const(myId)` first (for `.ilean`
-            // references) and then the applied `@myId T` term.
+            // Standalone `myId` against `T → T`: the term's node (`elabIdent`) holding the applied
+            // `@myId T`, around the head's own node holding the raw `Const(myId)` (for `.ilean`
+            // references), as `elabAppFnId`'s `addTermInfo` records it (spec 027 FR37).
             let term = ElabTerm::Const {
                 name: id_nm,
                 levels: None,
@@ -3407,15 +3410,17 @@ mod tests {
             let out = elab_term(chk, &term, Some(t_to_t), true).expect("standalone myId");
             assert_eq!(out.infos.len(), 2);
             assert_eq!(out.infos[0].info_idx, 7);
-            assert!(
-                matches!(chk.st.expr_view(out.infos[0].expr), ExprView::Const(c, _) if c == id_nm)
-            );
-            assert_eq!(out.infos[1].info_idx, 7);
-            assert_eq!(out.infos[1].expr, out.expr);
+            assert!(!out.infos[0].head);
+            assert_eq!(out.infos[0].expr, out.expr);
             assert!(matches!(
-                chk.st.expr_view(out.infos[1].expr),
+                chk.st.expr_view(out.infos[0].expr),
                 ExprView::App(_, _)
             ));
+            assert_eq!((out.infos[1].info_idx, out.infos[1].parent), (7, 0));
+            assert!(out.infos[1].head);
+            assert!(
+                matches!(chk.st.expr_view(out.infos[1].expr), ExprView::Const(c, _) if c == id_nm)
+            );
         });
     }
 
@@ -3447,12 +3452,17 @@ mod tests {
                 info_idx: 0,
             };
             let out = elab_term(chk, &term, Some(t_ty), true).expect("paren app elaborates");
-            // Slot 0 (Paren, root) -> Slot 1 (App, parent 0) -> Slot 2 (myId, parent 1) & Slot 3 (t, parent 1).
-            assert_eq!(out.infos.len(), 4);
+            // Slot 0 (Paren, root) -> Slot 1 (App, parent 0) -> Slot 2 (myId's head, parent 1) &
+            // Slot 3 (`t`'s `elabIdent` node, parent 1) -> Slot 3 (`t`'s head, parent 3).
+            assert_eq!(out.infos.len(), 5);
             assert_eq!((out.infos[0].info_idx, out.infos[0].parent), (0, u32::MAX));
             assert_eq!((out.infos[1].info_idx, out.infos[1].parent), (1, 0));
             assert_eq!((out.infos[2].info_idx, out.infos[2].parent), (2, 1));
+            assert!(out.infos[2].head);
             assert_eq!((out.infos[3].info_idx, out.infos[3].parent), (3, 1));
+            assert!(!out.infos[3].head);
+            assert_eq!((out.infos[4].info_idx, out.infos[4].parent), (3, 3));
+            assert!(out.infos[4].head);
         });
     }
 
@@ -3507,7 +3517,9 @@ mod tests {
             let out = elab_term(chk, &term, Some(t_ty), true).expect("named myId");
             let e = inst(chk, out.expr);
             assert!(!chk.st.expr(e).has_mvar());
-            assert_eq!(out.infos.len(), 4);
+            // The application, its head, and each named argument's `elabIdent` node around its
+            // head's (spec 027 FR37).
+            assert_eq!(out.infos.len(), 6);
             assert_eq!((out.infos[0].info_idx, out.infos[0].parent), (0, u32::MAX));
 
             // Negative: unknown named argument declines cleanly with 0 leaked metavariables.

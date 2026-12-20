@@ -258,9 +258,10 @@ fn a_structure_field_access_applies_its_projection() {
             .iter()
             .map(|r| (r.info_idx, r.expr, r.expected_ty))
             .collect();
+        // Pre-order: the term's node around the head's and the field's (spec 027 FR37).
         assert_eq!(
             slots,
-            vec![(0, s_c, Some(t)), (1, proj, None), (2, out.expr, Some(t))]
+            vec![(2, out.expr, Some(t)), (0, s_c, Some(t)), (1, proj, None)]
         );
     });
 }
