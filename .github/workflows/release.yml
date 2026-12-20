@@ -35,11 +35,11 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(inputs.platforms) }}
-    # linux / linux_aarch64 / darwin_aarch64: profile-guided optimization (PGO) on ubuntu-24.04 /
-    # ubuntu-24.04-arm / macos-15 (Apple Silicon); Intel darwin: thin LTO on macos-15-intel (no
+    # linux / linux_aarch64 / darwin_aarch64: profile-guided optimization (PGO) on ubuntu-22.04 /
+    # ubuntu-22.04-arm / macos-15 (Apple Silicon); Intel darwin: thin LTO on macos-15-intel (no
     # upstream LLVM 23 macOS-X64 binary tarball); windows: thin LTO on windows-latest (LLVM-MinGW
     # UCRT, x86_64-pc-windows-gnullvm).
-    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-24.04-arm' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-22.04' }}
     # GitHub's limit is 6 hours: slean's optimized build on a runner's few cores takes most of it,
     # and a Lean version other than 4.36.0 first builds Lean itself (cached per version/compiler).
     timeout-minutes: 355
@@ -52,7 +52,9 @@ jobs:
     steps:
       # Disk for the builds. macOS: the image's Android SDK, and the Xcodes other than the selected
       # one. Linux: the image's .NET, Android, GHC and CodeQL, and `target` on the runner's second
-      # disk (/mnt) when mounted (ubuntu-24.04 has a separate /mnt SSD; ubuntu-24.04-arm may not).
+      # disk (/mnt) when mounted (ubuntu-22.04 has a separate /mnt SSD; ubuntu-22.04-arm may not).
+      # Linux builds run on Ubuntu 22.04, so the archives need no glibc newer than 2.35 (spec 035
+      # FR28, which `release verify` checks): built on 24.04, 1.7.0's needed GLIBC_2.39.
       - if: runner.os == 'macOS'
         run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
       - if: runner.os == 'Linux'
@@ -65,9 +67,9 @@ jobs:
           df -h / /mnt
       # Linux: `release verify` hides this machine's home and checkout in a private mount namespace,
       # which Ubuntu 24.04 refuses to unprivileged processes (AppArmor; "unshare: write failed
-      # /proc/self/uid_map", Dec 15).
+      # /proc/self/uid_map", Dec 15). Ubuntu 22.04 has no such restriction (and no such setting).
       - if: runner.os == 'Linux'
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        run: if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
       # Memory for the PGO build's links: the runner has 16 GB, and the first run lost its runner after
       # 73 minutes of `release build` (Dec 15). 24 GB of swap (on /mnt when mounted, else /), and three jobs
       # (two on linux x86_64, without the parallel front end: see its build step).

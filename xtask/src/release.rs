@@ -144,6 +144,94 @@ fn is_stock_lib(rel: &str, windows: bool) -> bool {
     !(windows && BUILT_FROM_LEANS_SOURCES.contains(&rel))
 }
 
+/// spec 035 FR28: the newest glibc a Linux archive's programs and libraries may need: Ubuntu
+/// 22.04's (glibc 2.35), the oldest distribution the release supports, which its Linux builds run
+/// on (an archive built on Ubuntu 24.04 needed `GLIBC_2.39`, and its installer warned on 22.04).
+pub const GLIBC_PORTABLE: [u32; 3] = [2, 35, 0];
+
+/// A glibc symbol version's number (`2.2.5`, `2.34`), padded to three parts; `None` for another
+/// name (`GLIBC_PRIVATE`'s `PRIVATE`).
+fn glibc_version(v: &str) -> Option<[u32; 3]> {
+    let mut out = [0u32; 3];
+    let mut parts = v.split('.');
+    for slot in &mut out {
+        match parts.next() {
+            Some(p) => *slot = p.parse().ok()?,
+            None => break,
+        }
+    }
+    parts.next().is_none().then_some(out)
+}
+
+/// spec 035 FR28: the newest `GLIBC_` symbol version the ELF file `bytes` needs (its
+/// `SHT_GNU_VERNEED` entries); `None` for a file that is no 64-bit ELF or needs none.
+pub fn glibc_needed(bytes: &[u8]) -> Result<Option<[u32; 3]>, String> {
+    use object::read::elf::ElfFile64;
+    let Ok(file) = ElfFile64::<object::Endianness>::parse(bytes) else {
+        return Ok(None);
+    };
+    let endian = file.endian();
+    let sections = file.elf_section_table();
+    let err = |e: object::read::Error| e.to_string();
+    let Some((mut needs, link)) = sections.gnu_verneed(endian, bytes).map_err(err)? else {
+        return Ok(None);
+    };
+    let strings = sections.strings(endian, bytes, link).map_err(err)?;
+    let mut newest = None;
+    while let Some((_, mut auxs)) = needs.next().map_err(err)? {
+        while let Some(aux) = auxs.next().map_err(err)? {
+            let name = aux.name(endian, strings).map_err(err)?;
+            let v = std::str::from_utf8(name)
+                .ok()
+                .and_then(|n| n.strip_prefix("GLIBC_"))
+                .and_then(glibc_version);
+            newest = newest.max(v);
+        }
+    }
+    Ok(newest)
+}
+
+/// spec 035 FR28: that no ELF file of the unpacked Linux toolchain `dir` needs a glibc newer than
+/// [`GLIBC_PORTABLE`]: the files that do, each with the version it needs.
+fn glibc_is_portable(dir: &Path) -> Result<(), String> {
+    let mut newer = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in sorted_entries(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let p = e.path();
+            let Ok(meta) = std::fs::symlink_metadata(&p) else {
+                continue;
+            };
+            if meta.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            if !meta.is_file() {
+                continue;
+            }
+            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            if !bytes.starts_with(b"\x7fELF") {
+                continue;
+            }
+            if let Some(v) = glibc_needed(&bytes).map_err(|e| format!("{}: {e}", p.display()))?
+                && v > GLIBC_PORTABLE
+            {
+                let rel = p.strip_prefix(dir).unwrap_or(&p).display().to_string();
+                newer.push(format!("{rel} needs GLIBC_{}.{}.{}", v[0], v[1], v[2]));
+            }
+        }
+    }
+    if newer.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "spec 035 FR28: needs a glibc newer than {}.{}: {}",
+        GLIBC_PORTABLE[0],
+        GLIBC_PORTABLE[1],
+        newer.join(", ")
+    ))
+}
+
 /// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds none of stock Lean's static libraries
 /// ([`crate::shared_lib::STOCK_LIBS`]) and at least one DLL of slean's in `bin` (it exports the
 /// binary's entry point), and that each import library in `lib/lean` has its DLL in `bin`.
@@ -1967,6 +2055,10 @@ fn check_unpacked_with(
     // static libraries, and a DLL of slean's in `bin`.
     if platform == Platform::Windows {
         windows_libs_are_sleans(dir)?;
+    }
+    // spec 035 FR28: a Linux archive runs on Ubuntu 22.04's glibc.
+    if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
+        glibc_is_portable(dir)?;
     }
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
@@ -4205,6 +4297,37 @@ mod tests {
         assert!(llvm_release_name("23.1.5", "linux", "riscv64").is_err());
     }
 
+    /// spec 035 FR28: a Linux archive needs no glibc newer than Ubuntu 22.04's (2.35): the newest
+    /// `GLIBC_` version an ELF file needs is read from its version needs, and a tree holding a file
+    /// that needs a newer one is refused (this test's own binary: refused exactly when it needs one).
+    #[test]
+    fn a_linux_archive_needs_no_glibc_newer_than_ubuntu_22_04_s() {
+        assert_eq!(glibc_version("2.2.5"), Some([2, 2, 5]));
+        assert_eq!(glibc_version("2.34"), Some([2, 34, 0]));
+        assert_eq!(glibc_version("PRIVATE"), None);
+        assert!([2, 39, 0] > GLIBC_PORTABLE && [2, 2, 5] < GLIBC_PORTABLE);
+        assert_eq!(glibc_needed(b"not an ELF file").unwrap(), None);
+        #[cfg(target_os = "linux")]
+        {
+            let exe = std::env::current_exe().unwrap();
+            let needs = glibc_needed(&std::fs::read(&exe).unwrap())
+                .unwrap()
+                .expect("a program linked with glibc needs some GLIBC_ version");
+            assert!(needs >= [2, 2, 5]);
+            let dir = std::env::temp_dir().join(format!("slean-glibc-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(dir.join("bin")).unwrap();
+            std::fs::copy(&exe, dir.join("bin/lean")).unwrap();
+            std::fs::write(dir.join("bin/README"), "not an ELF file").unwrap();
+            let checked = glibc_is_portable(&dir);
+            assert_eq!(checked.is_err(), needs > GLIBC_PORTABLE, "{checked:?}");
+            if let Err(e) = checked {
+                assert!(e.contains("bin/lean needs GLIBC_"), "{e}");
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
     /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
     /// `--remap-path-prefix`, so that `__FILE__` names no build machine's directory (a 1.4.0
     /// candidate's bin/lean named `$CARGO_HOME`'s cxx-1.0.206/src/cxx.cc).
@@ -4666,8 +4789,8 @@ mod tests {
         }
     }
 
-    /// spec 035 FR1, FR7, FR11, DEC-7: the unified release workflow routes all five platforms
-    /// (linux on ubuntu-24.04 PGO, linux_aarch64 on ubuntu-24.04-arm PGO, darwin_aarch64 on
+    /// spec 035 FR1, FR7, FR11, FR28, DEC-7: the unified release workflow routes all five platforms
+    /// (linux on ubuntu-22.04 PGO, linux_aarch64 on ubuntu-22.04-arm PGO, darwin_aarch64 on
     /// macos-15 PGO, Intel darwin on macos-15-intel thin LTO, and windows on windows-latest thin
     /// LTO with x86_64-pc-windows-gnullvm), exports macOS `SDKROOT`, keeps its default opt-in to
     /// `["linux", "darwin_aarch64"]`, removes the duplicate `release-windows.yml`, and stays
@@ -4678,8 +4801,10 @@ mod tests {
         assert!(yml.contains(
             "default: '[\"linux\", \"linux_aarch64\", \"darwin_aarch64\", \"windows\"]'"
         ));
-        assert!(yml.contains("ubuntu-24.04-arm"));
-        assert!(yml.contains("ubuntu-24.04"));
+        assert!(yml.contains("'ubuntu-22.04-arm'"));
+        assert!(yml.contains("'ubuntu-22.04'"));
+        // FR28: never a newer Ubuntu's glibc (a runner label of 24.04 is gone).
+        assert!(!yml.contains("'ubuntu-24.04"));
         assert!(yml.contains("macos-15-intel"));
         assert!(yml.contains("macos-15"));
         assert!(yml.contains("windows-latest"));
