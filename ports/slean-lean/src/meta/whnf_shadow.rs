@@ -1043,23 +1043,63 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         a: ExprId,
         b: ExprId,
     ) -> bool {
-        let idx = |chk: &slean_meta_arena::Checker<'_, Self>, e: ExprId| match chk.st.expr_view(e) {
-            TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => chk
-                .ctx
-                .dec
-                .fvar_objs
-                .get((k & !FOREIGN_FVAR) as usize)
-                .and_then(|o| {
+        let decls = lctx_decls(&chk.ctx.lctx);
+        let n = decls.len();
+        let open_native: Vec<u32> = chk
+            .ctx
+            .arena
+            .open_locals()
+            .iter()
+            .filter_map(|&c| {
+                (c & slean_meta_arena::LOCAL_FVAR != 0).then_some(c & !slean_meta_arena::LOCAL_FVAR)
+            })
+            .collect();
+        let unified_idx = |e: ExprId| -> Option<usize> {
+            match chk.st.expr_view(e) {
+                TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
+                    let o = chk.ctx.dec.fvar_objs.get((k & !FOREIGN_FVAR) as usize)?;
                     let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-                    lctx_index(&chk.ctx.lctx, id)
-                }),
-            _ => None,
+                    lctx_index_in(&decls, id)
+                }
+                TExprView::FVar(FVarId(i)) => {
+                    if let Some(p) = open_native.iter().position(|&id| id == i) {
+                        Some(n + p)
+                    } else if (i as usize) < chk.lctx.len() {
+                        Some(n + open_native.len() + i as usize)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            }
         };
-        let lo = idx(chk, a);
-        let hi = idx(chk, b);
-        let lo = lo.unwrap_or(usize::MAX);
-        let hi = hi.unwrap_or(usize::MAX);
-        lctx_has_let_between(&chk.ctx.lctx, lo, hi)
+        let (Some(lo), Some(hi)) = (unified_idx(a), unified_idx(b)) else {
+            return false;
+        };
+        if lo + 1 >= hi {
+            return false;
+        }
+        let foreign_hi = hi.min(n);
+        if lo + 1 < foreign_hi
+            && decls[(lo + 1)..foreign_hi].iter().any(|d| {
+                d.as_ref()
+                    .is_some_and(|d| matches!(d.view(), LocalDeclView::Ldecl { .. }))
+            })
+        {
+            return true;
+        }
+        if hi > n {
+            let nat_lo = (lo + 1).saturating_sub(n);
+            let nat_hi = (hi - n).min(open_native.len());
+            if nat_lo < nat_hi
+                && open_native[nat_lo..nat_hi]
+                    .iter()
+                    .any(|&id| chk.lctx.get(id as usize).is_some_and(|d| d.value.is_some()))
+            {
+                return true;
+            }
+        }
+        false
     }
 
     fn lctx_slice_between(
@@ -1067,41 +1107,72 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         a: ExprId,
         b: ExprId,
     ) -> Option<Vec<ExprId>> {
-        let idx = |chk: &slean_meta_arena::Checker<'_, Self>, e: ExprId| match chk.st.expr_view(e) {
-            TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => chk
-                .ctx
-                .dec
-                .fvar_objs
-                .get((k & !FOREIGN_FVAR) as usize)
-                .and_then(|o| {
+        let decls = lctx_decls(&chk.ctx.lctx);
+        let n = decls.len();
+        let open_native: Vec<u32> = chk
+            .ctx
+            .arena
+            .open_locals()
+            .iter()
+            .filter_map(|&c| {
+                (c & slean_meta_arena::LOCAL_FVAR != 0).then_some(c & !slean_meta_arena::LOCAL_FVAR)
+            })
+            .collect();
+        let unified_idx = |e: ExprId| -> Option<usize> {
+            match chk.st.expr_view(e) {
+                TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
+                    let o = chk.ctx.dec.fvar_objs.get((k & !FOREIGN_FVAR) as usize)?;
                     let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-                    lctx_index(&chk.ctx.lctx, id)
-                }),
-            _ => None,
+                    lctx_index_in(&decls, id)
+                }
+                TExprView::FVar(FVarId(i)) => {
+                    if let Some(p) = open_native.iter().position(|&id| id == i) {
+                        Some(n + p)
+                    } else if (i as usize) < chk.lctx.len() {
+                        Some(n + open_native.len() + i as usize)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            }
         };
-        let lo = idx(chk, a)?;
-        let hi = idx(chk, b)?;
+        let lo = unified_idx(a)?;
+        let hi = unified_idx(b)?;
         if lo > hi {
             return None;
         }
-        let decls = lctx_decls(&chk.ctx.lctx);
         let mut out = Vec::with_capacity(hi - lo + 1);
-        for d in decls.into_iter().take(hi + 1).skip(lo).flatten() {
-            let fid = match d.view() {
-                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                    fvar_id
+        if lo < n {
+            let foreign_hi = hi.min(n - 1);
+            for d in decls[lo..=foreign_hi].iter().flatten() {
+                let fid = match d.view() {
+                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                        fvar_id
+                    }
+                    LocalDeclView::_Phantom(..) => continue,
+                };
+                if let Some(pos) = chk.ctx.dec.fvar(&mut chk.st, fid.as_obj()) {
+                    out.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | pos)));
                 }
-                LocalDeclView::_Phantom(..) => continue,
-            };
-            if let Some(pos) = chk
-                .ctx
-                .dec
-                .fvar_objs
-                .iter()
-                .position(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o) == fid)
-            {
-                let e = chk.st.mk_fvar(FVarId(FOREIGN_FVAR | pos as u32));
-                out.push(e);
+            }
+        }
+        if hi >= n {
+            let nat_lo = lo.saturating_sub(n);
+            let open_len = open_native.len();
+            if hi - n < open_len {
+                for &id in &open_native[nat_lo..=(hi - n)] {
+                    out.push(chk.st.mk_fvar(FVarId(id)));
+                }
+            } else {
+                for &id in &open_native[nat_lo.min(open_len)..] {
+                    out.push(chk.st.mk_fvar(FVarId(id)));
+                }
+                let raw_lo = nat_lo.saturating_sub(open_len);
+                let raw_hi = (hi - n) - open_len;
+                for id in raw_lo..=raw_hi {
+                    out.push(chk.st.mk_fvar(FVarId(id as u32)));
+                }
             }
         }
         Some(out)
@@ -1375,33 +1446,18 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx<'_>> for HintTree {
     }
 }
 
-/// The index of `id`'s declaration in `lctx`.
-fn lctx_index(
-    lctx: &lean_types::lean::local_context::LocalContext,
+/// The index of `id`'s declaration in a flattened `lctx_decls` slice.
+fn lctx_index_in(
+    decls: &[Option<lean_types::lean::local_context::LocalDecl>],
     id: &lean_types::lean::expr::FVarId,
 ) -> Option<usize> {
-    lctx_decls(lctx).into_iter().position(|d| {
-        d.is_some_and(|d| match d.view() {
+    decls.iter().position(|d| {
+        d.as_ref().is_some_and(|d| match d.view() {
             LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
                 fvar_id == id
             }
             LocalDeclView::_Phantom(..) => false,
         })
-    })
-}
-
-/// Whether a `let` (not `nondep`) declaration of `lctx` lies strictly between the positions `lo`
-/// and `hi` (`usize::MAX`: after every declaration of `lctx`).
-fn lctx_has_let_between(
-    lctx: &lean_types::lean::local_context::LocalContext,
-    lo: usize,
-    hi: usize,
-) -> bool {
-    if lo == usize::MAX {
-        return false;
-    }
-    lctx_decls(lctx).into_iter().enumerate().any(|(k, d)| {
-        k > lo && k < hi && d.is_some_and(|d| matches!(d.view(), LocalDeclView::Ldecl { .. }))
     })
 }
 
