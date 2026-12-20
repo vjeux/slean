@@ -644,3 +644,84 @@ fn net_addresses_round_trip() {
         lean_dec(r);
     }
 }
+
+/// spec 003 FR19: sharing, the runtime's version strings and small big integers over the frame: two
+/// equal constructors are equal and hash alike for `sharecommon` (a different scalar is not), and
+/// `ShareCommon.shareCommon'` makes them one object; the commit, build type and bundled library
+/// versions read as Lean v4.36.0's; `lean_big_int_to_int` makes an integer of its argument.
+#[test]
+fn sharing_versions_and_integers_answer() {
+    use slean_rt_core::init::{
+        lean_get_githash, lean_internal_get_build_type, lean_libuv_version, lean_openssl_version,
+    };
+    use slean_rt_core::nat::lean_big_int_to_int;
+    use slean_rt_core::sharecommon::{
+        lean_sharecommon_eq, lean_sharecommon_hash, lean_sharecommon_quick,
+    };
+    // SAFETY: fresh objects passed as the entries' Lean signatures declare (borrowed for the
+    // comparisons and `shareCommon'`, owned units for the version entries), each released once.
+    unsafe {
+        let mk = |tag: u32, scalar: u64| {
+            let o = lean_alloc_ctor(tag, 1, 8);
+            lean_ctor_set(o, 0, lean_box(7));
+            lean_ctor_set_uint64(o, 8, scalar);
+            o
+        };
+        let (a, b, c) = (mk(1, 42), mk(1, 42), mk(1, 43));
+        assert_eq!(lean_sharecommon_eq(a, b), 1);
+        assert_eq!(lean_sharecommon_eq(a, c), 0);
+        assert_eq!(lean_sharecommon_hash(a), lean_sharecommon_hash(b));
+        let pair = lean_alloc_ctor(0, 2, 0);
+        lean_ctor_set(pair, 0, a);
+        lean_ctor_set(pair, 1, b);
+        let shared = lean_sharecommon_quick(pair);
+        assert_eq!(
+            lean_ctor_get(shared, 0),
+            lean_ctor_get(shared, 1),
+            "one object"
+        );
+        lean_dec(shared);
+        lean_dec(pair);
+        lean_dec(c);
+        let text = |o: *mut lean_object| {
+            let t = String::from_utf8(lean_string_bytes(o).to_vec()).unwrap();
+            lean_dec(o);
+            t
+        };
+        assert_eq!(
+            text(lean_get_githash(lean_box(0))),
+            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+        );
+        assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
+        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
+        assert_eq!(lean_openssl_version(lean_box(0)), lean_box(0x30600000));
+        let i = lean_big_int_to_int(-5);
+        assert!(!lean_is_scalar(i), "a big integer object");
+        lean_dec(i);
+    }
+}
+
+/// `fun a b => a + 2 * b` on small `Nat`s, as compiled code takes its arguments (owned).
+extern "C-unwind" fn add_twice(a: *mut lean_object, b: *mut lean_object) -> *mut lean_object {
+    lean_box(lean_unbox(a) + 2 * lean_unbox(b))
+}
+
+/// spec 003 FR19: closures applied over the frame: a two-argument closure applied to one argument
+/// (a closure with it fixed), then to the other (exact), applied to both at once, and a closure
+/// with one fixed argument applied to the rest; a shared closure stays usable.
+#[test]
+fn closures_apply_over_the_frame() {
+    use slean_rt_core::apply::{lean_apply_1, lean_apply_2};
+    // SAFETY: a fresh closure of `add_twice` (arity 2), owned by each application (shared ones
+    // retained first), its arguments boxed scalars.
+    unsafe {
+        let f = lean_alloc_closure(add_twice as *mut core::ffi::c_void, 2, 0);
+        lean_inc(f);
+        let g = lean_apply_1(f, lean_box(1));
+        assert!(!lean_is_scalar(g), "a closure with one argument fixed");
+        lean_inc(g);
+        assert_eq!(lean_apply_1(g, lean_box(10)), lean_box(21));
+        assert_eq!(lean_apply_1(g, lean_box(20)), lean_box(41));
+        assert_eq!(lean_apply_2(f, lean_box(3), lean_box(4)), lean_box(11));
+    }
+}

@@ -5,6 +5,7 @@
 //! `apply_n.rs`.
 
 use crate::abi;
+use crate::frame::Owned;
 use crate::lean::*;
 use core::ffi::c_void;
 
