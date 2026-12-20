@@ -179,8 +179,10 @@ pub unsafe fn lean_array_uset(a: lean_obj_arg, i: usize, v: lean_obj_arg) -> lea
     unsafe {
         let r = lean_ensure_exclusive_array(a);
         let it = lean_array_cptr(r).add(i);
-        lean_dec(*it);
+        // spec 010 FR59: the slot holds `v` before its old element is released.
+        let old = *it;
         *it = v;
+        lean_dec(old);
         r
     }
 }
