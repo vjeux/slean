@@ -583,12 +583,52 @@ mod rt {
         }
     }
 
+    /// spec 044 FR27: `run` on an interpreter whose environment holds `f`: the thread's active one
+    /// or [`env`]'s, else, when that lacks `f`, one on the compiling session's environment or on
+    /// one a session recorded that holds it, else (none does) [`env`]'s, whose lookup raises
+    /// `unknown declaration`. The environment a session recorded last is another module's, whose
+    /// imports may lack the declaration (`Real.termπ._closed_2`, read by a notation's compiled
+    /// parser): its interpreter raised, which no release build can unwind through compiled
+    /// code, and the session server aborted with every session it ran.
+    unsafe fn with_interpreter_for<R>(
+        h: *const Handle,
+        f: u32,
+        run: impl FnOnce(&interp::Interp) -> R,
+    ) -> R {
+        let mut run = Some(run);
+        // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
+        let first = interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
+            i.knows(f).then(|| (run.take().expect("runs once"))(i))
+        });
+        if let Some(r) = first {
+            return r;
+        }
+        // SAFETY: as above.
+        let compiling = match unsafe { &(*h).env } {
+            HandleEnv::Held(env) => Some(env.clone()),
+            HandleEnv::Referenced(weak) => weak.upgrade(),
+        };
+        let holder = compiling
+            .into_iter()
+            .chain(interp::recorded_session_envs())
+            .find(|e| e.code(f).is_some());
+        match holder {
+            // (an interpreter of its own: the environment is not the bound session's to record)
+            Some(e) => {
+                interp::with_interpreter_of(e, Some(f), |i| (run.take().expect("runs once"))(i))
+            }
+            // SAFETY: as above.
+            None => interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
+                (run.take().expect("runs once"))(i)
+            }),
+        }
+    }
+
     /// Calls `f`, which has no native code, with its arguments as slot values.
     pub unsafe extern "C-unwind" fn call(h: *const Handle, f: u32, args: *const u64) -> u64 {
         // SAFETY: called by compiled code with its handle and `arity(f)` slot values.
         unsafe {
-            let env = env(h);
-            interp::with_active_interpreter(env, Some(f), |i| {
+            with_interpreter_for(h, f, |i| {
                 let n = i.arity(f);
                 i.call_values(f, std::slice::from_raw_parts(args, n))
             })
@@ -610,7 +650,7 @@ mod rt {
             let v = match cached {
                 Some(v) => v,
                 None => {
-                    let v = interp::with_active_interpreter(env(h), Some(f), |i| {
+                    let v = with_interpreter_for(h, f, |i| {
                         let v = i.load_const(f);
                         if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
                             abi::lean_inc(v as Obj);
@@ -637,14 +677,13 @@ mod rt {
     pub unsafe extern "C-unwind" fn session_load(h: *const Handle, f: u32) -> u64 {
         interp::session_const(f, || {
             // SAFETY: called by compiled code with its handle.
-            let env = unsafe { env(h) };
-            interp::with_active_interpreter(env, Some(f), |i| {
-                let v = i.load_const(f);
-                if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
-                    // SAFETY: the interpreter's borrowed constant: a reference of the session's
-                    // own, which the session releases when it ends (none outside any session:
-                    // the value then lives as long as the process).
-                    unsafe {
+            unsafe {
+                with_interpreter_for(h, f, |i| {
+                    let v = i.load_const(f);
+                    if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+                        // (the interpreter's borrowed constant: a reference of the session's own,
+                        // which the session releases when it ends; none outside any session: the
+                        // value then lives as long as the process)
                         abi::lean_inc(v as Obj);
                         abi::lean_mark_mt(v as Obj);
                         if abi::session_id() != 0
@@ -653,9 +692,9 @@ mod rt {
                             (hooks.hold)(v as usize);
                         }
                     }
-                }
-                v
-            })
+                    v
+                })
+            }
         })
     }
 
@@ -663,7 +702,7 @@ mod rt {
     pub unsafe extern "C-unwind" fn pap(h: *const Handle, f: u32, args: *mut Obj, n: u32) -> Obj {
         // SAFETY: called by compiled code with its handle and `n` owned arguments.
         unsafe {
-            interp::with_active_interpreter(env(h), Some(f), |i| {
+            with_interpreter_for(h, f, |i| {
                 i.pap(f, std::slice::from_raw_parts_mut(args, n as usize))
             })
         }
