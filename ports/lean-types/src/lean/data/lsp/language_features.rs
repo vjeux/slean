@@ -945,10 +945,23 @@ impl lean_obj::HashEq for kinds::SymbolTag {
 }
 
 #[lean_obj::lean_enum("Lean.Lsp.DocumentFormattingOptions", inductive)]
-#[derive(LeanToJson, LeanFromJson)]
 pub enum DocumentFormattingOptions {
     #[lean(fn = mk_)]
     Mk,
+}
+
+impl crate::derive::ToJson for DocumentFormattingOptions {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![])
+    }
+}
+
+impl crate::derive::FromJson for DocumentFormattingOptions {
+    fn from_json<R: crate::derive::JsonRt>(
+        _j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        Ok(DocumentFormattingOptions::mk_())
+    }
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.DocumentFormattingParams", trivial)]

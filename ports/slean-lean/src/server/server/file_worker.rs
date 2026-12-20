@@ -2548,6 +2548,10 @@ pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32
 // ---------------------------------------------------------------------------------------------
 // Initialization.
 
+/// Held around `writeSerializedLspMessage` and around `forceExit 2` on import change so the worker
+/// never exits mid-message (`Lean/Server/FileWorker.lean`, Lean v4.38).
+static OUTPUT_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 lean_obj::import! {
     /// `Std.Channel.new`
     pub fn channel_new_<T0: lean_obj::Value>(capacity1: lean_types::Option<lean_obj::Nat>) -> lean_types::lean_std::sync::channel::Channel<T0> = "l_Std_Channel_new"(_, capacity1);
@@ -2669,10 +2673,13 @@ pub fn initialize_worker_mk_lsp_output_channel(
                 return Obj::boxed(0);
             }
         }
-        let _ = crate::data::data::stream_io::write_serialized_lsp_message(
-            o.get().clone(),
-            m.serialized(),
-        );
+        {
+            let _guard = OUTPUT_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = crate::data::data::stream_io::write_serialized_lsp_message(
+                o.get().clone(),
+                m.serialized(),
+            );
+        }
         Obj::boxed(0)
     });
     let _ = channel_for_async(
@@ -2968,6 +2975,9 @@ pub mod setup {
             // Imports are never unloaded: ask the watchdog to restart the worker instead.
             slean_init::system::init::system::io::sleep(200);
             if !lean_types::externs::init::system::io::check_canceled() {
+                let _guard = super::OUTPUT_MUTEX
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
                 lean_types::externs::init::system::io::force_exit::<Obj>(2)?;
             }
             return Ok(Except::error(header_error(
