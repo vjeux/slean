@@ -534,3 +534,187 @@ fn windows_mixed_separators_and_cached_dir_packs_compact_cleanly() {
 
     let _ = std::fs::remove_dir_all(&ws);
 }
+
+/// The version of module `dotted` a reader is served from `lib` (`Own > Package`): its overlay's
+/// `.olean` hash, else the package pack's.
+fn served_hash(lib: &std::path::Path, pkg: &str, dotted: &str) -> Option<u64> {
+    let overlay = lib.join(format!("{}.slean", dotted.replace('.', "/")));
+    if let Some(p) = adapter::open_mapped(&overlay) {
+        return adapter::part_hashes_of(&p, 0)?.first().map(|(_, h)| *h);
+    }
+    let pack = adapter::open_mapped(&local_pack::package_pack_path(lib, pkg))?;
+    let row = adapter::module_row_in(&pack, dotted)?;
+    adapter::part_hashes_of(&pack, row)?
+        .first()
+        .map(|(_, h)| *h)
+}
+
+/// spec 017 FR61: compactions of one package running at once (two Lake processes, each past the
+/// threshold) while its modules are rebuilt into overlays (`atomic_write`, as `lean` writes them,
+/// into a directory the compactions prune when empty) lose no build: afterwards each module is
+/// served its newest build, and no temporary pack is left behind.
+#[test]
+fn concurrent_compactions_and_rebuilds_lose_no_build() {
+    let lib = tmp_dir("race");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let (mods, rounds) = (8usize, 24usize);
+    let dotted = |i: usize| format!("P.M{i}");
+    // Each module's builds, the newest last.
+    let builds: Vec<Vec<(Vec<u8>, u64)>> = (0..mods)
+        .map(|i| {
+            (0..=rounds)
+                .map(|r| make_module_pack(&dotted(i), (r * mods + i) as u8, None, None))
+                .collect()
+        })
+        .collect();
+    let base: Vec<Pack> = (0..mods)
+        .map(|i| Pack::open(Arc::new(builds[i][0].0.clone())).unwrap())
+        .collect();
+    let refs: Vec<&Pack> = base.iter().collect();
+    local_pack::compact_package(&lib, "P", &refs, &Records::new()).unwrap();
+    let done = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| {
+                while !done.load(Ordering::Acquire) {
+                    local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+                }
+            });
+        }
+        s.spawn(|| {
+            for r in 1..=rounds {
+                for (i, b) in builds.iter().enumerate() {
+                    let dst = lib.join(format!("P/M{i}.slean"));
+                    local_pack::atomic_write(&dst, &b[r].0).unwrap();
+                }
+            }
+            done.store(true, Ordering::Release);
+        });
+    });
+    for (i, b) in builds.iter().enumerate() {
+        assert_eq!(
+            served_hash(&lib, "P", &dotted(i)),
+            Some(b[rounds].1),
+            "{}: its newest build is lost",
+            dotted(i)
+        );
+    }
+    local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+    for (i, b) in builds.iter().enumerate() {
+        assert_eq!(served_hash(&lib, "P", &dotted(i)), Some(b[rounds].1));
+    }
+    let left: Vec<_> = std::fs::read_dir(&lib)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "temporary packs left: {left:?}");
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR61: a compaction killed at any point (`SIGKILL`: its process ends with no clean-up)
+/// loses no build: each module is served its newest build afterwards, and the next compaction
+/// removes the temporary pack a kill left. The test runs itself again as the killed process
+/// (`SLEAN_TEST_COMPACT_LIB` names the package's directory it compacts), killed at points spread
+/// over the time a whole run takes.
+#[test]
+fn a_compaction_killed_at_any_point_loses_no_build() {
+    if let Some(lib) = std::env::var_os("SLEAN_TEST_COMPACT_LIB") {
+        local_pack::compact_package(std::path::Path::new(&lib), "K", &[], &Records::new()).unwrap();
+        return;
+    }
+    let lib = tmp_dir("kill");
+    let (mods, rounds) = (32usize, 16usize);
+    let dotted = |i: usize| format!("K.M{i}");
+    let builds: Vec<Vec<(Vec<u8>, u64)>> = (0..mods)
+        .map(|i| {
+            (0..=rounds + 1)
+                .map(|r| make_module_pack(&dotted(i), (r * mods + i) as u8, None, None))
+                .collect()
+        })
+        .collect();
+    let base: Vec<Pack> = (0..mods)
+        .map(|i| Pack::open(Arc::new(builds[i][0].0.clone())).unwrap())
+        .collect();
+    let refs: Vec<&Pack> = base.iter().collect();
+    local_pack::compact_package(&lib, "K", &refs, &Records::new()).unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let rebuild_all = |r: usize| {
+        std::fs::create_dir_all(lib.join("K")).unwrap();
+        for (i, b) in builds.iter().enumerate() {
+            std::fs::write(lib.join(format!("K/M{i}.slean")), &b[r].0).unwrap();
+        }
+    };
+    let compactor = || {
+        std::process::Command::new(&exe)
+            .args(["--exact", "a_compaction_killed_at_any_point_loses_no_build"])
+            .env("SLEAN_TEST_COMPACT_LIB", &lib)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    };
+    // How long a whole run takes, its start included.
+    rebuild_all(rounds + 1);
+    let t = std::time::Instant::now();
+    assert!(compactor().wait().unwrap().success());
+    let whole = t.elapsed();
+    for r in 1..=rounds {
+        rebuild_all(r);
+        let mut child = compactor();
+        std::thread::sleep(whole * r as u32 / (rounds as u32 + 1));
+        let _ = child.kill();
+        let _ = child.wait();
+        for (i, b) in builds.iter().enumerate() {
+            assert_eq!(
+                served_hash(&lib, "K", &dotted(i)),
+                Some(b[r].1),
+                "{}: its newest build is lost after a kill",
+                dotted(i)
+            );
+        }
+    }
+    // A temporary pack of a compaction killed before its rename goes with the next compaction.
+    let stale = lib.join("K.package.slean.4000000.0.tmp");
+    std::fs::write(&stale, b"cut short").unwrap();
+    local_pack::compact_package(&lib, "K", &[], &Records::new()).unwrap();
+    for (i, b) in builds.iter().enumerate() {
+        assert_eq!(served_hash(&lib, "K", &dotted(i)), Some(b[rounds].1));
+    }
+    let left: Vec<_> = std::fs::read_dir(&lib)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "temporary packs left: {left:?}");
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR61: a module written (`atomic_write`, as `lean` writes its module pack) into a
+/// directory that a compaction pruned as empty while the module compiled (Lake made it before
+/// running `lean`) is written: its directory is made again.
+#[test]
+fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
+    let lib = tmp_dir("pruned");
+    let (a, a_hash) = make_module_pack("Q.A", 1, None, None);
+    let pa = Pack::open(Arc::new(a)).unwrap();
+    local_pack::compact_package(&lib, "Q", &[&pa], &Records::new()).unwrap();
+    std::fs::create_dir_all(lib.join("Q/Sub")).unwrap();
+    let (b, b_hash) = make_module_pack("Q.Sub.B", 2, None, None);
+    std::fs::write(
+        lib.join("Q/B.slean"),
+        make_module_pack("Q.B", 3, None, None).0,
+    )
+    .unwrap();
+    local_pack::compact_package(&lib, "Q", &[], &Records::new()).unwrap();
+    assert!(
+        !lib.join("Q").exists(),
+        "the emptied directories are pruned"
+    );
+    local_pack::atomic_write(&lib.join("Q/Sub/B.slean"), &b).unwrap();
+    assert_eq!(served_hash(&lib, "Q", "Q.Sub.B"), Some(b_hash));
+    assert_eq!(served_hash(&lib, "Q", "Q.A"), Some(a_hash));
+    let _ = std::fs::remove_dir_all(&lib);
+}

@@ -285,12 +285,7 @@ fn write_module_slean(
             .map_err(|e| at(&e))?;
         return Ok(Obj::boxed(0));
     }
-    let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
-    std::fs::rename(&tmp, target).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        at(&e)
-    })?;
+    slean_pack::local_pack::atomic_write(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
