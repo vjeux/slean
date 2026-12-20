@@ -1,6 +1,7 @@
 //! Universe levels: normalization, equivalence and the `≥` test.
 //!
-//! Ported from Lean 4's `src/kernel/level.cpp` (v4.37.0).
+//! Ported from Lean 4's `src/kernel/level.cpp` (v4.37.0), and the complete comparison Lean 4.38's
+//! kernel falls back to from `src/Lean/Level.lean` (`Level.Canonical`, v4.38.0-rc1).
 
 use slean_term::*;
 
@@ -244,17 +245,32 @@ pub(crate) trait LevelOps: TermsMut {
         }
     }
 
-    /// Lean's `is_equivalent`.
+    /// Lean's `is_equivalent` (Lean 4.38's `Level.isEquiv`): syntactic equality, then equal
+    /// normal forms, then equal canonical forms ([`canonical`], spec 014 FR62), complete where the
+    /// normal forms of `imax` are not (`imax u 1` and `max u 1`).
     fn level_equiv(&mut self, a: LevelId, b: LevelId) -> bool {
         a == b || {
             let na = self.normalize(a);
             let nb = self.normalize(b);
-            na == nb
+            na == nb || canonical::normalize(self, na) == canonical::normalize(self, nb)
         }
     }
 
-    /// Lean's `is_geq`.
+    /// Lean's `is_geq` (Lean 4.38's `Level.geq`): the normal forms' comparison, then the canonical
+    /// forms' (spec 014 FR62).
     fn level_geq(&mut self, a: LevelId, b: LevelId) -> bool {
+        let na = self.normalize(a);
+        let nb = self.normalize(b);
+        self.level_geq_core(na, nb)
+            || canonical::le(
+                &canonical::normalize(self, nb),
+                &canonical::normalize(self, na),
+            )
+    }
+
+    /// [`LevelOps::level_geq`] without the canonical forms: the recursion of
+    /// [`LevelOps::level_geq_core`] (Lean 4.38's `Level.geq.go`).
+    fn level_geq_fast(&mut self, a: LevelId, b: LevelId) -> bool {
         let na = self.normalize(a);
         let nb = self.normalize(b);
         self.level_geq_core(na, nb)
@@ -266,18 +282,18 @@ pub(crate) trait LevelOps: TermsMut {
             return true;
         }
         if let LevelView::Max(a, b) = self.level_view(l2) {
-            return self.level_geq(l1, a) && self.level_geq(l1, b);
+            return self.level_geq_fast(l1, a) && self.level_geq_fast(l1, b);
         }
         if let LevelView::Max(a, b) = self.level_view(l1)
-            && (self.level_geq(a, l2) || self.level_geq(b, l2))
+            && (self.level_geq_fast(a, l2) || self.level_geq_fast(b, l2))
         {
             return true;
         }
         if let LevelView::IMax(a, b) = self.level_view(l2) {
-            return self.level_geq(l1, a) && self.level_geq(l1, b);
+            return self.level_geq_fast(l1, a) && self.level_geq_fast(l1, b);
         }
         if let LevelView::IMax(_, b) = self.level_view(l1) {
-            return self.level_geq(b, l2);
+            return self.level_geq_fast(b, l2);
         }
         let (b1, k1) = self.to_offset(l1);
         let (b2, k2) = self.to_offset(l2);
@@ -285,7 +301,7 @@ pub(crate) trait LevelOps: TermsMut {
             return k1 >= k2;
         }
         if k1 == k2 && k1 > 0 {
-            return self.level_geq(b1, b2);
+            return self.level_geq_fast(b1, b2);
         }
         false
     }
@@ -357,6 +373,252 @@ pub(crate) trait LevelOps: TermsMut {
 
 impl<T: TermsMut> LevelOps for T {}
 
+/// Lean 4.38's canonical forms of universe levels (`Lean.Level.Canonical`, src/Lean/Level.lean,
+/// v4.38.0-rc1), after Yoan Géran, "A Canonical Form for Universe Levels in Impredicative Type
+/// Theory": a level as the map from sets of universe parameters (the condition that each is
+/// nonzero) to the sublevels that hold under them, with the dominated ones removed. Two levels are
+/// equal for every assignment of their parameters exactly when their canonical forms are, and one
+/// is at most another when each of its sublevels is dominated by the other's (Theorem 39 of the
+/// paper). Parameters are ordered by their name ids: any total order gives the same comparisons.
+pub(crate) mod canonical {
+    use slean_term::*;
+    use std::collections::BTreeMap;
+
+    /// `v + offset` (`VarNode`).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct VarNode {
+        var: u32,
+        offset: u64,
+    }
+
+    /// The max of a constant and of variables with offsets, under a condition set (`Node`).
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    pub struct Node {
+        konst: u64,
+        var: Vec<VarNode>,
+    }
+
+    impl Node {
+        fn is_empty(&self) -> bool {
+            self.konst == 0 && self.var.is_empty()
+        }
+    }
+
+    /// A level's canonical form (`NormLevel`): condition sets (sorted parameter ids) to nodes.
+    pub type NormLevel = BTreeMap<Vec<u32>, Node>;
+
+    /// `orderedInsert`: `path` with `v` inserted, `None` when it holds it.
+    fn ordered_insert(v: u32, path: &[u32]) -> Option<Vec<u32>> {
+        match path.binary_search(&v) {
+            Ok(_) => None,
+            Err(i) => {
+                let mut p = Vec::with_capacity(path.len() + 1);
+                p.extend_from_slice(&path[..i]);
+                p.push(v);
+                p.extend_from_slice(&path[i..]);
+                Some(p)
+            }
+        }
+    }
+
+    /// `subset`: whether sorted `a` is a subset of sorted `b`.
+    fn subset(a: &[u32], b: &[u32]) -> bool {
+        let (mut i, mut j) = (0, 0);
+        while i < a.len() {
+            if j == b.len() || a[i] < b[j] {
+                return false;
+            }
+            if a[i] == b[j] {
+                i += 1;
+            }
+            j += 1;
+        }
+        true
+    }
+
+    /// `VarNode.addVar`.
+    fn var_add(v: u32, k: u64, l: &mut Vec<VarNode>) {
+        match l.binary_search_by(|x| x.var.cmp(&v)) {
+            Ok(i) => l[i].offset = l[i].offset.max(k),
+            Err(i) => l.insert(i, VarNode { var: v, offset: k }),
+        }
+    }
+
+    /// `NormLevel.addConst`.
+    fn add_const(acc: &mut NormLevel, k: u64, path: &[u32]) {
+        if k == 0 || (k == 1 && !path.is_empty()) {
+            return;
+        }
+        let n = acc.entry(path.to_vec()).or_default();
+        n.konst = n.konst.max(k);
+    }
+
+    /// `NormLevel.addVar`: only into an existing node.
+    fn add_var(acc: &mut NormLevel, v: u32, k: u64, path: &[u32]) {
+        if let Some(n) = acc.get_mut(path) {
+            var_add(v, k, &mut n.var);
+        }
+    }
+
+    /// `NormLevel.addNode`.
+    fn add_node(acc: &mut NormLevel, v: u32, k: u64, path: Vec<u32>) {
+        var_add(v, k, &mut acc.entry(path).or_default().var);
+    }
+
+    /// A variable `v` (a parameter, or a metavariable by its name) at offset `k` (the
+    /// `.param v` arm of `normalizeAux`), and for an `imax u v` its left side `u` under `v`.
+    fn var<T: Terms + ?Sized>(
+        st: &T,
+        v: u32,
+        imax_lhs: Option<LevelId>,
+        path: &[u32],
+        k: u64,
+        acc: &mut NormLevel,
+    ) {
+        match ordered_insert(v, path) {
+            Some(p2) => {
+                add_const(acc, k, path);
+                add_node(acc, v, k, p2.clone());
+                if let Some(u) = imax_lhs {
+                    aux(st, u, &p2, k, acc);
+                }
+            }
+            None => {
+                if k != 0 {
+                    add_var(acc, v, k, path);
+                }
+                if let Some(u) = imax_lhs {
+                    aux(st, u, path, k, acc);
+                }
+            }
+        }
+    }
+
+    /// `normalizeAux`.
+    fn aux<T: Terms + ?Sized>(st: &T, l: LevelId, path: &[u32], k: u64, acc: &mut NormLevel) {
+        match st.level_view(l) {
+            LevelView::Zero => add_const(acc, k, path),
+            LevelView::Succ(u) => aux(st, u, path, k + 1, acc),
+            LevelView::Max(u, v) => {
+                aux(st, u, path, k, acc);
+                aux(st, v, path, k, acc);
+            }
+            LevelView::IMax(u, r) => aux_imax(st, u, r, path, k, acc),
+            LevelView::Param(v) | LevelView::MVar(v) => var(st, v.raw(), None, path, k, acc),
+        }
+    }
+
+    /// `normalizeAux` of `imax u r`, by `r`.
+    fn aux_imax<T: Terms + ?Sized>(
+        st: &T,
+        u: LevelId,
+        r: LevelId,
+        path: &[u32],
+        k: u64,
+        acc: &mut NormLevel,
+    ) {
+        match st.level_view(r) {
+            LevelView::Zero => add_const(acc, k, path),
+            LevelView::Succ(v) => {
+                aux(st, u, path, k, acc);
+                aux(st, v, path, k + 1, acc);
+            }
+            LevelView::Max(v, w) => {
+                aux_imax(st, u, v, path, k, acc);
+                aux_imax(st, u, w, path, k, acc);
+            }
+            LevelView::IMax(v, w) => {
+                aux_imax(st, u, w, path, k, acc);
+                aux_imax(st, v, w, path, k, acc);
+            }
+            LevelView::Param(v) | LevelView::MVar(v) => var(st, v.raw(), Some(u), path, k, acc),
+        }
+    }
+
+    /// `subsumeVars`: the variables of `xs` no variable of `ys` dominates.
+    fn subsume_vars(xs: &[VarNode], ys: &[VarNode]) -> Vec<VarNode> {
+        let mut out = Vec::with_capacity(xs.len());
+        let (mut i, mut j) = (0, 0);
+        while i < xs.len() {
+            if j == ys.len() || xs[i].var < ys[j].var {
+                out.push(xs[i]);
+                i += 1;
+            } else if xs[i].var == ys[j].var {
+                if xs[i].offset > ys[j].offset {
+                    out.push(xs[i]);
+                }
+                i += 1;
+                j += 1;
+            } else {
+                j += 1;
+            }
+        }
+        out
+    }
+
+    /// `Node.subsumeBy`.
+    fn subsume_by(same: bool, n1: &Node, n2: &Node) -> Node {
+        let top = n2.var.iter().map(|x| x.offset).max().unwrap_or(0);
+        let keep = n1.konst == 0
+            || ((same || n1.konst > n2.konst) && (n2.var.is_empty() || n1.konst > top + 1));
+        let konst = if keep { n1.konst } else { 0 };
+        let var = if same || n2.var.is_empty() {
+            n1.var.clone()
+        } else {
+            subsume_vars(&n1.var, &n2.var)
+        };
+        Node { konst, var }
+    }
+
+    /// `Node.subsume`.
+    fn subsume(p1: &[u32], n1: &Node, p2: &[u32], n2: &Node) -> Node {
+        if subset(p2, p1) {
+            subsume_by(p1.len() == p2.len(), n1, n2)
+        } else {
+            n1.clone()
+        }
+    }
+
+    /// `NormLevel.subsumption`.
+    fn subsumption(acc0: NormLevel) -> NormLevel {
+        let mut acc = acc0.clone();
+        for (p1, n1) in &acc0 {
+            let n = acc
+                .iter()
+                .fold(n1.clone(), |n, (p2, n2)| subsume(p1, &n, p2, n2));
+            if n.is_empty() {
+                acc.remove(p1);
+            } else {
+                acc.insert(p1.clone(), n);
+            }
+        }
+        acc
+    }
+
+    /// `Canonical.normalize`.
+    pub fn normalize<T: Terms + ?Sized>(st: &T, l: LevelId) -> NormLevel {
+        let mut acc = NormLevel::new();
+        aux(st, l, &[], 0, &mut acc);
+        subsumption(acc)
+    }
+
+    /// `NormLevel.le`: every sublevel of `l1` is dominated by some sublevel of `l2`.
+    pub fn le(l1: &NormLevel, l2: &NormLevel) -> bool {
+        l1.iter().all(|(p1, n1)| {
+            let mut n = n1.clone();
+            for (p2, n2) in l2 {
+                if subset(p2, p1) {
+                    n = subsume_by(false, &n, n2);
+                    if n.is_empty() {
+                        return true;
+                    }
+                }
+            }
+            false
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,5 +654,52 @@ mod tests {
         let m3 = s.mk_max(one, su);
         assert!(s.level_equiv(m3, su));
         assert!(!s.level_equiv(pu, pv));
+    }
+
+    /// spec 014 FR62: the levels Lean 4.38's kernel finds equal or ordered only by their canonical
+    /// forms (the arena's `renovation/level*` tests), and some it must not.
+    #[test]
+    fn imax_levels_compare_by_their_canonical_forms() {
+        let store = Store::new();
+        let frozen = store.freeze();
+        let mut s = frozen.local();
+        let (u, v, w) = (
+            s.mk_name_from_dotted("u"),
+            s.mk_name_from_dotted("v"),
+            s.mk_name_from_dotted("w"),
+        );
+        let (pu, pv, pw) = (s.mk_param(u), s.mk_param(v), s.mk_param(w));
+        let one = s.mk_succ(LevelId::ZERO);
+        let su = s.mk_succ(pu);
+        // imax u 1 ~ max u 1, under a successor too (`levelImaxRightOne`)
+        let im = s.mk_imax(pu, one);
+        let mx = s.mk_max(pu, one);
+        let (sim, smx) = (s.mk_succ(im), s.mk_succ(mx));
+        assert!(s.level_equiv(sim, smx));
+        // imax (max u v) w ~ max (imax u w) (imax v w) (`levelImaxDistribLeft`)
+        let muv = s.mk_max(pu, pv);
+        let l = s.mk_imax(muv, pw);
+        let (iuw, ivw) = (s.mk_imax(pu, pw), s.mk_imax(pv, pw));
+        let r = s.mk_max(iuw, ivw);
+        assert!(s.level_equiv(l, r));
+        // imax v (imax u v) ~ imax u v (`levelImaxAbsorbLeft`)
+        let iuv = s.mk_imax(pu, pv);
+        let viuv = s.mk_imax(pv, iuv);
+        assert!(s.level_equiv(viuv, iuv));
+        // max (max (imax (u+1) u) 1) (u+1) ~ max (imax (u+1) u) 1 (`levelBasPair`)
+        let isuu = s.mk_imax(su, pu);
+        let a = s.mk_max(isuu, one);
+        let b = s.mk_max(a, su);
+        let (sa, sb) = (s.mk_succ(a), s.mk_succ(b));
+        assert!(s.level_equiv(sa, sb));
+        // and not: imax u v vs max u v, imax u v vs v, u vs imax u 1
+        let m = s.mk_max(pu, pv);
+        assert!(!s.level_equiv(iuv, m));
+        assert!(!s.level_equiv(iuv, pv));
+        assert!(!s.level_equiv(pu, im));
+        // max u 1 >= imax u 1 and back, max u v >= imax u v but not the other way
+        assert!(s.level_geq(mx, im) && s.level_geq(im, mx));
+        assert!(s.level_geq(m, iuv));
+        assert!(!s.level_geq(iuv, m));
     }
 }
