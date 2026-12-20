@@ -218,57 +218,42 @@ fn link(
     unit(proc_in(log, &args, false, &LOption::none()))
 }
 
-/// `Lake.compileSharedLib libFile linkArgs linker macosxDeploymentTarget?`.
+/// `Lake.compileSharedLib libFile linkArgs linker`.
 #[lean_obj::lean_export("Lake.compileSharedLib", world, boxed)]
 pub fn compile_shared_lib(
     lib: FilePath,
     link_args: &LArray<LString>,
     linker: FilePath,
-    ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
     run(log, |log| {
         let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
-        link(log, &lib, head, link_args, &linker, &ver)
+        link(log, &lib, head, link_args, &linker, &LOption::none())
     })
 }
 
-/// `Lake.compileExe binFile linkArgs linker macosxDeploymentTarget?`, the link planned for slean's
-/// toolchain first (spec 035 FR10: a program importing Lean or Lake on slean's `libleanshared`,
-/// with its shim beside it).
+/// `Lake.compileExe binFile linkArgs linker`, the link planned for slean's toolchain first
+/// (spec 035 FR10: a program importing Lean or Lake on slean's `libleanshared`, with its shim
+/// beside it).
 #[lean_obj::lean_export("Lake.compileExe", world, boxed)]
-pub fn compile_exe(
-    bin: FilePath,
-    link_args: &LArray<LString>,
-    linker: FilePath,
-    ver: LOption<LString>,
-    log: Obj,
-) -> Obj {
+pub fn compile_exe(bin: FilePath, link_args: &LArray<LString>, linker: FilePath, log: Obj) -> Obj {
     run(log, |log| {
         create_parent_dirs(log, &bin)?;
         let mut raw = vec!["-o".to_string(), s(&bin)];
         raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
         let planned = slean_ir::exe_link::plan(&raw).map_err(|e| log.error(&e))?;
-        // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
-        if let Some(argv) =
-            slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &planned)
-        {
-            let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
-            let args = spawn(&argv[0], args, deployment_env(&ver));
-            return unit(proc_in(log, &args, false, &LOption::none()));
-        }
         let mut args = planned[..2].to_vec();
         args.extend(mk_args_in(
             log,
             &bin,
             planned[2..].iter().map(String::as_str),
         )?);
-        let args = spawn(&s(&linker), args, deployment_env(&ver));
+        let args = spawn(&s(&linker), args, deployment_env(&LOption::none()));
         unit(proc_in(log, &args, false, &LOption::none()))
     })
 }
 
-/// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
+/// `Lake.download url file headers`: `curl` into a fresh file.
 #[lean_obj::lean_export("Lake.download", world, boxed)]
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
@@ -284,12 +269,9 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
         for h in headers.iter() {
             args.extend(["-H".to_string(), h.as_str().to_string()]);
         }
-        let curl = lean_types::externs::init::system::io::get_env(&LString::new("CURL"))
-            .get()
-            .map_or("curl".to_string(), |c| c.as_str().to_string());
         unit(proc_in(
             log,
-            &spawn(&curl, args, vec![]),
+            &spawn("curl", args, vec![]),
             true,
             &LOption::none(),
         ))

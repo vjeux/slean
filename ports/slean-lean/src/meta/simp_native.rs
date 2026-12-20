@@ -1521,7 +1521,11 @@ fn run(
             return Ok(Ran::Answer(skip("traces or diagnostics")));
         }
     }
-    if m.context().custom_can_unfold_predicate_q().get().is_some() {
+    if m.context()
+        .can_unfold_q()
+        .get()
+        .is_some_and(|f| !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f))
+    {
         return Ok(Ran::Answer(skip("a custom canUnfold")));
     }
     let cfg = simp_config(ctx.config());

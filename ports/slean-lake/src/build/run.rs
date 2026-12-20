@@ -288,6 +288,8 @@ fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
     let log = field(state, 0);
     let build_time = Nat::cast_ref(field(state, 2));
     let (action, wants_rebuild) = state_flags(state);
+    // spec 031 FR106: a job past `replay` makes the run's plan unreplayable.
+    crate::plan::saw_job(action, !build_time.is_zero());
     let max_lv = crate::util::log::log_max_lv(log);
     let has_entries = crate::util::log::log_has_entries(log);
     let failed = has_entries && max_lv >= ctx.fail_lv;
@@ -352,6 +354,10 @@ pub fn report_job(j: Obj, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
 
 fn drain_queue_core(ctx: &Ctx, s: &mut State) -> LArray<Obj> {
     let new = LArray::<Obj>::from_obj(st_ref_swap(ctx.jobs, LArray::<Obj>::new().into_obj()));
+    // spec 031 FR112: a reused plan's registrations counted once; the plan keeps every
+    // registered job, in the monitor's order.
+    let new = crate::plan::jobs::drained(new);
+    crate::plan::jobs::saw_drained(&new);
     s.total_jobs = s.total_jobs.add(&Nat::from_u64(new.len() as u64));
     new
 }
@@ -765,10 +771,23 @@ pub fn mk_build_context(ws: Obj, cfg: Obj) -> Obj {
     Obj::new_ctor(0, [cfg, ws, lean_trace, jobs, Obj::boxed(0)], 0).finish()
 }
 
-/// `mkBuildContext' ws cfg jobs`: the build configuration, the workspace, the Lean trace, the
-/// job queue, and an outputs map when `-o` was given (`BuildConfig.outputsFile?`, field 1).
+/// `mkBuildContext' ws cfg jobs`: the build configuration (on macOS, its deployment target
+/// defaulting to `MACOSX_DEPLOYMENT_TARGET`, else `99.0`), the workspace, the Lean trace, the
+/// job queue, and an outputs map when `-o` was given (`BuildConfig.outputsFile?`, field 1;
+/// `macosxDeploymentTarget?` is field 3).
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkBuildContext'", world, boxed)]
 pub fn mk_build_context_prime(ws: Obj, cfg: Obj, jobs: Obj) -> Obj {
+    let mut cfg = cfg;
+    if cfg!(target_os = "macos")
+        && LOption::<Obj>::cast_ref(ctor_field(&cfg, 3))
+            .get()
+            .is_none()
+    {
+        let v = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "99.0".to_string());
+        cfg.make_mut()
+            .expect("a BuildConfig")
+            .set(3, LOption::some(LString::new(&v)).into_obj());
+    }
     let outputs_ref = if LOption::<Obj>::cast_ref(ctor_field(&cfg, 1))
         .get()
         .is_some()
@@ -822,6 +841,9 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
     })
     .into_obj();
     let store = st_mk_ref_c(Obj::boxed(1));
+    // spec 031 FR112: the plan keeps the build's jobs; a reused plan's are registered first.
+    crate::plan::jobs::saw_build(&store, bctx);
+    crate::plan::jobs::preregister(bctx);
     crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,
@@ -989,16 +1011,16 @@ pub fn workspace_run_build(
 }
 
 /// The default `BuildConfig` with `noBuild` set (`{noBuild := true}`): log to stderr at `info`
-/// (failing on errors, automatic ANSI), no outputs file, no option overrides, then the bytes
-/// `oldMode` false, `trustHash` true, `noBuild` true, `verbosity` normal and `showSuccess`
-/// false.
+/// (failing on errors, automatic ANSI), no outputs file, no option overrides, no deployment
+/// target, then the bytes `oldMode` false, `trustHash` true, `noBuild` true, `verbosity` normal
+/// and `showSuccess` false.
 pub(crate) fn no_build_config() -> Obj {
     let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
         .u8(0, 3)
         .u8(1, 1)
         .u8(2, 0)
         .finish();
-    Obj::new_ctor(0, [log_cfg, Obj::boxed(0), Obj::boxed(1)], 5)
+    Obj::new_ctor(0, [log_cfg, Obj::boxed(0), Obj::boxed(1), Obj::boxed(0)], 5)
         .u8(0, 0)
         .u8(1, 1)
         .u8(2, 1)

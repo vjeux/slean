@@ -1963,7 +1963,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 }
                 if beats != 0 {
                     self.ctx.replay_heartbeats(beats);
-                    C::whnf_enter(self, self.depth)?;
+                    C::whnf_enter(self, self.whnf_depth)?;
                 }
             }
             return Ok(r);

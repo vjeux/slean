@@ -267,16 +267,6 @@ pub fn changes(
             old.next_macro_scope().as_obj(),
             new.next_macro_scope().as_obj(),
         );
-    let linters = |s: &CmdState| -> Option<Obj> {
-        s.prev_linter_states()
-            .get()
-            .map(|t| t.get().clone().into_obj())
-    };
-    match (linters(old), linters(new)) {
-        (None, None) => {}
-        (Some(a), Some(b)) if same(&a, &b) => {}
-        _ => return Err("linter states changed".into()),
-    }
     let mut changed = Changed::default();
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());

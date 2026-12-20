@@ -52,7 +52,7 @@ fn placeholder_context() -> lean_types::lean::parser::types::ParserContext {
         Nat::small(0),
         false,
         LOption::none(),
-        LArray::new(),
+        lean_types::Option::none(),
     );
     ParserContext::mk(ParserContextCore::mk(
         input,

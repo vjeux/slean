@@ -1850,11 +1850,7 @@ impl ReduceCtx for MetaCtx {
             UnfoldCached::Hidden
         } else if let Some(cu) = self.custom_can_unfold.as_ref() {
             use lean_types::lean::meta::basic::ConfigApi as _;
-            let cfg = cu
-                .base_cfg
-                .clone()
-                .with_transparency(self.transparency)
-                .with_can_unfold_predicate_config(self.at_matcher);
+            let cfg = cu.base_cfg.clone().with_transparency(self.transparency);
             let ok = match crate::env::environment::find_meta(&self.env, &name, false) {
                 Some(info) => lean_obj::monad::Layer::with_state_ref(
                     &cu.core_ctx,
@@ -3879,7 +3875,11 @@ pub(crate) fn arena_elab_ready(m: &MetaM<'_>) -> bool {
     use lean_types::lean::meta::basic::ContextApi as _;
     DEPTH.with(|d| d.get() == 0)
         && !obj_only(m)
-        && m.context().custom_can_unfold_predicate_q().get().is_none()
+        && !m
+            .context()
+            .can_unfold_q()
+            .get()
+            .is_some_and(|f| !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f))
 }
 
 /// Runs Stage 4c native-arena term elaboration (`slean_meta_arena::elab::elab_term`) inside this
@@ -5315,7 +5315,7 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
         let v = ConfigValues {
             acfg: arena_config_fields(&cfg),
             transparency: cfg.transparency(),
-            at_matcher: cfg.can_unfold_predicate_config(),
+            at_matcher: false,
             proj: match proj {
                 PK::No => ProjMode::No,
                 PK::Yes => ProjMode::WhnfCore,
@@ -5414,7 +5414,11 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         zeta_delta: acfg.zeta_delta,
         env: m.with_env_ref(|e| e.clone()),
         transparency: cv.transparency,
-        at_matcher: cv.at_matcher,
+        at_matcher: m
+            .context()
+            .can_unfold_q()
+            .get()
+            .is_some_and(crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred),
         arena: slean_meta_arena::MCtx::default(),
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
@@ -5471,8 +5475,9 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         tracked_zeta_delta: RefCell::new(Vec::new()),
         custom_can_unfold: m
             .context()
-            .custom_can_unfold_predicate_q()
+            .can_unfold_q()
             .get()
+            .filter(|f| !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f))
             .cloned()
             .map(|pred| CustomCanUnfold {
                 pred: lean_obj::closure::Closure::from_obj(pred),
@@ -5525,7 +5530,11 @@ fn shadow_at(
 ) -> Option<Promotion> {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let custom = m
+        .context()
+        .can_unfold_q()
+        .get()
+        .is_some_and(|f| !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f));
     // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
     // promoted run writes nothing of its own on standard error.
     let quiet = matches!(

@@ -930,10 +930,11 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         transparency(m),
         TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
     ) {
-        let kc = lean::config_with_key_with_can_unfold_at_matcher_pred(m.context().keyed_config());
-        let ctx = crate::core::rt::core_m::copy_of(m.context())
-            .with_custom_can_unfold_predicate_q(lean_types::Option::none())
-            .with_keyed_config(kc);
+        let ctx = crate::core::rt::core_m::copy_of(m.context()).with_can_unfold_q(
+            lean_types::Option::some(
+                crate::meta::get_unfoldable_const::can_unfold_at_matcher_pred(),
+            ),
+        );
         m.with_meta_ctx(&ctx, |m| m.whnf(e))
     } else {
         m.whnf(e)
@@ -1116,7 +1117,9 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
-            if m.context().custom_can_unfold_predicate_q().get().is_some() {
+            if m.context().can_unfold_q().get().is_some_and(|f| {
+                !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f)
+            }) {
                 return false;
             }
             if !core && transparency(m) == TransparencyMode::All {
@@ -1151,7 +1154,9 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                             .is_none()
                 }
                 ExprView::Const { decl_name, .. } => {
-                    if m.context().custom_can_unfold_predicate_q().get().is_some() {
+                    if m.context().can_unfold_q().get().is_some_and(|f| {
+                        !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f)
+                    }) {
                         return false;
                     }
                     if !core && transparency(m) == TransparencyMode::All {
@@ -1836,7 +1841,11 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 
 /// `useWHNFCache e`.
 fn use_whnf_cache(m: &MetaM<'_>, e: &Expr) -> bool {
-    let has_custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let has_custom = m
+        .context()
+        .can_unfold_q()
+        .get()
+        .is_some_and(|f| !crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred(f));
     !(e.has_fvar() || e.has_expr_mvar() || has_custom)
 }
 

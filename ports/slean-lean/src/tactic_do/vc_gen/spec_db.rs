@@ -93,8 +93,7 @@ pub fn spec_theorem_global_q(spec_thm: &InternalSpecAttrSpecTheorem) -> Option<N
 /// returns `e` unchanged).
 pub fn is_shared(s: &mut SymM<'_>, e: &Expr) -> bool {
     use lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonStateApi as _;
-    let set = crate::sym::alpha_share_common_safe::Set::from_obj(s.state().share().set().clone());
-    crate::sym::alpha_share_common_safe::find(&set, e).is_some()
+    crate::sym::sym_store::alpha_find_obj(s.state().share().set(), e).is_some()
 }
 
 /// `SpecTheorems.findSpecs database e`: the highest-priority spec of the database (not erased)
