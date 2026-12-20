@@ -1562,17 +1562,49 @@ pub fn flatten_monomorphic_arrays(
         return FlatArrayPlan::default();
     }
 
-    // Map inductive type name `S` -> unique `FlatStructShape` (only when `S` has a single flat ctor
-    // so multi-ctor inductives are never mistaken for flat single-ctor structs).
-    let mut type_shape_counts: HashMap<Name, usize> = HashMap::new();
+    // Map inductive type name `S` -> unique `FlatStructShape`, counting ALL distinct constructors
+    // of `S` seen anywhere in `all_decls` (not only those in `flat_shapes`) so multi-ctor
+    // inductives combining a flat `cidx=0` ctor with an empty or boxed `cidx=1` ctor are excluded
+    // directly at the source!
+    let mut all_ctors_by_type: HashMap<Name, HashSet<Name>> = HashMap::new();
+    fn record_all_ctors(b: &FnBody, out: &mut HashMap<Name, HashSet<Name>>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Ctor(ci, _) | Expr::Reuse(_, ci, _, _)) => {
+                    if let Some(ty_name) = ctor_inductive_name(&ci.name) {
+                        out.entry(ty_name).or_default().insert(ci.name.clone());
+                    }
+                }
+                Instr::Jdecl(_, _, jb) => record_all_ctors(jb, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                if let Alt::Ctor(ci, _) = a
+                    && let Some(ty_name) = ctor_inductive_name(&ci.name)
+                {
+                    out.entry(ty_name).or_default().insert(ci.name.clone());
+                }
+                record_all_ctors(a.body(), out);
+            }
+        }
+    }
+    for d in &all_decls {
+        if let Decl::Fdecl { body, .. } = &**d {
+            record_all_ctors(body, &mut all_ctors_by_type);
+        }
+    }
     let mut type_to_shape: HashMap<Name, FlatStructShape> = HashMap::new();
     for (ctor_name, shape) in &flat_shapes {
-        if let Some(ty_name) = ctor_inductive_name(ctor_name) {
-            *type_shape_counts.entry(ty_name.clone()).or_insert(0) += 1;
+        if let Some(ty_name) = ctor_inductive_name(ctor_name)
+            && all_ctors_by_type
+                .get(&ty_name)
+                .is_none_or(|cs| cs.len() == 1 && cs.contains(ctor_name))
+        {
             type_to_shape.insert(ty_name, shape.clone());
         }
     }
-    type_to_shape.retain(|ty_name, _| type_shape_counts.get(ty_name) == Some(&1));
 
     let func_map: HashMap<Name, &Decl> = funcs.iter().map(|d| (d.name().clone(), &**d)).collect();
     let reachable = reachable_decl_names(&all_decls);
@@ -1650,6 +1682,9 @@ pub fn flatten_monomorphic_arrays(
         let Some(df) = facts(name) else {
             continue;
         };
+        if df.params.len() != params.len() {
+            continue;
+        }
         for (i, p) in params.iter().enumerate() {
             if let Some(elem_ty) = df.param_elem(i) {
                 let vk = VarKey(name.clone(), p.x);
