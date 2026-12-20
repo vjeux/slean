@@ -420,6 +420,11 @@ fn ident_id(stx: &Syntax) -> Option<Name> {
     }
 }
 
+/// The type of a binder's `binderType` node `$[: $type]?`: a null node, `":" type` or empty.
+fn binder_type(stx: &Syntax) -> Option<Syntax> {
+    get_args(stx).get(1).cloned()
+}
+
 fn split_binder(b: &Syntax) -> (Vec<Name>, Option<Syntax>, Option<Syntax>) {
     if let Some(id) = ident_id(b) {
         return (vec![id], None, None);
@@ -428,17 +433,17 @@ fn split_binder(b: &Syntax) -> (Vec<Name>, Option<Syntax>, Option<Syntax>) {
     if is_k(b, N_TERM_EXPLICIT_BINDER.get()) {
         // `(` ids* (":" term)? (binderTactic | binderDefault)? `)`
         let ids = id_names(get_args(&get_arg(b, 1)));
-        let ty = opt_arg(&get_arg(b, 2)).map(|n| get_arg(&n, 1));
+        let ty = binder_type(&get_arg(b, 2));
         let def = opt_arg(&get_arg(b, 3));
         (ids, ty, def)
     } else if is_k(b, N_TERM_IMPLICIT_BINDER.get()) || is_k(b, N_TERM_STRICT_IMPLICIT_BINDER.get())
     {
         let ids = id_names(get_args(&get_arg(b, 1)));
-        let ty = opt_arg(&get_arg(b, 2)).map(|n| get_arg(&n, 1));
+        let ty = binder_type(&get_arg(b, 2));
         (ids, ty, None)
     } else if is_k(b, N_TERM_INST_BINDER.get()) {
         // `[` (ident ":")? term `]`
-        let id = opt_arg(&get_arg(b, 1)).and_then(|n| ident_id(&get_arg(&n, 0)));
+        let id = opt_arg(&get_arg(b, 1)).and_then(|id| ident_id(&id));
         let ty = Some(get_arg(b, 2));
         (id.into_iter().collect(), ty, None)
     } else {
