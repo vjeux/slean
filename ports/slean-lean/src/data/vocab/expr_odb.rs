@@ -28,16 +28,29 @@ pub fn literal_hash(l: &Literal) -> u64 {
     match l.view() {
         LiteralView::NatVal { val } => nat_hash(val),
         LiteralView::StrVal { val } => string_hash(val),
+        LiteralView::ByteArrayVal { val } => {
+            let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
+            slean_leanobj::statics::string_hash(ba.as_slice())
+        }
     }
 }
 
-/// `Literal.lt`: numbers before strings, each in their own order.
+/// `Literal.lt`: numbers before strings before byte arrays, each in their own order.
 pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
     match (a.view(), b.view()) {
-        (LiteralView::NatVal { .. }, LiteralView::StrVal { .. }) => true,
+        (
+            LiteralView::NatVal { .. },
+            LiteralView::StrVal { .. } | LiteralView::ByteArrayVal { .. },
+        ) => true,
+        (LiteralView::StrVal { .. }, LiteralView::ByteArrayVal { .. }) => true,
         (LiteralView::NatVal { val: x }, LiteralView::NatVal { val: y }) => x < y,
         (LiteralView::StrVal { val: x }, LiteralView::StrVal { val: y }) => {
             x.as_str().as_bytes() < y.as_str().as_bytes()
+        }
+        (LiteralView::ByteArrayVal { val: x }, LiteralView::ByteArrayVal { val: y }) => {
+            let bx = lean_obj::LByteArray::from_obj(x.obj().clone());
+            let by = lean_obj::LByteArray::from_obj(y.obj().clone());
+            bx.as_slice() < by.as_slice()
         }
         _ => false,
     }

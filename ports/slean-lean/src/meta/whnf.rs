@@ -230,61 +230,30 @@ pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                         crate::data::vocab::expr::mk_raw_nat_lit(pred),
                     ));
                 }
-                LiteralView::StrVal { val } => {
-                    // A reduction step needs the literal's constructor: only with
-                    // `Config.stringLitToCtor`, else the internal exception `stringLitToCtor`.
+                LiteralView::StrVal { .. } => {
+                    // Lean v4.38: `mkApp2 (mkConst ``String.ofByteArray) (.proj ``String 0 e) (.proj ``String 1 e)`
                     if !m.config_ref().string_lit_to_ctor() {
                         return crate::meta::basic_misc::throw_string_lit_to_ctor();
                     }
-                    // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
-                    let char_ty = Expr::r#const(
-                        Name::str(Name::anonymous(), LString::new("Char")),
+                    let str_n = Name::str(Name::anonymous(), LString::new("String"));
+                    let of_ba = Expr::r#const(
+                        Name::str(str_n.clone(), LString::new("ofByteArray")),
                         List::nil(),
                     );
-                    let lvl = List::cons(Level::zero(), List::nil());
-                    let nil = Expr::app(
-                        Expr::r#const(
-                            Name::str(
-                                Name::str(Name::anonymous(), LString::new("List")),
-                                LString::new("nil"),
-                            ),
-                            lvl.clone(),
-                        ),
-                        char_ty.clone(),
-                    );
-                    let cons = Expr::app(
-                        Expr::r#const(
-                            Name::str(
-                                Name::str(Name::anonymous(), LString::new("List")),
-                                LString::new("cons"),
-                            ),
-                            lvl,
-                        ),
-                        char_ty,
-                    );
-                    let of_nat = Expr::r#const(
-                        Name::str(
-                            Name::str(Name::anonymous(), LString::new("Char")),
-                            LString::new("ofNat"),
-                        ),
-                        List::nil(),
-                    );
-                    let chars: Vec<char> = val.as_str().chars().collect();
-                    let list = chars.iter().rev().fold(nil, |rest, c| {
-                        let ce = Expr::app(
-                            of_nat.clone(),
-                            crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(*c as usize)),
-                        );
-                        Expr::app(Expr::app(cons.clone(), ce), rest)
-                    });
-                    let of_list = Expr::r#const(
-                        Name::str(
-                            Name::str(Name::anonymous(), LString::new("String")),
-                            LString::new("ofList"),
-                        ),
-                        List::nil(),
-                    );
-                    return m.whnf(Expr::app(of_list, list));
+                    let p0 = Expr::proj(str_n.clone(), Nat::small(0), e.clone());
+                    let p1 = Expr::proj(str_n, Nat::small(1), e);
+                    return Ok(Expr::app(Expr::app(of_ba, p0), p1));
+                }
+                LiteralView::ByteArrayVal { .. } => {
+                    // Lean v4.38: `mkApp (mkConst ``ByteArray.mk) (.proj ``ByteArray 0 e)`
+                    if !m.config_ref().string_lit_to_ctor() {
+                        return crate::meta::basic_misc::throw_string_lit_to_ctor();
+                    }
+                    let ba_n = Name::str(Name::anonymous(), LString::new("ByteArray"));
+                    let ba_mk =
+                        Expr::r#const(Name::str(ba_n.clone(), LString::new("mk")), List::nil());
+                    let p0 = Expr::proj(ba_n, Nat::small(0), e);
+                    return Ok(Expr::app(ba_mk, p0));
                 }
             }
         }

@@ -1629,6 +1629,7 @@ fn sep_go_even_body(
         let fin = TacticFinishedSnapshot::mk(
             snapshot_with(diagnostics, info_tree),
             lean_types::Option::some(state),
+            lean_types::Option::none(),
             more,
         );
         let _ = lean_types::externs::init::system::promise::resolve(fin, &finished);

@@ -2521,7 +2521,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::compiler::lcnf::simp::jp_cases::{"Lean.Compiler.LCNF.Simp.JpCasesInfo"} in "Lean.Compiler.LCNF.Simp.JpCases";
     derived ::lean_types::lean::compiler::lcnf::simple_ground_expr::{"Lean.Compiler.LCNF.SimpleGroundArg", "Lean.Compiler.LCNF.SimpleGroundExpr", "Lean.Compiler.LCNF.SimpleGroundExtState", "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue"} in "Lean.Compiler.LCNF.SimpleGroundExpr";
     derived ::lean_types::lean::compiler::lcnf::spec_info::{"Lean.Compiler.LCNF.SpecEntry", "Lean.Compiler.LCNF.SpecParamInfo", "Lean.Compiler.LCNF.SpecState"} in "Lean.Compiler.LCNF.SpecInfo";
-    derived ::lean_types::lean::compiler::lcnf::specialize::{"Lean.Compiler.LCNF.Specialize.CacheEntry"} in "Lean.Compiler.LCNF.Specialize";
     derived ::lean_types::lean::compiler::lcnf::to_impure_type::{"Lean.Compiler.LCNF.CtorFieldInfo", "Lean.Compiler.LCNF.CtorLayout"} in "Lean.Compiler.LCNF.ToImpureType";
     derived ::lean_types::lean::compiler::lcnf::to_lcnf::{"_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.CacheKey", "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element"} in "Lean.Compiler.LCNF.ToLCNF";
     derived ::lean_types::lean::compiler::specialize::{"Lean.Compiler.SpecializeAttributeKind"} in "Lean.Compiler.Specialize";

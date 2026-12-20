@@ -25,7 +25,7 @@ use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
-use lean_types::lean::elab::tactic::induction::{Alt, AltApi, Result as ElimAppResult, ResultApi};
+use lean_types::lean::elab::tactic::induction::{Alt, AltApi, ElimAppResult, ElimAppResultApi};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::tactic::elim_info::{ElimAltInfoApi, ElimInfo, ElimInfoApi};
@@ -2476,6 +2476,7 @@ fn eval_alts_go_with_info(
                 TacticFinishedSnapshot::mk(
                     go_with_info_snapshot(),
                     lean_types::Option::some(state),
+                    lean_types::Option::none(),
                     more_snaps,
                 ),
                 &finished,

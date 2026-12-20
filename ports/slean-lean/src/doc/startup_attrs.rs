@@ -806,7 +806,12 @@ fn register(
     );
     let add = add.apply((0..captures).map(|_| Obj::boxed(0)).collect());
     let erase = erase_pap().apply1(attr_name.into_obj());
-    let attr = AttributeImpl::mk(core, add, erase);
+    let attr = AttributeImpl::mk(
+        core,
+        add,
+        erase,
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     let attr = lean_obj::Shared::new(attr).into_inner();
     crate::env::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
 }

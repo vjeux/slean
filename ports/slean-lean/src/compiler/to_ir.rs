@@ -155,6 +155,9 @@ pub fn lower_lit_value_rs(v: &LitValue) -> (ir::LitVal, ir::IRType) {
             (ir::LitVal::num(val.clone()), ty)
         }
         LitValueView::Str { val } => (ir::LitVal::str(val.clone()), ir::IRType::object()),
+        LitValueView::ByteArray { val } => {
+            (ir::LitVal::byte_array(val.clone()), ir::IRType::object())
+        }
         LitValueView::Uint8 { val } => (
             ir::LitVal::num(Nat::from_u64(val as u64)),
             ir::IRType::uint8(),
@@ -219,7 +222,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
     let term = loop {
         match c.view() {
             CodeView::Let { decl, k } => {
-                if let Some(f) = lower_let(b, decl) {
+                if let Some(f) = lower_let(m, b, decl) {
                     frames.push(f);
                 }
                 c = k;
@@ -357,9 +360,29 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
     }))
 }
 
+/// `Lean.IR.ToIR.getDeclModule fn`: the module declaring `fn`, or the current `mainModule`.
+fn get_decl_module(
+    m: &mut CoreM<'_>,
+    fn_name: &lean_types::init::prelude::Name,
+) -> lean_types::init::prelude::Name {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let env = m.with_state(|s| s.env().clone());
+    let header = crate::env::environment::header(&env);
+    if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, fn_name).get() {
+        let names = header.module_names();
+        if let Some(i) = idx.to_small()
+            && let Some(n) = names.get(i)
+        {
+            return n.clone();
+        }
+    }
+    header.main_module().clone()
+}
+
 /// `Lean.IR.ToIR.lowerLet`: the `vdecl` of `decl` (`None` when it is erased: its variable is bound
 /// to `◾`, `mkErased`).
-fn lower_let(b: &mut Builder, decl: &LetDecl) -> Option<Frame> {
+fn lower_let(m: &mut CoreM<'_>, b: &mut Builder, decl: &LetDecl) -> Option<Frame> {
     let d = decl.view();
     let ty = to_ir_type(d.r#type);
     // `withGetFVarValue fvarId f`: `f x` for a variable, `mkErased ()` for `◾`.
@@ -374,8 +397,16 @@ fn lower_let(b: &mut Builder, decl: &LetDecl) -> Option<Frame> {
         LetValueView::Ctor { i, args } => {
             Some(ir::Expr::ctor(lower_ctor_info(i), b.lower_args(args)))
         }
-        LetValueView::Fap { r#fn, args } => Some(ir::Expr::fap(r#fn.clone(), b.lower_args(args))),
-        LetValueView::Pap { r#fn, args } => Some(ir::Expr::pap(r#fn.clone(), b.lower_args(args))),
+        LetValueView::Fap { r#fn, args } => Some(ir::Expr::fap(
+            r#fn.clone(),
+            b.lower_args(args),
+            get_decl_module(m, r#fn),
+        )),
+        LetValueView::Pap { r#fn, args } => Some(ir::Expr::pap(
+            r#fn.clone(),
+            b.lower_args(args),
+            get_decl_module(m, r#fn),
+        )),
         LetValueView::Fvar { fvar_id, args } => {
             get(b, fvar_id).map(|id| ir::Expr::ap(id, b.lower_args(args)))
         }

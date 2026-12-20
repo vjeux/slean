@@ -95,10 +95,11 @@ pub fn init_state(
     Ok(lean_types::Prod::new(Obj::boxed(0), s))
 }
 
-/// `M.run env act`: `act` with the context `{ env }` and the state `{}`.
+/// `M.run env act`: `act` with the context `{ env, out }` and the state `{}`.
 #[lean_obj::lean_export("LeanExport.M.run", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn m_run(env: LeanEnvironment, act: Obj) -> Result<Obj, IoError> {
-    let ctx = Context::mk(env);
+    let out = lean_types::externs::init::system::io::get_stdout().into_obj();
+    let ctx = Context::mk(env, out);
     let f = lean_obj::closure::Closure::from_obj(act);
     let r = f.apply3(ctx.into_obj(), default_state().into_obj(), Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
@@ -129,11 +130,11 @@ pub fn dump_env(
                 },
             );
             all.reverse();
-            all.retain(|n| !slean_lean::data::data::name::is_internal(n));
             all
         }
     };
-    let ctx = Context::mk(env.clone());
+    let out = lean_types::externs::init::system::io::get_stdout().into_obj();
+    let ctx = Context::mk(env.clone(), out);
     // The whole export runs here, so its indices are kept in Rust (crate::visited) and the
     // state's maps, which nothing reads meanwhile, start empty.
     crate::visited::with_session(|| {

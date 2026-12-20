@@ -515,7 +515,7 @@ impl PackMat {
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
         let pack = Pack::open(mapping(path)?).map_err(|e| fail(path, &e))?;
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
-        let [n_strs, _, n_nats, _, _] = tt.side_counts();
+        let [n_strs, _, n_nats, _, _, _] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
         let n_consts = pack.consts().map_err(|e| fail(path, &e))?.len();
         let memo = Memo {
@@ -1351,6 +1351,12 @@ impl Builder<'_> {
                     let s = self.str(s.0)?;
                     c::expr_lit(Literal::str_val(s))
                 }
+                V::ByteArray(b) => {
+                    let ba = lean_obj::LByteArray::from_slice(self.tt.bytes(b.0)?);
+                    c::expr_lit(Literal::byte_array_val(lean_obj::Lean::from_obj(
+                        lean_obj::Value::into_obj(ba),
+                    )))
+                }
                 V::MData(m, x) => {
                     let m = self.mdata(m.0)?;
                     c::expr_mdata(m, self.built_expr(x)?)
@@ -1547,7 +1553,11 @@ impl Builder<'_> {
                 num_nested,
                 is_rec,
                 is_unsafe,
-                is_reflexive,
+                is_impredicative,
+                is_k,
+                has_projections,
+                has_eta,
+                has_large_elim,
                 ..
             } => ConstantInfo::induct_info(InductiveVal::mk(
                 cv,
@@ -1558,7 +1568,11 @@ impl Builder<'_> {
                 nat(*num_nested),
                 *is_rec,
                 *is_unsafe,
-                *is_reflexive,
+                *is_impredicative,
+                *is_k,
+                *has_projections,
+                *has_eta,
+                *has_large_elim,
             )),
             od::ConstantInfo::Ctor {
                 induct,

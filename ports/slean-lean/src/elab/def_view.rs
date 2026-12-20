@@ -50,6 +50,7 @@ fn attr(n: &Name) -> Attribute {
         n.clone(),
         Syntax::missing(),
         lean_types::Option::none(),
+        LArray::new(),
     )
 }
 
@@ -494,6 +495,7 @@ pub fn mk_def_view_of_instance(
             INSTANCE.get().clone(),
             attr_stx,
             lean_types::Option::none(),
+            LArray::new(),
         ),
     );
     let sig = expand_decl_sig(&arg(stx, 4));

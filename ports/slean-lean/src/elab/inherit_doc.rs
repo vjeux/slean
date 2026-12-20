@@ -64,7 +64,12 @@ pub fn init_fn() -> Result<Obj, IoError> {
     // The compiled closure's captures (its closed terms); the port reads none of them.
     let add = add_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0), Obj::boxed(0));
     let erase = erase_pap(attr_name.into_obj());
-    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let attr = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     let attr = lean_obj::Shared::new(attr).into_inner();
     crate::env::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
 }

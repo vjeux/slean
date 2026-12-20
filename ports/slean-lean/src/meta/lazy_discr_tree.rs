@@ -59,6 +59,10 @@ fn literal_hash(v: &Literal) -> u64 {
         lean_types::lean::expr::LiteralView::StrVal { val } => {
             slean_leanobj::statics::string_hash(val.as_str().as_bytes())
         }
+        lean_types::lean::expr::LiteralView::ByteArrayVal { val } => {
+            let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
+            slean_leanobj::statics::string_hash(ba.as_slice())
+        }
     }
 }
 

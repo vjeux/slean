@@ -14,7 +14,7 @@
 //! (DIFFERENCES.md, spec 028 FR3); no compiled checker runs.
 
 use lean_obj::{Int as LInt, LArray, LByteArray, LString, Nat as LNat, Value};
-use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
+use lean_types::lean_std::internal::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
@@ -135,7 +135,7 @@ pub fn verify_cert(cnf: CNF<LNat>, cert: CertArg<'_>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lean_types::lean_std::sat::cnf::basic::{Clause, ClauseApi};
+    use lean_types::lean_std::internal::sat::cnf::basic::{Clause, ClauseApi};
 
     fn cnf(clauses: &[&[(u64, bool)]]) -> CNF<LNat> {
         let clause = |lits: &[(u64, bool)]| {

@@ -669,6 +669,7 @@ fn mk_attr(builtin: bool, attr: Name) -> IoResult<Obj> {
         core,
         add.into_obj(),
         attr_erase_pap(attr.into_obj()).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(
         lean_obj::Shared::new(attr_impl).into_inner(),

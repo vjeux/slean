@@ -1224,6 +1224,7 @@ fn expand_eval_incremental(
     let finished_snap = TacticFinishedSnapshot::mk(
         expand_eval_snapshot(),
         lean_types::Option::some(saved),
+        lean_types::Option::none(),
         LArray::new(),
     );
     let finished = SnapshotTask::<TacticFinishedSnapshot>::from_obj(snapshot_task_finished(

@@ -116,12 +116,12 @@ pub fn record_lints(
                 continue;
             }
             let sm = crate::data::vocab::message_format::message_serialize(m.clone());
-            let entry = LintEntry::mk(
-                kind,
-                sm,
-                lean_types::Option::from_option(position.clone()),
-                m.file_name().clone(),
-            );
+            let bm = sm
+                .to_base_message()
+                .clone()
+                .with_file_name(lean_obj::LString::new(""));
+            let sm = lean_types::lean::message::SerialMessage::mk(bm, sm.kind().clone());
+            let entry = LintEntry::mk(kind, sm, lean_types::Option::from_option(position.clone()));
             let mode = ext.to_env_extension().async_mode().clone();
             env = crate::env::typed::persistent_ext_add_entry(
                 ext.clone(),

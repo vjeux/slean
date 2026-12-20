@@ -280,7 +280,7 @@ pub fn lit_value_impure_type(v: &LitValue) -> Expr {
                 ty(TOBJ_N.get())
             }
         }
-        LitValueView::Str { .. } => ty(OBJ_N.get()),
+        LitValueView::Str { .. } | LitValueView::ByteArray { .. } => ty(OBJ_N.get()),
         LitValueView::Uint8 { .. } => ty(UINT8_N.get()),
         LitValueView::Uint16 { .. } => ty(UINT16_N.get()),
         LitValueView::Uint32 { .. } => ty(UINT32_N.get()),

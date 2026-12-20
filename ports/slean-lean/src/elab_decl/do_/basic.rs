@@ -1816,6 +1816,13 @@ pub fn mk_context(m: &mut TermM<'_>, expected_type_q: LOption<Expr>, ops: DoOps)
     let (mi, result_type) = r.view();
     let return_cont = return_cont_mk_pure(m, result_type.clone())?;
     let cont_info = ContInfo::mk(return_cont, LOption::none(), LOption::none());
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let empty_map =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty()
+            .into_obj();
+    let ref_obj =
+        lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(empty_map).into_obj();
+    let ci_cache = lean_types::lean::elab::r#do::infer_control_info::ControlInfoCache::mk(ref_obj);
     Ok(Context::mk(
         mi.clone(),
         LArray::new(),
@@ -1824,6 +1831,7 @@ pub fn mk_context(m: &mut TermM<'_>, expected_type_q: LOption<Expr>, ops: DoOps)
         cont_info.into_obj(),
         CodeLiveness::Alive,
         ops.into_obj(),
+        ci_cache,
     ))
 }
 

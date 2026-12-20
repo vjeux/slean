@@ -100,7 +100,7 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
                 a == kinds
             };
             if same {
-                return Ok(CongrInfo::congr_theorem(thm));
+                return Ok(mk_congr_theorem_info(thm));
             }
         }
     }
@@ -114,8 +114,78 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
     .get()
     .cloned()
     {
-        Some(thm) => Ok(CongrInfo::congr_theorem(thm)),
+        Some(thm) => Ok(mk_congr_theorem_info(thm)),
         None => Ok(CongrInfo::none()),
+    }
+}
+
+/// `mkCongrTheoremInfo thm`: `.congrTheorem thm (rhs.looseBVarMask thm.type.getForallArity)` (Lean v4.38).
+fn mk_congr_theorem_info(thm: lean_types::lean::meta::congr_theorems::CongrTheorem) -> CongrInfo {
+    use lean_types::lean::meta::congr_theorems::CongrTheoremApi as _;
+    let mut ty = thm.r#type().clone();
+    let mut arity = 0usize;
+    while let lean_types::lean::expr::ExprView::ForallE { body, .. } = ty.view() {
+        arity += 1;
+        ty = body.clone();
+    }
+    let rhs = match ty.view() {
+        lean_types::lean::expr::ExprView::App { arg, .. } => arg.clone(),
+        _ => ty,
+    };
+    let mask = loose_bvar_mask(&rhs, arity);
+    CongrInfo::congr_theorem(thm, mask)
+}
+
+/// Bitmask of loose bvars `< arity` occurring in `e` (`Expr.looseBVarMask`, Lean v4.38).
+fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
+    fn go(e: &Expr, depth: usize, arity: usize, bits: &mut u128) {
+        use lean_types::lean::expr::ExprView;
+        match e.view() {
+            ExprView::Bvar { de_bruijn_index } => {
+                if let Some(i) = de_bruijn_index.to_small()
+                    && i >= depth
+                {
+                    let idx = i - depth;
+                    if idx < arity && arity - 1 - idx < 128 {
+                        *bits |= 1u128 << (arity - 1 - idx);
+                    }
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                go(r#fn, depth, arity, bits);
+                go(arg, depth, arity, bits);
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                go(binder_type, depth, arity, bits);
+                go(body, depth + 1, arity, bits);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                go(r#type, depth, arity, bits);
+                go(value, depth, arity, bits);
+                go(body, depth + 1, arity, bits);
+            }
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                go(expr, depth, arity, bits);
+            }
+            _ => {}
+        }
+    }
+    let mut bits = 0u128;
+    go(e, 0, arity, &mut bits);
+    if bits <= u64::MAX as u128 {
+        Nat::from_u64(bits as u64)
+    } else {
+        Nat::from_limbs(&[bits as u64, (bits >> 64) as u64])
     }
 }
 
@@ -183,7 +253,7 @@ pub fn congr_info_to_message_data(info: &CongrInfo) -> crate::core::rt::message:
                 .fold(lean_types::List::nil(), |l, m| lean_types::List::cons(m, l));
             MessageData::compose(of_str("interlaced "), of_list(list))
         }
-        CongrInfoView::CongrTheorem { thm } => {
+        CongrInfoView::CongrTheorem { thm, .. } => {
             use lean_types::lean::meta::congr_theorems::CongrTheoremApi;
             MessageData::compose(of_str("congrTheorem "), of_expr(thm.proof()))
         }

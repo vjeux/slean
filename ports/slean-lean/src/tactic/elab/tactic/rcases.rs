@@ -29,7 +29,7 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
 use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi, QuotValApi};
-use lean_types::lean::elab::tactic::induction::{AltApi, ElimTargetViewApi, ResultApi};
+use lean_types::lean::elab::tactic::induction::{AltApi, ElimAppResultApi, ElimTargetViewApi};
 use lean_types::lean::elab::tactic::r_cases::{RCasesPatt, RCasesPattApi, RCasesPattView};
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::basic::{FunInfoApi, ParamInfoApi};

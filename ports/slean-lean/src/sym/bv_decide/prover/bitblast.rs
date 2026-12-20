@@ -281,7 +281,7 @@ fn to_graphviz(entry: lean_obj::Obj) -> LString {
 
 type BVLogicalExpr =
     lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
-type LeanEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<
+type LeanEntry = lean_types::lean_std::internal::sat::aig::basic::Entrypoint<
     lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
 >;
 
@@ -297,12 +297,14 @@ enum Blasted {
 
 /// Its CNF: Lean's `CNF Nat`, or the flat AIG's as DIMACS text.
 enum Cnf {
-    Lean(lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>),
+    Lean(lean_types::lean_std::internal::sat::cnf::basic::CNF<lean_obj::Nat>),
     Dimacs(Vec<u8>),
 }
 
 /// `AIG.toCNF entry` by Std's code: slean-init's port.
-fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> {
+fn lean_to_cnf(
+    entry: &LeanEntry,
+) -> lean_types::lean_std::internal::sat::cnf::basic::CNF<lean_obj::Nat> {
     {
         use lean_obj::Value;
         let hashable = crate::sym::bv_decide::instances::hashable_bv_bit();
@@ -358,7 +360,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
 impl Blasted {
     /// `entry.aig.decls.size`.
     fn size(&self) -> usize {
-        use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
+        use lean_types::lean_std::internal::sat::aig::basic::{AIGApi, EntrypointApi};
         match self {
             Blasted::Flat(aig, _) => aig.len(),
             Blasted::Lean(entry) => entry.aig().decls().len(),
@@ -400,7 +402,7 @@ pub fn lrat_bitblaster(
     use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
     use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
-    use lean_types::lean_std::sat::aig::basic::EntrypointApi;
+    use lean_types::lean_std::internal::sat::aig::basic::EntrypointApi;
     with_trace_node(
         m,
         META_TACTIC_BV.get(),

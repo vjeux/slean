@@ -2935,6 +2935,7 @@ pub fn mk_parser_attribute_impl(
         core,
         parser_attr_add(cat_name).into_obj(),
         parser_attr_erase(attr_name).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     )
 }
 
@@ -3015,6 +3016,7 @@ pub fn register_builtin_parser_attribute(
         core,
         builtin_parser_attr_add(attr_name.clone(), cat_name).into_obj(),
         parser_attr_erase(attr_name).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(attr).map(|_| ())
 }

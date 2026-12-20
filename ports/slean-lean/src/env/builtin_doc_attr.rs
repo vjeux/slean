@@ -187,6 +187,7 @@ pub fn init_fn() -> IoResult<()> {
         core,
         add_pap().into_obj(),
         erase_pap(attr.into_obj()).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(r#impl).map(|_| ())
 }

@@ -280,6 +280,20 @@ pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         LiteralView::StrVal { val } => Ok(
             slean_init::core_data::init::meta::defs::syntax_mk_str_lit(val.clone(), none_info()),
         ),
+        LiteralView::ByteArrayVal { val } => {
+            let ba = lean_obj::LByteArray::cast_ref(val.obj());
+            let q = crate::compiler_ir::compiler::ir::format::byte_array_quote(ba.as_slice());
+            let kind = Name::str(Name::anonymous(), LString::new("byteStr"));
+            Ok(TSyntax::mk(
+                slean_init::core_data::init::meta::defs::syntax_mk_lit(
+                    kind,
+                    LString::new(&q),
+                    none_info(),
+                )
+                .raw()
+                .clone(),
+            ))
+        }
     }
 }
 

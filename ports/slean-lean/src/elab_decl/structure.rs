@@ -3122,6 +3122,7 @@ pub fn structure_syntax_to_view(
                 CLASS_ATTR.get().clone(),
                 Syntax::missing(),
                 lean_types::Option::none(),
+                LArray::new(),
             ),
         )
     } else {
@@ -3244,7 +3245,6 @@ pub fn structure_syntax_to_view(
             decl_id,
             modifiers,
             is_class,
-            false,
             false,
             name,
             decl_name,

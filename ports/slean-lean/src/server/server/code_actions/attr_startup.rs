@@ -359,7 +359,12 @@ fn register_attr(ctx: u64, attr: Name, descr: &str, add: Closure) -> Result<(), 
         AttributeApplicationTime::AfterCompilation,
     );
     let erase = attr_erase_pap(attr.into_obj());
-    let r#impl = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let r#impl = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(shared(r#impl)).map(drop)
 }
 

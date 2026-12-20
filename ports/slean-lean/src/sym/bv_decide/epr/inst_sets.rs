@@ -360,7 +360,7 @@ pub fn build(m: &mut MetaM<'_>, problem: &EprBvProblem) -> Res<InstSets> {
         full: Vec::new(),
     };
     for fact in problem.quantified_facts().iter() {
-        analyze_quantified_fact(m, &mut b, problem, fact)?;
+        analyze_quantified_fact(m, &mut b, problem, fact.to_quantified_fact())?;
     }
     Ok(freeze(&b))
 }

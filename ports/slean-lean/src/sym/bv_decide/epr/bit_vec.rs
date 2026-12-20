@@ -15,11 +15,11 @@ use lean_types::lean::meta::sym::simp::simp_m::{
 };
 use lean_types::lean::meta::sym::simp::theorems::Theorems;
 use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
-    BvPredInfo, BvPredInfoApi, BvSortInfo, BvSortInfoApi, EprBvProblem, EprBvProblemApi,
-    EprProblem, EprProblemApi, PredEncoding, PredInfo, PredInfoApi, QuantifiedFact,
-    QuantifiedFactApi, SortId, SortInfo, SortInfoApi,
+    BvPredInfo, BvPredInfoApi, BvQuantifiedFact, BvQuantifiedFactApi, BvSortInfo, BvSortInfoApi,
+    BvUniverse, BvUniverseApi, EprBvProblem, EprBvProblemApi, EprProblem, EprProblemApi,
+    PredEncoding, PredInfo, PredInfoApi, QuantifiedFact, QuantifiedFactApi, SortId, SortInfo,
+    SortInfoApi,
 };
-use lean_types::lean::meta::tactic::bv_decide::epr::bit_vec::{VarInfo, VarInfoApi};
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
     Hyp, HypApi, HypSource, HypSourceApi,
 };
@@ -111,15 +111,23 @@ fn bv_lit(width: usize, n: usize) -> Expr {
     )
 }
 
+#[derive(Clone)]
+struct LocalVarInfo {
+    sort: SortId,
+    mem_elems_proof: Expr,
+}
+
 /// `TranslateCtx`.
 #[derive(Clone)]
 struct TranslateCtx {
     pred_info: HashMap<Expr, BvPredInfo>,
     sort_info: HashMap<SortId, BvSortInfo>,
+    /// Per-sort element membership proofs (used during translation).
+    elem_mem_proofs: HashMap<SortId, HashMap<Expr, Expr>>,
     /// The sort of each sort element (not of the quantified variables).
     sort_map: HashMap<Expr, SortId>,
     /// The quantified variables in scope.
-    var_map: HashMap<Expr, VarInfo>,
+    var_map: std::collections::HashMap<usize, (Expr, LocalVarInfo)>,
 }
 
 impl TranslateCtx {
@@ -128,17 +136,25 @@ impl TranslateCtx {
         if let Some(sort) = self.sort_map.get(e) {
             return Some(sort.clone());
         }
-        self.var_map.get(e).map(|info| info.sort().clone())
+        self.var_map
+            .values()
+            .find(|(k, _)| lean_glue::instances::lean_expr_eqv(k.obj(), e.obj()))
+            .map(|(_, info)| info.sort.clone())
     }
 
     /// `TranslateCtx.getMemProof? e`: a proof that `e` is in its sort's element list.
     fn get_mem_proof_q(&self, e: &Expr) -> Option<Expr> {
-        if let Some(info) = self.var_map.get(e) {
-            return Some(info.mem_elems_proof().clone());
+        if let Some((_, info)) = self
+            .var_map
+            .values()
+            .find(|(k, _)| lean_glue::instances::lean_expr_eqv(k.obj(), e.obj()))
+        {
+            return Some(info.mem_elems_proof.clone());
         }
-        if let Some(sort) = self.sort_map.get(e) {
-            let info = get_bang(&self.sort_info, sort, default_bv_sort_info);
-            return info.elem_list_mem_proofs().get(e).cloned();
+        if let Some(sort) = self.sort_map.get(e)
+            && let Some(proofs) = self.elem_mem_proofs.get(sort)
+        {
+            return proofs.get(e).cloned();
         }
         None
     }
@@ -176,27 +192,25 @@ fn translate_atom(d: &mut SimpM<'_>, ctx: &TranslateCtx, e: &Expr) -> Res<SResul
             return Ok(SResult::rfl(false, false));
         };
         let info = get_bang(&ctx.sort_info, &sort, default_bv_sort_info);
+        let u = info.to_bv_universe();
         let res_expr = crate::sym::sym_m::share(
             simp_sym(d),
             app(
                 c(EQ.get(), vec![Level::succ(Level::zero())]),
                 &[
-                    &bv_type(info.width()),
-                    &Expr::app(info.to_bv().clone(), lhs.clone()),
-                    &Expr::app(info.to_bv().clone(), rhs.clone()),
+                    &bv_type(u.width()),
+                    &Expr::app(u.to_bv().clone(), lhs.clone()),
+                    &Expr::app(u.to_bv().clone(), rhs.clone()),
                 ],
             ),
         )?;
         let res_proof = app(
-            c(
-                EQ_EQ_TO_BV_AUX_EQ_OF_MEM.get(),
-                vec![info.to_sort_info().level().clone()],
-            ),
+            c(EQ_EQ_TO_BV_AUX_EQ_OF_MEM.get(), vec![u.level().clone()]),
             &[
                 alpha,
-                &crate::data::vocab::expr::mk_nat_lit(info.width().clone()),
-                info.elem_list(),
-                info.elem_list_lt(),
+                &crate::data::vocab::expr::mk_nat_lit(u.width().clone()),
+                u.elem_list(),
+                u.elem_list_lt(),
                 lhs,
                 rhs,
                 &lhs_mem,
@@ -246,7 +260,10 @@ fn translate_atom(d: &mut SimpM<'_>, ctx: &TranslateCtx, e: &Expr) -> Res<SResul
             return Ok(SResult::rfl(false, false));
         };
         let info = get_bang(&ctx.sort_info, sort, default_bv_sort_info);
-        res_expr = Expr::app(res_expr, Expr::app(info.to_bv().clone(), arg.clone()));
+        res_expr = Expr::app(
+            res_expr,
+            Expr::app(info.to_bv_universe().to_bv().clone(), arg.clone()),
+        );
         res_proof = app(res_proof, &[arg, &arg_mem]);
     }
     if matches!(pred_info.to_pred_info().encoding(), PredEncoding::Prop) {
@@ -365,16 +382,17 @@ fn mk_mem_hyp(
     let thms = match st.mem_hyp_thms_cache.get(sort_id) {
         Some(thms) => thms.clone(),
         None => {
+            let u = info.to_bv_universe();
             let thm = app(
                 c(
                     MEM_IFF_TO_BV_AUX_MEM_MAP_TO_BV_AUX.get(),
-                    vec![info.to_sort_info().level().clone()],
+                    vec![u.level().clone()],
                 ),
                 &[
-                    info.to_sort_info().r#type(),
-                    &crate::data::vocab::expr::mk_nat_lit(info.width().clone()),
-                    info.elem_list(),
-                    info.elem_list_lt(),
+                    u.r#type(),
+                    &crate::data::vocab::expr::mk_nat_lit(u.width().clone()),
+                    u.elem_list(),
+                    u.elem_list_lt(),
                 ],
             );
             let mut thms = <Theorems as lean_types::derive::Inhabited>::default_value();
@@ -396,7 +414,7 @@ fn mk_mem_hyp(
     let mem = crate::meta::app_builder::mk_app_m(
         sym_meta(s),
         MEMBERSHIP_MEM.get(),
-        &[info.elem_list().clone(), expr.clone()],
+        &[info.to_bv_universe().elem_list().clone(), expr.clone()],
     )?;
     let mem = crate::sym::sym_m::share(s, mem)?;
     let thms2 = thms.clone();
@@ -456,15 +474,22 @@ fn translate_quantified(
             let args = args.to_vec();
             super::basic::sym_with_local_decls_dnd(s, &mem_hyp_disjs, |s, disjs| {
                 let mut var_map = ctx.var_map.clone();
-                for (((disj, of), sort), arg) in disjs
+                for (idx_v, (((disj, of), sort), arg)) in disjs
                     .iter()
                     .zip(mem_hyp_ofs.iter())
                     .zip(bound.iter())
                     .zip(args.iter())
+                    .enumerate()
                 {
-                    var_map = var_map.insert(
-                        arg.clone(),
-                        VarInfo::mk(sort.clone(), Expr::app(of.clone(), disj.clone())),
+                    var_map.insert(
+                        idx_v,
+                        (
+                            arg.clone(),
+                            LocalVarInfo {
+                                sort: sort.clone(),
+                                mem_elems_proof: Expr::app(of.clone(), disj.clone()),
+                            },
+                        ),
                     );
                 }
                 let mut ctx2 = ctx.clone();
@@ -541,7 +566,7 @@ fn translate_preds(
             .iter()
             .map(|sort| {
                 get_bang(sort_infos, sort, default_bv_sort_info)
-                    .to_sort_info()
+                    .to_bv_universe()
                     .level()
                     .clone()
             })
@@ -550,11 +575,12 @@ fn translate_preds(
         let mut eq_thm = c(&eq_base, levels);
         for sort in info.argument_sorts().iter() {
             let si = get_bang(sort_infos, sort, default_bv_sort_info);
-            let ty = si.to_sort_info().r#type().clone();
-            let w = crate::data::vocab::expr::mk_nat_lit(si.width().clone());
-            let dflt = sort_info_default(si.to_sort_info());
-            bv_pred = app(bv_pred, &[&ty, &w, si.elem_list(), &dflt]);
-            eq_thm = app(eq_thm, &[&ty, &w, si.elem_list(), si.elem_list_lt(), &dflt]);
+            let u = si.to_bv_universe();
+            let ty = u.r#type().clone();
+            let w = crate::data::vocab::expr::mk_nat_lit(u.width().clone());
+            let dflt = u.default().clone();
+            bv_pred = app(bv_pred, &[&ty, &w, u.elem_list(), &dflt]);
+            eq_thm = app(eq_thm, &[&ty, &w, u.elem_list(), u.elem_list_lt(), &dflt]);
         }
         let bv_pred = crate::sym::sym_m::share(s, Expr::app(bv_pred, pred.clone()))?;
         let eq_thm = Expr::app(eq_thm, pred.clone());
@@ -579,9 +605,15 @@ fn translate_sorts(
     s: &mut SymM<'_>,
     sorts: &HashMap<SortId, SortInfo>,
     sym_break: EprSymBreak,
-) -> Res<(HashMap<SortId, BvSortInfo>, Vec<Hyp>)> {
+) -> Res<(
+    HashMap<SortId, BvSortInfo>,
+    HashMap<SortId, HashMap<Expr, Expr>>,
+    Vec<Hyp>,
+)> {
     use crate::meta::app_builder as ab;
     let mut bv_sort_info: HashMap<SortId, BvSortInfo> = HashMap::with_capacity(sorts.size());
+    let mut mem_proofs_by_sort: HashMap<SortId, HashMap<Expr, Expr>> =
+        HashMap::with_capacity(sorts.size());
     let mut facts: Vec<Hyp> = Vec::new();
     let entries: Vec<(SortId, SortInfo)> = sorts.fold(Vec::new(), |mut v, k, x| {
         v.push((k.clone(), x.clone()));
@@ -704,18 +736,25 @@ fn translate_sorts(
                 }
             }
         }
-        let bv = BvSortInfo::mk(
-            info,
+        let dflt = sort_info_default(&info);
+        let univ = BvUniverse::mk(
+            ty,
+            level,
+            dflt,
             Nat::from_u64(width as u64),
             to_bv,
             to_sort,
+            Nat::from_u64(card as u64),
             elem_list,
             elem_list_lt,
-            elem_list_mem_proofs,
+            default_expr(),
+            default_expr(),
         );
+        let bv = BvSortInfo::mk(univ, LArray::new(), HashMap::empty());
+        mem_proofs_by_sort = mem_proofs_by_sort.insert(sort_id.clone(), elem_list_mem_proofs);
         bv_sort_info = bv_sort_info.insert(sort_id, bv);
     }
-    Ok((bv_sort_info, facts))
+    Ok((bv_sort_info, mem_proofs_by_sort, facts))
 }
 
 /// `epr2BitVec problem g symBreak`: the problem translated into its `BitVec` encoding, in `g`'s
@@ -736,13 +775,15 @@ pub fn epr2_bit_vec(
     s.with_inner(
         |meta| meta.rebind(&meta_ctx),
         |s| {
-            let (sort_info, additional) = translate_sorts(s, problem.sort_info(), sym_break)?;
+            let (sort_info, elem_mem_proofs, additional) =
+                translate_sorts(s, problem.sort_info(), sym_break)?;
             let pred_info = translate_preds(s, problem.pred_info(), &sort_info)?;
             let ctx = TranslateCtx {
                 pred_info: pred_info.clone(),
                 sort_info: sort_info.clone(),
+                elem_mem_proofs,
                 sort_map: problem.sort_map().clone(),
-                var_map: HashMap::empty(),
+                var_map: std::collections::HashMap::new(),
             };
             let mut st = TranslateState {
                 simp_cache: empty_simp_cache(),
@@ -754,15 +795,18 @@ pub fn epr2_bit_vec(
             }
             let mut quantified = Vec::with_capacity(problem.quantified_facts().len());
             for fact in problem.quantified_facts().iter() {
-                quantified.push(translate_quantified(s, &ctx, &mut st, fact)?);
+                let qf = translate_quantified(s, &ctx, &mut st, fact)?;
+                quantified.push(BvQuantifiedFact::mk(qf, LArray::new()));
             }
             ground.extend(additional);
             Ok(EprBvProblem::mk(
                 sort_info,
                 problem.sort_map().clone(),
                 pred_info,
+                problem.fun_info().clone(),
                 LArray::from_vec(ground),
                 LArray::from_vec(quantified),
+                HashMap::empty(),
             ))
         },
     )

@@ -486,12 +486,12 @@ pub fn internalize_cnstr(
     if let Some(k) = get_dist_q(m, &u, &v)?.get().cloned()
         && weight_le(&k, &k2)
     {
-        return propagate_eq_true(m, c, e, &u, &v, &k, &k2);
+        return propagate_eq_true(m, c, e, &u, &v, &k2);
     }
     if let Some(k) = get_dist_q(m, &v, &u)?.get().cloned()
         && weight_is_neg(&weight_add(&k, &k2))
     {
-        return propagate_eq_false(m, c, e, &v, &u, &k, &k2);
+        return propagate_eq_false(m, c, e, &v, &u, &k2);
     }
     set_struct_id(m, e.clone())?;
     modify_struct_with(m, move |s: Struct| {

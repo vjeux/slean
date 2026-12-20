@@ -29,6 +29,7 @@ pub const CLASSES: &[(&str, &str)] = &[
 /// 002 FR17): a view or enumeration path and the classes it has one for.
 const HAND_BASE: &[(&str, &[&str])] = &[
     ("ByteArray", &["BEq", "Hashable", "Repr"]),
+    ("lake::cli::check::ExternalKernel", &["ToJson", "FromJson"]),
     ("lean::expr::Expr", &["BEq", "Hashable"]),
     ("lean::level::Level", &["BEq", "Hashable"]),
     ("lean::expr::FVarId", &["Repr"]),

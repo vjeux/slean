@@ -658,10 +658,10 @@ fn write_buffer(b: Buffer, data: &ByteArray) -> Buffer {
     drop(b);
     let new = lean_types::externs::init::data::byte_array::basic::copy_slice(
         data,
-        Nat::small(0),
+        &Nat::small(0),
         old,
-        pos.clone(),
-        n.clone(),
+        &pos,
+        &n,
         false,
     );
     Buffer::mk(new, pos.add(&n))
@@ -679,10 +679,10 @@ pub fn of_buffer(r: Obj) -> Stream {
             // `b.data.extract b.pos (b.pos + n)`: `b.data.copySlice b.pos empty 0 n`
             let data = lean_types::externs::init::data::byte_array::basic::copy_slice(
                 b.data(),
-                b.pos().clone(),
+                b.pos(),
                 ByteArray::from_obj(LByteArray::new().into_obj()),
-                Nat::small(0),
-                n.clone(),
+                &Nat::small(0),
+                &n,
                 true,
             );
             let size = Nat::from_u64(LByteArray::cast_ref(data.as_obj()).len() as u64);

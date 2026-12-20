@@ -99,12 +99,13 @@ pub fn guess_lex_basic_measure_default()
     use lean_types::lean::elab::pre_definition::wf::guess_lex::{
         BasicMeasure, BasicMeasureApi as _,
     };
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{MeasureCmp, MeasureCmpApi as _};
     BasicMeasure::mk(
         crate::lean_globals::lean::elab::pre_definition::termination_measure::INST_INHABITED_TERMINATION_MEASURE
             .get()
             .default()
             .clone(),
-        expr_default(),
+        MeasureCmp::nat(expr_default()),
     )
 }
 

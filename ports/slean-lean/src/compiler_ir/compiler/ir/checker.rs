@@ -256,7 +256,7 @@ impl Checker<'_> {
     /// `Lean.IR.Checker.checkExpr`.
     fn check_expr(&self, m: &mut CoreM<'_>, ctx: &Scope, ty: &IRType, e: &Expr) -> Res<()> {
         match e.view() {
-            ExprView::Pap { c, ys } => {
+            ExprView::Pap { c, ys, .. } => {
                 self.check_partial_app(m, ctx, c, ys)?;
                 self.check_obj_type(m, ty)
             }
@@ -265,7 +265,7 @@ impl Checker<'_> {
                 self.check_args(m, ctx, ys)?;
                 self.check_obj_type(m, ty)
             }
-            ExprView::Fap { c, ys } => self.check_full_app(m, ctx, c, ys),
+            ExprView::Fap { c, ys, .. } => self.check_full_app(m, ctx, c, ys),
             ExprView::Ctor { i, ys } => {
                 let v = i.view();
                 let name = || crate::compiler_ir::compiler::old::name_to_string(v.name);

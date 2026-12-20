@@ -12,7 +12,7 @@ use super::substructure::instances;
 use crate::sat::lean_std::sat::aig::cached::{Builder, R};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Fin;
-use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
+use lean_types::lean_std::internal::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, BVBitApi, BVPred};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::{
     Cache, WithCache, WithCacheApi,

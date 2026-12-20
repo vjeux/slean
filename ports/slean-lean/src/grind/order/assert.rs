@@ -264,7 +264,7 @@ fn adjust_proof(
     Ok((e.clone(), h))
 }
 
-/// `propagateEqTrue c e u v k k'`.
+/// `propagateEqTrue c e u v k'`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.propagateEqTrue", boxed)]
 pub fn propagate_eq_true(
     m: &mut OrderM<'_>,
@@ -272,13 +272,16 @@ pub fn propagate_eq_true(
     e: Expr,
     u: &Nat,
     v: &Nat,
-    k: &Weight,
     k2: &Weight,
 ) -> Res<()> {
+    let k = super::order_m::get_dist_q(m, u, v)?
+        .get()
+        .cloned()
+        .unwrap_or_else(|| <Weight as lean_types::derive::Inhabited>::default_value());
     let kuv = mk_proof_for_path(m, u, v)?;
     let eu = get_expr(m, u)?;
     let ev = get_expr(m, v)?;
-    let h = crate::grind::order::proof::mk_propagate_eq_true_proof(m, eu, ev, k, kuv, k2)?;
+    let h = crate::grind::order::proof::mk_propagate_eq_true_proof(m, eu, ev, &k, kuv, k2)?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_TRUE.get())?;
     crate::grind::goal_types::push_eq_true(m.inner_mut(), t, h)?;
     Ok(())
@@ -295,7 +298,7 @@ pub fn propagate_self_eq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res
     Ok(())
 }
 
-/// `propagateEqFalse c e u v k k'`.
+/// `propagateEqFalse c e u v k'`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.propagateEqFalse", boxed)]
 pub fn propagate_eq_false(
     m: &mut OrderM<'_>,
@@ -303,13 +306,16 @@ pub fn propagate_eq_false(
     e: Expr,
     u: &Nat,
     v: &Nat,
-    k: &Weight,
     k2: &Weight,
 ) -> Res<()> {
+    let k = super::order_m::get_dist_q(m, u, v)?
+        .get()
+        .cloned()
+        .unwrap_or_else(|| <Weight as lean_types::derive::Inhabited>::default_value());
     let kuv = mk_proof_for_path(m, u, v)?;
     let eu = get_expr(m, u)?;
     let ev = get_expr(m, v)?;
-    let h = crate::grind::order::proof::mk_propagate_eq_false_proof(m, eu, ev, k, kuv, k2)?;
+    let h = crate::grind::order::proof::mk_propagate_eq_false_proof(m, eu, ev, &k, kuv, k2)?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_FALSE.get())?;
     crate::grind::goal_types::push_eq_false(m.inner_mut(), t, h)?;
     Ok(())
@@ -345,20 +351,18 @@ pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
                 e,
                 u,
                 v,
-                k,
                 k_prime,
             } => {
-                propagate_eq_true(m, c.clone(), e.clone(), u, v, k, k_prime)?;
+                propagate_eq_true(m, c.clone(), e.clone(), u, v, k_prime)?;
             }
             ToPropagateView::EqFalse {
                 c,
                 e,
                 u,
                 v,
-                k,
                 k_prime,
             } => {
-                propagate_eq_false(m, c.clone(), e.clone(), u, v, k, k_prime)?;
+                propagate_eq_false(m, c.clone(), e.clone(), u, v, k_prime)?;
             }
             ToPropagateView::Eq { u, v } => {
                 let (u, v) = (u.clone(), v.clone());
@@ -473,7 +477,7 @@ pub fn check_eq_true(
         ))
     })?;
     if weight_le(&k, &k2) {
-        push_to_propagate(m, ToPropagate::eq_true(c, e, u, v, k, k2))?;
+        push_to_propagate(m, ToPropagate::eq_true(c, e, u, v, k2))?;
     }
     Ok(())
 }
@@ -514,7 +518,7 @@ pub fn check_eq_false(
         ))
     })?;
     if weight_is_neg(&weight_add(&k, &k2)) {
-        push_to_propagate(m, ToPropagate::eq_false(c, e, u, v, k, k2))?;
+        push_to_propagate(m, ToPropagate::eq_false(c, e, u, v, k2))?;
     }
     Ok(())
 }

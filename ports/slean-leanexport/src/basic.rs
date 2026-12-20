@@ -294,6 +294,8 @@ pub(crate) enum Line {
     NatLit(Nat),
     /// `.lit (.strVal s)`.
     StrLit(LString),
+    /// `.lit (.byteArrayVal bs)` (Lean v4.38).
+    ByteArrayLit(lean_types::ByteArray),
     /// `.mdata d e`: `KVMap.toJson d` and `e`'s index.
     MData(Json, u64),
     /// The JSON of a case that panicked (its default, `Json.null`), printed through Lean's
@@ -357,6 +359,10 @@ fn print_line(line: Line, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
         Line::Proj(s, i, e) => print_with(|o| with_num(&i, |i| w::expr_proj(o, id, s, i, e))),
         Line::NatLit(v) => print_with(|o| with_num(&v, |v| w::expr_nat(o, id, v))),
         Line::StrLit(s) => print_with(|o| w::expr_str(o, id, s.as_str())),
+        Line::ByteArrayLit(bs) => {
+            let ba = <lean_obj::LByteArray as lean_obj::Value>::from_obj(bs.into_obj());
+            print_with(|o| w::expr_byte_array(o, id, ba.as_slice()))
+        }
         Line::MData(d, e) => {
             let d = slean_lean::data::data::json::compress(d);
             print_with(|o| w::expr_mdata(o, id, d.as_str().as_bytes(), e))
@@ -548,9 +554,15 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                         Ok((Line::NatLit(val.clone()), s))
                     }
                     LiteralView::StrVal { val } => {
-                        let s = dump_const_dep("Char.ofNat", ctx, s)?;
-                        let s = dump_const_dep("String.ofList", ctx, s)?;
+                        let s = dump_const_dep("String", ctx, s)?;
+                        let s = dump_const_dep("ByteArray", ctx, s)?;
+                        let s = dump_const_dep("UInt8.ofNat", ctx, s)?;
                         Ok((Line::StrLit(val.clone()), s))
+                    }
+                    LiteralView::ByteArrayVal { val } => {
+                        let s = dump_const_dep("ByteArray", ctx, s)?;
+                        let s = dump_const_dep("UInt8.ofNat", ctx, s)?;
+                        Ok((Line::ByteArrayLit(val.clone()), s))
                     }
                     LiteralView::_Phantom(..) => unreachable!(),
                 }

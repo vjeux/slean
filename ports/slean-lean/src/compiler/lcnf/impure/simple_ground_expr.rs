@@ -314,7 +314,7 @@ impl Detect<'_> {
                     LitValueView::Uint32 { val } => self.record(fvar_id, GValue::Uint32(val)),
                     LitValueView::Uint64 { val } => self.record(fvar_id, GValue::Uint64(val)),
                     LitValueView::Usize { val } => self.record(fvar_id, GValue::Usize(val)),
-                    LitValueView::Str { .. } => return None,
+                    LitValueView::Str { .. } | LitValueView::ByteArray { .. } => return None,
                     LitValueView::_Phantom(..) => unreachable!(),
                 }
                 self.go(k)

@@ -1483,7 +1483,12 @@ pub fn mk_simproc_attr(
     );
     let add = add_simproc_attr_pap(attr_name.into_obj(), ext.clone().into_obj()).into_obj();
     let erase = erase_simproc_attr_pap(ext.into_obj()).into_obj();
-    crate::env::attributes::register_builtin_attribute(AttributeImpl::mk(core, add, erase))?;
+    crate::env::attributes::register_builtin_attribute(AttributeImpl::mk(
+        core,
+        add,
+        erase,
+        crate::env::attributes::default_forwarded_attrs(),
+    ))?;
     Ok(())
 }
 

@@ -1180,7 +1180,7 @@ pub fn empty_cache() -> lean_types::lean::elab::tactic::grind::basic::Cache {
     let hm = || {
         lean_types::lean_std::data::hash_map::basic::HashMap::<lean_types::init::prelude::Name, Obj>::empty().into_obj()
     };
-    Cache::mk(phm(), phm(), Value::from_obj(hm()), Value::from_obj(hm()))
+    Cache::mk(phm(), Value::from_obj(hm()), Value::from_obj(hm()))
 }
 
 /// `mkEvalTactic' elaborator params sym`: the evaluator `grind` runs `grind => ...` steps with

@@ -78,6 +78,30 @@ pub fn format_args(args: &LArray<Arg>) -> Format {
         .fold(Format::nil(), |r, a| app(app(r, text(" ")), format_arg(a)))
 }
 
+/// `ByteArray.quote` (Init/Data/ToString/Extra.lean, Lean v4.38).
+pub fn byte_array_quote(bs: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bs.len() + 3);
+    out.push_str("b\"");
+    for &b in bs {
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\t' => out.push_str("\\t"),
+            b'\r' => out.push_str("\\r"),
+            b' '..=b'~' => out.push(b as char),
+            _ => {
+                out.push_str("\\x");
+                out.push(HEX[(b >> 4) as usize] as char);
+                out.push(HEX[(b & 0xf) as usize] as char);
+            }
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// `Lean.IR.formatLitVal` (private).
 pub fn format_lit_val(v: &LitVal) -> Format {
     match v.view() {
@@ -85,6 +109,10 @@ pub fn format_lit_val(v: &LitVal) -> Format {
         LitValView::Str { v } => Format::text(
             slean_init::core_data::init::data::repr::string_quote(v.clone()),
         ),
+        LitValView::ByteArray { v } => {
+            let ba = lean_obj::LByteArray::from_obj(v.obj().clone());
+            Format::text(lean_obj::LString::new(&byte_array_quote(ba.as_slice())))
+        }
         LitValView::_Phantom(..) => unreachable!(),
     }
 }
@@ -155,8 +183,8 @@ pub fn format_expr(e: &Expr) -> Format {
             text("] "),
             format_var_id(x),
         ]),
-        ExprView::Fap { c, ys } => app(format_name(c), format_args(ys)),
-        ExprView::Pap { c, ys } => cat([text("pap "), format_name(c), format_args(ys)]),
+        ExprView::Fap { c, ys, .. } => app(format_name(c), format_args(ys)),
+        ExprView::Pap { c, ys, .. } => cat([text("pap "), format_name(c), format_args(ys)]),
         ExprView::Ap { x, ys } => cat([text("app "), format_var_id(x), format_args(ys)]),
         ExprView::Box { x, .. } => app(text("box "), format_var_id(x)),
         ExprView::Unbox { x } => app(text("unbox "), format_var_id(x)),

@@ -35,7 +35,7 @@ pub fn lit_nat(e: &Expr) -> Option<Nat> {
     match e.view() {
         ExprView::Lit { a0 } => match a0.view() {
             LiteralView::NatVal { val } => Some(val.clone()),
-            LiteralView::StrVal { .. } => None,
+            LiteralView::StrVal { .. } | LiteralView::ByteArrayVal { .. } => None,
         },
         _ => None,
     }
@@ -196,7 +196,7 @@ pub fn get_string_value(e: &Expr) -> Option<LString> {
     match e.view() {
         ExprView::Lit { a0 } => match a0.view() {
             LiteralView::StrVal { val } => Some(val.clone()),
-            LiteralView::NatVal { .. } => None,
+            LiteralView::NatVal { .. } | LiteralView::ByteArrayVal { .. } => None,
         },
         _ => None,
     }

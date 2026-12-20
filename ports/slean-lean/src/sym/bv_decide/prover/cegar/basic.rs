@@ -314,7 +314,7 @@ pub fn entry_create_cert(d: &mut CegarM<'_>, cert: lean_types::Option<LString>) 
 
 /// `Std.Sat.AIG.empty` at `BVBit`, as `TheoryState.new` takes it: slean-init's Rust (spec 002
 /// FR29).
-fn aig_empty() -> lean_types::lean_std::sat::aig::basic::AIG<
+fn aig_empty() -> lean_types::lean_std::internal::sat::aig::basic::AIG<
     lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
 > {
     slean_init::sat::lean_std::sat::aig::basic::aig_empty()
@@ -324,10 +324,10 @@ lean_obj::import! {
     /// `Std.Sat.AIG.toCNF.State.empty aig` at `BVBit`, as the compiled `TheoryState.new`
     /// specializes it.
     fn cnf_state_empty(
-        aig: &lean_types::lean_std::sat::aig::basic::AIG<
+        aig: &lean_types::lean_std::internal::sat::aig::basic::AIG<
             lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
         >,
-    ) -> lean_types::lean_std::sat::aig::cnf::State<
+    ) -> lean_types::lean_std::internal::sat::aig::cnf::State<
         lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
     > = "l_Std_Sat_AIG_toCNF_State_empty___redArg"(aig);
 }
@@ -357,7 +357,12 @@ pub(crate) fn empty_bitvec_state()
 /// `EprState`'s `{}`: no instantiation sets or template yet.
 fn empty_epr_state() -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::EprState {
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{EprState, EprStateApi};
-    EprState::mk(lean_types::Option::none(), lean_types::Option::none())
+    use slean_rt::containers::HashMapExt;
+    EprState::mk(
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+    )
 }
 
 /// `Grind.BVDecide.Caches`' `{}`: four empty caches.

@@ -61,6 +61,7 @@ fn default_bv_decide_config() -> BVDecideConfig {
         false,
         EprSymBreak::Simple,
         true,
+        true,
     )
 }
 

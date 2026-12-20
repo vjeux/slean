@@ -240,8 +240,15 @@ pub fn normalize_epr_quantifiers(m: &mut PreProcessM<'_>) -> Res<()> {
                 };
                 let mut facts = Vec::new();
                 for fact in problem.quantified_facts().iter() {
-                    if let Some(fact) = normalize_epr_fact(m, &mut rewrite, fact)? {
-                        facts.push(fact);
+                    if let Some(qf) =
+                        normalize_epr_fact(m, &mut rewrite, fact.to_quantified_fact())?
+                    {
+                        facts.push(
+                            lean_types::lean::meta::tactic::bv_decide::epr::basic::BvQuantifiedFact::mk(
+                                qf,
+                                fact.introduction_templates().clone(),
+                            ),
+                        );
                     }
                 }
                 Ok(facts)

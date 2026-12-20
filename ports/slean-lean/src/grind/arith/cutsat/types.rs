@@ -127,22 +127,22 @@ pub fn inst_inhabited_or_hull_kind() -> u8 {
     inst_inhabited_or_hull_kind_default()
 }
 
-/// `instInhabitedOrHullAlt.default`.
+/// `instInhabitedOrHullAtom.default`.
 #[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullAlt.default",
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullAtom.default",
     module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
 )]
-pub fn inst_inhabited_or_hull_alt_default()
--> lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAlt {
-    <lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAlt as lean_types::derive::Inhabited>::default_value()
+pub fn inst_inhabited_or_hull_atom_default()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAtom {
+    <lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAtom as lean_types::derive::Inhabited>::default_value()
 }
 
-/// `instInhabitedOrHullAlt`.
+/// `instInhabitedOrHullAtom`.
 #[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullAlt",
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullAtom",
     module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
 )]
-pub fn inst_inhabited_or_hull_alt()
--> lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAlt {
-    inst_inhabited_or_hull_alt_default()
+pub fn inst_inhabited_or_hull_atom()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAtom {
+    inst_inhabited_or_hull_atom_default()
 }

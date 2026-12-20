@@ -1086,6 +1086,8 @@ pub fn mk_context(
         false,
         true,
         lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+        m.ctx().clone(),
+        m.with_state(|s| s.level_names().clone()),
         lean_types::Option::none(),
     );
     let scope = Scope::mk(
@@ -1093,6 +1095,8 @@ pub fn mk_context(
         lean_types::Option::none(),
         lean_obj::Nat::small(0),
         // `joinPoints := {}`: the empty tree map, `Impl.leaf`.
+        lean_obj::Obj::boxed(1),
+        lean_obj::Obj::boxed(1),
         lean_obj::Obj::boxed(1),
     );
     Ok((ctx, scope))
@@ -1470,8 +1474,9 @@ pub fn eval_sym_vcgen(
             let invs: Vec<lean_types::lean::expr::MVarId> =
                 res.invariants().iter().cloned().collect();
             let sym = g.inner_mut().inner_mut();
-            elab_remaining_invariants(sym, alts, &invs, res.inline_handled_invariants())
-                .map_err(Value::into_obj)?;
+            use slean_rt::containers::HashSetExt as _;
+            let empty_set = lean_types::lean_std::data::hash_set::basic::HashSet::empty();
+            elab_remaining_invariants(sym, alts, &invs, &empty_set).map_err(Value::into_obj)?;
         }
         Ok(Value::into_obj(res))
     });

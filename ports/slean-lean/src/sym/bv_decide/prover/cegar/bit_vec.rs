@@ -22,9 +22,9 @@ use lean_types::lean::meta::tactic::bv_decide::prover::cegar::bit_vec::{
 };
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
-use lean_types::lean_std::sat::aig::basic::{AIG, AIGApi, EntrypointApi, RefApi};
-use lean_types::lean_std::sat::aig::cnf::StateApi as CnfStateApi;
-use lean_types::lean_std::sat::cnf::basic::CNFApi;
+use lean_types::lean_std::internal::sat::aig::basic::{AIG, AIGApi, EntrypointApi, RefApi};
+use lean_types::lean_std::internal::sat::aig::cnf::StateApi as CnfStateApi;
+use lean_types::lean_std::internal::sat::cnf::basic::CNFApi;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBit, BVLogicalExpr, PackedBitVec,
 };
@@ -53,10 +53,10 @@ lean_obj::import! {
 /// slean-init's port of `toCNF.State.cast`).
 fn cnf_state_cast(
     aig2: &AIG<BVBit>,
-    state: lean_types::lean_std::sat::aig::cnf::State<BVBit>,
-) -> lean_types::lean_std::sat::aig::cnf::State<BVBit> {
+    state: lean_types::lean_std::internal::sat::aig::cnf::State<BVBit>,
+) -> lean_types::lean_std::internal::sat::aig::cnf::State<BVBit> {
     use lean_obj::Value as _;
-    lean_types::lean_std::sat::aig::cnf::State::from_obj(
+    lean_types::lean_std::internal::sat::aig::cnf::State::from_obj(
         slean_init::sat::lean_std::sat::aig::cnf::state_cast(aig2.as_obj(), state.into_obj()),
     )
 }
@@ -149,7 +149,7 @@ fn sat_solver(b: &mut BvSolverM<'_>) -> lean_types::lean::cadical::basic::Solver
 pub fn push_new_cnf(
     b: &mut BvSolverM<'_>,
     prev_cnf_size: usize,
-    current: &lean_types::lean_std::sat::cnf::basic::CNF<Nat>,
+    current: &lean_types::lean_std::internal::sat::cnf::basic::CNF<Nat>,
 ) -> Res<()> {
     let solver = sat_solver(b);
     for clause in current.clauses().iter().skip(prev_cnf_size) {
@@ -321,7 +321,7 @@ fn add_expr(b: &mut BvSolverM<'_>, bv_expr: BVLogicalExpr) -> Res<Prod<Nat, Boxe
             let hashable = crate::sym::bv_decide::instances::hashable_bv_bit();
             Ok(::lean_obj::retype::<
                 _,
-                lean_types::lean_std::sat::aig::cnf::State<BVBit>,
+                lean_types::lean_std::internal::sat::aig::cnf::State<BVBit>,
             >(
                 slean_init::sat::lean_std::sat::aig::cnf::to_cnf_prime(
                     ::lean_obj::retype_ref(&hashable),

@@ -19,7 +19,7 @@ use lean_obj::{Int, LArray, Nat};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    LeCnstrProof, OrHullAlt, OrHullKind,
+    LeCnstrProof, OrHullAtom, OrHullKind,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
@@ -43,7 +43,8 @@ name! {
 struct HullEntry {
     lin: Poly,
     k: Int,
-    alt: OrHullAlt,
+    expr: Expr,
+    atom: OrHullAtom,
 }
 
 fn is_const_of(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
@@ -100,14 +101,14 @@ fn get_arith_conjuncts(d: &Expr, rev_path: &mut Vec<bool>, acc: &mut Vec<(Vec<bo
     }
 }
 
-/// `mkEntry p alt entries` (private): `p` as `lin + k`, an entry unless `lin` is a constant.
-fn mk_entry(p: Poly, alt: OrHullAlt, entries: &mut Vec<HullEntry>) {
+/// `mkEntry p expr atom entries` (private): `p` as `lin + k`, an entry unless `lin` is a constant.
+fn mk_entry(p: Poly, expr: Expr, atom: OrHullAtom, entries: &mut Vec<HullEntry>) {
     let k = poly_ops::get_const(&p);
     let lin = poly_ops::add_const(p, &k.neg());
     if matches!(lin.view(), PolyView::Num { .. }) {
         return;
     }
-    entries.push(HullEntry { lin, k, alt });
+    entries.push(HullEntry { lin, k, expr, atom });
 }
 
 /// `pushEntries gen path c entries` (private): the hull entries of the conjunct `c` at `path`.
@@ -153,26 +154,19 @@ fn push_entries(
     let lhs = to_linear_expr(g, a2, generation.clone())?;
     let rhs = to_linear_expr(g, b2, generation.clone())?;
     let p = poly_ops::expr_norm(&LinExpr::sub(lhs.clone(), rhs.clone()));
-    let path = List::from_vec(path.iter().map(|&r| Boxed::new(r)).collect());
-    let mk_alt = |kind: OrHullKind| {
-        OrHullAlt::mk(
-            path.clone(),
-            to_int_thm.clone(),
-            lhs.clone(),
-            rhs.clone(),
-            kind,
-            Int::from_i64(0),
-        )
-    };
+    let _ = path;
+    let mk_atom =
+        |kind: OrHullKind| OrHullAtom::mk(to_int_thm.clone(), lhs.clone(), rhs.clone(), kind);
     if is_eq {
-        mk_entry(p.clone(), mk_alt(OrHullKind::Eq), entries);
+        mk_entry(p.clone(), c.clone(), mk_atom(OrHullKind::Eq), entries);
         mk_entry(
             poly_ops::mul(p, &Int::from_i64(-1)),
-            mk_alt(OrHullKind::EqNeg),
+            c.clone(),
+            mk_atom(OrHullKind::EqNeg),
             entries,
         );
     } else {
-        mk_entry(p, mk_alt(OrHullKind::Le), entries);
+        mk_entry(p, c.clone(), mk_atom(OrHullKind::Le), entries);
     }
     Ok(())
 }
@@ -253,13 +247,22 @@ pub fn assert_or_hull(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let k = bests
             .iter()
             .fold(init, |k, best| if best.k < k { best.k.clone() } else { k });
-        let alts: LArray<OrHullAlt> = bests
+        let support_entries: Vec<(Expr, OrHullAtom)> = bests
             .iter()
-            .map(|best| best.alt.clone().with_k(best.k.sub(&k)))
+            .map(|best| (best.expr.clone(), best.atom.clone()))
             .collect();
+        let support = lean_obj::closure::Closure::from_fn_local(1, move |mut args| {
+            let sub = Expr::from_obj(args.pop().expect("one argument"));
+            for (expr, atom) in &support_entries {
+                if lean_glue::instances::lean_expr_eqv(expr.obj(), sub.obj()) {
+                    return LOption::some(atom.clone()).into_obj();
+                }
+            }
+            LOption::<OrHullAtom>::none().into_obj()
+        });
         let c = mk_le_cnstr(
             poly_ops::add_const(entry.lin.clone(), &k),
-            LeCnstrProof::or_hull(e.clone(), alts),
+            LeCnstrProof::or_hull(e.clone(), lean_obj::Value::into_obj(support)),
         );
         le_cnstr::assert(g, c)?;
         if inconsistent(g)? {

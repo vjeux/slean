@@ -253,7 +253,7 @@ fn bv_sort_info(problem: &EprBvProblem, sort: &SortId) -> BvSortInfo {
 
 /// `BvSortInfo.appToBv info e`.
 fn app_to_bv(info: &BvSortInfo, e: &Expr) -> Expr {
-    Expr::app(info.to_bv().clone(), e.clone())
+    Expr::app(info.to_bv_universe().to_bv().clone(), e.clone())
 }
 
 fn cex_get(cex: &CounterExample, e: &Expr) -> PackedBitVec {
@@ -273,7 +273,7 @@ fn mk_inst_consts(d: &mut CegarM<'_>, hyp: &QuantifiedFact) -> Res<Vec<Expr>> {
     let mut consts = Vec::with_capacity(hyp.bound_sorts().len());
     for (quant_idx, sort) in hyp.bound_sorts().iter().enumerate() {
         let info = bv_sort_info(&problem, sort);
-        let si = info.to_sort_info();
+        let si = info.to_bv_universe();
         let c = crate::data::vocab::expr::mk_app3(
             Expr::r#const(
                 INST_CONST.get().clone(),
@@ -281,7 +281,7 @@ fn mk_inst_consts(d: &mut CegarM<'_>, hyp: &QuantifiedFact) -> Res<Vec<Expr>> {
             ),
             si.r#type().clone(),
             crate::data::vocab::expr::mk_nat_lit(Nat::from_u64(quant_idx as u64)),
-            crate::sym::bv_decide::epr::basic::sort_info_default(si),
+            si.default().clone(),
         );
         let s = sym_c(d);
         consts.push(crate::sym::sym_m::share(s, c)?);
@@ -388,9 +388,10 @@ fn build_template(d: &mut CegarM<'_>) -> Res<EprTemplate> {
             );
             let mut quants = Vec::with_capacity(problem.quantified_facts().len());
             for fact in problem.quantified_facts().iter() {
-                let inst_consts = mk_inst_consts(d, fact)?;
+                let qf = fact.to_quantified_fact();
+                let inst_consts = mk_inst_consts(d, qf)?;
                 let (guards, body) =
-                    crate::sym::bv_decide::epr::basic::instantiate_parts(fact, &inst_consts);
+                    crate::sym::bv_decide::epr::basic::instantiate_parts(qf, &inst_consts);
                 let eq = crate::meta::expr_match::safe::app_args(&body, EQ.get(), 3)
                     .map(|a| (a[0].clone(), a[1].clone(), a[2].clone()));
                 let (ty, lhs, rhs) = match eq {
@@ -430,6 +431,7 @@ fn build_template(d: &mut CegarM<'_>) -> Res<EprTemplate> {
                 }
                 let exprs = sub.reify_normalized(grind(d), &hyps)?;
                 let atoms_in: Vec<(SortId, Expr)> = fact
+                    .to_quantified_fact()
                     .bound_sorts()
                     .iter()
                     .cloned()
@@ -471,6 +473,7 @@ fn build_template(d: &mut CegarM<'_>) -> Res<EprTemplate> {
                     LArray::from_vec(inst_consts),
                     LArray::from_vec(inst_const_atoms),
                     LArray::from_vec(exprs),
+                    LArray::new(),
                 ));
             }
             let pred_atoms = sub.lift_reify_m(grind(d), collect_pred_atoms)?;
@@ -592,7 +595,13 @@ fn record_counter_inst(
         }
         // `recoverValue`
         let mut found = None;
-        for element in info.to_sort_info().elements().iter() {
+        let elems: Vec<Expr> = problem.sort_map().fold(Vec::new(), |mut acc, e, s| {
+            if s.idx() == sort.idx() {
+                acc.push(e.clone());
+            }
+            acc
+        });
+        for element in &elems {
             if pbv_eq(&val, &cex_get(run.cex, &app_to_bv(&info, element))) {
                 found = Some(element.clone());
                 break;
@@ -653,7 +662,7 @@ fn check_quant(
     quant: &Quant,
     exprs: &[BVLogicalExpr],
 ) -> Res<()> {
-    let hyp = quant.fact().clone();
+    let hyp = quant.fact().to_quantified_fact().clone();
     let t = hyp.hyp().r#type().clone();
     crate::core::rt::trace::with_trace_node(
         d,
@@ -824,9 +833,7 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
         }
         let info = bv_sort_info(problem, cls.sort());
         let terms: Vec<Expr> = if cls.terms().is_empty() {
-            vec![crate::sym::bv_decide::epr::basic::sort_info_default(
-                info.to_sort_info(),
-            )]
+            vec![info.to_bv_universe().default().clone()]
         } else {
             cls.terms().iter().cloned().collect()
         };
@@ -839,9 +846,13 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
                 values.push(v);
             }
         }
-        let covers = info
-            .to_sort_info()
-            .elements()
+        let sort_elems: Vec<Expr> = problem.sort_map().fold(Vec::new(), |mut acc, e, s| {
+            if s.idx() == cls.sort().idx() {
+                acc.push(e.clone());
+            }
+            acc
+        });
+        let covers = sort_elems
             .iter()
             .all(|e| inv.contains_key(&pbv_key(&eval(cls.sort(), e))));
         if covers {

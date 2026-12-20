@@ -3177,6 +3177,11 @@ impl Scratch<'_> {
                 t.clone(),
                 cv.r#type().clone(),
                 List::from_vec(ctors),
+                val.is_impredicative(),
+                val.is_k(),
+                val.has_projections(),
+                val.has_eta(),
+                val.has_large_elim(),
             ));
             // The recursor too: the kernel makes it, under this name.
             self.seen.insert(format!("{}.rec", name_string(t)));

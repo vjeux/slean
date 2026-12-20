@@ -21,7 +21,7 @@ use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
-use lean_types::lean_std::sat::aig::basic::{AIG, DeclView};
+use lean_types::lean_std::internal::sat::aig::basic::{AIG, DeclView};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBit, PackedBitVec, PackedBitVecApi,
 };

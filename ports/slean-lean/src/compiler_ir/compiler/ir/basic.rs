@@ -777,10 +777,10 @@ pub fn expr_alpha_eqv(rho: &IndexRenaming, e1: &Expr, e2: &Expr) -> bool {
                 x: x2,
             },
         ) => n1 == n2 && o1 == o2 && var_id_alpha_eqv(rho, x1, x2),
-        (E::Fap { c: c1, ys: ys1 }, E::Fap { c: c2, ys: ys2 }) => {
+        (E::Fap { c: c1, ys: ys1, .. }, E::Fap { c: c2, ys: ys2, .. }) => {
             c1 == c2 && args_alpha_eqv(rho, ys1, ys2)
         }
-        (E::Pap { c: c1, ys: ys1 }, E::Pap { c: c2, ys: ys2 }) => {
+        (E::Pap { c: c1, ys: ys1, .. }, E::Pap { c: c2, ys: ys2, .. }) => {
             c1 == c2 && args_alpha_eqv(rho, ys1, ys2)
         }
         (E::Ap { x: x1, ys: ys1 }, E::Ap { x: x2, ys: ys2 }) => {

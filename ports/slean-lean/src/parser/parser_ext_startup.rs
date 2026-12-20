@@ -135,7 +135,12 @@ fn parser_ext_attribute(
         sh(lean_obj::LString::new(descr)),
         AttributeApplicationTime::AfterTypeChecking,
     );
-    let attr = AttributeImpl::mk(core, sh(add.into_obj()), sh(erase.into_obj()));
+    let attr = AttributeImpl::mk(
+        core,
+        sh(add.into_obj()),
+        sh(erase.into_obj()),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(sh(attr))
 }
 

@@ -779,6 +779,7 @@ pub fn register_solver_extension(
         default_action(),
         default_return_false(),
         default_return_unit(),
+        lean_types::Option::none(),
     );
     r.modify(|exts| exts.push(ext.clone()));
     Ok(ext)

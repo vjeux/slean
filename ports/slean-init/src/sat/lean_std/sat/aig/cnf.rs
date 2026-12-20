@@ -6,15 +6,15 @@
 
 use lean_obj::{LArray, LByteArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{
+use lean_types::lean_std::internal::sat::aig::basic::{
     AIG, AIGApi, DeclView, Entrypoint, EntrypointApi, RefApi,
 };
-use lean_types::lean_std::sat::aig::cnf::{Cache, CacheApi, State, StateApi};
-use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi, Clause, ClauseApi};
+use lean_types::lean_std::internal::sat::aig::cnf::{Cache, CacheApi, State, StateApi};
+use lean_types::lean_std::internal::sat::cnf::basic::{CNF, CNFApi, Clause, ClauseApi};
 use lean_types::{Boxed, BoxedApi, ByteArray};
 
 /// A `Fanin`'s packed value: the node's index twice, plus one when inverted.
-fn fanin(f: &lean_types::lean_std::sat::aig::basic::Fanin) -> u64 {
+fn fanin(f: &lean_types::lean_std::internal::sat::aig::basic::Fanin) -> u64 {
     // A reference into an AIG (Lean's proof `hgate`) indexes an array: its value fits.
     f.view().to_u64().expect("an AIG fanin is an array index")
 }
@@ -69,7 +69,7 @@ fn ite_to_cnf(
 
 /// The two fanins of node `i` if it is a gate.
 fn gate_inputs(
-    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Obj>>,
+    decls: &LArray<lean_types::lean_std::internal::sat::aig::basic::Decl<Obj>>,
     i: usize,
 ) -> Option<(u64, u64)> {
     match decls.get(i)?.view() {
@@ -81,7 +81,7 @@ fn gate_inputs(
 /// `toCNF.detectIte root`: `root = ¬(l0 ∧ l1) ∧ ¬(r0 ∧ r1)` with one of `l0`, `l1` the negation of
 /// one of `r0`, `r1`: an if-then-else, as (condition, then, else).
 fn detect_ite(
-    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Obj>>,
+    decls: &LArray<lean_types::lean_std::internal::sat::aig::basic::Decl<Obj>>,
     root: usize,
 ) -> Option<(u64, u64, u64)> {
     let (l, r) = gate_inputs(decls, root)?;
@@ -116,7 +116,7 @@ enum Step {
 /// `toCNF'.go aig upper state`: the CNF of node `upper` and of the unmarked nodes below it, each
 /// node's inputs first (an if-then-else's condition, then, else; a gate's left, right).
 fn go(
-    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Obj>>,
+    decls: &LArray<lean_types::lean_std::internal::sat::aig::basic::Decl<Obj>>,
     upper: usize,
     marks: &mut [bool],
     out: &mut Clauses,
@@ -197,14 +197,14 @@ fn marks_of(aig: &AIG<Obj>, marks: &[bool]) -> Cache<Obj> {
 }
 
 /// `toCNF.State.empty aig`: no clauses, no node marked.
-#[lean_obj::lean_export("Std.Sat.AIG.toCNF.State.empty", erased = [0], boxed, red_arg(x3 borrowed), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.toCNF.State.empty", erased = [0], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn empty(_inst1: &Hashable<Obj>, _inst2: &Obj, aig: &AIG<Obj>) -> State<Obj> {
     let marks = vec![false; aig.decls().len()];
     State::mk(CNF::mk(LArray::new()), marks_of(aig, &marks))
 }
 
 /// `toCNF' entry state`: `state` extended with the CNF of the nodes below `entry`'s.
-#[lean_obj::lean_export("Std.Sat.AIG.toCNF'", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.toCNF'", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4), red_arg_boxed)]
 pub fn to_cnf_prime(
     _inst1: &Hashable<Obj>,
     _inst2: &Obj,
@@ -226,7 +226,7 @@ pub fn to_cnf_prime(
 }
 
 /// `toCNF entry`: the CNF of the nodes below `entry`'s, and the unit clause asserting it.
-#[lean_obj::lean_export("Std.Sat.AIG.toCNF", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.toCNF", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3), red_arg_boxed)]
 pub fn to_cnf(_inst1: &Hashable<Obj>, _inst2: &Obj, entry: Entrypoint<Obj>) -> CNF<Nat> {
     let aig = entry.aig();
     let decls = aig.decls();

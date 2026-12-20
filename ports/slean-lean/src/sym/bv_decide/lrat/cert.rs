@@ -391,7 +391,7 @@ pub fn inst_to_expr_int_action() -> lean_obj::Obj {
 /// `dimacs`). A clause's polarities and atoms have the same size (`CNF.Clause.size_polarities`).
 pub(crate) fn dimacs_bytes(cnf: &lean_obj::Obj) -> Vec<u8> {
     use lean_obj::Value;
-    use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
+    use lean_types::lean_std::internal::sat::cnf::basic::{CNF, CNFApi};
     use slean_sat::lrat::Atom;
     let cnf = <CNF<lean_obj::Nat> as Value>::cast_ref(cnf);
     let mut w = slean_sat::lrat::DimacsWriter::new();
@@ -554,7 +554,7 @@ pub fn run_external(
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.runExternal", boxed, repr(x6 = u8))]
 pub fn entry_run_external(
     m: &mut CoreM<'_>,
-    cnf: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,
+    cnf: lean_types::lean_std::internal::sat::cnf::basic::CNF<lean_obj::Nat>,
     solver: FilePath,
     lrat_path: FilePath,
     trim_proofs: bool,

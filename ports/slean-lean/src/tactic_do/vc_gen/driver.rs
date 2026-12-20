@@ -105,15 +105,7 @@ pub fn handle_invariant_subgoals(
             });
             let alts = v.ctx().invariant_alts().clone();
             let handled = elab_invariant(sym_v(v), &alts, &lean_obj::Nat::small(n), sg)?;
-            if handled {
-                v.state().update(|s| {
-                    let set = s
-                        .inline_handled_invariants()
-                        .clone()
-                        .insert(lean_obj::Nat::small(n));
-                    s.with_inline_handled_invariants(set)
-                });
-            } else {
+            if !handled {
                 calls::set_kind(meta_v(v), sg, MetavarKind::SyntheticOpaque);
             }
         } else {
@@ -210,12 +202,12 @@ pub fn run(
         lean_obj::Value::from_obj(empty_map()),
         lean_obj::Value::from_obj(empty_map()),
         lean_obj::Value::from_obj(empty_map()),
+        lean_obj::Value::from_obj(empty_map()),
         frame_db.clone(),
         lean_obj::LArray::new(),
         lean_obj::LArray::new(),
         super::context::sym_simp_state_empty(),
         fuel,
-        lean_obj::Value::from_obj(empty_map()),
         lean_obj::Value::from_obj(empty_map()),
     );
     // `Sym.withoutFoldProjsCheck`
@@ -267,7 +259,6 @@ pub fn run(
     Ok(DriverResult::mk(
         state.invariants().clone(),
         lean_obj::LArray::from_vec(vcs),
-        state.inline_handled_invariants().clone(),
         lean_obj::LArray::from_vec(unmatched),
     ))
 }

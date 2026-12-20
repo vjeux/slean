@@ -194,11 +194,11 @@ fn step_beq(a: &Step, b: &Step) -> bool {
     use lean_types::lake::cli::check::StepView;
     match (a.view(), b.view()) {
         (StepView::ResolveDependencies, StepView::ResolveDependencies)
-        | (StepView::CompareStatements, StepView::CompareStatements)
         | (StepView::CheckAxioms, StepView::CheckAxioms) => true,
         (StepView::BuildModule { kind: k1 }, StepView::BuildModule { kind: k2 })
         | (StepView::ExportModule { kind: k1 }, StepView::ExportModule { kind: k2 }) => k1 == k2,
-        (StepView::Kernel { name: n1 }, StepView::Kernel { name: n2 }) => {
+        (StepView::CompareStatements { name: n1 }, StepView::CompareStatements { name: n2 })
+        | (StepView::Kernel { name: n1 }, StepView::Kernel { name: n2 }) => {
             n1.as_str() == n2.as_str()
         }
         _ => false,
@@ -1563,22 +1563,26 @@ pub fn verify_compare(
 ) -> Result<(), IoError> {
     let theorem_names = names(ctx, ctx_field::THEOREM_NAMES);
     let definition_names = names(ctx, ctx_field::DEFINITION_NAMES);
-    let solution = run_step(Step::compare_statements(), st, || {
-        let challenge = parse_export(&challenge_path)?;
-        let solution = parse_export(&solution_path)?;
-        let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
-        let targets: Vec<Name> = theorem_names.iter().chain(legal.iter()).cloned().collect();
-        let targets = LArray::from_vec(targets);
-        let prims = primitive_targets(ctx, st)?;
-        of_except(compare_at(
-            challenge,
-            solution.clone(),
-            &targets,
-            &definition_names,
-            prims,
-        ))?;
-        Ok(solution)
-    })?;
+    let solution = run_step(
+        Step::compare_statements(LString::new("comparator")),
+        st,
+        || {
+            let challenge = parse_export(&challenge_path)?;
+            let solution = parse_export(&solution_path)?;
+            let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
+            let targets: Vec<Name> = theorem_names.iter().chain(legal.iter()).cloned().collect();
+            let targets = LArray::from_vec(targets);
+            let prims = primitive_targets(ctx, st)?;
+            of_except(compare_at(
+                challenge,
+                solution.clone(),
+                &targets,
+                &definition_names,
+                prims,
+            ))?;
+            Ok(solution)
+        },
+    )?;
     run_step(Step::check_axioms(), st, || {
         let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
         of_except(check_axioms(
@@ -1664,14 +1668,21 @@ pub fn state_kernel_reports(s: &Obj, ctx: Obj) -> ReportMap {
 /// `Lake.Check.State.toCompareReport s ctx config`.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.State.toCompareReport", boxed)]
 pub fn state_to_compare_report(s: &Obj, ctx: Obj, config: Config) -> CompareReport {
+    use slean_rt::containers::TreeMapExt as _;
     let get = |step: Step| state_get(s, &step);
+    let cmp_name = LString::new("comparator");
+    let compare_statements = lean_types::lean_std::data::tree_map::basic::TreeMap::empty().insert(
+        |a: &LString, b: &LString| a.as_str().cmp(b.as_str()),
+        cmp_name.clone(),
+        get(Step::compare_statements(cmp_name)),
+    );
     CompareReport::mk(
         get(Step::resolve_dependencies()),
         get(Step::build_module(ModuleKind::Challenge)),
         get(Step::export_module(ModuleKind::Challenge)),
         get(Step::build_module(ModuleKind::Solution)),
         get(Step::export_module(ModuleKind::Solution)),
-        get(Step::compare_statements()),
+        compare_statements,
         get(Step::check_axioms()),
         state_kernel_reports(s, ctx),
         config,

@@ -1481,60 +1481,6 @@ fn view_with_type_ref<T>(
     })
 }
 
-/// `checkResultingUniversePolymorphism views u numParams indTypes`: no resulting universe that
-/// may be `Prop` for some parameter values (unless every command allows it).
-#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkResultingUniversePolymorphism", boxed, red_arg(x0 borrowed, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn check_resulting_universe_polymorphism(
-    m: &mut TermM<'_>,
-    views: &LArray<InductiveView>,
-    u: Level,
-    _num_params: &Nat,
-    _ind_types: &LList<InductiveType>,
-) -> R<()> {
-    use lean_types::BoxedApi;
-    use lean_types::lean::data::options::OptionApi;
-    let do_err_for = |m: &mut TermM<'_>, view: &InductiveView, u: &Level| -> R<()> {
-        let u = u.clone();
-        view_with_type_ref(m, view, move |m| {
-            let msg = cat(
-                crate::m!(
-                    "Invalid universe polymorphic resulting type: The resulting universe is not `Prop`, but it may be `Prop` for some parameter values:",
-                    crate::data::vocab::message::indent_d(
-                        crate::data::vocab::message_format::of_expr_port(mk_sort(u))
-                    )
-                ),
-                crate::data::vocab::message::message_hint_prime(crate::m!(
-                    "A possible solution is to use levels of the form `max 1 _` or `_ + 1` to ensure the universe is of the form `Type _`"
-                )),
-            );
-            throw_error(m, msg)
-        })
-    };
-    if !(crate::data::vocab::level::is_zero(&u) || crate::data::vocab::level::is_never_zero(&u)) {
-        for view in views.iter() {
-            if !view.allow_sort_polymorphism() {
-                do_err_for(m, view, &u)?;
-            }
-        }
-        let opt =
-            crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_CHECK_RESULTING_UNIVERSE
-                .get();
-        if crate::core::rt::options::get_bool(
-            m.inner().inner().options(),
-            opt.name(),
-            opt.def_value().get(),
-        ) {
-            let v0 = get_bang(views, 0, || {
-                crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
-                    .get()
-                    .clone()
-            });
-            do_err_for(m, &v0, &u)?;
-        }
-    }
-    Ok(())
-}
-
 /// `withCtorRef views ctorName k` at `TermElabM`: the constructor's syntax as the reference.
 fn with_ctor_ref<T>(
     m: &mut TermM<'_>,
@@ -1571,7 +1517,6 @@ pub fn check_resulting_universes(
     let u = get_resulting_universe(m, ind_types.clone())?;
     let u = term::instantiate_level_mvars(m.inner_mut(), u);
     let u = crate::data::vocab::level::normalize(&u);
-    check_resulting_universe_polymorphism(m, views, u.clone(), &num_params, &ind_types)?;
     if crate::data::vocab::level::is_zero(&u) {
         return Ok(());
     }
@@ -2075,6 +2020,285 @@ fn is_prop(e: &Expr) -> bool {
     }
 }
 
+/// Returns true if `e` contains any free variable in `ind_fvars`.
+fn expr_has_any_ind_fvar(e: &Expr, ind_fvars: &[Expr]) -> bool {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => ind_fvars.iter().any(|fv| match fv.view() {
+            ExprView::Fvar { fvar_id: id2 } => name_eq(fvar_id.name(), id2.name()),
+            _ => false,
+        }),
+        ExprView::App { r#fn, arg } => {
+            expr_has_any_ind_fvar(r#fn, ind_fvars) || expr_has_any_ind_fvar(arg, ind_fvars)
+        }
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            expr_has_any_ind_fvar(binder_type, ind_fvars) || expr_has_any_ind_fvar(body, ind_fvars)
+        }
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => {
+            expr_has_any_ind_fvar(r#type, ind_fvars)
+                || expr_has_any_ind_fvar(value, ind_fvars)
+                || expr_has_any_ind_fvar(body, ind_fvars)
+        }
+        ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+            expr_has_any_ind_fvar(expr, ind_fvars)
+        }
+        _ => false,
+    }
+}
+
+/// Collects constants applied to arguments mentioning `ind_fvars` (Lean v4.38 `getNestedOccurences`).
+fn collect_nested_occs(e: &Expr, ind_fvars: &[Expr], out: &mut Vec<Name>) {
+    let head = crate::data::vocab::expr::get_app_fn(e);
+    if let ExprView::Const { decl_name, .. } = head.view() {
+        let args = crate::data::vocab::expr::get_app_args(e.clone());
+        if args.iter().any(|a| expr_has_any_ind_fvar(a, ind_fvars))
+            && !out.iter().any(|n| name_eq(n, decl_name))
+        {
+            out.push(decl_name.clone());
+        }
+    }
+    match e.view() {
+        ExprView::App { r#fn, arg } => {
+            collect_nested_occs(r#fn, ind_fvars, out);
+            collect_nested_occs(arg, ind_fvars, out);
+        }
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            collect_nested_occs(binder_type, ind_fvars, out);
+            collect_nested_occs(body, ind_fvars, out);
+        }
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => {
+            collect_nested_occs(r#type, ind_fvars, out);
+            collect_nested_occs(value, ind_fvars, out);
+            collect_nested_occs(body, ind_fvars, out);
+        }
+        ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+            collect_nested_occs(expr, ind_fvars, out);
+        }
+        _ => {}
+    }
+}
+
+/// Returns the sort level of a type former (`∀ ..., Sort u`), reducing head redexes.
+fn type_former_level(m: &mut MetaM<'_>, ty: Expr) -> R<Option<Level>> {
+    let (_, _, body) = term::forall_telescope_reducing_ctx(m, ty, false, false)?;
+    let body = crate::meta::meta_basic::exports::whnf_d(m, body)?;
+    Ok(match body.view() {
+        ExprView::Sort { u } => Some(u.clone()),
+        _ => None,
+    })
+}
+
+/// `inferInductiveFlags numParams indFVars indTypes` (Lean v4.38, Lean/Elab/MutualInductive.lean).
+fn infer_inductive_flags(
+    m: &mut TermM<'_>,
+    num_params: usize,
+    ind_f_vars: &LArray<Expr>,
+    ind_types: LList<InductiveType>,
+) -> R<LList<InductiveType>> {
+    let fvs: Vec<Expr> = ind_f_vars.iter().cloned().collect();
+    let its: Vec<InductiveType> = ind_types.iter().cloned().collect();
+    if its.is_empty() {
+        return Ok(ind_types);
+    }
+    term::without_exporting_when(m, true, move |m| {
+        let mut its = its.clone();
+        // 1. inferImpredicative
+        let ind_sort = match type_former_level(m.inner_mut(), its[0].r#type().clone())? {
+            Some(u) => u,
+            None => {
+                return throw_error(
+                    m,
+                    text("Internal error: inductive type is not a type family"),
+                );
+            }
+        };
+        let mut is_impred = false;
+        if crate::data::vocab::level::is_always_zero(&ind_sort) {
+            let mut nested = Vec::new();
+            for it in &its {
+                for ctor in it.ctors().iter() {
+                    collect_nested_occs(ctor.r#type(), &fvs, &mut nested);
+                }
+            }
+            let env = m.inner().inner().with_state(|s| s.env().clone());
+            for n in &nested {
+                if let Some(ci) =
+                    crate::env::environment::find_q(env.clone(), n.clone(), false).get()
+                    && let lean_types::lean::declaration::ConstantInfoView::InductInfo { val } =
+                        ci.view()
+                    && val.is_impredicative()
+                {
+                    is_impred = true;
+                    break;
+                }
+            }
+            if !is_impred {
+                'outer: for it in &its {
+                    for ctor in it.ctors().iter() {
+                        let (ctx, xs, _) = term::forall_telescope_reducing_ctx(
+                            m.inner_mut(),
+                            ctor.r#type().clone(),
+                            false,
+                            false,
+                        )?;
+                        let fvars_tail: Vec<Expr> = xs.iter().skip(num_params).cloned().collect();
+                        let ind_sort_c = ind_sort.clone();
+                        let found = with_meta_ctx(m, &ctx, move |m| -> R<bool> {
+                            for fv in fvars_tail {
+                                let fv_ty = crate::meta::infer_type::exports::infer_type_imp(
+                                    m.inner_mut(),
+                                    fv,
+                                )?;
+                                let fv_sort = crate::meta::infer_type::exports::infer_type_imp(
+                                    m.inner_mut(),
+                                    fv_ty,
+                                )?;
+                                let fv_sort = crate::meta::meta_basic::exports::whnf_d(
+                                    m.inner_mut(),
+                                    fv_sort,
+                                )?;
+                                if let ExprView::Sort { u } = fv_sort.view()
+                                    && !crate::data::vocab::level::geq(&ind_sort_c, u)
+                                {
+                                    return Ok(true);
+                                }
+                            }
+                            Ok(false)
+                        })?;
+                        if found {
+                            is_impred = true;
+                            break 'outer;
+                        }
+                    }
+                }
+            }
+        }
+        if is_impred {
+            its = its
+                .into_iter()
+                .map(|t| t.with_is_impredicative(true))
+                .collect();
+        }
+
+        // 2. inferIsK
+        let is_k = if its.len() == 1 && !its[0].is_impredicative() {
+            let ctors: Vec<_> = its[0].ctors().iter().cloned().collect();
+            if ctors.len() == 1 {
+                let s = type_former_level(m.inner_mut(), its[0].r#type().clone())?;
+                if s.as_ref()
+                    .is_some_and(crate::data::vocab::level::is_always_zero)
+                {
+                    let (_, xs, _) = term::forall_telescope_reducing_ctx(
+                        m.inner_mut(),
+                        ctors[0].r#type().clone(),
+                        false,
+                        false,
+                    )?;
+                    xs.len() == num_params
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if is_k {
+            its = its.into_iter().map(|t| t.with_is_k(true)).collect();
+        }
+
+        // 3. inferHasProjs
+        let mut with_projs = Vec::with_capacity(its.len());
+        for t in its {
+            let hp = if !t.is_impredicative() && t.ctors().iter().count() == 1 {
+                let (_, xs, _) = term::forall_telescope_reducing_ctx(
+                    m.inner_mut(),
+                    t.r#type().clone(),
+                    false,
+                    false,
+                )?;
+                xs.len() == num_params
+            } else {
+                false
+            };
+            with_projs.push(t.with_has_projections(hp));
+        }
+        its = with_projs;
+
+        // 4. inferHasEta
+        let has_eta = if its.len() == 1 && its[0].has_projections() {
+            let mut ok = true;
+            for ctor in its[0].ctors().iter() {
+                let (ctx, xs, _) = term::forall_telescope_reducing_ctx(
+                    m.inner_mut(),
+                    ctor.r#type().clone(),
+                    false,
+                    false,
+                )?;
+                let fvars_tail: Vec<Expr> = xs.iter().skip(num_params).cloned().collect();
+                let fvs_c = fvs.clone();
+                let no_rec = with_meta_ctx(m, &ctx, move |m| -> R<bool> {
+                    for fv in fvars_tail {
+                        let ty =
+                            crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), fv)?;
+                        if expr_has_any_ind_fvar(&ty, &fvs_c) {
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
+                })?;
+                if !no_rec {
+                    ok = false;
+                    break;
+                }
+            }
+            ok
+        } else {
+            false
+        };
+        if has_eta {
+            its = its.into_iter().map(|t| t.with_has_eta(true)).collect();
+        }
+
+        // 5. inferLargeElim
+        let has_large_elim = if crate::data::vocab::level::is_never_zero(&ind_sort) {
+            true
+        } else if its.len() == 1 && !its[0].is_impredicative() {
+            its[0].ctors().iter().next().is_none() || its[0].has_eta() || its[0].is_k()
+        } else {
+            false
+        };
+        if has_large_elim {
+            its = its
+                .into_iter()
+                .map(|t| t.with_has_large_elim(true))
+                .collect();
+        }
+
+        Ok(LList::from_vec(its))
+    })
+}
+
 /// `mkInductiveDeclCore callback vars elabs rs scopeLevelNames`: the constructors elaborated, the
 /// parameters analyzed (section variables and promoted indices), the universes inferred and
 /// checked, then `callback` with the resulting context.
@@ -2225,6 +2449,11 @@ fn mk_inductive_decl_core_body(
             pre.view_().decl_name().clone(),
             pre.r#type().clone(),
             elab2.ctors().clone(),
+            false,
+            false,
+            false,
+            false,
+            false,
         ));
         elabs2.push(elab2);
     }
@@ -2381,6 +2610,7 @@ fn with_used_body(
         Ok(unit())
     })?;
     let used_level_names = collect_level_params_in_inductive(&ind_types);
+    let ind_types = infer_inductive_flags(m, num_params, &ind_f_vars, ind_types)?;
     let r = crate::elab::decl_util::sort_decl_level_params(
         scope_level_names,
         all_user_level_names.clone(),
@@ -4378,6 +4608,11 @@ fn mk_flat_inductive_body(
             ind_type.name().clone(),
             get_bang(new_types, idx, default_expr),
             ListApi::from_vec(ctors),
+            ind_type.is_impredicative(),
+            ind_type.is_k(),
+            ind_type.has_projections(),
+            ind_type.has_eta(),
+            ind_type.has_large_elim(),
         ));
     }
     let ind_types = crate::elab_decl::mutual_inductive::replace_ind_f_vars_with_consts(

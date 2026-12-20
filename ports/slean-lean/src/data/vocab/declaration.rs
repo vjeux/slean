@@ -222,7 +222,11 @@ pub fn mk_inductive_val_ex(
     num_nested: Nat,
     is_rec: bool,
     is_unsafe: bool,
-    is_reflexive: bool,
+    is_impredicative: bool,
+    is_k: bool,
+    has_projections: bool,
+    has_eta: bool,
+    has_large_elim: bool,
 ) -> InductiveVal {
     InductiveVal::mk(
         ConstantVal::mk(n, level_params, ty),
@@ -233,7 +237,11 @@ pub fn mk_inductive_val_ex(
         num_nested,
         is_rec,
         is_unsafe,
-        is_reflexive,
+        is_impredicative,
+        is_k,
+        has_projections,
+        has_eta,
+        has_large_elim,
     )
 }
 /// `InductiveVal.isRecEx v`.
@@ -254,14 +262,46 @@ pub fn inductive_is_rec_ex(v: InductiveVal) -> bool {
 pub fn inductive_is_unsafe_ex(v: InductiveVal) -> bool {
     v.is_unsafe()
 }
-/// `InductiveVal.isReflexiveEx v`.
+/// `InductiveVal.isImpredicativeEx v`.
 #[lean_obj::lean_export(
-    "Lean.InductiveVal.isReflexiveEx",
-    symbol = "lean_inductive_val_is_reflexive",
+    "Lean.InductiveVal.isImpredicativeEx",
+    symbol = "lean_inductive_val_is_impredicative",
     boxed
 )]
-pub fn inductive_is_reflexive_ex(v: InductiveVal) -> bool {
-    v.is_reflexive()
+pub fn inductive_is_impredicative_ex(v: &InductiveVal) -> bool {
+    v.is_impredicative()
+}
+/// `InductiveVal.isKEx v`.
+#[lean_obj::lean_export("Lean.InductiveVal.isKEx", symbol = "lean_inductive_val_is_k", boxed)]
+pub fn inductive_is_k_ex(v: &InductiveVal) -> bool {
+    v.is_k()
+}
+/// `InductiveVal.hasProjectionsEx v`.
+#[lean_obj::lean_export(
+    "Lean.InductiveVal.hasProjectionsEx",
+    symbol = "lean_inductive_val_has_projections",
+    boxed
+)]
+pub fn inductive_has_projections_ex(v: &InductiveVal) -> bool {
+    v.has_projections()
+}
+/// `InductiveVal.hasEtaEx v`.
+#[lean_obj::lean_export(
+    "Lean.InductiveVal.hasEtaEx",
+    symbol = "lean_inductive_val_has_eta",
+    boxed
+)]
+pub fn inductive_has_eta_ex(v: &InductiveVal) -> bool {
+    v.has_eta()
+}
+/// `InductiveVal.hasLargeElimEx v`.
+#[lean_obj::lean_export(
+    "Lean.InductiveVal.hasLargeElimEx",
+    symbol = "lean_inductive_val_has_large_elim",
+    boxed
+)]
+pub fn inductive_has_large_elim_ex(v: &InductiveVal) -> bool {
+    v.has_large_elim()
 }
 /// `InductiveVal.numCtors v`.
 #[lean_obj::lean_export("Lean.InductiveVal.numCtors", boxed)]

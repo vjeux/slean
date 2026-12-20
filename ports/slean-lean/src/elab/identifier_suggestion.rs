@@ -265,7 +265,12 @@ pub fn init_fn() -> Result<Prod<Ext, Ext>, IoError> {
         LString::new("suggest_for").into_obj(),
         attr.clone().into_obj(),
     );
-    let r#impl = AttributeImpl::mk(core, add.into_obj(), erase_pap(attr.into_obj()).into_obj());
+    let r#impl = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase_pap(attr.into_obj()).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(r#impl)?;
     Ok(Prod::<Ext, Ext>::new(
         Ext::from_obj(e2i),

@@ -37,7 +37,7 @@ crate::meta_match_name! {
 #[derive(Clone)]
 pub struct Cx {
     root_type: Expr,
-    field_q: Option<(Name, Name)>,
+    field_q: Option<(Name, MessageData)>,
 }
 
 /// The state: the inductive types, applied to their parameters, being checked or accepted.
@@ -55,10 +55,10 @@ fn throw_unsupported<T>(m: &mut MetaM<'_>, cx: &Cx, ty: &Expr, reason: MessageDa
         m!("it contains values of type", indent_expr(ty), "\nwhich")
     };
     let loc = match &cx.field_q {
-        Some((ctor_name, field_name)) => m!(
-            " (in field `",
-            field_name.clone(),
-            "` of constructor `",
+        Some((ctor_name, field)) => m!(
+            " (in ",
+            field.clone(),
+            " of constructor `",
             const_name(ctor_name),
             "`)"
         ),
@@ -225,7 +225,7 @@ fn check_inductive(
                     let field_name = fvar_user_name(m, field)?;
                     let cx = Cx {
                         root_type: cx.root_type.clone(),
-                        field_q: Some((ctor_name.clone(), field_name)),
+                        field_q: Some((ctor_name.clone(), m!("field `", field_name, "`"))),
                     };
                     let field_type = infer_type(m, field)?;
                     check(m, &cx, st, &field_type)?;

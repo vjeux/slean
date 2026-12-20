@@ -23,9 +23,51 @@ pub struct Fanin {
     val: lean_obj::Nat,
 }
 
+#[lean_obj::lean_struct("Std.Internal.Sat.AIG.BinaryInput")]
+pub struct BinaryInput<T0> {
+    lhs: Ref<T0>,
+    rhs: Ref<T0>,
+}
+
+#[lean_obj::lean_struct("Std.Internal.Sat.AIG.Entrypoint")]
+pub struct Entrypoint<T0> {
+    aig: AIG<T0>,
+    r#ref: Ref<T0>,
+}
+
+#[lean_obj::lean_struct("Std.Internal.Sat.AIG.Ref")]
+pub struct Ref<T0> {
+    gate: lean_obj::Nat,
+    invert: bool,
+}
+
+#[lean_obj::lean_struct("Std.Internal.Sat.AIG.RefVec", trivial)]
+pub struct RefVec<T0> {
+    refs: crate::init::data::vector::basic::Vector<Fanin>,
+}
+
+#[lean_obj::lean_struct("Std.Internal.Sat.AIG.RefVecEntry")]
+pub struct RefVecEntry<T0> {
+    aig: AIG<T0>,
+    vec: RefVec<T0>,
+}
+
+#[lean_obj::lean_struct("Std.Internal.Sat.AIG.TernaryInput")]
+pub struct TernaryInput<T0> {
+    discr: Ref<T0>,
+    lhs: Ref<T0>,
+    rhs: Ref<T0>,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AIG<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Decl<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Fanin;
+    pub struct BinaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct Entrypoint<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct Ref<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct RefVec<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct RefVecEntry<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct TernaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

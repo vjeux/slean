@@ -12,9 +12,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, InductiveValApi};
 use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment, LeanEnvironmentApi};
-use lean_types::lean::util::collect_axioms::{
-    ExportedAxiomsState, ExportedAxiomsStateApi, State, StateApi,
-};
+use lean_types::lean::util::collect_axioms::{State, StateApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
@@ -141,9 +139,23 @@ fn run<R>(
         seen: Seen::from_obj(s.seen().clone()),
         axioms: s.axioms().clone(),
     };
+    let unresolved = s.unresolved().clone();
+    let index = s.index().clone();
+    let stack = s.stack().clone();
+    let lowlink = s.lowlink().clone();
     drop(s);
     let r = f(&mut m);
-    (r, State::mk(m.seen.into_obj(), m.axioms))
+    (
+        r,
+        State::mk(
+            m.seen.into_obj(),
+            m.axioms,
+            unresolved,
+            index,
+            stack,
+            lowlink,
+        ),
+    )
 }
 
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
@@ -186,11 +198,7 @@ pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) 
     "_private.Lean.Util.CollectAxioms.0.Lean.ExportedAxiomsState.find?",
     boxed
 )]
-pub fn exported_find_q(
-    s: &ExportedAxiomsState,
-    env: &LeanEnvironment,
-    c: Name,
-) -> LOption<LArray<Name>> {
+pub fn exported_find_q(s: &Obj, env: &LeanEnvironment, c: Name) -> LOption<LArray<Name>> {
     let c = &c;
     let Some(idx) = get_module_idx_for_q(env, c)
         .get()
@@ -199,7 +207,8 @@ pub fn exported_find_q(
     else {
         return LOption::none();
     };
-    let Some(entries) = s.imported_module_entries().get(idx) else {
+    let imported = LArray::<Obj>::cast_ref(s);
+    let Some(entries) = imported.get(idx) else {
         return LOption::none();
     };
     // `binSearch (c, #[]) (Name.quickLt ·.1 ·.1)`.
@@ -225,6 +234,10 @@ pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
     let init = CState::mk(
         TreeMap::<Name, Obj>::empty().into_obj(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
+        TreeMap::<Name, lean_obj::Nat>::empty().into_obj(),
+        LArray::new(),
+        lean_obj::Nat::small(0),
     );
     let r = Closure::cast_ref(&x).apply2(env.into_obj(), init.into_obj());
     Prod::<Obj, Obj>::from_obj(r).fst().clone()
@@ -323,7 +336,7 @@ pub fn init_fn_exported_axioms_ext() -> Result<
     lean_types::lean::environment::PersistentEnvExtension<
         Prod<Name, LArray<Name>>,
         Prod<Name, LArray<Name>>,
-        ExportedAxiomsState,
+        Obj,
     >,
     lean_types::init::system::io_error::Error,
 > {
@@ -446,7 +459,14 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
         names
     });
     let find = eae_find_q_pap(s);
-    let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
+    let init = State::mk(
+        Seen::empty().into_obj(),
+        NameSet::empty(),
+        NameSet::empty(),
+        TreeMap::<Name, lean_obj::Nat>::empty().into_obj(),
+        LArray::new(),
+        lean_obj::Nat::small(0),
+    );
     let (mut entries, _) = run(find.into_obj(), &private_env, init, |m| {
         all_names
             .iter()

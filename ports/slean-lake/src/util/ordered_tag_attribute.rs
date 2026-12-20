@@ -167,6 +167,7 @@ pub fn register_ordered_tag_attribute(
         attr_core,
         add.into_obj(),
         rota_lam_4_pap(name.into_obj()).into_obj(),
+        slean_lean::env::attributes::default_forwarded_attrs(),
     );
     slean_lean::env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(Obj::new_ctor(0, [attr.into_obj(), ext], 0).finish())

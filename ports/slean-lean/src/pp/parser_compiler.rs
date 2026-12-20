@@ -564,6 +564,7 @@ pub fn register_combinator_attribute(
         core,
         combinator_attr_add(Obj::boxed(0), ext.clone()).into_obj(),
         combinator_attr_erase(name).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(CombinatorAttribute::mk(attr, ext))

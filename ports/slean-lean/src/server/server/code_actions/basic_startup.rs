@@ -148,7 +148,12 @@ fn mk_provider_attr(builtin: bool, attr: Name) -> Result<(), IoError> {
         attr.clone().into_obj(),
     );
     let erase = provider_attr_erase_pap(attr.into_obj());
-    let r#impl = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let r#impl = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(shared(r#impl)).map(drop)
 }
 

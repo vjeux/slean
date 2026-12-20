@@ -45,8 +45,8 @@ use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
     CooperSplit, CooperSplitProofView, DiseqCnstr, DiseqCnstrProofView, DvdCnstr,
-    DvdCnstrProofView, EqCnstr, EqCnstrProofView, LeCnstr, LeCnstrProofView, OrHullAlt, OrHullKind,
-    State as CState, UnsatProof, UnsatProofView,
+    DvdCnstrProofView, EqCnstr, EqCnstrProofView, LeCnstr, LeCnstrProofView, OrHullAtom,
+    OrHullKind, State as CState, UnsatProof, UnsatProofView,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{CutsatProofM, GoalM};
@@ -586,42 +586,33 @@ fn denote_expr_using_curr_vars(m: &mut PM<'_>, p: &Poly) -> Res<Expr> {
     Ok(denote_poly(&vars, p))
 }
 
-/// `mkOrHullAltProof q d h alt` (private): a proof of `q.denote' ctx ≤ 0` given `h : d`, where
-/// `q` is the declaration of an `.orHull` constraint and `alt` the disjunct `d` stands for.
-fn mk_or_hull_alt_proof(m: &mut PM<'_>, q: &Expr, d: Expr, h: Expr, alt: &OrHullAlt) -> Res<Expr> {
-    let (mut d, mut h) = (d, h);
-    for right in alt.path().iter() {
-        let (head, args) = spine(&d);
-        let Some([a, b]) = app_of(&head, &args, AND.get(), 2) else {
-            return throw_error(
-                goal(m),
-                m!(
-                    "`grind` internal error, conjunction expected",
-                    indent_expr(&d)
-                ),
-            );
-        };
-        let (a, b) = (a.clone(), b.clone());
-        (d, h) = if right.get() {
-            let h2 = apps(cnst0(AND_RIGHT.get()), [a, b.clone(), h]);
-            (b, h2)
-        } else {
-            let h2 = apps(cnst0(AND_LEFT.get()), [a.clone(), b, h]);
-            (a, h2)
-        };
-    }
-    if let Some(thm) = alt.to_int_thm_q().get() {
+/// `mkOrHullAtomProof q k atom h` (Lean v4.38): a proof of `q.denote' ctx ≤ 0` given `h : atom`.
+fn mk_or_hull_atom_proof(
+    m: &mut PM<'_>,
+    q: &Expr,
+    k: &Int,
+    atom: &OrHullAtom,
+    mut h: Expr,
+) -> Res<Expr> {
+    if let Some(thm) = atom.to_int_thm_q().get() {
         h = Expr::app(thm.clone(), h);
     }
     let p = poly_ops::expr_norm(&lean_types::init::data::int::linear::Expr::sub(
-        alt.lhs().clone(),
-        alt.rhs().clone(),
+        atom.lhs().clone(),
+        atom.rhs().clone(),
     ));
+    let p_k = poly_ops::get_const(&p);
+    let atom_k = if matches!(atom.kind(), OrHullKind::EqNeg) {
+        p_k.neg()
+    } else {
+        p_k
+    };
+    let delta = atom_k.sub(k);
     let ctx = get_context(m)?;
-    let lhs = mk_expr_decl(m, alt.lhs())?;
-    let rhs = mk_expr_decl(m, alt.rhs())?;
+    let lhs = mk_expr_decl(m, atom.lhs())?;
+    let rhs = mk_expr_decl(m, atom.rhs())?;
     let p_decl = mk_poly_decl(m, &p)?;
-    match alt.kind() {
+    match atom.kind() {
         OrHullKind::Le => {
             let refl = mk_poly_refl(m, &p)?;
             let hp = apps(
@@ -630,7 +621,7 @@ fn mk_or_hull_alt_proof(m: &mut PM<'_>, q: &Expr, d: Expr, h: Expr, alt: &OrHull
             );
             Ok(apps(
                 lin("le_weaken"),
-                [ctx, p_decl, q.clone(), i(alt.k()), refl_true(), hp],
+                [ctx, p_decl, q.clone(), i(&delta), refl_true(), hp],
             ))
         }
         kind => {
@@ -646,52 +637,77 @@ fn mk_or_hull_alt_proof(m: &mut PM<'_>, q: &Expr, d: Expr, h: Expr, alt: &OrHull
             };
             Ok(apps(
                 lin(thm),
-                [ctx, p_decl, q.clone(), i(alt.k()), refl_true(), hp],
+                [ctx, p_decl, q.clone(), i(&delta), refl_true(), hp],
             ))
         }
     }
 }
 
-/// `mkOrHullProof q motive e h alts` (private): a proof of `motive := q.denote' ctx ≤ 0` given
-/// `h : e`, by cases on the disjunction `e`.
+/// `Formula.prove e motive h support (mkOrHullAtomProof q k)` (Lean v4.38).
 fn mk_or_hull_proof(
     m: &mut PM<'_>,
     q: &Expr,
+    k: &Int,
     motive: &Expr,
     e: Expr,
     h: Expr,
-    alts: &[OrHullAlt],
-) -> Res<Expr> {
-    match alts {
-        [] => throw_error(goal(m), m!("`grind` internal error, empty disjunction")),
-        [alt] => mk_or_hull_alt_proof(m, q, e, h, alt),
-        [alt, rest @ ..] => {
-            let (head, args) = spine(&e);
-            let Some([a, b]) = app_of(&head, &args, OR.get(), 2) else {
-                return throw_error(
-                    goal(m),
-                    m!(
-                        "`grind` internal error, disjunction expected",
-                        indent_expr(&e)
-                    ),
-                );
-            };
-            let (a, b) = (a.clone(), b.clone());
-            let f = mk_or_hull_alt_proof(m, q, a.clone(), Expr::bvar(Nat::small(0)), alt)?;
-            let g = mk_or_hull_proof(m, q, motive, b.clone(), Expr::bvar(Nat::small(0)), rest)?;
-            Ok(apps(
-                cnst0(OR_ELIM.get()),
-                [
-                    a.clone(),
-                    b.clone(),
-                    motive.clone(),
-                    h,
-                    Expr::lam(H.get().clone(), a, f, BinderInfo::Default),
-                    Expr::lam(H.get().clone(), b, g, BinderInfo::Default),
-                ],
-            ))
-        }
+    support: &lean_obj::Obj,
+) -> Res<Option<Expr>> {
+    let opt = LOption::<OrHullAtom>::from_obj(
+        lean_obj::closure::Closure::cast_ref(support).apply(vec![e.clone().into_obj()]),
+    );
+    if let Some(atom) = opt.get() {
+        return Ok(Some(mk_or_hull_atom_proof(m, q, k, atom, h)?));
     }
+    let (head, args) = spine(&e);
+    if let Some([a, b]) = app_of(&head, &args, OR.get(), 2) {
+        let (a, b) = (a.clone(), b.clone());
+        let Some(fa) = mk_or_hull_proof(
+            m,
+            q,
+            k,
+            motive,
+            a.clone(),
+            Expr::bvar(Nat::small(0)),
+            support,
+        )?
+        else {
+            return Ok(None);
+        };
+        let Some(fb) = mk_or_hull_proof(
+            m,
+            q,
+            k,
+            motive,
+            b.clone(),
+            Expr::bvar(Nat::small(0)),
+            support,
+        )?
+        else {
+            return Ok(None);
+        };
+        return Ok(Some(apps(
+            cnst0(OR_ELIM.get()),
+            [
+                a.clone(),
+                b.clone(),
+                motive.clone(),
+                h,
+                Expr::lam(H.get().clone(), a, fa, BinderInfo::Default),
+                Expr::lam(H.get().clone(), b, fb, BinderInfo::Default),
+            ],
+        )));
+    }
+    if let Some([a, b]) = app_of(&head, &args, AND.get(), 2) {
+        let (a, b) = (a.clone(), b.clone());
+        let hl = apps(cnst0(AND_LEFT.get()), [a.clone(), b.clone(), h.clone()]);
+        if let Some(pa) = mk_or_hull_proof(m, q, k, motive, a.clone(), hl, support)? {
+            return Ok(Some(pa));
+        }
+        let hr = apps(cnst0(AND_RIGHT.get()), [a, b.clone(), h]);
+        return mk_or_hull_proof(m, q, k, motive, b, hr, support);
+    }
+    Ok(None)
 }
 
 fn i(k: &Int) -> Expr {
@@ -1780,8 +1796,9 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                     }
                 }
             }
-            LeCnstrProofView::OrHull { e, alts } => {
+            LeCnstrProofView::OrHull { e, support } => {
                 let q = mk_poly_decl(m, &p2)?;
+                let k = poly_ops::get_const(&p2);
                 let ctx = get_context(m)?;
                 let motive = crate::data::vocab::expr3::mk_int_le(
                     apps(cnst0(POLY_DENOTE_PRIME.get()), [ctx, q.clone()]),
@@ -1789,8 +1806,13 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 );
                 let he = crate::grind::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
                 let h = crate::meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), he)?;
-                let alts: Vec<OrHullAlt> = alts.iter().cloned().collect();
-                mk_or_hull_proof(m, &q, &motive, e.clone(), h, &alts)
+                match mk_or_hull_proof(m, &q, &k, &motive, e.clone(), h, support)? {
+                    Some(pf) => Ok(pf),
+                    None => throw_error(
+                        goal(m),
+                        m!("`grind` internal error, failed to reconstruct or-hull proof"),
+                    ),
+                }
             }
             LeCnstrProofView::Reorder { c } => {
                 let c = c.clone();

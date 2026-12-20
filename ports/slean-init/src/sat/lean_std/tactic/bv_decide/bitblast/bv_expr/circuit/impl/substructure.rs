@@ -11,7 +11,7 @@ use crate::sat::lean_std::sat::aig::cached::{Builder, R};
 use crate::sat::lean_std::sat::aig::{cached_gates, r#if};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
+use lean_types::lean_std::internal::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBit, BVLogicalExpr, BVLogicalExprApi as _, BVLogicalExprView, Gate,
 };
@@ -134,7 +134,7 @@ pub fn entry_cache_insert(
     expr: BVLogicalExpr,
     r: &Ref<BVBit>,
 ) -> Cache {
-    use lean_types::lean_std::sat::aig::basic::RefApi as _;
+    use lean_types::lean_std::internal::sat::aig::basic::RefApi as _;
     let r = R {
         gate: r.gate().to_u64().expect("bv_decide: a Ref indexes the AIG"),
         invert: r.invert(),
@@ -341,7 +341,7 @@ pub fn bitblast(expr: BVLogicalExpr) -> Entrypoint<BVBit> {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure")] pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure")] pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Internal.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
         let v6955_x_1 = boxed(0);
         let v6955_x_2 = nat(16);
         let v6956_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v6955_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v6955_x_1.clone(); n])) };

@@ -189,7 +189,12 @@ pub fn simple_measures(
                         false,
                         f,
                     );
-                    ret.push(BasicMeasure::mk(tm, nat_fn));
+                    ret.push(BasicMeasure::mk(
+                        tm,
+                        lean_types::lean::elab::pre_definition::wf::guess_lex::MeasureCmp::nat(
+                            nat_fn,
+                        ),
+                    ));
                 }
                 Ok(ret)
             })
@@ -1567,7 +1572,10 @@ pub fn complex_measures(
                                 false,
                                 f.clone(),
                             );
-                            measures.push(BasicMeasure::mk(tm, f));
+                            measures.push(BasicMeasure::mk(
+                                tm,
+                                lean_types::lean::elab::pre_definition::wf::guess_lex::MeasureCmp::nat(f),
+                            ));
                         }
                     }
                     Ok(measures)
@@ -2222,10 +2230,19 @@ pub fn eval_rec_call(
     let callee_measure = pick(callee_measures, callee_measure_idx);
     let ctxt = rcc.ctxt().clone();
     saved_local_context_run_with(m, &ctxt, |m| {
-        let param =
-            crate::data::vocab::expr2::beta(caller_measure.nat_fn().clone(), rcc.params().clone());
-        let arg =
-            crate::data::vocab::expr2::beta(callee_measure.nat_fn().clone(), rcc.args().clone());
+        use lean_types::lean::elab::pre_definition::wf::guess_lex::MeasureCmpView;
+        let caller_fn = match caller_measure.cmp().view() {
+            MeasureCmpView::Nat { nat_fn } => nat_fn.clone(),
+            MeasureCmpView::WfRel => caller_measure.to_termination_measure().r#fn().clone(),
+            MeasureCmpView::_Phantom(..) => unreachable!(),
+        };
+        let callee_fn = match callee_measure.cmp().view() {
+            MeasureCmpView::Nat { nat_fn } => nat_fn.clone(),
+            MeasureCmpView::WfRel => callee_measure.to_termination_measure().r#fn().clone(),
+            MeasureCmpView::_Phantom(..) => unreachable!(),
+        };
+        let param = crate::data::vocab::expr2::beta(caller_fn, rcc.params().clone());
+        let arg = crate::data::vocab::expr2::beta(callee_fn, rcc.args().clone());
         {
             let (caller, callee, p, a) = (
                 rcc.caller().clone(),

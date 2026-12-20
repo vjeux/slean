@@ -6,10 +6,10 @@ use super::cached::{Builder, R, entry};
 use super::cached_gates::or;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{
+use lean_types::lean_std::internal::sat::aig::basic::{
     AIG, Entrypoint, Fanin, Ref, RefVec, RefVecEntry, RefVecEntryApi, TernaryInput, TernaryInputApi,
 };
-use lean_types::lean_std::sat::aig::r#if::{IfInput, IfInputApi};
+use lean_types::lean_std::internal::sat::aig::r#if::{IfInput, IfInputApi};
 
 /// `mkIfCached`'s gates.
 pub(crate) fn if_gates(b: &mut Builder<'_>, discr: R, lhs: R, rhs: R) -> R {
@@ -21,7 +21,7 @@ pub(crate) fn if_gates(b: &mut Builder<'_>, discr: R, lhs: R, rhs: R) -> R {
 }
 
 /// `mkIfCached aig input`.
-#[lean_obj::lean_export("Std.Sat.AIG.mkIfCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkIfCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_if_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -56,7 +56,7 @@ fn get(v: &RefVec<Obj>, i: usize) -> R {
 /// `RefVec.ite.go aig curr hcurr discr lhs rhs s`: `s` extended with `mkIfCached`'s gate of each
 /// bit from `curr` to `w`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Std.Sat.AIG.RefVec.ite.go", erased = [0, 6], boxed, red_arg(x1, x2, x3 borrowed, x4, x5, x7, x8 borrowed, x9 borrowed, x10), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.RefVec.ite.go", erased = [0, 6], boxed, red_arg(x1, x2, x3 borrowed, x4, x5, x7, x8 borrowed, x9 borrowed, x10), red_arg_boxed)]
 pub fn ref_vec_ite_go(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -85,7 +85,7 @@ pub fn ref_vec_ite_go(
 }
 
 /// `RefVec.ite aig ⟨discr, lhs, rhs⟩`: the bitwise if-then-else of two vectors of width `w`.
-#[lean_obj::lean_export("Std.Sat.AIG.RefVec.ite", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4, x5), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.RefVec.ite", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4, x5), red_arg_boxed)]
 pub fn ref_vec_ite(
     inst1: Hashable<Obj>,
     inst2: Obj,

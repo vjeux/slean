@@ -211,11 +211,22 @@ pub fn elab_attr<H: crate::elab::util::MacroLiftM>(
         }
         m.macro_record_extra_mod_use(impl_ref)?;
     }
+    let mut forwarded = Vec::new();
+    let fwd_fn = r#impl.forwarded_attrs().clone();
+    let fwd_stxs = lean_obj::LArray::<Syntax>::from_obj(
+        lean_obj::closure::Closure::cast_ref(&fwd_fn).apply(vec![attr.clone().into_obj()]),
+    );
+    for inst in fwd_stxs.iter() {
+        if let Ok(a) = elab_attr(m, inst) {
+            forwarded.push(a);
+        }
+    }
     Ok(lean_types::lean::elab::attributes::Attribute::mk(
         attr_kind,
         attr_name,
         attr,
         lean_types::Option::none(),
+        lean_obj::LArray::from_vec(forwarded),
     ))
 }
 

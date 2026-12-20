@@ -198,6 +198,11 @@ pub fn literal_to_json(l: Literal) -> Json {
     match l.view() {
         LiteralView::NatVal { val } => obj(vec![("natVal", json_nat(val.clone()))]),
         LiteralView::StrVal { val } => obj(vec![("strVal", Json::str(val.clone()))]),
+        LiteralView::ByteArrayVal { val } => {
+            let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
+            let q = crate::compiler_ir::compiler::ir::format::byte_array_quote(ba.as_slice());
+            obj(vec![("byteArrayVal", Json::str(LString::new(&q)))])
+        }
     }
 }
 

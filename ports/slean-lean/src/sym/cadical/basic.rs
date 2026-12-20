@@ -148,7 +148,7 @@ pub fn solver_state(s: &Solver) -> State {
 /// `Solver.clause s clause`: the clause's literals added, then its terminating 0.
 pub fn solver_clause(
     s: &Solver,
-    clause: &lean_types::lean_std::sat::cnf::basic::Clause<Nat>,
+    clause: &lean_types::lean_std::internal::sat::cnf::basic::Clause<Nat>,
 ) -> IoRes<()> {
     if !state_is_valid(solver_state(s)) {
         assert_failed(
@@ -413,7 +413,7 @@ pub fn entry_solver_state(s: &Solver) -> State {
 #[lean_obj::lean_export("Lean.Cadical.Solver.clause", io, boxed)]
 pub fn entry_solver_clause(
     s: &Solver,
-    clause: &lean_types::lean_std::sat::cnf::basic::Clause<Nat>,
+    clause: &lean_types::lean_std::internal::sat::cnf::basic::Clause<Nat>,
 ) -> IoRes<()> {
     solver_clause(s, clause)
 }

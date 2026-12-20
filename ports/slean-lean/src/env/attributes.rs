@@ -1317,12 +1317,21 @@ pub fn register_tag_attribute(
         attr_core,
         add.into_obj(),
         rta_erase_lam_pap(name.into_obj()).into_obj(),
+        default_forwarded_attrs(),
     );
     register_builtin_attribute(attr.clone())?;
     Ok(TagAttribute::mk(
         attr,
         lean_obj::Lean::from_obj(ext.into_obj()),
     ))
+}
+
+/// Default `AttributeImpl.forwardedAttrs`: `fun _ => #[]` (Lean v4.38, Lean/Attributes.lean).
+pub fn default_forwarded_attrs() -> Obj {
+    static F: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::closure::Closure::from_fn(1, |_| LArray::<Obj>::new().into_obj()).into_obj()
+    });
+    F.get().clone()
 }
 
 // ----- `registerParametricAttributeExt`, `registerParametricAttributeForExt`,
@@ -1608,6 +1617,7 @@ pub fn register_parametric_attribute_for_ext(
         core.clone(),
         add.into_obj(),
         rpafe_erase_lam_pap(core.into_obj()).into_obj(),
+        default_forwarded_attrs(),
     );
     register_builtin_attribute(attr.clone())?;
     Ok(ParametricAttribute::mk(attr, ext, imp.preserve_order()))
@@ -1872,6 +1882,7 @@ pub fn register_enum_attributes(
             attr_core,
             add.into_obj(),
             rea_erase_lam_pap(name.into_obj()).into_obj(),
+            default_forwarded_attrs(),
         ));
     }
     for a in &attrs {

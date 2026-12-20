@@ -547,6 +547,12 @@ fn lit_value(lit: &LitValue) -> Format {
         LitValueView::Uint64 { val } => text(&val.to_string()),
         LitValueView::Usize { val } => text(&val.to_string()),
         LitValueView::Str { val } => Format::text(string_quote(val.clone())),
+        LitValueView::ByteArray { val } => {
+            let ba = <lean_obj::LByteArray as lean_obj::Value>::from_obj(val.obj().clone());
+            Format::text(lean_obj::LString::new(
+                &crate::compiler_ir::compiler::ir::format::byte_array_quote(ba.as_slice()),
+            ))
+        }
     }
 }
 

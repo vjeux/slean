@@ -2656,7 +2656,15 @@ pub fn command_elab_mutual_def(
         ),
         false,
     );
-    let defs_parsed_snap = DefsParsedSnapshot::mk(snapshot, LArray::from_vec(defs));
+    let post_body_snap = lean_types::lean::language::basic::SnapshotTask::mk(
+        LOption::none(),
+        lean_types::lean::language::basic::ReportingRange::inherit(),
+        LOption::none(),
+        lean_obj::LTask::pure(
+            <lean_types::lean::language::basic::SnapshotTree as lean_types::derive::Inhabited>::default_value(),
+        ),
+    );
+    let defs_parsed_snap = DefsParsedSnapshot::mk(snapshot, LArray::from_vec(defs), post_body_snap);
     if let Some(snap) = snap_q.get() {
         // `.ofTyped defsParsedSnap` (the generic declaration on the snapshot's `TypeName` and
         // `ToSnapshotTree`)

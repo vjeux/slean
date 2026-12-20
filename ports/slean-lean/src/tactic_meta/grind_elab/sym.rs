@@ -343,15 +343,6 @@ pub fn get_or_create_backward_rule_from_term(
     let end = pos_of(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
         term, false,
     ));
-    let pos = lean_types::Prod::new(start, end);
-    let cache = get(t).cache().clone();
-    let by_pos = PersistentHashMap::<lean_types::Prod<Nat, Nat>, BackwardRule>::cast_ref(
-        cache.backward_rule_syntax(),
-    )
-    .clone();
-    if let Some(rule) = by_pos.find(&pos) {
-        return Ok(rule.clone());
-    }
     let term = term.clone();
     let e = crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
         let e = crate::elab::term::term_elab_m::elab_term(
@@ -375,16 +366,6 @@ pub fn get_or_create_backward_rule_from_term(
         List::nil(),
         &lean_types::Option::none(),
     )?;
-    let r2 = rule.clone();
-    modify(t, move |s| {
-        let c = s.cache().clone();
-        let m = PersistentHashMap::<lean_types::Prod<Nat, Nat>, BackwardRule>::cast_ref(
-            c.backward_rule_syntax(),
-        )
-        .clone()
-        .insert(pos, r2);
-        s.with_cache(c.with_backward_rule_syntax(m.into_obj()))
-    });
     Ok(rule)
 }
 

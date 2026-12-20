@@ -7,8 +7,8 @@
 //! its atoms and their polarities (a byte each, 1 for `true`); a `CNF Nat` is its clauses' array.
 
 use lean_obj::{LArray, LByteArray, Nat, Obj, Value};
-use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
-use lean_types::lean_std::sat::cnf::basic::{Clause, ClauseApi};
+use lean_types::lean_std::internal::sat::cnf::basic::{CNF, CNFApi};
+use lean_types::lean_std::internal::sat::cnf::basic::{Clause, ClauseApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::internal::assignment::{
     AssignValue, Assignment,
 };

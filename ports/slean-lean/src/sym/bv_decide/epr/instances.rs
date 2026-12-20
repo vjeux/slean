@@ -59,7 +59,6 @@ pub mod lean_consts {
     use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
         BvPredInfo, BvSortInfo, EprBvProblem, EprProblem, PredInfo, QuantifiedFact, SortInfo,
     };
-    use lean_types::lean::meta::tactic::bv_decide::epr::bit_vec::VarInfo;
     use lean_types::lean::meta::tactic::bv_decide::epr::inst_sets::{InstClass, InstSets};
     use lean_types::lean::meta::tactic::bv_decide::epr::pass::SortCandidate;
 
@@ -106,8 +105,4 @@ pub mod lean_consts {
         lean_obj::Value::into_obj(<SortCandidate as lean_types::derive::Inhabited>::default_value())
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.EPR.Pass.0.Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSortCandidate", module = "Lean.Meta.Tactic.BVDecide.EPR.Pass")] pub c_l_private_lean_meta_tactic_bvdecide_epr_pass_instinhabitedsortcandidate "_private.Lean.Meta.Tactic.BVDecide.EPR.Pass.0.Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSortCandidate" = { c_l_lean_meta_tactic_bvdecide_epr_instinhabitedsortcandidate_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedVarInfo.default", module = "Lean.Meta.Tactic.BVDecide.EPR.BitVec")] pub c_l_lean_meta_tactic_bvdecide_epr_instinhabitedvarinfo_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedVarInfo.default" = {
-        lean_obj::Value::into_obj(<VarInfo as lean_types::derive::Inhabited>::default_value())
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.EPR.BitVec.0.Lean.Meta.Tactic.BVDecide.EPR.instInhabitedVarInfo", module = "Lean.Meta.Tactic.BVDecide.EPR.BitVec")] pub c_l_private_lean_meta_tactic_bvdecide_epr_bitvec_instinhabitedvarinfo "_private.Lean.Meta.Tactic.BVDecide.EPR.BitVec.0.Lean.Meta.Tactic.BVDecide.EPR.instInhabitedVarInfo" = { c_l_lean_meta_tactic_bvdecide_epr_instinhabitedvarinfo_default() } }
 }

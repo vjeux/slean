@@ -193,7 +193,10 @@ fn mk_below_inductive(
         ));
         minor_idx += 1;
     }
-    Ok((minor_idx, InductiveType::mk(name, ty, list(ctors))))
+    Ok((
+        minor_idx,
+        InductiveType::mk(name, ty, list(ctors), true, false, false, false, false),
+    ))
 }
 
 /// `mkBelowInductives ctx`.

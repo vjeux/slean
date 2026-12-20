@@ -786,6 +786,7 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
             name_of(n),
             Syntax::missing(),
             lean_types::Option::none(),
+            LArray::new(),
         )
     };
     let attrs = LArray::from_vec(vec![attr("cases_eliminator"), attr("elab_as_elim")]);

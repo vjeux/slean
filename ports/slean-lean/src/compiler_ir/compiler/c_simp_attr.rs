@@ -268,6 +268,7 @@ pub fn init_fn() -> Result<(), lean_types::init::system::io_error::Error> {
         core,
         init_fn_add(attr.clone().into_obj()).into_obj(),
         init_fn_erase(attr.into_obj()).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(lean_obj::Shared::new(imp).into_inner())
         .map(|_| ())

@@ -1923,6 +1923,7 @@ fn main(
             Ok(Some(MatchUnifyResult::mk(
                 to_list(&u.us),
                 LArray::from_vec(u.args),
+                false,
                 LArray::from_vec(unresolved),
             )))
         }

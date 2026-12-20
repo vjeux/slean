@@ -253,7 +253,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::init::system::io::{"IO.FS.DirEntry", "IO.FS.FileType", "IO.FS.Metadata", "IO.FS.SystemTime", "IO.TaskState"} in "Init.System.IO";
     derived ::lean_types::lean_std::internal::parsec::basic::{"Std.Internal.Parsec.Error"} in "Std.Internal.Parsec.Basic";
     derived ::lean_types::lean_std::internal::uv::system::{"Std.Internal.UV.System.CPUInfo", "Std.Internal.UV.System.CPUTimes", "Std.Internal.UV.System.GroupInfo", "Std.Internal.UV.System.PasswdInfo", "Std.Internal.UV.System.RUsage", "Std.Internal.UV.System.UnameInfo"} in "Std.Internal.UV.System";
-    derived ::lean_types::lean_std::sat::aig::basic::{"Std.Sat.AIG.Decl", "Std.Sat.AIG.Fanin"} in "Std.Sat.AIG.Basic";
+    derived ::lean_types::lean_std::internal::sat::aig::basic::{"Std.Internal.Sat.AIG.Decl", "Std.Internal.Sat.AIG.Fanin"} in "Std.Internal.Sat.AIG.Basic";
     derived ::lean_types::lean_std::sync::broadcast::{"Std.Broadcast.Error"} in "Std.Sync.Broadcast";
     derived ::lean_types::lean_std::sync::cancellation_token::{"Std.CancellationReason"} in "Std.Sync.CancellationToken";
     derived ::lean_types::lean_std::sync::channel::{"Std.CloseableChannel.Error"} in "Std.Sync.Channel";

@@ -97,7 +97,7 @@ pub fn mk_backward_rule_for_split_cached(
         _ => unreachable!(),
     };
     let key = Prod::new(cache_key, wp_key(info));
-    if let Some(rule) = v.with_state(|s| s.split_backward_rule_cache().get(&key).cloned()) {
+    if let Some(rule) = v.with_state(|s| s.wp_split_backward_rule_cache().get(&key).cloned()) {
         return Ok(rule);
     }
     let rule = super::rule_construction::mk_backward_rule_for_split(meta_v(v), split_info, info)?;
@@ -108,7 +108,7 @@ pub fn mk_backward_rule_for_split_cached(
         crate::core::rt::fields::modify_field_as(
             st,
             1,
-            |st| st.split_backward_rule_cache(),
+            |st| st.wp_split_backward_rule_cache(),
             |c| c.insert(key, r2),
         )
     });

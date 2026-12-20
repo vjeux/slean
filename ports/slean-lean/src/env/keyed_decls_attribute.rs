@@ -117,65 +117,15 @@ pub fn add_builtin(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
-    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
-    let r = attr.table_ref();
-    match pending.iter_mut().find(|(t, _)| t.get().ptr_eq(r)) {
-        Some((_, es)) => es.push(lean_obj::Shared::new(v)),
-        None => pending.push((
-            lean_obj::Shared::new(r.clone()),
-            vec![lean_obj::Shared::new(v)],
-        )),
-    }
+    let r =
+        lean_obj::monad::LeanRef::new(attr.builtins_ref().clone()).expect("builtinsRef: an IO.Ref");
+    r.modify(|xs| List::cons(v, List::from_obj(xs)).into_obj());
     Ok(())
 }
 
-/// Builtin entries added since their table was last read, by table reference (spec 017 FR24).
-/// `addBuiltin` inserts into the table its `IO.Ref` holds, and the reference is persistent (a
-/// `builtin_initialize`'s), so that table is multi-threaded and never exclusive: each insertion
-/// would copy it (Lean's #17072: the hundreds of builtin elaborators, parenthesizers, … made it
-/// quadratic). The entries wait here instead, and are inserted together, in their order, when the
-/// table is read (`mkInitial`, its only reader): the table read is the one the insertions build
-/// one by one. Each entry keeps its reference alive, so the reference's address is never reused
-/// while it has entries waiting.
-static PENDING: std::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
-    std::sync::Mutex::new(Vec::new());
-
-/// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
-/// table taken out of the reference is copied by the first insertion only (the rest update the
-/// copy in place), then put back.
-fn flush_pending(table_ref: &Obj) {
-    let entries = {
-        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
-        match pending.iter().position(|(t, _)| t.get().ptr_eq(table_ref)) {
-            Some(i) => pending.swap_remove(i).1,
-            None => return,
-        }
-    };
-    let r = lean_obj::monad::LeanRef::new(table_ref.clone()).expect("tableRef: an IO.Ref");
-    r.modify(|t| {
-        entries
-            .into_iter()
-            .fold(Table::from_obj(t), |t, e| table_insert(t, e.into_inner()))
-            .into_obj()
-    });
-}
-
-/// Inserts every builtin entry still waiting (spec 017 FR24) into its table, through the table's
-/// reference. An import image's snapshot of the `[init]` effects (slean-image) calls it at the
-/// edges of the window it records: the window's table writes then go through their references,
-/// which the snapshot sees, and a process that restores the snapshot starts from the same tables
-/// as the one that made it (rather than inserting entries already in the restored tables).
-pub fn flush_all_pending() {
-    let tables: Vec<Obj> = PENDING
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .iter()
-        .map(|(t, _)| t.get().clone())
-        .collect();
-    for t in &tables {
-        flush_pending(t);
-    }
-}
+/// Compatibility hook for import images (v4.38 stores builtins directly in `builtinsRef` as an
+/// O(1)-cons list, so there is no separate pending queue to flush).
+pub fn flush_all_pending() {}
 
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
 /// (folded as `SMap.fold` does: the stage-1 hash map, then the stage-2 persistent map).
@@ -261,12 +211,17 @@ lean_obj::import! {
     fn st_ref_get_k(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
-/// `init`'s `mkInitial` (`_lam_4`, given the table's reference; an `IO` action returning its
-/// `EST.Out` cell): `return mkStateOfTable (← tableRef.get)`.
+/// `init`'s `mkInitial` (`_lam_4`, given `builtinsRef`; an `IO` action returning its `EST.Out`
+/// cell): `return mkStateOfTable <| (← builtinsRef.get).reverse.foldl Table.insert {}`.
 #[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_4", world, boxed)]
-pub fn kda_mk_initial_lam(table_ref: &Obj) -> Obj {
-    flush_pending(table_ref);
-    let t = st_ref_get_k(table_ref);
+pub fn kda_mk_initial_lam(builtins_ref: &Obj) -> Obj {
+    let list = List::<Entry>::from_obj(st_ref_get_k(builtins_ref));
+    let mut entries: Vec<Entry> = list.iter().cloned().collect();
+    entries.reverse();
+    let t = entries
+        .into_iter()
+        .fold(Table::empty(), |t, e| table_insert(t, e))
+        .into_obj();
     lean_obj::closure::est_out(Ok(mk_state_of_table(t).into_obj()))
 }
 
@@ -634,10 +589,10 @@ pub fn init(
     };
     use lean_types::lean::keyed_decls_attribute::{DefApi, KeyedDeclsAttributeApi};
     let after_compilation = || AttributeApplicationTime::AfterCompilation;
-    let table_ref = st_mk_ref_k(Table::empty().into_obj());
+    let builtins_ref = st_mk_ref_k(List::<Entry>::nil().into_obj());
     let d = crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         attr_decl_name.clone(),
-        kda_mk_initial_lam_pap(table_ref.clone()).into_obj(),
+        kda_mk_initial_lam_pap(builtins_ref.clone()).into_obj(),
         kda_of_olean_entry_lam_pap(df.clone().into_obj()).into_obj(),
         kda_to_olean_entry_lam_pap().into_obj(),
         kda_insert_pap().into_obj(),
@@ -676,6 +631,7 @@ pub fn init(
             core,
             add.into_obj(),
             erase.into_obj(),
+            crate::env::attributes::default_forwarded_attrs(),
         ))?;
     }
     let add = kda_add_lam_pap(
@@ -703,8 +659,9 @@ pub fn init(
         core,
         add.into_obj(),
         erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     ))?;
-    Ok(KeyedDeclsAttribute::mk(df, table_ref, ext))
+    Ok(KeyedDeclsAttribute::mk(df, builtins_ref, ext))
 }
 
 /// `evalIdentKey stx` (`AttrM`): the attribute's identifier as the key; for a constant, its

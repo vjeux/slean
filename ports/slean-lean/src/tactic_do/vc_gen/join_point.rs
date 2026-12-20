@@ -410,7 +410,7 @@ pub fn wp_jump_q(
         spec_args.push(pf.clone());
         let prf = mk_app_n_s(sym_v(v), jp.spec().clone(), &LArray::from_vec(spec_args))?;
         calls::assign(meta_v(v), goal, prf);
-        let jump = Jump::mk(mvar_id_bang(&pf), LArray::from_vec(args));
+        let jump = Jump::mk(mvar_id_bang(&pf), LArray::from_vec(args), scope.clone());
         let key = jp.rhs_goal().clone();
         use slean_rt::containers::hash_map::HashMapExt as _;
         v.state().update(|s| {

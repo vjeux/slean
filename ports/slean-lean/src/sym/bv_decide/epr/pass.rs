@@ -539,6 +539,7 @@ pub fn detect_epr_problem(s: &mut SymM<'_>, hyps: &[Hyp]) -> Res<(EprProblem, Ve
         sort_info,
         sort_map,
         pred_info,
+        HashMap::empty(),
         LArray::from_vec(det.ground_facts),
         LArray::from_vec(det.quantified_facts),
     );

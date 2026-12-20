@@ -207,7 +207,12 @@ pub fn register_builtin_attribute(
         AttributeImpl, AttributeImplApi as _, AttributeImplCore, AttributeImplCoreApi as _,
     };
     let core = AttributeImplCore::mk(r#ref, name, lean_obj::LString::new(descr), time);
-    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let attr = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(lean_obj::Shared::new(attr).into_inner())
         .map(lean_obj::Value::into_obj)
 }

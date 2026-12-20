@@ -1036,8 +1036,6 @@ pub fn monad_scope_with_scope(
 
 pub mod cache_entries {
     use super::*;
-    use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
-    use lean_types::lean::data::s_map::SMap;
 
     /// `cacheSpec key declName`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.cacheSpec", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
@@ -1061,43 +1059,38 @@ pub mod cache_entries {
             None => lean_types::Option::none(),
         })
     }
-
-    /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.addEntry")]
-    pub fn add_entry(
-        cache: SMap<lean_types::lean::expr::Expr, Name>,
-        e: CacheEntry,
-    ) -> SMap<lean_types::lean::expr::Expr, Name> {
-        use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
-        use slean_rt::containers::smap::SMapExt as _;
-        cache.insert(e.key().clone(), e.decl_name().clone())
-    }
 }
 
-/// `cacheSpec key declName`: `modifyEnv fun env => specCacheExt.addEntry env { key, declName }`.
+/// `cacheSpec key declName`: `modifyEnv fun env => specCacheExt.modifyState env (·.insert key declName)`.
 pub fn cache_spec(
     c: &mut lean_types::monad::CoreM<'_>,
     key: lean_types::lean::expr::Expr,
     decl_name: Name,
 ) {
     use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::lean::compiler::lcnf::specialize::{CacheEntry, CacheEntryApi as _};
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-    };
-    let ext = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(
+    use lean_obj::closure::Closure;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
+    type Cache = PersistentHashMap<lean_types::lean::expr::Expr, Name>;
+    let ext = EnvExtension::<lean_obj::Obj>::cast_ref(
         crate::lean_globals::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get(),
     )
     .clone();
-    let mode = ext.to_env_extension().async_mode().clone();
-    let entry = CacheEntry::mk(key, decl_name).into_obj();
+    let mode = ext.async_mode().clone();
+    let f = Closure::from_fn_local(1, move |mut args| {
+        let m = Cache::from_obj(args.pop().expect("one argument"));
+        m.insert(key.clone(), decl_name.clone()).into_obj()
+    })
+    .into_obj();
     c.modify_env(|env| {
-        crate::env::environment::add_entry(
+        crate::env::environment::env_ext_modify_state(
             ext,
             env,
-            entry,
+            f,
             &mode,
             Name::anonymous(),
+            false,
             lean_types::lean::environment::WriteLog::missing(),
         )
     });
@@ -1109,25 +1102,23 @@ pub fn find_spec_cache_q(
     key: &lean_types::lean::expr::Expr,
 ) -> Option<Name> {
     use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-    };
-    use slean_rt::containers::smap::SMapExt as _;
-    type Cache = lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, Name>;
-    let ext_obj = crate::lean_globals::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get();
-    let mode =
-        PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext_obj)
-            .to_env_extension()
-            .async_mode()
-            .clone();
-    // `Inhabited Cache` (an empty `SMap`), only for an environment without the extension.
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
+    type Cache = PersistentHashMap<lean_types::lean::expr::Expr, Name>;
+    let ext = EnvExtension::<lean_obj::Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get(),
+    )
+    .clone();
+    let mode = ext.async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::from_obj(Cache::empty().into_obj());
-    let st: Cache = ::lean_obj::retype(crate::env::env_extension::simple_get_state(
-        inh,
-        ext_obj,
+    let st: Cache = ::lean_obj::retype(crate::env::environment::get_state_unsafe(
+        &inh,
+        &ext,
         c.env().clone(),
         &mode,
         Name::anonymous(),
+        false,
     ));
     st.find(key).cloned()
 }
@@ -1245,19 +1236,13 @@ pub mod startup {
     }
 }
 
-/// `builtin_initialize specCacheExt : SimplePersistentEnvExtension CacheEntry Cache`: its
-/// `initFn`, every descriptor function a Rust closure over [`cache_entries::add_entry`].
+/// `builtin_initialize specCacheExt : EnvExtension (PHashMap Expr Name)` (Lean v4.38).
 pub mod spec_cache_ext_startup {
     use super::*;
-    use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
-    use lean_types::lean::data::s_map::SMap;
-    use slean_rt::containers::smap::SMapExt as _;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use slean_rt::containers::PersistentHashMapExt as _;
 
-    type Cache = SMap<lean_types::lean::expr::Expr, Name>;
-
-    fn add_entry(s: Cache, e: &lean_obj::Obj) -> Cache {
-        cache_entries::add_entry(s, CacheEntry::from_obj(e.clone()))
-    }
+    type Cache = PersistentHashMap<lean_types::lean::expr::Expr, Name>;
 
     /// The extension's `initFn`.
     #[lean_obj::lean_export(
@@ -1269,64 +1254,25 @@ pub mod spec_cache_ext_startup {
     -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
         use lean_obj::Obj;
         use lean_obj::closure::Closure;
-        use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
-        use lean_types::lean::environment::{
-            AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
-        };
-        // `addEntryFn := addEntry`
-        let add_entry_fn = Closure::from_fn(2, |mut args| {
-            let e = args.pop().expect("two arguments");
-            let s = Cache::from_obj(args.pop().expect("two arguments"));
-            add_entry(s, &e).into_obj()
+        use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+        let mk_initial = Closure::from_fn(1, |_| {
+            lean_obj::closure::est_out(Ok(Cache::empty().into_obj()))
         });
-        // `addImportedFn := fun es => (mkStateFromImportedEntries addEntry {} es).switch`
-        let add_imported_fn = Closure::from_fn(1, |mut args| {
-            let es = LArray::<LArray<Obj>>::from_obj(args.pop().expect("one argument"));
-            let mut s = Cache::empty();
-            for arr in es.iter() {
-                for e in arr.iter() {
-                    s = add_entry(s, e);
+        let replay = Closure::from_fn(4, |mut args| {
+            let other = Cache::from_obj(args.pop().expect("4 args"));
+            let _entries = args.pop();
+            let new_st = Cache::from_obj(args.pop().expect("4 args"));
+            let old_st = Cache::from_obj(args.pop().expect("4 args"));
+            let _ = old_st;
+            // Insert entries from `new_st` not already in `other`.
+            let merged = new_st.foldl(other, |acc, k, v| {
+                if acc.find(k).is_some() {
+                    acc
+                } else {
+                    acc.insert(k.clone(), v.clone())
                 }
-            }
-            s.switch().into_obj()
-        });
-        // `toArrayFn := fun es => es.toArray`
-        let to_array_fn = Closure::from_fn(1, |mut args| {
-            let es = List::<Obj>::from_obj(args.pop().expect("one argument"));
-            LArray::from_vec(es.iter().cloned().collect()).into_obj()
-        });
-        // `exportEntriesFnEx? := some fun _ _ entries => { exported := #[], server := #[],
-        // «private» := entries.toArray }`
-        let export_ex = Closure::from_fn(3, |mut args| {
-            let es = List::<Obj>::from_obj(args.pop().expect("three arguments"));
-            let private = LArray::from_vec(es.iter().cloned().collect()).into_obj();
-            OLeanEntries::<Obj>::mk(
-                LArray::<Obj>::new().into_obj(),
-                LArray::<Obj>::new().into_obj(),
-                private,
-            )
-            .into_obj()
-        });
-        // `replay? := some <| SimplePersistentEnvExtension.replayOfFilter (!·.contains ·.key) addEntry`:
-        // the new entries not already in the state, and the state with them added.
-        let replay = Closure::from_fn(3, |mut args| {
-            let s = Cache::from_obj(args.pop().expect("three arguments"));
-            let _new_state = args.pop();
-            let new_entries = List::<Obj>::from_obj(args.pop().expect("three arguments"));
-            let kept: Vec<Obj> = new_entries
-                .iter()
-                .filter(|e| {
-                    let key = CacheEntry::cast_ref(e).key().clone();
-                    s.find(&key).is_none()
-                })
-                .cloned()
-                .collect();
-            let mut s2 = s;
-            for e in &kept {
-                s2 = add_entry(s2, e);
-            }
-            lean_types::Prod::<Obj, Obj>::new(List::from_vec(kept).into_obj(), s2.into_obj())
-                .into_obj()
+            });
+            merged.into_obj()
         });
         let name = {
             let m = ["_private", "Lean", "Compiler", "LCNF", "Specialize"]
@@ -1338,24 +1284,14 @@ pub mod spec_cache_ext_startup {
                     Name::str(p, LString::new(s))
                 })
         };
-        let descr =
-            lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
-                name,
-                add_entry_fn.into_obj(),
-                add_imported_fn.into_obj(),
-                to_array_fn.into_obj(),
-                lean_types::Option::some(export_ex.into_obj()),
-                AsyncMode::sync(),
-                lean_types::Option::some(replay.into_obj()),
-                false,
-            );
-        // `Inhabited Cache`: `{}`.
-        ::lean_obj::retype_result(
-            crate::env::env_extension::register_simple_persistent_env_extension(
-                &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Cache::empty().into_obj()),
-                descr,
-            ),
-        )
+        ::lean_obj::retype_result(crate::env::environment::register_env_extension(
+            mk_initial.into_obj(),
+            lean_types::Option::some(replay.into_obj()),
+            AsyncMode::sync(),
+            name,
+            false,
+            false,
+        ))
     }
 }
 

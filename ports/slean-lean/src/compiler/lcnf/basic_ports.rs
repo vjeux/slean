@@ -1301,6 +1301,7 @@ pub mod entries {
         match v.view() {
             LitValueView::Nat { val } => Expr::lit(Literal::nat_val(val.clone())),
             LitValueView::Str { val } => Expr::lit(Literal::str_val(val.clone())),
+            LitValueView::ByteArray { val } => Expr::lit(Literal::byte_array_val(val.clone())),
             LitValueView::Uint8 { val } => of_nat(
                 crate::compiler::closed!(Expr, ty_of_nat("UInt8")),
                 Nat::from_u64(val as u64),

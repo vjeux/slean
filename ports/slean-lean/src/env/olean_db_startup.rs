@@ -759,7 +759,12 @@ fn register_attribute(
         LString::new(descr),
         AttributeApplicationTime::AfterTypeChecking,
     );
-    let imp = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let imp = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(Shared::new(imp).into_inner()).map(drop)
 }
 

@@ -219,6 +219,11 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
         name.clone(),
         cval.r#type().clone(),
         lean_types::ListApi::from_vec(ctors),
+        ind.is_impredicative(),
+        ind.is_k(),
+        ind.has_projections(),
+        ind.has_eta(),
+        ind.has_large_elim(),
     );
     let decl = Declaration::induct_decl(
         cval.level_params().clone(),

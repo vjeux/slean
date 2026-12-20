@@ -16,6 +16,7 @@ pub struct CheckReport {
 }
 
 #[lean_obj::lean_struct("Lake.Check.CompareReport")]
+#[derive(LeanToJson, LeanFromJson)]
 pub struct CompareReport {
     #[lean("resolve_dependencies")]
     resolve_dependencies: StepReport,
@@ -38,7 +39,7 @@ pub struct CompareReport {
 }
 
 #[lean_obj::lean_struct("Lake.Check.Config")]
-#[derive(LeanRepr)]
+#[derive(LeanToJson, LeanFromJson, LeanRepr)]
 pub struct Config {
     #[lean("challenge_module")]
     challenge_module: lean_obj::LString,

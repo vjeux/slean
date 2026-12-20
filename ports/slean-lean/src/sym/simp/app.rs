@@ -905,7 +905,7 @@ pub fn simp_app_args(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             simp_fixed_prefix(d, e, p, s)
         }
         CongrInfoView::Interlaced { rewritable } => simp_interlaced(d, e, rewritable),
-        CongrInfoView::CongrTheorem { thm } => simp_using_congr_thm(d, e, thm),
+        CongrInfoView::CongrTheorem { thm, .. } => simp_using_congr_thm(d, e, thm),
         CongrInfoView::_Phantom(..) => unreachable!(),
     }
 }

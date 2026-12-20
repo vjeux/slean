@@ -3999,6 +3999,8 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
         LOption::some(signature_help),
         // `colorProvider? := some {}`.
         LOption::some(Boxed::new(false)),
+        // `documentFormattingProvider? := none`.
+        LOption::none(),
         LOption::some(experimental),
     )
 }

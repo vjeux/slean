@@ -454,6 +454,7 @@ pub fn inductive_syntax_to_view(
                 CLASS_ATTR_NAME.get().clone(),
                 lean_types::init::prelude::Syntax::missing(),
                 lean_types::Option::none(),
+                LArray::new(),
             ),
         )
     } else {
@@ -590,7 +591,6 @@ pub fn inductive_syntax_to_view(
             decl_id,
             modifiers,
             is_class,
-            true,
             true,
             name,
             decl_name,

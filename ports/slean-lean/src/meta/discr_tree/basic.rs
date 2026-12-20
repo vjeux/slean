@@ -634,6 +634,11 @@ fn keys_as_pattern_go(
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Ok(crate::data::vocab::message_format::string_to_message_data_port(val.clone()))
             }
+            lean_types::lean::expr::LiteralView::ByteArrayVal { val } => {
+                let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
+                let q = crate::compiler_ir::compiler::ir::format::byte_array_quote(ba.as_slice());
+                Ok(text(&q))
+            }
         },
         _ => unreachable!("Key: not a key"),
     }
@@ -691,6 +696,12 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
             lean_types::lean::expr::LiteralView::StrVal { val } => Format::text(
                 slean_init::core_data::init::data::repr::string_quote(val.clone()),
             ),
+            lean_types::lean::expr::LiteralView::ByteArrayVal { val } => {
+                let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
+                Format::text(lean_obj::LString::new(
+                    &crate::compiler_ir::compiler::ir::format::byte_array_quote(ba.as_slice()),
+                ))
+            }
         },
         KeyView::Const { a0, .. } => name(a0),
         KeyView::Proj { a0, a1, .. } => {

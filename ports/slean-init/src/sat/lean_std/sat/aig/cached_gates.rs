@@ -5,7 +5,9 @@
 use super::cached::{Builder, R, binary, entry};
 use lean_obj::Obj;
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{AIG, BinaryInput, Entrypoint, EntrypointApi, Ref};
+use lean_types::lean_std::internal::sat::aig::basic::{
+    AIG, BinaryInput, Entrypoint, EntrypointApi, Ref,
+};
 
 /// `mkOrCached`'s gates: `¬(¬lhs ∧ ¬rhs)`.
 pub(crate) fn or(b: &mut Builder<'_>, lhs: R, rhs: R) -> R {
@@ -46,7 +48,7 @@ fn binary_op(
 }
 
 /// `mkNotCached aig gate`: the same AIG, the reference inverted.
-#[lean_obj::lean_export("Std.Sat.AIG.mkNotCached", erased = [0], boxed, red_arg(x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkNotCached", erased = [0], boxed, red_arg(x3, x4))]
 pub fn mk_not_cached(
     _inst1: &Hashable<Obj>,
     _inst2: &Obj,
@@ -57,7 +59,7 @@ pub fn mk_not_cached(
 }
 
 /// `mkAndCached aig input` (`mkGateCached`).
-#[lean_obj::lean_export("Std.Sat.AIG.mkAndCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkAndCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_and_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -68,7 +70,7 @@ pub fn mk_and_cached(
 }
 
 /// `mkOrCached aig input`.
-#[lean_obj::lean_export("Std.Sat.AIG.mkOrCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkOrCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_or_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -79,7 +81,7 @@ pub fn mk_or_cached(
 }
 
 /// `mkXorCached aig input`.
-#[lean_obj::lean_export("Std.Sat.AIG.mkXorCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkXorCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_xor_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -90,7 +92,7 @@ pub fn mk_xor_cached(
 }
 
 /// `mkBEqCached aig input`.
-#[lean_obj::lean_export("Std.Sat.AIG.mkBEqCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkBEqCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_beq_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -101,7 +103,7 @@ pub fn mk_beq_cached(
 }
 
 /// `mkImpCached aig input`.
-#[lean_obj::lean_export("Std.Sat.AIG.mkImpCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkImpCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_imp_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,

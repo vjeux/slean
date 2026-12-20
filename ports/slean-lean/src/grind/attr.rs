@@ -1522,7 +1522,12 @@ For example, if a theorem `@[{s} =] theorem foo_idempotent : foo (foo x) = foo x
         lean_obj::LString::new(&descr),
         AttributeApplicationTime::AfterCompilation,
     );
-    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let attr = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        erase.into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
+    );
     crate::env::attributes::register_builtin_attribute(attr).map(drop)
 }
 

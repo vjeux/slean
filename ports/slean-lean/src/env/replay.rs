@@ -226,6 +226,16 @@ impl Replay<'_> {
                     .iter()
                     .map(|(ci2, ctors)| {
                         let cv = to_constant_val(ci2);
+                        let (is_imp, is_k, has_projs, has_eta, has_le) = match ci2.view() {
+                            ConstantInfoView::InductInfo { val } => (
+                                val.is_impredicative(),
+                                val.is_k(),
+                                val.has_projections(),
+                                val.has_eta(),
+                                val.has_large_elim(),
+                            ),
+                            _ => (false, false, false, false, false),
+                        };
                         InductiveType::mk(
                             cv.name().clone(),
                             cv.r#type().clone(),
@@ -238,6 +248,11 @@ impl Replay<'_> {
                                     })
                                     .collect(),
                             ),
+                            is_imp,
+                            is_k,
+                            has_projs,
+                            has_eta,
+                            has_le,
                         )
                     })
                     .collect();

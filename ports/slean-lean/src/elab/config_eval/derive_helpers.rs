@@ -83,11 +83,94 @@ pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Induct
                 const_msg(&n, "` has universe parameters, parameters, or indices"),
             );
         }
-        if ival.num_nested().to_small() != Some(0) || ival.is_reflexive() {
+        let reflexive = is_reflexive(m.inner_mut(), &ival)?;
+        if ival.num_nested().to_small() != Some(0) || reflexive {
             return fail(m, const_msg(&n, "` has unsupported recursion"));
         }
         Ok(ival)
     })
+}
+
+/// `Lean.Meta.isReflexive` (Lean/Meta/RecursorInfo.lean, v4.38).
+fn is_reflexive(m: &mut lean_types::monad::MetaM<'_>, ind_val: &InductiveVal) -> R<bool> {
+    fn expr_mentions_any(e: &Expr, names: &[Name]) -> bool {
+        match e.view() {
+            lean_types::lean::expr::ExprView::Const { decl_name, .. } => {
+                names.iter().any(|n| n == decl_name)
+            }
+            lean_types::lean::expr::ExprView::App { r#fn, arg } => {
+                expr_mentions_any(r#fn, names) || expr_mentions_any(arg, names)
+            }
+            lean_types::lean::expr::ExprView::Lam {
+                binder_type, body, ..
+            }
+            | lean_types::lean::expr::ExprView::ForallE {
+                binder_type, body, ..
+            } => expr_mentions_any(binder_type, names) || expr_mentions_any(body, names),
+            lean_types::lean::expr::ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                expr_mentions_any(r#type, names)
+                    || expr_mentions_any(value, names)
+                    || expr_mentions_any(body, names)
+            }
+            lean_types::lean::expr::ExprView::Mdata { expr, .. }
+            | lean_types::lean::expr::ExprView::Proj { r#struct: expr, .. } => {
+                expr_mentions_any(expr, names)
+            }
+            _ => false,
+        }
+    }
+    let all: Vec<Name> = ind_val.all().iter().cloned().collect();
+    let env = m.inner().with_state(|s| s.env().clone());
+    for ind_name in &all {
+        let Some(ci) = crate::env::environment::find_q(env.clone(), ind_name.clone(), false)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let ConstantInfoView::InductInfo { val: iv } = ci.view() else {
+            continue;
+        };
+        for ctor_name in iv.ctors().iter() {
+            let Some(cci) = crate::env::environment::find_q(env.clone(), ctor_name.clone(), false)
+                .get()
+                .cloned()
+            else {
+                continue;
+            };
+            let ConstantInfoView::CtorInfo { val: cv } = cci.view() else {
+                continue;
+            };
+            let ctor_ty = cv.to_constant_val().r#type().clone();
+            let (ctx, xs, _) =
+                crate::elab_decl::term::forall_telescope_reducing_ctx(m, ctor_ty, false, false)?;
+            let mut found = false;
+            let all_c = all.clone();
+            let res: R<()> = m.with_ctx(&ctx, |m| {
+                for x in xs.iter() {
+                    let ty = crate::meta::infer_type::exports::infer_type_imp(m, x.clone())?;
+                    let ty = crate::meta::meta_basic::exports::whnf_d(m, ty)?;
+                    if matches!(ty.view(), lean_types::lean::expr::ExprView::ForallE { .. })
+                        && expr_mentions_any(&ty, &all_c)
+                    {
+                        found = true;
+                        return Ok(());
+                    }
+                }
+                Ok(())
+            });
+            res?;
+            if found {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// `useCtor ival ctorName`: a public, hygienic constructor directly in the type's namespace.

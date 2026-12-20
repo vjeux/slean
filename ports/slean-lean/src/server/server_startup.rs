@@ -1303,6 +1303,7 @@ fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoE
         core,
         sh(add.into_obj()),
         sh(erase.into_obj()),
+        crate::env::attributes::default_forwarded_attrs(),
     ))
     .into_inner();
     crate::env::attributes::register_builtin_attribute(attr.clone())?;

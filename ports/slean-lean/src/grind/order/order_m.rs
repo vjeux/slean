@@ -130,6 +130,9 @@ static STRUCT_TEMPLATE: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| 
         phashmap(),
         phashmap(),
         parray(),
+        lean_types::Option::none(),
+        phashmap(),
+        parray(),
         parray(),
         parray(),
         lean_types::List::nil(),
@@ -444,30 +447,20 @@ pub fn to_propagate_pp(
     use lean_types::lean::meta::tactic::grind::order::types::ToPropagateView;
     match todo.view() {
         ToPropagateView::EqTrue {
-            e,
-            u,
-            v,
-            k,
-            k_prime,
-            ..
+            e, u, v, k_prime, ..
         }
         | ToPropagateView::EqFalse {
-            e,
-            u,
-            v,
-            k,
-            k_prime,
-            ..
+            e, u, v, k_prime, ..
         } => {
             let tag = if matches!(todo.view(), ToPropagateView::EqTrue { .. }) {
                 "eqTrue: "
             } else {
                 "eqFalse: "
             };
-            let (e, ks, ks2) = (e.clone(), weight_string(k), weight_string(k_prime));
+            let (e, ks2) = (e.clone(), weight_string(k_prime));
             let eu = get_expr(m, u)?;
             let ev = get_expr(m, v)?;
-            Ok(crate::m!(tag, e, ", ", eu, ", ", ev, ", ", ks, ", ", ks2))
+            Ok(crate::m!(tag, e, ", ", eu, ", ", ev, ", ", ks2))
         }
         ToPropagateView::Eq { u, v } => {
             let eu = get_expr(m, u)?;

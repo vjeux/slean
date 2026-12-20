@@ -193,6 +193,7 @@ pub fn init_fn_cpass_attr() -> Result<Obj, IoError> {
         core,
         cpass_add(name.clone().into_obj()).into_obj(),
         cpass_erase(name.into_obj()).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(Shared::new(attr).into_inner())
         .map(|_| Obj::boxed(0))

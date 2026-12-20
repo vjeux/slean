@@ -10,7 +10,7 @@
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{
+use lean_types::lean_std::internal::sat::aig::basic::{
     AIG, AIGApi, BinaryInput, BinaryInputApi, Decl, DeclApi, DeclView, Entrypoint, EntrypointApi,
     Fanin, Ref, RefApi,
 };
@@ -227,7 +227,7 @@ pub(crate) fn binary(input: &BinaryInput<Obj>) -> (R, R) {
 }
 
 /// `mkAtomCached aig n`: the atom `n`'s node, added unless the cache has it.
-#[lean_obj::lean_export("Std.Sat.AIG.mkAtomCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkAtomCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_atom_cached(inst1: Hashable<Obj>, inst2: Obj, aig: AIG<Obj>, n: Obj) -> Entrypoint<Obj> {
     let mut b = Builder::new(&inst1, &inst2, aig);
     let r = b.atom(n);
@@ -235,7 +235,7 @@ pub fn mk_atom_cached(inst1: Hashable<Obj>, inst2: Obj, aig: AIG<Obj>, n: Obj) -
 }
 
 /// `mkConstCached aig val`.
-#[lean_obj::lean_export("Std.Sat.AIG.mkConstCached", erased = [0], boxed, red_arg(x4), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkConstCached", erased = [0], boxed, red_arg(x4), red_arg_boxed)]
 pub fn mk_const_cached(
     _inst1: &Hashable<Obj>,
     _inst2: &Obj,
@@ -246,7 +246,7 @@ pub fn mk_const_cached(
 }
 
 /// `mkGateCached aig input`: an and gate of the two references (in node order).
-#[lean_obj::lean_export("Std.Sat.AIG.mkGateCached", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkGateCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_gate_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -260,7 +260,7 @@ pub fn mk_gate_cached(
 }
 
 /// `mkGateCached.go aig input`: the and gate of the references in the order given.
-#[lean_obj::lean_export("Std.Sat.AIG.mkGateCached.go", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Std.Internal.Sat.AIG.mkGateCached.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn go(
     inst1: Hashable<Obj>,
     inst2: Obj,

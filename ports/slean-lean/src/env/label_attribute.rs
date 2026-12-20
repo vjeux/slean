@@ -160,6 +160,7 @@ pub fn mk_label_attr(
         core,
         mk_label_attr_lam_0_pap(ext.clone()).into_obj(),
         mk_label_attr_lam_2_pap(ext, inhabited_array().into_obj()).into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     register_builtin_attribute(attr).map(|_| ())
 }

@@ -83,6 +83,7 @@ fn default_bv_decide_config() -> BVDecideConfig {
         false,
         lean_types::lean_std::tactic::bv_decide::syntax::EprSymBreak::Simple,
         true,
+        true,
     )
 }
 
@@ -585,6 +586,7 @@ pub(crate) fn default_grind_config() -> lean_types::init::grind::config::Config 
         true,                       // splitIte
         false,                      // splitIndPred
         false,                      // splitImp
+        false,                      // filterFacts
         n(1000),                    // canonHeartbeats
         true,                       // ext
         false,                      // extAll

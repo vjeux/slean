@@ -1593,11 +1593,11 @@ pub fn option_beq_by_inst(
 /// `T: Hashable`; this one takes the instance object, as `instHashableDecl.hash` does.
 pub fn aig_decl_hash_by_inst(
     inst: &crate::init::prelude::Hashable<lean_obj::Obj>,
-    d: &crate::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
+    d: &crate::lean_std::internal::sat::aig::basic::Decl<lean_obj::Obj>,
 ) -> u64 {
     use crate::hash_eq::mix_hash;
     use crate::init::prelude::HashableApi as _;
-    use crate::lean_std::sat::aig::basic::{DeclView, Fanin};
+    use crate::lean_std::internal::sat::aig::basic::{DeclView, Fanin};
     use lean_obj::Value as _;
     use lean_obj::ffi::FromBoxed as _;
     let fanin = |f: &Fanin| mix_hash(0, <Nat as Hashable>::hash(f.view()));
@@ -1619,10 +1619,10 @@ pub fn aig_decl_hash_by_inst(
 /// equality of `val`).
 pub fn aig_decl_dec_eq_by_inst(
     inst: &lean_obj::Obj,
-    a: &crate::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
-    b: &crate::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
+    a: &crate::lean_std::internal::sat::aig::basic::Decl<lean_obj::Obj>,
+    b: &crate::lean_std::internal::sat::aig::basic::Decl<lean_obj::Obj>,
 ) -> bool {
-    use crate::lean_std::sat::aig::basic::DeclView;
+    use crate::lean_std::internal::sat::aig::basic::DeclView;
     use lean_obj::Value as _;
     let same = |x: &Nat, y: &Nat| x.cmp(y) == std::cmp::Ordering::Equal;
     match (a.view(), b.view()) {
@@ -1866,6 +1866,41 @@ mod float_json_tests {
         assert_eq!(f(4_940_656_458_412_465, 340), 0.0);
         assert_eq!(f(1, 400), 0.0);
         assert_eq!(f(0, 0), 0.0);
+    }
+}
+
+#[cfg(feature = "lake")]
+impl ToJson for crate::lake::cli::check::ExternalKernel {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        use crate::lake::cli::check::ExternalKernelApi as _;
+        if self.comparer() {
+            R::mk_obj(vec![
+                (LString::new("command"), self.command().to_json::<R>()),
+                (LString::new("comparer"), true.to_json::<R>()),
+            ])
+        } else {
+            self.command().to_json::<R>()
+        }
+    }
+}
+
+#[cfg(feature = "lake")]
+impl FromJson for crate::lake::cli::check::ExternalKernel {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        use crate::lake::cli::check::{ExternalKernel, ExternalKernelApi as _};
+        use crate::{BoxedApi as _, OptionApi as _};
+        if matches!(j.view(), JsonView::Arr { .. }) {
+            let cmd = lean_obj::LArray::<LString>::from_json::<R>(j)?;
+            return Ok(ExternalKernel::mk(cmd, false));
+        }
+        let cmd: lean_obj::LArray<LString> = crate::derive::get_obj_val_as::<R, _>(j, "command")?;
+        let comparer = match crate::derive::get_obj_val_as::<R, crate::Option<crate::Boxed<bool>>>(
+            j, "comparer",
+        ) {
+            Ok(opt) => opt.get().is_some_and(|b| b.get()),
+            Err(_) => false,
+        };
+        Ok(ExternalKernel::mk(cmd, comparer))
     }
 }
 

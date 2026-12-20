@@ -56,14 +56,12 @@ fn list<T: Value>(v: Vec<T>) -> lean_types::List<T> {
 
 // ----- the maps
 
-type NatMap<V> = lean_types::lean_std::data::hash_map::basic::HashMap<Nat, V>;
-
-// The object fields of `State`.
-const NAME_MAP: usize = 1;
-const LEVEL_MAP: usize = 2;
-const EXPR_MAP: usize = 3;
-const CONST_MAP: usize = 5;
-const CONST_ORDER: usize = 6;
+// The object fields of `State` (Lean v4.38: dense arrays for names/levels/exprs).
+const NAMES: usize = 0;
+const LEVELS: usize = 1;
+const EXPRS: usize = 2;
+const CONST_MAP: usize = 3;
+const CONST_ORDER: usize = 4;
 
 /// `{ s with field := f s.field }`, the field taken out of the (unshared) state while `f` runs, so
 /// a map or array `f` extends is updated in place, as in Lean's compiled `modify`.
@@ -79,7 +77,7 @@ fn modify<V: Value>(s: State, field: usize, f: impl FnOnce(V) -> V) -> State {
 
 /// `getName nidx`.
 fn get_name(nidx: u64, s: &State) -> Result<Name, IoError> {
-    match s.name_map().get(&Nat::from_u64(nidx)) {
+    match s.names().get(nidx as usize) {
         Some(n) => Ok(n.clone()),
         None => fail(&format!("Name not found {nidx}")),
     }
@@ -87,16 +85,18 @@ fn get_name(nidx: u64, s: &State) -> Result<Name, IoError> {
 
 /// `addName nidx n`.
 fn add_name(nidx: u64, n: Name, s: State) -> P<Obj> {
-    let k = Nat::from_u64(nidx);
-    if s.name_map().contains(&k) {
-        return fail(&format!("Name index {nidx} bound twice"));
+    if nidx as usize != s.names().len() {
+        return fail(&format!(
+            "Name index {nidx} out of order (expected {})",
+            s.names().len()
+        ));
     }
-    unit(modify(s, NAME_MAP, |m: NatMap<Name>| m.insert(k, n)))
+    unit(modify(s, NAMES, |a: LArray<Name>| a.push(n)))
 }
 
 /// `getLevel uidx`.
 fn get_level(uidx: u64, s: &State) -> Result<Level, IoError> {
-    match s.level_map().get(&Nat::from_u64(uidx)) {
+    match s.levels().get(uidx as usize) {
         Some(l) => Ok(l.clone()),
         None => fail(&format!("Level not found {uidx}")),
     }
@@ -104,16 +104,18 @@ fn get_level(uidx: u64, s: &State) -> Result<Level, IoError> {
 
 /// `addLevel uidx l`.
 fn add_level(uidx: u64, l: Level, s: State) -> P<Obj> {
-    let k = Nat::from_u64(uidx);
-    if s.level_map().contains(&k) {
-        return fail(&format!("Level index {uidx} bound twice"));
+    if uidx as usize != s.levels().len() {
+        return fail(&format!(
+            "Level index {uidx} out of order (expected {})",
+            s.levels().len()
+        ));
     }
-    unit(modify(s, LEVEL_MAP, |m: NatMap<Level>| m.insert(k, l)))
+    unit(modify(s, LEVELS, |a: LArray<Level>| a.push(l)))
 }
 
 /// `getExpr eidx`.
 fn get_expr(eidx: u64, s: &State) -> Result<Expr, IoError> {
-    match s.expr_map().get(&Nat::from_u64(eidx)) {
+    match s.exprs().get(eidx as usize) {
         Some(e) => Ok(e.clone()),
         None => fail(&format!("Expr not found {eidx}")),
     }
@@ -121,11 +123,13 @@ fn get_expr(eidx: u64, s: &State) -> Result<Expr, IoError> {
 
 /// `addExpr eidx e`.
 fn add_expr(eidx: u64, e: Expr, s: State) -> P<Obj> {
-    let k = Nat::from_u64(eidx);
-    if s.expr_map().contains(&k) {
-        return fail(&format!("Expr index {eidx} bound twice"));
+    if eidx as usize != s.exprs().len() {
+        return fail(&format!(
+            "Expr index {eidx} out of order (expected {})",
+            s.exprs().len()
+        ));
     }
-    unit(modify(s, EXPR_MAP, |m: NatMap<Expr>| m.insert(k, e)))
+    unit(modify(s, EXPRS, |a: LArray<Expr>| a.push(e)))
 }
 
 /// `addConst name d`.
@@ -214,6 +218,15 @@ fn expr_of(l: &Line<'_>, e: ERec, s: &State) -> Result<Expr, IoError> {
         ERec::NatSmall(k) => Expr::lit(Literal::nat_val(Nat::from_u64(k))),
         ERec::NatBig(d) => Expr::lit(Literal::nat_val(decimal(l.str(d)))),
         ERec::Str(t) => Expr::lit(Literal::str_val(LString::new(l.str(t)))),
+        ERec::ByteArray(b) => {
+            let Some(bytes) = slean_olean::ndjson::parse::decode_hex(l.str(b)) else {
+                return fail("invalid byteArrayVal literal");
+            };
+            let ba = lean_obj::LByteArray::from_slice(&bytes);
+            Expr::lit(Literal::byte_array_val(lean_obj::Lean::from_obj(
+                ba.into_obj(),
+            )))
+        }
         // `.mdata {} expr`: the format does not say how to rebuild the data.
         ERec::MData(e) => Expr::mdata(KVMap::mk(lean_types::List::nil()), x(e)?),
     })
@@ -314,7 +327,11 @@ fn decl(d: DRec, s: State) -> P<Obj> {
                     Nat::from_u64(t.num_nested),
                     t.is_rec,
                     t.is_unsafe,
-                    t.is_reflexive,
+                    t.is_impredicative,
+                    t.is_k,
+                    t.has_projections,
+                    t.has_eta,
+                    t.has_large_elim,
                 );
                 s = add_const(name, ConstantInfo::induct_info(v), s)?.1;
             }
@@ -397,10 +414,10 @@ fn parse_item_go(line: &str, s: State) -> P<Obj> {
     }
 }
 
-/// `(← get).stream.getLine`.
-fn get_line(s: &State) -> Result<LString, IoError> {
+/// `stream.getLine`.
+fn get_line(stream: &lean_types::init::system::io::Stream) -> Result<LString, IoError> {
     use lean_types::init::system::io::StreamApi;
-    let f = lean_obj::closure::Closure::from_obj(s.stream().get_line().clone());
+    let f = lean_obj::closure::Closure::from_obj(stream.get_line().clone());
     match lean_obj::closure::decode_est_out(f.apply1(Obj::boxed(0))) {
         Ok(l) => Ok(LString::from_obj(l)),
         Err(e) => Err(IoError::from_obj(e)),
@@ -408,10 +425,10 @@ fn get_line(s: &State) -> Result<LString, IoError> {
 }
 
 /// `parseItems`: every remaining line, until an empty one (the end of the stream).
-fn parse_items_go(s: State) -> P<Obj> {
+fn parse_items_go(stream: &lean_types::init::system::io::Stream, s: State) -> P<Obj> {
     let mut s = s;
     loop {
-        let line = get_line(&s)?;
+        let line = get_line(stream)?;
         if line.as_str().is_empty() {
             return unit(s);
         }
@@ -420,25 +437,20 @@ fn parse_items_go(s: State) -> P<Obj> {
 }
 
 /// `parseFile`: the metadata line, skipped, then the items.
-fn parse_file_go(s: State) -> P<Obj> {
-    let _ = get_line(&s)?;
-    parse_items_go(s)
+fn parse_file_go(stream: &lean_types::init::system::io::Stream, s: State) -> P<Obj> {
+    let _ = get_line(stream)?;
+    parse_items_go(stream, s)
 }
 
-/// The structure-instance default `{ stream := stream }` of `State`.
-fn initial_state(stream: lean_types::init::system::io::Stream) -> State {
-    let names = <NatMap<Name> as HashMapExt<Nat, Name>>::empty()
-        .insert(Nat::from_u64(0), Name::anonymous());
-    let levels =
-        <NatMap<Level> as HashMapExt<Nat, Level>>::empty().insert(Nat::from_u64(0), Level::zero());
+/// The default initial `State` (Lean v4.38).
+fn initial_state() -> State {
     State::mk(
-        stream,
-        names,
-        levels,
-        HashMapExt::empty(),
-        HashMapExt::empty(),
+        LArray::from_vec(vec![Name::anonymous()]),
+        LArray::from_vec(vec![Level::zero()]),
+        LArray::new(),
         HashMapExt::empty(),
         LArray::new(),
+        Nat::from_u64(0),
     )
 }
 
@@ -449,43 +461,11 @@ fn initial_state(stream: lean_types::init::system::io::Stream) -> State {
 pub fn parse_item(line: LString, s: State) -> Out<Obj> {
     out(parse_item_go(line.as_str(), s))
 }
-/// `parseItems.go`.
-#[lean_obj::lean_export(
-    "_private.LeanExport.Parse.0.LeanExport.Parse.parseItems.go",
-    io,
-    boxed
-)]
-pub fn parse_items_loop(s: State) -> Out<Obj> {
-    out(parse_items_go(s))
-}
-/// `parseMdata`: the metadata line, skipped.
-#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseMdata", io, boxed)]
-pub fn parse_mdata(s: State) -> Out<Obj> {
-    let _ = get_line(&s)?;
-    out(unit(s))
-}
-/// `parseFile`.
-#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseFile", io, boxed)]
-pub fn parse_file(s: State) -> Out<Obj> {
-    out(parse_file_go(s))
-}
-
-/// `M.run x stream`: `x` from the state `{ stream := stream }`.
-#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.M.run", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
-pub fn m_run(x: Obj, stream: lean_types::init::system::io::Stream) -> Out<Obj> {
-    let f = lean_obj::closure::Closure::from_obj(x);
-    match lean_obj::closure::decode_est_out(
-        f.apply2(initial_state(stream).into_obj(), Obj::boxed(0)),
-    ) {
-        Ok(p) => Ok(lean_types::Prod::<Obj, State>::from_obj(p)),
-        Err(e) => Err(IoError::from_obj(e)),
-    }
-}
 
 /// `parseStream stream`: the constants of the export `stream` reads, and their order.
 #[lean_obj::lean_export("LeanExport.parseStream", io, boxed)]
 pub fn parse_stream(stream: lean_types::init::system::io::Stream) -> Result<ExportedEnv, IoError> {
-    let (_, s) = parse_file_go(initial_state(stream))?;
+    let (_, s) = parse_file_go(&stream, initial_state())?;
     Ok(ExportedEnv::mk(
         s.const_map().clone(),
         s.const_order().clone(),

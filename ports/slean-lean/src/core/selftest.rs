@@ -196,8 +196,8 @@ pub fn name_rb_map_find(t: &RBNodeT, k: &Name) -> LOption {
 /// the same string, array elements or big number; closures compared by kind only (their code is
 /// not comparable across the two builders). `None` when they agree.
 fn first_difference(path: &str, a: &Obj, b: &Obj) -> Option<String> {
-    use lean_obj::LArray;
-    use slean_rt::lean::{LeanArray, LeanClosure, LeanMPZ, LeanMaxCtorTag, LeanString};
+    use lean_obj::{LArray, LByteArray};
+    use slean_rt::lean::{LeanArray, LeanClosure, LeanMaxCtorTag, LeanScalarArray, LeanString};
     match (a.tag(), b.tag()) {
         (None, None) => (a.unbox() != b.unbox())
             .then(|| format!("{path}: scalar {:?} vs {:?}", a.unbox(), b.unbox())),
@@ -207,9 +207,12 @@ fn first_difference(path: &str, a: &Obj, b: &Obj) -> Option<String> {
             let (x, y) = (LString::cast_ref(a).as_str(), LString::cast_ref(b).as_str());
             (x != y).then(|| format!("{path}: string {x:?} vs {y:?}"))
         }
-        (Some(t), Some(_)) if t == LeanMPZ => {
-            let (x, y) = (Nat::cast_ref(a), Nat::cast_ref(b));
-            (x != y).then(|| format!("{path}: big number differs"))
+        (Some(t), Some(_)) if t == LeanScalarArray => {
+            let (x, y) = (
+                LByteArray::cast_ref(a).as_slice(),
+                LByteArray::cast_ref(b).as_slice(),
+            );
+            (x != y).then(|| format!("{path}: scalar array differs"))
         }
         (Some(t), Some(_)) if t == LeanArray => {
             let (x, y) = (LArray::<Obj>::cast_ref(a), LArray::<Obj>::cast_ref(b));

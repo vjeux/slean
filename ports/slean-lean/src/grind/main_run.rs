@@ -457,6 +457,7 @@ pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
         lean_obj::LArray::new(),
         0,
         zero(),
+        lean_types::lean::meta::tactic::grind::types::RelevanceState::mk(phash_set(), List::nil()),
     );
     let goal = Goal::mk(state, mvar_id);
     let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
@@ -660,6 +661,10 @@ pub fn grind_m_run<R>(
                     config.clone(),
                     identity,
                     active_solvers,
+                    false,
+                    <lean_types::lean_std::data::tree_set::basic::TreeSet<
+                        lean_types::init::prelude::Name,
+                    > as slean_rt::containers::TreeSetExt<_>>::empty(),
                     anchor_refs_q,
                     anchors,
                     false,

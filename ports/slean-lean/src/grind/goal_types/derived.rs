@@ -53,6 +53,7 @@ pub fn lean_meta_grind_inst_inhabited_solver_extension_default() -> lean_obj::Ob
             ts::default_action(),
             ts::default_return_false(),
             ts::default_return_unit(),
+            <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<_>>::none(),
         ))
     });
     V.get().clone()

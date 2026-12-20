@@ -1199,6 +1199,21 @@ impl Emit {
                 val.as_str().len(),
                 val.as_str().chars().count()
             ),
+            LitValueView::ByteArray { val } => {
+                let ba = <lean_obj::LByteArray as lean_obj::Value>::from_obj(val.obj().clone());
+                let bs = ba.as_slice();
+                let mut q = String::with_capacity(bs.len() + 2);
+                q.push('"');
+                for &b in bs {
+                    if b.is_ascii_alphanumeric() || b == b' ' {
+                        q.push(b as char);
+                    } else {
+                        q.push_str(&format!("\\x{b:02x}\"\""));
+                    }
+                }
+                q.push('"');
+                format!("lean_mk_byte_array_unchecked({q}, {})", bs.len())
+            }
             LitValueView::_Phantom(..) => unreachable!(),
         };
         self.emit(&s);

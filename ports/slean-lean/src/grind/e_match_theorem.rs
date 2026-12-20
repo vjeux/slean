@@ -415,6 +415,7 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
             true,                       // splitIte
             false,                      // splitIndPred
             false,                      // splitImp
+            false,                      // filterFacts
             n(1000),                    // canonHeartbeats
             true,                       // ext
             false,                      // extAll
