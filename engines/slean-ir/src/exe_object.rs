@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::fileenv::FileEnv;
-use crate::jit::aot::{Stats, compile_executable_module};
+use crate::jit::aot::{Stats, compile_executable_module_with_inits};
 use crate::name::Name;
 
 /// Compiles the IR of `module` (read with its imports' from `search_path`: their `.ir`/`.olean`
@@ -20,9 +20,16 @@ pub fn module_object(module: &Name, search_path: &[PathBuf], out: &Path) -> Resu
     // scalar literals the code computes.
     crate::abi::load_process()?;
     let env = FileEnv::open_executable(module, search_path)?;
-    let info = env
-        .module_infos()?
+    let mut infos = env.module_infos()?;
+    let info = infos
         .pop()
         .ok_or_else(|| format!("module {module} not found in the search path"))?;
-    compile_executable_module(Arc::new(env), Arc::new(info), out)
+    let mut extra_inits = Vec::new();
+    for imp in &infos {
+        for (decl, init, _) in &imp.inits {
+            extra_inits.push(decl.clone());
+            extra_inits.push(init.clone());
+        }
+    }
+    compile_executable_module_with_inits(Arc::new(env), Arc::new(info), &extra_inits, out)
 }
