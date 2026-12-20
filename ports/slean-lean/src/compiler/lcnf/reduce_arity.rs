@@ -396,6 +396,7 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
             pu: Purity::Pure,
             subst: HashMapExt::empty(),
             unique_idents: false,
+            renumber: None,
         };
         let params: LArray<Param> = sig
             .params()

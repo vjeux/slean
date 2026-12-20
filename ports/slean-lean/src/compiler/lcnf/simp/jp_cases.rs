@@ -192,6 +192,7 @@ fn mk_jp_alt(
             pu: Purity::Pure,
             subst: HashMapExt::empty(),
             unique_idents: false,
+            renumber: None,
         };
         let mut params_new: Vec<Param> = Vec::new();
         for (idx, param) in params.iter().enumerate() {

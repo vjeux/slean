@@ -335,6 +335,7 @@ impl Spec {
                 pu: Purity::Pure,
                 subst: HashMapExt::empty(),
                 unique_idents: false,
+                renumber: None,
             };
             i.internalize_decl(decl)?
         };
@@ -378,6 +379,7 @@ impl Spec {
                 pu: Purity::Pure,
                 subst: HashMapExt::empty(),
                 unique_idents: false,
+                renumber: None,
             };
             let mut ps: Vec<Param> = params.iter().map(|p| i.internalize_param(p)).collect();
             let decls: Vec<CodeDecl> = decls
