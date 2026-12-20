@@ -549,6 +549,64 @@ fn served_hash(lib: &std::path::Path, pkg: &str, dotted: &str) -> Option<u64> {
         .map(|(_, h)| *h)
 }
 
+/// spec 017 FR61: a compaction with nothing to merge (no overlay, no in-memory module, no records:
+/// another process's compaction merged and removed them first) leaves the package pack as it is,
+/// rather than writing the same pack again.
+#[test]
+fn a_compaction_with_nothing_to_merge_leaves_the_package_pack() {
+    use std::os::unix::fs::MetadataExt as _;
+    let lib = tmp_dir("nothing");
+    let (a_bytes, _) = make_module_pack("Pkg.A", 1, None, Some(b"ta"));
+    let p_a = Pack::open(Arc::new(a_bytes)).unwrap();
+    let first = local_pack::compact_package(&lib, "Pkg", &[&p_a], &Records::new()).unwrap();
+    let before = std::fs::metadata(&first.pack_path).unwrap();
+    let again = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
+    let after = std::fs::metadata(&again.pack_path).unwrap();
+    assert_eq!(again.bytes_written, 0);
+    assert_eq!(again.overlays_compacted, 0);
+    assert_eq!(
+        (before.ino(), before.mtime(), before.mtime_nsec()),
+        (after.ino(), after.mtime(), after.mtime_nsec()),
+        "the same file, untouched"
+    );
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR61: a module overlay of a Lake package is renamed into place under its package's
+/// compaction lock, held shared: while a compaction holds it (exclusive, from its listing to its
+/// removal of the overlays it merged), the rename waits, so the compaction never removes a rebuild
+/// renamed in after its check; the write completes once the compaction lets go.
+#[test]
+fn an_overlay_write_waits_for_a_compaction_s_removals() {
+    let ws = tmp_dir("overlay-lock");
+    let lib = ws.join("P/.lake/build/lib/lean");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let overlay = lib.join("P/M.slean");
+    std::fs::write(&overlay, b"v1").unwrap();
+    // A compaction's lock (`lock_package`'s file beside `P.package.slean`), held exclusive.
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lib.join("P.package.slean.lock"))
+        .unwrap();
+    lock.lock().unwrap();
+    let writer = {
+        let overlay = overlay.clone();
+        std::thread::spawn(move || slean_pack::local_pack::atomic_write(&overlay, b"v2"))
+    };
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(
+        std::fs::read(&overlay).unwrap(),
+        b"v1",
+        "the rename waits for the compaction"
+    );
+    lock.unlock().unwrap();
+    writer.join().unwrap().unwrap();
+    assert_eq!(std::fs::read(&overlay).unwrap(), b"v2");
+    let _ = std::fs::remove_dir_all(&ws);
+}
+
 /// spec 017 FR61: compactions of one package running at once (two Lake processes, each past the
 /// threshold) while its modules are rebuilt into overlays (`atomic_write`, as `lean` writes them,
 /// into a directory the compactions prune when empty) lose no build: afterwards each module is
