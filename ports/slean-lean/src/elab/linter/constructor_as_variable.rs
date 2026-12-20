@@ -172,7 +172,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     >(0, move |m, _| {
                         use crate::meta::basic::MetaOps as _;
                         let ty = m.instantiate_mvars(ty.clone());
-                        crate::meta::imports::whnf(m, ty)
+                        crate::meta::imports::whnf_r(m, ty)
                             .map(lean_obj::Value::into_obj)
                             .map_err(lean_obj::Value::into_obj)
                     });

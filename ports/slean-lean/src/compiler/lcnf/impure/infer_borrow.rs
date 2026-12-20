@@ -149,7 +149,10 @@ fn mk_init_param_map(m: &mut CompilerM<'_>, decls: &LArray<Decl>) -> PMap {
             LArray::from_vec(
                 sig.params()
                     .iter()
-                    .map(|p| p.clone().with_borrow(false))
+                    .map(|p| {
+                        p.clone()
+                            .with_borrow(p.borrow() && expr_is_possible_ref(p.r#type()))
+                    })
                     .collect(),
             )
         } else {
@@ -286,6 +289,7 @@ struct Infer {
     curr_decl: Name,
     param_set: HashSet<FVarId>,
     owned: HashSet<FVarId>,
+    overridden: HashMap<FVarId, Reason>,
     modified: bool,
     pm: PMap,
 }
@@ -335,6 +339,9 @@ impl Infer {
             )?;
         }
         if !blocked {
+            if self.pm.annotated_borrows.contains(f) {
+                self.overridden.insert(f.clone(), reason);
+            }
             self.owned.insert(f.clone());
             self.modified = true;
         }
@@ -380,7 +387,11 @@ impl Infer {
         {
             Some(sig) => Ok(sig.params().clone()),
             None => {
-                let msg = crate::m!("Failed to find LCNF signature for ", f.clone());
+                let msg = crate::m!(
+                    "Failed to find LCNF signature for `",
+                    crate::data::vocab::message_format::of_const_name_port(f.clone(), false),
+                    "`; its module may have been built with `meta.restrict`, which disables code generation"
+                );
                 crate::core::rt::monad_env::throw_error(
                     &mut crate::compiler::lcnf::impure::lcnf_m::CompilerTrace(m),
                     msg,
@@ -611,18 +622,17 @@ impl Infer {
     }
 }
 
-/// `Lean.Compiler.LCNF.infer`: the parameter map of the SCC `decls`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer",
-    boxed
-)]
-pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
+fn infer_core(
+    m: &mut CompilerM<'_>,
+    decls: LArray<Decl>,
+) -> Res<(ParamMap, HashMap<FVarId, Reason>)> {
     let pm = mk_init_param_map(m, &decls);
     let mut s = Infer {
         decls,
         curr_decl: Name::anonymous(),
         param_set: HashSet::default(),
         owned: HashSet::default(),
+        overridden: HashMap::default(),
         modified: false,
         pm,
     };
@@ -652,7 +662,16 @@ pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
         }
         s.modified = false;
     }
-    Ok(s.pm.lean)
+    Ok((s.pm.lean, s.overridden))
+}
+
+/// `Lean.Compiler.LCNF.infer`: the parameter map of the SCC `decls`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer",
+    boxed
+)]
+pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
+    Ok(infer_core(m, decls)?.0)
 }
 
 /// `Lean.Compiler.LCNF.apply`: the inferred borrow flags applied to the SCC.
@@ -769,8 +788,36 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
 )]
 pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res<Obj> {
     let decls = LArray::<Decl>::from_obj(decls);
-    let map = infer(m, decls.clone())?;
+    let (map, overridden) = infer_core(m, decls.clone())?;
     let decls = apply(m, decls, map)?;
+    // Lean v4.38 (`InferBorrow.lean` `checkExportAnnotations`): reject `@[export]` functions whose
+    // annotated borrowed parameters were forced to be owned.
+    for decl in decls.iter() {
+        let sig = decl.to_signature();
+        if !is_export(
+            crate::core::rt::core_m::CoreOps::env(m.inner()),
+            sig.name().clone(),
+        ) {
+            continue;
+        }
+        for p in sig.params().iter() {
+            if let Some(reason) = overridden.get(p.fvar_id()) {
+                let reason_str = reason.to_string(m)?;
+                let msg = crate::m!(
+                    "Declaration ",
+                    sig.name().clone(),
+                    " is marked as `export` and its parameter `",
+                    p.binder_name().clone(),
+                    "` is annotated as borrowed, but it must be owned: ",
+                    reason_str
+                );
+                return crate::core::rt::monad_env::throw_error(
+                    &mut crate::compiler::lcnf::impure::lcnf_m::CompilerTrace(m),
+                    msg,
+                );
+            }
+        }
+    }
     let start = lean_obj::Nat::cast_ref(start).to_u64().unwrap_or(u64::MAX) as usize;
     for d in decls.iter().skip(start) {
         crate::compiler::lcnf::phase_ext::decl_save_impure(m.inner_mut(), d.clone())?;

@@ -194,11 +194,35 @@ impl Replay<'_> {
                 self.add_decl(Declaration::opaque_decl(val.clone()))?
             }
             ConstantInfoView::InductInfo { val } => {
+                let name = val.to_constant_val().name();
+                // Lean v4.38 (`Replay.lean`, issue #16698): `name` must appear in its own `all`
+                // field, every member of `all` must be a stored inductive type, every ctor must
+                // be a stored constructor, and every post-add `InductiveVal` must match the stored one.
+                if !val.all().iter().any(|n| n == name) {
+                    return Err(user_error(format!(
+                        "inductive type '{}' is not listed in its own `all` field",
+                        name_string(name)
+                    )));
+                }
                 let lparams = val.to_constant_val().level_params().clone();
                 let nparams = val.num_params().clone();
                 let mut all = Vec::new();
                 for n in val.all().iter() {
-                    all.push(self.lookup(n).ok_or_else(|| missing(n))?);
+                    let Some(ci2) = self.lookup(n) else {
+                        return Err(user_error(format!(
+                            "'{}', listed in the `all` field of '{}', is not a stored inductive type",
+                            name_string(n),
+                            name_string(name)
+                        )));
+                    };
+                    if !matches!(ci2.view(), ConstantInfoView::InductInfo { .. }) {
+                        return Err(user_error(format!(
+                            "'{}', listed in the `all` field of '{}', is not a stored inductive type",
+                            name_string(n),
+                            name_string(name)
+                        )));
+                    }
+                    all.push(ci2);
                 }
                 for o in &all {
                     let q = QName(to_constant_val(o).name().clone());
@@ -207,10 +231,26 @@ impl Replay<'_> {
                 }
                 let mut ctor_info = Vec::new();
                 for ci2 in &all {
-                    let iv = crate::data::vocab::declaration::inductive_val_bang(ci2);
+                    let ConstantInfoView::InductInfo { val: iv } = ci2.view() else {
+                        unreachable!()
+                    };
                     let mut ctors = Vec::new();
                     for n in iv.ctors().iter() {
-                        ctors.push(self.lookup(n).ok_or_else(|| missing(n))?);
+                        let Some(c_ci) = self.lookup(n) else {
+                            return Err(user_error(format!(
+                                "'{}', listed as a constructor of '{}', is not a stored constructor",
+                                name_string(n),
+                                name_string(iv.to_constant_val().name())
+                            )));
+                        };
+                        if !matches!(c_ci.view(), ConstantInfoView::CtorInfo { .. }) {
+                            return Err(user_error(format!(
+                                "'{}', listed as a constructor of '{}', is not a stored constructor",
+                                name_string(n),
+                                name_string(iv.to_constant_val().name())
+                            )));
+                        }
+                        ctors.push(c_ci);
                     }
                     ctor_info.push((ci2.clone(), ctors));
                 }
@@ -261,7 +301,28 @@ impl Replay<'_> {
                     nparams,
                     lean_types::List::from_vec(types),
                     false,
-                ))?
+                ))?;
+                for ci2 in &all {
+                    let ConstantInfoView::InductInfo { val: iv } = ci2.view() else {
+                        unreachable!()
+                    };
+                    let n = iv.to_constant_val().name();
+                    let found = crate::env::environment::kernel_find_q(self.env.clone(), n.clone());
+                    let matches_stored = match found.get().map(|x| x.view()) {
+                        Some(ConstantInfoView::InductInfo { val: got }) => {
+                            ::lean_types::lean::declaration::lean_inst_beq_inductive_val_beq::<
+                                crate::data::derive_rt::Rt,
+                            >(got, iv)
+                        }
+                        _ => false,
+                    };
+                    if !matches_stored {
+                        return Err(user_error(format!(
+                            "Invalid inductive type {}",
+                            name_string(n)
+                        )));
+                    }
+                }
             }
             ConstantInfoView::CtorInfo { .. } => {
                 self.postponed_constructors
@@ -271,10 +332,49 @@ impl Replay<'_> {
                 self.postponed_recursors
                     .insert(QName(to_constant_val(ci).name().clone()));
             }
-            ConstantInfoView::QuotInfo { .. } => {
+            ConstantInfoView::QuotInfo { val } => {
+                let name = val.to_constant_val().name();
+                let quot_names =
+                    crate::data::vocab::declaration::get_names(Declaration::quot_decl());
+                if !quot_names.iter().any(|n| n == name) {
+                    return Err(user_error(format!(
+                        "'{}' is not a quotient constant",
+                        name_string(name)
+                    )));
+                }
+                for n in quot_names.iter() {
+                    let q = QName(n.clone());
+                    self.remaining.remove(&q);
+                    self.pending.remove(&q);
+                }
                 let eq = Name::str(Name::anonymous(), LString::new("Eq"));
                 self.replay_constant(&eq)?;
-                self.add_decl(Declaration::quot_decl())?
+                self.add_decl(Declaration::quot_decl())?;
+                for n in quot_names.iter() {
+                    if let Some(expected) = self.lookup(n) {
+                        let found =
+                            crate::env::environment::kernel_find_q(self.env.clone(), n.clone());
+                        let ok = match (found.get().map(|x| x.view()), expected.view()) {
+                            (
+                                Some(ConstantInfoView::QuotInfo { val: a }),
+                                ConstantInfoView::QuotInfo { val: b },
+                            ) => {
+                                let (ca, cb) = (a.to_constant_val(), b.to_constant_val());
+                                ca.name() == cb.name()
+                                    && slean_leanobj::expr_eq::expr_eqv(ca.r#type(), cb.r#type())
+                                    && names_eq(ca.level_params(), cb.level_params())
+                                    && a.kind() == b.kind()
+                            }
+                            _ => false,
+                        };
+                        if !ok {
+                            return Err(user_error(format!(
+                                "Invalid quotient constant {}",
+                                name_string(n)
+                            )));
+                        }
+                    }
+                }
             }
         }
         Ok(true)
@@ -333,30 +433,53 @@ pub fn kernel_replay(
     new_constants: HashMap<Name, ConstantInfo>,
     env: KernelEnvironment,
 ) -> Result<KernelEnvironment, IoError> {
-    let new_constants = &new_constants;
+    // Lean v4.38 (`Replay.lean`, issue #16675): reject any map entry whose key differs from
+    // `ci.name`, and drop `isUnsafe`/`isPartial` entries from the map itself (not just `remaining`).
+    let mut name_err: Option<IoError> = None;
     let mut remaining = NameSet::new();
-    new_constants.fold((), |(), n, ci| {
+    let filtered = new_constants.fold(HashMap::<Name, ConstantInfo>::empty(), |filtered, n, ci| {
+        if name_err.is_some() {
+            return filtered;
+        }
+        let cv = to_constant_val(ci);
+        let ci_name = cv.name();
+        if n != ci_name {
+            name_err = Some(user_error(format!(
+                "declaration '{}' is stored under the name '{}'",
+                name_string(ci_name),
+                name_string(n)
+            )));
+            return filtered;
+        }
         if !crate::data::vocab::declaration::is_unsafe(ci)
             && !crate::data::vocab::declaration::is_partial(ci)
         {
             remaining.insert(QName(n.clone()));
+            filtered.insert(n.clone(), ci.clone())
+        } else {
+            filtered
         }
     });
+    if let Some(err) = name_err {
+        return Err(err);
+    }
     let mut r = Replay {
-        new_constants,
+        new_constants: &filtered,
         env,
         remaining: remaining.clone(),
         pending: NameSet::new(),
         postponed_constructors: NameSet::new(),
         postponed_recursors: NameSet::new(),
     };
-    // `String.ofList` and `Char.ofNat` go first when present: the kernel unfolds string literals
-    // to them, and `getUsedConstants` does not report them.
-    for s in [["String", "ofList"], ["Char", "ofNat"]] {
-        let n = Name::str(
-            Name::str(Name::anonymous(), lean_obj::LString::new(s[0])),
-            lean_obj::LString::new(s[1]),
-        );
+    // Lean v4.38 (`Replay.lean`): `String`, `ByteArray`, and `UInt8.ofNat` go first when present.
+    for n in [
+        Name::str(Name::anonymous(), lean_obj::LString::new("String")),
+        Name::str(Name::anonymous(), lean_obj::LString::new("ByteArray")),
+        Name::str(
+            Name::str(Name::anonymous(), lean_obj::LString::new("UInt8")),
+            lean_obj::LString::new("ofNat"),
+        ),
+    ] {
         r.replay_constant(&n)?;
     }
     for n in remaining {

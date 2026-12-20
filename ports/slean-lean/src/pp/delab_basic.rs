@@ -592,6 +592,9 @@ pub fn should_omit_proof(m: &mut DelabM<'_>, e: &Expr) -> R<bool> {
     if crate::pp::delab_options::get_pp_proofs(&opts) {
         return Ok(false);
     }
+    if crate::data::vocab::expr::has_loose_bvars(e) {
+        return Ok(false);
+    }
     let e2 = e.clone();
     let is_proof = lean_obj::except::try_catch(
         m,
@@ -1464,7 +1467,10 @@ pub fn delab_core<T>(
             .map(|v| v.view()),
         Some(lean_types::lean::data::kv_map::DataValueView::OfBool { .. })
     );
-    if !proofs_set && !matches!(e.view(), ExprView::Const { .. }) {
+    if !proofs_set
+        && !matches!(e.view(), ExprView::Const { .. })
+        && !crate::data::vocab::expr::has_loose_bvars(&e)
+    {
         let is_proof = lean_obj::except::try_catch(
             m,
             |m| crate::meta::infer_type::exports::is_proof(m, e.clone()).map(Some),
