@@ -57,6 +57,125 @@ impl std::hash::Hash for ExprKey {
     }
 }
 
+/// A constructor application keyed as the `Expr` `LetValue.toExpr` makes of it is in
+/// `DiscrM.Context.ctorDiscrMap` (a `PersistentExprMap`: `Expr`'s structural equality), without
+/// making it: the constructor, its universe levels and its arguments as `Arg.toExpr` gives them (a
+/// variable or a type that is one is that variable's id, an erased argument the erased expression).
+#[derive(Clone)]
+pub(crate) struct CtorKey {
+    name: Name,
+    us: lean_types::List<lean_types::lean::level::Level>,
+    args: Vec<KeyArg>,
+    hash: u64,
+}
+
+#[derive(Clone)]
+enum KeyArg {
+    Var(FKey),
+    Expr(ExprKey),
+}
+
+impl KeyArg {
+    fn of_expr(e: &Expr) -> KeyArg {
+        match e.view() {
+            lean_types::lean::expr::ExprView::Fvar { fvar_id } => {
+                KeyArg::Var(FKey(fvar_id.clone()))
+            }
+            _ => KeyArg::Expr(ExprKey(e.clone())),
+        }
+    }
+
+    fn hash(&self) -> u64 {
+        match self {
+            KeyArg::Var(f) => f.0.name().key_hash(),
+            KeyArg::Expr(e) => e.0.key_hash(),
+        }
+    }
+}
+
+impl CtorKey {
+    /// The key of `name.{us} args`.
+    fn new(
+        name: &Name,
+        us: &lean_types::List<lean_types::lean::level::Level>,
+        args: Vec<KeyArg>,
+    ) -> CtorKey {
+        let mut h = name.key_hash();
+        for u in us.iter() {
+            h = h.rotate_left(5) ^ u.key_hash();
+        }
+        for a in &args {
+            h = h.rotate_left(5) ^ a.hash();
+        }
+        CtorKey {
+            name: name.clone(),
+            us: us.clone(),
+            args,
+            hash: h,
+        }
+    }
+
+    /// The key of an arena application's arguments.
+    pub fn of_args(
+        a: &Arena,
+        name: &Name,
+        us: &lean_types::List<lean_types::lean::level::Level>,
+        args: &[ArgN],
+    ) -> CtorKey {
+        let args = args
+            .iter()
+            .map(|x| match x {
+                ArgN::Var(v) => KeyArg::Var(FKey(a.var(*v).fvar.clone())),
+                ArgN::Type(e) => KeyArg::of_expr(e),
+                ArgN::Erased => KeyArg::Expr(ExprKey(crate::compiler::lcnf::types::erased_expr())),
+            })
+            .collect();
+        CtorKey::new(name, us, args)
+    }
+
+    /// The key of an `Expr` key of Lean's map (a constant applied to arguments), if it is one.
+    pub fn of_expr(e: &Expr) -> Option<CtorKey> {
+        let f = crate::data::vocab::expr::get_app_fn(e);
+        let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
+            return None;
+        };
+        let args = crate::data::vocab::expr::get_app_args(e.clone())
+            .iter()
+            .map(KeyArg::of_expr)
+            .collect();
+        Some(CtorKey::new(decl_name, us, args))
+    }
+
+    pub fn head(&self) -> &Name {
+        &self.name
+    }
+}
+
+impl PartialEq for CtorKey {
+    fn eq(&self, o: &Self) -> bool {
+        self.hash == o.hash
+            && self.name.key_eq(&o.name)
+            && self.us.len() == o.us.len()
+            && self.us.iter().zip(o.us.iter()).all(|(x, y)| x.key_eq(y))
+            && self.args.len() == o.args.len()
+            && self
+                .args
+                .iter()
+                .zip(o.args.iter())
+                .all(|(x, y)| match (x, y) {
+                    (KeyArg::Var(f), KeyArg::Var(g)) => f == g,
+                    (KeyArg::Expr(e), KeyArg::Expr(d)) => e == d,
+                    _ => false,
+                })
+    }
+}
+impl Eq for CtorKey {}
+impl std::hash::Hash for CtorKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(self.hash);
+    }
+}
+
 /// `Simp.CtorInfo`.
 #[derive(Clone)]
 pub(crate) enum CtorInfo {
@@ -97,7 +216,7 @@ pub(crate) struct Inst {
 #[derive(Default)]
 pub(crate) struct Discr {
     pub discr_ctor_map: FxHashMap<V, CtorInfo>,
-    pub ctor_discr_map: FxHashMap<ExprKey, V>,
+    pub ctor_discr_map: FxHashMap<CtorKey, V>,
     pub ctor_heads: FxHashMap<NameKey, u32>,
 }
 
@@ -130,6 +249,9 @@ pub(crate) struct ASimp {
     /// The substitution's additions in order, while Lean's `SimpM` state is written back from
     /// this one (simp/lean_api.rs: its `FVarSubst` is a Lean hash map).
     pub subst_log: Option<Vec<(V, ArgN)>>,
+    /// `isInductiveWithNoCtors` of the types asked so far (the environment does not change while
+    /// the simplifier runs).
+    pub no_ctors: FxHashMap<ExprKey, bool>,
     /// `binderRenaming`'s additions in order, likewise.
     pub renaming_log: Option<Vec<(V, Name)>>,
 }
@@ -164,6 +286,7 @@ impl ASimp {
             max_depth: 0,
             fdi_log: None,
             subst_log: None,
+            no_ctors: FxHashMap::default(),
             renaming_log: None,
         }
     }

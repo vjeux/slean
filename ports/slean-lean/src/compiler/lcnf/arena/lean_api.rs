@@ -5,7 +5,7 @@
 //! as the object-level simplifier's were). `Decl.simp` itself never goes through here: spec 023
 //! FR86.
 
-use super::simp::{ASimp, Config, CtorInfo, ExprKey, FDI_MANY, FDI_MUST, FDI_ONCE, NameKey, Res};
+use super::simp::{ASimp, Config, CtorInfo, CtorKey, FDI_MANY, FDI_MUST, FDI_ONCE, NameKey, Res};
 use super::{Arena, ArgN, V};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -105,7 +105,9 @@ fn load_state(s: &mut ASimp, m: &CompilerM<'_>, st: &simp_m::State, discr: &disc
                 .or_insert(0) += 1;
         }
         let d = s.a.decode_free(m, &v);
-        s.discr.ctor_discr_map.insert(ExprKey(k), d);
+        if let Some(key) = CtorKey::of_expr(&k) {
+            s.discr.ctor_discr_map.insert(key, d);
+        }
     }
     let subst = HashMap::<FVarId, Arg>::from_obj(st.subst().clone());
     let entries: Vec<(FVarId, Arg)> = subst.fold(Vec::new(), |mut acc, k, v| {
