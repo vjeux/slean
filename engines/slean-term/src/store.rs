@@ -416,20 +416,74 @@ impl Terms for Data {
     }
 }
 
-/// A shard of a concurrent hash index, on its own cache line.
+/// A shard of a hash index, on its own cache line: its table, which a mutable store's
+/// interning reads and writes under the shard's lock ([`Shard::lock`]), and which a frozen
+/// store's lookups read without it ([`Shard::frozen`]). Both states keep the same shards, so
+/// that freezing and thawing a store move its index rather than rebuild it (spec 014 FR15: a
+/// file's elaboration thaws and freezes its store around each of its kernel checks, 347 for
+/// `Lean.Data.JsonRpc`, and rebuilding the 2,048 shards of the eight kinds cost 64 K
+/// instructions a check).
 #[repr(align(64))]
-pub(crate) struct Shard(Mutex<HashTable<u32>>);
+pub(crate) struct Shard {
+    lock: Mutex<()>,
+    table: std::cell::UnsafeCell<HashTable<u32>>,
+}
+
+// SAFETY: a shard's table is written only through `Shard::lock`, with the lock held, and only
+// by a mutable `Store`; it is read without the lock only through `Shard::frozen`, which only a
+// `Frozen` store calls, and nothing writes a frozen store's shards. `Store::freeze` and
+// `Frozen::thaw` take the store by value, so a store's shards are never read as a frozen
+// store's while a mutable store's borrow could still write them, nor the other way round.
+unsafe impl Sync for Shard {}
+
+/// A shard's table, its lock held ([`Shard::lock`]).
+pub(crate) struct ShardGuard<'a> {
+    _lock: MutexGuard<'a, ()>,
+    table: &'a mut HashTable<u32>,
+}
+
+impl std::ops::Deref for ShardGuard<'_> {
+    type Target = HashTable<u32>;
+    fn deref(&self) -> &HashTable<u32> {
+        self.table
+    }
+}
+
+impl std::ops::DerefMut for ShardGuard<'_> {
+    fn deref_mut(&mut self) -> &mut HashTable<u32> {
+        self.table
+    }
+}
 
 impl Shard {
-    pub(crate) fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn new() -> Shard {
+        Shard {
+            lock: Mutex::new(()),
+            table: std::cell::UnsafeCell::new(HashTable::new()),
+        }
+    }
+
+    /// The table, for a mutable store's interning.
+    pub(crate) fn lock(&self) -> ShardGuard<'_> {
+        let lock = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the guard holds the lock for as long as the reference lives, and every other
+        // reference to a mutable store's table is made under the lock (see `impl Sync for
+        // Shard`).
+        let table = unsafe { &mut *self.table.get() };
+        ShardGuard { _lock: lock, table }
+    }
+
+    /// The table, for a frozen store's lookups.
+    #[inline(always)]
+    pub(crate) fn frozen(&self) -> &HashTable<u32> {
+        // SAFETY: only a frozen store calls this, and nothing writes a frozen store's shards
+        // (see `impl Sync for Shard`).
+        unsafe { &*self.table.get() }
     }
 }
 
 fn new_shards() -> Box<[Shard]> {
-    (0..SHARDS)
-        .map(|_| Shard(Mutex::new(HashTable::new())))
-        .collect()
+    (0..SHARDS).map(|_| Shard::new()).collect()
 }
 
 /// A concurrent, append-only store of interned names, levels and expressions.
@@ -542,13 +596,6 @@ impl Store {
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
         data.freeze_colds(data.len(K_EXPR));
-        let index = index.map(|shards| {
-            shards
-                .into_vec()
-                .into_iter()
-                .map(|s| s.0.into_inner().unwrap_or_else(|e| e.into_inner()))
-                .collect::<Box<[_]>>()
-        });
         Frozen {
             data,
             index,
@@ -1104,8 +1151,9 @@ impl<'a> FlatExprTable<'a> {
     }
 }
 
-/// How a frozen store finds existing nodes: the sharded tables of the store it came from.
-pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
+/// How a frozen store finds existing nodes: the shards of the store it came from, read without
+/// their locks ([`Shard::frozen`]).
+pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
     /// A slot for one value a client computes from the store once, which the store itself never
@@ -1126,17 +1174,7 @@ impl Frozen {
         let Frozen {
             data, index, memo, ..
         } = self;
-        Ok(Store {
-            data,
-            memo,
-            index: index.map(|tables| {
-                tables
-                    .into_vec()
-                    .into_iter()
-                    .map(|t| Shard(Mutex::new(t)))
-                    .collect()
-            }),
-        })
+        Ok(Store { data, memo, index })
     }
 
     /// A fresh per-worker overlay on this store.
@@ -1210,6 +1248,7 @@ impl Frozen {
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
         self.index[kind][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| eq(table.get(id)))
             .copied()
     }
@@ -1235,6 +1274,7 @@ impl Frozen {
         }
         let d = &self.data;
         self.index[K_EXPR][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), node, cold))
             .copied()
             .map(ExprId)
