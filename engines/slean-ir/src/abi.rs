@@ -1468,10 +1468,12 @@ lean_h! {
         (*o).m_tag = tag
     }
 
+    /// `lean_ctor_release`, the field cleared before its value is released (spec 015 FR45).
     pub fn lean_ctor_release(o: Obj, i: usize) {
         let p = lean_ctor_obj_cptr(o).add(i);
-        lean_dec(*p);
+        let old = *p;
         *p = lean_box(0);
+        lean_dec(old);
     }
 
     pub fn lean_ctor_get_usize(o: Obj, i: usize) -> usize {
