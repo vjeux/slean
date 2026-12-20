@@ -944,6 +944,19 @@ impl lean_obj::HashEq for kinds::SymbolTag {
     }
 }
 
+#[lean_obj::lean_enum("Lean.Lsp.DocumentFormattingOptions", inductive)]
+#[derive(LeanToJson, LeanFromJson)]
+pub enum DocumentFormattingOptions {
+    #[lean(fn = mk_)]
+    Mk,
+}
+
+#[lean_obj::lean_struct("Lean.Lsp.DocumentFormattingParams", trivial)]
+#[derive(LeanToJson, LeanFromJson)]
+pub struct DocumentFormattingParams {
+    text_document: crate::lean::data::lsp::basic::TextDocumentIdentifier,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CallHierarchyIncomingCall;
@@ -1004,4 +1017,6 @@ pub mod kinds {
     pub struct SymbolTag;
     pub struct TypeDefinitionParams;
     pub struct WorkspaceSymbolParams;
+    pub struct DocumentFormattingOptions;
+    pub struct DocumentFormattingParams;
 }

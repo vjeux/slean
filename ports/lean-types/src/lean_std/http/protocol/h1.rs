@@ -8,6 +8,7 @@ pub mod kinds {}
 pub mod config;
 pub mod error;
 pub mod event;
+pub mod input;
 pub mod message;
 pub mod parser;
 pub mod reader;

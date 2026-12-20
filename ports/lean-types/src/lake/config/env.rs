@@ -12,6 +12,8 @@ pub struct Env {
     githash_override: lean_obj::LString,
     pkg_url_map: lean_obj::Obj,
     no_cache: bool,
+    sandbox: bool,
+    no_sandbox: bool,
     #[lean("enableArtifactCache?")]
     enable_artifact_cache_q: crate::Option<crate::Boxed<bool>>,
     #[lean("restoreAllArtifacts?")]
@@ -25,6 +27,8 @@ pub struct Env {
     lake_config_q: crate::Option<crate::init::system::file_path::FilePath>,
     #[lean("cacheKey?")]
     cache_key_q: crate::Option<lean_obj::LString>,
+    #[lean("cacheSessionToken?")]
+    cache_session_token_q: crate::Option<lean_obj::LString>,
     #[lean("cacheArtifactEndpoint?")]
     cache_artifact_endpoint_q: crate::Option<lean_obj::LString>,
     #[lean("cacheRevisionEndpoint?")]

@@ -214,7 +214,7 @@ fn write(to: &Path, text: &str) -> Result<(), String> {
 /// Lean v4.37.0's object layout (the branch's release), tags and inline functions allocating through slean-rt, with no
 /// mimalloc, its `config.h` and `version.h`, and Lean's `lean_gmp.h` and `lean_libuv.h` as they are.
 /// The other Lean versions' releases take Lean's, filled in from its sources.
-pub const SLEAN_HEADERS: [(&str, &[u8]); 5] = [
+pub const SLEAN_HEADERS: [(&str, &[u8]); 4] = [
     (
         "lean.h",
         include_bytes!("../../engines/slean-rt/include/lean/lean.h"),
@@ -226,10 +226,6 @@ pub const SLEAN_HEADERS: [(&str, &[u8]); 5] = [
     (
         "version.h",
         include_bytes!("../../engines/slean-rt/include/lean/version.h"),
-    ),
-    (
-        "lean_gmp.h",
-        include_bytes!("../../engines/slean-rt/include/lean/lean_gmp.h"),
     ),
     (
         "lean_libuv.h",

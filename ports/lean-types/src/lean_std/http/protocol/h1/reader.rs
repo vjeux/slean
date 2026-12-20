@@ -35,13 +35,13 @@ pub enum BodyState {
 #[lean_obj::lean_enum("Std.Http.Protocol.H1.Reader.State")]
 #[derive(LeanInhabited)]
 #[lean(skip(Inhabited), skip(Elim))]
-#[lean(default = <State as StateApi>::need_start_line())]
+#[lean(default =<State as StateApi>:: pending ())]
 pub enum State {
-    NeedStartLine,
-    NeedHeader(lean_obj::Nat),
-    ReadBody(BodyState),
-    Continue(State),
     Pending,
+    NeedStartLine,
+    NeedHeader { count: lean_obj::Nat },
+    ReadBody { body: BodyState },
+    Continue { body: BodyState },
     Complete,
     Closed,
 }

@@ -6,7 +6,6 @@
 pub struct Result {
     invariants: lean_obj::LArray<crate::lean::expr::MVarId>,
     vcs: lean_obj::LArray<crate::lean::meta::tactic::grind::types::Goal>,
-    inline_handled_invariants: crate::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>,
     unmatched_frames: lean_obj::LArray<crate::init::prelude::Syntax>,
 }
 

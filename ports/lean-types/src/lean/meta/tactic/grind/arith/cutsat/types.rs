@@ -298,7 +298,6 @@ pub struct LeCnstr {
 }
 
 #[lean_obj::lean_enum("Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof")]
-#[lean(skip(Elim))]
 pub enum LeCnstrProof {
     Core {
         e: crate::lean::expr::Expr,
@@ -386,7 +385,7 @@ pub enum LeCnstrProof {
     },
     OrHull {
         e: crate::lean::expr::Expr,
-        alts: lean_obj::LArray<OrHullAlt>,
+        support: lean_obj::Obj,
     },
     Reorder {
         c: LeCnstr,
@@ -396,21 +395,6 @@ pub enum LeCnstrProof {
         e: crate::init::grind::ring::comm_solver::Expr,
         p: crate::init::grind::ring::comm_solver::Poly,
     },
-}
-
-#[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.OrHullAlt")]
-#[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
-#[lean(default = <OrHullAlt as OrHullAltApi>::mk(<crate::List<crate::Boxed<bool>> as crate::ListApi<_>>::nil(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::init::data::int::linear::Expr as crate::derive::Inhabited>::default_value(), <crate::init::data::int::linear::Expr as crate::derive::Inhabited>::default_value(), <OrHullKind as crate::derive::Inhabited>::default_value(), lean_obj::Int::from_i64(0)))]
-pub struct OrHullAlt {
-    path: crate::List<crate::Boxed<bool>>,
-    #[lean("toIntThm?")]
-    to_int_thm_q: crate::Option<crate::lean::expr::Expr>,
-    lhs: crate::init::data::int::linear::Expr,
-    rhs: crate::init::data::int::linear::Expr,
-    #[lean(scalar = u8)]
-    kind: OrHullKind,
-    k: lean_obj::Int,
 }
 
 #[lean_obj::lean_enum("Lean.Meta.Grind.Arith.Cutsat.OrHullKind")]
@@ -478,6 +462,18 @@ pub enum UnsatProof {
     },
 }
 
+#[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.OrHullAtom")]
+#[derive(LeanInhabited)]
+#[lean(default =<OrHullAtom as OrHullAtomApi>:: mk (< crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>:: none () ,<crate::init::data::int::linear::Expr as crate::derive::Inhabited>:: default_value () ,<crate::init::data::int::linear::Expr as crate::derive::Inhabited>:: default_value () ,<OrHullKind as crate::derive::Inhabited>:: default_value ()))]
+pub struct OrHullAtom {
+    #[lean("toIntThm?")]
+    to_int_thm_q: crate::Option<crate::lean::expr::Expr>,
+    lhs: crate::init::data::int::linear::Expr,
+    rhs: crate::init::data::int::linear::Expr,
+    #[lean(scalar = u8)]
+    kind: OrHullKind,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CooperSplit;
@@ -491,7 +487,7 @@ pub mod kinds {
     pub struct EqCnstrProof;
     pub struct LeCnstr;
     pub struct LeCnstrProof;
-    pub struct OrHullAlt;
     pub struct State;
     pub struct UnsatProof;
+    pub struct OrHullAtom;
 }

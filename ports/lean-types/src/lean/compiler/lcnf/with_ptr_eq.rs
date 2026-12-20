@@ -8,7 +8,8 @@
 pub struct Context {
     root_type: crate::lean::expr::Expr,
     #[lean("field?")]
-    field_q: crate::Option<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>,
+    field_q:
+        crate::Option<crate::Prod<crate::init::prelude::Name, crate::lean::message::MessageData>>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

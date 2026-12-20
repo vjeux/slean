@@ -5,7 +5,6 @@
 #[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.Cache")]
 pub struct Cache {
     backward_rule_name: lean_obj::Obj,
-    backward_rule_syntax: lean_obj::Obj,
     simp_state: crate::lean_std::data::hash_map::basic::HashMap<
         SimpCacheKey,
         crate::lean::meta::sym::simp::simp_m::State,

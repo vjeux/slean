@@ -27,6 +27,7 @@ pub struct Context {
     #[lean(scalar = u8)]
     dead_code: CodeLiveness,
     ops: lean_obj::Obj,
+    control_info_cache: crate::lean::elab::r#do::infer_control_info::ControlInfoCache,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Do.DoElemCont")]

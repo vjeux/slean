@@ -35,6 +35,7 @@ pub enum CongrInfo {
     },
     CongrTheorem {
         thm: crate::lean::meta::congr_theorems::CongrTheorem,
+        rhs_var_mask: lean_obj::Nat,
     },
 }
 

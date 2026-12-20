@@ -64,6 +64,10 @@
     proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.eprProjections",
     of = "eprProjections"
 )]
+#[lean(
+    proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.eprRepairStratification",
+    of = "eprRepairStratification"
+)]
 #[lean(arg = timeout, ty = lean_obj::Nat)]
 #[lean(arg = trim_proofs, ty = bool)]
 #[lean(arg = binary_proofs, ty = bool)]
@@ -82,8 +86,9 @@
 #[lean(arg = epr, ty = bool)]
 #[lean(arg = epr_sym_break, ty = EprSymBreak)]
 #[lean(arg = epr_projections, ty = bool)]
+#[lean(arg = epr_repair_stratification, ty = bool)]
 #[lean(struct_ctor = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.mk")]
-#[lean(dflt_arg = lean_obj::Nat::from_u64(10))]
+#[lean(dflt_arg = lean_obj::Nat::from_u64 (10))]
 #[lean(dflt_arg = true)]
 #[lean(dflt_arg = true)]
 #[lean(dflt_arg = false)]
@@ -93,13 +98,14 @@
 #[lean(dflt_arg = true)]
 #[lean(dflt_arg = true)]
 #[lean(dflt_arg = false)]
-#[lean(dflt_arg = lean_obj::Nat::from_u64(100000))]
+#[lean(dflt_arg = lean_obj::Nat::from_u64 (100000))]
 #[lean(dflt_arg = false)]
-#[lean(dflt_arg = crate::lean_std::tactic::bv_decide::syntax::SolverMode::Proof)]
+#[lean(dflt_arg = SolverMode::Proof)]
 #[lean(dflt_arg = false)]
-#[lean(dflt_arg = lean_obj::Nat::from_u64(1000))]
+#[lean(dflt_arg = lean_obj::Nat::from_u64 (1000))]
 #[lean(dflt_arg = false)]
-#[lean(dflt_arg = crate::lean_std::tactic::bv_decide::syntax::EprSymBreak::Simple)]
+#[lean(dflt_arg = EprSymBreak::Simple)]
+#[lean(dflt_arg = true)]
 #[lean(dflt_arg = true)]
 pub struct BVDecideConfig {
     timeout: lean_obj::Nat,
@@ -122,6 +128,7 @@ pub struct BVDecideConfig {
     #[lean(scalar = u8)]
     epr_sym_break: EprSymBreak,
     epr_projections: bool,
+    epr_repair_stratification: bool,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.BVDecide.EprConfig", trivial)]

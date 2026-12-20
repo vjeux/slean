@@ -4,11 +4,11 @@
 
 #[lean_obj::lean_struct("Lean.Elab.WF.GuessLex.BasicMeasure")]
 #[derive(LeanInhabited)]
-#[lean(default = <BasicMeasure as BasicMeasureApi>::mk(<crate::lean::elab::pre_definition::termination_measure::TerminationMeasure as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+#[lean(default =<BasicMeasure as BasicMeasureApi>:: mk (< crate::lean::elab::pre_definition::termination_measure::TerminationMeasure as crate::derive::Inhabited>:: default_value () ,<MeasureCmp as crate::derive::Inhabited>:: default_value ()))]
 pub struct BasicMeasure {
     to_termination_measure:
         crate::lean::elab::pre_definition::termination_measure::TerminationMeasure,
-    nat_fn: crate::lean::expr::Expr,
+    cmp: MeasureCmp,
 }
 
 #[lean_obj::lean_enum("Lean.Elab.WF.GuessLex.GuessLexRel")]
@@ -58,6 +58,22 @@ pub struct SavedLocalContext {
     saved_state: crate::lean::meta::basic::SavedState,
 }
 
+#[lean_obj::lean_enum("Lean.Elab.WF.GuessLex.MeasureCmp")]
+#[derive(LeanInhabited)]
+#[lean(default =<MeasureCmp as MeasureCmpApi>:: nat (< crate::lean::expr::Expr as crate::lean::expr::ExprApi>:: r#const (< crate::init::prelude::Name as crate::init::prelude::NameApi>:: str (< crate::init::prelude::Name as crate::init::prelude::NameApi>:: anonymous (), lean_obj::LString::new ("_inhabitedExprDummy")) ,<crate::List<crate::lean::level::Level> as crate::ListApi<_>>:: nil ())))]
+pub enum MeasureCmp {
+    Nat { nat_fn: crate::lean::expr::Expr },
+    WfRel,
+}
+
+#[lean_obj::lean_enum("Lean.Elab.WF.GuessLex.ParamWFRel")]
+#[derive(LeanBEq)]
+pub enum ParamWFRel {
+    SizeOf,
+    Custom,
+    Unusable,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BasicMeasure;
@@ -65,4 +81,5 @@ pub mod kinds {
     pub struct RecCallCache;
     pub struct RecCallWithContext;
     pub struct SavedLocalContext;
+    pub struct MeasureCmp;
 }

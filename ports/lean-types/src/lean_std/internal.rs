@@ -8,4 +8,5 @@ pub mod kinds {}
 pub mod for_in;
 pub mod order;
 pub mod parsec;
+pub mod sat;
 pub mod uv;

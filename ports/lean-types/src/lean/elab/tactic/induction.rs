@@ -12,7 +12,7 @@ pub struct Alt {
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.ElimApp.Result")]
-pub struct Result {
+pub struct ElimAppResult {
     elim_app: crate::lean::expr::Expr,
     elim_args: lean_obj::LArray<crate::lean::expr::Expr>,
     motive: crate::lean::expr::MVarId,
@@ -33,4 +33,5 @@ pub mod kinds {
     pub struct Alt;
     pub struct Result;
     pub struct ElimTargetView;
+    pub struct ElimAppResult;
 }

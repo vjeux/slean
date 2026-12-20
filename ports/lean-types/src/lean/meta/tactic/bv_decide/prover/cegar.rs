@@ -7,5 +7,6 @@ pub mod kinds {}
 
 pub mod basic;
 pub mod bit_vec;
+pub mod epr;
 pub mod function;
 pub mod lemmas;

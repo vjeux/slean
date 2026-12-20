@@ -415,6 +415,19 @@ impl BEq for LString {
         self.as_str() == other.as_str()
     }
 }
+impl Hashable for crate::ByteArray {
+    fn hash(&self) -> u64 {
+        let a = lean_obj::LByteArray::from_obj(self.obj().clone());
+        string_hash(a.as_slice())
+    }
+}
+impl BEq for crate::ByteArray {
+    fn beq(&self, other: &Self) -> bool {
+        let a = lean_obj::LByteArray::from_obj(self.obj().clone());
+        let b = lean_obj::LByteArray::from_obj(other.obj().clone());
+        a.as_slice() == b.as_slice()
+    }
+}
 impl Hashable for bool {
     fn hash(&self) -> u64 {
         if *self { 11 } else { 13 }
@@ -849,6 +862,36 @@ impl Repr for Int {
 impl Repr for LString {
     fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
         text(&string_quote(self.as_str()))
+    }
+    const ATOM: bool = true;
+}
+/// `ByteArray.quote` (Init/Data/ToString/Extra.lean, Lean v4.38).
+fn byte_array_quote(bs: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bs.len() + 3);
+    out.push_str("b\"");
+    for &b in bs {
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\t' => out.push_str("\\t"),
+            b'\r' => out.push_str("\\r"),
+            b' '..=b'~' => out.push(b as char),
+            _ => {
+                out.push_str("\\x");
+                out.push(HEX[(b >> 4) as usize] as char);
+                out.push(HEX[(b & 0xf) as usize] as char);
+            }
+        }
+    }
+    out.push('"');
+    out
+}
+impl Repr for crate::ByteArray {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        let a = lean_obj::LByteArray::from_obj(self.obj().clone());
+        text(&byte_array_quote(a.as_slice()))
     }
     const ATOM: bool = true;
 }

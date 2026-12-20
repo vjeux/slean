@@ -5,7 +5,7 @@
 #[lean_obj::lean_struct("Lean.KeyedDeclsAttribute")]
 pub struct KeyedDeclsAttribute<T0> {
     defn: Def<T0>,
-    table_ref: lean_obj::Obj,
+    builtins_ref: lean_obj::Obj,
     ext: lean_obj::Obj,
 }
 

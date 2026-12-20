@@ -960,6 +960,10 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
                     },
                     LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
+                    LiteralView::ByteArrayVal { val } => {
+                        let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
+                        ExprView::ByteArray(self.b.intern_bytes(ba.as_slice()))
+                    }
                     _ => unreachable!("a literal"),
                 },
                 LExprView::Mdata { data_0, .. } => {
@@ -1108,7 +1112,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     num_nested: self.count(small(val.num_nested())),
                     is_rec: val.is_rec(),
                     is_unsafe: val.is_unsafe(),
-                    is_reflexive: val.is_reflexive(),
+                    is_impredicative: val.is_impredicative(),
+                    is_k: val.is_k(),
+                    has_projections: val.has_projections(),
+                    has_eta: val.has_eta(),
+                    has_large_elim: val.has_large_elim(),
                 })
             }
             LInfoView::CtorInfo { val } => {
@@ -1962,7 +1970,11 @@ fn decode_own<B: TermsMut>(
                     name: dec.const_name(t.name()),
                     ty: dec.expr(t.r#type()),
                     ctors,
-                    // Lean v4.36's declarations have no flags (spec 014 FR27).
+                    is_impredicative: t.is_impredicative(),
+                    is_k: t.is_k(),
+                    has_projections: t.has_projections(),
+                    has_eta: t.has_eta(),
+                    has_large_elim: t.has_large_elim(),
                 });
             }
             ind = Some(slean_kernel::nbe::inductive::IndDecl {
@@ -2444,6 +2456,12 @@ impl<'t, T: Terms> Enc<'t, T> {
                 ExprView::Str(s) => Expr::lit(lean_types::lean::expr::Literal::str_val(
                     LString::new(self.t.str(s)),
                 )),
+                ExprView::ByteArray(b) => {
+                    let ba = lean_obj::LByteArray::from_slice(self.t.bytes(b));
+                    Expr::lit(lean_types::lean::expr::Literal::byte_array_val(
+                        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(ba)),
+                    ))
+                }
                 ExprView::Proj(s, i, x) => {
                     if i == BIG_PROJ {
                         return None;
@@ -2517,7 +2535,11 @@ impl<'t, T: Terms> Enc<'t, T> {
                     nat(v.num_nested),
                     v.is_rec,
                     v.is_unsafe,
-                    v.is_reflexive,
+                    v.is_impredicative,
+                    v.is_k,
+                    v.has_projections,
+                    v.has_eta,
+                    v.has_large_elim,
                 ))
             }
             ConstantInfo::Ctor(v) => {

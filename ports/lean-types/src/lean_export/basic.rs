@@ -2,9 +2,10 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("LeanExport.Context", trivial)]
+#[lean_obj::lean_struct("LeanExport.Context")]
 pub struct Context {
     env: crate::lean::environment::LeanEnvironment,
+    out: lean_obj::Obj,
 }
 
 #[lean_obj::lean_struct("LeanExport.State")]

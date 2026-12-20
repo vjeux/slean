@@ -1236,6 +1236,7 @@ impl Hashable for crate::lean::expr::Literal {
                 Some(_) => lean_glue::instances::lean_nat_big_hash(lean_obj::Value::as_obj(val)),
             },
             LiteralView::StrVal { val } => Hashable::hash(val),
+            LiteralView::ByteArrayVal { val } => Hashable::hash(val),
             LiteralView::_Phantom(n, _) => match n {},
         }
     }

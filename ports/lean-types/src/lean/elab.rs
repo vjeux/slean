@@ -71,6 +71,7 @@ pub mod pattern_var;
 pub mod pre_definition;
 pub mod print;
 pub mod quotation;
+pub mod raw_term;
 pub mod rec_app_syntax;
 pub mod recall;
 pub mod recommended_spelling;

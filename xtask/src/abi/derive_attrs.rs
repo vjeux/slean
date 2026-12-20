@@ -28,6 +28,7 @@ pub const CLASSES: &[(&str, &str)] = &[
 /// lean-types' base impls for types whose Lean instances are hand-written (derive_hand.rs, spec
 /// 002 FR17): a view or enumeration path and the classes it has one for.
 const HAND_BASE: &[(&str, &[&str])] = &[
+    ("ByteArray", &["BEq", "Hashable", "Repr"]),
     ("lean::expr::Expr", &["BEq", "Hashable"]),
     ("lean::level::Level", &["BEq", "Hashable"]),
     ("lean::expr::FVarId", &["Repr"]),

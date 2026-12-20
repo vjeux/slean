@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Grind.Config")]
 #[derive(LeanBEq, LeanInhabited, LeanConfig)]
-#[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(1024), lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, false, true, false, true, true, true, false, lean_obj::Nat::from_u64(0), true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(16), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
+#[lean(default =<Config as ConfigApi>:: mk (false, false, false, false, false, lean_obj::Nat::from_u64 (1024), lean_obj::Nat::from_u64 (9), lean_obj::Nat::from_u64 (5), lean_obj::Nat::from_u64 (8), lean_obj::Nat::from_u64 (8), lean_obj::Nat::from_u64 (1000), true, true, true, false, false, false, lean_obj::Nat::from_u64 (1000), true, false, true, true, true, false, true, false, true, true, true, false, lean_obj::Nat::from_u64 (0), true, lean_obj::Nat::from_u64 (100000), lean_obj::Nat::from_u64 (1024), true, true, lean_obj::Nat::from_u64 (10000), lean_obj::Nat::from_u64 (8), lean_obj::Nat::from_u64 (16), true, true, lean_obj::Nat::from_u64 (1000), lean_obj::Nat::from_u64 (1048576), true, true, true, lean_obj::Nat::from_u64 (10), lean_obj::Nat::from_u64 (50), true, false, true, true ,<crate::Option<lean_obj::Nat> as crate::OptionApi<_>>:: none ()))]
 #[lean(proj = "Lean.Grind.Config.trace", of = "trace")]
 #[lean(proj = "Lean.Grind.Config.markInstances", of = "markInstances")]
 #[lean(proj = "Lean.Grind.Config.lax", of = "lax")]
@@ -21,6 +21,7 @@
 #[lean(proj = "Lean.Grind.Config.splitIte", of = "splitIte")]
 #[lean(proj = "Lean.Grind.Config.splitIndPred", of = "splitIndPred")]
 #[lean(proj = "Lean.Grind.Config.splitImp", of = "splitImp")]
+#[lean(proj = "Lean.Grind.Config.filterFacts", of = "filterFacts")]
 #[lean(proj = "Lean.Grind.Config.canonHeartbeats", of = "canonHeartbeats")]
 #[lean(proj = "Lean.Grind.Config.ext", of = "ext")]
 #[lean(proj = "Lean.Grind.Config.extAll", of = "extAll")]
@@ -73,6 +74,7 @@
 #[lean(arg = split_ite, ty = bool)]
 #[lean(arg = split_ind_pred, ty = bool)]
 #[lean(arg = split_imp, ty = bool)]
+#[lean(arg = filter_facts, ty = bool)]
 #[lean(arg = canon_heartbeats, ty = lean_obj::Nat)]
 #[lean(arg = ext, ty = bool)]
 #[lean(arg = ext_all, ty = bool)]
@@ -127,6 +129,7 @@ pub struct Config {
     split_ite: bool,
     split_ind_pred: bool,
     split_imp: bool,
+    filter_facts: bool,
     canon_heartbeats: lean_obj::Nat,
     ext: bool,
     ext_all: bool,

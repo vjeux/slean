@@ -150,6 +150,21 @@ pub struct LevelMVarId {
     name: crate::init::prelude::Name,
 }
 
+#[lean_obj::lean_struct("Lean.Level.Canonical.Node")]
+#[derive(LeanRepr, LeanInhabited)]
+#[lean(default =<Node as NodeApi>:: mk (lean_obj::Nat::from_u64 (0) ,<crate::List<VarNode> as crate::ListApi<_>>:: nil ()))]
+pub struct Node {
+    r#const: lean_obj::Nat,
+    var: crate::List<VarNode>,
+}
+
+#[lean_obj::lean_struct("Lean.Level.Canonical.VarNode")]
+#[derive(LeanBEq, LeanRepr)]
+pub struct VarNode {
+    var: crate::init::prelude::Name,
+    offset: lean_obj::Nat,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_obj_macros::Repr, lean_obj_macros::Inhabited)]
@@ -171,4 +186,6 @@ pub mod kinds {
     pub struct Context;
     pub struct Result;
     pub struct LevelMVarId;
+    pub struct Node;
+    pub struct VarNode;
 }

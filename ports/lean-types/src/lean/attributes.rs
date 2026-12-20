@@ -31,6 +31,7 @@ pub struct AttributeImpl {
     to_attribute_impl_core: AttributeImplCore,
     add: lean_obj::Obj,
     erase: lean_obj::Obj,
+    forwarded_attrs: lean_obj::Obj,
 }
 
 #[lean_obj::lean_struct("Lean.AttributeImplCore")]

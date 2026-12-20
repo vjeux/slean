@@ -20,6 +20,8 @@ pub struct TacticFinishedSnapshot {
     to_snapshot: crate::lean::language::basic::Snapshot,
     #[lean("state?")]
     state_q: crate::Option<TacticSavedState>,
+    #[lean("exception?")]
+    exception_q: crate::Option<crate::lean::exception::Exception>,
     more_snaps: lean_obj::LArray<
         crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
     >,

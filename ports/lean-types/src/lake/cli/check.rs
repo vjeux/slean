@@ -16,7 +16,6 @@ pub struct CheckReport {
 }
 
 #[lean_obj::lean_struct("Lake.Check.CompareReport")]
-#[derive(LeanToJson, LeanFromJson)]
 pub struct CompareReport {
     #[lean("resolve_dependencies")]
     resolve_dependencies: StepReport,
@@ -29,7 +28,8 @@ pub struct CompareReport {
     #[lean("export_solution")]
     export_solution: StepReport,
     #[lean("compare_statements")]
-    compare_statements: StepReport,
+    compare_statements:
+        crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, StepReport>,
     #[lean("check_axioms")]
     check_axioms: StepReport,
     #[lean("kernel_reports")]
@@ -38,7 +38,7 @@ pub struct CompareReport {
 }
 
 #[lean_obj::lean_struct("Lake.Check.Config")]
-#[derive(LeanToJson, LeanFromJson, LeanRepr)]
+#[derive(LeanRepr)]
 pub struct Config {
     #[lean("challenge_module")]
     challenge_module: lean_obj::LString,
@@ -54,10 +54,7 @@ pub struct Config {
     enable_nanoda_q: crate::Option<crate::Boxed<bool>>,
     #[lean("external_kernels?")]
     external_kernels_q: crate::Option<
-        crate::lean_std::data::tree_map::basic::TreeMap<
-            lean_obj::LString,
-            lean_obj::LArray<lean_obj::LString>,
-        >,
+        crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, ExternalKernel>,
     >,
 }
 
@@ -126,11 +123,20 @@ pub enum Step {
         #[lean(scalar = u8)]
         kind: ModuleKind,
     },
-    CompareStatements,
+    CompareStatements {
+        name: lean_obj::LString,
+    },
     CheckAxioms,
     Kernel {
         name: lean_obj::LString,
     },
+}
+
+#[lean_obj::lean_struct("Lake.Check.ExternalKernel")]
+#[derive(LeanRepr)]
+pub struct ExternalKernel {
+    command: lean_obj::LArray<lean_obj::LString>,
+    comparer: bool,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
@@ -142,4 +148,5 @@ pub mod kinds {
     pub struct Report<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct StepReport;
     pub struct Step;
+    pub struct ExternalKernel;
 }

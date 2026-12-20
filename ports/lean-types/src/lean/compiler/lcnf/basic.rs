@@ -323,7 +323,7 @@ pub enum LetValue {
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.LitValue")]
 #[derive(LeanBEq, LeanHashable, LeanInhabited)]
-#[lean(default = <LitValue as LitValueApi>::nat(lean_obj::Nat::from_u64(0)))]
+#[lean(default =<LitValue as LitValueApi>:: nat (lean_obj::Nat::from_u64 (0)))]
 pub enum LitValue {
     Nat { val: lean_obj::Nat },
     Str { val: lean_obj::LString },
@@ -332,6 +332,7 @@ pub enum LitValue {
     Uint32 { val: u32 },
     Uint64 { val: u64 },
     Usize { val: u64 },
+    ByteArray { val: crate::ByteArray },
 }
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.Param")]

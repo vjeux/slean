@@ -36,6 +36,7 @@ pub mod filter;
 pub mod finish;
 pub mod forall_and;
 pub mod forall_prop;
+pub mod formula;
 pub mod homo;
 pub mod homomorphism;
 pub mod injection;

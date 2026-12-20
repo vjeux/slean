@@ -15,22 +15,15 @@ pub struct ExportedEnv {
 
 #[lean_obj::lean_struct("_private.LeanExport.Parse.0.LeanExport.Parse.State")]
 pub struct State {
-    stream: crate::init::system::io::Stream,
-    name_map:
-        crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::init::prelude::Name>,
-    level_map:
-        crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::level::Level>,
-    expr_map:
-        crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>,
-    recursor_rule_map: crate::lean_std::data::hash_map::basic::HashMap<
-        lean_obj::Nat,
-        crate::lean::declaration::RecursorRule,
-    >,
+    names: lean_obj::LArray<crate::init::prelude::Name>,
+    levels: lean_obj::LArray<crate::lean::level::Level>,
+    exprs: lean_obj::LArray<crate::lean::expr::Expr>,
     const_map: crate::lean_std::data::hash_map::basic::HashMap<
         crate::init::prelude::Name,
         crate::lean::declaration::ConstantInfo,
     >,
     const_order: lean_obj::LArray<crate::init::prelude::Name>,
+    line_no: lean_obj::Nat,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

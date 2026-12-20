@@ -6,6 +6,7 @@
 pub struct MatchUnifyResult {
     us: crate::List<crate::lean::level::Level>,
     args: lean_obj::LArray<crate::lean::expr::Expr>,
+    assigned_old: bool,
     unresolved_insts: lean_obj::LArray<crate::lean::expr::MVarId>,
 }
 
@@ -33,6 +34,7 @@ pub struct DefEqMContext {
     lctx_initial_next_index: lean_obj::Nat,
     mvars_new: lean_obj::LArray<crate::lean::expr::MVarId>,
     mvars_to_check_type: lean_obj::LArray<crate::lean::expr::MVarId>,
+    mvar_counter_saved: lean_obj::Nat,
 }
 
 #[lean_obj::lean_enum("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult")]

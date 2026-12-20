@@ -59,7 +59,7 @@ pub struct DeclInfo {
 
 #[lean_obj::lean_enum("Lean.IR.Expr")]
 #[derive(LeanInhabited)]
-#[lean(default = <Expr as ExprApi>::ctor(<CtorInfo as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<Arg>>::new()))]
+#[lean(default =<Expr as ExprApi>:: ctor (< CtorInfo as crate::derive::Inhabited>:: default_value () ,<lean_obj::LArray<Arg>>:: new ()))]
 pub enum Expr {
     Ctor {
         i: CtorInfo,
@@ -91,15 +91,18 @@ pub enum Expr {
     Fap {
         c: crate::init::prelude::Name,
         ys: lean_obj::LArray<Arg>,
+        r#mod: crate::init::prelude::Name,
     },
     Pap {
         c: crate::init::prelude::Name,
         ys: lean_obj::LArray<Arg>,
+        r#mod: crate::init::prelude::Name,
     },
     Ap {
         x: VarId,
         ys: lean_obj::LArray<Arg>,
     },
+    #[lean(fn = r#box)]
     Box {
         ty: IRType,
         x: VarId,
@@ -226,10 +229,11 @@ pub struct JoinPointId {
 
 #[lean_obj::lean_enum("Lean.IR.LitVal")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(default = <LitVal as LitValApi>::num(lean_obj::Nat::from_u64(0)))]
+#[lean(default =<LitVal as LitValApi>:: num (lean_obj::Nat::from_u64 (0)))]
 pub enum LitVal {
     Num { v: lean_obj::Nat },
     Str { v: lean_obj::LString },
+    ByteArray { v: crate::ByteArray },
 }
 
 #[lean_obj::lean_struct("Lean.IR.LocalContext")]

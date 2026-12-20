@@ -286,6 +286,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    if args.iter().any(|a| a == "--sync-lean-types") {
+        return sync_lean_types(&sysroot);
+    }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
         let keep_going = args.iter().any(|a| a == "--keep-going");
         // `--lean-types-only`: lean-types' check alone.
@@ -1999,6 +2002,61 @@ pub fn registrations_report(
     for (why, n) in reasons.iter().take(20) {
         println!("  {n} x {why}");
     }
+    Ok(())
+}
+
+fn sync_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
+    let lib = sysroot.join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib)?;
+    tdb.find_derived(&[lib.clone()])?;
+    let updates_file = std::path::Path::new("xtask/src/abi/updates.txt");
+    if let Ok(text) = std::fs::read_to_string(updates_file) {
+        tdb.updates = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect();
+    }
+    let list = |path: &str| -> rustc_hash::FxHashSet<String> {
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    let (withs, types) = (list(WITH_USED), list(TYPES_USED));
+    if !withs.is_empty() {
+        tdb.keep_withs = Some(withs);
+    }
+    if !types.is_empty() {
+        tdb.keep_types = Some(types);
+    }
+    let (views, markers) = tdb.emit_safe_views(&|_: &str| true);
+    let mut code = views.files.clone();
+    derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
+    for (m, k) in &markers {
+        code.entry(m.clone()).or_default().push_str(&format!(
+            "/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{k}}}\n"
+        ));
+    }
+    let mut synced = 0usize;
+    for m in &tdb.modules {
+        let gen_code = code.get(m).map_or("", String::as_str);
+        let has_types = gen_code.contains("lean_structure!")
+            || gen_code.contains("lean_inductive!")
+            || gen_code.contains("lean_enum!")
+            || gen_code.contains(", represented by its field `");
+        if crate::lean_types_check::migrated_file(m).is_some() || has_types {
+            if crate::lean_types_check::sync_module(m, gen_code)? {
+                synced += 1;
+                eprintln!("abi-gen --sync-lean-types: synced {m}");
+            }
+        }
+    }
+    eprintln!("abi-gen --sync-lean-types: updated {synced} modules");
     Ok(())
 }
 

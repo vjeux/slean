@@ -2,14 +2,6 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.Compiler.LCNF.Specialize.CacheEntry")]
-#[derive(LeanInhabited)]
-#[lean(default = <CacheEntry as CacheEntryApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
-pub struct CacheEntry {
-    key: crate::lean::expr::Expr,
-    decl_name: crate::init::prelude::Name,
-}
-
 #[lean_obj::lean_struct(
     "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.Context"
 )]
@@ -39,7 +31,6 @@ pub struct State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    pub struct CacheEntry;
     pub struct Context;
     pub struct State;
 }

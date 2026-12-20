@@ -7,7 +7,7 @@ pub struct Cache {
     exprs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache,
     map: crate::lean_std::data::hash_map::basic::HashMap<
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
-        crate::lean_std::sat::aig::basic::Fanin,
+        crate::lean_std::internal::sat::aig::basic::Fanin,
     >,
 }
 

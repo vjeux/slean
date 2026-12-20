@@ -12,6 +12,7 @@ pub mod from_to_json;
 pub mod hashable;
 pub mod inhabited;
 pub mod lawful_b_eq;
+pub mod meta;
 pub mod nonempty;
 pub mod ord;
 pub mod refl_b_eq;

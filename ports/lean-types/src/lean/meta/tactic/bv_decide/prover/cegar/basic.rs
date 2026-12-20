@@ -19,12 +19,13 @@ pub struct PredAtom {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Cegar.EprTemplate.Quant")]
 pub struct Quant {
-    fact: crate::lean::meta::tactic::bv_decide::epr::basic::QuantifiedFact,
+    fact: crate::lean::meta::tactic::bv_decide::epr::basic::BvQuantifiedFact,
     inst_consts: lean_obj::LArray<crate::lean::expr::Expr>,
     inst_const_atoms: lean_obj::LArray<crate::init::core::Sigma<lean_obj::Nat, lean_obj::Obj>>,
     exprs: lean_obj::LArray<
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
     >,
+    fun_apps: lean_obj::LArray<FunApp>,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Cegar.FunModel", trivial)]
@@ -68,12 +69,12 @@ pub struct CegarHyp {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.CegarM.BitVecState")]
 pub struct BitVecState {
-    aig: crate::lean_std::sat::aig::basic::AIG<
+    aig: crate::lean_std::internal::sat::aig::basic::AIG<
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
     >,
     blast_cache:
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::Cache,
-    cnf_cache: crate::lean_std::sat::aig::cnf::State<
+    cnf_cache: crate::lean_std::internal::sat::aig::cnf::State<
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
     >,
 }
@@ -103,6 +104,10 @@ pub struct CounterExample {
 pub struct EprState {
     inst_sets: crate::Option<crate::lean::meta::tactic::bv_decide::epr::inst_sets::InstSets>,
     template: crate::Option<EprTemplate>,
+    introduced: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::meta::tactic::bv_decide::epr::basic::SortId,
+        crate::lean::meta::tactic::bv_decide::epr::basic::IntroducedElements,
+    >,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.CegarM.FunState")]
@@ -134,6 +139,16 @@ pub struct TheoryState {
     sat_solver: crate::lean::cadical::basic::Solver,
 }
 
+#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Cegar.EprTemplate.FunApp")]
+pub struct FunApp {
+    expr: crate::lean::expr::Expr,
+    r#fn: crate::lean::expr::Expr,
+    atom: crate::init::core::Sigma<lean_obj::Nat, lean_obj::Obj>,
+    pattern: crate::lean::expr::Expr,
+    args: lean_obj::LArray<crate::init::core::Sigma<lean_obj::Nat, lean_obj::Obj>>,
+    sort: crate::lean::meta::tactic::bv_decide::epr::basic::SortId,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct EprTemplate;
@@ -150,4 +165,5 @@ pub mod kinds {
     pub struct FunState;
     pub struct State;
     pub struct TheoryState;
+    pub struct FunApp;
 }

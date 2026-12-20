@@ -71,6 +71,8 @@ pub struct DefViewElabHeaderData {
 pub struct DefsParsedSnapshot {
     to_snapshot: crate::lean::language::basic::Snapshot,
     defs: lean_obj::LArray<DefParsed>,
+    post_body_snap:
+        crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.HeaderProcessedSnapshot")]

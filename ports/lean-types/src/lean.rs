@@ -31,6 +31,7 @@ pub mod error_explanation;
 pub mod exception;
 pub mod expr;
 pub mod extra_mod_uses;
+pub mod fmt;
 pub mod head_index;
 pub mod hygiene;
 pub mod identifier_suggestion;

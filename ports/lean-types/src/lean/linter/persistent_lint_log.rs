@@ -15,7 +15,6 @@ pub struct LintEntry {
     message: crate::lean::message::SerialMessage,
     #[lean("position?")]
     position_q: crate::Option<crate::lean::data::position::Position>,
-    file: lean_obj::LString,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

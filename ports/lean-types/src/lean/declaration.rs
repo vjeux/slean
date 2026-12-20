@@ -104,16 +104,21 @@ pub struct DefinitionVal {
 
 #[lean_obj::lean_struct("Lean.InductiveType")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(default = <InductiveType as InductiveTypeApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::List<Constructor> as crate::ListApi<_>>::nil()))]
+#[lean(default =<InductiveType as InductiveTypeApi>:: mk (< crate::init::prelude::Name as crate::init::prelude::NameApi>:: anonymous () ,<crate::lean::expr::Expr as crate::lean::expr::ExprApi>:: r#const (< crate::init::prelude::Name as crate::init::prelude::NameApi>:: str (< crate::init::prelude::Name as crate::init::prelude::NameApi>:: anonymous (), lean_obj::LString::new ("_inhabitedExprDummy")) ,<crate::List<crate::lean::level::Level> as crate::ListApi<_>>:: nil ()) ,<crate::List<Constructor> as crate::ListApi<_>>:: nil (), false, false, false, false, false))]
 pub struct InductiveType {
     name: crate::init::prelude::Name,
     r#type: crate::lean::expr::Expr,
     ctors: crate::List<Constructor>,
+    is_impredicative: bool,
+    is_k: bool,
+    has_projections: bool,
+    has_eta: bool,
+    has_large_elim: bool,
 }
 
 #[lean_obj::lean_struct("Lean.InductiveVal")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(default = <InductiveVal as InductiveValApi>::mk(<ConstantVal as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0), false, false, false))]
+#[lean(default =<InductiveVal as InductiveValApi>:: mk (< ConstantVal as crate::derive::Inhabited>:: default_value (), lean_obj::Nat::from_u64 (0), lean_obj::Nat::from_u64 (0) ,<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>:: nil () ,<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>:: nil (), lean_obj::Nat::from_u64 (0), false, false, false, false, false, false, false))]
 pub struct InductiveVal {
     to_constant_val: ConstantVal,
     num_params: lean_obj::Nat,
@@ -123,7 +128,11 @@ pub struct InductiveVal {
     num_nested: lean_obj::Nat,
     is_rec: bool,
     is_unsafe: bool,
-    is_reflexive: bool,
+    is_impredicative: bool,
+    is_k: bool,
+    has_projections: bool,
+    has_eta: bool,
+    has_large_elim: bool,
 }
 
 #[lean_obj::lean_struct("Lean.OpaqueVal")]
@@ -181,8 +190,7 @@ pub struct RecursorVal {
 
 #[lean_obj::lean_enum("Lean.ReducibilityHints")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(borrowed(Elim))]
-#[lean(default = <ReducibilityHints as ReducibilityHintsApi>::opaque())]
+#[lean(default =<ReducibilityHints as ReducibilityHintsApi>:: opaque ())]
 pub enum ReducibilityHints {
     Opaque,
     Abbrev,

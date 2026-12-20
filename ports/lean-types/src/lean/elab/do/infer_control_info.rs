@@ -14,7 +14,13 @@ pub struct ControlInfo {
     reassigns: crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
 }
 
+#[lean_obj::lean_struct("Lean.Elab.Do.ControlInfoCache", trivial)]
+pub struct ControlInfoCache {
+    r#ref: lean_obj::Obj,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ControlInfo;
+    pub struct ControlInfoCache;
 }

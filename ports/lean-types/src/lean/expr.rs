@@ -306,10 +306,11 @@ pub struct FVarId {
 
 #[lean_obj::lean_enum("Lean.Literal")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
-#[lean(default = <Literal as LiteralApi>::nat_val(lean_obj::Nat::from_u64(0)))]
+#[lean(default =<Literal as LiteralApi>:: nat_val (lean_obj::Nat::from_u64 (0)))]
 pub enum Literal {
     NatVal { val: lean_obj::Nat },
     StrVal { val: lean_obj::LString },
+    ByteArrayVal { val: crate::ByteArray },
 }
 
 #[lean_obj::lean_struct("Lean.MVarId", trivial)]
