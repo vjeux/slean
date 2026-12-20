@@ -183,6 +183,51 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
     }
 }
 
+/// spec 014 FR57: a check its export's reader told that the declarations name only earlier
+/// constants (`CheckOptions::names_only_earlier`) keeps no table of every expression's
+/// constants: the orders it walks term by term are the table's, and it accepts the export at one
+/// thread and at four.
+#[test]
+fn a_check_told_its_declarations_name_only_earlier_constants_keeps_no_table() {
+    let text = include_str!("data/closed-values.ndjson");
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+    let (table, walked) = (ConstOrders::new(&ex.store), ConstOrders::sparse(&ex.store));
+    table.fill(&ex.store, &env);
+    for i in 0..ex.store.expr_capacity() {
+        let e = slean_term::ExprId(i);
+        if ex.store.expr_table().get(e).is_hole() {
+            continue;
+        }
+        assert_eq!(
+            walked.of(&ex.store, &env, e),
+            table.of(&ex.store, &env, e),
+            "expression {i}"
+        );
+    }
+    for threads in [1, 4] {
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let ex =
+                    slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+                let opts = CheckOptions {
+                    threads,
+                    names_only_earlier: true,
+                    ..CheckOptions::default()
+                };
+                tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+                    .ok();
+            })
+            .expect("spawn");
+        let r = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the check terminates");
+        assert!(r.is_ok(), "-j {threads}: {r:?}");
+    }
+}
+
 /// spec 014 FR20 (H2): a declaration of a constant its worker's loader holds is a duplicate.
 #[test]
 fn a_declaration_its_loader_holds_is_declared_already() {

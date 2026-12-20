@@ -1006,7 +1006,11 @@ fn check_nbe_impl<
         Mutex::new(Default::default());
     let in_flight = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
-    let orders = super::ConstOrders::new(store);
+    let orders = if opts.names_only_earlier {
+        super::ConstOrders::sparse(store)
+    } else {
+        super::ConstOrders::new(store)
+    };
     // A theorem whose value is left out names only earlier constants when its source says so
     // (spec 014 FR20): then checking it after a later declaration keeps what was learnt.
     let values_name_only_earlier = opts
@@ -1015,7 +1019,7 @@ fn check_nbe_impl<
         .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
     // Whether the declarations name only constants before them (spec 014 FR57).
-    let early = AtomicBool::new(false);
+    let early = AtomicBool::new(opts.names_only_earlier);
     let t0 = std::time::Instant::now();
     let mut workers = 0;
     std::thread::scope(|s| {
@@ -1040,7 +1044,9 @@ fn check_nbe_impl<
                 orders.fill(store, env);
             }
         };
-        if (threads > 1 && !few) || most {
+        if opts.names_only_earlier {
+            // Known from the export's reader: no pass.
+        } else if (threads > 1 && !few) || most {
             s.spawn(fill);
         } else if opts.only.is_none() {
             fill();

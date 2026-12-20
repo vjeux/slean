@@ -166,6 +166,11 @@ pub struct CheckOptions {
     /// Told each declaration's index once its check is done (spec 014 FR26: its proof's pages
     /// can leave memory).
     pub checked: Option<CheckedHook>,
+    /// The declarations name only constants before them, but an inductive block its own, as the
+    /// export's reader found (spec 014 FR57): the check makes no pass of its own over the store's
+    /// expressions to find it (one that reads every proof, which a store keeping them in a file
+    /// faults back into memory) and keeps no table of every expression's constants.
+    pub names_only_earlier: bool,
 }
 
 /// [`CheckOptions::checked`].
@@ -229,6 +234,7 @@ impl Default for CheckOptions {
             theorem_values: None,
             session_budget: None,
             checked: None,
+            names_only_earlier: false,
         }
     }
 }

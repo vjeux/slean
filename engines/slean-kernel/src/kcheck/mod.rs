@@ -209,6 +209,7 @@ fn run() {
     // spec 014 FR26: the pages of a checked declaration's own expressions that no type, no
     // definition's value and no inductive block reaches leave memory.
     let slab = export.slab.take();
+    let names_only_earlier = export.names_only_earlier;
     let store = std::sync::Arc::new(export.store);
     let checked = slab.map(|bounds| {
         let store = store.clone();
@@ -248,6 +249,7 @@ fn run() {
         theorem_values: None,
         session_budget: None,
         checked,
+        names_only_earlier,
     };
     // The store's expression index is built beside the workers: a lookup before it is done
     // waits for it.

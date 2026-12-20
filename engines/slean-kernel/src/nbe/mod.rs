@@ -254,17 +254,63 @@ const INITIAL_VALUES: usize = 1 << 20;
 /// declaration names no constant from its own position on ([`check_export_nbe`]). A literal
 /// names its type, `Nat` or `String`, which its declaration must see (spec 014 FR20).
 pub struct ConstOrders {
+    /// By expression id; empty for [`ConstOrders::sparse`].
     table: Vec<std::sync::atomic::AtomicU32>,
     nat: NameId,
     string: NameId,
 }
 
+/// What [`ConstOrders::walk`] keeps of the expressions it walked: their order, 0 for none yet.
+trait OrderMemo {
+    fn get(&self, e: ExprId) -> u32;
+    /// Keeps `e`'s order; `false` for an expression it cannot keep (outside the table).
+    fn set(&mut self, e: ExprId, order: u32) -> bool;
+}
+
+impl OrderMemo for &[std::sync::atomic::AtomicU32] {
+    fn get(&self, e: ExprId) -> u32 {
+        <[_]>::get(self, e.0 as usize).map_or(0, |a| a.load(std::sync::atomic::Ordering::Relaxed))
+    }
+    fn set(&mut self, e: ExprId, order: u32) -> bool {
+        match <[_]>::get(self, e.0 as usize) {
+            Some(a) => {
+                a.store(order, std::sync::atomic::Ordering::Relaxed);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+impl OrderMemo for FxHashMap<u32, u32> {
+    fn get(&self, e: ExprId) -> u32 {
+        FxHashMap::get(self, &e.0).copied().unwrap_or(0)
+    }
+    fn set(&mut self, e: ExprId, order: u32) -> bool {
+        self.insert(e.0, order);
+        true
+    }
+}
+
 impl ConstOrders {
     /// An empty table for the expressions of `store`.
     pub fn new(store: &Frozen) -> ConstOrders {
+        Self::with_table(store, store.expr_capacity() as usize)
+    }
+
+    /// No table, for a check that knows its declarations name only constants before them, but
+    /// an inductive block its own (`CheckOptions::names_only_earlier`, spec 014 FR57): only a
+    /// block's terms are looked up then, each walked on its own ([`ConstOrders::of`]). A table of
+    /// every expression is written up front (`zeroed_atomics`): 428 MB on the Mathlib export,
+    /// resident for the run, for a few blocks' terms.
+    pub fn sparse(store: &Frozen) -> ConstOrders {
+        Self::with_table(store, 0)
+    }
+
+    fn with_table(store: &Frozen, n: usize) -> ConstOrders {
         let mut l = slean_term::Local::new(store);
         ConstOrders {
-            table: slean_term::zeroed_atomics(store.expr_capacity() as usize),
+            table: slean_term::zeroed_atomics(n),
             nat: l.mk_name_from_dotted("Nat"),
             string: l.mk_name_from_dotted("String"),
         }
@@ -429,16 +475,27 @@ impl ConstOrders {
     /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
-        use std::sync::atomic::Ordering::Relaxed;
-        let t = &self.table;
-        let get = |x: ExprId| t.get(x.0 as usize).map_or(0, |a| a.load(Relaxed));
-        if get(e) != 0 {
-            return get(e);
+        if self.table.is_empty() {
+            return self.walk(store, env, e, &mut FxHashMap::<u32, u32>::default());
+        }
+        self.walk(store, env, e, &mut &self.table[..])
+    }
+
+    /// [`ConstOrders::of`] with what it walked kept in `memo`.
+    fn walk(
+        &self,
+        store: &Frozen,
+        env: &crate::env::Env,
+        e: ExprId,
+        memo: &mut impl OrderMemo,
+    ) -> u32 {
+        if memo.get(e) != 0 {
+            return memo.get(e);
         }
         let order = |n: NameId| env.get(n).map_or(u32::MAX, |c| c.order.saturating_add(1));
         let mut stack = vec![e];
         while let Some(&x) = stack.last() {
-            if get(x) != 0 {
+            if memo.get(x) != 0 {
                 stack.pop();
                 continue;
             }
@@ -458,7 +515,7 @@ impl ConstOrders {
             let mut pending = false;
             let mut m = own;
             for k in kids.into_iter().flatten() {
-                let v = get(k);
+                let v = memo.get(k);
                 if v == 0 {
                     stack.push(k);
                     pending = true;
@@ -467,15 +524,14 @@ impl ConstOrders {
                 }
             }
             if !pending {
-                match t.get(x.0 as usize) {
-                    Some(a) => a.store(m, Relaxed),
-                    // A term outside the table (none in a frozen export): unknown.
-                    None => return u32::MAX,
+                // A term outside the table (none in a frozen export): unknown.
+                if !memo.set(x, m) {
+                    return u32::MAX;
                 }
                 stack.pop();
             }
         }
-        get(e)
+        memo.get(e)
     }
 }
 
