@@ -958,24 +958,41 @@ fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &
     Ok(())
 }
 
-/// `withLocalDecl n bi d`'s variable (`mkFreshFVarId`; `withNewFVar`'s `isClass?`), in the local
-/// context of the metavariables made under it; its name's index in Meta's generator noted (a
-/// local hypothesis's origin).
+/// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
+/// with `value`): the name it takes from Meta's generator skipped, and its index noted
+/// (`fvar_ngen`), so that the variable is named as Meta's is wherever a term names it (a local
+/// hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean).
+pub(crate) fn fresh_local<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    n: NameId,
+    ty: ExprId,
+    bi: slean_term::BinderInfo,
+    value: Option<ExprId>,
+) -> ExprId {
+    let idx = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().skip_name();
+    let x = match value {
+        Some(v) => chk.mk_let_decl(n, ty, v),
+        None => chk.mk_local_decl(n, ty, bi),
+    };
+    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
+        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
+    }
+    x
+}
+
+/// `withLocalDecl n bi d`'s variable ([`fresh_local`]; `withNewFVar`'s `isClass?`), in the local
+/// context of the metavariables made under it.
 fn open_binder<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     n: NameId,
     d: ExprId,
     bi: slean_term::BinderInfo,
 ) -> R<ExprId> {
-    let idx = chk.ctx.mctx().next_name_idx();
-    chk.ctx.mctx_mut().skip_name();
-    let x = chk.mk_local_decl(n, d, bi);
+    let x = fresh_local(chk, n, d, bi, None);
     let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
     chk.ctx.mctx_mut().open_locals.push(c);
     crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
-    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
-        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
-    }
     Ok(x)
 }
 
@@ -1439,8 +1456,7 @@ fn dsimp_visit_binders<C: SimpHost>(
                 _ => break,
             };
             let d2 = dsimp_visit(chk, s, d)?;
-            chk.ctx.mctx_mut().skip_name();
-            let x = chk.mk_local_decl(name, d2, bi);
+            let x = fresh_local(chk, name, d2, bi, None);
             let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
             crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
@@ -1473,12 +1489,13 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
         while let ExprView::Let(name, ty, v, b, nondep) = chk.st.expr_view(t) {
             let ty2 = dsimp_visit(chk, s, ty)?;
             let v2 = dsimp_visit(chk, s, v)?;
-            chk.ctx.mctx_mut().skip_name();
-            let x = if nondep {
-                chk.mk_local_decl(name, ty2, slean_term::BinderInfo::Default)
-            } else {
-                chk.mk_let_decl(name, ty2, v2)
-            };
+            let x = fresh_local(
+                chk,
+                name,
+                ty2,
+                slean_term::BinderInfo::Default,
+                (!nondep).then_some(v2),
+            );
             let c = crate::assign::lctx_code(chk, x).expect("a let's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
             crate::synth::with_new_local_instances(chk, &[x], 0, None)?;

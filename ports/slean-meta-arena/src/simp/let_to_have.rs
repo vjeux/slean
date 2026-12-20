@@ -280,21 +280,6 @@ fn go_unchecked<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> 
     Ok(chk.st.mk_app(f2, a2))
 }
 
-/// A fresh variable (`mkFreshFVarId`) of the telescope being entered.
-fn fresh_local<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    n: slean_term::NameId,
-    t: ExprId,
-    bi: slean_term::BinderInfo,
-    value: Option<ExprId>,
-) -> ExprId {
-    chk.ctx.mctx_mut().skip_name();
-    match value {
-        Some(v) => chk.mk_let_decl(n, t, v),
-        None => chk.mk_local_decl(n, t, bi),
-    }
-}
-
 /// `visitForall e`
 fn visit_forall<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> R<Res> {
     if can_skip(chk, e, 5) {
@@ -313,7 +298,7 @@ fn visit_forall<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> 
             ExprView::Pi(n, d, b, bi) => {
                 let d = chk.instantiate_rev(d, &fvars);
                 let dr = visit_type(chk, m, d)?;
-                let x = fresh_local(chk, n, dr.expr, bi, None);
+                let x = super::fresh_local(chk, n, dr.expr, bi, None);
                 fvars.push(x);
                 doms.push(dr);
                 t = b;
@@ -368,7 +353,7 @@ fn visit_lambda_let<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId)
                 ExprView::Lam(n, d, b, bi) => {
                     let d = chk.instantiate_rev(d, &fvars);
                     let dr = visit_type(chk, m, d)?;
-                    let x = fresh_local(chk, n, dr.expr, bi, None);
+                    let x = super::fresh_local(chk, n, dr.expr, bi, None);
                     fvars.push(x);
                     decls.push((n, dr.expr, None, bi, false));
                     t = b;
@@ -386,7 +371,8 @@ fn visit_lambda_let<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId)
                     }
                     // A `have`'s value is hidden (`LocalDecl.value?`).
                     let value = (!nondep).then_some(vr.expr);
-                    let x = fresh_local(chk, n, tr.expr, slean_term::BinderInfo::Default, value);
+                    let x =
+                        super::fresh_local(chk, n, tr.expr, slean_term::BinderInfo::Default, value);
                     fvars.push(x);
                     decls.push((
                         n,
