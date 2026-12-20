@@ -404,6 +404,17 @@ fn build_env(
     env
 }
 
+/// spec 004 FR31: `lib` (a toolchain's `lib/lean`) without the core pack a build without
+/// `--library-from-source` linked there (from the user's cache: the link alone goes), which would be
+/// read in place of the modules [`build_and_install`] installs.
+fn without_core_pack(lib: &Path) -> Result<(), String> {
+    let core = lib.join(slean_pack::install::CORE);
+    if std::fs::symlink_metadata(&core).is_ok() {
+        std::fs::remove_file(&core).map_err(|e| format!("{}: {e}", core.display()))?;
+    }
+    Ok(())
+}
+
 /// The file of a library build's directory naming the toolchain its last build ran with
 /// ([`toolchain_key`]).
 const KEY_FILE: &str = ".toolchain-key";
@@ -501,6 +512,7 @@ pub(crate) fn build_and_install(
     std::fs::write(&key_file, &key).map_err(|e| io(&key_file, e))?;
     let built = build.join("lib/lean");
     let lib = toolchain.join("lib/lean");
+    without_core_pack(&lib)?;
     let mut files = Vec::new();
     crate::util::walk(&built, &mut files);
     let mut modules = 0;
@@ -564,6 +576,30 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR31: a library built from source drops the core pack a build without
+    /// `--library-from-source` linked into the toolchain (it would be read in place of the modules
+    /// installed), its link alone: the cache entry it was linked from stays.
+    #[test]
+    fn a_library_built_from_source_drops_the_linked_core_pack() {
+        let d = std::env::temp_dir().join(format!("slean-lib-core-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (entry, lib) = (d.join("cache/entry"), d.join("tc/lib/lean"));
+        std::fs::create_dir_all(&entry).unwrap();
+        std::fs::create_dir_all(&lib).unwrap();
+        let cached = entry.join(slean_pack::install::CORE);
+        std::fs::write(&cached, "pack").unwrap();
+        let mut perm = std::fs::metadata(&cached).unwrap().permissions();
+        perm.set_readonly(true);
+        std::fs::set_permissions(&cached, perm).unwrap();
+        std::fs::hard_link(&cached, lib.join(slean_pack::install::CORE)).unwrap();
+        super::without_core_pack(&lib).unwrap();
+        assert!(!lib.join(slean_pack::install::CORE).exists());
+        assert_eq!(std::fs::read_to_string(&cached).unwrap(), "pack");
+        // None there: nothing to do.
+        super::without_core_pack(&lib).unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 004 FR31: a library build by another toolchain starts over, its own caches included
     /// (Lake would restore another binary's modules from them: its traces know only Lean's version
     /// line); a build by the same toolchain keeps what the last one left.

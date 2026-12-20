@@ -117,6 +117,28 @@ fn read_only(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// `lib` (a toolchain's `lib/lean`) without the files a library built from source left there
+/// (`--library-from-source`: each module's `.slean` and `.ilean`, and its marker), which a core
+/// beside them would leave read or stale; the directories they leave empty go too.
+fn without_module_files(lib: &Path) -> Result<(), String> {
+    let mut files = Vec::new();
+    crate::util::walk(lib, &mut files);
+    for f in &files {
+        let name = f
+            .file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default();
+        if (name.ends_with(".slean") && name != PACK)
+            || name.ends_with(".ilean")
+            || name == crate::library_src::FROM_SOURCE
+        {
+            std::fs::remove_file(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        }
+    }
+    remove_empty_dirs(lib);
+    Ok(())
+}
+
 /// Removes the empty directories under `dir` (not `dir` itself), deepest first.
 fn remove_empty_dirs(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -151,6 +173,7 @@ fn install_in(toolchain: &Path, cache: &Path) -> Result<Got, String> {
     let key = key(toolchain)?;
     let entry = entry(cache, &key);
     let lib = toolchain.join("lib/lean");
+    without_module_files(&lib)?;
     if entry.join(PACK).is_file() {
         transfer(&entry, &lib, true)?;
         return Ok(Got::Cached(entry));
@@ -277,6 +300,43 @@ mod tests {
             std::fs::read_to_string(other.join("Init/Prelude.ilean")).unwrap(),
             "ilean"
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR31: a toolchain whose library was built from source (`--library-from-source`)
+    /// takes a cached core in place of its modules' files: each module's `.slean` and `.ilean` and
+    /// the marker go, with the directories they leave empty; the toolchain's own libraries stay.
+    #[test]
+    fn a_cached_core_replaces_a_library_built_from_source() {
+        let d = std::env::temp_dir().join(format!("slean-dev-core-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (cache, tc) = (d.join("cache"), d.join("tc"));
+        let header = tc.join("include/lean/lean.h");
+        std::fs::create_dir_all(header.parent().unwrap()).unwrap();
+        std::fs::write(&header, "/* lean.h */\n").unwrap();
+        let entry = super::entry(&cache, &super::key(&tc).unwrap());
+        std::fs::create_dir_all(&entry).unwrap();
+        std::fs::write(entry.join(super::PACK), "pack").unwrap();
+        let lib = tc.join("lib/lean");
+        for (rel, text) in [
+            ("Init/Prelude.slean", "module"),
+            ("Init/Prelude.ilean", "ilean"),
+            (crate::library_src::FROM_SOURCE, "key"),
+            ("libleanshared.so", "shared"),
+        ] {
+            let p = lib.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let got = super::install_in(&tc, &cache).unwrap();
+        assert!(matches!(got, super::Got::Cached(_)));
+        assert_eq!(
+            std::fs::read_to_string(lib.join(super::PACK)).unwrap(),
+            "pack"
+        );
+        assert!(!lib.join("Init").exists());
+        assert!(!lib.join(crate::library_src::FROM_SOURCE).exists());
+        assert!(lib.join("libleanshared.so").is_file());
         let _ = std::fs::remove_dir_all(&d);
     }
 }
