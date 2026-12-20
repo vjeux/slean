@@ -505,6 +505,100 @@ fn a_killed_runs_session_ends_with_its_server(_lean: &Path, _dir: &Path) -> Resu
     Ok(())
 }
 
+/// spec 044 FR9: a served run whose client is killed while it elaborates (3,000 `omega` proofs,
+/// about 18 s by itself) stops at its next interruption check (`Core.checkInterrupted`): its
+/// server, still taking runs, serves the next run of the environment. Red first: the session went
+/// on (a core for the rest of the file), and its server then stopped taking runs as for a loop
+/// that checks no interrupt. In a runtime and cache directory of its own.
+#[cfg(target_os = "linux")]
+fn a_killed_runs_elaboration_stops_and_its_server_stays(
+    lean: &Path,
+    dir: &Path,
+) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-interrupt-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-interrupt");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let proofs: String = (0..3000u64)
+        .map(|i| {
+            let (a, b) = (i * 7919 % 1_000_003, i * 104_729 % 999_983);
+            format!("example (n m : Nat) (h : n < m) : n + {a} < m + {a} + {b} := by omega\n")
+        })
+        .collect();
+    std::fs::write(work.join("Omega.lean"), proofs).map_err(|e| e.to_string())?;
+    std::fs::write(work.join("Quick.lean"), "#eval 6 * 7\n").map_err(|e| e.to_string())?;
+    let lean_in = |file: &str| {
+        let mut c = Command::new(lean);
+        c.arg(file)
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("XDG_CACHE_HOME", runtime.join("cache"))
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE");
+        c
+    };
+    let servers = format!("{}/slean/session-", runtime.display());
+    let result = (|| {
+        // the environment's first run by itself, its second starting the server
+        for _ in 0..2 {
+            lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        }
+        let server = *pids_with(&servers)
+            .first()
+            .ok_or("the second run started no session server")?;
+        let mut client = lean_in("Omega.lean")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        if client.try_wait().map_err(|e| e.to_string())?.is_some() {
+            return Err("the elaboration ended within 3 s: nothing to interrupt".to_string());
+        }
+        client.kill().map_err(|e| e.to_string())?;
+        let _ = client.wait();
+        // past the time a session that went on would have closed its server (5 s)
+        std::thread::sleep(std::time::Duration::from_secs(8));
+        if !Path::new(&format!("/proc/{server}")).exists() {
+            return Err(format!(
+                "the session server {server} ended: its killed run's elaboration went on"
+            ));
+        }
+        let after = lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        let err = String::from_utf8_lossy(&after.stderr).into_owned();
+        if String::from_utf8_lossy(&after.stdout).trim() != "42"
+            || !err.contains("the server used")
+            || pids_with(&servers) != [server]
+        {
+            return Err(format!(
+                "the run after: {}, stderr {err:?}, servers {:?} (was {server})",
+                after.status,
+                pids_with(&servers)
+            ));
+        }
+        println!(
+            "ok: a killed run's elaboration stopped at its next check; its server served the next run"
+        );
+        Ok(())
+    })();
+    shut_down(&runtime.join("slean"));
+    for pid in pids_with(&servers) {
+        let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result
+}
+
+#[cfg(not(target_os = "linux"))]
+fn a_killed_runs_elaboration_stops_and_its_server_stays(
+    _lean: &Path,
+    _dir: &Path,
+) -> Result<(), String> {
+    Ok(())
+}
+
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
@@ -660,6 +754,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     session_server_runs_speculate(lean, dir)?;
     served_runs_write_their_errors(lean, dir)?;
     a_killed_runs_session_ends_with_its_server(lean, dir)?;
+    a_killed_runs_elaboration_stops_and_its_server_stays(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

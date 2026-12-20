@@ -40,8 +40,9 @@ pub fn running() -> bool {
     NEXT_ID.load(Ordering::Relaxed) - 1 > FREED.load(Ordering::Relaxed)
 }
 
-/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]).
-pub(crate) fn interrupted() -> bool {
+/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]):
+/// its client is gone, and its work is for no one.
+pub fn interrupted() -> bool {
     CURRENT.with(|c| {
         c.borrow()
             .as_ref()
