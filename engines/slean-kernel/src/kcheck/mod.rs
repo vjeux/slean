@@ -83,6 +83,40 @@ pub fn main() -> ! {
     std::process::exit(0)
 }
 
+/// spec 014 FR27: the format version of an export whose first line is lean4export's `meta` record
+/// of a format older than 3.2.0 (Lean 4.38's, whose inductive types carry the five flags). Lean
+/// 4.38's kernel takes the flags as its input, and older Lean's kernels computed what they say
+/// otherwise (Lean 4.38's `Acc` eliminates only into `Prop`, an older `Acc.rec` into every
+/// universe), so this branch's kernel has no verdict on such a file's inductive types: it declines
+/// one that has them, as the official checker of Lean 4.38 does (one without them is checked).
+/// `None` for anything else.
+fn older_format(path: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut head = vec![0u8; 1 << 16];
+    let mut n = 0;
+    while n < head.len() {
+        match f.read(&mut head[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(_) => return None,
+        }
+        if head[..n].contains(&b'\n') {
+            break;
+        }
+    }
+    let line = head[..n].split(|&b| b == b'\n').next()?;
+    let mut ar = slean_olean::ndjson::Arenas::default();
+    let slean_olean::ndjson::Rec::Meta(m) =
+        slean_olean::ndjson::parse::parse_line(line, &mut ar).ok()?
+    else {
+        return None;
+    };
+    let mut parts = m.format_version.split('.').map(|x| x.parse::<u32>().ok());
+    let (major, minor) = (parts.next()??, parts.next()??);
+    ((major, minor) < (3, 2)).then(|| m.format_version.clone())
+}
+
 fn run() {
     #[allow(unused_imports)]
     use slean_term::Terms;
@@ -162,6 +196,16 @@ fn run() {
     ) {
         Ok(e) => e,
         Err(e) => {
+            // spec 014 FR27: an older lean4export format's inductive types (without Lean 4.38's
+            // flags) are declined, not rejected: this kernel has no verdict on them.
+            if e.msg.contains(slean_olean::ndjson::parse::FLAGS_MISSING)
+                && let Some(v) = older_format(std::path::Path::new(&file))
+            {
+                println!(
+                    "declined: a lean4export {v} export (Lean v4.37.0 or earlier) with inductive types: this is Lean 4.38's kernel, whose inductive types carry lean4export 3.2.0's flags"
+                );
+                std::process::exit(2);
+            }
             println!("rejected: malformed export: {e}");
             std::process::exit(1);
         }
@@ -300,5 +344,37 @@ impl crate::TheoremValues for ColdValues {
 
     fn names_only_earlier(&self) -> bool {
         self.0.earlier_only()
+    }
+}
+
+#[cfg(test)]
+mod older_format_tests {
+    /// spec 014 FR27: an export whose `meta` record names lean4export format 3.1.0 is of an older
+    /// format (declined); 3.2.0's, a file without the record, or a missing file are read.
+    #[test]
+    fn an_older_formats_export_is_found_by_its_meta_record() {
+        let dir = std::env::temp_dir().join(format!("slean-kcheck-meta-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let meta = |v: &str| {
+            format!(
+                "{{\"meta\":{{\"exporter\":{{\"name\":\"lean4export\",\"version\":\"{v}\"}},\"format\":{{\"version\":\"{v}\"}},\"lean\":{{\"githash\":\"0\",\"version\":\"4.34.1\"}}}}}}\n{{\"in\":1,\"str\":{{\"pre\":0,\"str\":\"A\"}}}}\n"
+            )
+        };
+        let cases = [
+            ("old.ndjson", meta("3.1.0"), Some("3.1.0".to_string())),
+            ("new.ndjson", meta("3.2.0"), None),
+            (
+                "none.ndjson",
+                "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"A\"}}\n".to_string(),
+                None,
+            ),
+        ];
+        for (name, text, want) in cases {
+            let p = dir.join(name);
+            std::fs::write(&p, text).unwrap();
+            assert_eq!(super::older_format(&p), want, "{name}");
+        }
+        assert_eq!(super::older_format(&dir.join("missing.ndjson")), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
