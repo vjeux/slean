@@ -172,9 +172,12 @@ pub fn create_cert(d: &mut CegarM<'_>, cert: lean_types::Option<LString>) -> Ceg
     CegarCert::mk(get_used_hyps(d), cert)
 }
 
-/// `TheoryState.new` (private): a fresh solver, the rest empty.
-pub fn theory_state_new() -> TheoryState {
-    theory_state_new_rs()
+/// `TheoryState.new problem` (private): a fresh solver, the EPR elements the translation of
+/// `problem` introduced, the rest empty.
+pub fn theory_state_new(
+    problem: &lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
+) -> TheoryState {
+    theory_state_new_rs(problem)
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -354,14 +357,16 @@ pub(crate) fn empty_bitvec_state()
     BitVecState::mk(aig, blast, cnf)
 }
 
-/// `EprState`'s `{}`: no instantiation sets or template yet.
-fn empty_epr_state() -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::EprState {
+/// `EprState`'s `{ introduced := problem.introduced }`: no instantiation sets or template yet.
+fn initial_epr_state(
+    problem: &lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
+) -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::EprState {
+    use lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblemApi;
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{EprState, EprStateApi};
-    use slean_rt::containers::HashMapExt;
     EprState::mk(
         lean_types::Option::none(),
         lean_types::Option::none(),
-        lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+        problem.introduced().clone(),
     )
 }
 
@@ -379,14 +384,17 @@ fn empty_caches() -> lean_types::lean::meta::tactic::grind::bv_decide::types::Ca
     Caches::mk(e(), e(), e(), e())
 }
 
-/// `TheoryState.new` (private): a fresh SAT solver, the rest empty.
-pub fn theory_state_new_rs() -> TheoryState {
+/// `TheoryState.new problem` (private): a fresh SAT solver, the EPR elements the translation
+/// introduced, the rest empty.
+pub fn theory_state_new_rs(
+    problem: &lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
+) -> TheoryState {
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::TheoryStateApi;
     let solver = crate::sym::cadical::basic::entry_solver_new();
     TheoryState::mk(
         empty_fun_state(),
         empty_bitvec_state(),
-        empty_epr_state(),
+        initial_epr_state(problem),
         empty_caches(),
         solver,
     )
@@ -485,12 +493,15 @@ pub fn cegar_m_run(
             .unwrap_or(u64::MAX / 1000)
             .saturating_mul(1000),
     );
+    let problem = l
+        .inner_mut()
+        .with_state(|s| s.theory_state().epr_state().problem().clone());
     let state = State::mk(
         rr.sat_expr().clone(),
         LArray::from_vec(Vec::new()),
         LArray::from_vec(Vec::new()),
         true,
-        theory_state_new_rs(),
+        theory_state_new_rs(&problem),
         budget,
         config.cegar_rounds.clone(),
     );
@@ -506,9 +517,9 @@ pub fn cegar_m_run(
     boxed
 )]
 pub fn entry_theory_state_new(
-    _problem: &lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
+    problem: &lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
 ) -> TheoryState {
-    theory_state_new_rs()
+    theory_state_new_rs(problem)
 }
 
 /// `CegarM.modifyTheoryState f` for a compiled `f`.

@@ -58,12 +58,15 @@ pub fn cegar_m_run<R>(
 ) -> Res<R> {
     use lean_obj::monad::{Layer, MonadHandle};
     let cfg = ctx.config().clone();
+    let problem = l
+        .inner_mut()
+        .with_state(|s| s.theory_state().epr_state().problem().clone());
     let state = State::mk(
         reflection.sat_expr().clone(),
         LArray::new(),
         LArray::new(),
         true,
-        basic::theory_state_new(),
+        basic::theory_state_new(&problem),
         cfg.timeout().mul(&lean_obj::Nat::small(1000)),
         cfg.cegar_rounds().clone(),
     );

@@ -131,6 +131,10 @@ crate::name! {
     P_ULT = "BitVec.ult",
     P_GET_LSBD = "BitVec.getLsbD",
     P_BOOL_FALSE = "Bool.false",
+    P_FALSE = "False",
+    P_TRUE = "True",
+    P_EQ_MPR = "Eq.mpr",
+    P_BOOL_FALSE_EQ_TRUE = "Bool.false_eq_true",
     P_BOOL_AND = "Bool.and",
     P_BOOL_XOR = "Bool.xor",
     P_EQ = "Eq",
@@ -775,6 +779,37 @@ fn mk_cond_lemma(
 /// `SatAtBVLogical.of hyp`: a hypothesis `t = true` as a satisfied reflected term.
 pub fn sat_of(m: &mut LemmaM<'_>, hyp: &Hyp) -> Res<Option<SatAtBVLogical>> {
     let ty = match_discr(m, hyp.r#type());
+    if le(&ty, P_FALSE.get(), 0).is_some() {
+        // `false = true` from `False` (`Bool.false_eq_true : (false = true) = False`).
+        let bv_expr = Logic::r#const(false);
+        let value = hyp.value().clone();
+        let proof = sat_closure(move |m| {
+            let lhs =
+                crate::meta::app_builder::mk_eq(m.meta_m_mut(), bool_lit(false), bool_lit(true))?;
+            Ok(app(
+                Expr::r#const(
+                    P_EQ_MPR.get().clone(),
+                    lean_types::List::cons(Level::zero(), lean_types::List::nil()),
+                ),
+                &[
+                    &lhs,
+                    &c(P_FALSE.get()),
+                    &c(P_BOOL_FALSE_EQ_TRUE.get()),
+                    &value,
+                ],
+            ))
+        });
+        let expr = Expr::app(c(BVLOGICAL_CONST.get()), bool_lit(false));
+        return Ok(Some(SatAtBVLogical::mk(bv_expr, proof, expr)));
+    }
+    if le(&ty, P_TRUE.get(), 0).is_some() {
+        let bv_expr = Logic::r#const(true);
+        let proof = sat_closure(move |m| {
+            crate::meta::app_builder::mk_eq_refl(m.meta_m_mut(), bool_lit(true))
+        });
+        let expr = Expr::app(c(BVLOGICAL_CONST.get()), bool_lit(true));
+        return Ok(Some(SatAtBVLogical::mk(bv_expr, proof, expr)));
+    }
     let Some(a) = le(&ty, P_EQ.get(), 3) else {
         return Ok(None);
     };

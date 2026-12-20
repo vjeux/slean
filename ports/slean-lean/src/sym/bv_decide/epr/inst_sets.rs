@@ -1,18 +1,19 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/EPR/InstSets.lean` (Copyright (c) 2026
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/BVDecide/EPR/InstSets.lean` (Copyright (c) 2026
 //! Lean FRO, LLC, Apache 2.0): a Z3 style analysis of instantiation sets for MBQI on `BitVec`
 //! encoded EPR problems: for each quantified variable the ground terms worth instantiating it with
 //! (its class), the terms the projections' else value should avoid (exceptions), and the classes
 //! whose else value it should differ from (avoid); kept up to date with the ground terms the CEGAR
-//! loop discovers.
+//! loop discovers. Every ground term is the `BitVec` encoding of an introduced element of its
+//! sort.
 
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, Nat, Value as _};
 use lean_types::Prod;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::bv_decide::epr::basic::BvPredInfoApi;
 use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
-    EprBvProblem, EprBvProblemApi, PredInfoApi, QuantifiedFact, QuantifiedFactApi, SortId,
-    SortIdApi,
+    BvQuantifiedFact, BvQuantifiedFactApi, EprBvProblem, EprBvProblemApi, FunInfoApi,
+    IntroducedElements, PredInfoApi, QuantifiedFactApi, SortId, SortIdApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::epr::inst_sets::{
     InstClass, InstClassApi, InstSets, InstSetsApi,
@@ -44,17 +45,6 @@ fn idx(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
-/// `toBvAuxArg? e`: the `x` of `toBvAux elems h x`.
-pub fn to_bv_aux_arg_q(e: &Expr) -> Option<Expr> {
-    if crate::data::vocab::expr::is_app_of_arity(e, TO_BV_AUX.get(), Nat::small(5)) {
-        let ExprView::App { arg, .. } = e.view() else {
-            unreachable!("an application")
-        };
-        return Some(arg.clone());
-    }
-    None
-}
-
 /// `toBvPredAppArity? e`: the `n` of a full application of `toBvPredₙ` (`4 * n` sort encoding
 /// arguments, the predicate, `n` `BitVec` arguments).
 pub fn to_bv_pred_app_arity_q(e: &Expr) -> Option<usize> {
@@ -81,6 +71,27 @@ pub fn to_bv_pred_app_q(e: &Expr) -> Option<(Expr, Vec<Expr>)> {
         super::basic::default_expr()
     });
     Some((pred, args.iter().skip(4 * arity + 1).cloned().collect()))
+}
+
+/// `toBvFunApp? e`: the original function of a full `toBvFunₙ` application (`4 * n` sort
+/// encoding arguments, the result sort's three and the function, `n` `BitVec` arguments) and its
+/// `BitVec` arguments.
+pub fn to_bv_fun_app_q(e: &Expr) -> Option<(Expr, Vec<Expr>)> {
+    use slean_init::sat::lean_std::tactic::bv_decide::epr::bit_vec as eb;
+    let f = crate::data::vocab::expr::get_app_fn(e);
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return None;
+    };
+    let arity = idx(eb::to_bv_fun_arity().get(decl_name)?);
+    if crate::data::vocab::expr::get_app_num_args(e) != nat(5 * arity + 4) {
+        return None;
+    }
+    let args = crate::data::vocab::expr::get_app_args(e.clone());
+    let func = args.get(4 * arity + 3).cloned().unwrap_or_else(|| {
+        crate::sym::sym_m::lean_panic("Error: index out of bounds");
+        super::basic::default_expr()
+    });
+    Some((func, args.iter().skip(4 * arity + 4).cloned().collect()))
 }
 
 /// `InstClass`'s `{ sort }`.
@@ -125,9 +136,9 @@ struct Builder {
     class_sorts: Vec<SortId>,
     /// The instantiation set class `S_x` of each quantified variable.
     var_classes: Vec<Vec<usize>>,
-    /// The class `A_p_i` of each predicate argument position.
+    /// The class `A_f_i` of each argument position of a predicate or function.
     pos_classes: HashMap<Prod<Expr, Nat>, Nat>,
-    /// Ground terms inserted into `S_x`.
+    /// Pairs `(eqc, t)`: a ground term `t` inserted into the class `eqc`.
     inserts: Vec<(usize, Expr)>,
     /// The exception sets.
     exceptions: Vec<(usize, Expr)>,
@@ -149,9 +160,9 @@ impl Builder {
         self.uf = uf::union(std::mem::take(&mut self.uf), lhs, rhs);
     }
 
-    /// `posClass pred idx sort`.
-    fn pos_class(&mut self, pred: &Expr, i: usize, sort: &SortId) -> usize {
-        let key = Prod::new(pred.clone(), nat(i));
+    /// `posClass f idx sort`.
+    fn pos_class(&mut self, f: &Expr, i: usize, sort: &SortId) -> usize {
+        let key = Prod::new(f.clone(), nat(i));
         if let Some(cls) = self.pos_classes.get(&key) {
             return idx(cls);
         }
@@ -162,43 +173,97 @@ impl Builder {
     }
 }
 
-/// `InstSets.Term`.
-enum Term {
-    Var(usize),
-    Ground(Expr),
-    Other,
+/// `BuildCtx`: the problem, and the introduced elements of each sort (a ground term of a sort is
+/// the `BitVec` encoding of one of them).
+struct BuildCtx<'p> {
+    problem: &'p EprBvProblem,
+    introduced: &'p HashMap<SortId, IntroducedElements>,
 }
 
-/// `classify problem varMap e`.
-fn classify(problem: &EprBvProblem, var_map: &HashMap<Expr, Nat>, e: &Expr) -> Term {
-    match to_bv_aux_arg_q(e) {
-        Some(x) => {
-            if let Some(cls) = var_map.get(&x) {
-                Term::Var(idx(cls))
-            } else if problem.sort_map().contains(&x) {
-                Term::Ground(x)
-            } else {
-                Term::Other
-            }
-        }
-        None => Term::Other,
+/// The default value a failed `assert!` yields in `BuildM`: `MetaM`'s, a throw of `default`.
+fn panic_default<T>() -> Res<T> {
+    Err(
+        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
+}
+
+/// `isGround e varMap`: whether `e` mentions none of the quantified variables.
+fn is_ground(e: &Expr, var_map: &HashMap<Expr, Nat>) -> bool {
+    !crate::data::vocab::expr2::any_fvar(e, &|fvar_id| {
+        var_map.contains(&Expr::fvar(fvar_id.clone()))
+    })
+}
+
+/// `analyzeArg arg argSort posEqc varMap`: a variable at an argument position joins the
+/// position's class; a ground term is inserted into it; and the term analyzed further.
+fn analyze_arg(
+    b: &mut Builder,
+    ctx: &BuildCtx<'_>,
+    arg: &Expr,
+    arg_sort: &SortId,
+    pos_eqc: usize,
+    var_map: &HashMap<Expr, Nat>,
+) -> Res<()> {
+    if let Some(x) = var_map.get(arg) {
+        b.union(idx(x), pos_eqc);
+        return Ok(());
     }
+    if is_ground(arg, var_map) {
+        if !super::basic::is_introduced(ctx.introduced, arg_sort, arg) {
+            crate::sym::sym_m::lean_panic(
+                "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.InstSets.0.Lean.Meta.Tactic.BVDecide.EPR.InstSets.analyzeArg Lean.Meta.Tactic.BVDecide.EPR.InstSets:213:6: assertion violation: isIntroduced (← read).introduced argSort arg\n      ",
+            );
+            return panic_default();
+        }
+        b.inserts.push((pos_eqc, arg.clone()));
+    }
+    analyze_term(b, ctx, arg, var_map)
 }
 
-/// `analyzeAtom problem varMap atom pol`.
+/// `analyzeTerm term varMap`: the arguments of an encoded application of a function between
+/// sorts analyzed against the function's argument positions.
+fn analyze_term(
+    b: &mut Builder,
+    ctx: &BuildCtx<'_>,
+    term: &Expr,
+    var_map: &HashMap<Expr, Nat>,
+) -> Res<()> {
+    let Some((func, args)) = to_bv_fun_app_q(term) else {
+        return Ok(());
+    };
+    let Some(info) = ctx.problem.fun_info().get(&func).cloned() else {
+        return Ok(());
+    };
+    for (i, arg) in args.iter().enumerate() {
+        let arg_sort = info.argument_sorts().get(i).cloned().unwrap_or_else(|| {
+            crate::sym::sym_m::lean_panic("Error: index out of bounds");
+            SortId::mk(Nat::small(0))
+        });
+        let pos_eqc = b.pos_class(&func, i, &arg_sort);
+        analyze_arg(b, ctx, arg, &arg_sort, pos_eqc, var_map)?;
+    }
+    Ok(())
+}
+
+/// `analyzeAtom varMap atom pol`: an equality between two variables makes them avoid each other
+/// (positive) or joins their classes (negative); between a variable and a ground term it makes
+/// the term an exception of the variable's full class (positive) or inserts it (negative); the
+/// arguments of a predicate application are analyzed against its argument positions.
 fn analyze_atom(
     b: &mut Builder,
-    problem: &EprBvProblem,
+    ctx: &BuildCtx<'_>,
     var_map: &HashMap<Expr, Nat>,
     atom: &Expr,
     pol: bool,
-) {
+) -> Res<()> {
     if let Some(a) = crate::meta::expr_match::safe::app_args(atom, BEQ_BEQ.get(), 4) {
-        match (
-            classify(problem, var_map, &a[2]),
-            classify(problem, var_map, &a[3]),
-        ) {
-            (Term::Var(x), Term::Var(y)) => {
+        let (lhs, rhs) = (&a[2], &a[3]);
+        match (var_map.get(lhs), var_map.get(rhs)) {
+            (Some(x), Some(y)) => {
+                let (x, y) = (idx(x), idx(y));
                 if pol {
                     b.avoids.push((x, y));
                     b.avoids.push((y, x));
@@ -206,46 +271,63 @@ fn analyze_atom(
                     b.union(x, y);
                 }
             }
-            (Term::Var(x), Term::Ground(t)) | (Term::Ground(t), Term::Var(x)) => {
-                if pol {
-                    b.exceptions.push((x, t));
-                    b.full.push(x);
-                } else {
-                    b.inserts.push((x, t));
+            (Some(x), None) | (None, Some(x)) => {
+                let x = idx(x);
+                let t = if var_map.contains(lhs) { rhs } else { lhs };
+                if is_ground(t, var_map) {
+                    let sort = b.class_sorts.get(x).cloned().unwrap_or_else(|| {
+                        crate::sym::sym_m::lean_panic("Error: index out of bounds");
+                        SortId::mk(Nat::small(0))
+                    });
+                    if !super::basic::is_introduced(ctx.introduced, &sort, t) {
+                        crate::sym::sym_m::lean_panic(
+                            "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.InstSets.0.Lean.Meta.Tactic.BVDecide.EPR.InstSets.analyzeAtom Lean.Meta.Tactic.BVDecide.EPR.InstSets:242:8: assertion violation: isIntroduced (← read).introduced (← get).classSorts[x]! t\n        ",
+                        );
+                        return panic_default();
+                    }
+                    if pol {
+                        b.exceptions.push((x, t.clone()));
+                        b.full.push(x);
+                    } else {
+                        b.inserts.push((x, t.clone()));
+                    }
                 }
+                analyze_term(b, ctx, t, var_map)?;
             }
-            _ => {}
+            (None, None) => {
+                analyze_term(b, ctx, lhs, var_map)?;
+                analyze_term(b, ctx, rhs, var_map)?;
+            }
         }
-        return;
+        return Ok(());
     }
     let Some((pred, args)) = to_bv_pred_app_q(atom) else {
-        return;
+        return Ok(());
     };
-    let Some(info) = problem.pred_info().get(&pred).cloned() else {
-        return;
+    let Some(info) = ctx.problem.pred_info().get(&pred).cloned() else {
+        return Ok(());
     };
     let sorts = info.to_pred_info().argument_sorts().clone();
     for (i, arg) in args.iter().enumerate() {
-        let Term::Var(x) = classify(problem, var_map, arg) else {
-            continue;
-        };
-        let sort = sorts.get(i).cloned().unwrap_or_else(|| {
+        let arg_sort = sorts.get(i).cloned().unwrap_or_else(|| {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
             SortId::mk(Nat::small(0))
         });
-        let cls = b.pos_class(&pred, i, &sort);
-        b.union(x, cls);
+        let pos_eqc = b.pos_class(&pred, i, &arg_sort);
+        analyze_arg(b, ctx, arg, &arg_sort, pos_eqc, var_map)?;
     }
+    Ok(())
 }
 
-/// `analyzeQuantifiedFact problem fact`: a class per bound variable, then the atoms of the
-/// fact's conclusion (`lhs = true`, under the guards) analyzed with their polarity.
+/// `analyzeQuantifiedFact fact`: a class per bound variable, then the atoms of the fact's
+/// conclusion (`lhs = true`, under the `InImage` guards) analyzed with their polarity.
 fn analyze_quantified_fact(
     m: &mut MetaM<'_>,
     b: &mut Builder,
-    problem: &EprBvProblem,
-    fact: &QuantifiedFact,
+    ctx: &BuildCtx<'_>,
+    fact: &BvQuantifiedFact,
 ) -> Res<()> {
+    let fact = fact.to_quantified_fact();
     use crate::meta::basic::MetaOps;
     let vars: Vec<usize> = fact
         .bound_sorts()
@@ -261,7 +343,7 @@ fn analyze_quantified_fact(
         false,
         |m, xs, body| {
             let xs = xs.to_vec();
-            m.forall_telescope_reducing_aux(body, Some(n), false, false, |m, _guards, body| {
+            m.forall_telescope_reducing_aux(body, Some(n), false, false, |m, _imgs, body| {
                 let Some(a) = crate::meta::expr_match::safe::app_args_m(m, &body, EQ.get(), 3)
                 else {
                     return Ok(());
@@ -272,8 +354,7 @@ fn analyze_quantified_fact(
                     var_map = var_map.insert(x.clone(), nat(*cls));
                 }
                 super::polarity_visitor::visit_bool(m, &lhs, |_m, atom, pol| {
-                    analyze_atom(b, problem, &var_map, atom, pol);
-                    Ok(())
+                    analyze_atom(b, ctx, &var_map, atom, pol)
                 })
             })
         },
@@ -346,9 +427,13 @@ fn freeze(b: &Builder) -> InstSets {
     InstSets::mk(classes, LArray::from_vec(var_roots), pos_root)
 }
 
-/// `InstSets.build problem`: the analysis of the quantified facts (the ground terms are added
-/// with `addGround`).
-pub fn build(m: &mut MetaM<'_>, problem: &EprBvProblem) -> Res<InstSets> {
+/// `InstSets.build problem introduced`: the analysis of the quantified facts, a ground term of a
+/// sort being the `BitVec` encoding of one of its `introduced` elements.
+pub fn build(
+    m: &mut MetaM<'_>,
+    problem: &EprBvProblem,
+    introduced: &HashMap<SortId, IntroducedElements>,
+) -> Res<InstSets> {
     let mut b = Builder {
         uf: uf::empty_with_capacity(0),
         class_sorts: Vec::new(),
@@ -359,59 +444,122 @@ pub fn build(m: &mut MetaM<'_>, problem: &EprBvProblem) -> Res<InstSets> {
         avoids: Vec::new(),
         full: Vec::new(),
     };
+    let ctx = BuildCtx {
+        problem,
+        introduced,
+    };
     for fact in problem.quantified_facts().iter() {
-        analyze_quantified_fact(m, &mut b, problem, fact.to_quantified_fact())?;
+        analyze_quantified_fact(m, &mut b, &ctx, fact)?;
     }
     Ok(freeze(&b))
 }
 
-/// `InstSets.addGroundApp sets app`: the elements at the projected positions of a ground
-/// predicate application, inserted into their positions' classes.
-fn add_ground_app(sets: InstSets, app: &Expr) -> InstSets {
-    let Some((pred, args)) = to_bv_pred_app_q(app) else {
-        return sets;
-    };
-    let mut sets = sets;
-    for (i, arg) in args.iter().enumerate() {
-        let Some(root) = sets
+/// `InstSets.addGround sets introduced e`: the arguments of every ground application of a
+/// predicate or function in `e` (the `BitVec` encodings of `introduced` elements) added to the
+/// instantiation sets of their positions; `toBvAux` applications are not entered (every constant
+/// is introduced).
+pub fn add_ground(
+    sets: InstSets,
+    introduced: &HashMap<SortId, IntroducedElements>,
+    e: &Expr,
+) -> Res<InstSets> {
+    struct GroundState {
+        visited: HashSet<Expr>,
+        sets: InstSets,
+    }
+    fn add_arg(
+        g: &mut GroundState,
+        introduced: &HashMap<SortId, IntroducedElements>,
+        f: &Expr,
+        i: usize,
+        arg: &Expr,
+    ) -> Res<()> {
+        let Some(root) = g
+            .sets
             .pos_root()
-            .get(&Prod::new(pred.clone(), nat(i)))
+            .get(&Prod::new(f.clone(), nat(i)))
             .cloned()
         else {
-            continue;
+            return Ok(());
         };
-        let Some(elem) = to_bv_aux_arg_q(arg) else {
-            continue;
+        let Some(sort) = g.sets.classes().get(&root).map(|c| c.sort().clone()) else {
+            return Ok(());
         };
-        let classes = modify_class(sets.classes().clone(), idx(&root), |c| {
-            insert_term(c, &elem)
-        });
-        sets = sets.with_classes(classes);
+        if !super::basic::is_introduced(introduced, &sort, arg) {
+            crate::sym::sym_m::lean_panic(
+                "PANIC at Lean.Meta.Tactic.BVDecide.EPR.InstSets.addGround.addArg Lean.Meta.Tactic.BVDecide.EPR.InstSets:349:4: assertion violation: isIntroduced introduced sort arg\n    ",
+            );
+            return panic_default();
+        }
+        let sets = std::mem::replace(&mut g.sets, empty_inst_sets());
+        let classes = modify_class(sets.classes().clone(), idx(&root), |c| insert_term(c, arg));
+        g.sets = sets.with_classes(classes);
+        Ok(())
     }
-    sets
-}
-
-/// `InstSets.addGround sets e`: the arguments of every ground predicate application in `e`
-/// added to the instantiation sets (stopping at `toBvAux`, which skips the sorts' element lists
-/// and membership proofs).
-pub fn add_ground(sets: InstSets, e: &Expr) -> InstSets {
-    let mut sets = sets;
-    let stop = |e: &Expr| {
-        crate::data::vocab::expr::is_app_of(e, TO_BV_AUX.get())
-            || to_bv_pred_app_arity_q(e).is_some()
-    };
-    let r: Result<(), std::convert::Infallible> =
-        crate::data::util::for_each_expr_where::for_each_where(
-            e,
-            stop,
-            |app| {
-                sets = add_ground_app(std::mem::replace(&mut sets, empty_inst_sets()), app);
+    fn go(
+        g: &mut GroundState,
+        introduced: &HashMap<SortId, IntroducedElements>,
+        e: &Expr,
+    ) -> Res<()> {
+        if g.visited.contains(e) {
+            return Ok(());
+        }
+        let visited = std::mem::replace(&mut g.visited, HashSet::empty());
+        g.visited = visited.insert(e.clone());
+        if let Some((f, args)) = to_bv_pred_app_q(e).or_else(|| to_bv_fun_app_q(e)) {
+            for (i, arg) in args.iter().enumerate() {
+                add_arg(g, introduced, &f, i, arg)?;
+                go(g, introduced, arg)?;
+            }
+            return Ok(());
+        }
+        if crate::data::vocab::expr::is_app_of(e, TO_BV_AUX.get()) {
+            // Fast path: the subterms of a constant need no visit, all constants are introduced.
+            return Ok(());
+        }
+        match e.view() {
+            ExprView::App { .. } => {
+                let f = crate::data::vocab::expr::get_app_fn(e);
+                go(g, introduced, &f)?;
+                for arg in crate::data::vocab::expr::get_app_args(e.clone()).iter() {
+                    go(g, introduced, arg)?;
+                }
                 Ok(())
-            },
-            true,
-        );
-    let Ok(()) = r;
-    sets
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (binder_type.clone(), body.clone());
+                go(g, introduced, &d)?;
+                go(g, introduced, &b)
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+                go(g, introduced, &t)?;
+                go(g, introduced, &v)?;
+                go(g, introduced, &b)
+            }
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                let b = expr.clone();
+                go(g, introduced, &b)
+            }
+            _ => Ok(()),
+        }
+    }
+    let mut g = GroundState {
+        visited: HashSet::empty(),
+        sets,
+    };
+    go(&mut g, introduced, e)?;
+    Ok(g.sets)
 }
 
 /// `{}` of `InstSets`.
@@ -428,11 +576,16 @@ fn nat_msg(n: &Nat) -> MessageData {
     crate::core::rt::message::of_text(&n.to_string())
 }
 
-/// `traceClass root cls`.
-fn trace_class(m: &mut MetaM<'_>, root: &Nat, cls: &InstClass) -> Res<()> {
+/// The `display` of the trace functions: the expression to print for the `BitVec` encoding of a
+/// ground term of a sort.
+pub type Display<'d> = &'d dyn Fn(&SortId, &Expr) -> Expr;
+
+/// `traceClass display root cls`.
+fn trace_class(m: &mut MetaM<'_>, display: Display<'_>, root: &Nat, cls: &InstClass) -> Res<()> {
     let full = if cls.full() { ", full" } else { "" };
+    let terms: Vec<Expr> = cls.terms().iter().map(|t| display(cls.sort(), t)).collect();
     let mut exceptions: Vec<Expr> = cls.exceptions().fold(Vec::new(), |mut v, e| {
-        v.push(e.clone());
+        v.push(display(cls.sort(), e));
         v
     });
     crate::sym::bv_decide::normalize::rewrite::qsort(&mut exceptions, &|a, b| {
@@ -443,7 +596,7 @@ fn trace_class(m: &mut MetaM<'_>, root: &Nat, cls: &InstClass) -> Res<()> {
         v
     });
     crate::sym::bv_decide::normalize::rewrite::qsort(&mut avoid, &|a, b| a < b);
-    let terms = msg_list(cls.terms().iter().map(|t| t.to_message_data()).collect());
+    let terms = msg_list(terms.iter().map(|t| t.to_message_data()).collect());
     let exceptions = msg_list(exceptions.iter().map(|t| t.to_message_data()).collect());
     let avoid = msg_list(avoid.iter().map(nat_msg).collect());
     let root = root.clone();
@@ -472,9 +625,9 @@ fn sorted_classes(sets: &InstSets) -> Vec<(Nat, InstClass)> {
     classes
 }
 
-/// `InstSets.traceAnalysis sets`: every variable's class, every projected position's class, and
-/// every class.
-pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
+/// `InstSets.traceAnalysis sets display`: every variable's class, every argument position's
+/// class, and every class.
+pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets, display: Display<'_>) -> Res<()> {
     if !crate::core::rt::trace::is_tracing_enabled_for(
         m.inner(),
         META_TACTIC_BV_EPR_INST_SETS.get(),
@@ -535,7 +688,7 @@ pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
                 })?;
             }
             for (root, cls) in sorted_classes(sets) {
-                trace_class(m, &root, &cls)?;
+                trace_class(m, display, &root, &cls)?;
             }
             Ok(())
         },
@@ -544,8 +697,8 @@ pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
     )
 }
 
-/// `InstSets.traceSets sets`: the instantiation sets of the classes that are not full.
-pub fn trace_sets(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
+/// `InstSets.traceSets sets display`: the instantiation sets of the classes that are not full.
+pub fn trace_sets(m: &mut MetaM<'_>, sets: &InstSets, display: Display<'_>) -> Res<()> {
     if !crate::core::rt::trace::is_tracing_enabled_for(
         m.inner(),
         META_TACTIC_BV_EPR_INST_SETS.get(),
@@ -562,7 +715,12 @@ pub fn trace_sets(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
                 if cls.full() {
                     continue;
                 }
-                let terms = msg_list(cls.terms().iter().map(|t| t.to_message_data()).collect());
+                let terms = msg_list(
+                    cls.terms()
+                        .iter()
+                        .map(|t| display(cls.sort(), t).to_message_data())
+                        .collect(),
+                );
                 crate::core::rt::trace::trace(m, META_TACTIC_BV_EPR_INST_SETS.get(), move || {
                     crate::m!("class ", nat_msg(&root), ": ", terms)
                 })?;
@@ -576,9 +734,14 @@ pub fn trace_sets(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
 
 // ----- C entries
 
-/// `toBvAuxArg? e`.
-pub fn entry_to_bv_aux_arg_q(e: &Expr) -> lean_types::Option<Expr> {
-    lean_types::Option::from_option(to_bv_aux_arg_q(e))
+/// A `display` closure (`SortId → Expr → Expr`) as a Rust function.
+fn display_of(display: &lean_obj::Obj) -> impl Fn(&SortId, &Expr) -> Expr + '_ {
+    move |sort, e| {
+        Expr::from_obj(
+            lean_obj::closure::Closure::from_obj(display.clone())
+                .apply2(sort.clone().into_obj(), e.clone().into_obj()),
+        )
+    }
 }
 
 /// `toBvPredAppArity? e`.
@@ -595,17 +758,22 @@ pub fn entry_to_bv_pred_app_q(e: Expr) -> lean_types::Option<Prod<Expr, LArray<E
     )
 }
 
+/// `toBvFunApp? e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.toBvFunApp?")]
+pub fn entry_to_bv_fun_app_q(e: Expr) -> lean_types::Option<Prod<Expr, LArray<Expr>>> {
+    lean_types::Option::from_option(
+        to_bv_fun_app_q(&e).map(|(f, args)| Prod::new(f, LArray::from_vec(args))),
+    )
+}
+
 /// `InstSets.build problem introduced`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.build", boxed)]
 pub fn entry_build(
     m: &mut MetaM<'_>,
     problem: EprBvProblem,
-    _introduced: HashMap<
-        SortId,
-        lean_types::lean::meta::tactic::bv_decide::epr::basic::IntroducedElements,
-    >,
+    introduced: HashMap<SortId, IntroducedElements>,
 ) -> Res<InstSets> {
-    build(m, &problem)
+    build(m, &problem, &introduced)
 }
 
 /// `InstSets.addGround sets introduced e`.
@@ -613,27 +781,20 @@ pub fn entry_build(
 pub fn entry_add_ground(
     _m: &mut MetaM<'_>,
     sets: InstSets,
-    _introduced: &HashMap<
-        SortId,
-        lean_types::lean::meta::tactic::bv_decide::epr::basic::IntroducedElements,
-    >,
+    introduced: &HashMap<SortId, IntroducedElements>,
     e: Expr,
 ) -> Res<InstSets> {
-    Ok(add_ground(sets, &e))
+    add_ground(sets, introduced, &e)
 }
 
-/// `InstSets.traceAnalysis sets`.
+/// `InstSets.traceAnalysis sets display`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceAnalysis", boxed)]
-pub fn entry_trace_analysis(
-    m: &mut MetaM<'_>,
-    sets: &InstSets,
-    _sort_map: lean_obj::Obj,
-) -> Res<()> {
-    trace_analysis(m, sets)
+pub fn entry_trace_analysis(m: &mut MetaM<'_>, sets: &InstSets, display: lean_obj::Obj) -> Res<()> {
+    trace_analysis(m, sets, &display_of(&display))
 }
 
-/// `InstSets.traceSets sets`.
+/// `InstSets.traceSets sets display`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceSets", boxed)]
-pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: InstSets, _sort_map: lean_obj::Obj) -> Res<()> {
-    trace_sets(m, &sets)
+pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: InstSets, display: lean_obj::Obj) -> Res<()> {
+    trace_sets(m, &sets, &display_of(&display))
 }

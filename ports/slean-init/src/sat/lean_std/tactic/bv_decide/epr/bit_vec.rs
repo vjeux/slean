@@ -21,11 +21,14 @@ fn ns_name(s: &str) -> Name {
 }
 
 /// `toBvPredNames kind n`, in the namespace: `toBvPred<kind>ₙ` and its theorem
-/// `toBvPred<kind>ₙ_toBvAux_eq`.
+/// `toBvPred<kind>ₙ_eq_of_toSortAux_eq` (Lean v4.38.0-rc2).
 pub fn to_bv_pred_names(kind: &str, n: u64) -> (Name, Name) {
     let sub = crate::core_data::init::data::repr::nat_to_subscript_string(Nat::from_u64(n));
     let pred = format!("toBvPred{kind}{}", sub.as_str());
-    (ns_name(&pred), ns_name(&format!("{pred}_toBvAux_eq")))
+    (
+        ns_name(&pred),
+        ns_name(&format!("{pred}_eq_of_toSortAux_eq")),
+    )
 }
 
 /// `Std.HashMap.ofList [(toBvPred<kind>ᵢ, i) | i ∈ 1...=64]`.
@@ -35,7 +38,7 @@ fn arity_table(kind: &str) -> HashMap<Name, Nat> {
     })
 }
 
-/// `#[(toBvPred<kind>ᵢ, toBvPred<kind>ᵢ_toBvAux_eq) | i ∈ 1...=64]`.
+/// `#[(toBvPred<kind>ᵢ, toBvPred<kind>ᵢ_eq_of_toSortAux_eq) | i ∈ 1...=64]`.
 fn decl_table(kind: &str) -> LArray<Prod<Name, Name>> {
     LArray::from_vec(
         (1..=MAX_TO_BV_PRED_ARITY)

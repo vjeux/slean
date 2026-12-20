@@ -368,6 +368,22 @@ pub struct PackedBitVec {
     bv: crate::init::prelude::BitVec,
 }
 
+/// `Hash`/`Eq` of [`PackedBitVec`] from Lean's derived `Hashable` and `DecidableEq` (the hash is
+/// `derive_hand::packed_bit_vec_hash`): the width and the value.
+impl lean_obj::HashEq for kinds::PackedBitVec {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        crate::derive_hand::packed_bit_vec_hash(<PackedBitVec as lean_obj::Value>::cast_ref(o))
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use crate::init::prelude::{BitVecApi as _, FinApi as _};
+        let (a, b) = (
+            <PackedBitVec as lean_obj::Value>::cast_ref(a),
+            <PackedBitVec as lean_obj::Value>::cast_ref(b),
+        );
+        a.w() == b.w() && a.bv().to_fin().val() == b.bv().to_fin().val()
+    }
+}
+
 /// The constructors of [`BVLogicalExpr`] (`Std.Tactic.BVDecide.BVLogicalExpr`), fields borrowed.
 pub enum BVLogicalExprView<'a> {
     /// `Std.Tactic.BVDecide.BVLogicalExpr.literal`

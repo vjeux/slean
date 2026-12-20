@@ -345,18 +345,34 @@ fn transform_epr_equation_q(
     )))
 }
 
-/// `diagnose.isEprElement? e` (private): `toBvAux (α := α) _ _ elem`'s sort and element.
+/// `isEprElement? e`: an EPR sort element's encoding (`toBvAux` of an element, or the encoding
+/// `toBvFunₙ` of a function applied to such encodings) as its sort and the element (the function
+/// applied to the elements).
 fn is_epr_element_q(e: &Expr) -> Option<(Expr, Expr)> {
+    use slean_rt::containers::HashMapExt;
     let (f, args) = crate::sym::expr_match::safe::spine(e);
-    match f.view() {
-        ExprView::Const { decl_name, .. }
-            if *decl_name == crate::sym::names::make("Std.Tactic.BVDecide.EPR.BitVec.toBvAux")
-                && args.len() == 5 =>
-        {
-            Some((args[0].clone(), args[4].clone()))
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return None;
+    };
+    if *decl_name == crate::sym::names::make("Std.Tactic.BVDecide.EPR.BitVec.toBvAux") {
+        if args.len() != 4 {
+            return None;
         }
-        _ => None,
+        return Some((args[0].clone(), args[3].clone()));
     }
+    use slean_init::sat::lean_std::tactic::bv_decide::epr::bit_vec as eb;
+    let arity = eb::to_bv_fun_arity().get(decl_name)?.to_u64()? as usize;
+    if args.len() != 5 * arity + 4 {
+        return None;
+    }
+    let elems = args[4 * arity + 4..]
+        .iter()
+        .map(|arg| is_epr_element_q(arg).map(|(_, elem)| elem))
+        .collect::<Option<Vec<Expr>>>()?;
+    let elem = elems
+        .into_iter()
+        .fold(args[4 * arity + 3].clone(), |acc, a| Expr::app(acc, a));
+    Some((args[4 * arity].clone(), elem))
 }
 
 /// `diagnose.isEprPredApp? e` (private): a full application of a `toBvPredₙ` encoding to EPR
@@ -540,7 +556,7 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
     };
 
     for fa in cex.function_atoms().iter() {
-        if is_epr_pred_app_q(fa).is_some() {
+        if is_epr_pred_app_q(fa).is_some() || is_epr_element_q(fa).is_some() {
             continue;
         }
         d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
