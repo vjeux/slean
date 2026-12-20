@@ -4514,6 +4514,7 @@ fn run_arena_term<U, T>(
                     },
                 );
 
+                let mut lent = false;
                 let ans = (|| -> Option<(T, WriteBack)> {
                     dec.begin(lctx.clone(), Some(mctx.clone()));
                     dec.fresh_limit = Some(NATIVE_FRESH_MAX);
@@ -4582,6 +4583,7 @@ fn run_arena_term<U, T>(
                         ids.push((i.term, i.id));
                     }
                     lend_fvars(chk, dec);
+                    lent = true;
                     if continue_session(chk, session) {
                         chk.ctx.session_kept = true;
                     }
@@ -4667,7 +4669,7 @@ fn run_arena_term<U, T>(
                     Some((answer, wb))
                 })();
 
-                if !chk.ctx.fvar_objs.is_empty() {
+                if lent {
                     give_back_fvars(chk, dec);
                 }
                 *session = Some(GlueSession::take(chk));
@@ -9059,7 +9061,9 @@ impl Dec {
     /// The number of the metadata map object `kv` ([`Dec::expr`]'s `_sleanKV` entries), the object
     /// kept: its address is its identity.
     fn kv_slot(&mut self, kv: &Obj) -> u64 {
-        if let Some(&s) = self.kv_slots.get(&kv.addr()) {
+        if let Some(&s) = self.kv_slots.get(&kv.addr())
+            && (s as usize) < self.kv_objs.len()
+        {
             return s;
         }
         self.roots.push(kv.clone());
