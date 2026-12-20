@@ -26,6 +26,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if m.checked != LevelsId::EMPTY.0 {
                 self.scoped += 1;
             }
+            if m.ty.is_none() {
+                // Checked against a type it fits ([`Vk::check_against_v`]), its own not made then.
+                return self.type_of(v);
+            }
             return Ok(m.ty);
         }
         self.check_v_miss(v)
@@ -214,7 +218,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // The lambda's own type fits `want`: so does the lambda. A comparison that does not
             // conclude so proves nothing (definitional equality as the kernel decides it need not
             // be transitive): the lambda is then checked against `want` as if met the first time.
-            if m.ty == want || self.def_eq(m.ty, want)? {
+            let ty = if m.ty.is_none() {
+                self.type_of(v)?
+            } else {
+                m.ty
+            };
+            if ty == want || self.def_eq(ty, want)? {
                 return Ok(true);
             }
         }
@@ -228,11 +237,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let ok = r?;
         if ok && self.mode_uses == mode_mark {
-            // Only a value's own type is kept for it (`type_of` keeps the lambda's in the memo),
-            // never a type it was checked against: the context gave that one (its universe
-            // parameters, its locals), and a later comparison with another context's expected
-            // type need not find the two equal.
-            self.type_of(v)?;
+            // The lambda is well-typed. Only a value's own type is kept for it, never a type it was
+            // checked against (the context gave that one, its universe parameters and locals, and a
+            // later comparison with another context's expected type need not find the two equal);
+            // its own type is made when a later meeting asks for it (most lambdas are met once).
             let tag = if self.scoped == mark {
                 LevelsId::EMPTY.0
             } else {
@@ -254,26 +262,46 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if wn.tag != Tag::Pi {
                 break;
             }
-            let n = self.node(v);
-            let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-            let Shape::Lam(t, b) = self.ex(e).shape() else {
-                unreachable!("a lambda value holds a lambda term")
-            };
-            let d = self.eval(t, env, sub)?;
-            let s = self.check_v(d)?;
-            if let Err(err) = self.ensure_sort(s) {
-                return self.type_expected_value(err, d);
+            // Walk the expected type's chain of Pi terms as (term, environment) pairs beside the
+            // lambda's binders, as [`Vk::check_lam`] does, making a value only for its domains and
+            // for what is left after the last binder.
+            let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId::of_field(wn.b), Sub(wn.c));
+            let mut wd = V::of_field(wn.d);
+            loop {
+                let n = self.node(v);
+                let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
+                let Shape::Lam(t, b) = self.ex(e).shape() else {
+                    unreachable!("a lambda value holds a lambda term")
+                };
+                let d = self.eval(t, env, sub)?;
+                let s = self.check_v(d)?;
+                if let Err(err) = self.ensure_sort(s) {
+                    return self.type_expected_value(err, d);
+                }
+                if d != wd && !self.def_eq(d, wd)? {
+                    return Ok(false);
+                }
+                let x = self.open_local(d, V::NONE);
+                self.note_binder(x, e);
+                opened.push(x);
+                let env2 = self.push(env, x);
+                v = self.eval(b, env2, sub)?;
+                let wbody = self.ex(wt).binder_body();
+                let wbn = self.ex(wbody);
+                let wx = if self.reads_binder(wbody, &wbn) {
+                    x
+                } else {
+                    self.w.dummy
+                };
+                wenv = self.push(wenv, wx);
+                if wbn.kind() == ExprKind::Pi && self.tag(v) == Tag::Lam {
+                    wt = wbody;
+                    wd = self.eval(wbn.binder_type(), wenv, ws)?;
+                    continue;
+                }
+                want = self.eval_node(wbody, &wbn, wenv, ws)?;
+                break;
             }
-            let wd = V::of_field(wn.d);
-            if d != wd && !self.def_eq(d, wd)? {
-                return Ok(false);
-            }
-            let x = self.open_local(d, V::NONE);
-            self.note_binder(x, e);
-            opened.push(x);
-            let env2 = self.push(env, x);
-            v = self.eval(b, env2, sub)?;
-            want = self.inst(want, x)?;
         }
         let bt = self.check_v(v)?;
         Ok(bt == want || self.def_eq(bt, want)?)
