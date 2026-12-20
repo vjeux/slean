@@ -211,6 +211,32 @@ fn bisect_worker(root: &Path) -> Result<(), String> {
     }
 }
 
+/// spec 004 FR6: a cycle's failures and its tested head, for the next cycle's new failures and its
+/// bisections. A cycle whose Lean tests did not run tested nothing of theirs: it keeps the last
+/// run's failures of theirs and the last tested head, so the next cycle neither calls their old
+/// failures new nor bisects them from a head where they never ran (Dec 19: cycle 333's tests stopped
+/// at the gate's snapshot test, and cycle 334 took 19 older failures for new and bisected them from
+/// cycle 333's head, blaming the first commit of its range for failures it had not caused).
+fn record_failures(state: &mut State, head: &str, failing: Vec<String>, tests_ran: bool) {
+    if tests_ran {
+        state.failing = failing;
+        state.last_tested = Some(head.to_string());
+    } else {
+        let mut kept: Vec<String> = state
+            .failing
+            .iter()
+            .filter(|i| !i.starts_with(SLEAN_TESTS_PREFIX))
+            .cloned()
+            .collect();
+        kept.extend(
+            failing
+                .into_iter()
+                .filter(|i| i.starts_with(SLEAN_TESTS_PREFIX)),
+        );
+        state.failing = kept;
+    }
+}
+
 /// spec 004 FR6: where a bisection of new failures starts: the last tested head, at which each of
 /// them passed, else the last green one (Dec 16, cycle 213: from the last green head, tests/lake/
 /// tests/ltar was blamed on its first break, which a fix had cleared before it broke again).
@@ -899,8 +925,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if ok {
         state.last_green = Some(head.clone());
     }
-    state.failing = failing;
-    state.last_tested = Some(head.clone());
+    record_failures(&mut state, &head, failing, tests_ran);
     save(&state);
     if !fresh.is_empty() {
         return Err(format!(
@@ -2385,6 +2410,28 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR6: a cycle whose Lean tests did not run keeps the last run's failures of theirs and
+    /// the last tested head (its slean-tests failures are its own); a cycle whose tests ran records
+    /// all its failures and its head (positive control).
+    #[test]
+    fn a_cycle_whose_tests_did_not_run_keeps_their_last_failures() {
+        let p = |i: &str| format!("{}{i}", super::SLEAN_TESTS_PREFIX);
+        let mut s = super::State {
+            last_tested: Some("tested".into()),
+            failing: vec!["tests/elab/old.lean".into(), p("tests/lean/a.lean")],
+            ..Default::default()
+        };
+        super::record_failures(&mut s, "head", vec![p("tests/lean/b.lean")], false);
+        assert_eq!(s.last_tested.as_deref(), Some("tested"));
+        assert_eq!(
+            s.failing,
+            vec!["tests/elab/old.lean".to_string(), p("tests/lean/b.lean")]
+        );
+        super::record_failures(&mut s, "next", vec!["tests/elab/new.lean".into()], true);
+        assert_eq!(s.last_tested.as_deref(), Some("next"));
+        assert_eq!(s.failing, vec!["tests/elab/new.lean".to_string()]);
     }
 
     /// spec 004 FR6: failures from different commits get each their own culprit: a step where
