@@ -319,6 +319,23 @@ impl<'a> Borrowed<'a> {
         }
     }
 
+    /// The `UInt32` scalar field at byte `offset` of a constructor object (as [`Self::ctor_u8`]).
+    pub fn ctor_u32(self, offset: usize) -> u32 {
+        self.ctor_tag().expect("a constructor object");
+        // SAFETY: a live constructor object (the frame's contract, its tag checked) read at an offset
+        // past its object fields whose four bytes lie within its allocation.
+        unsafe {
+            let objs =
+                lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
+            let size = crate::object::lean_object_byte_size(self.0);
+            assert!(
+                offset >= objs && offset + 4 + core::mem::size_of::<lean_object>() <= size,
+                "no scalar field at {offset}"
+            );
+            lean_ctor_get_uint32(self.0, offset as u32)
+        }
+    }
+
     /// The data pointer of an external object of `class` (what its constructor stored), or `None`
     /// for any other object.
     pub fn external_data(self, class: *mut lean_external_class) -> Option<*mut c_void> {
@@ -476,6 +493,11 @@ impl Owned {
     }
 
     /// A boxed `UInt64`.
+    /// A `UInt32` (boxed).
+    pub fn uint32(v: u32) -> Owned {
+        Owned(lean_box_uint32(v))
+    }
+
     pub fn uint64(v: u64) -> Owned {
         Owned(lean_box_uint64(v))
     }

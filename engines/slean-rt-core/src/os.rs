@@ -167,6 +167,39 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
     unsafe { core::mem::zeroed() }
 }
 
+/// The status of the child process `pid` once it has exited (`waitpid`; with `block` false, `None`
+/// while it runs): the `errno` of a failure.
+#[cfg(unix)]
+pub(crate) fn wait_child(pid: libc::pid_t, block: bool) -> Result<Option<c_int>, c_int> {
+    let mut status = 0;
+    let flags = if block { 0 } else { libc::WNOHANG };
+    // SAFETY: `waitpid` writes the local status.
+    match unsafe { libc::waitpid(pid, &mut status, flags) } {
+        -1 => Err(crate::io::errno()),
+        0 => Ok(None),
+        _ => Ok(Some(status)),
+    }
+}
+
+/// The signal `sig` sent to the process `pid`, or to its process group (`group`): the `errno` of a
+/// failure.
+#[cfg(unix)]
+pub(crate) fn signal_child(pid: libc::pid_t, sig: c_int, group: bool) -> Result<(), c_int> {
+    // SAFETY: a signal sent; no memory passes.
+    let r = unsafe {
+        if group {
+            libc::killpg(pid, sig)
+        } else {
+            libc::kill(pid, sig)
+        }
+    };
+    if r == -1 {
+        Err(crate::io::errno())
+    } else {
+        Ok(())
+    }
+}
+
 /// A new exclusive file named after `template` (a path ending in `XXXXXX` and a NUL, its X's
 /// replaced with the name made): close-on-exec (`mkostemp`); the `errno` of a failure.
 #[cfg(unix)]
