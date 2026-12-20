@@ -5,3 +5,9 @@
 
 pub mod attribute;
 pub mod consts;
+pub mod core_basic;
+pub mod error;
+pub mod line_info;
+pub mod primitives;
+pub mod range_tree;
+pub mod util_module;
