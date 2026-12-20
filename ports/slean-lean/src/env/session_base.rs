@@ -391,7 +391,7 @@ pub fn registry() -> u64 {
     // within one process (the fingerprints compared are this process's): fixed keys
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for e in crate::env::environment::registered_extensions() {
-        crate::env::module_data::name_string(e.name()).hash(&mut h);
+        crate::env::module_data::name_string(&lean_types::compat::env_ext_name(&e)).hash(&mut h);
     }
     1u8.hash(&mut h);
     for d in crate::env::module_data::persistent_env_extensions().iter() {
@@ -414,7 +414,7 @@ pub fn registries() -> Registries {
     Registries {
         names: crate::env::environment::registered_extensions()
             .iter()
-            .map(|e| crate::env::module_data::name_string(e.name()))
+            .map(|e| crate::env::module_data::name_string(&lean_types::compat::env_ext_name(e)))
             .collect(),
         persistent: crate::env::module_data::persistent_env_extensions()
             .iter()
@@ -618,7 +618,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{
         KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
-    let modules = header(&env).module_names().len();
+    let modules = lean_types::compat::env_header_module_names(&header(&env)).len();
     let pinned =
         lean_obj::session::bound() && PIN.with(|p| p.on.load(std::sync::atomic::Ordering::Relaxed));
     let stubbed =
@@ -631,10 +631,10 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         if bases.iter().any(|b| b.key == key && b.stubbed == stubbed) {
             return env;
         }
-        let names = header(&env).module_names().clone();
+        let names = lean_types::compat::env_header_module_names(&header(&env));
         let covered = bases
             .iter()
-            .map(|b| header(b.env.get()).module_names().clone())
+            .map(|b| lean_types::compat::env_header_module_names(&header(b.env.get())))
             .filter(|bn| {
                 bn.len() <= names.len()
                     && bn
@@ -828,7 +828,7 @@ pub fn take(
     slean_base::logln!(
         "env-loader",
         "base taken {} (initializers and slots {} ms){}",
-        header(&env).module_names().len(),
+        lean_types::compat::env_header_module_names(&header(&env)).len(),
         t0.elapsed().as_millis(),
         importer()
     );
@@ -893,7 +893,8 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
     for (i, b) in bases.iter().enumerate() {
         let env = b.env.get();
         let header = header(env);
-        let bnames = header.module_names();
+        let bnames = lean_types::compat::env_header_module_names(&header);
+        let bnames = &bnames;
         let nb = bnames.len();
         if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, p)| p.modules >= nb) {
             continue;

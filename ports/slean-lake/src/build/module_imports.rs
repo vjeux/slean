@@ -886,14 +886,14 @@ fn pre_import_finished(module: &str, import: &str, job: Option<(&Obj, bool)>) {
         }
     };
     match job {
-        // The job of the import's one module: its `metaExportInfo`, whose artifacts are recorded
-        // (`arts`, the export info's field 1, and `allArts`, field 3).
+        // On v4.34.1, `module_fetch_export_info` returns `ModuleExportInfo` directly
+        // (`arts` is field 1, `allArts` is field 4).
         Some((j, true)) => crate::build::job_monad::on_finished(j, move |info| {
             if let Some(info) = info {
                 crate::build::lake_workers::schedule::note_arts(
                     &imported,
-                    arts_json(field(field(info, 0), 1)),
-                    arts_json(field(info, 3)),
+                    arts_json(field(info, 1)),
+                    arts_json(field(info, 4)),
                 );
             }
             finished();
@@ -2502,12 +2502,7 @@ fn cache_output_artifacts_in(
     let ir_sig = opt(jm, is_module, md::ir_sig_file(m.clone()), "ir.sig")?;
     let ir = opt(jm, is_module, md::ir_file(m.clone()), "ir")?;
     let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = opt(
-        jm,
-        eager_c(),
-        md::c_file(m.clone()),
-        "c",
-    )?;
+    let c = save(jm, md::c_file(m.clone()), "c")?;
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar_file = md::module_ltar_file(m.clone());
     let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
@@ -2663,8 +2658,8 @@ fn compute_artifacts_in(
     is_module: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
-    if let Some((held, name, dirs)) = crate::build::native_slean::held(m) {
-        return native_artifacts_in(jm, m, is_module, &held, &name, &dirs);
+    if let Some((held, name, _)) = crate::build::native_slean::held(m) {
+        return native_artifacts_in(jm, m, is_module, &held, &name);
     }
     let comp = |jm: &mut crate::build::job_m::JobM<'_>,
                 f: lean_types::init::system::file_path::FilePath,
@@ -2704,7 +2699,7 @@ fn compute_artifacts_in(
     let ilean = comp(jm, md::ilean_file(m.clone()), "ilean")?;
     let ir_sig = opt(jm, is_module, md::ir_sig_file(m.clone()), "ir.sig")?;
     let ir = opt(jm, is_module, md::ir_file(m.clone()), "ir")?;
-    let c = opt(jm, eager_c(), md::c_file(m.clone()), "c")?;
+    let c = comp(jm, md::c_file(m.clone()), "c")?;
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar = Obj::boxed(0);
     Ok(Obj::new_ctor(
@@ -3118,11 +3113,7 @@ fn cache_native_artifacts_in(
         ))
     };
     let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = if eager_c() {
-        Some(save(jm, md::c_file(m.clone()), "c")?)
-    } else {
-        None
-    };
+    let c = save(jm, md::c_file(m.clone()), "c")?;
     let bc = if has_llvm() {
         Some(save(jm, md::module_bc_file(m.clone()), "bc")?)
     } else {
@@ -3568,7 +3559,8 @@ fn elab_fetch_prepare(
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
             FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
-            FetchState::Incomplete(saved, ltar) => {
+            FetchState::Incomplete(saved) => {
+                let ltar: Option<Obj> = None;
                 let status =
                     crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
                 let ltar_s = ltar.as_ref().map(|o| lean_obj::Shared::new(o.clone()));
@@ -3604,7 +3596,8 @@ fn elab_fetch_prepare(
         } else if crate::build::common::artifact_cache_readable(jm, &p) {
             match fetch_from_cache(jm, m, presetup, saved, true)? {
                 FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
-                FetchState::Incomplete(saved, ltar) => {
+                FetchState::Incomplete(saved) => {
+                    let ltar: Option<Obj> = None;
                     let s = crate::build::common::replay_if_in(
                         jm, &ce, &gm, m, &dep_trace, &saved, &old,
                     );
@@ -4072,6 +4065,31 @@ fn track_outputs(
     Ok(arts)
 }
 
+fn import_all_trace(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    arts: &Obj,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let ac = arts.ctor().expect("a ModuleOutputArtifacts");
+    let t = nil_t(&format!("{}:importAllArts", mod_name_str(m)));
+    if ac.u8(0) != 0 {
+        let server = some_art(ac.field(1)).ok_or_else(|| {
+            jm.log
+                .error("No server olean generated. Ensure the module system is enabled.")
+        })?;
+        let private = some_art(ac.field(2)).ok_or_else(|| {
+            jm.log
+                .error("No private olean generated. Ensure the module system is enabled.")
+        })?;
+        Ok(tmix(
+            tmix(tmix(t, art_trace(ac.field(0))), art_trace(&server)),
+            art_trace(&private),
+        ))
+    } else {
+        Ok(tmix(t, art_trace(ac.field(0))))
+    }
+}
+
 /// spec 017 FR63 (DEC-10 slice 3): a module's C in native mode, where its build wrote none, for its
 /// `:c` (what a target that compiles C fetches: a `:c.o` of an executable or a library): the
 /// module is compiled again by `lean -c` with the C its only output, unless the C is up to date
@@ -4090,7 +4108,7 @@ pub(crate) fn compile_c(
     let iat = import_all_trace(jm, m, &arts)?;
     let dep_trace = tmix(
         tmix(nil_t(&format!("{} (c)", mod_name_str(m))), iat),
-        field(presetup, 1).clone(),
+        field(presetup, 0).clone(),
     );
     let (ce, gm) = crate::build::common::file_instances_pub();
     let c_file = md::c_file(m.clone());
@@ -4098,7 +4116,7 @@ pub(crate) fn compile_c(
         c_file.clone(),
         &LString::new("trace"),
     );
-    let old = lean_types::init::system::io::SystemTime::cast_ref(field(presetup, 2)).clone();
+    let old = lean_types::init::system::io::SystemTime::cast_ref(field(presetup, 1)).clone();
     let (ms, ps) = (
         lean_obj::Shared::new(m.clone()),
         lean_obj::Shared::new(presetup.clone()),
@@ -4122,7 +4140,7 @@ pub(crate) fn compile_c(
                 .cloned()
                 .collect();
             largs.extend(md::module_lean_args(m).iter().cloned());
-            let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3)).clone();
+            let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(2)).clone();
             let pkg_dir = lean_types::init::system::file_path::FilePath::cast_ref(field(
                 field(field(m, 0), 0),
                 4,
@@ -4252,7 +4270,7 @@ fn rec_build_ir_to_o(
     log: Obj,
 ) -> Obj {
     let (job, log) = match parts(build_info_fetch(
-        infos::module_ir_arts(m.clone()),
+        infos::module_lean_arts(m.clone()),
         fetch.clone(),
         cur,
         stack,
@@ -4290,7 +4308,7 @@ fn rec_build_ir_to_o(
             tmix(
                 tmix(
                     tmix(nil_t(&format!("{} (o)", mod_name_str(m))), iat),
-                    field(&presetup, 1).clone(),
+                    field(&presetup, 0).clone(),
                 ),
                 jm.lean_trace(),
             ),
@@ -4312,7 +4330,7 @@ fn rec_build_ir_to_o(
             o_file.clone(),
             &LString::new("trace"),
         );
-        let old = lean_types::init::system::io::SystemTime::cast_ref(field(&presetup, 2)).clone();
+        let old = lean_types::init::system::io::SystemTime::cast_ref(field(&presetup, 1)).clone();
         let (ms2, arts2, o2) = (
             lean_obj::Shared::new(m.clone()),
             lean_obj::Shared::new(arts.clone()),
@@ -5908,7 +5926,12 @@ fn native_artifacts_in(
     )?;
     let ir_sig = opt(jm, is_module, ".ir.sig")?;
     let ir = opt(jm, is_module, ".ir")?;
-    let c = file_opt(jm, eager_c(), md::c_file(m.clone()), "c")?;
+    let c = crate::build::common::compute_artifact_in(
+        jm,
+        &md::c_file(m.clone()),
+        &LString::new("c"),
+        false,
+    )?;
     let bc = file_opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar = Obj::boxed(0);
     Ok(Obj::new_ctor(

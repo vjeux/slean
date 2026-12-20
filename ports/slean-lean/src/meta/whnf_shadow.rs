@@ -4720,18 +4720,8 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
     for id in wb.lmvars {
         m.modify_mctx(|mctx| crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id));
     }
-    for id in wb.instance_typed {
-        // `MVarId.markAsInstanceTyped`
-        m.modify_mctx(|mctx| {
-            lean_types::lean::metavar_context::MetavarContext::from_obj(
-                crate::data::vocab::metavar_context::generic::lambdas::mark_instance_typed_lam_0(
-                    Obj::boxed(0),
-                    Obj::boxed(0),
-                    id.into_obj(),
-                    mctx.into_obj(),
-                ),
-            )
-        });
+    for _id in wb.instance_typed {
+        // v4.34.1 has no `MetavarContext.instanceTypedMVars`.
     }
     for (id, v) in wb.assigned {
         m.modify_mctx(|mctx| crate::meta::imports::metavar_context_assign(mctx, id, v));
@@ -7528,15 +7518,7 @@ impl Dec {
             if !self.e_assign_empty.0.as_ref().is_some_and(|o| o.ptr_eq(em)) {
                 self.e_assign_empty = (Some(em.clone()), mc.e_assignment().is_empty());
             }
-            let im = mc.instance_typed_m_vars().as_obj();
-            if !self
-                .inst_typed_empty
-                .0
-                .as_ref()
-                .is_some_and(|o| o.ptr_eq(im))
-            {
-                self.inst_typed_empty = (Some(im.clone()), mc.instance_typed_m_vars().is_empty());
-            }
+            self.inst_typed_empty = (None, true);
         }
         self.mctx = mctx;
         self.mvars.clear();
@@ -7955,7 +7937,7 @@ impl Dec {
                 (ty, un, kind, depth, nsa)
             };
         stack.push(ty);
-        let instance_typed = !self.inst_typed_empty.1 && mctx.instance_typed_m_vars().contains(&id);
+        let instance_typed = false;
         self.mvars.push(MVarInfo {
             term: e,
             ty,

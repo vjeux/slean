@@ -1043,7 +1043,7 @@ fn import_mvar(
             },
             depth: d.depth().to_u64().unwrap_or(0) as u32,
             num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
-            instance_typed: mctx.instance_typed_m_vars().contains(&id),
+            instance_typed: false,
         },
         None,
     );

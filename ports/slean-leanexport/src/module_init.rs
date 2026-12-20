@@ -9,9 +9,6 @@ lean_obj::lean_module_init! {
         imports ["Lean"];
         steps [exported l___private_LeanExport_Basic_0__LeanExport_exportMetadata];
     }
-    "LeanExport.Json" {
-        imports ["Lean.Data.Json.Parser"];
-    }
     "LeanExport.Parse" {
         imports [
             "Std.Data.HashMap.Basic",
@@ -29,7 +26,7 @@ lean_obj::lean_module_init! {
             "Std.Data.TreeSet.Raw.Basic",
             "Lean.Declaration",
             "Std.Internal.Parsec.String",
-            "LeanExport.Json",
+            "Lean.Data.Json.Parser",
         ];
         steps [
             exported l_LeanExport_instInhabitedExportedEnv_default,

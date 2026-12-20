@@ -45,7 +45,7 @@ lean_obj::global! {
 /// `getFolders : CoreM (SMap Name Folder)`: `return folderExt.getState (← getEnv) |>.2`, with the
 /// getter's source defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl :=
 /// .anonymous`, `genRecorded := false`).
-fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
+pub(crate) fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_obj::Value as _;
     use lean_types::lean::data::s_map::SMap;

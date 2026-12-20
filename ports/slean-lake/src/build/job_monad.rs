@@ -927,9 +927,6 @@ pub(crate) fn bind_job_task(
         if tag != 0 {
             return lean_obj::LTask::pure(args[0].clone()).into_obj();
         }
-        if c.canceled() {
-            return lean_obj::LTask::pure(canceled_result(s)).into_obj();
-        }
         let s = mixed_state(trace.get(), s);
         match body(c.clone(), a, s) {
             JobStep::Done(r) => lean_obj::LTask::pure(r).into_obj(),

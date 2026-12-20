@@ -442,6 +442,59 @@ pub fn unification_hints(
     Ok(lean_obj::Value::from_obj(s))
 }
 
+/// The `UnificationHints` `DiscrTree` in `env` (for native `isDefEq` / `synthInstance`).
+pub(crate) fn recorded_hints_tree(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::init::prelude::Name> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::meta::unification_hint::{UnificationHints, UnificationHintsApi as _};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::unification_hint::UnificationHintEntry,
+        UnificationHints,
+    > = lean_obj::Value::from_obj(
+        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let env_ext = ext.ext().to_env_extension().clone();
+    let s = crate::env::scoped_env_extension::get_state(
+        lean_types::init::prelude::Inhabited::<lean_obj::Obj>::cast_ref(
+            INST_INHABITED_UNIFICATION_HINTS.get().as_obj(),
+        ),
+        ScopedEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext.as_obj()),
+        env.clone(),
+        env_ext.async_mode(),
+    );
+    let hints: UnificationHints = lean_obj::Value::from_obj(s);
+    hints.discr_tree().clone()
+}
+
+/// No-op on v4.34.1 (no `RecordedDeps` extension-generation tracking).
+pub(crate) fn record_hints_access(_c: &mut crate::core::rt::core_m::CoreM<'_>) -> MetaResult<()> {
+    Ok(())
+}
+
+/// The underlying `EnvExtension` of `unificationHintExtension`.
+pub(crate) fn hints_env_extension() -> lean_types::lean::environment::EnvExtension<lean_obj::Obj> {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::unification_hint::UnificationHintEntry,
+        lean_types::lean::meta::unification_hint::UnificationHints,
+    > = lean_obj::Value::from_obj(
+        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            .get()
+            .clone(),
+    );
+    lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(
+        ext.ext().to_env_extension().clone(),
+    ))
+}
+
 /// `decodeUnificationHint e` (private, UnificationHint.lean:52) with Lean's error messages:
 /// constraints are `Eq` premises (`e.eq?`) that the rest of the statement does not depend on, and
 /// the conclusion is the pattern.

@@ -430,7 +430,9 @@ fn lower_decl(m: &mut CoreM<'_>, b: &mut Builder, d: &Decl) -> Res<Option<ir::De
                 params,
                 result_type,
                 body,
-                ir::DeclInfo::mk(LOption::none()),
+                ir::DeclInfo::from_obj(
+                    LOption::<lean_types::init::prelude::Name>::none().into_obj(),
+                ),
             )))
         }
         DeclValueView::Extern { extern_attr_data } => {

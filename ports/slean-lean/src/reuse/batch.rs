@@ -588,7 +588,6 @@ fn splice(
     // The constants the edited commands added, the auxiliary ones their proofs' tasks added
     // included (`omega`'s `t._proof_1_1`, which the generations of the main environment do not
     // list): the same names in both runs, or the later commands are not given back.
-    let base_gen = oc.state_before(i).env().const_gen().clone();
     let local = |s: &CmdState| crate::env::environment::local_constant_names(s.env());
     let base = local(&oc.state_before(i));
     let added =
@@ -604,7 +603,7 @@ fn splice(
             "the edited commands' declarations differ (an auxiliary one added or removed)".into(),
         );
     }
-    let mut names = rl::added_after(new_state.env(), &base_gen);
+    let mut names = rl::added_after(new_state.env(), oc.state_before(i).env());
     for (k, n) in &new_added {
         if !names.iter().any(|m| name_string(m) == *k) {
             names.push(n.clone());

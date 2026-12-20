@@ -447,9 +447,9 @@ pub fn compile_lean_module(
             let opts = lean_options_to_options(sc.field(6).clone());
             bool_option(&opts, POSTPONE_COMPILE.get())
         };
-        // spec 017 FR63 (DEC-10 slice 3): in native mode a module's build writes no C; a target
-        // that compiles C has it written on its own (`build_c_only`).
-        if !postpone && !native {
+        // In Lean v4.34.1, `ModuleOutputArtifacts.c` is a non-optional `Artifact`, so always
+        // emit `-c` unless `postponeCompile` defers it to `leanir`.
+        if !postpone {
             out_arg(log, &mut args, 7, "-c")?;
         }
         out_arg(log, &mut args, 8, "-b")?;

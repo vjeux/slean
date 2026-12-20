@@ -180,7 +180,7 @@ fn lean_config(c: &LeanConfig) -> String {
         strs(c.weak_link_args()),
         options(c.more_server_options()),
         bool_opt(c.platform_independent().as_obj()),
-        c.precompile_imports(),
+        false,
         dump(c.dynlibs()),
         dump(c.plugins()),
         c.requires_module_system(),
@@ -232,7 +232,7 @@ fn package_config(i: usize, c: &PackageConfig, out: &mut Vec<String>) {
         c.lib_prefix_on_windows(),
         c.allow_import_all(),
         bool_opt(c.builtin_lint_q().as_obj()),
-        names(c.checks()),
+        "[]",
         c.fixed_toolchain(),
     ));
 }
@@ -245,8 +245,8 @@ fn dependency(d: &Obj) -> String {
         Some(s) => {
             use lean_types::lake::config::dependency::{DependencySrc, DependencySrcView};
             match DependencySrc::cast_ref(s).view() {
-                DependencySrcView::Path { dir, copy } => {
-                    format!("path {} copy={copy}", path_str(dir.as_obj()))
+                DependencySrcView::Path { dir } => {
+                    format!("path {}", path_str(dir.as_obj()))
                 }
                 DependencySrcView::Git { url, rev, sub_dir } => format!(
                     "git {:?} rev={} sub-dir={}",
@@ -537,7 +537,7 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
                         c.lib_prefix_on_windows(),
                         dump(c.needs().as_obj()),
                         names(c.extra_dep_targets()),
-                        c.precompile_library(),
+                        false,
                         c.precompile_modules(),
                         names(c.default_facets()),
                         dump(c.native_facets()),

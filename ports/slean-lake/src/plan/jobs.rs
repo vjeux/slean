@@ -367,13 +367,7 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
     // rebuilt): Lake's `fetchTransImportArts` (`trans_import_arts`) fetches each transitively
     // imported module's `input` and `metaExportInfo` facets; those of every module outside the
     // root package the store holds.
-    let wanted = [
-        crate::build::infos::MODULE_INPUT.get().as_obj().clone(),
-        crate::build::infos::MODULE_META_EXPORT_INFO
-            .get()
-            .as_obj()
-            .clone(),
-    ];
+    let wanted = [crate::build::infos::MODULE_INPUT.get().as_obj().clone()];
     let mut seeded = Vec::new();
     for_each_entry(&map, &mut |k, job| {
         if let Some(c) = k.ctor()
@@ -966,7 +960,7 @@ fn decode_job(mut r: &[u8], nodes: &[Obj], value: bool) -> Option<Obj> {
     } else {
         let log = get_ref(&mut r, nodes)?;
         let time = get_ref(&mut r, nodes)?;
-        let (action, wants_rebuild, canceled) = (
+        let (action, wants_rebuild, _canceled) = (
             take_u8(&mut r)?,
             take_u8(&mut r)? != 0,
             take_u8(&mut r)? != 0,
@@ -977,7 +971,6 @@ fn decode_job(mut r: &[u8], nodes: &[Obj], value: bool) -> Option<Obj> {
             time,
             action,
             wants_rebuild,
-            canceled,
         );
         let first = if tag == 0 {
             Obj::boxed(0)

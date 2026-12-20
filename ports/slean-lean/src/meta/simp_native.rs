@@ -848,7 +848,6 @@ impl SimpHost for MetaCtx {
             env.clone(),
             &mode,
             splitter,
-            false,
         );
         let map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, MatchEqns> =
             Value::from_obj(st.map().clone());

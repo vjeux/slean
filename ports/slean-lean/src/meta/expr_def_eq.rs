@@ -197,11 +197,8 @@ fn mvar_is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
     m.with_mctx_ref(|mctx| crate::meta::meta_basic::mctx_expr_assignment(mctx, id).is_some())
 }
 
-fn is_instance_typed(m: &MetaM<'_>, id: &MVarId) -> bool {
-    {
-        use slean_rt::containers::PersistentHashMapExt;
-        m.with_mctx_ref(|mctx| mctx.instance_typed_m_vars().contains(id))
-    }
+fn is_instance_typed(_m: &MetaM<'_>, _id: &MVarId) -> bool {
+    false
 }
 
 fn get_delayed(
@@ -1385,7 +1382,6 @@ pub mod exports {
         super::with_implicit_config(m, |m| run_lean_action(m, &x))
     }
     /// `withExactInstancesConfig x` with `x` a Lean action.
-    #[lean_obj::lean_export("Lean.Meta.withExactInstancesConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn with_exact_instances_config_e(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
@@ -1527,7 +1523,6 @@ pub mod exports {
     }
 
     /// `spineMVarsAdmissible e`.
-    #[lean_obj::lean_export("Lean.Meta.spineMVarsAdmissible", boxed)]
     pub fn spine_mvars_admissible(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::spine_mvars_admissible(m, &e)
     }

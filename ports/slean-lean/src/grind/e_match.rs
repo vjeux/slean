@@ -523,12 +523,9 @@ pub fn process_offset(
     {
         for (curr, g_u32) in cands {
             let n_gen = Nat::from_u64(g_u32 as u64);
-            let sym = crate::grind::handles::sym(goal(m));
-            if let Some(ok) = crate::sym::arith::eval_num::entry_is_offset_q(sym, curr.clone())?
-                .get()
-                .cloned()
+            if let Some((e_arg, k2)) =
+                crate::meta::offset::is_offset_q(crate::grind::handles::meta(goal(m)), &curr)?
             {
-                let (e_arg, k2) = (ok.fst().clone(), ok.snd().clone());
                 if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
                     .get()
                     .cloned()

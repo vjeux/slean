@@ -908,6 +908,16 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         eprintln!("abi-verify: {n} import! items match the IR");
     }
     for dir in crates {
+        // Lean <= v4.34 ships no LeanExport package; skip slean-leanexport when absent from IR.
+        if dir.file_name().and_then(|n| n.to_str()) == Some("slean-leanexport")
+            && !lib_has_root(&search[0], "LeanExport")
+        {
+            eprintln!(
+                "abi-verify: skipping {} (LeanExport absent from IR)",
+                dir.display()
+            );
+            continue;
+        }
         let tc = std::time::Instant::now();
         let text = crate::lean_export::ports_text(&dir).map_err(|e| e.to_string())?;
         // spec 016: the crate's ports are its functions' #[lean_export] attributes, each

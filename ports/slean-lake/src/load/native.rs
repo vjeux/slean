@@ -448,7 +448,7 @@ fn materialize(
             )));
         }
         let repo_obj = || FilePath::mk(LString::new(&repo)).into_obj();
-        if !crate::util::git::git_exists(repo_obj()) {
+        if !crate::util::git::dir_exists(&repo_obj()) {
             return Err(Fallback::Materialize(format!("{pretty}: not cloned")));
         }
         let origin = crate::util::git::get_remote_url_q(LString::new("origin"), repo_obj());

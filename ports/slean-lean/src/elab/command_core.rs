@@ -115,17 +115,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.lazy_assignment().clone(),
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: Obj = lean_types::compat::recorded_deps_mk(
-        LArray::new(),
-        crate::lean_globals::lean::data::options::EMPTY
-            .get()
-            .clone(),
-        LArray::new(),
-        Nat::small(0),
-        Nat::small(0),
-        Nat::small(0),
-    )
-    .into_obj();
+    let recorded_deps: Obj = Obj::boxed(0);
     let core_state = lean_types::compat::core_state_mk(
         env,
         s.next_macro_scope().clone(),
@@ -258,7 +248,6 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         trace_state,
         LArray::new(),
         lean_types::Option::none(),
-        LArray::new(),
     );
     let (r, cs) = Layer::run(&cmd_ctx, cmd_state, core.inner_mut().reborrow(), |m2| {
         let mut m3 = m2.reborrow();

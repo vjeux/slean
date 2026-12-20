@@ -561,10 +561,14 @@ fn set_parents_map(
     });
 }
 
-/// `ParentSet.insert ps p`: `List.insert`, by structural equality (with the hash index of long
-/// lists, [`crate::grind::parent_index`]).
+/// `ParentSet.insert ps p`: `List.insert`, by structural equality.
 fn parent_set_insert(ps: &ParentSet, p: Expr) -> ParentSet {
-    crate::grind::parent_index::insert(ps, p)
+    let elems = List::<Expr>::cast_ref(ps.as_obj());
+    if elems.iter().any(|x| x == &p) {
+        ps.clone()
+    } else {
+        ParentSet::mk(List::cons(p, elems.clone()))
+    }
 }
 
 fn empty_parents() -> ParentSet {

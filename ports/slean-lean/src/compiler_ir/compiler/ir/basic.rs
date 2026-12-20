@@ -475,7 +475,7 @@ pub fn decl_is_extern(d: &Decl) -> bool {
 pub fn decl_get_info(d: &Decl) -> DeclInfo {
     match d.view() {
         DeclView::Fdecl { info, .. } => info.clone(),
-        _ => DeclInfo::mk(LOption::none()),
+        _ => DeclInfo::from_obj(LOption::<Name>::none().into_obj()),
     }
 }
 
@@ -509,7 +509,7 @@ pub fn mk_dummy_extern_decl(f: Name, xs: LArray<Param>, ty: IRType) -> Decl {
         xs,
         ty,
         FnBody::unreachable(),
-        DeclInfo::mk(LOption::none()),
+        DeclInfo::from_obj(LOption::<Name>::none().into_obj()),
     )
 }
 

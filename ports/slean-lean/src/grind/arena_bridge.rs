@@ -21,9 +21,7 @@ use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::data::options::OptionsApi as _;
-use lean_types::lean::environment::{
-    DeclChangeLogApi as _, LeanEnvironment, LeanEnvironmentApi as _,
-};
+use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView, FVarId};
 use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
 use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
@@ -199,11 +197,6 @@ impl SymSynthCache {
         let header = crate::env::environment::header(env).into_obj();
         self.header_addr = header.addr();
         self.header_obj = Some(header);
-        self.tracked_gen = crate::env::environment::tracked_gen(env)
-            .to_u64()
-            .unwrap_or(u64::MAX);
-        self.base_change_log_pos = env.decl_change_log().size().clone();
-        self.base_const_gen = env.const_gen().clone();
         self.last_env_addr = env.as_obj().addr();
         self.last_env_obj = Some(env.as_obj().clone());
         self.opts_addr = opts.addr();
@@ -233,24 +226,20 @@ impl SymSynthCache {
         {
             return;
         }
-        let header_addr = crate::env::environment::header(env).as_obj().addr();
-        let tracked_gen = crate::env::environment::tracked_gen(env)
-            .to_u64()
-            .unwrap_or(u64::MAX);
-        let log_ok = self.session_id == sid
-            && self.header_addr == header_addr
-            && self.tracked_gen == tracked_gen
+        let same_consts = self.session_id == sid
             && self.opts_addr == opts_addr
             && self.config_key == config_key
             && self.is_exporting == is_exporting
             && self.synth_pending_depth == synth_pending_depth
-            && (env.decl_change_log().size() == &self.base_change_log_pos
-                || crate::env::environment::check_decl_change_log(
-                    env.clone(),
-                    &self.base_change_log_pos,
-                    self.base_const_gen.clone(),
-                ));
-        if log_ok {
+            && self.last_env_obj.as_ref().is_some_and(|prev| {
+                let prev = LeanEnvironment::cast_ref(prev);
+                prev.base().as_obj().ptr_eq(env.base().as_obj())
+                    && prev
+                        .async_consts_map()
+                        .as_obj()
+                        .ptr_eq(env.async_consts_map().as_obj())
+            });
+        if same_consts {
             self.last_env_addr = env_addr;
             self.last_env_obj = Some(env.as_obj().clone());
         } else {
@@ -509,7 +498,6 @@ pub fn synth_instance_cached(
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     if ty.has_expr_mvar()
         || ty.has_level_mvar()
-        || m.inner().ctx().is_recording_deps()
         || m.inner().options().has_trace()
         || m.inner().is_diagnostics_enabled()
     {
