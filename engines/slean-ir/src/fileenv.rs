@@ -645,6 +645,8 @@ pub struct FileEnv {
     facts: RwLock<HashMap<Name, Option<Arc<DeclFacts>>>>,
     /// spec 047 FR10: the declarations known pure or not.
     purity: std::sync::Mutex<HashMap<Name, bool>>,
+    /// The declarations decoded so far: the compiler and the facts read each callee's many times.
+    decoded: RwLock<HashMap<Name, Option<Arc<Decl>>>>,
     reg: OnceLock<usize>,
     /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
     me: OnceLock<std::sync::Weak<FileEnv>>,
@@ -830,6 +832,7 @@ impl FileEnv {
             prefer_native: true,
             codes: RwLock::new(HashMap::new()),
             facts: RwLock::new(HashMap::new()),
+            decoded: RwLock::new(HashMap::new()),
             purity: std::sync::Mutex::new(HashMap::new()),
             reg: OnceLock::new(),
             me: OnceLock::new(),
@@ -1250,10 +1253,16 @@ impl FileEnv {
 
 impl crate::jit::JitEnv for FileEnv {
     fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
-        match FileEnv::decl(self, f)? {
-            Ok(d) => Some(Arc::new(d)),
-            Err(e) => crate::interp::throw(e),
+        if let Some(d) = self.decoded.read().unwrap().get(f) {
+            return d.clone();
         }
+        let d = match FileEnv::decl(self, f) {
+            None => None,
+            Some(Ok(d)) => Some(Arc::new(d)),
+            Some(Err(e)) => crate::interp::throw(e),
+        };
+        self.decoded.write().unwrap().insert(f.clone(), d.clone());
+        d
     }
 
     fn facts(&self, f: &Name) -> Option<Arc<DeclFacts>> {
@@ -1286,7 +1295,7 @@ impl crate::jit::JitEnv for FileEnv {
 
 impl crate::facts::Callees for FileEnv {
     fn ir(&self, f: &Name) -> Option<Arc<Decl>> {
-        FileEnv::decl(self, f)?.ok().map(Arc::new)
+        crate::jit::JitEnv::decl(self, f)
     }
 
     fn safe_def(&self, f: &Name) -> bool {

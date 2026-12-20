@@ -693,57 +693,106 @@ fn takes_no_proof(env: &dyn Callees, f: &Name) -> bool {
 }
 
 /// Whether every declaration `f`'s code may call is pure but for its parameters ([`is_pure`]'s
-/// reachability walk). `memo` keeps the answers across questions.
+/// reachability walk): Tarjan's strongly connected components over the declarations it reaches,
+/// each component decided once, when everything it calls is (a component is effect-free when its
+/// members are and so is every component they call). `memo` keeps every decided declaration across
+/// questions; a question that would explore more than [`PURITY_BUDGET`] new declarations answers
+/// no, keeping only the components it finished.
 fn effect_free(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> bool {
     if let Some(&b) = memo.get(f) {
         return b;
     }
-    let mut seen: std::collections::HashSet<Name> = Default::default();
-    let mut stack = vec![f.clone()];
-    let mut ok = true;
-    while let Some(g) = stack.pop() {
-        if memo.get(&g) == Some(&true) || !seen.insert(g.clone()) {
-            continue;
-        }
-        if memo.get(&g) == Some(&false) || seen.len() > PURITY_BUDGET {
-            ok = false;
-            break;
-        }
-        let Some(d) = env.ir(&g) else {
-            ok = false;
-            break;
-        };
-        match &*d {
-            crate::types::Decl::Extern { ext, .. } => {
-                let pure = ext.iter().any(|e| {
+    struct Node {
+        name: Name,
+        index: usize,
+        low: usize,
+        on_stack: bool,
+        /// Its own code qualifies (its callees aside).
+        local: bool,
+        callees: Vec<Name>,
+        next: usize,
+    }
+    let node = |g: &Name, index: usize| {
+        let mut callees = Vec::new();
+        let local = match env.ir(g) {
+            None => false,
+            Some(d) => match &*d {
+                crate::types::Decl::Extern { ext, .. } => ext.iter().any(|e| {
                     matches!(e, crate::types::ExternEntry::Standard(_, s)
                         | crate::types::ExternEntry::Inline(_, s) if pure_extern(s))
-                });
-                if !pure {
-                    ok = false;
-                    break;
+                }),
+                // A constant is read, not run.
+                crate::types::Decl::Fdecl { params, .. } if params.is_empty() => true,
+                crate::types::Decl::Fdecl { body, .. } => {
+                    code_root(g).is_some_and(|r| env.safe_def(&r)) && pure_body(body, &mut callees)
+                }
+            },
+        };
+        Node {
+            name: g.clone(),
+            index,
+            low: index,
+            on_stack: true,
+            local,
+            callees,
+            next: 0,
+        }
+    };
+    let mut nodes: Vec<Node> = vec![node(f, 0)];
+    let mut ids: HashMap<Name, usize> = HashMap::from([(f.clone(), 0)]);
+    let mut stack = vec![0];
+    let mut path = vec![0];
+    while let Some(&v) = path.last() {
+        if nodes[v].next < nodes[v].callees.len() {
+            let g = nodes[v].callees[nodes[v].next].clone();
+            nodes[v].next += 1;
+            if memo.contains_key(&g) {
+                continue;
+            }
+            match ids.get(&g) {
+                Some(&w) => {
+                    if nodes[w].on_stack {
+                        nodes[v].low = nodes[v].low.min(nodes[w].index);
+                    }
+                }
+                None => {
+                    if nodes.len() > PURITY_BUDGET {
+                        return false;
+                    }
+                    let w = nodes.len();
+                    nodes.push(node(&g, w));
+                    ids.insert(g, w);
+                    stack.push(w);
+                    path.push(w);
                 }
             }
-            crate::types::Decl::Fdecl { params, body, .. } => {
-                if params.is_empty() {
-                    continue;
-                }
-                if !code_root(&g).is_some_and(|r| env.safe_def(&r)) || !pure_body(body, &mut stack)
-                {
-                    ok = false;
-                    break;
-                }
+            continue;
+        }
+        path.pop();
+        if let Some(&u) = path.last() {
+            nodes[u].low = nodes[u].low.min(nodes[v].low);
+        }
+        if nodes[v].low == nodes[v].index {
+            // A component: every component it calls is decided (in `memo`).
+            let at = stack.iter().rposition(|&w| w == v).unwrap_or(0);
+            let members = stack.split_off(at);
+            for &w in &members {
+                nodes[w].on_stack = false;
+            }
+            let inside = |g: &Name| ids.get(g).is_some_and(|w| members.contains(w));
+            let ok = members.iter().all(|&w| {
+                nodes[w].local
+                    && nodes[w]
+                        .callees
+                        .iter()
+                        .all(|g| inside(g) || memo.get(g) == Some(&true))
+            });
+            for &w in &members {
+                memo.insert(nodes[w].name.clone(), ok);
             }
         }
     }
-    if ok {
-        // Every declaration it reaches is pure too.
-        for g in seen {
-            memo.insert(g, true);
-        }
-    }
-    memo.insert(f.clone(), ok);
-    ok
+    memo.get(f).copied().unwrap_or(false)
 }
 
 /// Whether a body applies no closure and reaches no `unreachable`; its callees are pushed on
@@ -1293,7 +1342,7 @@ pub fn loop_guards(
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
 ) -> Option<LoopGuards> {
-    if count_instrs(body) > LOOP_MAX_INSTRS {
+    if count_instrs(body) > LOOP_MAX_INSTRS || !self_tail_calls(name, body) {
         return None;
     }
     let n = params.len();
@@ -1394,6 +1443,23 @@ fn nat_operands(b: &FnBody, out: &mut std::collections::HashSet<VarId>) {
 }
 
 /// The number of instructions of a body, its join points' and alternatives' included.
+/// Whether a body makes a self tail call of the function `name`, as the analysis and the native
+/// lowering find one (`let r := name ys; ret r`): only then is there a loop to version.
+fn self_tail_calls(name: &Name, b: &FnBody) -> bool {
+    let here = match (b.instrs.last(), &b.term) {
+        (Some(Instr::Vdecl(x, _, Expr::Fap(c, ys))), Terminal::Ret(Arg::Var(r))) => {
+            x == r && !ys.is_empty() && c == name
+        }
+        _ => false,
+    };
+    here || b
+        .instrs
+        .iter()
+        .any(|i| matches!(i, Instr::Jdecl(_, _, v) if self_tail_calls(name, v)))
+        || matches!(&b.term, Terminal::Case { alts, .. }
+            if alts.iter().any(|a| self_tail_calls(name, a.body())))
+}
+
 fn count_instrs(b: &FnBody) -> usize {
     let mut n = b.instrs.len();
     for i in &b.instrs {
