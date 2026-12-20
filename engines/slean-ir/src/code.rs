@@ -275,6 +275,40 @@ mod interner_tests {
 
     /// spec 015 FR34: a function name has one id, whatever allocation of the name is asked
     /// (the decoder's, kept, or another's), through the interner's growth from empty to tens of
+    /// spec 015 FR34: threads interning the same names at once, each in an order of its own, give
+    /// each name one id, which `name_of` gives back, and ids no two names share.
+    #[test]
+    fn threads_interning_at_once_agree_on_every_id() {
+        let threads: Vec<_> = (0..8usize)
+            .map(|t| {
+                std::thread::spawn(move || {
+                    (0..20_000usize)
+                        .map(|k| (k * 7 + t * 2_503) % 20_000)
+                        .map(|k| {
+                            let n = Name::from_dotted(&format!("Interner.Threads.f{k}"));
+                            (k, intern(&n))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let mut ids = vec![None; 20_000];
+        for t in threads {
+            for (k, id) in t.join().unwrap() {
+                assert_eq!(*ids[k].get_or_insert(id), id, "f{k} has one id");
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        for (k, id) in ids.iter().enumerate() {
+            let id = id.unwrap();
+            assert!(seen.insert(id), "no two names share id {id}");
+            assert_eq!(
+                name_of(id),
+                Name::from_dotted(&format!("Interner.Threads.f{k}"))
+            );
+        }
+    }
+
     /// thousands of names; `interned` finds an interned name and no other.
     #[test]
     fn a_name_has_one_id_through_the_interners_growth() {
@@ -294,30 +328,81 @@ mod interner_tests {
     }
 }
 
+/// spec 015 FR34: the interner of function names. Its tables are in shards, each behind a lock of
+/// its own, the ids by their names' hashes and by their names' addresses; its names are by id in
+/// [`FnSlots`], read without a lock. A lake running its modules as in-process sessions interns from
+/// every thread of the process at once: with one lock for the whole interner, its waits (the
+/// kernel's futex spinlock) were 1.6% of a cold Mathlib build's cycles.
 struct Interner {
-    /// The ids by their names' hashes ([`name_hash`]), each entry with its hash: grown from empty,
-    /// the table moves its entries by their kept hashes, no name hashed again. `import Mathlib`
-    /// interns between 2^15 and 2^16 names: rehashing every name's components at each growth cost
-    /// about 1% of its cycles, and tables sized for that up front held 5.9 MB in every process,
-    /// most of them empty for a smaller import.
-    ids: hashbrown::HashTable<(u64, FnId)>,
-    names: Vec<Name>,
-    /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
-    /// again as the same allocation (the decoder shares one per persistent name object) is found
-    /// without hashing its components.
-    by_addr: FxMap<usize, FnId>,
+    /// Shards of the ids by their names' hashes ([`name_hash`]), each entry with its hash: grown
+    /// from empty, a table moves its entries by their kept hashes, no name hashed again.
+    /// `import Mathlib` interns between 2^15 and 2^16 names: rehashing every name's components at
+    /// each growth cost about 1% of its cycles, and tables sized for that up front held 5.9 MB in
+    /// every process, most of them empty for a smaller import.
+    ids: Box<[RwLock<hashbrown::HashTable<(u64, FnId)>>]>,
+    /// Shards of the ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name
+    /// passed again as the same allocation (the decoder shares one per persistent name object) is
+    /// found without hashing its components.
+    by_addr: Box<[RwLock<FxMap<usize, FnId>>]>,
+    /// The names by id, each set before its id is in a table.
+    names: FnSlots<OnceLock<Name>>,
+    /// The next id: ids are dense, one taken by each name added.
+    next: std::sync::atomic::AtomicU32,
 }
 
-fn interner() -> &'static RwLock<Interner> {
-    static I: OnceLock<RwLock<Interner>> = OnceLock::new();
+/// The shards of each table of the [`Interner`].
+const INTERNER_SHARDS: usize = 64;
+
+fn interner() -> &'static Interner {
+    static I: OnceLock<Interner> = OnceLock::new();
     I.get_or_init(|| {
         slean_base::mem::register_footprint("slean-ir's function names", interner_footprint);
-        RwLock::new(Interner {
-            ids: hashbrown::HashTable::new(),
-            names: Vec::new(),
-            by_addr: FxMap::default(),
-        })
+        Interner {
+            ids: (0..INTERNER_SHARDS).map(|_| Default::default()).collect(),
+            by_addr: (0..INTERNER_SHARDS).map(|_| Default::default()).collect(),
+            names: FnSlots::default(),
+            next: std::sync::atomic::AtomicU32::new(0),
+        }
     })
+}
+
+impl Interner {
+    /// The shard of the ids of names with hash `hash` (its top bits: the table uses the low ones).
+    fn ids_of(&self, hash: u64) -> &RwLock<hashbrown::HashTable<(u64, FnId)>> {
+        &self.ids[(hash >> 58) as usize % INTERNER_SHARDS]
+    }
+
+    /// The shard of the ids of names allocated at `addr`.
+    fn by_addr_of(&self, addr: usize) -> &RwLock<FxMap<usize, FnId>> {
+        let h = ((addr >> 4) as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        &self.by_addr[(h >> 58) as usize % INTERNER_SHARDS]
+    }
+
+    /// The name of `id`, an id the interner gave.
+    fn name(&self, id: FnId) -> &Name {
+        self.names
+            .get(id)
+            .and_then(OnceLock::get)
+            .expect("an id the interner gave")
+    }
+
+    /// The id of `n`, whose hash is `hash`, if it was interned.
+    fn find(&self, hash: u64, n: &Name) -> Option<FnId> {
+        self.ids_of(hash)
+            .read()
+            .unwrap()
+            .find(hash, |&(h, id)| h == hash && self.name(id) == n)
+            .map(|&(_, id)| id)
+    }
+
+    /// The id of `n` if it was interned as the same allocation.
+    fn by_addr(&self, n: &Name) -> Option<FnId> {
+        self.by_addr_of(n.addr())
+            .read()
+            .unwrap()
+            .get(&n.addr())
+            .copied()
+    }
 }
 
 /// A name's hash in the interner ([`FxHasher`] over its components).
@@ -329,12 +414,30 @@ fn name_hash(n: &Name) -> u64 {
 /// What the interner holds, in bytes: its tables, and its names' own allocations (shared with the
 /// decoders that made them).
 fn interner_footprint() -> usize {
-    let i = interner().read().unwrap_or_else(|p| p.into_inner());
+    let i = interner();
     let table = |cap: usize, entry: usize| cap * (entry + 1);
-    table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
-        + i.names.capacity() * std::mem::size_of::<Name>()
-        + table(i.by_addr.capacity(), std::mem::size_of::<(usize, FnId)>())
-        + i.names.iter().map(Name::heap_bytes).sum::<usize>()
+    let ids: usize = i
+        .ids
+        .iter()
+        .map(|s| {
+            let s = s.read().unwrap_or_else(|p| p.into_inner());
+            table(s.capacity(), std::mem::size_of::<(u64, FnId)>())
+        })
+        .sum();
+    let by_addr: usize = i
+        .by_addr
+        .iter()
+        .map(|s| {
+            let s = s.read().unwrap_or_else(|p| p.into_inner());
+            table(s.capacity(), std::mem::size_of::<(usize, FnId)>())
+        })
+        .sum();
+    let n = i.next.load(std::sync::atomic::Ordering::Acquire);
+    let names: usize = (0..n)
+        .filter_map(|id| i.names.get(id).and_then(OnceLock::get))
+        .map(|name| std::mem::size_of::<OnceLock<Name>>() + name.heap_bytes())
+        .sum();
+    ids + by_addr + names
 }
 
 /// spec 015 FR34: a slot per function id, written by any thread and read without a lock. Function
@@ -380,58 +483,42 @@ impl<S: Default> FnSlots<S> {
 
 /// The id of a function name.
 pub fn intern(n: &Name) -> FnId {
+    let i = interner();
+    if let Some(id) = i.by_addr(n) {
+        return id;
+    }
     // One hash for the lookup and the insertion (spec 015 FR34).
-    let hash = {
-        let i = interner().read().unwrap();
-        if let Some(&id) = i.by_addr.get(&n.addr()) {
-            return id;
+    let hash = name_hash(n);
+    if let Some(id) = i.find(hash, n) {
+        return id;
+    }
+    let id = {
+        let mut ids = i.ids_of(hash).write().unwrap();
+        let eq = |&(h, id): &(u64, FnId)| h == hash && i.name(id) == n;
+        match ids.entry(hash, eq, |&(h, _)| h) {
+            hashbrown::hash_table::Entry::Occupied(e) => return e.get().1,
+            hashbrown::hash_table::Entry::Vacant(e) => {
+                let id = i.next.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+                let slot = i.names.slot(id).expect("room for every function id");
+                let _ = slot.set(n.clone());
+                e.insert((hash, id));
+                id
+            }
         }
-        let hash = name_hash(n);
-        if let Some(id) = i.find(hash, n) {
-            return id;
-        }
-        hash
     };
-    let mut i = interner().write().unwrap();
-    let Interner {
-        ids,
-        names,
-        by_addr,
-    } = &mut *i;
-    let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
-    match ids.entry(hash, eq, |&(h, _)| h) {
-        hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
-        hashbrown::hash_table::Entry::Vacant(e) => {
-            let id = names.len() as FnId;
-            e.insert((hash, id));
-            names.push(n.clone());
-            by_addr.insert(n.addr(), id);
-            id
-        }
-    }
-}
-
-impl Interner {
-    /// The id of `n`, whose hash is `hash`, if it was interned.
-    fn find(&self, hash: u64, n: &Name) -> Option<FnId> {
-        self.ids
-            .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
-            .map(|&(_, id)| id)
-    }
+    i.by_addr_of(n.addr()).write().unwrap().insert(n.addr(), id);
+    id
 }
 
 /// The id of a function name interned before, without interning it.
 pub fn interned(n: &Name) -> Option<FnId> {
-    let i = interner().read().unwrap();
-    if let Some(&id) = i.by_addr.get(&n.addr()) {
-        return Some(id);
-    }
-    i.find(name_hash(n), n)
+    let i = interner();
+    i.by_addr(n).or_else(|| i.find(name_hash(n), n))
 }
 
 /// The name of a function id.
 pub fn name_of(id: FnId) -> Name {
-    interner().read().unwrap().names[id as usize].clone()
+    interner().name(id).clone()
 }
 
 /// How a value is represented in a frame slot: the unboxed scalar kinds, or an object pointer
