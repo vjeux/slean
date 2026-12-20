@@ -948,7 +948,7 @@ slean-lean	elab::proof_cache	MARKER_SEEN	atomic	TODO
 slean-lean	elab::proof_cache	NO_HITS	thread-local	thread	how many without_hits calls run on this thread
 slean-lean	elab::proof_cache	PENDING	lock	TODO	
 slean-lean	elab::proof_cache	READ_ONLY	atomic	TODO	
-slean-lean	elab::proof_cache	WRITES_MODULE	atomic	TODO	
+slean-lean	elab::proof_cache	WRITES_MODULE	static	session-scoped	a SessionLocal: whether each run writes its module (spec 017 FR48), its own in a process of sessions (FR3)
 slean-lean	elab::proof_cache	WRITTEN	atomic	TODO	
 slean-lean	elab::proof_cache::aux_lemmas_ext	AT	once	TODO	
 slean-lean	elab::proof_cache::deferred_class	CLASS	lazy	immutable	an external class, registered once: the same descriptor whatever ran before

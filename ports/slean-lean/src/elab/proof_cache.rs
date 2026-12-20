@@ -3787,18 +3787,22 @@ fn replay_refs(
     Some(children)
 }
 
-static WRITES_MODULE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Whether the run writes its module's file: each run's own (spec 044 FR3), as each `lean`
+/// process's is; in a session server, one run's `-o` decided where another run's entries went.
+static WRITES_MODULE: lean_obj::session::SessionLocal<std::sync::atomic::AtomicBool> =
+    lean_obj::session::SessionLocal::new();
 
 /// Called by `runFrontend` with whether it writes the module's file (`-o`): only then are the
 /// entries the process stores handed to the module's `.slean` (`native_slean::add_proof_entries`,
 /// held in memory until the module is written). A process that writes none (`verify-batch`'s
 /// warm pool, `lean` without `-o`) would otherwise hold every stored entry until it exits.
 pub fn set_writes_module(writes: bool) {
-    WRITES_MODULE.store(writes, std::sync::atomic::Ordering::Relaxed);
+    WRITES_MODULE.with(|w| w.store(writes, std::sync::atomic::Ordering::Relaxed));
 }
 
-fn writes_module() -> bool {
-    WRITES_MODULE.load(std::sync::atomic::Ordering::Relaxed)
+/// Whether the run writes its module's file ([`set_writes_module`]).
+pub fn writes_module() -> bool {
+    WRITES_MODULE.with(|w| w.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 // -------------------------------------------------------------------------------------------------
