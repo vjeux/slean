@@ -239,6 +239,9 @@ pub fn check_export(
 /// `slean-kcheck FILE.ndjson ...` (and `--olean`): this package's `slean-kcheck` executable (see
 /// its documentation), which runs it with the plain `slean` build's allocator.
 pub fn main() -> ! {
+    // spec 010 FR38: glibc's heap as `leanchecker --from-export` has it (the driver tunes it at
+    // its start).
+    slean_rt_core::alloc::tune_system_heap(slean_rt_core::alloc::CHECKER_MMAP_THRESHOLD_KIB);
     run();
     std::process::exit(0)
 }

@@ -1300,7 +1300,13 @@ pub fn trim_system_heap() {
 /// keep glibc's defaults: only slean's driver calls this.
 ///
 /// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`], or
-/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's session server (spec 042 FR8).
+/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's session server (spec 042 FR8),
+/// or 0 for the kernel checker's runs (`leanchecker --from-export`, `slean-kcheck`): glibc's growing thresholds
+/// kept (setting either the mmap or the trim threshold fixes both), the arenas still two. Its
+/// workers free and grow their session tables as their declarations come; with glibc's per-thread
+/// arenas each worker's arena kept the largest it had freed (the arena Mathlib export at -j 64:
+/// 4.47 GB at peak, 3.96 GB with two arenas, the CPU time the same; the driver's fixed 32 MiB
+/// threshold 4.23 GB; a fixed trim threshold 3.73 GB, for 10% more CPU in unmappings).
 pub fn tune_system_heap(mmap_threshold_kib: u32) {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
@@ -1332,7 +1338,7 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 libc::M_TRIM_THRESHOLD,
                 knob(
                     "glibc-trim-threshold-kib",
-                    4 << 10,
+                    if mmap_threshold_kib == 0 { 0 } else { 4 << 10 },
                     "MALLOC_TRIM_THRESHOLD_",
                 ),
                 1024,
@@ -1350,6 +1356,10 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
 
 /// spec 010 FR38: the C library's mmap threshold in slean's processes, in KiB ([`tune_system_heap`]).
 pub const MMAP_THRESHOLD_KIB: u32 = 32 << 10;
+
+/// spec 010 FR38: the kernel checker's runs keep glibc's growing thresholds, with two arenas
+/// ([`tune_system_heap`]).
+pub const CHECKER_MMAP_THRESHOLD_KIB: u32 = 0;
 
 /// spec 042 FR8: the mmap threshold of the language server's session server, in KiB: each block of
 /// 256 KiB or more is mapped apart and goes back to the system when it is freed. With the 32 MiB

@@ -179,8 +179,18 @@ pub fn main() {
         session_server::language_servers(&std::env::args_os().collect::<Vec<_>>());
     #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
     let language_server = false;
+    // The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
+    // as the standalone `slean-kcheck` does.
+    let checker = {
+        let args: Vec<_> = std::env::args_os().collect();
+        args.first()
+            .is_some_and(|p| slean_rt::io::tool_named(p, &["leanchecker"]).is_some())
+            && args.iter().skip(1).any(|a| a == "--from-export")
+    };
     slean_rt::alloc::tune_system_heap(if language_server {
         slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
+    } else if checker {
+        slean_rt::alloc::CHECKER_MMAP_THRESHOLD_KIB
     } else {
         slean_rt::alloc::MMAP_THRESHOLD_KIB
     });

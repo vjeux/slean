@@ -188,17 +188,19 @@ impl Stats {
 
 /// Values a worker keeps before starting a new session. Small sessions are faster: a
 /// worker's tables (values, their memos, the hash-consing indexes, the memo maps) take
-/// about 100 bytes a value, and past what the caches hold their misses cost more than the
-/// facts they keep save. At 2^18 against 2^19 (-j 4, with the tables sized to the session):
-/// the arena Mathlib export 409 G -> 366 G cycles, LTS 204 G -> 173 G, for 4% more
-/// instructions; 2^17 gains on some exports and loses on others, for 2-4% more again.
-const SESSION_VALUES: usize = 1 << 18;
+/// about 250 bytes a value, and past what the caches hold their misses cost more than the
+/// facts they keep save. At 2^16 against 2^18 (Dec 20, one machine, user CPU time, peak memory):
+/// the arena Mathlib export at -j 1 85.0 against 92.4 s; p11 at -j 1 7.3-7.6 against 7.7-8.2 s
+/// (376 against 410 MB) and at -j 4 8.3-8.6 against 8.8 s (430-450 against 574 MB); 2^20 is
+/// slower still and holds more (p11 -j 4: 860 MB); 2^15 about as fast as 2^16.
+const SESSION_VALUES: usize = 1 << 16;
 
 /// The values all the workers of one check keep together before their sessions restart: each
 /// worker's session is this split across the workers, so that many workers do not each hold a
-/// full session (kernel perf, Dec 14: `leanchecker --fresh Mathlib.Logic.Relation` on 40 threads
-/// peaked at 2,682 MB with sessions of 2^18 values and 1,800 MB with 2^14, in the same wall time).
-const SESSION_BUDGET: usize = 1 << 22;
+/// full session, and smaller sessions of many workers are faster too (Dec 20, the arena Mathlib
+/// export, user CPU time and peak memory: -j 16, 2^15 against 2^18 110-113 against 118-120 s,
+/// 3.5 against 4.05 GB; -j 64, 2^14 against 2^16 118 against 126-134 s, 3.95 against 4.4 GB).
+const SESSION_BUDGET: usize = 1 << 20;
 
 /// The smallest session a worker gets, however many check.
 const MIN_SESSION_VALUES: usize = 1 << 14;
@@ -210,9 +212,9 @@ fn tuned_session() -> Option<usize> {
 }
 
 /// The session of each of `workers` workers (spec 014 FR17): [`SESSION_BUDGET`] split across
-/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (a lone worker and
-/// the arena's four keep 2^18, 40 get 2^16, 192 get 2^14); `SLEAN_TUNE=nbe-session-log2`
-/// overrides it.
+/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (up to 16 workers,
+/// the arena's four among them, keep 2^16, 32 get 2^15, from 64 2^14);
+/// `SLEAN_TUNE=nbe-session-log2` overrides it.
 pub fn session_values_for(workers: usize) -> usize {
     session_values_within(workers, SESSION_BUDGET, MIN_SESSION_VALUES)
 }
@@ -244,9 +246,6 @@ fn session_values() -> usize {
 
 /// A memo key: a term, an environment and a substitution.
 type MemoKey = (u32, u32, u32);
-
-/// Values a worker makes room for up front (its tables grow from there).
-const INITIAL_VALUES: usize = 1 << 20;
 
 /// The constants each expression names, as one more than the largest declaration order
 /// among them (1: none; 0 in the table: not computed yet), shared by the workers. A
@@ -1046,16 +1045,19 @@ impl Buffers {
             None => session_values_for(workers),
             Some(b) => session_values_within(workers, b, MIN_BUDGETED_SESSION_VALUES),
         };
+        // Room for a session up front (its tables grow from there): room for 2^20 values, which a
+        // worker's first session end gave back past four sessions' (`give_back`), was memory
+        // made only to be freed.
         Buffers {
             keep: session,
             session,
-            vals: arena::Values::with_capacity(INITIAL_VALUES),
-            memo: arena::Memos::with_capacity(INITIAL_VALUES),
-            spine: Vec::with_capacity(INITIAL_VALUES),
+            vals: arena::Values::with_capacity(session),
+            memo: arena::Memos::with_capacity(session),
+            spine: Vec::with_capacity(session),
             big_index: HashTable::with_capacity(1 << 16),
             val_index: IdTable::with_capacity(session),
-            envs: arena::Envs::with_capacity(INITIAL_VALUES / 2),
-            frame_vals: arena::FrameVals::with_capacity(INITIAL_VALUES),
+            envs: arena::Envs::with_capacity(session / 2),
+            frame_vals: arena::FrameVals::with_capacity(session),
             env_index: IdTable::with_capacity(session),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
@@ -3617,8 +3619,8 @@ mod buffers_tests {
         assert_eq!(w.big_bytes, 0);
     }
 
-    /// spec 014 FR17: a worker's session is its share of the budget: 2^18 values alone and for up
-    /// to 16 workers (the arena's four), 2^16 for 40, 2^14 from 256 down to the floor, and its
+    /// spec 014 FR17: a worker's session is its share of the budget: 2^16 values alone and for up
+    /// to 16 workers (the arena's four), 2^15 for 32, 2^14 from 64 down to the floor, and its
     /// buffers are sized to it.
     #[test]
     fn sessions_are_sized_to_the_worker_count() {
@@ -3626,21 +3628,28 @@ mod buffers_tests {
             return; // SLEAN_TUNE=nbe-session-log2 sizes every worker's session
         }
         let cases = [
-            (0, 18),
-            (1, 18),
-            (4, 18),
-            (16, 18),
-            (17, 17),
-            (40, 16),
+            (0, 16),
+            (1, 16),
+            (4, 16),
+            (16, 16),
+            (17, 15),
+            (32, 15),
+            (40, 14),
+            (64, 14),
             (192, 14),
         ];
         for (workers, log2) in cases {
             assert_eq!(session_values_for(workers), 1 << log2, "{workers} workers");
         }
         assert_eq!(session_values_for(100_000), 1 << 14);
-        assert_eq!(Buffers::for_workers(40).session, 1 << 16);
-        assert_eq!(Buffers::new().session, 1 << 18);
-        assert_eq!(Buffers::small().session, 1 << 18);
+        assert_eq!(Buffers::for_workers(40).session, 1 << 14);
+        assert_eq!(Buffers::new().session, 1 << 16);
+        assert_eq!(Buffers::small().session, 1 << 16);
+        // Room for one session up front, not for 2^20 values its first end gives back.
+        let b = Buffers::for_workers(64);
+        for cap in [b.vals.capacity(), b.memo.capacity()] {
+            assert!((1 << 14..1 << 15).contains(&cap), "room for {cap} values");
+        }
     }
 
     /// spec 014 FR17: a check's own budget (`CheckOptions::session_budget`, an `.olean`
@@ -3651,8 +3660,8 @@ mod buffers_tests {
             return; // SLEAN_TUNE=nbe-session-log2 sizes every worker's session
         }
         for (workers, log2) in [
-            (1, 18),
-            (4, 18),
+            (1, 16),
+            (4, 16),
             (16, 16),
             (40, 14),
             (192, 12),
@@ -3661,7 +3670,7 @@ mod buffers_tests {
             let s = Buffers::for_workers_within(workers, Some(1 << 20)).session;
             assert_eq!(s, 1 << log2, "{workers} workers");
         }
-        assert_eq!(Buffers::for_workers_within(40, None).session, 1 << 16);
+        assert_eq!(Buffers::for_workers_within(40, None).session, 1 << 14);
     }
 
     /// spec 014 FR15: a worker made per declaration hands its buffers to the next: `small` builds
@@ -3688,7 +3697,7 @@ mod buffers_tests {
         let store = slean_term::Store::new().freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
-        let values = w.session.max(INITIAL_VALUES);
+        let values = w.session;
         w.vals.reserve(16 * values);
         w.memo.reserve(16 * values);
         w.envs.reserve(16 * values);
