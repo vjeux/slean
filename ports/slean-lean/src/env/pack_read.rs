@@ -2000,9 +2000,9 @@ pub struct Preload {
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
 static PRELOADED: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
 
-/// spec 017 FR58: the modules `imports` (and `Init`) of an import at `level`, the search path
-/// already set: the parts of their closure's modules a pack holds, built ahead (a large closure
-/// on threads sharing each pack's memo) and kept for the import that reads them.
+/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
+/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
+/// each pack's memo) and kept for the import that reads them; how many modules were built.
 pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
     plan_imports(imports, level)?.build()
 }
@@ -2019,7 +2019,9 @@ pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
     }
 }
 
-/// spec 017 FR58: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
+/// spec 017 FR58: [`preload_imports`]'s closure of `imports`, nothing built yet: a header's imports
+/// hold `Init` unless it is a `prelude` (`headerToImports`), and a `prelude` file importing nothing
+/// builds nothing (it built Init's 668 modules, 0.9 s of CPU and 650 MB, for no module it read).
 pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
     let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
@@ -2044,7 +2046,6 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
             level,
         });
     }
-    todo.push(c::name_str(c::name_anonymous(), LString::new("Init")));
     let mut seen = std::collections::HashSet::new();
     // (pack, module row) of each module a pack holds, not built yet.
     let mut jobs: Vec<(PathBuf, u32)> = Vec::new();

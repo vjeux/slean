@@ -457,6 +457,47 @@ fn served_runs_take_a_kept_base(_lean: &Path, _dir: &Path) -> Result<(), String>
     Ok(())
 }
 
+/// spec 017 FR58: an import builds ahead the parts of its own closure only: a `prelude` file that
+/// imports nothing builds no module ahead (it built Init's, 668 modules, 0.9 s of CPU and 650 MB),
+/// while a file importing Init builds Init's.
+fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
+    let work = dir.join("prelude-preload");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    std::fs::write(
+        work.join("Prelude.lean"),
+        "prelude
+",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(work.join("Empty.lean"), "").map_err(|e| e.to_string())?;
+    let preloaded = |file: &str| -> Result<String, String> {
+        let o = Command::new(lean)
+            .arg(file)
+            .current_dir(&work)
+            .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
+            .env("SLEAN_LOG", "env-loader")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        if !o.status.success() {
+            return Err(format!("lean {file}: {}\n{err}", o.status));
+        }
+        err.lines()
+            .find_map(|l| l.strip_prefix("read: preload "))
+            .and_then(|l| l.split(" modules").next())
+            .map(str::to_string)
+            .ok_or_else(|| format!("lean {file}: no `read: preload` line\n{err}"))
+    };
+    let (prelude, empty) = (preloaded("Prelude.lean")?, preloaded("Empty.lean")?);
+    if prelude != "0" || empty == "0" {
+        return Err(format!(
+            "modules built ahead: {prelude} for a `prelude` file (0 expected), {empty} for an empty one (Init's expected)"
+        ));
+    }
+    println!("ok: a `prelude` file builds no module ahead, an empty file {empty} (Init's)");
+    Ok(())
+}
+
 /// The processes whose command line holds `needle` (`/proc`).
 #[cfg(target_os = "linux")]
 fn pids_with(needle: &str) -> Vec<u32> {
@@ -899,6 +940,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     session_server_runs_speculate(lean, dir)?;
     served_runs_write_their_errors(lean, dir)?;
     served_runs_take_a_kept_base(lean, dir)?;
+    a_prelude_file_builds_no_module_ahead(lean, dir)?;
     a_killed_runs_session_ends_with_its_server(lean, dir)?;
     a_killed_runs_elaboration_stops_and_its_server_stays(lean, dir)?;
     two_servers_of_one_socket_leave_one(lean, dir)?;

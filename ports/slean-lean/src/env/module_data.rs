@@ -1577,10 +1577,11 @@ pub fn import_modules_core(
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
     let t0 = std::time::Instant::now();
-    let _ = crate::env::pack_read::preload_imports(
+    let preloaded = crate::env::pack_read::preload_imports(
         imports.iter().map(|i| i.module().clone()).collect(),
         global_level,
-    );
+    )
+    .unwrap_or(0);
     let t_preload = t0.elapsed();
     let core = Core {
         global_level,
@@ -1598,7 +1599,7 @@ pub fn import_modules_core(
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
     slean_base::logln!(
         "env-loader",
-        "read: preload {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
+        "read: preload {preloaded} modules {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
         t_preload.as_millis(),
         t_data.as_millis(),
         t_ir.as_millis(),
