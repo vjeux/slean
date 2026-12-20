@@ -2095,7 +2095,15 @@ impl ReduceCtx for MetaCtx<'_> {
             self.at_matcher,
             n,
         );
-        if self.custom_can_unfold.is_none()
+        // At a matcher (`whnfMatcher` at the reducible transparencies), `canUnfoldAtMatcher`
+        // decides: `withCanUnfoldAtMatcherPred` drops a custom predicate
+        // (`customCanUnfoldPredicate? := none`), which `fun_prop`'s `withCanUnfoldPred` sets.
+        let custom = if self.at_matcher {
+            None
+        } else {
+            self.custom_can_unfold.as_ref()
+        };
+        if custom.is_none()
             && let Some(&cached) = self.unfold.borrow().get(&key)
         {
             let b = cached == UnfoldCached::Yes;
@@ -2115,13 +2123,13 @@ impl ReduceCtx for MetaCtx<'_> {
             });
         let cached = if hidden {
             UnfoldCached::Hidden
-        } else if let Some(cu) = self.custom_can_unfold.as_ref() {
+        } else if let Some(cu) = custom {
             use lean_types::lean::meta::basic::ConfigApi as _;
             let cfg = cu
                 .base_cfg
                 .clone()
                 .with_transparency(self.transparency)
-                .with_can_unfold_predicate_config(self.at_matcher);
+                .with_can_unfold_predicate_config(false);
             let ok = match crate::env::environment::find_meta(&self.env, &name, false) {
                 Some(info) => lean_obj::monad::Layer::with_state_ref(
                     &cu.core_ctx,
@@ -2156,7 +2164,7 @@ impl ReduceCtx for MetaCtx<'_> {
             UnfoldCached::No
         };
         let b = cached == UnfoldCached::Yes;
-        if self.custom_can_unfold.is_none() {
+        if custom.is_none() {
             self.unfold.borrow_mut().insert(key, cached);
         }
         synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
@@ -3204,14 +3212,16 @@ fn unfold_proj_inst(
         crate::core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), name.clone())
             .get()
             .is_some_and(|p| p.from_class());
-    if !from_class
-        || !crate::meta::get_unfoldable_const::can_unfold_name_env(
-            &chk.ctx.env,
-            T::Default,
-            chk.ctx.at_matcher,
-            &name,
-        )
-    {
+    if !from_class {
+        return Ok(None);
+    }
+    // `withDefault <| unfoldDefinition? e`: `canUnfold` at `default`, a custom predicate's verdict
+    // where one is set (`unfold_ok`).
+    let Some(info) = chk.find_or_load_const(c) else {
+        return Ok(None);
+    };
+    let m = chk.ctx.at_matcher;
+    if !MetaCtx::with_transparency(chk, T::Default, m, |chk| chk.ctx.unfold_ok(&chk.st, &info)) {
         return Ok(None);
     }
     let Some(e1) = unfold_head_beta(chk, e) else {
