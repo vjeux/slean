@@ -2111,9 +2111,10 @@ fn run(
         kept: kept_caches,
         synth_memo,
         meta_locals,
+        spare_mctx,
         ..
     } = &mut *persist;
-    let mut mctx_new = new_meta_ctx(m, pdec);
+    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx);
     let diag_on = mctx_new.diag_on;
     let traces = simp_traces(m.inner());
     let base_cfg = mctx_new.acfg;
@@ -2357,7 +2358,7 @@ fn run(
                 chk.ctx.dec.sync_fvar_decls_len();
                 ran = true;
                 continue_session(chk, session);
-                chk.ctx.arena = slean_meta_arena::MCtx::new(
+                *chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
                     mdecls,

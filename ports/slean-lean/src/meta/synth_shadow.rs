@@ -938,9 +938,10 @@ pub(crate) fn native_main(
         kept: kept_caches,
         synth_memo,
         meta_locals,
+        spare_mctx,
         ..
     } = &mut *persist;
-    let mut ctx = new_meta_ctx(m, pdec);
+    let mut ctx = new_meta_ctx(m, pdec, spare_mctx);
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
     // caches to reproduce exact `Core.ngen` counts).
@@ -1098,7 +1099,7 @@ pub(crate) fn native_main(
                 // The previous question's session (the loader's constants, the names, closed
                 // FunInfos) continues while Meta's environment is the same.
                 continue_session(chk, session);
-                chk.ctx.arena = slean_meta_arena::MCtx::new(
+                *chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
                     mdecls,
