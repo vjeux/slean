@@ -146,9 +146,25 @@ pub struct DeclFacts {
     /// Whether each parameter is instance-implicit (`[inst : C α]`: a type class dictionary);
     /// empty when none is.
     pub insts: Vec<bool>,
+    /// spec 047 FR10: a call has no effect but its result: it terminates, panics never, and
+    /// touches no state ([`is_pure`]). Not that it is cheap: a call hoisted out of a loop that
+    /// may run no iteration runs when the loop would not have.
+    pub pure: bool,
 }
 
 impl DeclFacts {
+    /// No facts about a declaration of `arity` parameters.
+    pub fn none(arity: usize) -> DeclFacts {
+        DeclFacts {
+            params: vec![ValFact::Any; arity],
+            ret: ValFact::Any,
+            elems: Vec::new(),
+            lens: Vec::new(),
+            insts: Vec::new(),
+            pure: false,
+        }
+    }
+
     /// The element type of parameter `i`, an `Array S`.
     pub fn param_elem(&self, i: usize) -> Option<&Name> {
         self.elems.get(i).and_then(Option::as_ref)
@@ -200,6 +216,7 @@ impl DeclFacts {
             || self.elems.iter().any(Option::is_some)
             || self.lens.iter().any(Option::is_some)
             || self.insts.iter().any(|i| *i)
+            || self.pure
     }
 }
 
@@ -480,6 +497,7 @@ pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<
         elems,
         lens,
         insts,
+        pure: false,
     };
     Ok(f.is_informative().then_some(f))
 }
@@ -507,6 +525,175 @@ fn array_elem<X: Exprs>(x: &mut X, ty: X::E) -> Result<Option<Name>> {
 /// `ConstantVal.type`).
 pub fn constant_type<V: View>(cinfo: V) -> Result<V> {
     cinfo.field(0)?.field(0)?.field(2)
+}
+
+/// Whether a `ConstantInfo` object is a safe definition (`defnInfo`, tag 1, whose
+/// `DefinitionVal.safety` is `safe`, 1: the byte after its four object fields), neither `unsafe`
+/// nor `partial` (an `opaqueInfo`): its recursion is well founded, so it terminates on every input.
+pub fn is_safe_def<V: View>(cinfo: V) -> Result<bool> {
+    if cinfo.is_scalar() || cinfo.tag()? != 1 {
+        return Ok(false);
+    }
+    Ok(cinfo.field(0)?.ctor_u8(4 * 8)? == 1)
+}
+
+// --- Purity (spec 047 FR10)
+
+/// What the purity analysis asks of an environment.
+pub trait Callees {
+    /// The IR declaration of `f`.
+    fn ir(&self, f: &Name) -> Option<std::sync::Arc<crate::types::Decl>>;
+    /// Whether `f`'s constant is a safe definition ([`is_safe_def`]).
+    fn safe_def(&self, f: &Name) -> bool;
+}
+
+/// The most declarations one purity question explores; past it, the answer is no.
+const PURITY_BUDGET: usize = 512;
+
+/// The C functions of `lean.h` and the runtime that compute their result and nothing else, and
+/// never panic: natural number, integer, fixed-width and float arithmetic, comparisons and
+/// conversions (`x / 0 = 0`), and sizes.
+fn pure_extern(sym: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "lean_nat_",
+        "lean_int_",
+        "lean_uint8_",
+        "lean_uint16_",
+        "lean_uint32_",
+        "lean_uint64_",
+        "lean_usize_",
+        "lean_int8_",
+        "lean_int16_",
+        "lean_int32_",
+        "lean_int64_",
+        "lean_isize_",
+        "lean_float_",
+        "lean_float32_",
+    ];
+    const EXACT: &[&str] = &[
+        "lean_array_get_size",
+        "lean_array_size",
+        "lean_byte_array_size",
+        "lean_float_array_size",
+        "lean_string_utf8_byte_size",
+        "lean_string_length",
+        "lean_string_dec_eq",
+        "lean_string_dec_lt",
+        "lean_string_hash",
+    ];
+    PREFIXES.iter().any(|p| sym.starts_with(p)) || EXACT.contains(&sym)
+}
+
+/// The declaration whose code an auxiliary declaration of the compiler was made from: its name
+/// without the compiler's suffixes (`_redArg`, `_boxed`, `_lambda_N`, `_closed_N`, `spec_N`, …),
+/// and before `._at_.` for a specialization; `None` for code of `partial` definitions
+/// (`_unsafe_rec`).
+fn code_root(f: &Name) -> Option<Name> {
+    use crate::name::Comp;
+    let comps = f.comps();
+    if comps
+        .iter()
+        .any(|c| matches!(c, Comp::Str(s) if &**s == "_unsafe_rec"))
+    {
+        return None;
+    }
+    let mut end = comps
+        .iter()
+        .position(|c| matches!(c, Comp::Str(s) if &**s == "_at_"))
+        .unwrap_or(comps.len());
+    let aux = |s: &str| {
+        matches!(s, "_redArg" | "_boxed" | "_rarg")
+            || ["_lambda_", "_elam_", "_lam_", "_closed_", "spec_", "_spec_"]
+                .iter()
+                .any(|p| {
+                    s.strip_prefix(p)
+                        .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+                })
+    };
+    while end > 0 && matches!(&comps[end - 1], Comp::Str(s) if aux(s)) {
+        end -= 1;
+    }
+    (end > 0).then(|| Name::from_comps(comps[..end].to_vec()))
+}
+
+/// Whether a call of `f` has no effect but its result ([`DeclFacts::pure`]): `f`, and every
+/// declaration its code may call, is an `extern` of [`pure_extern`] or a body made from a safe
+/// definition ([`code_root`], [`Callees::safe_def`]) that applies no closure (its callee
+/// unknown), reaches no `unreachable` and calls only such declarations; a constant (a nullary
+/// declaration with a body) is read, not run. Past [`PURITY_BUDGET`] declarations, the answer is
+/// no. `memo` keeps the answers across questions.
+pub fn is_pure(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> bool {
+    if let Some(&b) = memo.get(f) {
+        return b;
+    }
+    let mut seen: std::collections::HashSet<Name> = Default::default();
+    let mut stack = vec![f.clone()];
+    let mut ok = true;
+    while let Some(g) = stack.pop() {
+        if memo.get(&g) == Some(&true) || !seen.insert(g.clone()) {
+            continue;
+        }
+        if memo.get(&g) == Some(&false) || seen.len() > PURITY_BUDGET {
+            ok = false;
+            break;
+        }
+        let Some(d) = env.ir(&g) else {
+            ok = false;
+            break;
+        };
+        match &*d {
+            crate::types::Decl::Extern { ext, .. } => {
+                let pure = ext.iter().any(|e| {
+                    matches!(e, crate::types::ExternEntry::Standard(_, s)
+                        | crate::types::ExternEntry::Inline(_, s) if pure_extern(s))
+                });
+                if !pure {
+                    ok = false;
+                    break;
+                }
+            }
+            crate::types::Decl::Fdecl { params, body, .. } => {
+                if params.is_empty() {
+                    continue;
+                }
+                if !code_root(&g).is_some_and(|r| env.safe_def(&r)) || !pure_body(body, &mut stack)
+                {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+    }
+    if ok {
+        // Every declaration it reaches is pure too.
+        for g in seen {
+            memo.insert(g, true);
+        }
+    }
+    memo.insert(f.clone(), ok);
+    ok
+}
+
+/// Whether a body applies no closure and reaches no `unreachable`; its callees are pushed on
+/// `stack` (a constant among them is only read; a nullary `extern` is a C call, checked as any).
+fn pure_body(b: &FnBody, stack: &mut Vec<Name>) -> bool {
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(_, _, Expr::Ap(..)) => return false,
+            Instr::Vdecl(_, _, Expr::Fap(g, _)) => stack.push(g.clone()),
+            Instr::Jdecl(_, _, v) => {
+                if !pure_body(v, stack) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    match &b.term {
+        Terminal::Case { alts, .. } => alts.iter().all(|a| pure_body(a.body(), stack)),
+        Terminal::Unreachable => false,
+        Terminal::Ret(_) | Terminal::Jmp(..) => true,
+    }
 }
 
 // --- The IR
@@ -1399,6 +1586,121 @@ mod tests {
         assert_eq!(fast.get(14), Range { lo: 0, hi: 7001013 });
     }
 
+    /// Declarations by name, and which names are safe definitions.
+    struct Env {
+        decls: HashMap<Name, std::sync::Arc<crate::types::Decl>>,
+        safe: Vec<Name>,
+    }
+
+    impl Callees for Env {
+        fn ir(&self, f: &Name) -> Option<std::sync::Arc<crate::types::Decl>> {
+            self.decls.get(f).cloned()
+        }
+        fn safe_def(&self, f: &Name) -> bool {
+            self.safe.contains(f)
+        }
+    }
+
+    fn ext(name: &str, sym: &str) -> (Name, std::sync::Arc<crate::types::Decl>) {
+        let n = Name::from_dotted(name);
+        let d = crate::types::Decl::Extern {
+            name: n.clone(),
+            params: vec![param(1), param(2)],
+            ty: IrType::TObject,
+            ext: vec![crate::types::ExternEntry::Standard(
+                Name::from_dotted("all"),
+                sym.into(),
+            )],
+        };
+        (n, std::sync::Arc::new(d))
+    }
+
+    fn fdecl(
+        name: &str,
+        instrs: Vec<Instr>,
+        term: Terminal,
+    ) -> (Name, std::sync::Arc<crate::types::Decl>) {
+        let n = Name::from_dotted(name);
+        let d = crate::types::Decl::Fdecl {
+            name: n.clone(),
+            params: vec![param(1), param(2)],
+            ty: IrType::TObject,
+            body: FnBody { instrs, term },
+            info: Default::default(),
+        };
+        (n, std::sync::Arc::new(d))
+    }
+
+    /// spec 047 FR10: a declaration is pure when every declaration its code may call is a pure
+    /// `extern` or the code of a safe definition, applying no closure: a recursion is fine, an
+    /// auxiliary declaration takes its definition's safety, and a panic, a closure application, a
+    /// `partial` definition's code or an unknown callee anywhere below makes it impure.
+    #[test]
+    fn purity_follows_the_code_a_call_may_run() {
+        let ret = || Terminal::Ret(Arg::Var(3));
+        let decls = HashMap::from([
+            ext("Nat.add", "lean_nat_add"),
+            ext("panicCore", "lean_panic_fn"),
+            fdecl("T.add", vec![fap(3, "Nat.add", &[1, 2])], ret()),
+            fdecl("T.add._redArg", vec![fap(3, "T.add", &[1, 2])], ret()),
+            fdecl("T.rec", vec![fap(3, "T.rec", &[1, 2])], ret()),
+            fdecl("T.panics", vec![fap(3, "panicCore", &[1, 2])], ret()),
+            fdecl("T.callsPanics", vec![fap(3, "T.panics", &[1, 2])], ret()),
+            fdecl(
+                "T.applies",
+                vec![Instr::Vdecl(
+                    3,
+                    IrType::Object,
+                    Expr::Ap(1, vec![Arg::Var(2)]),
+                )],
+                ret(),
+            ),
+            fdecl(
+                "T.loop._unsafe_rec",
+                vec![fap(3, "Nat.add", &[1, 2])],
+                ret(),
+            ),
+            fdecl("T.partial", vec![fap(3, "Nat.add", &[1, 2])], ret()),
+            fdecl("T.unknown", vec![fap(3, "Missing", &[1, 2])], ret()),
+            fdecl("T.unreachable", vec![], Terminal::Unreachable),
+        ]);
+        let safe = [
+            "T.add",
+            "T.rec",
+            "T.panics",
+            "T.callsPanics",
+            "T.applies",
+            "T.unknown",
+            "T.unreachable",
+            "T.loop",
+        ]
+        .iter()
+        .map(|s| Name::from_dotted(s))
+        .collect();
+        let env = Env { decls, safe };
+        let mut memo = HashMap::new();
+        let pure =
+            |memo: &mut HashMap<Name, bool>, f: &str| is_pure(&env, &Name::from_dotted(f), memo);
+        assert!(pure(&mut memo, "T.add._redArg"));
+        assert_eq!(memo.get(&Name::from_dotted("T.add")), Some(&true));
+        assert!(pure(&mut memo, "T.rec"));
+        assert!(!pure(&mut memo, "T.panics"));
+        assert!(!pure(&mut memo, "T.callsPanics"));
+        assert!(!pure(&mut memo, "T.applies"));
+        assert!(!pure(&mut memo, "T.loop._unsafe_rec"));
+        assert!(!pure(&mut memo, "T.partial"));
+        assert!(!pure(&mut memo, "T.unknown"));
+        assert!(!pure(&mut memo, "T.unreachable"));
+        assert_eq!(
+            code_root(&Name::from_dotted("A.b._at_.C.d.spec_0._redArg")),
+            Some(Name::from_dotted("A.b"))
+        );
+        assert_eq!(
+            code_root(&Name::from_dotted("A.b._lambda_2._boxed")),
+            Some(Name::from_dotted("A.b"))
+        );
+    }
+
     /// spec 047 FR1: a call's result takes the range its callee's type gives it, from the
     /// arguments' (`Fin.add n a b < n`).
     #[test]
@@ -1409,6 +1711,7 @@ mod tests {
             elems: vec![],
             lens: vec![],
             insts: vec![],
+            pure: false,
         };
         let ret_of = |f: &Name, args: &[Range]| -> Option<Range> {
             (f.to_string() == "Fin.add").then(|| facts.ret_range(args))

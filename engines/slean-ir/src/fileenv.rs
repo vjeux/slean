@@ -507,6 +507,35 @@ impl Module {
         Ok(None)
     }
 
+    /// spec 047 FR10: whether the module's constant `f` is a safe definition.
+    fn safe_def(&self, f: &Name) -> Result<bool, String> {
+        if let Olean::Pack(src, _) = &self.olean {
+            return src.safe_def(f);
+        }
+        let k = self.kernel()?;
+        let img = match (&k.img, &self.olean) {
+            (Some(img), _) | (None, Olean::Open(img)) => img,
+            _ => return Ok(false),
+        };
+        for &i in k.by_hash.get(&f.lean_hash()).into_iter().flatten() {
+            if name_obj_is(
+                FileObj {
+                    img,
+                    ptr: k.names[i as usize],
+                },
+                f,
+            ) {
+                let ci = FileObj {
+                    img,
+                    ptr: k.consts[i as usize],
+                };
+                return crate::facts::is_safe_def(ci)
+                    .map_err(|e| format!("{}: {f}: {e}", self.name));
+            }
+        }
+        Ok(false)
+    }
+
     fn read_attrs(&self) -> Result<Attrs, String> {
         let opened;
         let o = match &self.olean {
@@ -603,6 +632,8 @@ pub struct FileEnv {
     codes: RwLock<HashMap<FnId, Option<Arc<Code>>>>,
     /// spec 047 FR1: the declarations' kernel type facts, as asked for.
     facts: RwLock<HashMap<Name, Option<Arc<DeclFacts>>>>,
+    /// spec 047 FR10: the declarations known pure or not.
+    purity: std::sync::Mutex<HashMap<Name, bool>>,
     reg: OnceLock<usize>,
     /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
     me: OnceLock<std::sync::Weak<FileEnv>>,
@@ -788,6 +819,7 @@ impl FileEnv {
             prefer_native: true,
             codes: RwLock::new(HashMap::new()),
             facts: RwLock::new(HashMap::new()),
+            purity: std::sync::Mutex::new(HashMap::new()),
             reg: OnceLock::new(),
             me: OnceLock::new(),
         }
@@ -1226,14 +1258,29 @@ impl crate::jit::JitEnv for FileEnv {
                 .params()
                 .len();
             // An `.olean` that cannot be read gives no facts: they only ever speed code up.
-            self.mods[m]
-                .kernel_facts(f, arity)
-                .ok()
-                .flatten()
-                .map(Arc::new)
+            let kernel = self.mods[m].kernel_facts(f, arity).ok().flatten();
+            let pure = crate::facts::is_pure(self, f, &mut self.purity.lock().unwrap());
+            let mut d = match (kernel, pure) {
+                (Some(d), _) => d,
+                (None, true) => DeclFacts::none(arity),
+                (None, false) => return None,
+            };
+            d.pure = pure;
+            Some(Arc::new(d))
         });
         self.facts.write().unwrap().insert(f.clone(), x.clone());
         x
+    }
+}
+
+impl crate::facts::Callees for FileEnv {
+    fn ir(&self, f: &Name) -> Option<Arc<Decl>> {
+        FileEnv::decl(self, f)?.ok().map(Arc::new)
+    }
+
+    fn safe_def(&self, f: &Name) -> bool {
+        self.module_of(f)
+            .is_some_and(|m| m.safe_def(f).unwrap_or(false))
     }
 }
 
@@ -1357,7 +1404,11 @@ mod tests {
         let path = d.join("Basic.slean");
         std::fs::write(&path, bytes).unwrap();
         let src = PackSrc::open(&path).unwrap();
-        assert_eq!(src.kernel_facts(&add, 3).unwrap().as_ref(), Some(&*facts));
+        let kernel = DeclFacts {
+            pure: false,
+            ..(*facts).clone()
+        };
+        assert_eq!(src.kernel_facts(&add, 3).unwrap(), Some(kernel));
         // Every declaration of the module: the same facts from the pack, instance binders
         // included.
         let mut insts = 0;
@@ -1365,13 +1416,31 @@ mod tests {
             let Some(d) = crate::jit::JitEnv::decl(&env, n) else {
                 continue;
             };
-            let from_olean = env.facts(n);
+            // The kernel type's facts (purity comes from the code, FR10).
+            let from_olean = env.facts(n).and_then(|f| {
+                let mut f = (*f).clone();
+                f.pure = false;
+                f.is_informative().then_some(f)
+            });
             let from_pack = src.kernel_facts(n, d.params().len()).unwrap();
-            assert_eq!(from_olean.as_deref(), from_pack.as_ref(), "{n}");
+            assert_eq!(from_olean, from_pack, "{n}");
             insts += from_pack.map_or(0, |f| f.insts.iter().filter(|i| **i).count());
         }
         assert!(insts > 0, "some declaration takes an instance");
         let _ = std::fs::remove_dir_all(&d);
+
+        // spec 047 FR10: `Fin.add` (`Nat.add`, `Nat.mod`) is pure; `List.head!`, which panics on
+        // an empty list, is not.
+        assert!(facts.pure, "Fin.add is pure");
+        let aux = Name::from_dotted("Init.Data.List.BasicAux");
+        let env =
+            FileEnv::open_modules(std::slice::from_ref(&aux), std::slice::from_ref(&lib)).unwrap();
+        assert!(env.facts(&add).is_some_and(|f| f.pure));
+        let head = Name::from_dotted("List.head!");
+        assert!(
+            !env.facts(&head).is_some_and(|f| f.pure),
+            "List.head! panics"
+        );
     }
 
     /// spec 035 FR10: environments of one process open at the same time share a module's image

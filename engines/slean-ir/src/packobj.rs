@@ -123,10 +123,41 @@ impl PackSrc {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
         let consts = self.pack.consts().map_err(|x| e(&x))?;
+        for row in self.const_rows(f, &tt, &consts) {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            if name_is(&tt, c.name, f)? {
+                return crate::facts::decl_facts(&mut PackExprs(&tt), c.ty, arity)
+                    .map_err(|x| e(&x.0));
+            }
+        }
+        Ok(None)
+    }
+
+    /// spec 047 FR10: whether the pack's constant `f` is a safe definition (a definition row whose
+    /// flags say `safe`).
+    pub fn safe_def(&self, f: &Name) -> std::result::Result<bool, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        for row in self.const_rows(f, &tt, &consts) {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            if name_is(&tt, c.name, f)? {
+                return Ok(c.kind == slean_pack::format::const_kind::DEFN && c.flags == 1);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The constant rows whose names have `f`'s hash: through a package pack's INDEX, else a
+    /// module pack's rows indexed by their names' hashes once.
+    fn const_rows(
+        &self,
+        f: &Name,
+        tt: &TermTables<'_>,
+        consts: &slean_pack::raw::Consts<'_>,
+    ) -> Vec<u32> {
         let h = f.lean_hash();
-        // A package pack's INDEX finds the rows; a module pack has none, and its rows are
-        // indexed by their names' hashes once.
-        let rows: Vec<u32> = match slean_pack::index::Index::of(&self.pack) {
+        match slean_pack::index::Index::of(&self.pack) {
             Ok(index) => index.consts(h).collect(),
             Err(_) => {
                 let by_hash = self.const_hashes.get_or_init(|| {
@@ -142,15 +173,7 @@ impl PackSrc {
                 });
                 by_hash.get(&h).cloned().unwrap_or_default()
             }
-        };
-        for row in rows {
-            let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(&tt, c.name, f)? {
-                return crate::facts::decl_facts(&mut PackExprs(&tt), c.ty, arity)
-                    .map_err(|x| e(&x.0));
-            }
         }
-        Ok(None)
     }
 
     /// The first data part of module `row`: its `.olean`'s, where its attributes are.

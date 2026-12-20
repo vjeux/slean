@@ -820,17 +820,40 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {
-        // spec 047 FR1: from the type of `f`'s constant in the kernel environment.
+        // spec 047 FR1: from the type of `f`'s constant in the kernel environment; FR10: its
+        // purity, from its code and its callees'.
         let arity = slean_ir::jit::JitEnv::decl(self, f)?.params().len();
+        let kernel = (|| {
+            let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
+            let o = slean_lean::env::environment::kernel_find_q(kenv, name_obj(intern(f)));
+            let ci = o.get()?;
+            let ty = slean_ir::facts::constant_type(LiveObj(raw(ci))).ok()?;
+            let mut dec = Decoder::new();
+            slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
+                .ok()
+                .flatten()
+        })();
+        let pure = slean_ir::facts::is_pure(self, f, &mut Default::default());
+        let mut d = match (kernel, pure) {
+            (Some(d), _) => d,
+            (None, true) => slean_ir::facts::DeclFacts::none(arity),
+            (None, false) => return None,
+        };
+        d.pure = pure;
+        Some(Arc::new(d))
+    }
+}
+
+impl slean_ir::facts::Callees for LeanEnv<SharedObjs> {
+    fn ir(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        slean_ir::jit::JitEnv::decl(self, f)
+    }
+
+    fn safe_def(&self, f: &Name) -> bool {
         let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
         let o = slean_lean::env::environment::kernel_find_q(kenv, name_obj(intern(f)));
-        let ci = o.get()?;
-        let ty = slean_ir::facts::constant_type(LiveObj(raw(ci))).ok()?;
-        let mut dec = Decoder::new();
-        slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
-            .ok()
-            .flatten()
-            .map(Arc::new)
+        o.get()
+            .is_some_and(|ci| slean_ir::facts::is_safe_def(LiveObj(raw(ci))).unwrap_or(false))
     }
 }
 

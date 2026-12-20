@@ -216,6 +216,7 @@ fn typed_bounds_drop_the_tests_of_small_numbers() {
         elems: vec![],
         lens: vec![],
         insts: vec![],
+        pure: false,
     });
     let typed = Arc::new(Decls {
         decls: decls(),
@@ -272,6 +273,7 @@ fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
         elems: vec![],
         lens: vec![],
         insts: vec![],
+        pure: false,
     });
     let env = Arc::new(Decls {
         decls: decls(),
@@ -299,6 +301,7 @@ fn literal_divisors_drop_the_zero_test() {
         elems: vec![],
         lens: vec![],
         insts: vec![],
+        pure: false,
     });
     let env = Arc::new(Decls {
         decls: decls(),
@@ -337,6 +340,7 @@ fn object_code_depends_on_the_facts_it_read() {
         elems: vec![],
         lens: vec![],
         insts: vec![],
+        pure: false,
     };
     let hash = |env: Arc<Decls>| slean_ir::jit::aot::signature_hash(&*env, &f).unwrap();
     assert_ne!(hash(with(None)), hash(with(Some(fin(256)))));
