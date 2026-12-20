@@ -23,14 +23,17 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
                 [--out DIR] [--jobs N]
-      Packages slean for elan (spec 035): the stock Lean v4.36.0 toolchain (--stock, default
-      elan's) with every file materialized (no hard links, no symlink leaving its directory),
-      slean's lean, lake, leanc, leanchecker, leanexport and leanir in place of Lean's (symbol
-      tables stripped) and slean-release.json, written as
+      Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
+      lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
+      licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
+      as one package pack (lib/lean/core.slean), every file materialized (no hard links, no
+      symlink leaving its directory), and slean-release.json, written as
       OUT/slean-4.36.0-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
-      The binaries come from --toolchain (a release-profile toolchain), else from a build run here
-      (`xtask slean --pgo`, or `--lto` for --profile release) with the build machine's paths
-      remapped out of them. Never runs gh.
+      The binaries come from --toolchain (a release-profile toolchain built with
+      --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
+      --profile release, with --library-from-source) with the build machine's paths remapped out of
+      them. --stock DIR names a stock release the core is compared with byte for byte (the
+      manifest's core_compared_with). Never runs gh.
   release verify ARCHIVE [--keep] [--no-hide]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
       asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
@@ -89,28 +92,19 @@ pub const HELPER_TOOLS: [&str; 5] = [
 /// macOS releases of the default Lean version, whose `leanc` and Lake run the host's (`cc`).
 pub const UNBUNDLED_HELPER_TOOLS: [&str; 2] = ["leantar", "leanmake"];
 
-/// spec 035 FR4, DEC-9: whether a release of Lean `lean` on `platform` bundles a C compiler. Not
-/// the default version's Linux and macOS ones: those link users' programs with the host's compiler
-/// and C library, as Lean's own builds without a bundled LLVM do (Lake's `LeanInstall.get`). Windows
-/// bundles LLVM-MinGW (FR11); the other Lean versions still link against the stock release's
-/// libraries (FR10).
 /// How a release from a toolchain is assembled (spec 035 FR4, FR10, DEC-9).
 #[derive(Debug, PartialEq)]
 struct Assembly {
-    /// It bundles a C compiler (LLVM-MinGW's on Windows, the stock copy's for a toolchain that links
-    /// against stock Lean's libraries); else `leanc` and Lake run the host's.
+    /// It bundles a C compiler: LLVM-MinGW's on Windows (FR11); elsewhere `leanc` and Lake run the
+    /// host's, as Lean's own builds without a bundled LLVM do (Lake's `LeanInstall.get`).
     bundled_cc: bool,
-    /// It takes nothing from a stock toolchain: slean's build, Lean's source tarball and the pinned
-    /// releases of leantar and mimalloc alone.
-    stock_free: bool,
 }
 
-/// spec 035 FR4, FR10, DEC-9: how a release from `toolchain` on `platform` is assembled. A toolchain
-/// that links with slean's own libraries ([`links_are_sleans`]) carries slean's own core, built from
-/// Lean's sources (`xtask slean --library-from-source`), and its release takes nothing from a stock
-/// toolchain (on Windows, with LLVM-MinGW's C toolchain, FR11; elsewhere with none, the host's);
-/// one whose library was not built from source is refused, not packaged from a stock copy. Any
-/// other toolchain's release is a stock copy with slean's files in it, its C compiler included.
+/// spec 035 FR4, FR10, DEC-9: how a release from `toolchain` on `platform` is assembled. It takes
+/// nothing from a stock toolchain: the toolchain links with slean's own libraries
+/// ([`links_are_sleans`]) and carries slean's own core, built from Lean's sources (`xtask slean
+/// --library-from-source`), and the release bundles a C compiler on Windows alone (LLVM-MinGW's,
+/// FR11). Any other toolchain is refused, never packaged from a stock copy.
 fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
     let sleans = links_are_sleans(toolchain);
     let from_source = toolchain
@@ -118,10 +112,12 @@ fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
         .join(crate::library_src::FROM_SOURCE)
         .is_file();
     if !sleans {
-        return Ok(Assembly {
-            bundled_cc: true,
-            stock_free: false,
-        });
+        return Err(format!(
+            "{}: links with stock Lean's libraries, not slean's own: build the toolchain with `xtask \
+             slean --library-from-source` (a release takes nothing from a stock toolchain, spec 035 \
+             FR4, DEC-9)",
+            toolchain.display()
+        ));
     }
     if !from_source {
         return Err(format!(
@@ -134,7 +130,6 @@ fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
     // Windows bundles LLVM-MinGW's C toolchain (FR11), never a stock copy's.
     Ok(Assembly {
         bundled_cc: platform == Platform::Windows,
-        stock_free: true,
     })
 }
 
@@ -769,20 +764,9 @@ fn build(args: &Args) -> Result<(), String> {
         None => build_toolchain(&root, profile, &tag.lean, args.value("jobs"))?,
     };
     let stamp = check_toolchain(&toolchain)?;
-    // `--stock` only names a release the core is compared with byte for byte when the release is
-    // assembled with no stock toolchain.
-    let Assembly {
-        bundled_cc,
-        stock_free,
-    } = assembly(&toolchain, platform)?;
-    let stock: Option<PathBuf> = match args.value("stock") {
-        Some(d) => Some(PathBuf::from(d)),
-        None if stock_free => None,
-        None => Some(
-            official_toolchain(&tag.lean)
-                .ok_or_else(|| format!("no stock Lean v{}: pass --stock DIR", tag.lean))?,
-        ),
-    };
+    let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
+    // `--stock` only names a release the core is compared with byte for byte.
+    let stock: Option<PathBuf> = args.value("stock").map(PathBuf::from);
     let stock_version = match &stock {
         Some(s) => Some(check_stock(s, &tag.lean)?),
         None => None,
@@ -798,19 +782,11 @@ fn build(args: &Args) -> Result<(), String> {
     }
     std::fs::create_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
     let t0 = Instant::now();
-    match &stock {
-        Some(s) if !stock_free => copy_tree(s, &stage)?,
-        _ => {
-            for d in ["bin", "lib/lean"] {
-                std::fs::create_dir_all(stage.join(d))
-                    .map_err(|e| format!("{}: {e}", stage.join(d).display()))?;
-            }
-        }
+    for d in ["bin", "lib/lean"] {
+        std::fs::create_dir_all(stage.join(d))
+            .map_err(|e| format!("{}: {e}", stage.join(d).display()))?;
     }
-    for b in slean_tools(
-        &toolchain,
-        (!stock_free).then_some(stock.as_deref()).flatten(),
-    )? {
+    for b in slean_tools(&toolchain)? {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): the
@@ -855,21 +831,17 @@ fn build(args: &Args) -> Result<(), String> {
         // spec 035 FR10 (Windows): a toolchain of slean's own libraries gives the release its DLLs (in
         // `bin`, where Lake finds them) and their import libraries (in `lib/lean`): every DLL of the
         // toolchain that is slean's (it exports the binary's entry point), and every import library.
-        if stock_free {
-            let n = stage_windows_libs(&toolchain, &stage)?;
-            eprintln!("release: slean's {n} DLLs and their import libraries (spec 035 FR10)");
-        }
+        let n = stage_windows_libs(&toolchain, &stage)?;
+        eprintln!("release: slean's {n} DLLs and their import libraries (spec 035 FR10)");
     }
     for r in [util::BUILD_STAMP, "slean-profile.txt"] {
         if toolchain.join(r).is_file() {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
         }
     }
-    // spec 035 FR4, DEC-9: a Linux or macOS release whose toolchain links with slean's own libraries
-    // bundles no C compiler: `leanc` and Lake run the host's.
-    if stock_free {
-        eprintln!("release: assembled with no stock toolchain (spec 035 DEC-9)");
-    }
+    // spec 035 FR4, DEC-9: a Linux or macOS release bundles no C compiler: `leanc` and Lake run the
+    // host's.
+    eprintln!("release: assembled with no stock toolchain (spec 035 DEC-9)");
     // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from this
     // branch's vendored `stdlib/`, byte for byte its pinned source tarball.
     if tag.lean != crate::lean_src::DEFAULT_LEAN_VERSION {
@@ -904,23 +876,17 @@ fn build(args: &Args) -> Result<(), String> {
             );
         }
     }
-    // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
-    // (`xtask slean --library-from-source`) gives the release its core, every module's `.slean`
-    // and `.ilean`, in place of the stock copy's.
-    if stock_free {
-        let n = core_from_source(&toolchain.join("lib/lean"), &stage.join("lib/lean"))?;
-        eprintln!("release: Lean's core, {n} modules built from its sources by slean");
-    }
+    // spec 035 FR4, DEC-9: the toolchain's library, which slean built from Lean's sources
+    // (`xtask slean --library-from-source`), gives the release its core, every module's `.slean`
+    // and `.ilean`.
+    let n = core_from_source(&toolchain.join("lib/lean"), &stage.join("lib/lean"))?;
+    eprintln!("release: Lean's core, {n} modules built from its sources by slean");
     // spec 035 FR8, spec 017 FR52, FR53 (DEC-9's decision 2): the Lean core as one package pack,
     // `lib/lean/core.slean`, compact in the archive and made raw where it is first read: no module
     // file in lib/lean.
     let c = core_pack(
         &stage,
-        stock
-            .as_ref()
-            .filter(|_| stock_free)
-            .map(|s| s.join("lib/lean"))
-            .as_deref(),
+        stock.as_ref().map(|s| s.join("lib/lean")).as_deref(),
     )?;
     if let Some((same, differ)) = &c.identical {
         eprintln!(
@@ -976,12 +942,10 @@ fn build(args: &Args) -> Result<(), String> {
         "commit": commit,
         "source": source,
         "clean": clean,
-        // A release assembled with no stock toolchain took nothing from `--stock`, which only named the
-        // release its core was compared with byte for byte.
-        "stock": if stock_free { None } else { stock_version.clone() },
-        "core_compared_with": if stock_free { stock_version.clone() } else { None },
+        // The release takes nothing from `--stock`, which only names the release its core was
+        // compared with byte for byte.
+        "core_compared_with": stock_version.clone(),
         "lean_source": crate::lean_src::SOURCE_TARBALL_4_36_0.sha256,
-        "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
         "core_pack": core,
     });
@@ -1201,52 +1165,19 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
     Ok(v)
 }
 
-/// Copies `from` into `to`: every file a new file with its permissions (elan's toolchains share
-/// files by hard links), a symlink elan keeps as a symlink, any other materialized (FR4).
-fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
-    let io = |p: &Path| format!("{}", p.display());
-    for e in sorted_entries(from)? {
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        let md = std::fs::symlink_metadata(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
-        if md.file_type().is_symlink() {
-            let target = std::fs::read_link(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
-            if symlink_is_contained(&target) {
-                crate::util::symlink_any(&target, &dst)
-                    .map_err(|e| format!("{}: {e}", io(&dst)))?;
-                continue;
-            }
-        }
-        let md = std::fs::metadata(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
-        if md.is_dir() {
-            std::fs::create_dir(&dst).map_err(|e| format!("{}: {e}", io(&dst)))?;
-            copy_tree(&src, &dst)?;
-            std::fs::set_permissions(&dst, md.permissions()).map_err(|e| e.to_string())?;
-        } else {
-            std::fs::copy(&src, &dst).map_err(|e| format!("{} -> {}: {e}", io(&src), io(&dst)))?;
-        }
-    }
-    Ok(())
-}
-
-/// slean's own tools in the toolchain's `bin`: its six (spec 035 FR4) and any other the stock
-/// release lacks (slean's `kcheck`, ...).
-fn slean_tools(toolchain: &Path, stock: Option<&Path>) -> Result<Vec<String>, String> {
+/// slean's own tools in the toolchain's `bin`: its six (spec 035 FR4) and the multi-call binary's
+/// other tools (slean's `kcheck`, its `cadical`: spec 028 DEC-3).
+fn slean_tools(toolchain: &Path) -> Result<Vec<String>, String> {
     let mut tools: BTreeSet<String> = SLEAN_BINARIES
         .iter()
         .map(|s| format!("{s}{}", std::env::consts::EXE_SUFFIX))
         .collect();
     for e in sorted_entries(&toolchain.join("bin"))? {
         let name = e.file_name().to_string_lossy().to_string();
-        // Without a stock toolchain to tell them by (a stock-free release), only the multi-call
-        // binary's tools are slean's: the toolchain's others are its mirror of a release.
-        let in_stock =
-            stock.is_none_or(|s| std::fs::symlink_metadata(s.join("bin").join(&name)).is_ok());
-        // spec 028 DEC-3, spec 035 FR4: the multi-call binary's tools are slean's even where the
-        // stock release has one of the same name (`cadical`).
         let multicall = crate::stdlib::MULTICALL_TOOLS
             .iter()
             .any(|t| format!("{t}{}", std::env::consts::EXE_SUFFIX) == name);
-        if (multicall || !in_stock) && !name.ends_with(".tmp") {
+        if multicall && !name.ends_with(".tmp") {
             tools.insert(name);
         }
     }
@@ -2020,9 +1951,9 @@ fn check_unpacked_with(
             .as_bool()
             .unwrap_or_else(|| bundles_c_compiler(&tag.lean, platform)),
     )?;
-    // spec 035 FR10 (Windows): an archive assembled with no stock toolchain links with slean's own
-    // DLLs alone: none of stock Lean's static libraries, and a DLL of slean's in `bin`.
-    if platform == Platform::Windows && m["stock"].is_null() {
+    // spec 035 FR10 (Windows): an archive links with slean's own DLLs alone: none of stock Lean's
+    // static libraries, and a DLL of slean's in `bin`.
+    if platform == Platform::Windows {
         windows_libs_are_sleans(dir)?;
     }
     if m["tag"] != tag.name()
@@ -4969,22 +4900,15 @@ mod tests {
 
     /// spec 035 FR4, FR10, DEC-9: a toolchain linking with slean's own libraries and carrying a library
     /// slean built from source is released with no stock toolchain (and no bundled C compiler but on
-    /// Windows, LLVM-MinGW's); without that library it is refused (never packaged from a stock copy);
-    /// a toolchain linking stock Lean's libraries is a stock copy with its compiler.
+    /// Windows, LLVM-MinGW's); without that library, or linking stock Lean's libraries, it is refused
+    /// (never packaged from a stock copy).
     #[test]
     fn a_release_takes_nothing_from_stock_where_its_toolchain_is_sleans_alone() {
         let tc = std::env::temp_dir().join(format!("slean-assembly-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tc);
         std::fs::create_dir_all(tc.join("lib/lean")).unwrap();
-        let copy = Assembly {
-            bundled_cc: true,
-            stock_free: false,
-        };
-        assert_eq!(
-            assembly(&tc, Platform::Linux).unwrap(),
-            copy,
-            "stock libraries"
-        );
+        let err = assembly(&tc, Platform::Linux).unwrap_err();
+        assert!(err.contains("stock Lean's libraries"), "{err}");
         std::fs::write(
             tc.join("lib/lean").join(crate::shared_lib::RT_STATIC),
             b"!<arch>\n",
@@ -4993,10 +4917,7 @@ mod tests {
         let err = assembly(&tc, Platform::Linux).unwrap_err();
         assert!(err.contains("--library-from-source"), "{err}");
         std::fs::write(tc.join("lib/lean/.slean-library-from-source"), b"").unwrap();
-        let free = Assembly {
-            bundled_cc: false,
-            stock_free: true,
-        };
+        let free = Assembly { bundled_cc: false };
         for p in [
             Platform::Linux,
             Platform::LinuxAarch64,
@@ -5008,15 +4929,13 @@ mod tests {
         // Windows: nothing from stock either, with LLVM-MinGW's C toolchain bundled (FR11).
         assert_eq!(
             assembly(&tc, Platform::Windows).unwrap(),
-            Assembly {
-                bundled_cc: true,
-                stock_free: true,
-            }
+            Assembly { bundled_cc: true }
         );
-        // A toolchain still linking stock Lean's libraries is a stock copy on every platform.
+        // A toolchain still linking stock Lean's libraries is refused on every platform.
         std::fs::write(tc.join("lib/lean/libleanrt.a"), b"!<arch>\n").unwrap();
         for p in Platform::ALL {
-            assert_eq!(assembly(&tc, p).unwrap(), copy, "{p:?}");
+            let err = assembly(&tc, p).unwrap_err();
+            assert!(err.contains("stock Lean's libraries"), "{p:?}: {err}");
         }
         let _ = std::fs::remove_dir_all(&tc);
     }
@@ -5035,26 +4954,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tc);
     }
 
+    /// spec 035 FR4, DEC-9: a release stages slean's tools alone: the multi-call binary's (and its
+    /// six), never another file of the toolchain's `bin`.
     #[test]
     fn a_stock_free_release_stages_only_sleans_tools() {
         let base = std::env::temp_dir().join(format!("slean-tools-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let (tc, stock) = (base.join("tc/bin"), base.join("stock/bin"));
+        let tc = base.join("tc/bin");
         std::fs::create_dir_all(&tc).unwrap();
-        std::fs::create_dir_all(&stock).unwrap();
         for t in [
             "lean", "lake", "cadical", "clang", "kcheck", "leantar", "leanmake", "extra",
         ] {
             std::fs::write(tc.join(t), "x").unwrap();
         }
-        for t in ["lean", "lake", "cadical", "clang"] {
-            std::fs::write(stock.join(t), "x").unwrap();
-        }
         let exe = std::env::consts::EXE_SUFFIX;
-        let with = slean_tools(&base.join("tc"), Some(&base.join("stock"))).unwrap();
-        assert!(with.contains(&format!("cadical{exe}")) || exe != "");
-        assert!(with.contains(&"extra".to_string()) && !with.contains(&"clang".to_string()));
-        let without = slean_tools(&base.join("tc"), None).unwrap();
+        let without = slean_tools(&base.join("tc")).unwrap();
         assert!(!without.contains(&"clang".to_string()) && !without.contains(&"extra".to_string()));
         assert!(
             without.contains(&format!("lean{exe}")) && without.contains(&format!("kcheck{exe}"))
