@@ -168,6 +168,7 @@ memos, saved indexes and native engines beyond a faithful port are spec 027.
 | FR32 | `oracle slean-tests` (tests/lean/env/instantiate_value_level_params_error.lean: an inductive's error and a definition's value) | integration |
 | FR33 | `an_import_calls_the_registered_rust_entry`; `oracle slean-tests` (tests/lean/elab/trace_generic.lean, tests/lean/env/add_decl_traces.lean: trace trees as the reference prints them); `xtask slean` (before and after: the binary's .text size, in the commit message) | unit, integration, manual |
 | FR34 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/answer_order.lean, instance_typed_mvars.lean); `oracle lean-bench` | integration |
+| FR34 | `oracle slean-tests` (tests/lean/tc/native_synth_not_a_class.lean: synthInstance? on True, Prop, a metavariable and a function type into True throws type class instance expected as Lean's getInstances does, a class still answering) | integration |
 | FR35 | `oracle slean-tests` (tests/lean/tc/answer_order.lean); `oracle tc-unifier-traces` | integration |
 | FR36 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tc/answer_order.lean) | integration |
 | FR37 | `oracle slean-tests` (tests/lean/tc/instance_typed_mvars.lean); `oracle lean-tests` (9077, hashmap-implicits) | integration |

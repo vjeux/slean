@@ -554,6 +554,8 @@ fn synth_instance_search(
                     Native::Answer(res) => Ok(res),
                     Native::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
                     Native::Stop(stop) => throw_synth_stop(m, &t, stop),
+                    // spec 023 FR34: Lean's own `getInstances` throws it, with its message.
+                    Native::NotAClass => get_instances(m, t.clone()).map(|_| None),
                 }
             })
         };

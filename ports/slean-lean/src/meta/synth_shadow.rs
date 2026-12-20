@@ -107,6 +107,8 @@ pub(crate) struct SynthState {
     pub(super) trace: Vec<slean_meta_arena::trace::ArenaTraceEvent>,
     /// Why `check_system` stopped the search (`maxHeartbeats`, `Core.maxHeartbeats`, or cancel).
     stop: Option<SynthStop>,
+    /// The first type `getInstances` was asked for that is not a class ([`SynthHost::not_a_class`]).
+    not_a_class: Option<ExprId>,
 }
 
 /// Meta's resolution cache for a question's nested queries (`findCachedResult?`, `cacheResult`):
@@ -623,6 +625,12 @@ impl SynthHost for MetaCtx<'_> {
         }
     }
 
+    fn not_a_class(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) {
+        if let Some(s) = chk.ctx.synth.as_mut() {
+            s.not_a_class.get_or_insert(ty);
+        }
+    }
+
     fn scope(chk: &mut slean_meta_arena::Checker<'_, Self>) -> std::rc::Rc<[u32]> {
         state(chk).scope.clone()
     }
@@ -968,6 +976,7 @@ pub(crate) fn native_main(
         defeq_tracing,
         trace: Vec::new(),
         stop: None,
+        not_a_class: None,
     }));
     let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -984,6 +993,8 @@ pub(crate) fn native_main(
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
     let mut promoted_stuck = false;
     let mut promoted_stop: Option<SynthStop> = None;
+    // `getInstances` threw `type class instance expected` on the question's own goal.
+    let mut promoted_not_a_class = false;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
@@ -1154,6 +1165,11 @@ pub(crate) fn native_main(
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
+                        if state(chk).not_a_class == Some(tid) {
+                            promoted_not_a_class = true;
+                            native_ngen = Some(chk.ctx.arena.ngen.idx);
+                            return Out::Answered;
+                        }
                         return Out::Declined(e.msg.clone());
                     }
                 };
@@ -1244,7 +1260,7 @@ pub(crate) fn native_main(
         }
         Out::Skipped => c.skipped += 1,
     });
-    if promoted.is_some() || promoted_stuck {
+    if promoted.is_some() || promoted_stuck || promoted_not_a_class {
         record_search_deps(m.inner_mut(), reads)?;
         for name in diag_names {
             crate::meta::imports::record_instance(m, name)?;
@@ -1280,6 +1296,9 @@ pub(crate) fn native_main(
     }
     if promoted_stuck {
         return Ok(Native::Stuck);
+    }
+    if promoted_not_a_class {
+        return Ok(Native::NotAClass);
     }
     Ok(Native::Answer(promoted.flatten()))
 }
@@ -1467,6 +1486,9 @@ pub(crate) enum Native {
     Stuck,
     /// Heartbeat limit or cancellation hit natively.
     Stop(SynthStop),
+    /// The goal's type is not a class: `getInstances` throws Lean's `type class instance
+    /// expected`.
+    NotAClass,
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception.
@@ -1752,6 +1774,7 @@ pub(super) fn with_base_synth<R>(
         defeq_tracing: false,
         trace: Vec::new(),
         stop: None,
+        not_a_class: None,
     }));
     let r = f(chk);
     if let Some(mut s) = chk.ctx.synth.take() {
@@ -2040,6 +2063,7 @@ fn resolution_in<T>(
             defeq_tracing: false,
             trace: Vec::new(),
             stop: None,
+            not_a_class: None,
         }));
         let r = k(chk);
         if let Some(mut s) = chk.ctx.synth.take() {

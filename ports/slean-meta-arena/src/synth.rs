@@ -294,6 +294,11 @@ pub trait SynthHost: ArenaCtx {
     /// The question's local instances, in order: each class name and free variable.
     fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>;
 
+    /// `getInstances type` on a type that is not a class: Lean throws `type class instance
+    /// expected` there, which the host throws as Lean's for the question's own goal (the search
+    /// then declines).
+    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId);
+
     /// The question's local context (the decoded free variables in scope), the one new
     /// metavariables of the ambient context get.
     fn scope(chk: &mut Checker<'_, Self>) -> std::rc::Rc<[u32]>;
@@ -954,8 +959,10 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
     if let Some(class_name) = quick {
         return instances_of(chk, ty, class_name, locals);
     }
+    let asked = ty;
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
+            C::not_a_class(chk, asked);
             return decline("getInstances: type class instance expected");
         };
         instances_of(chk, ty, class_name, locals)
