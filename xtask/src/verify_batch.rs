@@ -76,6 +76,18 @@ fn run_batch(
     extra: &[&str],
     lean_path: Option<&str>,
 ) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
+    run_batch_env(slean, dir, files, extra, lean_path, &[])
+}
+
+/// [`run_batch`] with these environment variables set.
+fn run_batch_env(
+    slean: &Path,
+    dir: &Path,
+    files: &[(String, String)],
+    extra: &[&str],
+    lean_path: Option<&str>,
+    env: &[(&str, String)],
+) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
     let input = dir.join("batch.jsonl");
     let output = dir.join("batch.out.jsonl");
     let mut text = String::new();
@@ -97,6 +109,9 @@ fn run_batch(
     }
     if let Some(p) = lean_path {
         spec = spec.env("LEAN_PATH", p);
+    }
+    for (k, v) in env {
+        spec = spec.env(k, v);
     }
     let log = dir.join("batch.log");
     let o = slean_oracle::process::run(&spec, &log)?;
@@ -535,6 +550,38 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && tres[1]["ok"] == true
             && took < std::time::Duration::from_secs(30),
         format!("{tres:?} in {took:?}"),
+    );
+    // spec 017 FR48: the batch serves theorems from the proof-term cache and stores them there, as
+    // a command-line run does: a second batch over the same file finds the first one's entry,
+    // and its verdict is the same.
+    let cdir = dir.join("proof-cache");
+    std::fs::create_dir_all(&cdir).map_err(|e| e.to_string())?;
+    let cached = vec![(
+        "cached".to_string(),
+        "theorem pc (n : Nat) : n * 1 + 0 = n := by\n  induction n with\n  | zero => rfl\n  | succ n ih => simp\n"
+            .to_string(),
+    )];
+    let pc_log = cdir.join("outcomes.log");
+    let pc_env = [
+        (
+            "SLEAN_PROOF_CACHE",
+            cdir.join("entries").to_string_lossy().into_owned(),
+        ),
+        ("SLEAN_TUNE", "proof-cache-min-ms=0".to_string()),
+        ("SLEAN_LOG", format!("proof-cache={}", pc_log.display())),
+    ];
+    let (c1, _, _) = run_batch_env(&slean, &cdir, &cached, &[], None, &pc_env)?;
+    let (c2, _, _) = run_batch_env(&slean, &cdir, &cached, &[], None, &pc_env)?;
+    let outcomes = std::fs::read_to_string(&pc_log).unwrap_or_default();
+    check(
+        "proof-term cache: the second batch is served the first one's entry".into(),
+        c1.len() == 1
+            && c1[0]["ok"] == true
+            && c2.len() == 1
+            && c2[0]["ok"] == true
+            && outcomes.contains("stored pc")
+            && outcomes.contains("hit pc"),
+        format!("{c1:?} {c2:?}: {outcomes}"),
     );
     println!(
         "verify-batch test: {passed} passed, {} failed",
