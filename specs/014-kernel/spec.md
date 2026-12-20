@@ -254,3 +254,74 @@ vjeux, Dec 19, 2026: "The biggest thing I'm trying to figure out is how we can d
 **Execution order:** items 2 and 3 require zero `.slean` pack format change and start immediately (`kernel-perf`); item 1 starts with a clean design & benchmark prototype in `slean-term` (`perf-kernel`) and pairs its pack-section migration cleanly with spec 017 DEC-10 before CDN republish. Dec 19, 2026.
 
 **Item 1 as built (Dec 19, 2026).** An expression node is 16 bytes: its kind, the `HAS_*` flags with one bit for the kind (a natural number literal of at least 2^64, a `let`'s `nonDep`), the loose bound variable range (16 bits, saturated), two fields, and the support (FR10, ranges up to 31). Every other field is cold (FR55): a binder's name and info, a `let`'s name and body, a projection's structure, kept beside the nodes (per id for the terms a store interns, frozen and thawed as they are, so that a store frozen and thawed once per declaration, as `lean` checks a file, never walks them; the bulk load's, 1% of Mathlib's nodes, in a table found by rank, 8 bytes an entry), and no node keeps a structural hash (DEC-15). `slean-kcheck` and `slean check` keep no binder name or info (FR55). The kind and the range are a load each, as in the 24-byte node: a 12-byte node (the kind in four bits, the range derived from the support, the support down to range 22) measured +11 G instructions on Mathlib's export (+2 G of it the supports no longer kept), and the same with the kind in a byte of its own (supports down to range 19) +27 G; an 8-byte node has no room for the range or the support, which the evaluation-based kernel reads at every term (DEC-6). On the arena Mathlib export (same machine): -j 4 398.5 → 397.1 G instructions:u, 359.5 → 345.9 G cycles, peak memory 4.41 → 3.66 GB (−17%); `--read-only` -j 1 43.56 → 42.39 G; every verdict of the arena's export-file tests and of Init and Std unchanged. A pack keeps its 24-byte expression rows (spec 017 DEC-11) until its own split rows come with the CDN republish.
+
+### DEC-21 — Proposed: a lazy-value kernel (values keep every argument; reduction only in weak head normal form; checking and inference on values with a per-value memo)
+
+**Status: proposed, awaiting vjeux's decision** (drafted by perf-kernel, Dec 20, 2026, on the coordinator's ask). Nothing of it is built. It supersedes DEC-20 item 2 (value-keyed inference), whose bolt-on forms are measured dead ends (below).
+
+**Why.** Measurements on the arena Mathlib export's first 11 M lines (p11), all at x86-64-v3 non-PGO, cachegrind instructions:
+
+| Measurement | slean-kcheck | leck-kernel v0.5.0 |
+|---|---|---|
+| Whole check, `-j 4` | 32.08 G | 26.87 G (sieve 29.51 G) |
+| Reader only (declarations stripped) | about 3.68 G | 3.71 G (sieve 3.61 G) |
+| Evaluation and value building (`eval_slow`, `mk_apps`, `push`, `trim`, `frame_at`, `apply`, interning) | about 12.2 G | about 12.1 G (`eval_app`, `push`, `evaluate`, `spine`, `v`, `register`, `capture`) |
+| Type inference | 5.1 G (`infer_miss` + `infer_slow`) | 1.7 G (`infer` + `known_type`; `check` 0.59 G more) |
+| Inference misses, `-j 1` | 5.6 M, about 660 instructions each | 3.9 M, about 340 each |
+
+So inference is about 3.4 G of the 5 G gap. Of slean's misses, 30% (1.68 M) are terms whose value was already checked in the session with the same type, at another binder depth or in another environment. 98% of those terms are pure: evaluating them reduces nothing.
+
+leck checks values, not terms. Its evaluation never beta-reduces: an application value keeps any head, a lambda closure included, and every argument. Beta, zeta, iota and delta happen only in weak head normal form. A value is therefore the term with its environment substituted, and two equal values check alike. leck's per-value memo (`memo[v].ty`, with a bit for a type computed only for conversion) answers 57% of its argument checks without work.
+
+slean's evaluation reduces as it goes (beta in `apply`, zeta, a constructor's projection, FR45's jump into a `casesOn`). A value can therefore drop a redex's argument, so slean checks terms, keyed by (term, environment, substitution), and misses where leck hits.
+
+Each of the three bolt-on forms measured below makes the whole check dearer: they pay leck's evaluation cost on top of slean's term traversal, which still runs everywhere else.
+
+| Bolt-on form (p11, `-j 1`, main 664cb84ec = 31.755 G) | Result | Cost breakdown |
+|---|---|---|
+| A per-value check memo for pure terms at inference misses | +10.4% | the purity and environment tests 2.6 G against 0.24 G saved |
+| The same, evaluating only arguments the codomain needs anyway | +10.1% | — |
+| Checking pure applications by their value (`checked_type`, a per-value memo under universe tags, `infer_app`'s Pi walk) | +12.1%, 35.59 G (`wip/perf-kernel-lazy-infer`) | `checked_type` 2.86 G replacing 1.71 G of `infer_miss`; purity 0.86 G; evaluations the term route never makes 1.2 G |
+
+**The design.**
+1. **Values.** Evaluation substitutes and hash-conses only. The following become values: `App(head, args)` over any head, a closure included; `Let(type, value, body closure)`; and `Proj(s, i, x)` over any `x`. Closures stay (term, trimmed environment, substitution), and literals, sorts, constants and free variables stay as they are. A value then is its term, with the environment's values for its variables, `mdata` erased. Evaluation's caches stay keyed by term and the environment on the term's support (DEC-20 item 3).
+2. **Weak head normal form forces.** `whnf_core` does beta on an application of a closure, zeta on a `Let`, the field on a projection of a constructor, and the recursors' and `casesOn` rules (FR45's jump moves here from evaluation). `whnf` adds delta. Both are memoized per value, as today. Conversion, `ensure_sort`, `ensure_pi` and the recursors' major premises read only weak head normal forms, as Lean's kernel does. A structural comparison never meets an unreduced redex where it would conclude.
+3. **Checking and inference on values.**
+   - A declaration's type and value are evaluated, lazily, once, and the value is checked against the type.
+   - `check(v, t)` answers at once when `memo[v].checked` is `t`.
+   - `infer(v)` works per form:
+     - an application: the head's type, then each argument checked against the domain through the Pi chain's terms (the walk `infer_app` makes today);
+     - a lambda or `Pi`: a local opened, the body instantiated lazily and checked;
+     - a `Let`: its type a sort, its value checked against it, its body under a local bound to the value;
+     - a projection, constant, sort, literal or free variable: Lean's checks.
+   - Types computed for conversion alone (`type_of`) are kept apart from checked ones (leck's bit), and never stand for a check.
+4. **What goes.** The term-keyed inference caches go: `infer_cache`, `infer_proj`, the two `infer_memo`s and the open-term memo threshold (FR52). So do `check_lam`, `pi_typed_ty`, the projected inference and the `PiTyped` shortcut's term inference, and evaluation-time reduction (`apply`'s beta, eval's zeta and projection, FR45 in eval).
+
+**Soundness invariants.**
+- (a) Evaluation is substitution: every argument of every application of the term, redexes included, is present in its value. Checking the value checks the term.
+- (b) A value's memo holds only a check that holds for every declaration of the session that meets the value:
+  - one that depended on the declaration's universe parameters is tagged with them, as `infer_slow`'s results are today;
+  - one that used a constant only the declaration's safety mode or block allows is not kept (FR15).
+- (c) Reduction never stands in for checking: a check replaces a value by its weak head normal form only where Lean's kernel does (a type's sort, a function's Pi, conversion).
+- (d) A free variable's id names one type and one value for the session (today's `open_local` invariant).
+- (e) Errors stay Lean's: a value is its term, so FR31's exception terms are read back from values (`term_of`). Today they are read back from reduced values.
+
+**Expected gain.** Inference 5.1 G → about 2 G (leck's `infer` + `check` + `known_type` ≈ 2.3 G), with evaluation kept even with leck's. That is about −3 G (−10%) on p11 and about −35 to −40 G on the full Mathlib export. It would put slean-kcheck under leck's 26.87 G on p11 together with DEC-20 item 3's evaluation work.
+
+**Risks.**
+- Conversion and weak head normal forms meet unreduced redexes that eager evaluation used to drop: more `whnf_core` work, partly memoized.
+- Redex values held for a session use memory.
+- FR45's jump table moves into `whnf`.
+- Every rule of conversion (lazy delta, proof irrelevance, eta, `Nat` and `String` literals) must be read again against values that are not beta-normal.
+
+**Plan.**
+1. Build it as a second evaluator and checker module in slean-kernel behind the same `Worker` API.
+2. Run both on the arena's 248 tests (`oracle arena --mode kernel`, same verdicts) and on Init, Std and the Mathlib export (same verdicts, every declaration). A/B their instructions on p11 and on the full export.
+3. Make it the default only with fewer instructions and no verdict difference, then delete what goes (item 4) in the same series.
+
+Owners:
+- perf-kernel: checking and inference, the value forms;
+- kernel-perf: evaluation, `whnf`, conversion;
+- elaborator core: nbe_bridge's exception terms.
+
+Size: several agent-days.
