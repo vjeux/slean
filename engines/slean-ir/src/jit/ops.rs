@@ -345,24 +345,42 @@ impl Translator<'_, '_> {
     /// `lean_nat_add`. Two small numbers add on their boxed forms: `(a - 1) + b` is `lean_box(x +
     /// y)`, and it carries out of 64 bits exactly when `x + y` is past `LEAN_MAX_SMALL_NAT`, where
     /// `lean_usize_to_nat` makes a big number of it (`lean_big_usize_to_nat`).
+    ///
+    /// The common case, both small and no carry, is one branch; the rest is cold.
     fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
-        self.nat_binop(a, b, types::I64, "lean_nat_big_add", |t, a, b| {
-            let a1 = t.b.ins().iadd_imm_s(a, -1);
-            let (sum, carry) = t.b.ins().uadd_overflow(a1, b);
-            let big = t.b.create_block();
-            let join = t.b.create_block();
-            let r = t.b.append_block_param(join, types::I64);
-            t.b.set_cold_block(big);
-            t.b.ins().brif(carry, big, &[], join, &[sum.into()]);
-            t.b.switch_to_block(big);
-            let x = t.b.ins().ushr_imm_u(a, 1);
-            let y = t.b.ins().ushr_imm_u(b, 1);
-            let n = t.b.ins().iadd(x, y);
-            let v = t.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
-            t.b.ins().jump(join, &[v.into()]);
-            t.b.switch_to_block(join);
-            r
-        })
+        let both = self.b.ins().band(a, b);
+        let scalar = self.b.ins().band_imm_u(both, 1);
+        let a1 = self.b.ins().iadd_imm_s(a, -1);
+        let (sum, carry) = self.b.ins().uadd_overflow(a1, b);
+        let carry = self.b.ins().uextend(types::I64, carry);
+        let ok = self.b.ins().icmp(IntCC::UnsignedGreaterThan, scalar, carry);
+        let slow = self.b.create_block();
+        let small = self.b.create_block();
+        let big = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(slow);
+        self.b.set_cold_block(small);
+        self.b.set_cold_block(big);
+        self.b.ins().brif(ok, join, &[sum.into()], slow, &[]);
+        self.b.switch_to_block(slow);
+        self.b.ins().brif(scalar, small, &[], big, &[]);
+        self.b.switch_to_block(small);
+        let x = self.b.ins().ushr_imm_u(a, 1);
+        let y = self.b.ins().ushr_imm_u(b, 1);
+        let n = self.b.ins().iadd(x, y);
+        let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(big);
+        let v = self.call_c(
+            "lean_nat_big_add",
+            &[a, b],
+            &[types::I64, types::I64],
+            types::I64,
+        );
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
     }
 
     fn nat_sub(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
@@ -541,21 +559,25 @@ impl Translator<'_, '_> {
     /// `lean_byte_array_get`: byte `i` (a boxed `Nat`) of byte array `a`, 0 when `i` is not a small
     /// number below its size.
     fn byte_array_get(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
-        let zero = self.b.ins().iconst(types::I8, 0);
+        // One branch: a small index (its low bit set) below the size.
         let scalar = self.b.ins().band_imm_u(i, 1);
-        let check = self.b.create_block();
-        let ok = self.b.create_block();
-        let join = self.b.create_block();
-        let r = self.b.append_block_param(join, types::I8);
-        self.b.ins().brif(scalar, check, &[], join, &[zero.into()]);
-        self.b.switch_to_block(check);
         let idx = self.b.ins().ushr_imm_u(i, 1);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
-        let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
-        self.b.ins().brif(inb, ok, &[], join, &[zero.into()]);
+        let below = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
+        let below = self.b.ins().uextend(types::I64, below);
+        let inb = self.b.ins().band(scalar, below);
+        let ok = self.b.create_block();
+        let out = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I8);
+        self.b.set_cold_block(out);
+        self.b.ins().brif(inb, ok, &[], out, &[]);
         self.b.switch_to_block(ok);
         let v = self.byte_elem(a, idx);
         self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(out);
+        let zero = self.b.ins().iconst(types::I8, 0);
+        self.b.ins().jump(join, &[zero.into()]);
         self.b.switch_to_block(join);
         r
     }
