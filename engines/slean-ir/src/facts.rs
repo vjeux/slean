@@ -801,6 +801,54 @@ fn primitive(name: &str, a: &[Range]) -> Option<Range> {
     })
 }
 
+/// A comparison of natural numbers (`Nat.decLt`, `Nat.decLe`, `Nat.decEq`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cmp {
+    Lt,
+    Le,
+    Eq,
+}
+
+/// spec 047 FR11: the ranges of `x` and `y` where `x cmp y` is `holds`, from their ranges `rx`
+/// and `ry` before the test (the test itself proves them, whatever any type says: a big `x`
+/// is no less than a small `y`).
+pub fn refine(cmp: Cmp, holds: bool, rx: Range, ry: Range) -> (Range, Range) {
+    let at_most = |hi: u128| Range { lo: 0, hi };
+    let at_least = |lo: u128| Range { lo, hi: u128::MAX };
+    match (cmp, holds) {
+        // `x < y`: `x <= y.hi - 1`, `y >= x.lo + 1`.
+        (Cmp::Lt, true) => (
+            rx.meet(at_most(ry.hi.saturating_sub(1))),
+            ry.meet(at_least(rx.lo.saturating_add(1))),
+        ),
+        // `x >= y`.
+        (Cmp::Lt, false) => (rx.meet(at_least(ry.lo)), ry.meet(at_most(rx.hi))),
+        (Cmp::Le, true) => (rx.meet(at_most(ry.hi)), ry.meet(at_least(rx.lo))),
+        // `x > y`.
+        (Cmp::Le, false) => (
+            rx.meet(at_least(ry.lo.saturating_add(1))),
+            ry.meet(at_most(rx.hi.saturating_sub(1))),
+        ),
+        (Cmp::Eq, true) => (rx.meet(ry), ry.meet(rx)),
+        (Cmp::Eq, false) => (rx, ry),
+    }
+}
+
+/// Whether each alternative of a `case` on a `Bool` is the one where it is `true`: a
+/// constructor's by its index (`Bool.true` is 1), the default by the other alternatives'.
+pub fn bool_alts(alts: &[crate::types::Alt]) -> Vec<bool> {
+    use crate::types::Alt;
+    let has_true = alts
+        .iter()
+        .any(|a| matches!(a, Alt::Ctor(i, _) if i.cidx == 1));
+    alts.iter()
+        .map(|a| match a {
+            Alt::Ctor(i, _) => i.cidx == 1,
+            Alt::Default(_) => !has_true,
+        })
+        .collect()
+}
+
 /// The ranges of a function's natural number variables (any other variable's range is
 /// meaningless and never read: only `Nat` primitives' arguments are asked for).
 #[derive(Default, Debug)]
@@ -808,6 +856,8 @@ pub struct FnRanges {
     vars: HashMap<VarId, Range>,
     /// The variables the IR defines as natural number literals, with their values.
     lits: HashMap<VarId, u128>,
+    /// The variables the IR defines as comparisons of natural numbers, with their operands.
+    cmps: HashMap<VarId, (Cmp, Arg, Arg)>,
 }
 
 impl FnRanges {
@@ -832,18 +882,42 @@ impl FnRanges {
             Arg::Erased => None,
         }
     }
+
+    /// The comparison the IR defines `b` as (`let b := Nat.decLt x y`), with its operands.
+    pub fn comparison(&self, b: VarId) -> Option<(Cmp, Arg, Arg)> {
+        self.cmps.get(&b).copied()
+    }
+}
+
+/// The comparison of natural numbers an IR callee is.
+fn cmp_of(f: &Name) -> Option<Cmp> {
+    match f.to_string().as_str() {
+        "Nat.decLt" => Some(Cmp::Lt),
+        "Nat.decLe" => Some(Cmp::Le),
+        "Nat.decEq" | "Nat.beq" => Some(Cmp::Eq),
+        "Nat.blt" => Some(Cmp::Lt),
+        "Nat.ble" => Some(Cmp::Le),
+        _ => None,
+    }
 }
 
 /// How many rounds a join point parameter's range may grow before it is widened to any value.
 const WIDEN_AFTER: usize = 3;
 
 struct Analysis<'a> {
+    /// The function's parameters.
+    params: Vec<VarId>,
     vars: HashMap<VarId, Range>,
     lits: HashMap<VarId, u128>,
+    cmps: HashMap<VarId, (Cmp, Arg, Arg)>,
     /// The function whose self tail calls are recorded in `back` (the loop's back edges).
     self_name: Option<&'a Name>,
     /// The hull of each parameter's arguments in the self tail calls (`None`: none seen).
     back: Option<Vec<Range>>,
+    /// Whether every self tail call passes each parameter on unchanged.
+    passed_on: Option<Vec<bool>>,
+    /// Ranges assumed of variables the body defines (a loop guard's checks, FR11).
+    assume: &'a HashMap<VarId, Range>,
     /// Each join point's parameters and the hull of the arguments of the jumps seen to it (`None`:
     /// no jump yet).
     jps: HashMap<JoinPointId, (Vec<VarId>, Vec<Option<Range>>)>,
@@ -888,6 +962,10 @@ impl Analysis<'_> {
     }
 
     fn set(&mut self, x: VarId, ty: &IrType, r: Range) {
+        let r = match self.assume.get(&x) {
+            Some(a) => r.meet(*a),
+            None => r,
+        };
         // A tagged value is a scalar: a natural number held as one is at most `MAX_SMALL`.
         let r = if matches!(ty, IrType::Tagged) {
             r.meet(Range {
@@ -908,6 +986,11 @@ impl Analysis<'_> {
                     if let Expr::Lit(LitVal::Num(Nat::Small(n)), _) = e {
                         self.lits.insert(*x, *n as u128);
                     }
+                    if let Expr::Fap(f, ys) = e
+                        && let (Some(c), [a, b]) = (cmp_of(f), ys.as_slice())
+                    {
+                        self.cmps.insert(*x, (c, *a, *b));
+                    }
                     // A self tail call, as the native lowering finds it: a jump back to the
                     // function's start with these arguments.
                     if let (Some(me), Expr::Fap(c, ys)) = (self.self_name, e)
@@ -920,6 +1003,15 @@ impl Analysis<'_> {
                         self.back = Some(match self.back.take() {
                             None => args,
                             Some(old) => old.iter().zip(&args).map(|(o, a)| o.hull(*a)).collect(),
+                        });
+                        let same: Vec<bool> = ys
+                            .iter()
+                            .zip(&self.params)
+                            .map(|(a, p)| *a == Arg::Var(*p))
+                            .collect();
+                        self.passed_on = Some(match self.passed_on.take() {
+                            None => same,
+                            Some(old) => old.iter().zip(&same).map(|(o, s)| *o && *s).collect(),
                         });
                     }
                     self.set(*x, ty, r);
@@ -940,9 +1032,22 @@ impl Analysis<'_> {
             }
         }
         match &b.term {
-            Terminal::Case { alts, .. } => {
-                for a in alts {
+            Terminal::Case { x, alts, .. } => {
+                // spec 047 FR11: an alternative of a case on a comparison knows its outcome.
+                let cmp = self.cmps.get(x).copied();
+                let truth = bool_alts(alts);
+                for (a, holds) in alts.iter().zip(truth) {
+                    let Some((c, Arg::Var(l), Arg::Var(r))) = cmp else {
+                        self.body(a.body());
+                        continue;
+                    };
+                    let (rl, rr) = (self.range(l), self.range(r));
+                    let (nl, nr) = refine(c, holds, rl, rr);
+                    self.vars.insert(l, nl);
+                    self.vars.insert(r, if l == r { nl } else { nr });
                     self.body(a.body());
+                    self.vars.insert(l, rl);
+                    self.vars.insert(r, rr);
                 }
             }
             Terminal::Jmp(j, ys) => {
@@ -985,23 +1090,44 @@ pub fn analyze(
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
 ) -> FnRanges {
-    run(params, param_ranges, body, ret_of, None).0
+    run(params, param_ranges, &HashMap::new(), body, ret_of, None).0
 }
 
-/// [`analyze`], and the hull of the arguments of the self tail calls of the function `self_name`
-/// (`None` when it makes none).
+/// [`analyze`] assuming the ranges `assume` of variables the body defines (spec 047 FR11: the
+/// parameters' fields a loop guard checked).
+pub fn analyze_assuming(
+    params: &[Param],
+    param_ranges: &[Range],
+    assume: &HashMap<VarId, Range>,
+    body: &FnBody,
+    ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
+) -> FnRanges {
+    run(params, param_ranges, assume, body, ret_of, None).0
+}
+
+/// What [`run`] learns of a function's self tail calls: the hull of each parameter's arguments,
+/// and whether every one passes each parameter on unchanged.
+type BackEdges = (Vec<Range>, Vec<bool>);
+
+/// [`analyze_assuming`], and the self tail calls of the function `self_name` (`None` when it makes
+/// none).
 fn run(
     params: &[Param],
     param_ranges: &[Range],
+    assume: &HashMap<VarId, Range>,
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
     self_name: Option<&Name>,
-) -> (FnRanges, Option<Vec<Range>>) {
+) -> (FnRanges, Option<BackEdges>) {
     let mut a = Analysis {
+        params: params.iter().map(|p| p.x).collect(),
         vars: HashMap::new(),
         lits: HashMap::new(),
+        cmps: HashMap::new(),
         self_name,
         back: None,
+        passed_on: None,
+        assume,
         jps: HashMap::new(),
         grew: HashMap::new(),
         changed: true,
@@ -1015,6 +1141,7 @@ fn run(
         a.changed = false;
         a.vars.clear();
         a.back = None;
+        a.passed_on = None;
         for (i, p) in params.iter().enumerate() {
             let r = param_ranges.get(i).copied().unwrap_or(Range::ANY);
             a.set(p.x, &p.ty, r);
@@ -1027,12 +1154,14 @@ fn run(
         // assumed.
         return (FnRanges::default(), None);
     }
+    let back = a.back.zip(a.passed_on);
     (
         FnRanges {
             vars: a.vars,
             lits: a.lits,
+            cmps: a.cmps,
         },
-        a.back,
+        back,
     )
 }
 
@@ -1040,34 +1169,104 @@ fn run(
 /// twice).
 const LOOP_MAX_INSTRS: usize = 256;
 
-/// spec 047 FR7: the ranges a self-recursive function's parameters keep around its loop (its
-/// self tail calls, which the native lowering compiles as jumps back to its start): for each
-/// parameter, `Some(r)` when every self tail call passes a small number in `r` whenever the
-/// parameters are in their ranges (the least such ranges, from the self tail calls' arguments,
-/// widened), `None` for a parameter no such range holds. `None` when the function makes no self
-/// tail call, keeps no parameter small, or is too large to compile twice. `own` are the ranges its
-/// kernel type gives its parameters.
+/// spec 047 FR7, FR11: what a loop's guard checks before an iteration runs the copy compiled
+/// with its ranges.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoopGuards {
+    /// For each parameter, the range it must be a scalar in (`None`: unchecked).
+    pub params: Vec<Option<Range>>,
+    /// Fields of parameters passed on unchanged that the body reads first (a `for` loop's bound
+    /// and step in its range structure), each with the range it must be a scalar in.
+    pub fields: Vec<FieldGuard>,
+}
+
+/// spec 047 FR11: a parameter's field a loop guard checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FieldGuard {
+    /// The variable the body binds the field to (`let var := proj[field] obj`).
+    pub var: VarId,
+    /// The parameter, an object every self tail call passes on unchanged.
+    pub obj: VarId,
+    pub field: u32,
+    pub range: Range,
+}
+
+impl LoopGuards {
+    /// The ranges the guarded fields' variables have where the guard held.
+    pub fn assumed(&self) -> HashMap<VarId, Range> {
+        self.fields.iter().map(|g| (g.var, g.range)).collect()
+    }
+}
+
+/// The range a loop guard checks a loop-invariant number in (a parameter passed on unchanged, or
+/// a field of one): small with room for sums of a few of them, so `i < n` and `i + k` of guarded
+/// `n` and `k` stay small.
+const INVARIANT: Range = Range { lo: 0, hi: 1 << 61 };
+
+/// spec 047 FR7, FR11: the guards of a self-recursive function's loop (its self tail calls, which
+/// the native lowering compiles as jumps back to its start).
+/// - A parameter the self tail calls change is guarded in the least range containing their
+///   arguments whenever the guarded values are in their ranges (widened), when that range is
+///   small.
+/// - A parameter they pass on unchanged, and a field of one the body reads first, is guarded in
+///   [`INVARIANT`] when the body uses it as a natural number: an `i < n` then makes `i` small
+///   (FR11).
+///
+/// `None` when the function makes no self tail call, guards nothing, or is too large to compile
+/// twice. `own` are the ranges its kernel type gives its parameters.
 pub fn loop_guards(
     name: &Name,
     params: &[Param],
     own: &[Range],
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
-) -> Option<Vec<Option<Range>>> {
+) -> Option<LoopGuards> {
     if count_instrs(body) > LOOP_MAX_INSTRS {
         return None;
     }
     let n = params.len();
     let base = |i: usize| own.get(i).copied().unwrap_or(Range::ANY);
-    let mut r: Vec<Option<Range>> = vec![None; n];
+    let object = |ty: &IrType| matches!(ty, IrType::Object | IrType::TObject);
+    let plain: Vec<Range> = (0..n).map(base).collect();
+    let (_, passed_on) = run(params, &plain, &HashMap::new(), body, ret_of, Some(name)).1?;
+    let mut used = std::collections::HashSet::new();
+    nat_operands(body, &mut used);
+    // Invariant numbers: parameters passed on unchanged, and fields of them read first.
+    let invariant: Vec<bool> = params
+        .iter()
+        .zip(&passed_on)
+        .map(|(p, same)| *same && object(&p.ty) && used.contains(&p.x))
+        .collect();
+    let fields: Vec<FieldGuard> = body
+        .instrs
+        .iter()
+        .filter_map(|i| match i {
+            Instr::Vdecl(var, _, Expr::Proj(field, obj)) if used.contains(var) => params
+                .iter()
+                .zip(&passed_on)
+                .any(|(p, same)| *same && p.x == *obj && object(&p.ty))
+                .then_some(FieldGuard {
+                    var: *var,
+                    obj: *obj,
+                    field: *field,
+                    range: INVARIANT,
+                }),
+            _ => None,
+        })
+        .collect();
+    let assume: HashMap<VarId, Range> = fields.iter().map(|g| (g.var, g.range)).collect();
+    let mut r: Vec<Option<Range>> = (0..n).map(|i| invariant[i].then_some(INVARIANT)).collect();
     let mut grew = vec![0usize; n];
     for _ in 0..4 * (WIDEN_AFTER + 1) {
         let pr: Vec<Range> = (0..n)
             .map(|i| r[i].map_or(base(i), |x| x.meet(base(i))))
             .collect();
-        let back = run(params, &pr, body, ret_of, Some(name)).1?;
+        let (back, _) = run(params, &pr, &assume, body, ret_of, Some(name)).1?;
         let mut changed = false;
         for i in 0..n {
+            if invariant[i] {
+                continue;
+            }
             let new = match r[i] {
                 None => back[i],
                 Some(old) => old.hull(back[i]),
@@ -1083,17 +1282,43 @@ pub fn loop_guards(
             }
         }
         if !changed {
-            let guards: Vec<Option<Range>> = params
-                .iter()
-                .zip(&r)
-                .map(|(p, x)| {
-                    x.filter(|x| x.small() && matches!(p.ty, IrType::Object | IrType::TObject))
-                })
-                .collect();
-            return guards.iter().any(Option::is_some).then_some(guards);
+            let guards = LoopGuards {
+                params: params
+                    .iter()
+                    .zip(&r)
+                    .map(|(p, x)| x.filter(|x| x.small() && object(&p.ty)))
+                    .collect(),
+                fields,
+            };
+            let any = guards.params.iter().any(Option::is_some) || !guards.fields.is_empty();
+            return any.then_some(guards);
         }
     }
     None
+}
+
+/// The variables a body uses as operands of natural number primitives or comparisons.
+fn nat_operands(b: &FnBody, out: &mut std::collections::HashSet<VarId>) {
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(_, _, Expr::Fap(f, ys)) => {
+                let s = f.to_string();
+                if INLINE_NAT_OPS.contains(&s.as_str()) || cmp_of(f).is_some() {
+                    out.extend(ys.iter().filter_map(|a| match a {
+                        Arg::Var(x) => Some(*x),
+                        Arg::Erased => None,
+                    }));
+                }
+            }
+            Instr::Jdecl(_, _, v) => nat_operands(v, out),
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            nat_operands(a.body(), out);
+        }
+    }
 }
 
 /// The number of instructions of a body, its join points' and alternatives' included.
@@ -1573,7 +1798,20 @@ mod tests {
         };
         let params = [param(1), param(2), param(3)];
         let guards = loop_guards(&f, &params, &[], &body, &none).expect("guards");
-        assert_eq!(guards, vec![Some(Range { lo: 0, hi: 1000002 }), None, None]);
+        // `acc` in its modulus; `n`, passed on unchanged and a bound, in `INVARIANT`; `i`, below
+        // `n` where the loop goes on (FR11), up to `n`'s bound.
+        assert_eq!(
+            guards.params,
+            vec![
+                Some(Range { lo: 0, hi: 1000002 }),
+                Some(Range {
+                    lo: 1,
+                    hi: INVARIANT.hi
+                }),
+                Some(INVARIANT)
+            ]
+        );
+        assert!(guards.fields.is_empty());
         let fast = analyze(
             &params,
             &[Range { lo: 0, hi: 1000002 }, Range::ANY, Range::ANY],
@@ -1699,6 +1937,180 @@ mod tests {
             code_root(&Name::from_dotted("A.b._lambda_2._boxed")),
             Some(Name::from_dotted("A.b"))
         );
+    }
+
+    /// spec 047 FR11: in the alternative where `i < 1000` holds, `i` is below 1000, so `i + 1`
+    /// is at most 1000: a counter tested against a small bound is guarded around its loop, and
+    /// where the test fails `i` is at least 1000.
+    #[test]
+    fn tests_refine_their_operands() {
+        // loop (acc i) := if i < 1000 then loop (acc + i) (i + 1) else acc
+        let f = Name::from_dotted("Test.count");
+        let step = FnBody {
+            instrs: vec![
+                fap(10, "Nat.add", &[1, 2]),
+                lit(11, 1),
+                fap(12, "Nat.add", &[2, 11]),
+                Instr::Vdecl(
+                    13,
+                    IrType::TObject,
+                    Expr::Fap(f.clone(), vec![Arg::Var(10), Arg::Var(12)]),
+                ),
+            ],
+            term: Terminal::Ret(Arg::Var(13)),
+        };
+        let done = FnBody {
+            instrs: vec![fap(20, "Nat.sub", &[3, 2])],
+            term: Terminal::Ret(Arg::Var(1)),
+        };
+        let body = FnBody {
+            instrs: vec![
+                lit(3, 1000),
+                Instr::Vdecl(
+                    4,
+                    IrType::UInt8,
+                    Expr::Fap(
+                        Name::from_dotted("Nat.decLt"),
+                        vec![Arg::Var(2), Arg::Var(3)],
+                    ),
+                ),
+            ],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: 4,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    crate::types::Alt::Ctor(
+                        crate::types::CtorInfo {
+                            name: Name::from_dotted("Bool.false"),
+                            cidx: 0,
+                            size: 0,
+                            usize: 0,
+                            ssize: 0,
+                        },
+                        done,
+                    ),
+                    crate::types::Alt::Default(step),
+                ],
+            },
+        };
+        let params = [param(1), param(2)];
+        let r = analyze(&params, &[], &body, &none);
+        assert_eq!(r.get(12), Range { lo: 1, hi: 1000 });
+        // Where `i < 1000` fails, `i` is at least 1000, so `1000 - i` is 0.
+        assert_eq!(r.get(20), Range::exact(0));
+        assert_eq!(r.comparison(4).map(|c| c.0), Some(Cmp::Lt));
+        let guards = loop_guards(&f, &params, &[], &body, &none).expect("guards");
+        assert_eq!(guards.params, vec![None, Some(Range { lo: 1, hi: 1000 })]);
+        assert_eq!(
+            refine(Cmp::Le, false, Range::ANY, Range::exact(7)),
+            (
+                Range {
+                    lo: 8,
+                    hi: u128::MAX
+                },
+                Range::exact(7)
+            )
+        );
+    }
+
+    /// spec 047 FR11: a `for i in [0:n]` loop's bound and step are fields of its range, which
+    /// every iteration passes on unchanged and reads first: guarded, they make `i` small where
+    /// `i < stop` holds, and `i + step` small too, so the counter is guarded.
+    #[test]
+    fn a_ranges_bound_and_step_are_guarded_and_bound_the_counter() {
+        // loop (r acc i) := let stop := r.1; let step := r.2;
+        //   if i < stop then loop r (acc + i) (i + step) else acc
+        let f = Name::from_dotted("Test.forIn");
+        let proj = |x: VarId, i: u32| Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1));
+        let step = FnBody {
+            instrs: vec![
+                fap(10, "Nat.add", &[2, 3]),
+                fap(11, "Nat.add", &[3, 5]),
+                Instr::Vdecl(
+                    12,
+                    IrType::TObject,
+                    Expr::Fap(f.clone(), vec![Arg::Var(1), Arg::Var(10), Arg::Var(11)]),
+                ),
+            ],
+            term: Terminal::Ret(Arg::Var(12)),
+        };
+        let body = FnBody {
+            instrs: vec![
+                proj(4, 1),
+                proj(5, 2),
+                Instr::Vdecl(
+                    6,
+                    IrType::UInt8,
+                    Expr::Fap(
+                        Name::from_dotted("Nat.decLt"),
+                        vec![Arg::Var(3), Arg::Var(4)],
+                    ),
+                ),
+            ],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: 6,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    crate::types::Alt::Ctor(
+                        crate::types::CtorInfo {
+                            name: Name::from_dotted("Bool.false"),
+                            cidx: 0,
+                            size: 0,
+                            usize: 0,
+                            ssize: 0,
+                        },
+                        FnBody {
+                            instrs: vec![],
+                            term: Terminal::Ret(Arg::Var(2)),
+                        },
+                    ),
+                    crate::types::Alt::Default(step),
+                ],
+            },
+        };
+        let params = [
+            Param {
+                x: 1,
+                borrow: true,
+                ty: IrType::Object,
+            },
+            param(2),
+            param(3),
+        ];
+        let guards = loop_guards(&f, &params, &[], &body, &none).expect("guards");
+        assert_eq!(
+            guards.fields,
+            vec![
+                FieldGuard {
+                    var: 4,
+                    obj: 1,
+                    field: 1,
+                    range: INVARIANT
+                },
+                FieldGuard {
+                    var: 5,
+                    obj: 1,
+                    field: 2,
+                    range: INVARIANT
+                }
+            ]
+        );
+        let i = Range {
+            lo: 0,
+            hi: 2 * INVARIANT.hi - 1,
+        };
+        assert_eq!(guards.params, vec![None, None, Some(i)]);
+        let fast = analyze_assuming(
+            &params,
+            &[Range::ANY, Range::ANY, i],
+            &guards.assumed(),
+            &body,
+            &none,
+        );
+        // Where `i < stop` holds, `i + step` is small.
+        assert!(fast.get(11).small());
     }
 
     /// spec 047 FR1: a call's result takes the range its callee's type gives it, from the

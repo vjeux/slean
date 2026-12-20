@@ -63,13 +63,20 @@ impl JitEnv for Decls {
     }
 }
 
-/// How many times the runtime's big-number addition ran.
-static BIG_ADDS: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    /// How many times the runtime's big-number addition ran on this thread (tests run on
+    /// threads of their own, and compiled code on its caller's).
+    static BIG_ADDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn big_adds() -> usize {
+    BIG_ADDS.with(std::cell::Cell::get)
+}
 /// The runtime's own `lean_nat_big_add`.
 static REAL_BIG_ADD: AtomicUsize = AtomicUsize::new(0);
 
 extern "C" fn counting_big_add(a: Obj, b: Obj) -> Obj {
-    BIG_ADDS.fetch_add(1, Ordering::SeqCst);
+    BIG_ADDS.with(|n| n.set(n.get() + 1));
     // SAFETY: the runtime's function of this signature (`lean.h`).
     let real: extern "C" fn(Obj, Obj) -> Obj =
         unsafe { std::mem::transmute(REAL_BIG_ADD.load(Ordering::SeqCst)) };
@@ -231,10 +238,10 @@ fn typed_bounds_drop_the_tests_of_small_numbers() {
         abi::lean_unbox(add(abi::lean_box(255), abi::lean_box(255))),
         510
     );
-    let before = BIG_ADDS.load(Ordering::SeqCst);
+    let before = big_adds();
     let lie = add(big(), abi::lean_box(1));
     assert!(abi::lean_is_scalar(lie), "a scalar under a false proof");
-    assert_eq!(BIG_ADDS.load(Ordering::SeqCst), before, "no fallback ran");
+    assert_eq!(big_adds(), before, "no fallback ran");
 
     let untyped = Arc::new(Decls {
         decls: decls(),
@@ -245,15 +252,11 @@ fn typed_bounds_drop_the_tests_of_small_numbers() {
         abi::lean_unbox(add(abi::lean_box(200), abi::lean_box(55))),
         255
     );
-    let before = BIG_ADDS.load(Ordering::SeqCst);
+    let before = big_adds();
     let sum = add(big(), abi::lean_box(1));
     assert!(!abi::lean_is_scalar(sum), "the big sum");
     assert_eq!(decimal(sum), "1180591620717411303425", "the runtime's sum");
-    assert_eq!(
-        BIG_ADDS.load(Ordering::SeqCst),
-        before + 1,
-        "the fallback ran"
-    );
+    assert_eq!(big_adds(), before + 1, "the fallback ran");
 }
 
 /// spec 047 FR5: a divisor typed `{ y : Nat // y ≠ 0 }` keeps its zero test, so that a false
@@ -596,5 +599,145 @@ fn array_reads_at_known_small_indices_keep_their_bounds_test() {
     assert_eq!(abi::lean_unbox(run(arr, 2)), 30);
     // Out of bounds: `Array.get!`'s panic (a message), then the default.
     assert_eq!(abi::lean_unbox(run(arr, 3)), 99);
+    drop(jit);
+}
+
+/// spec 047 FR11: a `for i in [0:n]` loop, whose range (start, stop, step) every iteration passes
+/// on and reads first, runs its guarded copy when stop and step are small and gives the same
+/// sums as without: from a small range, and from a big stop (the plain copy throughout).
+#[test]
+fn a_for_loop_over_a_range_gives_the_same_sums_inside_and_outside_its_guard() {
+    setup();
+    // loop (r acc i) := let stop := r.1; let step := r.2;
+    //   if i < stop then loop r (acc + i) (i + step) else acc
+    let f = Name::from_dotted("Test.forIn");
+    let proj = |x: u32, i: u32| Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1));
+    let step = FnBody {
+        instrs: vec![
+            op(10, "Nat.add", 2, 3),
+            op(11, "Nat.add", 3, 5),
+            Instr::Vdecl(
+                12,
+                IrType::TObject,
+                Expr::Fap(f.clone(), vec![Arg::Var(1), Arg::Var(10), Arg::Var(11)]),
+            ),
+        ],
+        term: Terminal::Ret(Arg::Var(12)),
+    };
+    let body = FnBody {
+        instrs: vec![
+            proj(4, 1),
+            proj(5, 2),
+            Instr::Vdecl(
+                6,
+                IrType::UInt8,
+                Expr::Fap(
+                    Name::from_dotted("Nat.decLt"),
+                    vec![Arg::Var(3), Arg::Var(4)],
+                ),
+            ),
+        ],
+        term: Terminal::Case {
+            tid: Name::from_dotted("Bool"),
+            x: 6,
+            x_ty: IrType::UInt8,
+            alts: vec![
+                slean_ir::types::Alt::Ctor(
+                    slean_ir::types::CtorInfo {
+                        name: Name::from_dotted("Bool.false"),
+                        cidx: 0,
+                        size: 0,
+                        usize: 0,
+                        ssize: 0,
+                    },
+                    FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(2)),
+                    },
+                ),
+                slean_ir::types::Alt::Default(step),
+            ],
+        },
+    };
+    let mut decls = decls();
+    let lt = Name::from_dotted("Nat.decLt");
+    decls.extend([
+        (
+            lt.clone(),
+            Arc::new(Decl::Extern {
+                name: lt,
+                params: vec![param(1), param(2)],
+                ty: IrType::UInt8,
+                ext: vec![ExternEntry::Standard(
+                    Name::from_dotted("all"),
+                    "lean_nat_dec_lt".into(),
+                )],
+            }),
+        ),
+        (
+            f.clone(),
+            Arc::new(Decl::Fdecl {
+                name: f.clone(),
+                params: vec![
+                    Param {
+                        x: 1,
+                        borrow: true,
+                        ty: IrType::Object,
+                    },
+                    Param {
+                        x: 2,
+                        borrow: false,
+                        ty: IrType::TObject,
+                    },
+                    Param {
+                        x: 3,
+                        borrow: false,
+                        ty: IrType::TObject,
+                    },
+                ],
+                ty: IrType::TObject,
+                body,
+                info: info(12),
+            }),
+        ),
+    ]);
+    let env = Arc::new(Decls {
+        decls,
+        facts: HashMap::new(),
+    });
+    let _ = intern(&f);
+    let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
+    let compiled = jit
+        .compile_unregistered(std::slice::from_ref(&f))
+        .expect("compiled");
+    let addr = compiled
+        .iter()
+        .find(|(m, _)| *m == f)
+        .expect("its address")
+        .1;
+    // SAFETY: a borrowed range and two owned numbers in, a number out.
+    let run: extern "C" fn(Obj, Obj, Obj) -> Obj = unsafe { std::mem::transmute(addr) };
+    // SAFETY: the runtime is loaded; a constructor of three object fields.
+    let range = |start: Obj, stop: Obj, step: Obj| unsafe {
+        let r = abi::lean_alloc_ctor(0, 3, 0);
+        abi::lean_ctor_set(r, 0, start);
+        abi::lean_ctor_set(r, 1, stop);
+        abi::lean_ctor_set(r, 2, step);
+        r
+    };
+    let small = range(abi::lean_box(0), abi::lean_box(1000), abi::lean_box(3));
+    let s = run(small, abi::lean_box(0), abi::lean_box(0));
+    assert_eq!(
+        abi::lean_unbox(s) as u128,
+        (0..1000).step_by(3).map(|i| i as u128).sum::<u128>()
+    );
+    // A big stop (2^70): the guard fails, the plain copy runs the last three steps.
+    let b = big();
+    let start = decimal(b).parse::<u128>().unwrap() - 3;
+    // SAFETY: the runtime is loaded; a NUL-terminated decimal.
+    let i0 = unsafe { abi::lean_cstr_to_nat(c"1180591620717411303421".as_ptr()) };
+    let wide = range(abi::lean_box(0), b, abi::lean_box(1));
+    let s = run(wide, abi::lean_box(0), i0);
+    assert_eq!(decimal(s), (3 * start + 3).to_string());
     drop(jit);
 }
