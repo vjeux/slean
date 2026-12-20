@@ -140,6 +140,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR28 | `a_postponed_constraint_above_its_other_side_is_unsatisfiable` (slean-meta-arena level.rs: a postponed universe constraint no assignment satisfies is recognized, so a native elaboration that leaves one declines) | unit |
 | FR20 | `oracle slean-tests` (tests/lean/meta/native_nondep_let_check_assignment.lean: the native checkAssignment ignores a nondependent let's value when it narrows a metavariable's context, as findLocalDeclDependsOn's generalizeNondepLet does: a do block's join point stays in scope of a default instance) | integration |
 | FR20 | `oracle slean-tests` (tests/lean/meta/whnf_custom_can_unfold_matcher.lean: whnfR under custom canUnfold predicates reduces a match on a Fin literal pattern as stock, whnf at default keeps it as stock) | integration |
+| FR7 | `the_language_servers_session_server_is_long_lived` (the session server that runs the language server's file workers on Linux, started without an idle timeout, and the REPL's server save by default; a command-line run, even through a session server with an idle timeout, does not) | unit |
 
 ## Decision log
 
