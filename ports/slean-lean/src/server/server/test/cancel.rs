@@ -851,6 +851,95 @@ pub fn init_fn_unblocked_cancel_tk_ref() -> Result<Obj, lean_types::init::system
     ref_none()
 }
 
+/// `meta initialize registerBuiltinAttribute { name := `wait_for_cancel_once, … }` (Cancel.lean:199).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.3358870605._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
+pub fn init_fn_wait_for_cancel_once_attr() -> Result<Obj, lean_types::init::system::io_error::Error>
+{
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let add = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(3, |core, _args| {
+        let r: TResult<()> = (|| {
+            let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
+            if let Some(task) = take_once(
+                crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
+                &prom,
+            )
+            .get()
+            {
+                let _: Obj = lean_types::externs::init::system::io::io_wait(task.clone());
+                return Ok(());
+            }
+            let cancel_tk = slean_init::system::init::system::cancel_token::new();
+            let caps = vec![cancel_tk.clone().into_obj(), prom.clone().into_obj()];
+            let task_body = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                caps,
+                1,
+                |core, caps, _| {
+                    let tk2 = CancelToken::cast_ref(&caps[0]);
+                    let prom = Promise::<Obj>::cast_ref(&caps[1]);
+                    let r: TResult<()> = (|| {
+                        wait_until_set(|| tk2.clone());
+                        let clo = Closure::from_fn(1, |_| {
+                            let inst = Value::from_obj(
+                                Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj(),
+                            );
+                            est_out(
+                                slean_init::system::init::system::io::eprintln(
+                                    inst,
+                                    ::lean_obj::retype(LString::new("cancelled!")),
+                                )
+                                .map(|_| Obj::boxed(0))
+                                .map_err(Value::into_obj),
+                            )
+                        });
+                        crate::env::core_m_ops::lift_io_core(core, clo.into_obj())?;
+                        log_info_core(core, "cancelled (should never be visible)")?;
+                        let _ = lean_types::externs::init::system::promise::resolve(
+                            Obj::boxed(0),
+                            prom,
+                        );
+                        crate::env::core_m_ops::check_interrupted(core)?;
+                        Ok(())
+                    })();
+                    r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+                },
+            );
+            let act = crate::env::core_m_ops::wrap_async_as_snapshot(
+                core,
+                task_body.into_obj(),
+                LOption::some(cancel_tk.clone()),
+                LString::new("Lean.Server.Test.Cancel.wait_for_cancel_once"),
+            )?;
+            log_async(core, act, cancel_tk)?;
+            eprintln!("blocked!");
+            log_info_core(core, "blocked")
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    });
+    let nop_erase =
+        Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, |_core, _| Ok(Obj::boxed(0)));
+    let core = AttributeImplCore::mk(
+        crate::core::rt::names::name(&["Lean", "Server", "Test", "Cancel", "wait_for_cancel_once"]),
+        crate::core::rt::names::name(&["wait_for_cancel_once"]),
+        LString::new("test helper: spawn a task that waits for its cancellation"),
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    let attr = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        nop_erase.into_obj(),
+        lean_obj::LArray::<Obj>::new().into_obj(),
+    );
+    crate::env::attributes::register_builtin_attribute(attr)
+}
+
 /// `meta initialize cmdOnceRef : IO.Ref (Option (Task Unit)) ← IO.mkRef none`.
 #[lean_obj::lean_export(
     "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.4281145543._hygCtx._hyg.2",

@@ -1567,12 +1567,31 @@ fn add_completion_info(
     Ok(())
 }
 
-/// `collectAxioms constName` in `CommandElabM`: the declaration run at `CommandElabM`'s `Monad`
-/// and `MonadEnv` instances.
+/// `collectAxioms constName (onUnresolved := .interactive)` in `CommandElabM`.
 fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
+    use lean_types::lean::elab::command::ContextApi as _;
     let e = env(m);
-    Ok(crate::env::collect_axioms::collect_axioms_in_env(
+    let file_name = m.ctx().file_name().clone();
+    let opts = options(m)?;
+    let in_server = crate::data::data::options::get_bool(
+        &opts,
+        &crate::core::rt::names::name(&["Elab", "inServer"]),
+        false,
+    );
+    crate::env::collect_axioms::collect_axioms_io(
         &e,
+        file_name,
+        in_server,
         &const_name,
-    ))
+        lean_types::lean::util::collect_axioms::OnUnresolved::Interactive,
+    )
+    .map_err(|err| {
+        let s = slean_init::system::init::system::io_error::to_string(err);
+        Exception::error(
+            m.ctx().r#ref().clone(),
+            crate::data::vocab::message::message_of_format(
+                lean_types::init::data::format::basic::Format::text(s),
+            ),
+        )
+    })
 }

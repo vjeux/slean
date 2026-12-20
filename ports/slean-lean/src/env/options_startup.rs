@@ -7,6 +7,36 @@ crate::builtin_options! {
     namespace "Lean";
     #[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4", io, boxed)] init_fn_warn_sorry = "warn.sorry": Bool = true,
         "warn about uses of `sorry` in declarations added to the environment";
+    #[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.2905870216._hygCtx._hyg.4", io, boxed)] init_fn_trust_eval_as_axioms = "trustEvalAsAxioms": Bool = false,
+        "allow proofs (e.g. by `native_decide`) that evaluate code like `#eval` does, following `@[implemented_by]` and `@[extern]` implementations, and assert the result as a new axiom; this axiom shows up in `#print axioms`, and makes `lake comparator` and `lake check` fail";
+}
+
+/// `builtin_initialize nativeComputationRefExt : EnvExtension (NameMap Syntax) ←
+/// registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)`.
+#[lean_obj::lean_export(
+    "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1501391122._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_native_computation_ref_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::{Obj, Value};
+    use lean_types::Option as LOption;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let mk_initial = lean_obj::closure::Closure::from_fn(1, |_args| {
+        lean_obj::closure::est_out(Ok(Obj::boxed(1)))
+    });
+    let name = crate::core::rt::names::name(&["Lean", "nativeComputationRefExt"]);
+    crate::env::environment::register_env_extension(
+        mk_initial.into_obj(),
+        LOption::none(),
+        AsyncMode::local(),
+        name,
+        false,
+        true,
+    )
+    .map(Value::into_obj)
 }
 
 // src/Lean/DeprecatedModule.lean

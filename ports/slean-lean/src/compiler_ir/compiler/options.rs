@@ -14,6 +14,8 @@ crate::builtin_options! {
         "Allow mixed `meta`/non-`meta` references in the same module. References to imports are unaffected.";
     #[lean_obj::lean_export("_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4", io, boxed)] init_fn_compiler_ignore_borrow_annotation = "compiler.ignoreBorrowAnnotation": Bool = false,
         "Ignore user defined borrow inference annotations. This is useful for export/extern forward declarations";
+    #[lean_obj::lean_export("_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.998907458._hygCtx._hyg.4", io, boxed)] init_fn_compiler_export_borrow_annotation = "compiler.exportBorrowAnnotation": Bool = false,
+        "Make borrow annotations on the parameters of `@[export]` declarations part of their exported ABI instead of rejecting them. Foreign code calling such a declaration must pass these arguments borrowed.";
     #[lean_obj::lean_export("_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4", io, boxed)] init_fn_compiler_postpone_compile = "compiler.postponeCompile": Bool = false,
         "Internal. Toggle experimental `leanir` separate compilation.";
     #[lean_obj::lean_export("_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4", io, boxed)] init_fn_compiler_in_lean_ir = "compiler.inLeanIR": Bool = false,

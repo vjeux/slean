@@ -104,3 +104,26 @@ pub fn init_fn_bv_ext() -> Result<SolverExtension<Obj>, IoError> {
         bv_decide_mk_initial(caches.into_obj()).into_obj(),
     )
 }
+
+/// `builtin_initialize bvExt.setMethods (enabled := fun _ => false)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.BVDecide.Types.0.Lean.Meta.Grind.BVDecide.initFn._@.Lean.Meta.Tactic.Grind.BVDecide.Types.3511764209._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
+pub fn init_fn_bv_set_methods() -> Result<Obj, IoError> {
+    let ext = crate::grind::bv_decide::types::BV_EXT.get();
+    crate::grind::types_solvers::solver_extension_set_methods(
+        ext,
+        crate::grind::types_solvers::enabled_by(|_| false),
+        crate::grind::types_solvers::default_return_unit(),
+        crate::grind::types_solvers::default_return_unit2(),
+        crate::grind::types_solvers::default_return_unit2(),
+        crate::grind::types_solvers::default_return_false(),
+        crate::grind::types_solvers::default_action(),
+        crate::grind::types_solvers::default_return_false(),
+        crate::grind::types_solvers::default_return_unit(),
+    )
+    .map(|()| Obj::boxed(0))
+}

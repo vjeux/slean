@@ -830,11 +830,19 @@ pub fn add_and_compile_expr_for_eval(
         term_panic(m, msg)?;
     }
     if !allow_sorry {
-        let axioms = term_collect_axioms(m, priv_name.clone())?;
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::util::collect_axioms::CollectedAxiomsApi as _;
+        let env = m.inner().inner().with_state(|s| s.env().clone());
+        let collected =
+            crate::env::collect_axioms::collect_axioms_core_in_env(&env, &priv_name, true);
         let sorry = name(&["sorryAx"]);
-        if axioms
+        if collected
+            .axioms()
             .iter()
             .any(|a| lean_types::externs::init::prelude::name_beq(a, &sorry))
+            || crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, priv_name.clone())
+                .get()
+                .is_some()
         {
             return term_throw_error(
                 m,

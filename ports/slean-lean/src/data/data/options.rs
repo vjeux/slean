@@ -1056,6 +1056,56 @@ pub fn init_fn_option_decls_ref() -> Result<Obj, lean_types::init::system::io_er
         .clone())
 }
 
+crate::builtin_options! {
+    namespace "Lean";
+    #[lean_obj::lean_export("_private.Lean.Data.Options.0.Lean.initFn._@.Lean.Data.Options.4063831272._hygCtx._hyg.4", io, boxed)] init_fn_meta_restrict = "meta.restrict": Bool = false,
+        "Prevent modules elaborated with this option from running arbitrary metaprograms during elaboration, best-effort. Declarations of the module are not compiled, so nothing defined in it can be evaluated, neither in this file (`#eval`, `macro`, `notation`, `elab`, `native_decide`, ...) nor by modules importing it; tactics such as `bv_decide` relying on other effects outside the build process are rejected as well. Code of imported modules, such as their macros and tactics, is still allowed to run. Read-only effects such as from `include_str` are currently accepted as well.\n\nAs this option is implemented best-effort given the large surface of potential for effects through existing metaprograms, including those imported from dependencies, do not rely on it for security without further sandboxing.";
+}
+
+/// `private builtin_initialize metaRestrictedRef : IO.Ref Bool ← IO.mkRef false`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Options.0.Lean.initFn._@.Lean.Data.Options.121719395._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_meta_restricted_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(0))
+        .as_obj()
+        .clone())
+}
+
+/// `Lean.restrictMetaIfRequested` (`Lean/Data/Options.lean`).
+#[lean_obj::lean_export("Lean.restrictMetaIfRequested", world, boxed)]
+pub fn restrict_meta_if_requested(opts: &Options) {
+    let opt_name = crate::core::rt::names::name(&["meta", "restrict"]);
+    if get_bool(opts, &opt_name, false) {
+        let r = lean_obj::monad::LeanRef::<Obj>::new(
+            crate::lean_globals::lean::data::options::META_RESTRICTED_REF
+                .get()
+                .clone(),
+        )
+        .expect("metaRestrictedRef");
+        r.set(Obj::boxed(1));
+    }
+}
+
+/// `Lean.isMetaRestricted` (`@[export lean_is_meta_restricted]`).
+#[lean_obj::lean_export(
+    "Lean.isMetaRestricted",
+    symbol = "lean_is_meta_restricted",
+    world,
+    boxed
+)]
+pub fn is_meta_restricted() -> bool {
+    let r = lean_obj::monad::LeanRef::<Obj>::new(
+        crate::lean_globals::lean::data::options::META_RESTRICTED_REF
+            .get()
+            .clone(),
+    )
+    .expect("metaRestrictedRef");
+    r.get().unbox().unwrap_or(0) != 0
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

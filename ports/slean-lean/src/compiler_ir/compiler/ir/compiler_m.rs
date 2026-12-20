@@ -37,6 +37,10 @@ fn decl_map_ext() -> &'static Ext {
     Ext::cast_ref(crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get())
 }
 
+fn sorry_dep_ext() -> &'static Ext {
+    Ext::cast_ref(crate::lean_globals::lean::compiler::ir::compiler_m::SORRY_DEP_EXT.get())
+}
+
 fn async_mode(ext: &Ext) -> lean_types::lean::environment::AsyncMode {
     ext.to_env_extension().async_mode().clone()
 }
@@ -496,7 +500,27 @@ pub fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
 /// `Lean.IR.addDecl`.
 #[lean_obj::lean_export("Lean.IR.addDecl", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn add_decl(m: &mut CoreM<'_>, decl: Decl) -> Res<Obj> {
-    m.modify_env(|env| add_decl_to_env(env, decl));
+    let sorry_pair = match decl.view() {
+        DeclView::Fdecl { f, info, .. } => info.sorry_dep_q().get().map(|g| (f.clone(), g.clone())),
+        _ => None,
+    };
+    m.modify_env(|env| {
+        let env = add_decl_to_env(env, decl);
+        if let Some((f, g)) = sorry_pair {
+            let sext = sorry_dep_ext();
+            let pair = lean_types::Prod::new(f, g).into_obj();
+            crate::env::environment::add_entry(
+                sext.clone(),
+                env,
+                pair,
+                &async_mode(sext),
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            )
+        } else {
+            env
+        }
+    });
     Ok(Obj::boxed(0))
 }
 
@@ -554,6 +578,98 @@ pub fn get_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<D
     }
 }
 
+/// `Lean.IR.findRecordedSorryDep?` (`Lean/Compiler/IR/CompilerM.lean`).
+#[lean_obj::lean_export("Lean.IR.findRecordedSorryDep?")]
+pub fn find_recorded_sorry_dep_q(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
+    find_recorded_sorry_dep_ref(&env, &decl_name)
+}
+
+fn find_recorded_sorry_dep_ref(env: &LeanEnvironment, decl_name: &Name) -> LOption<Name> {
+    use lean_types::Prod;
+    use lean_types::ProdApi as _;
+    use slean_rt::containers::TreeMapExt as _;
+    let find_at_sorted = |entries: &LArray<Obj>| -> Option<Name> {
+        let slice = entries.len();
+        let (mut lo, mut hi) = (0usize, slice);
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let pair = Prod::<Name, Name>::cast_ref(entries.get(mid).expect("in bounds"));
+            match slean_rt::containers::name::quick_cmp(pair.fst(), decl_name) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Some(pair.snd().clone()),
+            }
+        }
+        None
+    };
+    let sext = sorry_dep_ext();
+    let inh = lean_types::init::prelude::Inhabited::mk(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::empty().into_obj(),
+    );
+    match crate::env::environment::get_module_idx_for_q(env, decl_name).get() {
+        Some(mod_idx) => {
+            let ir_entries =
+                crate::env::environment::get_module_ir_entries(inh.clone(), sext, env, mod_idx);
+            if let Some(g) = find_at_sorted(&ir_entries) {
+                return LOption::some(g);
+            }
+            let mod_entries = crate::env::environment::get_module_entries(
+                inh.clone(),
+                sext,
+                env,
+                mod_idx,
+                OLeanLevel::Exported,
+            );
+            if let Some(g) = find_at_sorted(&mod_entries) {
+                return LOption::some(g);
+            }
+            let main_mod = crate::env::environment::header(env).main_module().clone();
+            if crate::env::environment::get_module_idx_q(env, &main_mod)
+                .get()
+                .is_some_and(|m| m == mod_idx)
+            {
+                let st = crate::env::environment::get_state_unsafe(
+                    &inh,
+                    &lean_types::lean::environment::EnvExtension::from_obj(
+                        sext.to_env_extension().clone().into_obj(),
+                    ),
+                    env.clone(),
+                    &lean_types::lean::environment::AsyncMode::sync(),
+                    Name::anonymous(),
+                    false,
+                );
+                let map =
+                    lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::from_obj(
+                        st,
+                    );
+                return LOption::from_option(
+                    map.get(slean_rt::containers::name::quick_cmp, decl_name)
+                        .cloned(),
+                );
+            }
+            LOption::none()
+        }
+        None => {
+            let st = crate::env::environment::get_state_unsafe(
+                &inh,
+                &lean_types::lean::environment::EnvExtension::from_obj(
+                    sext.to_env_extension().clone().into_obj(),
+                ),
+                env.clone(),
+                &lean_types::lean::environment::AsyncMode::sync(),
+                Name::anonymous(),
+                false,
+            );
+            let map =
+                lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::from_obj(st);
+            LOption::from_option(
+                map.get(slean_rt::containers::name::quick_cmp, decl_name)
+                    .cloned(),
+            )
+        }
+    }
+}
+
 /// `Lean.IR.getSorryDep` (`@[export lean_decl_get_sorry_dep]`).
 pub fn get_sorry_dep(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
     get_sorry_dep_export(&env, &decl_name)
@@ -561,6 +677,9 @@ pub fn get_sorry_dep(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
 
 #[lean_obj::lean_export("Lean.IR.getSorryDep", symbol = "lean_decl_get_sorry_dep", boxed)]
 pub fn get_sorry_dep_export(env: &LeanEnvironment, decl_name: &Name) -> LOption<Name> {
+    if let Some(g) = find_recorded_sorry_dep_ref(env, decl_name).get() {
+        return LOption::some(g.clone());
+    }
     match find_env_decl_ref(env, decl_name) {
         Some(d) => match d.view() {
             DeclView::Fdecl { info, .. } => info.sorry_dep_q().clone(),
@@ -604,7 +723,93 @@ fn _unused(n: &Name) -> bool {
 
 crate::static_name! {
     LEAN_IR_DECL_MAP_EXT = "Lean.IR.declMapExt";
+    LEAN_IR_SORRY_DEP_EXT = "Lean.IR.sorryDepExt";
     ALL = "all";
+}
+
+/// `builtin_initialize sorryDepExt : SimplePersistentEnvExtension (Name × Name) (NameMap Name)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._@.Lean.Compiler.IR.CompilerM.2973882765._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_sorry_dep_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::init::prelude::{Inhabited, InhabitedApi};
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
+    };
+    use lean_types::{List, Prod, ProdApi as _};
+    use slean_rt::containers::TreeMapExt as _;
+    type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>;
+
+    let add_entry_fn = Closure::from_fn(2, |mut args| {
+        let pair = Prod::<Name, Name>::from_obj(args.pop().expect("pair"));
+        let s = NameMap::from_obj(args.pop().expect("state"));
+        s.insert(
+            slean_rt::containers::name::quick_cmp,
+            pair.fst().clone(),
+            pair.snd().clone(),
+        )
+        .into_obj()
+    });
+    let add_imported_fn = Closure::from_fn(1, |_args| NameMap::empty().into_obj());
+    let to_array_fn = Closure::from_fn(1, |mut args| {
+        let es = List::<Obj>::from_obj(args.pop().expect("entries"));
+        let v: Vec<Obj> = es.iter().cloned().collect();
+        LArray::from_vec(v).into_obj()
+    });
+    let export_entries_fn_ex = Closure::from_fn(3, |mut args| {
+        let entries = List::<Prod<Name, Name>>::from_obj(args.pop().expect("entries"));
+        let _state = args.pop().expect("state");
+        let env = LeanEnvironment::from_obj(args.pop().expect("env"));
+        let arr: LArray<Obj> = if crate::env::environment::header(&env).is_module() {
+            let mut v: Vec<Prod<Name, Name>> = entries
+                .iter()
+                .filter(|p| {
+                    crate::compiler_ir::compiler::lcnf::public_decls_ext::is_decl_public(
+                        &env,
+                        p.fst(),
+                    )
+                })
+                .cloned()
+                .collect();
+            v.sort_by(|a, b| slean_rt::containers::name::quick_cmp(a.fst(), b.fst()));
+            LArray::from_iter(v.into_iter().map(|p| p.into_obj()))
+        } else {
+            LArray::new()
+        };
+        OLeanEntries::<LArray<Obj>>::mk(arr.clone(), arr.clone(), arr).into_obj()
+    });
+    let filter_fn = Closure::from_fn(2, |mut args| {
+        let pair = Prod::<Name, Name>::from_obj(args.pop().expect("pair"));
+        let s = NameMap::from_obj(args.pop().expect("state"));
+        let missing = s
+            .get(slean_rt::containers::name::quick_cmp, pair.fst())
+            .is_none();
+        Obj::boxed(usize::from(missing))
+    });
+    let replay = replay_of_filter(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        filter_fn.into_obj(),
+        add_entry_fn.clone().into_obj(),
+    );
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        LEAN_IR_SORRY_DEP_EXT.get().clone(),
+        add_entry_fn.into_obj(),
+        add_imported_fn.into_obj(),
+        to_array_fn.into_obj(),
+        LOption::some(export_entries_fn_ex.into_obj()),
+        AsyncMode::sync(),
+        LOption::some(replay.into_obj()),
+        false,
+    );
+    let empty = NameMap::empty().into_obj();
+    crate::env::env_extension::register_simple_persistent_env_extension(
+        &crate::compiler_ir::shared(Inhabited::mk(empty)),
+        crate::compiler_ir::shared(descr),
+    )
+    .map(lean_obj::Value::into_obj)
 }
 
 /// `builtin_initialize declMapExt : SimplePersistentEnvExtension Decl DeclMap ←

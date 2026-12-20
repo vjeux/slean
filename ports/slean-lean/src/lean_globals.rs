@@ -116,6 +116,8 @@ pub mod lean {
                 lean_obj::global! {
                     /// `Lean.IR.declMapExt`
                     pub static DECL_MAP_EXT: lean_obj::Obj = "l_Lean_IR_declMapExt";
+                    /// `Lean.IR.sorryDepExt`
+                    pub static SORRY_DEP_EXT: lean_obj::Obj = "l_Lean_IR_sorryDepExt";
                     /// `Lean.IR.tracePrefixOptionName`
                     pub static TRACE_PREFIX_OPTION_NAME: lean_types::init::prelude::Name = "l_Lean_IR_tracePrefixOptionName";
                 }
@@ -781,6 +783,8 @@ pub mod lean {
                 pub static INST_B_EQ: lean_types::init::prelude::BEq<lean_types::lean::data::options::Options> = "l_Lean_Options_instBEq";
                 /// `_private.Lean.Data.Options.0.Lean.optionDeclsRef`
                 pub static OPTION_DECLS_REF: lean_obj::Obj = "l___private_Lean_Data_Options_0__Lean_optionDeclsRef";
+                /// `_private.Lean.Data.Options.0.Lean.metaRestrictedRef`
+                pub static META_RESTRICTED_REF: lean_obj::Obj = "l___private_Lean_Data_Options_0__Lean_metaRestrictedRef";
                 /// `Lean.Options.empty`
                 pub static EMPTY: lean_types::lean::data::options::Options = "l_Lean_Options_empty";
             }

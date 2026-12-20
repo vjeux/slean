@@ -815,8 +815,8 @@ pub fn export_metadata() -> Json {
             ),
         ),
     ]);
-    let exporter_meta = mk_obj(vec![("name", s("lean4export")), ("version", s("3.1.0"))]);
-    let format_meta = mk_obj(vec![("version", s("3.1.0"))]);
+    let exporter_meta = mk_obj(vec![("name", s("lean4export")), ("version", s("3.2.0"))]);
+    let format_meta = mk_obj(vec![("version", s("3.2.0"))]);
     mk_obj(vec![(
         "meta",
         mk_obj(vec![
