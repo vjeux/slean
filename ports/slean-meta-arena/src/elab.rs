@@ -1521,8 +1521,14 @@ pub(crate) fn elab_const_head_elab<C: ArenaCtx>(
     name: NameId,
     levels: Option<&[ElabLevel]>,
 ) -> R<ExprId> {
-    let evaled: Option<Vec<LevelId>> =
-        levels.map(|ls| ls.iter().map(|l| eval_elab_level(chk, l)).collect());
+    // `elabExplicitUnivs` is a `foldrM`: the last level is elaborated first, so the universe
+    // metavariables of `c.{_, _, v}`'s holes are numbered right to left, which later decides
+    // the order `Level.normalize` sorts them in (Mathlib's `PresheafedSpace.{_, _, v} C`).
+    let evaled: Option<Vec<LevelId>> = levels.map(|ls| {
+        let mut out: Vec<LevelId> = ls.iter().rev().map(|l| eval_elab_level(chk, l)).collect();
+        out.reverse();
+        out
+    });
     elab_const_head(chk, name, evaled.as_deref())
 }
 
