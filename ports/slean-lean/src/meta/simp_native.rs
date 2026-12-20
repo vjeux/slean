@@ -1407,28 +1407,11 @@ pub(crate) fn promote_dsimp(
     promote_at(sm, e, Entry::Dsimp)
 }
 
-/// A call left to Meta before the engine runs, counted with `SLEAN_DEBUG=simp-native-stats`'s
-/// answers ("skipped: ...").
-fn note_skip(why: &str) {
-    if slean_base::debug("simp-native-stats") {
-        with_counts(|c| {
-            *c.decline_reasons
-                .entry(format!("skipped: {why}"))
-                .or_insert(0) += 1
-        });
-    }
-}
-
 fn promote_at(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
     entry: Entry,
 ) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
-    // A call a closure the engine runs makes: the engine's session is in use.
-    if foreign::in_closure() {
-        note_skip("a call a closure the engine runs makes");
-        return Ok(None);
-    }
     // A constant the run declined for is realized, as Meta's call realizes it where the engine
     // met it, and the call runs again.
     for _ in 0..REALIZE_TRIES {
