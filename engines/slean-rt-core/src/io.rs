@@ -1930,10 +1930,14 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
 /// trailing slash.
 #[cfg(unix)]
 fn uv_os_tmpdir() -> Vec<u8> {
+    // spec 044 FR8: the session's environment first (an override set, or unset, wins)
+    let var = |k: &str| match crate::session::env_var(k) {
+        Some(over) => over.map(|v| v.into_bytes()),
+        None => std::env::var_os(k).map(|v| v.into_encoded_bytes()),
+    };
     let mut dir = ["TMPDIR", "TMP", "TEMP", "TEMPDIR"]
         .iter()
-        .find_map(std::env::var_os)
-        .map(|v| v.into_encoded_bytes())
+        .find_map(|k| var(k))
         .unwrap_or_else(|| b"/tmp".to_vec());
     if dir.len() > 1 && dir.last() == Some(&b'/') {
         dir.pop();
@@ -2410,6 +2414,23 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             *slot = new_o;
         }
         lean_io_result_mk_ok(root)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tmpdir_tests {
+    /// spec 044 FR8: the temporary directory a session's run makes its files in
+    /// (`IO.FS.createTempFile`, `createTempDir`) is its environment's: `TMPDIR` set by the session
+    /// wins, and one it unset falls through to the next variable, without the process's.
+    #[test]
+    fn a_session_s_temporary_directory_is_its_environment_s() {
+        let s = crate::session::Session::new();
+        s.set_env([("TMPDIR".to_string(), "/session/tmp/".to_string())]);
+        assert_eq!(s.run(super::uv_os_tmpdir), Ok(b"/session/tmp".to_vec()));
+        let t = crate::session::Session::new();
+        t.unset_env("TMPDIR");
+        t.set_env([("TMP".to_string(), "/session/tmp2".to_string())]);
+        assert_eq!(t.run(super::uv_os_tmpdir), Ok(b"/session/tmp2".to_vec()));
     }
 }
 
