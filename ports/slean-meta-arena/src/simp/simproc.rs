@@ -661,6 +661,53 @@ fn run<C: SimpHost>(
                 !IMPLEMENTED.contains(&n_str.as_str()),
                 "IMPLEMENTED lists {n_str}, which run does not match"
             );
+            // In Lean <= v4.34.1, `Lean.Elab.WF.{paramProj, paramMatcher, paramLet}` were
+            // registered with `builtin_dsimproc` (matching `_` globally in every `simp` call).
+            // Fast-return `.continue` when their `wfParam` / `let` precondition is absent so they
+            // never decline on expressions with native metavariables.
+            let is_wf_param = |st: &slean_term::Local<'_>, wf_param: NameId, x: ExprId| -> bool {
+                if let ExprView::App(f, _) = st.expr_view(x)
+                    && let ExprView::App(h, _) = st.expr_view(f)
+                    && let ExprView::Const(nm, _) = st.expr_view(h)
+                {
+                    nm == wf_param
+                } else {
+                    false
+                }
+            };
+            match n_str.as_str() {
+                "Lean.Elab.WF.paramProj" => {
+                    let wf_param = C::static_name(chk, "wfParam");
+                    let ok = matches!(
+                        chk.st.expr_view(e),
+                        ExprView::App(_, arg) if is_wf_param(&chk.st, wf_param, arg)
+                    );
+                    if !ok {
+                        return Ok(Step::Continue(None));
+                    }
+                }
+                "Lean.Elab.WF.paramMatcher" => {
+                    let wf_param = C::static_name(chk, "wfParam");
+                    let mut cur = e;
+                    let mut has_wf = false;
+                    while let ExprView::App(f, a) = chk.st.expr_view(cur) {
+                        if is_wf_param(&chk.st, wf_param, a) {
+                            has_wf = true;
+                            break;
+                        }
+                        cur = f;
+                    }
+                    if !has_wf {
+                        return Ok(Step::Continue(None));
+                    }
+                }
+                "Lean.Elab.WF.paramLet" => {
+                    if !matches!(chk.st.expr_view(e), ExprView::Let { .. }) {
+                        return Ok(Step::Continue(None));
+                    }
+                }
+                _ => {}
+            }
             // Lean runs it, in the context where the engine moved it (`dsimprocCore` runs only
             // a `DSimproc`, whose step has no proof).
             let ctx = s.call_ctx(in_dsimp);
