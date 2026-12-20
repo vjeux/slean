@@ -1220,15 +1220,15 @@ fn elab_term_inner<C: ArenaCtx>(
             let rhs_poly = is_binop_poly(rhs);
             let (lhs_e, rhs_e) = match (lhs_poly, rhs_poly) {
                 (true, true) => {
-                    let le = elab_binop_operand(chk, es, lhs, concrete_et)?;
-                    let re = elab_binop_operand(chk, es, rhs, concrete_et)?;
+                    let le = elab_term_go(chk, es, lhs, concrete_et)?;
+                    let re = elab_term_go(chk, es, rhs, concrete_et)?;
                     (le, re)
                 }
                 (false, true) => {
                     let le = elab_term_go(chk, es, lhs, None)?;
                     let lt = infer::infer_type(chk, le)?;
                     let rhs_et = unwrap_concrete(chk, es, lt).or(concrete_et);
-                    let re = elab_binop_operand(chk, es, rhs, rhs_et)?;
+                    let re = elab_term_go(chk, es, rhs, rhs_et)?;
                     (le, re)
                 }
                 (true, false) => {
@@ -1237,7 +1237,7 @@ fn elab_term_inner<C: ArenaCtx>(
                     let mid = es.infos.len();
                     let rt = infer::infer_type(chk, re)?;
                     let lhs_et = unwrap_concrete(chk, es, rt).or(concrete_et);
-                    let le = elab_binop_operand(chk, es, lhs, lhs_et)?;
+                    let le = elab_term_go(chk, es, lhs, lhs_et)?;
                     // `toTree` elaborates the leaves left to right: the info of `lhs` first.
                     es.move_infos_before(start, mid);
                     (le, re)
@@ -1406,8 +1406,8 @@ fn elab_term_inner<C: ArenaCtx>(
                 other => elab_term_go(chk, es, other, None)?,
             };
             // `Op.elabOp` on `unop% f arg` (src/Lean/Elab/Extra.lean): the operand elaborated as a
-            // leaf, without the expected type (`toTree`, the literals as `binop%`'s here, their
-            // instances left pending: [`elab_binop_operand`]); `analyze` compares the expected type
+            // leaf, without the expected type (`toTree`, the literals as `binop%`'s here); `analyze`
+            // compares the expected type
             // with the operand's type under `withNewMCtxDepth`, through `hasCoe` when they differ
             // there ([`op_types_comparable`]); then `mkUnOp f leaf` elaborates the application with
             // no expected type, so `f`'s implicit arguments come from the operand's type, not from
@@ -1422,7 +1422,7 @@ fn elab_term_inner<C: ArenaCtx>(
             });
             let concrete_et = et.filter(|t| !chk.st.expr(*t).has_mvar());
             let arg_e = if is_binop_poly(arg) {
-                elab_binop_operand(chk, es, arg, concrete_et)?
+                elab_term_go(chk, es, arg, concrete_et)?
             } else {
                 elab_term_go(chk, es, arg, None)?
             };
@@ -1439,47 +1439,6 @@ fn elab_term_inner<C: ArenaCtx>(
             }
             elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)
         }
-    }
-}
-
-/// spec 027 FR28: an operand of `binop%` that the tree types (`et`: the other operand's type, or
-/// the expected type). `Lean.Elab.Term.Op.toTree`'s `processLeaf` (`extra.rs`) elaborates every
-/// leaf with no expected type, so a numeral `n` there is `@OfNat.ofNat ?α n ?inst` with `?inst`
-/// left pending (`mkInstMVar` finds its type unknown), and `applyCoe`'s
-/// `isDefEqGuarded maxType ?α` then assigns `?α` alone: the instance waits for Lean's next
-/// `synthesizeSyntheticMVars`, and what looks at the term before that sees it. `mkInstanceName`
-/// abstracts it over the instance's binders (`mkForallFVars`), so
-/// `instance {p} [Fact p.Prime] : HasEnoughRootsOfUnity (ZMod p) (p - 1)` leaves `[Fact p.Prime]`
-/// out of its name. A numeral (or a parenthesized one) is elaborated that way, then its type is
-/// unified with `et`; any other operand is elaborated against `et`.
-fn elab_binop_operand<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    t: &ElabTerm,
-    et: Option<ExprId>,
-) -> R<ExprId> {
-    if !is_numeral_leaf(t) {
-        return elab_term_go(chk, es, t, et);
-    }
-    let e = elab_term_go(chk, es, t, None)?;
-    if let Some(et) = et {
-        let ty_raw = infer::infer_type(chk, e)?;
-        let ty = inst(chk, ty_raw);
-        let cp = chk.ctx.mctx().checkpoint();
-        if !matches!(defeq::is_def_eq(chk, et, ty), Ok(true)) {
-            chk.ctx.mctx_mut().rollback(cp);
-            return decline("binop: a numeral operand's type does not unify with the tree's");
-        }
-    }
-    Ok(e)
-}
-
-/// Whether `t` is a numeral, possibly parenthesized (`processLeaf` elaborates `(n)` as `n`).
-fn is_numeral_leaf(t: &ElabTerm) -> bool {
-    match t {
-        ElabTerm::NatLit { .. } => true,
-        ElabTerm::Paren { inner, .. } => is_numeral_leaf(inner),
-        _ => false,
     }
 }
 
