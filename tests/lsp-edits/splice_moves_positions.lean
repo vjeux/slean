@@ -1,6 +1,6 @@
--- spec 043 FR12: a proof edited on its own line, its length changed: the later commands read
--- nothing it changed, so the server takes them from the version before, every position in their
--- syntax and info trees moved by the edit's bytes; their hovers are a fresh server's.
+-- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
+-- lines: the later commands read nothing it changed, so the server takes them from the version
+-- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
 def g (n : Nat) : Nat := n + 1
 
 theorem t1 : g 1 = 2 := by decide
@@ -17,9 +17,9 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
 -- lsp-edits: next version
--- spec 043 FR12: a proof edited on its own line, its length changed: the later commands read
--- nothing it changed, so the server takes them from the version before, every position in their
--- syntax and info trees moved by the edit's bytes; their hovers are a fresh server's.
+-- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
+-- lines: the later commands read nothing it changed, so the server takes them from the version
+-- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
 def g (n : Nat) : Nat := n + 1
 
 theorem t1 : g 1 = 2 := by  decide
@@ -36,9 +36,9 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
 -- lsp-edits: next version, answered fast
--- spec 043 FR12: a proof edited on its own line, its length changed: the later commands read
--- nothing it changed, so the server takes them from the version before, every position in their
--- syntax and info trees moved by the edit's bytes; their hovers are a fresh server's.
+-- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
+-- lines: the later commands read nothing it changed, so the server takes them from the version
+-- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
 def g (n : Nat) : Nat := n + 1
 
 theorem t1 : g 1 = 2 := by (decide)
@@ -55,9 +55,9 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
 -- lsp-edits: next version, answered fast
--- spec 043 FR12: a proof edited on its own line, its length changed: the later commands read
--- nothing it changed, so the server takes them from the version before, every position in their
--- syntax and info trees moved by the edit's bytes; their hovers are a fresh server's.
+-- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
+-- lines: the later commands read nothing it changed, so the server takes them from the version
+-- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
 def g (n : Nat) : Nat := n + 1
 
 theorem t1 : g 1 = 2 := by decide
@@ -74,9 +74,9 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
 -- lsp-edits: next version
--- spec 043 FR12: a proof edited on its own line, its length changed: the later commands read
--- nothing it changed, so the server takes them from the version before, every position in their
--- syntax and info trees moved by the edit's bytes; their hovers are a fresh server's.
+-- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
+-- lines: the later commands read nothing it changed, so the server takes them from the version
+-- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
 def g (n : Nat) : Nat := n + 1
 
 theorem t1 : g 1 = 2 := by
@@ -94,9 +94,9 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
 -- lsp-edits: next version
--- spec 043 FR12: a proof edited on its own line, its length changed: the later commands read
--- nothing it changed, so the server takes them from the version before, every position in their
--- syntax and info trees moved by the edit's bytes; their hovers are a fresh server's.
+-- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
+-- lines: the later commands read nothing it changed, so the server takes them from the version
+-- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
 def g (n : Nat) : Nat := n + 1
 
 theorem t1 : g 1 = 2 := by (decide)

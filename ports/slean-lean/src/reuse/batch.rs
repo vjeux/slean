@@ -500,6 +500,41 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
     });
 }
 
+/// Where the language server's splice of a version stands ([`lsp_splice`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LspSplice {
+    /// Armed for the version, the processor not at the cut yet.
+    Pending,
+    /// The later commands were spliced.
+    Spliced,
+    /// Not armed for the version, or declined.
+    No,
+}
+
+/// spec 043 FR12: where the splice of the version whose text is `text` (the document's object, as
+/// [`arm_kept`] got it) stands: the fast report (spec 031 FR99) waits for the decision, and
+/// stands down for a spliced version, whose run ends at once and reports the moved commands'
+/// references before it says the file is processed.
+pub fn lsp_splice(text: &lean_obj::LString) -> LspSplice {
+    let armed_cell = ARMED.get();
+    let armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(a) = armed.as_ref() else {
+        return LspSplice::No;
+    };
+    match &a.lsp {
+        Some(t) if t.new_text.get().as_obj().ptr_eq(text.as_obj()) => {
+            if !a.decided {
+                LspSplice::Pending
+            } else if a.spliced {
+                LspSplice::Spliced
+            } else {
+                LspSplice::No
+            }
+        }
+        _ => LspSplice::No,
+    }
+}
+
 /// spec 043 FR1: at the start of the command at byte `pos` of the new text `input`, after the
 /// edited commands left `cmd_state`, the later commands' snapshots taken from the loaded snapshot
 /// (the last one's state patched, FR3) when none of them read what the edited commands changed;
@@ -576,13 +611,6 @@ fn splice(
     // The lines the edit adds (removes, when negative): every later line moves by as many, its
     // columns kept, when the later commands start a line (spec 031 FR99's condition).
     let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
-    // The language server's splice moves positions by bytes only (FR12): its later commands' info
-    // trees, declaration ranges and cached diagnostics hold lines.
-    if a.lsp.is_some() && dl != 0 {
-        return Err(
-            "the edit moved lines (the language server splices only edits that keep them)".into(),
-        );
-    }
     // A `.ilean` reads the later commands' references at their old lines moved by `dl`, their
     // columns kept: so must they start lines of their own whenever their bytes moved.
     if dl != 0 || (a.ilean && a.old_len != a.new_len) {
@@ -784,22 +812,36 @@ fn splice(
         None
     };
     let (before_i, before_j) = (oc.state_before(i), oc.state_before(j));
-    let patch = |old: &CmdState| -> Result<CmdState, String> {
-        let mut env = crate::env::environment::replace_local_constants(
-            old.env().clone(),
-            new_state.env(),
+    // In the language server, every spliced command's environments get their declaration ranges
+    // patched (FR12): the later declarations' ones from prefix maps built once ([`RangeShift`]).
+    let range_shift = if a.lsp.is_some() {
+        Some(std::cell::RefCell::new(RangeShift::new(
+            &before_j,
+            &old_final,
+            new_state,
             &names,
-        )?;
-        // The edited constants' declaration ranges, as the new run has them (the recordings' key
-        // writes do not always tell a moved range: every added name is put in place).
-        env = crate::env::environment::replace_map_keys(
+            decl_range_idx,
+            dl,
+        )?))
+    } else {
+        None
+    };
+    // The edited constants' declaration ranges, as the new run has them (the recordings' key
+    // writes do not always tell a moved range: every added name is put in place), and the later
+    // commands' ones moved by the edit's lines.
+    let ranges = |env: lean_types::lean::environment::LeanEnvironment|
+     -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+        if let Some(rs) = &range_shift
+            && let Some(env) = rs.borrow_mut().patch(&env, decl_range_idx)?
+        {
+            return Ok(env);
+        }
+        let mut env = crate::env::environment::replace_map_keys(
             env,
             new_state.env(),
             decl_range_idx,
             &names,
         )?;
-        // The later commands' declaration ranges and module documentation, moved by the edit's
-        // lines.
         if dl != 0 {
             env = crate::env::environment::map_later_values(
                 env,
@@ -807,6 +849,18 @@ fn splice(
                 decl_range_idx,
                 &|v| shift_ranges(v, dl),
             )?;
+        }
+        Ok(env)
+    };
+    let patch = |old: &CmdState| -> Result<CmdState, String> {
+        let mut env = crate::env::environment::replace_local_constants(
+            old.env().clone(),
+            new_state.env(),
+            &names,
+        )?;
+        env = ranges(env)?;
+        // The later commands' module documentation, moved by the edit's lines.
+        if dl != 0 {
             if let Some(idx) = module_doc_idx {
                 env = crate::env::environment::map_later_list_entries(
                     env,
@@ -834,13 +888,20 @@ fn splice(
     let final_state = patch(&old_final)?;
     // The later commands' snapshots, the last one's state patched (in the language server each
     // one's, and each moved onto the new text), each linked to the next.
+    // An info context's environment in the language server: the edited constants' declaration
+    // ranges as the new run has them, and the later declarations' ones moved by the edit's lines,
+    // as in the patched states (go-to-definition reads them there).
+    let context_env = |env: &lean_types::lean::environment::LeanEnvironment|
+     -> Result<lean_types::lean::environment::LeanEnvironment, String> { ranges(env.clone()) };
     let mut rebase = a.lsp.as_ref().map(|t| {
         crate::reuse::rebase::Rebase::new(
             spans[j].0,
             a.new_len as i64 - a.old_len as i64,
+            dl,
             t.old_text.get(),
             t.new_text.get(),
             t.new_file_map.get(),
+            Box::new(context_env),
         )
     });
     let mut next: Option<CommandParsedSnapshot> = None;
@@ -1082,6 +1143,142 @@ fn ext_named(name: &str) -> Option<EnvExtension<Obj>> {
         .cloned()
 }
 
+/// spec 043 FR12: the declaration ranges of a language-server splice's environments (every spliced
+/// command's states, and its info contexts'), in each of `declRangeExt`'s two views ([`RangeView`]).
+struct RangeShift {
+    views: [RangeView; 2],
+}
+
+/// One view of [`RangeShift`]: the map of the environment before the later commands, the edited
+/// constants' ranges as the new run has them; the later declarations in source order, their ranges
+/// moved by the edit's lines; and the maps of the prefixes of them seen so far, each built from the
+/// one before it. An environment's map that holds the base's keys and a prefix of the later ones
+/// gets that prefix's map: N spliced commands cost N insertions, not N maps of the whole file
+/// (500 later commands: 700 ms otherwise).
+struct RangeView {
+    base_size: usize,
+    later: Vec<(lean_types::init::prelude::Name, Obj)>,
+    prefixes: Vec<
+        lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>,
+    >,
+}
+
+impl RangeShift {
+    fn new(
+        before: &CmdState,
+        old_final: &CmdState,
+        new_state: &CmdState,
+        names: &[lean_types::init::prelude::Name],
+        idx: usize,
+        dl: i64,
+    ) -> Result<RangeShift, String> {
+        use lean_types::lean_std::data::tree_map::basic::TreeMap;
+        use slean_rt::containers::TreeMapExt as _;
+        type M = TreeMap<lean_types::init::prelude::Name, Obj>;
+        let cmp = slean_rt::containers::name::quick_cmp;
+        // Each view's map of an environment (`None`: the extension is not there).
+        let maps = |env: &lean_types::lean::environment::LeanEnvironment| -> Result<[Option<M>; 2], String> {
+            let mut out: [Option<M>; 2] = [None, None];
+            crate::env::environment::map_name_map_state(env.clone(), idx, &mut |checked, m| {
+                out[checked as usize] = Some(m.clone());
+                Ok(None)
+            })?;
+            Ok(out)
+        };
+        let (b, f, n) = (
+            maps(before.env())?,
+            maps(old_final.env())?,
+            maps(new_state.env())?,
+        );
+        let mut views = Vec::new();
+        for v in 0..2 {
+            let (Some(bm), Some(fm), Some(nm)) = (b[v].clone(), f[v].clone(), n[v].clone()) else {
+                return Err("declRangeExt is missing from a view".into());
+            };
+            let mut base = bm.clone();
+            for k in names {
+                base = match nm.get(cmp, k) {
+                    Some(x) => base.insert(cmp, k.clone(), x.clone()),
+                    None => base.erase(cmp, k),
+                };
+            }
+            let mut later: Vec<((u64, u64), lean_types::init::prelude::Name, Obj)> =
+                fm.foldl(Vec::new(), |mut acc, k, x| {
+                    if !bm.contains(cmp, k) {
+                        acc.push((range_start(x), k.clone(), shift_ranges(x, dl)));
+                    }
+                    acc
+                });
+            later.sort_by_key(|e| e.0);
+            views.push(RangeView {
+                base_size: base.size(),
+                later: later.into_iter().map(|(_, k, x)| (k, x)).collect(),
+                prefixes: vec![base],
+            });
+        }
+        let [p, c]: [RangeView; 2] = views.try_into().map_err(|_| "two views".to_string())?;
+        Ok(RangeShift { views: [p, c] })
+    }
+
+    /// `env` with its declaration ranges patched from the prefix maps, or `None` when one of its
+    /// views holds other keys than the base's and a prefix of the later ones (the caller patches it
+    /// in full).
+    fn patch(
+        &mut self,
+        env: &lean_types::lean::environment::LeanEnvironment,
+        idx: usize,
+    ) -> Result<Option<lean_types::lean::environment::LeanEnvironment>, String> {
+        let mut ok = true;
+        let views = &mut self.views;
+        let env =
+            crate::env::environment::map_name_map_state(env.clone(), idx, &mut |checked, m| {
+                let r = views[checked as usize].map_for(m);
+                ok &= r.is_some();
+                Ok(r)
+            })?;
+        Ok(ok.then_some(env))
+    }
+}
+
+impl RangeView {
+    fn map_for(
+        &mut self,
+        m: &lean_types::lean_std::data::tree_map::basic::TreeMap<
+            lean_types::init::prelude::Name,
+            Obj,
+        >,
+    ) -> Option<
+        lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>,
+    > {
+        use slean_rt::containers::TreeMapExt as _;
+        let cmp = slean_rt::containers::name::quick_cmp;
+        let p = m.size().checked_sub(self.base_size)?;
+        if p > self.later.len() || !self.later[..p].iter().all(|(k, _)| m.contains(cmp, k)) {
+            return None;
+        }
+        while self.prefixes.len() <= p {
+            let q = self.prefixes.len() - 1;
+            let (k, x) = self.later[q].clone();
+            let next = self.prefixes[q].clone().insert(cmp, k, x);
+            self.prefixes.push(next);
+        }
+        Some(self.prefixes[p].clone())
+    }
+}
+
+/// A `DeclarationRanges`' start, as (line, column): the order of the declarations in the text.
+fn range_start(v: &Obj) -> (u64, u64) {
+    use lean_types::lean::data::declaration_range::{
+        DeclarationRangeApi as _, DeclarationRanges, DeclarationRangesApi as _,
+    };
+    use lean_types::lean::data::position::PositionApi as _;
+    let p = DeclarationRanges::cast_ref(v).range().pos();
+    (
+        p.line().to_u64().unwrap_or(u64::MAX),
+        p.column().to_u64().unwrap_or(u64::MAX),
+    )
+}
+
 /// `p` moved down by `dl` lines.
 fn shift_pos(
     p: &lean_types::lean::data::position::Position,
@@ -1143,7 +1340,7 @@ fn shift_message(
 }
 
 /// A message log moved down by `dl` lines.
-fn shift_log(
+pub(crate) fn shift_log(
     log: &lean_types::lean::message::MessageLog,
     dl: i64,
 ) -> lean_types::lean::message::MessageLog {
@@ -1164,7 +1361,7 @@ fn shift_log(
 
 /// A snapshot whose messages moved down by `dl` lines (its interactive diagnostics, a cache of
 /// them, dropped).
-fn shift_snapshot(
+pub(crate) fn shift_snapshot(
     s: &lean_types::lean::language::basic::Snapshot,
     dl: i64,
 ) -> lean_types::lean::language::basic::Snapshot {

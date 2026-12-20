@@ -7,10 +7,12 @@
 //! `.ilean` are moved by lines on their own), but every request of the language server compares
 //! them with positions of the new text and turns them into lines and columns through the context's
 //! file map. [`Rebase`] moves each position at or after the old text's cut by the edit's byte
-//! shift, points each whitespace `Substring` of the old text into the new one, and gives every
-//! context the new text's file map. Positions and lines only: the edit kept every later line's
-//! columns and line numbers (the language server's splice declines an edit that moves lines), so
-//! messages, declaration ranges and the cached interactive diagnostics stay as they are.
+//! shift, points each whitespace `Substring` of the old text into the new one, gives every context
+//! the new text's file map and its environment as the patched states have it (the edited
+//! constants' declaration ranges, and when the edit moved lines the later declarations' ranges),
+//! and when lines moved, moves every message down by as many lines and drops the cached interactive
+//! diagnostics (their ranges are lines). The edit kept every later line's columns: the later
+//! commands start lines of their own.
 //!
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
@@ -28,6 +30,7 @@ use lean_types::lean::elab::info_tree::types::{
     InfoState, InfoStateApi, InfoTree, InfoTreeView, InfoView, PartialContextInfo,
     PartialContextInfoView, TermInfo, TermInfoApi,
 };
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::{
     DynamicSnapshot, DynamicSnapshotApi, Snapshot, SnapshotApi, SnapshotLeaf, SnapshotLeafApi,
     SnapshotTask, SnapshotTaskApi, SnapshotTree, SnapshotTreeApi,
@@ -53,10 +56,15 @@ const POSITION_FREE_CUSTOM_INFO: &[&str] = &[
 ];
 
 /// The move of an earlier version's commands onto the new text.
-pub struct Rebase {
+pub struct Rebase<'a> {
     /// Byte positions at or after this one (of the old text) move by `delta`.
     from: usize,
     delta: i64,
+    /// The lines the edit added (removed, when negative): the later messages move by as many.
+    dl: i64,
+    /// An info context's environment as the patched states have it.
+    env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
+    envs: HashMap<usize, LeanEnvironment>,
     /// The old text, whose `Substring`s are pointed into the new text.
     old_text: Obj,
     new_text: LString,
@@ -68,19 +76,25 @@ pub struct Rebase {
     keep: Vec<Obj>,
 }
 
-impl Rebase {
-    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes onto
-    /// `new_text`, whose file map is `new_file_map`.
+impl<'a> Rebase<'a> {
+    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes and `dl`
+    /// lines onto `new_text`, whose file map is `new_file_map`, each context's environment patched
+    /// by `env_patch`.
     pub fn new(
         from: usize,
         delta: i64,
+        dl: i64,
         old_text: &LString,
         new_text: &LString,
         new_file_map: &FileMap,
-    ) -> Rebase {
+        env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
+    ) -> Rebase<'a> {
         Rebase {
             from,
             delta,
+            dl,
+            env_patch,
+            envs: HashMap::new(),
             old_text: old_text.as_obj().clone(),
             new_text: new_text.clone(),
             new_file_map: new_file_map.clone(),
@@ -281,6 +295,10 @@ impl Rebase {
                 Info::of_field_redecl_info(FieldRedeclInfo::mk(stx))
             }
             InfoView::OfDelabTermInfo { i } => {
+                use lean_types::lean::elab::info_tree::types::DelabTermInfoApi as _;
+                if self.dl != 0 && i.location_q().get().is_some() {
+                    return Err("a later command's info tree holds a declaration location".into());
+                }
                 let t = self.term_info(i.to_term_info());
                 Info::of_delab_term_info(i.clone().with_to_term_info(t))
             }
@@ -319,14 +337,37 @@ impl Rebase {
         })
     }
 
-    fn context(&mut self, c: &PartialContextInfo) -> PartialContextInfo {
+    fn context(&mut self, c: &PartialContextInfo) -> Result<PartialContextInfo, String> {
         use lean_types::lean::elab::info_tree::types::CommandContextInfoApi as _;
-        match c.view() {
-            PartialContextInfoView::CommandCtx { info } => PartialContextInfo::command_ctx(
-                info.clone().with_file_map(self.file_map(info.file_map())),
-            ),
+        Ok(match c.view() {
+            PartialContextInfoView::CommandCtx { info } => {
+                let env = self.env(info.env())?;
+                let cmd_env = match info.cmd_env_q().get() {
+                    Some(e) => LOption::some(self.env(e)?),
+                    None => LOption::none(),
+                };
+                let file_map = self.file_map(info.file_map());
+                PartialContextInfo::command_ctx(
+                    info.clone()
+                        .with_env(env)
+                        .with_cmd_env_q(cmd_env)
+                        .with_file_map(file_map),
+                )
+            }
             _ => c.clone(),
+        })
+    }
+
+    /// An info context's environment patched, once per environment object.
+    fn env(&mut self, e: &LeanEnvironment) -> Result<LeanEnvironment, String> {
+        let addr = e.as_obj().addr();
+        if let Some(r) = self.envs.get(&addr) {
+            return Ok(r.clone());
         }
+        let r = (self.env_patch)(e)?;
+        self.keep.push(e.as_obj().clone());
+        self.envs.insert(addr, r.clone());
+        Ok(r)
     }
 
     fn file_map(&self, m: &FileMap) -> FileMap {
@@ -346,7 +387,7 @@ impl Rebase {
         }
         let r = match t.view() {
             InfoTreeView::Context { i, t: inner } => {
-                let c = self.context(i);
+                let c = self.context(i)?;
                 InfoTree::context(c, self.tree(inner)?)
             }
             InfoTreeView::Node { i, children } => {
@@ -416,7 +457,12 @@ impl Rebase {
 
     fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
         let t = self.opt_tree(s.info_tree_q())?;
-        Ok(s.clone().with_info_tree_q(t))
+        let s = if self.dl != 0 {
+            crate::reuse::batch::shift_snapshot(s, self.dl)
+        } else {
+            s.clone()
+        };
+        Ok(s.with_info_tree_q(t))
     }
 
     fn task<T: Value + Clone>(
@@ -492,8 +538,13 @@ impl Rebase {
         for t in s.snapshot_tasks().iter() {
             tasks.push(self.task(t, |r, v| r.snapshot_tree(v))?);
         }
-        Ok(s.clone()
-            .with_info_state(info)
+        let s = if self.dl != 0 {
+            let messages = crate::reuse::batch::shift_log(s.messages(), self.dl);
+            s.clone().with_messages(messages)
+        } else {
+            s.clone()
+        };
+        Ok(s.with_info_state(info)
             .with_snapshot_tasks(LArray::from_vec(tasks)))
     }
 

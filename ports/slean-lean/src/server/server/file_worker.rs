@@ -1177,8 +1177,18 @@ fn report_handle_tasks(
                 .collect();
             f.poll(ctx, doc, cancel_tk, &starts);
         }
-        // All of `ts` are (likely) in progress: report them.
+        // All of `ts` are (likely) in progress: report them. When none of them has a range, the
+        // client takes the file for processed: the references of the commands reported so far go
+        // out first, so that a go-to request then is not bent to the last version's references
+        // by the watchdog (the reporter sends them only after it waited once, and a run whose
+        // commands were spliced, spec 043 FR12, may wait only for tasks without a range).
         if !st.quiet() {
+            if ts
+                .iter()
+                .all(|t| !matches!(t.reporting_range().view(), ReportingRangeView::Some { .. }))
+            {
+                report_flush_info_trees(ctx, doc, st);
+            }
             report_send_file_progress(ctx, doc, &ts);
         }
         // Check again before committing to waiting.
@@ -1354,6 +1364,26 @@ fn report_handle_node(
         st.new_info_trees = new_info_trees;
         st.all_info_trees.push(itree.clone());
     }
+}
+
+/// The references of the info trees reported since the last update, as an update to the
+/// watchdog's (`$/lean/ileanInfoUpdate`).
+fn report_flush_info_trees(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs) {
+    if st.new_info_trees.is_empty() {
+        return;
+    }
+    let n = mk_ilean_info_update_notification(
+        doc.meta().clone(),
+        &lean_obj::LArray::from_vec(std::mem::take(&mut st.new_info_trees)),
+    );
+    let msg = notification_msg(
+        &n,
+        crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    send_out(ctx, output_message_of_msg(msg));
 }
 
 fn report_send_file_progress(

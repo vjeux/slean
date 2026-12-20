@@ -650,6 +650,21 @@ impl Reporting {
         if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
             return;
         }
+        // spec 043 FR12: the processor may take the later commands from the kept version, moved:
+        // wait for its decision, and stand down when it spliced them (the run then ends at once,
+        // the moved commands' references sent before the file is reported processed).
+        match crate::reuse::batch::lsp_splice(doc.meta().text().source()) {
+            crate::reuse::batch::LspSplice::Pending => return,
+            crate::reuse::batch::LspSplice::Spliced => {
+                log(doc, "the later commands were spliced");
+                self.outcome = Some(Outcome::Declined(
+                    "the later commands were spliced".to_string(),
+                ));
+                self.done = true;
+                return;
+            }
+            crate::reuse::batch::LspSplice::No => {}
+        }
         let mut diags: Vec<InteractiveDiagnostic> = doc_diagnostics(doc)
             .into_iter()
             .filter(|d| {

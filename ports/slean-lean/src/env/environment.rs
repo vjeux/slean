@@ -6909,6 +6909,57 @@ pub(crate) fn map_later_values(
     Ok(env)
 }
 
+/// spec 043 FR12: `env` with the state of the persistent extension at `idx` (a `NameMap`, as
+/// `declRangeExt`'s) replaced in each of its two views by what `f` gives for it: its private base
+/// environment's (`f(false, map)`) and its checked environment's (`f(true, map)`); `None` leaves a
+/// view as it is.
+pub(crate) fn map_name_map_state(
+    env: LeanEnvironment,
+    idx: usize,
+    f: &mut dyn FnMut(bool, &TreeMap<Name, Obj>) -> Result<Option<TreeMap<Name, Obj>>, String>,
+) -> Result<LeanEnvironment, String> {
+    let at = |exts: &LArray<Obj>| -> Option<Obj> {
+        let s = exts.get(idx)?.clone();
+        Some(crate::env::lazy_import::force(idx, s))
+    };
+    let mut env = env;
+    if let Some(s) = at(env.base().private().extensions()) {
+        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
+        if let Some(m) = f(false, TreeMap::<Name, Obj>::cast_ref(st.state()))? {
+            let patched = st.with_state(m.into_obj()).into_obj();
+            env = env.update_base(|b| {
+                b.update_private(|k| {
+                    k.update_extensions(|mut exts| {
+                        {
+                            let mut a = exts.make_mut();
+                            a.set(idx, patched);
+                        }
+                        exts
+                    })
+                })
+            });
+        }
+    }
+    let Some(k) = env.checked().try_get().cloned() else {
+        return Err("a checked environment is still being computed".into());
+    };
+    if let Some(s) = at(k.extensions()) {
+        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
+        if let Some(m) = f(true, TreeMap::<Name, Obj>::cast_ref(st.state()))? {
+            let patched = st.with_state(m.into_obj()).into_obj();
+            let k = k.update_extensions(|mut exts| {
+                {
+                    let mut a = exts.make_mut();
+                    a.set(idx, patched);
+                }
+                exts
+            });
+            env = env.with_checked(Task::pure(k));
+        }
+    }
+    Ok(env)
+}
+
 /// spec 043 FR3: `final_` with the entries of the simple persistent extension at `idx` (its state
 /// a list of the module's entries, newest first, and a `PersistentArray` of them in order: Lean's
 /// `moduleDocExt`) that `before` does not have mapped by `f`, in its private base environment:

@@ -26,9 +26,10 @@ pub const USAGE: &str =
       whole-text changes, one after the other. Prints, per kind of edit, the median time until
       the file worker reports the file processed. With --compare, each version's final
       diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
-      e.g. stock Lean's, implies --compare). With --hovers, each version's hovers at the start of
-      every identifier must also equal the fresh server's (spec 043 FR12: commands the server
-      spliced from an earlier version answer requests at the new text's positions). The server's
+      e.g. stock Lean's, implies --compare). With --hovers, each version's hovers and definitions
+      at the start of every identifier must also equal the fresh server's (spec 043 FR12:
+      commands the server spliced from an earlier version answer requests at the new text's
+      positions and lines). The server's
       splices (spec 043 FR12) are counted from its log too. Each --arg goes to the server,
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
@@ -173,7 +174,8 @@ impl Lsp {
         self.notify("initialized", json!({}))
     }
 
-    /// The hovers at `positions` (LSP line and character) of `uri`, in order.
+    /// The hovers and the definitions at `positions` (LSP line and character) of `uri`, in
+    /// order: each position's hover, then its definition.
     fn hovers(
         &mut self,
         uri: &str,
@@ -182,16 +184,21 @@ impl Lsp {
     ) -> Result<Vec<Value>, String> {
         let mut ids = BTreeMap::new();
         for (k, &(line, character)) in positions.iter().enumerate() {
-            let id = self.request(
-                "textDocument/hover",
-                json!({
-                    "textDocument": {"uri": uri},
-                    "position": {"line": line, "character": character},
-                }),
-            )?;
-            ids.insert(id, k);
+            for (m, method) in ["textDocument/hover", "textDocument/definition"]
+                .into_iter()
+                .enumerate()
+            {
+                let id = self.request(
+                    method,
+                    json!({
+                        "textDocument": {"uri": uri},
+                        "position": {"line": line, "character": character},
+                    }),
+                )?;
+                ids.insert(id, 2 * k + m);
+            }
         }
-        let mut out = vec![Value::Null; positions.len()];
+        let mut out = vec![Value::Null; 2 * positions.len()];
         let deadline = Instant::now() + timeout;
         while !ids.is_empty() {
             let v = self.next(deadline)?;
@@ -677,10 +684,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
+            // Answered fast: by the fast report (spec 031 FR99), or by the later commands taken
+            // from the version before, moved, which the fast report then leaves to the run
+            // (spec 043 FR12).
             if kind == "marked fast"
-                && !decision
-                    .as_deref()
-                    .is_some_and(|w| w.starts_with("fast report"))
+                && !decision.as_deref().is_some_and(|w| {
+                    w.starts_with("fast report") || w == "the later commands were spliced"
+                })
             {
                 expected_fast.push(format!(
                     "{} version {}: {}",
@@ -711,10 +721,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 let hover_diff = hovered
                     .iter()
                     .zip(&cold_hovers)
-                    .zip(&positions)
-                    .find(|((a, b), _)| a != b)
-                    .map(|((a, b), (l, c))| {
-                        format!("the hover at {}:{} is {a}, fresh {b}", l + 1, c)
+                    .enumerate()
+                    .find(|(_, (a, b))| a != b)
+                    .map(|(k, (a, b))| {
+                        let (l, c) = positions[k / 2];
+                        let what = if k % 2 == 0 { "hover" } else { "definition" };
+                        format!("the {what} at {}:{} is {a}, fresh {b}", l + 1, c)
                     });
                 if sorted(&cold) != sorted(&diagnostics) {
                     Some(format!(
