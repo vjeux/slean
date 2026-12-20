@@ -254,11 +254,12 @@ fn has_macro_scopes<C: SimpHost>(chk: &Checker<'_, C>, n: NameId) -> bool {
 
 /// `mkCast fvarId type deps eqs`: with no equation among `deps` the variable itself; else, for
 /// each equation `e : lhs = rhs` in turn, a `substCore (symm := true)` of the goal, whose type is
-/// `type` with the earlier equations' `rhs` replaced by their `lhs` (no dependent elimination: the
-/// goal free of `e`, and no other variable after `rhs` depending on `rhs` or `e`, so `revert`
-/// takes just those two): `revert`/`introNP`/`Eq.ndrec`/`clear` leave, instantiated,
-/// `@Eq.ndrec α lhs (fun rhs => goal) inner rhs e`, the innermost goal the variable itself. An
-/// instance's equation (`decSubsingleton`) declines.
+/// `type` with the earlier equations' `rhs` replaced by their `lhs` (no other variable after `rhs`
+/// depending on `rhs` or `e`, so `revert` takes just those two): `revert`/`introNP`/`Eq.ndrec`/
+/// `clear` leave, instantiated, `@Eq.ndrec α lhs (fun rhs => goal) inner rhs e`, the innermost goal
+/// the variable itself; where the goal depends on `e` (`depElim`), `@Eq.rec α lhs
+/// (fun rhs e => goal) inner rhs e`, `inner`'s goal with `e := Eq.refl lhs`. An instance's
+/// equation (`decSubsingleton`) declines.
 fn mk_cast<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     x: ExprId,
@@ -278,25 +279,36 @@ fn mk_cast<C: SimpHost>(
             }
         }
     }
-    // Each step's goal and the variable it eliminates, outermost first.
-    let mut steps: Vec<(ExprId, ExprId)> = Vec::with_capacity(hyps.len());
+    // Each step's goal, the variable it eliminates and whether the goal depends on the equation
+    // (`depElim`), outermost first.
+    let mut steps: Vec<(ExprId, ExprId, bool)> = Vec::with_capacity(hyps.len());
     let mut goal = ty;
     for &e in &hyps {
         let ety = chk.local_decl(e).expect("an equation's variable").ty;
         let Some((_, lhs, rhs)) = eq_q(chk, ety) else {
             return decline("simp: an automatically generated congruence theorem's equation");
         };
-        if contextual::contains_fvar(chk, goal, e) {
-            return decline("simp: an automatically generated congruence theorem's dependent cast");
-        }
+        let dep = contextual::contains_fvar(chk, goal, e);
         reverts_only(chk, rhs, e)?;
-        steps.push((goal, rhs));
+        steps.push((goal, rhs, dep));
+        // `type.replaceFVar a b`, then (`depElim`) `.replaceFVar h (← mkEqRefl b)`
         goal = replace_fvars(chk, goal, &[rhs], &[lhs]);
+        if dep {
+            let refl = mk_eq_refl(chk, lhs)?;
+            goal = replace_fvars(chk, goal, &[e], &[refl]);
+        }
     }
     let mut t = x;
-    for (&e, &(goal, rhs)) in hyps.iter().zip(&steps).rev() {
-        let motive = super::mk_lambda_fvars(chk, &[rhs], goal, false)?;
-        t = mk_eq_ndrec(chk, motive, t, e)?;
+    for (&e, &(goal, rhs, dep)) in hyps.iter().zip(&steps).rev() {
+        // `symm := true`: the major premise is the equation itself; `depElim` abstracts it too
+        // (`mkEqRec (← mkLambdaFVars #[a, h] type)`), else `mkEqNDRec (← mkLambdaFVars #[a] type)`.
+        t = if dep {
+            let motive = super::mk_lambda_fvars(chk, &[rhs, e], goal, false)?;
+            mk_eq_rec(chk, motive, t, e)?
+        } else {
+            let motive = super::mk_lambda_fvars(chk, &[rhs], goal, false)?;
+            mk_eq_ndrec(chk, motive, t, e)?
+        };
     }
     Ok(t)
 }
