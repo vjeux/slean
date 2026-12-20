@@ -2854,12 +2854,26 @@ pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
 /// The room an emptied arena keeps for the next store's terms ([`with_persistent_meta_checker`]).
 const ARENA_ROOM: usize = 1 << 16;
 
+/// The most expressions an overlay kept from call to call holds ([`with_persistent_meta_checker`]):
+/// past it, the next call empties it.
+const ARENA_KEEP_MAX: usize = 1 << 22;
+
+/// The decoded constants an overlay's calls hold for the store at most: at this many, the next call
+/// takes them into the store, emptying the overlay.
+const ARENA_COMMIT_AT: usize = 64;
+
 /// The Meta engine's arena between [`with_persistent_meta_checker`] calls: the checker's overlay
-/// (the terms decoded or made in earlier calls) and the store it is on.
+/// (the terms decoded or made in earlier calls) and the store it is on, the arena's own.
 #[derive(Default)]
 pub struct MetaArena {
     store: (u64, u64),
     parts: Option<(slean_term::LocalParts, slean_meta_arena::CheckerSeed)>,
+    /// The store the overlay is on, which no check takes or thaws (spec 014 FR15), and the
+    /// environment of the last call: the overlay is kept for the next call in the same environment
+    /// only, so that whether it is kept is the caller's own history. With a pooled store, which
+    /// checks on other threads take and thaw between questions, it was a matter of timing, and the
+    /// engine's names (Meta's name generator) and the answers' metavariables with it.
+    known: Option<Box<Known>>,
 }
 
 impl MetaArena {
@@ -2882,15 +2896,29 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     ctx: C,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
 ) -> R {
-    // The store the arena's overlay is on, when free: the overlay and the caller's records of it
-    // are kept (another store empties them, and checks on other threads take and give back
-    // stores between questions).
-    let prefer = arena.parts.is_some().then_some(arena.store.0);
-    with_known_in(&KNOWNS.get(), false, prefer, Some(env), |known| {
+    let mut own = arena
+        .known
+        .take()
+        .unwrap_or_else(|| Box::new(Known::new(false)));
+    let known = &mut *own;
+    let r = {
         reset_for(known, env);
         if known.store.is_none() {
             *known = Known::new(known.theorems);
             known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
+        }
+        let fits = arena
+            .parts
+            .as_ref()
+            .is_none_or(|(p, _)| p.num_exprs() <= ARENA_KEEP_MAX);
+        let pending = known.persist.len() + known.values_next.len();
+        let commit = pending >= ARENA_COMMIT_AT || (!fits && pending > 0);
+        if commit {
+            // The overlay goes: what the calls before decoded into it goes to the store first, for
+            // the overlays after it to find there instead of decoding it again.
+            let store = thaw_for(known, env);
+            let _ = decode_query(env, &store, known);
+            known.store = Some(store.freeze());
         }
         let skip = FxHashSet::default();
         let frozen = known.store.as_ref().expect("a frozen store");
@@ -2907,7 +2935,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
-        let same = arena.store == (known.id, known.thaws);
+        let same = arena.store == (known.id, known.thaws) && fits;
         let (kept, st, seed) = match arena.parts.take() {
             Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
             // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up
@@ -2940,8 +2968,11 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
         known.keep_loaded(imported, Vec::new(), asked);
+        known.memo.collect_grown();
         r
-    })
+    };
+    arena.known = Some(own);
+    r
 }
 
 /// Decodes `d` into `known` (its store thawed for the purpose and frozen again).

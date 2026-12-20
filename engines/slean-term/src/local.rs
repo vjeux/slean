@@ -275,6 +275,13 @@ pub struct LocalParts {
     eqv: EqvMemo,
 }
 
+impl LocalParts {
+    /// The number of the overlay's own expressions.
+    pub fn num_exprs(&self) -> usize {
+        self.exprs.len()
+    }
+}
+
 impl Drop for LocalParts {
     fn drop(&mut self) {
         if self.strs.is_empty()
