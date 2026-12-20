@@ -349,6 +349,9 @@ impl TaskManager {
         timeout: Option<std::time::Duration>,
         place: Place,
     ) -> bool {
+        // spec 010 FR56: the blocks this worker freed into other threads' pages, pushed before it
+        // waits (lock-free: no allocation, no lock)
+        crate::alloc::flush_remote_frees();
         park.woken.store(false, Ordering::Relaxed);
         let st = self.locked(lock);
         let rank = |p: &std::sync::Arc<Park>| p.rank.load(Ordering::Relaxed);

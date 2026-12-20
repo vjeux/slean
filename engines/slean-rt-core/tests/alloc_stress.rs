@@ -325,3 +325,93 @@ fn pages_freed_remotely_while_their_owner_sweeps() {
         free_block(b);
     }
 }
+
+/// spec 010 FR56, spec 003 FR23: runs of blocks freed into another thread's pages: owners fill
+/// pages with small Lean objects (one size per owner, so consecutive blocks share pages), keep
+/// allocating (their pages fill, are marked full and are claimed by the chains pushed into them),
+/// and hand batches of consecutive blocks to freeing threads, which free them in order (chains of
+/// up to 64 blocks of a page, pushed by one compare-and-swap) and flush when idle; every block keeps
+/// its tag until it is freed, once.
+#[test]
+fn runs_of_blocks_freed_into_another_threads_pages_go_back_as_chains() {
+    let pairs = std::thread::available_parallelism()
+        .map_or(2, |n| n.get() / 2)
+        .clamp(2, 8);
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut handles = Vec::new();
+    for p in 0..pairs {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<Block>>(8);
+        let stop_o = stop.clone();
+        handles.push(std::thread::spawn(move || {
+            let size = 16 + 16 * (p % 8);
+            let mut kept: Vec<Block> = Vec::new();
+            let mut i = 0usize;
+            while !stop_o.load(Ordering::Relaxed) {
+                let mut batch = Vec::with_capacity(300);
+                for _ in 0..300 {
+                    // SAFETY: a Lean object of a multiple of 8 bytes.
+                    let b = Block {
+                        p: unsafe { alloc_small(size) } as usize,
+                        size,
+                        align: 0,
+                    };
+                    // SAFETY: the fresh block.
+                    unsafe { write_tag(b) };
+                    batch.push(b);
+                }
+                // some stay with the owner, freed locally later: pages hold both kinds
+                i += 1;
+                if i % 3 == 0 {
+                    kept.extend(batch.drain(..100));
+                }
+                if tx.send(batch).is_err() {
+                    break;
+                }
+                if kept.len() > 3000 {
+                    for b in kept.drain(..1500) {
+                        free_block(b);
+                    }
+                }
+                if i % 64 == 0 {
+                    collect();
+                }
+            }
+            for b in kept {
+                free_block(b);
+            }
+        }));
+        handles.push(std::thread::spawn(move || {
+            // a heap of its own: its remote frees wait in chains
+            let own = alloc_small_block(64);
+            let mut n = 0usize;
+            while let Ok(batch) = rx.recv() {
+                for b in batch {
+                    free_block(b);
+                }
+                n += 1;
+                if n % 16 == 0 {
+                    slean_rt_core::alloc::flush_remote_frees();
+                }
+            }
+            free_block(own);
+        }));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(millis()));
+    stop.store(true, Ordering::Relaxed);
+    for h in handles {
+        h.join().expect("a stress thread");
+    }
+}
+
+/// A fresh tagged Lean object of `size` bytes.
+fn alloc_small_block(size: usize) -> Block {
+    // SAFETY: a Lean object of a multiple of 8 bytes.
+    let b = Block {
+        p: unsafe { alloc_small(size) } as usize,
+        size,
+        align: 0,
+    };
+    // SAFETY: the fresh block.
+    unsafe { write_tag(b) };
+    b
+}

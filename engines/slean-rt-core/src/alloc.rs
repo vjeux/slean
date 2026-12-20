@@ -271,10 +271,44 @@ const fn empty_heap() -> *mut Heap {
 struct Tls {
     heartbeat: Cell<u64>,
     heap: Cell<*mut Heap>,
+    /// spec 010 FR56: the blocks this thread freed into one page of another thread's, waiting to
+    /// go onto the page's remote list as one chain ([`free_remote_buffered`]): the page, its
+    /// segment, the chain's head and tail, and its length (0: none).
+    rf: [Chain; RF_SLOTS],
 }
 
+/// spec 010 FR56: a chain of blocks freed into one page of another thread's.
+struct Chain {
+    page: Cell<*mut Page>,
+    seg: Cell<*mut Segment>,
+    head: Cell<*mut Block>,
+    tail: Cell<*mut Block>,
+    count: Cell<u32>,
+}
+
+impl Chain {
+    const fn new() -> Chain {
+        Chain {
+            page: Cell::new(null_mut()),
+            seg: Cell::new(null_mut()),
+            head: Cell::new(null_mut()),
+            tail: Cell::new(null_mut()),
+            count: Cell::new(0),
+        }
+    }
+}
+
+/// spec 010 FR56: how many chains a thread keeps, one per page whose address picks its slot.
+const RF_SLOTS: usize = 8;
+
 thread_local! {
-    static TLS: Tls = const { Tls { heartbeat: Cell::new(0), heap: Cell::new(empty_heap()) } };
+    static TLS: Tls = const {
+        Tls {
+            heartbeat: Cell::new(0),
+            heap: Cell::new(empty_heap()),
+            rf: [const { Chain::new() }; RF_SLOTS],
+        }
+    };
 }
 
 // An exiting thread abandons its heap from a POSIX thread-specific data destructor (spec 010
@@ -345,7 +379,10 @@ unsafe extern "system" fn abandon_at_exit_win(h: *const core::ffi::c_void) {
 
 /// The thread-specific data destructor of `HEAP_KEY`: abandons the exiting thread's heap.
 unsafe extern "C" fn abandon_at_exit(h: *mut libc::c_void) {
-    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes.
+    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes. Its
+    // remote-free chain first (spec 010 FR56), while it still has a heap: from then on it frees at
+    // once.
+    flush_remote_frees();
     let _ = TLS.try_with(|t| t.heap.replace(empty_heap()));
     // SAFETY: I3: the exiting thread's own live heap (the value `init_heap` set), out of its `TLS`
     // so nothing allocates from it again; a later allocation installs a heap and sets the key anew.
@@ -930,9 +967,82 @@ unsafe fn free_block_now(p: *mut u8) {
                 free_local_slow(seg, pg);
             }
         } else {
-            free_remote(seg, pg, b);
+            free_remote_buffered(seg, pg, b);
         }
     }
+}
+
+/// spec 010 FR56: at most this many blocks wait in a thread's remote-free chain.
+const RF_MAX: u32 = 64;
+
+/// spec 010 FR56: frees the block `b` of another thread's page `pg`: onto the thread's chain of
+/// blocks freed into that page, pushed onto the page's remote list as one when a block of another
+/// page comes, when it holds [`RF_MAX`] blocks, or when the thread collects, goes idle or exits
+/// ([`flush_remote_frees`]). A thread dropping a structure another thread built frees runs of
+/// blocks of a page: one compare-and-swap, and one miss on the page's header, per run instead of
+/// per block (the speculative kernel's workers dropping what other threads allocated were 60% of
+/// `free_remote`'s 2.44% of a cold in-process cone's samples, perf-daemon's profile). A thread
+/// without a heap of its own (whose exit flushes nothing) frees at once.
+#[inline(never)]
+unsafe fn free_remote_buffered(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
+    // SAFETY: I2: a block of another thread's page, handed out and freed once (I5): until its
+    // chain is pushed it is on no list, and its page counts it as used, so the page stays
+    // assigned (no owner frees a page with a block out); the chain's links are this thread's.
+    unsafe {
+        let buffered = TLS
+            .try_with(|t| {
+                if t.heap.get() == empty_heap() {
+                    return false;
+                }
+                let c = &t.rf[((pg as usize >> 4) ^ (pg as usize >> 13)) % RF_SLOTS];
+                if c.page.get() == pg {
+                    (*b).next = c.head.get();
+                    c.head.set(b);
+                    let n = c.count.get() + 1;
+                    c.count.set(n);
+                    if n >= RF_MAX {
+                        flush(c);
+                    }
+                } else {
+                    flush(c);
+                    (*b).next = null_mut();
+                    c.page.set(pg);
+                    c.seg.set(seg);
+                    c.head.set(b);
+                    c.tail.set(b);
+                    c.count.set(1);
+                }
+                true
+            })
+            .unwrap_or(false);
+        if !buffered {
+            free_remote(seg, pg, b, b, 1);
+        }
+    }
+}
+
+/// Pushes the chain, if it holds blocks, onto its page's remote list.
+unsafe fn flush(c: &Chain) {
+    let n = c.count.replace(0);
+    if n == 0 {
+        return;
+    }
+    let pg = c.page.replace(null_mut());
+    // SAFETY: the chain's blocks are of `pg` (of its segment), linked head to tail, none on a list
+    // (see `free_remote_buffered`).
+    unsafe { free_remote(c.seg.get(), pg, c.head.get(), c.tail.get(), n) }
+}
+
+/// spec 010 FR56: pushes the blocks the calling thread freed into another thread's page and keeps
+/// in its chain ([`free_remote_buffered`]) onto that page's remote list: before it collects, goes
+/// idle or exits, so that no page waits on a thread that frees nothing more.
+pub fn flush_remote_frees() {
+    // SAFETY: the calling thread's own chains.
+    let _ = TLS.try_with(|t| {
+        for c in &t.rf {
+            unsafe { flush(c) }
+        }
+    });
 }
 
 #[inline(never)]
@@ -963,22 +1073,30 @@ unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
     }
 }
 
+/// Pushes the chain of `n` blocks of `pg` from `head` to `tail` (linked by their `next`) onto the
+/// page's remote list.
 #[inline(never)]
-unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
-    // SAFETY: I2: a thread other than the owner pushes its block onto the page's remote list with
-    // one compare-and-swap (Release: the block's link before the push), and touches the page after
+unsafe fn free_remote(
+    seg: *mut Segment,
+    pg: *mut Page,
+    head: *mut Block,
+    tail: *mut Block,
+    n: u32,
+) {
+    // SAFETY: I2: a thread other than the owner pushes its chain onto the page's remote list with
+    // one compare-and-swap (Release: the chain's links before the push), and touches the page after
     // it only when that compare-and-swap claimed the full page (`TF_CLAIMED`): its owner then frees
     // it, marks it full or queues it no more until it took it off the heap's remote page stack.
     // I3: the segment's heap stays live (and is the page's: a segment with an assigned page stays
-    // its heap's).
+    // its heap's). The count stays within its 16 bits: a page holds at most 8,192 blocks.
     unsafe {
-        let off = (b as usize - page_base(pg)) >> 3;
+        let off = (head as usize - page_base(pg)) >> 3;
         let mut w = (*pg).thread_free.load(Ordering::Relaxed);
         let claim = loop {
-            (*b).next = tf_head(pg, w);
+            (*tail).next = tf_head(pg, w);
             let claim = w & TF_FLAGS == TF_FULL;
             let new = (off << TF_OFF_SHIFT)
-                | (((tf_count(w) + 1) as usize) << TF_COUNT_SHIFT)
+                | (((tf_count(w) + n) as usize) << TF_COUNT_SHIFT)
                 | (w & TF_FLAGS)
                 | if claim { TF_CLAIMED } else { 0 };
             match (*pg).thread_free.compare_exchange_weak(
@@ -1162,6 +1280,7 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 /// than that stays, for a later call (an idle worker collects again after the delay). Does nothing
 /// on a thread that has not allocated.
 pub fn collect() -> bool {
+    flush_remote_frees();
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
         return false;
@@ -1176,6 +1295,7 @@ pub fn collect() -> bool {
 /// was just freed is not about to be used again. With the delay, a file worker kept 46 MiB of
 /// free pages resident across 16 edits of a Mathlib file (frontend's `heap_stats` census).
 pub fn collect_all_free() -> bool {
+    flush_remote_frees();
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
         return false;
@@ -1394,6 +1514,7 @@ pub fn burst_segments() -> usize {
 /// process (an LSP worker, a REPL, a big build) does not keep a peak's memory until it goes idle.
 /// Any other declaration costs a thread-local read and a comparison.
 pub fn after_declaration() {
+    flush_remote_frees();
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
         return;
@@ -2357,7 +2478,7 @@ mod tests {
                 Ordering::SeqCst,
             );
             // another thread's free of `b`: an ordinary push, the page not touched after it
-            free_remote(segment_of(b), pg, b as *mut Block);
+            free_remote(segment_of(b), pg, b as *mut Block, b as *mut Block, 1);
             assert_eq!(tf_count((*pg).thread_free.load(Ordering::SeqCst)), 2);
             collect();
             assert!(
@@ -2407,7 +2528,7 @@ mod tests {
             assert!((*pg).in_full, "the allocations moved on: the page is full");
             let n = mine.len();
             for &p in &mine {
-                free_remote(segment_of(p), pg, p as *mut Block);
+                free_remote(segment_of(p), pg, p as *mut Block, p as *mut Block, 1);
             }
             let w = (*pg).thread_free.load(Ordering::SeqCst);
             assert_eq!(tf_count(w), n as u32);
