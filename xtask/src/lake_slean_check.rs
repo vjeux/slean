@@ -5380,7 +5380,9 @@ pub fn run(args: &Args) -> Result<(), String> {
             as_slean_toolchain(&trace(&ppo), &stock_root, Path::new(native_env[0].1)),
         );
         let (fnat, fref) = (ir_files(&ppn), ir_files(&ppo));
-        if rn != ro || tn != to || fnat != fref {
+        // (slean's objects come from the modules' IR, spec 017 FR64, with `.olean` files too, so
+        // its jobs finish in another order, as in native mode below.)
+        if finishing_order_aside(&rn) != finishing_order_aside(&ro) || tn != to || fnat != fref {
             pp_wrong.push(format!(
                 "lake {}: slean {rn:?} {fnat:?}, stock Lake {ro:?} {fref:?}{}",
                 args.join(" "),
