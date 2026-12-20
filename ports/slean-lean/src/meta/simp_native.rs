@@ -155,6 +155,9 @@ pub(crate) struct SimpSeed {
     congr_none: Vec<ExprId>,
     /// The caller's `currRecDepth` and the context's `maxRecDepth` ([`SimpHost::simp_rec_depth`]).
     rec_depth: (u64, u64),
+    /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
+    /// outside simp (spec 023 FR83), and trace as Lean's do.
+    has_trace: bool,
     /// `tactic.skipAssignedInstances`
     skip_assigned_instances: bool,
     /// `backward.defeqAttrib.useBackward`
@@ -1077,8 +1080,33 @@ impl SimpHost for MetaCtx<'_> {
         ty: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
-        // instances.
-        synth_shadow::synth_instance_outside(chk, ty)
+        // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
+        // as Lean's), and where the native search declines (a `synthInstance.maxHeartbeats` of
+        // its own), from the state before the native search and with its heartbeats taken back.
+        if seed(chk).has_trace {
+            return match foreign::synth_instance(chk, ty)? {
+                Some(r) => Ok(r),
+                None => slean_meta_arena::decline(
+                    "simp: Lean's type class search on a term it cannot take",
+                ),
+            };
+        }
+        let cp = chk.ctx.arena.checkpoint();
+        let heartbeats = slean_leanobj::abi::heartbeats();
+        match synth_shadow::synth_instance_outside(chk, ty) {
+            Err(e)
+                if matches!(e.failure, slean_kernel::Failure::Decline)
+                    && slean_meta_arena::thrown(&e).is_none() =>
+            {
+                chk.ctx.arena.rollback(cp);
+                slean_leanobj::abi::set_heartbeats(heartbeats);
+                match foreign::synth_instance(chk, ty)? {
+                    Some(r) => Ok(r),
+                    None => Err(e),
+                }
+            }
+            r => r,
+        }
     }
 
     fn simp_skip_assigned_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -2012,18 +2040,6 @@ fn run(
     let ctx: SimpContext = sm.simp_ctx().clone();
     let promoting = matches!(mode, Mode::Promote);
     let reentry = std::rc::Rc::new(foreign::Reentry::of(sm));
-    let skip = |why: &'static str| -> Option<Box<Promoted>> {
-        if !promoting {
-            skip(why);
-        } else if slean_base::debug("simp-native-stats") {
-            with_counts(|c| {
-                *c.decline_reasons
-                    .entry(format!("skipped: {why}"))
-                    .or_insert(0) += 1
-            });
-        }
-        None
-    };
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
     let (simprocs, default_discharge, custom_methods, seval) =
@@ -2041,21 +2057,6 @@ fn run(
         methods.well_behaved_discharge()
     };
     let m = sm.meta_m();
-    // A trace class the engine's own steps would report on (Meta's unification, reduction and type
-    // class search, a congruence theorem's, `isDefEq`'s `diagnostics`, simp's debug messages, the
-    // profiler's nested nodes) is left to Lean's code to trace, but simp's own classes, whose
-    // messages the engine records ([`SimpTraces`]); other classes (the elaborator's, the
-    // compiler's, `grind`'s, the `split` tactic's, whose code simp's steps never run) are not the
-    // engine's.
-    if crate::data::data::options::traces_on_under(
-        &m.inner().options(),
-        &["Meta", "Debug", "congr", "diagnostics", "profiler"],
-    )
-    .iter()
-    .any(|k| !answered_trace_option(k))
-    {
-        return Ok(Ran::Answer(skip("traces")));
-    }
     let cfg = simp_config(ctx.config());
     let simprocs_on = {
         use lean_types::lean::data::options::OptionApi as _;
@@ -2068,6 +2069,10 @@ fn run(
         let curr = ctx.curr_rec_depth().to_u64().unwrap_or(u64::MAX);
         let max = ctx.to_cold().max_rec_depth().to_u64().unwrap_or(0);
         (curr, max)
+    };
+    let has_trace = {
+        use lean_types::lean::data::options::OptionsApi as _;
+        m.inner().options().has_trace()
     };
     let skip_assigned_instances = {
         use lean_types::lean::data::options::OptionApi as _;
@@ -2144,6 +2149,7 @@ fn run(
         trace_names: Vec::new(),
         congr_none: Vec::new(),
         rec_depth,
+        has_trace,
         skip_assigned_instances,
         use_backward_defeq,
         use_def_eq_attr,
@@ -2920,6 +2926,7 @@ crate::static_name! {
     TR_SIMP_BACKWARD_DEFEQ = "Meta.Tactic.simp.backwardDefEq";
     TR_SIMP_HEADS = "Meta.Tactic.simp.heads";
     TR_SIMP_GROUND = "Meta.Tactic.simp.ground";
+    TR_CONGR_THM = "congr.thm";
 }
 
 /// The `trace.Meta.Tactic.simp.*` classes enabled (`isTracingEnabledFor`), whose messages the
@@ -2934,55 +2941,20 @@ fn simp_traces(c: &crate::core::rt::core_m::CoreM<'_>) -> slean_meta_arena::simp
         backward_defeq: on(c, TR_SIMP_BACKWARD_DEFEQ.get()),
         heads: on(c, TR_SIMP_HEADS.get()),
         ground: on(c, TR_SIMP_GROUND.get()),
+        congr_thm: on(c, TR_CONGR_THM.get()),
     }
 }
 
 /// Whether any class of `t` is enabled.
 fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
-    t.rewrite || t.unify || t.discharge || t.congr || t.backward_defeq || t.heads || t.ground
-}
-
-/// Whether the option `k` (`trace.…`) enables only classes the engine's run answers for: simp's
-/// own, those the engine traces ([`simp_traces`]), the ones its run never reaches (`numSteps` and
-/// `all` are traced around it, `loopProtection` by its loop check), and their parent
-/// `Meta.Tactic.simp`, which enables those of them that inherit it; and classes under `Meta` that no
-/// step of a simp run traces (the generic `Meta.debug`, which `grind`'s and `do`'s code use, and
-/// structural recursion's `Meta.IndPredBelow`), whose messages other code makes.
-fn answered_trace_option(k: &Name) -> bool {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = k.clone();
-    loop {
-        let pre = match cur.view() {
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { .. } => return false,
-            NameView::Anonymous => break,
-        };
-        cur = pre;
-    }
-    parts.reverse();
-    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
-    match parts.as_slice() {
-        ["trace", "Meta", "Tactic", "simp"] => true,
-        ["trace", "Meta", "Tactic", "simp", c] => matches!(
-            *c,
-            "rewrite"
-                | "unify"
-                | "discharge"
-                | "congr"
-                | "backwardDefEq"
-                | "heads"
-                | "numSteps"
-                | "all"
-                | "loopProtection"
-                | "ground"
-        ),
-        ["trace", "Meta", "debug"] | ["trace", "Meta", "IndPredBelow", ..] => true,
-        _ => false,
-    }
+    t.rewrite
+        || t.unify
+        || t.discharge
+        || t.congr
+        || t.backward_defeq
+        || t.heads
+        || t.ground
+        || t.congr_thm
 }
 
 /// The messages `evs` the run traced, as Lean's simp builds them (Simp/Rewrite.lean, Main.lean,
@@ -3125,6 +3097,20 @@ fn traced_messages(
                     indent_expr(&e)
                 );
                 (TR_SIMP_BACKWARD_DEFEQ.get(), msg)
+            }
+            T::CongrThmGlobal { thm } => {
+                let thm = tr.enc(chk, thm);
+                let msg = m!("used global `", of_expr(&thm), "`");
+                (TR_CONGR_THM.get(), msg)
+            }
+            T::CongrThmArgKinds { decl } => {
+                let n = chk.ctx.name_obj(&chk.st, decl);
+                let msg = m!(
+                    "argKind mismatch while generating congr_simp theorem for `",
+                    of_name(&n),
+                    "`"
+                );
+                (TR_CONGR_THM.get(), msg)
             }
             T::GroundUnfolded { e, r } => {
                 let (e, r) = (tr.enc(chk, e), tr.enc(chk, r));

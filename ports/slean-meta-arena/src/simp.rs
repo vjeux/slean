@@ -106,6 +106,8 @@ pub struct SimpTraces {
     pub heads: bool,
     /// `Meta.Tactic.simp.ground`
     pub ground: bool,
+    /// `congr.thm` (`mkCongrSimp?`'s choice of a constant's `congr_simp` theorem)
+    pub congr_thm: bool,
 }
 
 /// A simp theorem as `ppSimpTheorem` prints it: its origin, priority and `:perm`.
@@ -276,6 +278,16 @@ pub enum SimpTrace {
         e: ExprId,
         /// Its unfolding.
         e2: ExprId,
+    },
+    /// `trace[congr.thm] "used global `{thm.proof.getAppFn}`"`
+    CongrThmGlobal {
+        /// The theorem's constant, at the function's universe levels.
+        thm: ExprId,
+    },
+    /// `trace[congr.thm] "argKind mismatch while generating congr_simp theorem for `{declName}`"`
+    CongrThmArgKinds {
+        /// The function's constant.
+        decl: NameId,
     },
     /// `trace[Meta.Tactic.simp.heads] "{repr e.toHeadIndex}"`
     Heads {
@@ -724,6 +736,9 @@ pub struct Simp {
     parent: Option<ExprId>,
     /// `congrCache`'s theorems `mkCongrSimpCore?` made, per function.
     auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<congr_core::AutoCongr>>>,
+    /// The functions whose constant's `congr_simp` theorem `mkCongrSimp?` has considered, which
+    /// it traces once (`congrCache`).
+    congr_consts: rustc_hash::FxHashSet<ExprId>,
 }
 
 impl Simp {
@@ -783,6 +798,7 @@ impl Simp {
             discharge_depth: 0,
             parent: None,
             auto_congr: FxHashMap::default(),
+            congr_consts: rustc_hash::FxHashSet::default(),
         }
     }
 }
@@ -2695,12 +2711,21 @@ fn try_auto_congr_theorem<C: SimpHost>(
             None => {
                 return decline("simp: an automatically generated congruence theorem to make");
             }
-            Some((thm_name, thm_kinds))
-                if thm_kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() =>
-            {
-                Some(chk.st.mk_const(thm_name, us))
+            Some((thm_name, thm_kinds)) => {
+                let first = s.congr_consts.insert(f);
+                if thm_kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
+                    let thm = chk.st.mk_const(thm_name, us);
+                    if first && s.traces.congr_thm {
+                        C::simp_trace(chk, SimpTrace::CongrThmGlobal { thm });
+                    }
+                    Some(thm)
+                } else {
+                    if first && s.traces.congr_thm {
+                        C::simp_trace(chk, SimpTrace::CongrThmArgKinds { decl: c });
+                    }
+                    None
+                }
             }
-            Some(_) => None,
         },
         _ => None,
     };
