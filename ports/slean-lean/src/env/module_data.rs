@@ -807,7 +807,9 @@ pub fn read_module_data_parts_of_mod(
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, usize::MAX) {
+        if let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, usize::MAX)
+        {
             return parts;
         }
         // a part slean serves only as a file (spec 017 FR45), or none
@@ -844,7 +846,9 @@ fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSum
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, limit) {
+        if let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, limit)
+        {
             return Ok((parts?, Vec::new()));
         }
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
@@ -970,7 +974,8 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     // the file system itself asked ([`on_disk`]).
     if !sig_on_disk
         && !on_disk(&m_file)
-        && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true, usize::MAX)
+        && let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, true, usize::MAX)
     {
         return parts;
     }

@@ -71,6 +71,20 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
     });
 }
 
+/// spec 017 DEC-13: the calling thread's import (its session's) asks the file system again from
+/// now on, as the next import would, its search-path directories kept: a file it saw is gone,
+/// another process having compacted a module pack into its directory's package pack (the package
+/// pack renamed into place, then the module pack deleted). Nothing to do outside an import.
+pub fn recheck() {
+    IMPORTS.with(|i| {
+        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        if i.begun.load(Ordering::Relaxed) == 0 {
+            return;
+        }
+        r.0 = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+    });
+}
+
 /// [`begin_import_in`] the search path (`Lean.searchPathRef`).
 pub fn begin_import() {
     let roots = crate::data::util::path::search_path_dirs();
