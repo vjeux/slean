@@ -104,6 +104,13 @@ impl JitEnv for OverlayEnv {
         }
         self.base.jitted(f)
     }
+
+    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
+        if self.extra.contains_key(f) {
+            return None;
+        }
+        self.base.facts(f)
+    }
 }
 
 /// Clones a `Decl::Fdecl` under a fresh local symbol name `new_name`, optionally renaming self-calls
