@@ -149,6 +149,7 @@ slean-base	panic	SINK	thread-local	thread	the buffer a test's panic report is ca
 slean-cadical	binding	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-cadical	open_win_temp_stream	SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-cli	main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
+slean-driver	lake_worker::forget_freed_session	FORGET	once	process	single background thread draining freed session ids for the interpreter (spec 044 OQ2), outside any session's state
 slean-driver	library_setup	ONCE	once	immutable	the library's setup, run once at start-up
 slean-driver	repl	CLIENT_DIR	thread-local	thread	the directory of the REPL client served on this thread, set from each client's first line when its session starts (begin_client, spec 034 FR6)
 slean-driver	repl	SERVE_PATH	once	subprocess-only	`slean repl --serve`'s socket, in the REPL server's own process (no session server runs there)
@@ -162,6 +163,7 @@ slean-driver	verify_batch	MEMORY_LIMIT_KB	atomic	subprocess-only	`slean verify-b
 slean-driver	verify_batch	NONCE	once	subprocess-only	the nonce of a verify-batch worker process, from its parent
 slean-driver	verify_batch	WORKERS	atomic	subprocess-only	the worker processes verify-batch started
 slean-driver	verify_batch::emit	OUT	lock	subprocess-only	serializes a verify-batch worker's report lines
+slean-fuzz	targets::slean_pack	CASE	atomic	process	monotone counter giving each fuzz pack case a distinct content id and filename
 slean-frontend	leanchecker::driver	INST_TO_STRING_STRING	static	immutable	global! reader of l_instToStringString: a builtin global its module initializer stores once, in the pristine phase
 slean-frontend	leanir::exts	CLASS_STATE_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedClassState_default: a builtin global its module initializer stores once, in the pristine phase
 slean-frontend	leanir::exts	CSIMP_STATE_DEFAULT	static	immutable	global! reader of l_Lean_Compiler_CSimp_instInhabitedState_default: a builtin global its module initializer stores once, in the pristine phase
@@ -2668,6 +2670,7 @@ slean-rt-core	rc_census	SITES	lock	process	the reference-count census (SLEAN_LOG
 slean-rt-core	rc_census	TOTALS	static	process	the reference-count census's totals, read only for a log
 slean-rt-core	rc_census::Symbols::shared	S	once	process	the executable's function symbols, loaded once for the censuses' reports (SLEAN_LOG=rc-census, heap-sites), read only for a log
 slean-rt-core	session	ENABLED	atomic	immutable	whether the process runs sessions, set once before them (enable)
+slean-rt-core	session	END_HOOK	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	session	FRESH	lock	immutable	the global cells whose session cells start from a fresh value (spec 044 FR11: IO.stdGenRef), registered by their initializers before any session
 slean-rt-core	session	FREED	atomic	process	how many sessions were freed, a count
 slean-rt-core	session	NEXT_ID	atomic	process	a counter giving each session its id, which is never reused

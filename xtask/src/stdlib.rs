@@ -542,29 +542,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         })
         .collect();
     for (name, a, b) in &steps {
-        let mut tries = 0;
-        loop {
-            let (ok, err) = build(a, b)?;
-            if ok {
-                break;
-            }
-            let new = if traps {
-                gate_add_unresolved(&link_file, &err)?
-            } else {
-                0
-            };
-            tries += 1;
-            if new == 0 || tries > 4 {
-                return Err(format!("cargo build of {name} ({}) failed", profile));
-            }
-            eprintln!(
-                "slean: the gate link of {name} left {new} more symbol(s) unresolved: PROVIDEd as traps, relinking"
-            );
+        let (ok, err) = build(a, b)?;
+        if !ok {
             if traps {
-                gate_link_files(&cc_for_trap(&args), &base_link)?;
+                let _ = gate_add_unresolved(&link_file, &err)?;
+                check_gate_unresolved(&out)?;
             }
+            return Err(format!("cargo build of {name} ({}) failed", profile));
         }
     }
+    // spec 006 FR15: hard-fail if gate-unresolved.txt holds any unresolved symbols (even stale
+    // entries from an earlier run) so missing Rust exports can never silently link as traps.
+    check_gate_unresolved(&out)?;
     let built: Vec<(PathBuf, &str)> = binaries
         .iter()
         .map(|(bin, name)| {
@@ -1935,6 +1924,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 006 FR15: `check_gate_unresolved` accepts a missing or empty `gate-unresolved.txt`
+    /// and hard-fails whenever one or more unresolved symbols are recorded, naming each symbol.
+    #[test]
+    fn gate_unresolved_refuses_non_empty_list() {
+        let dir = std::env::temp_dir().join(format!(
+            "slean-gate-unresolved-check-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(super::check_gate_unresolved(&dir).is_ok());
+        std::fs::write(dir.join("gate-unresolved.txt"), "\n  \n").unwrap();
+        assert!(super::check_gate_unresolved(&dir).is_ok());
+        std::fs::write(
+            dir.join("gate-unresolved.txt"),
+            "lean_st_ref_set\nl_missing_sym\n",
+        )
+        .unwrap();
+        let err = super::check_gate_unresolved(&dir).unwrap_err();
+        assert!(err.contains("lean_st_ref_set"), "{err}");
+        assert!(err.contains("l_missing_sym"), "{err}");
+        assert!(err.contains("2 unresolved symbol(s)"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 004 FR25: the thin-LTO builds carry no debug info unless --debuginfo asks for line
     /// tables; the memcheck and asan builds keep them; `--debuginfo` alone is refused; and the
     /// workspace's `release` profile sets no `debug`, while `release-debug` inherits it with
@@ -2411,6 +2425,22 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
         Ok(out)
     };
     gate_file(link_file)
+}
+
+/// spec 006 FR15: hard-fails if `dir/gate-unresolved.txt` holds any unresolved symbol so missing
+/// Rust exports (e.g. `lean_st_ref_set`) can never silently ship as gate traps.
+pub(crate) fn check_gate_unresolved(dir: &Path) -> Result<(), String> {
+    let list = gate_unresolved(dir);
+    if list.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<String> = list.into_iter().collect();
+    Err(format!(
+        "spec 006 FR15: {} holds {} unresolved symbol(s): {} — export every missing symbol in Rust before building or pushing",
+        dir.join("gate-unresolved.txt").display(),
+        names.len(),
+        names.join(", ")
+    ))
 }
 
 /// The symbols recorded as unresolved by earlier gate links (`gate-unresolved.txt`).

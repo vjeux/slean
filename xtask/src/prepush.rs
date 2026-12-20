@@ -485,6 +485,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // slean-data block for Lean.Meta.Tactic.Grind.Extension, which slean-grind swaps, broke every
     // push's workspace build).
     check_unique_swaps(&repo_root())?;
+    // spec 006 FR15: refuse pushing when target/slean/gate-unresolved.txt holds any unresolved
+    // symbol so missing Rust exports never silently ship as gate traps.
+    crate::stdlib::check_gate_unresolved(&repo_root().join("target/slean"))?;
     // spec 004 FR24: a file the pushed commits add back after main deleted it (a modify/delete
     // conflict resolved as "keep") is refused unless a pushed commit says it restores it (the
     // coordinator, Dec 12: runtime's b46 resurrected slean-elab-do's orig.rs, which 65e80d3ca had
