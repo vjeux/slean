@@ -3,8 +3,8 @@
 //! Internalize.lean), `Code.bind` (Bind.lean), eta-expansion, `DiscrM` (Simp/DiscrM.lean).
 
 use super::simp::{
-    ASimp, CtorInfo, CtorKey, Decl, FDI_MANY, FDI_MUST, FDI_ONCE, FSubst, JpSet, LeanArg, NameKey,
-    Res, name1, norm_expr_with, refresh_binder_name,
+    ASimp, CtorInfo, CtorKey, Decl, ExprKey, FDI_MANY, FDI_MUST, FDI_ONCE, FSubst, JpSet, LeanArg,
+    NameKey, Res, name1, norm_expr_with, refresh_binder_name,
 };
 use super::{AltN, ArgN, C, CasesN, CodeN, Kind, Span, Sync, V, Val, Var};
 use crate::compiler::lcnf::compiler_m::mk_fresh_fvar_id;
@@ -773,7 +773,7 @@ impl ASimp {
                 _ => None,
             },
             Val::Const(n, _, args) => {
-                let val = crate::compiler::lcnf::simp::find_ctor_val(m, n)?;
+                let val = self.ctor_val(m, n)?;
                 Some(CtorInfo::Ctor {
                     val,
                     args: self.a.args_of(*args).to_vec(),
@@ -792,7 +792,7 @@ impl ASimp {
         ctor_name: &Name,
         fields: Span,
     ) -> Res<(V, Option<CtorInfo>, Option<CtorKey>, Option<V>)> {
-        let Some(ctor_val) = crate::compiler::lcnf::simp::find_ctor_val(m, ctor_name) else {
+        let Some(ctor_val) = self.ctor_val(m, ctor_name) else {
             let msg = crate::m!(
                 "`",
                 crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
@@ -807,28 +807,41 @@ impl ASimp {
             .map(|&p| ArgN::Var(p))
             .collect();
         let discr_type = self.a.var(discr).ty.clone();
-        let ind = crate::compiler::lcnf::simp::get_ind_info(
-            m.inner_mut(),
-            &discr_type,
-            ctor_val.induct(),
-        )?;
+        let key = (ExprKey(discr_type), NameKey(ctor_val.induct().clone()));
+        let ind = match self.ind_info.get(&key) {
+            Some(r) => r.clone(),
+            None => {
+                let r = crate::compiler::lcnf::simp::get_ind_info(
+                    m.inner_mut(),
+                    &key.0.0,
+                    ctor_val.induct(),
+                )?
+                .map(|(us, params)| {
+                    let params: Vec<ArgN> = params
+                        .iter()
+                        .map(|p| match p.view() {
+                            lean_types::lean::compiler::lcnf::basic::ArgView::Fvar { fvar_id } => {
+                                match self.a.lookup(fvar_id) {
+                                    Some(x) => ArgN::Var(x),
+                                    None => ArgN::Type(Expr::fvar(fvar_id.clone())),
+                                }
+                            }
+                            lean_types::lean::compiler::lcnf::basic::ArgView::Type { expr } => {
+                                ArgN::Type(expr.clone())
+                            }
+                            _ => ArgN::Erased,
+                        })
+                        .collect();
+                    (us, params)
+                });
+                self.ind_info.insert(key, r.clone());
+                r
+            }
+        };
         Ok(match ind {
             Some((us, params)) => {
                 let mut ctor_args: Vec<ArgN> = Vec::with_capacity(params.len() + field_args.len());
-                for p in &params {
-                    ctor_args.push(match p.view() {
-                        lean_types::lean::compiler::lcnf::basic::ArgView::Fvar { fvar_id } => {
-                            match self.a.lookup(fvar_id) {
-                                Some(x) => ArgN::Var(x),
-                                None => ArgN::Type(Expr::fvar(fvar_id.clone())),
-                            }
-                        }
-                        lean_types::lean::compiler::lcnf::basic::ArgView::Type { expr } => {
-                            ArgN::Type(expr.clone())
-                        }
-                        _ => ArgN::Erased,
-                    });
-                }
+                ctor_args.extend(params);
                 ctor_args.extend(field_args);
                 let head = ctor_val.to_constant_val().name().clone();
                 let ekey = CtorKey::of_args(&self.a, &head, &us, &ctor_args);

@@ -259,7 +259,7 @@ impl ASimp {
             CtorInfo::NatVal(n) if n.to_u64() == Some(0) => nat_name("zero"),
             CtorInfo::NatVal(_) => nat_name("succ"),
         };
-        let Some(ctor_val) = crate::compiler::lcnf::simp::find_ctor_val(m, &ctor_name) else {
+        let Some(ctor_val) = self.ctor_val(m, &ctor_name) else {
             return Ok(None);
         };
         if !cs.type_name.key_eq(ctor_val.induct()) {
