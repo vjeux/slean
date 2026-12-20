@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
-               [--compare] [--reference BIN] [--versions] [--maps] [--out FILE] <file or dir>...
+               [--compare] [--hovers] [--reference BIN] [--versions] [--maps] [--out FILE]
+               <file or dir>...
       Editing sessions through the language server (spec 031 FR98, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
       LEAN_PATH, from --lean-path, finds the imports), then sent the versions of
@@ -25,7 +26,10 @@ pub const USAGE: &str =
       whole-text changes, one after the other. Prints, per kind of edit, the median time until
       the file worker reports the file processed. With --compare, each version's final
       diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
-      e.g. stock Lean's, implies --compare). Each --arg goes to the server,
+      e.g. stock Lean's, implies --compare). With --hovers, each version's hovers at the start of
+      every identifier must also equal the fresh server's (spec 043 FR12: commands the server
+      spliced from an earlier version answer requests at the new text's positions). The server's
+      splices (spec 043 FR12) are counted from its log too. Each --arg goes to the server,
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
@@ -167,6 +171,35 @@ impl Lsp {
             }
         }
         self.notify("initialized", json!({}))
+    }
+
+    /// The hovers at `positions` (LSP line and character) of `uri`, in order.
+    fn hovers(
+        &mut self,
+        uri: &str,
+        positions: &[(u64, u64)],
+        timeout: Duration,
+    ) -> Result<Vec<Value>, String> {
+        let mut ids = BTreeMap::new();
+        for (k, &(line, character)) in positions.iter().enumerate() {
+            let id = self.request(
+                "textDocument/hover",
+                json!({
+                    "textDocument": {"uri": uri},
+                    "position": {"line": line, "character": character},
+                }),
+            )?;
+            ids.insert(id, k);
+        }
+        let mut out = vec![Value::Null; positions.len()];
+        let deadline = Instant::now() + timeout;
+        while !ids.is_empty() {
+            let v = self.next(deadline)?;
+            if let Some(k) = v["id"].as_u64().and_then(|id| ids.remove(&id)) {
+                out[k] = v.get("result").cloned().unwrap_or(Value::Null);
+            }
+        }
+        Ok(out)
     }
 
     /// Waits until the file worker reports `uri` at `version` processed; the time it took and
@@ -352,6 +385,34 @@ struct Version {
     mismatch: Option<String>,
     /// What the server logged about the version's fast report (spec 031 FR99).
     fast: Option<String>,
+    /// With --hovers: the time until every hover of the version was answered, right after the
+    /// file was reported processed (requests in later commands wait for their elaboration, unless
+    /// the server spliced them, spec 043 FR12).
+    hovers_ms: Option<f64>,
+}
+
+/// spec 043 FR12: where `lsp-replay --hovers` asks for hovers in `text`: the start of every
+/// identifier (a letter after a character that is no identifier's), as LSP positions (lines, and
+/// UTF-16 code units within them), at most 400, evenly spread over a file that has more.
+pub(crate) fn hover_positions(text: &str) -> Vec<(u64, u64)> {
+    let ident = |c: char| c.is_alphanumeric() || c == '_' || c == '.' || c == '\'';
+    let mut out = Vec::new();
+    for (line, l) in text.lines().enumerate() {
+        let mut prev: Option<char> = None;
+        let mut col = 0u64;
+        for c in l.chars() {
+            if c.is_alphabetic() && !prev.is_some_and(ident) {
+                out.push((line as u64, col));
+            }
+            prev = Some(c);
+            col += c.len_utf16() as u64;
+        }
+    }
+    if out.len() > 400 {
+        let n = out.len();
+        out = (0..400).map(|k| out[k * n / 400]).collect();
+    }
+    out
 }
 
 /// The versions of a scenario file (tests/lsp-edits): the texts between
@@ -410,6 +471,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "out",
         "reference",
         "compare",
+        "hovers",
         "versions",
         "maps",
     ])?;
@@ -436,7 +498,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(r) => std::fs::canonicalize(r).map_err(|e| format!("{r}: {e}"))?,
         None => bin.clone(),
     };
-    let compare = args.has("compare") || args.value("reference").is_some();
+    let hovers = args.has("hovers");
+    let compare = hovers || args.has("compare") || args.value("reference").is_some();
     let maps = args.has("maps");
     let server_args: Vec<String> = args
         .flags
@@ -465,6 +528,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut fast_reports = 0usize;
     let mut declined: BTreeMap<String, usize> = BTreeMap::new();
     let mut contradicted: Vec<String> = Vec::new();
+    let mut splices = 0usize;
+    let mut splice_declined: BTreeMap<String, usize> = BTreeMap::new();
     let versions_mode = args.has("versions");
     // Directories stand for their `.lean` files.
     let mut files: Vec<PathBuf> = Vec::new();
@@ -513,7 +578,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .iter()
             .filter(|(k, _)| k == "SLEAN_LOG")
             .map(|(_, v)| v.as_str())
-            .chain(["server-fast"])
+            .chain(["server-fast", "incr"])
             .collect();
         session_env.push(("SLEAN_LOG".to_string(), logs.join(",")));
         let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
@@ -542,7 +607,22 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             let (took, diagnostics) = lsp
                 .processed(&uri, version, sent, timeout)
                 .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
-            session_versions.push((k, *kind, desc.clone(), took, diagnostics));
+            let asked = Instant::now();
+            let hovered = if hovers {
+                lsp.hovers(&uri, &hover_positions(text), timeout)?
+            } else {
+                Vec::new()
+            };
+            let hovers_ms = hovers.then(|| asked.elapsed().as_secs_f64() * 1000.0);
+            session_versions.push((
+                k,
+                *kind,
+                desc.clone(),
+                took,
+                diagnostics,
+                hovered,
+                hovers_ms,
+            ));
         }
         let (rss, peak, anon) = lsp.worker_memory();
         let tree = lsp.tree_memory();
@@ -587,9 +667,15 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 }
             } else if line.contains("the fast path is off") {
                 contradicted.push(format!("{}: {line}", rel.display()));
+            } else if let Some(rest) = line.strip_prefix("slean incr: ") {
+                if rest.starts_with("spliced ") {
+                    splices += 1;
+                } else if let Some(why) = rest.strip_prefix("declined: ") {
+                    *splice_declined.entry(why.to_string()).or_default() += 1;
+                }
             }
         }
-        for (k, kind, desc, took, diagnostics) in session_versions {
+        for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
             if kind == "marked fast"
                 && !decision
@@ -615,14 +701,30 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     }),
                 )?;
                 let (_, cold) = fresh.processed(&uri, 1, Instant::now(), timeout)?;
+                let positions = hover_positions(&texts[k].2);
+                let cold_hovers = if hovers {
+                    fresh.hovers(&uri, &positions, timeout)?
+                } else {
+                    Vec::new()
+                };
                 fresh.stop();
-                (sorted(&cold) != sorted(&diagnostics)).then(|| {
-                    format!(
+                let hover_diff = hovered
+                    .iter()
+                    .zip(&cold_hovers)
+                    .zip(&positions)
+                    .find(|((a, b), _)| a != b)
+                    .map(|((a, b), (l, c))| {
+                        format!("the hover at {}:{} is {a}, fresh {b}", l + 1, c)
+                    });
+                if sorted(&cold) != sorted(&diagnostics) {
+                    Some(format!(
                         "{} diagnostics after the edits, {} fresh",
                         diagnostics.as_array().map_or(0, Vec::len),
                         cold.as_array().map_or(0, Vec::len)
-                    )
-                })
+                    ))
+                } else {
+                    hover_diff
+                }
             } else {
                 None
             };
@@ -635,6 +737,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 diagnostics: diagnostics.as_array().map_or(0, Vec::len),
                 mismatch,
                 fast: decision,
+                hovers_ms,
             });
         }
     }
@@ -660,13 +763,19 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for v in &versions {
         by_kind.entry(v.kind).or_default().push(v);
     }
-    println!("| edit | versions | processed ms (median) | max ms |");
-    println!("|---|---|---|---|");
+    println!("| edit | versions | processed ms (median) | max ms | hovers answered ms (median) |");
+    println!("|---|---|---|---|---|");
     for (kind, vs) in &by_kind {
         let ms: Vec<f64> = vs.iter().map(|v| v.ms).collect();
         let max = ms.iter().cloned().fold(0.0f64, f64::max);
+        let hov: Vec<f64> = vs.iter().filter_map(|v| v.hovers_ms).collect();
+        let hov = if hov.is_empty() {
+            "-".to_string()
+        } else {
+            fmt_ms(median(hov))
+        };
         println!(
-            "| {kind} | {} | {} | {max:.0} |",
+            "| {kind} | {} | {} | {max:.0} | {hov} |",
             vs.len(),
             fmt_ms(median(ms))
         );
@@ -676,6 +785,17 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     println!(
         "lsp-replay: the server sent {fast_reports} fast reports and declined {} edits{}",
         declined.values().sum::<usize>(),
+        reasons
+            .iter()
+            .take(5)
+            .map(|(r, n)| format!("; {n}× {r}"))
+            .collect::<String>()
+    );
+    let mut reasons: Vec<(&String, &usize)> = splice_declined.iter().collect();
+    reasons.sort_by(|a, b| b.1.cmp(a.1));
+    println!(
+        "lsp-replay: the server spliced {splices} edits' later commands and declined {}{}",
+        splice_declined.values().sum::<usize>(),
         reasons
             .iter()
             .take(5)
@@ -695,7 +815,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         mismatches.len()
     );
     if !mismatches.is_empty() {
-        Err("lsp-replay: diagnostics after edits differ from a fresh server's".into())
+        Err("lsp-replay: diagnostics or hovers after edits differ from a fresh server's".into())
     } else if !contradicted.is_empty() {
         Err("lsp-replay: a full run contradicted a fast report".into())
     } else {

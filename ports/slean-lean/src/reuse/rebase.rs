@@ -1,0 +1,541 @@
+//! spec 043 FR12: a spliced command's snapshots moved onto the new text, for the language server.
+//! A command the cut-off gives back from an earlier version was parsed and elaborated at that
+//! version's byte positions: its syntax trees (`SourceInfo` positions, and the leading and
+//! trailing whitespace each token keeps as a `Substring` of the old text), its info trees (the
+//! syntax of every node, the file map of every context), its parser state and its snapshot tasks'
+//! reporting ranges. A batch run reads none of them after the splice (its messages and its
+//! `.ilean` are moved by lines on their own), but every request of the language server compares
+//! them with positions of the new text and turns them into lines and columns through the context's
+//! file map. [`Rebase`] moves each position at or after the old text's cut by the edit's byte
+//! shift, points each whitespace `Substring` of the old text into the new one, and gives every
+//! context the new text's file map. Positions and lines only: the edit kept every later line's
+//! columns and line numbers (the language server's splice declines an edit that moves lines), so
+//! messages, declaration ranges and the cached interactive diagnostics stay as they are.
+//!
+//! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
+//! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
+
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{
+    PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
+    Syntax, SyntaxApi, SyntaxView,
+};
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::elab::info_tree::types::{
+    ChoiceInfo, ChoiceInfoApi, CommandInfo, CommandInfoApi, CompletionInfo, CompletionInfoView,
+    DocInfo, DocInfoApi, ElabInfo, ElabInfoApi, FieldRedeclInfo, FieldRedeclInfoApi, Info,
+    InfoState, InfoStateApi, InfoTree, InfoTreeView, InfoView, PartialContextInfo,
+    PartialContextInfoView, TermInfo, TermInfoApi,
+};
+use lean_types::lean::language::basic::{
+    DynamicSnapshot, DynamicSnapshotApi, Snapshot, SnapshotApi, SnapshotLeaf, SnapshotLeafApi,
+    SnapshotTask, SnapshotTaskApi, SnapshotTree, SnapshotTreeApi,
+};
+use lean_types::lean::language::lean::types::{
+    CommandElaboratingSnapshot, CommandElaboratingSnapshotApi, CommandParsedSnapshot,
+    CommandParsedSnapshotApi, CommandResultSnapshot, CommandResultSnapshotApi,
+};
+use lean_types::prelude::*;
+use std::collections::HashMap;
+
+/// The custom info nodes whose value holds no position (Lean's own: the linters' group, an
+/// asynchronously elaborated body's marker and the body itself, a coercion's expanded declarations,
+/// `simp`'s unused-argument mask, a failed `#guard_msgs`' text): only their syntax moves. Any other
+/// value (an inlay hint's position, a "try this" suggestion's range, a package's own) declines.
+const POSITION_FREE_CUSTOM_INFO: &[&str] = &[
+    "Lean.Elab.LinterInfoGroup",
+    "Lean.Elab.Term.AsyncBodyInfo",
+    "Lean.Elab.Term.BodyInfo",
+    "Lean.Elab.Term.CoeExpansionTrace",
+    "Lean.Elab.Tactic.UnusedSimpArgsInfo",
+    "Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure",
+];
+
+/// The move of an earlier version's commands onto the new text.
+pub struct Rebase {
+    /// Byte positions at or after this one (of the old text) move by `delta`.
+    from: usize,
+    delta: i64,
+    /// The old text, whose `Substring`s are pointed into the new text.
+    old_text: Obj,
+    new_text: LString,
+    new_file_map: FileMap,
+    /// Rebased syntax and info trees by the address of the original (kept alive in `keep`), so
+    /// that shared subtrees stay shared and are moved once.
+    syntax: HashMap<usize, Syntax>,
+    trees: HashMap<usize, InfoTree>,
+    keep: Vec<Obj>,
+}
+
+impl Rebase {
+    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes onto
+    /// `new_text`, whose file map is `new_file_map`.
+    pub fn new(
+        from: usize,
+        delta: i64,
+        old_text: &LString,
+        new_text: &LString,
+        new_file_map: &FileMap,
+    ) -> Rebase {
+        Rebase {
+            from,
+            delta,
+            old_text: old_text.as_obj().clone(),
+            new_text: new_text.clone(),
+            new_file_map: new_file_map.clone(),
+            syntax: HashMap::new(),
+            trees: HashMap::new(),
+            keep: Vec::new(),
+        }
+    }
+
+    fn pos(&self, p: &PosRaw) -> PosRaw {
+        let b = p.byte_idx().to_u64().unwrap_or(u64::MAX);
+        if (b as usize) < self.from {
+            return p.clone();
+        }
+        let moved = (b as i64 + self.delta).max(0) as u64;
+        PosRaw::mk(Nat::from_u64(moved))
+    }
+
+    fn substring(&self, s: &SubstringRaw) -> SubstringRaw {
+        if !s.str().as_obj().ptr_eq(&self.old_text) {
+            return s.clone();
+        }
+        SubstringRaw::mk(
+            self.new_text.clone(),
+            self.pos(s.start_pos()),
+            self.pos(s.stop_pos()),
+        )
+    }
+
+    fn info(&self, i: &SourceInfo) -> SourceInfo {
+        match i.view() {
+            SourceInfoView::Original {
+                leading,
+                pos,
+                trailing,
+                end_pos,
+            } => SourceInfo::original(
+                self.substring(leading),
+                self.pos(pos),
+                self.substring(trailing),
+                self.pos(end_pos),
+            ),
+            SourceInfoView::Synthetic {
+                pos,
+                end_pos,
+                canonical,
+            } => SourceInfo::synthetic(self.pos(pos), self.pos(end_pos), canonical),
+            _ => i.clone(),
+        }
+    }
+
+    /// `stx` with its positions moved.
+    pub fn syntax(&mut self, stx: &Syntax) -> Syntax {
+        let addr = stx.as_obj().addr();
+        if let Some(s) = self.syntax.get(&addr) {
+            return s.clone();
+        }
+        let r = match stx.view() {
+            SyntaxView::Missing => stx.clone(),
+            SyntaxView::Node { info, kind, args } => {
+                let args: Vec<Syntax> = args.iter().map(|a| self.syntax(a)).collect();
+                Syntax::node(self.info(info), kind.clone(), LArray::from_vec(args))
+            }
+            SyntaxView::Atom { info, val } => Syntax::atom(self.info(info), val.clone()),
+            SyntaxView::Ident {
+                info,
+                raw_val,
+                val,
+                preresolved,
+            } => Syntax::ident(
+                self.info(info),
+                self.substring(raw_val),
+                val.clone(),
+                preresolved.clone(),
+            ),
+            _ => stx.clone(),
+        };
+        self.keep.push(stx.as_obj().clone());
+        self.syntax.insert(addr, r.clone());
+        r
+    }
+
+    fn opt_syntax(&mut self, s: &LOption<Syntax>) -> LOption<Syntax> {
+        LOption::from_option(s.get().map(|s| self.syntax(s)))
+    }
+
+    fn elab_info(&mut self, e: &ElabInfo) -> ElabInfo {
+        let stx = self.syntax(e.stx());
+        e.clone().with_stx(stx)
+    }
+
+    fn term_info(&mut self, t: &TermInfo) -> TermInfo {
+        let e = self.elab_info(t.to_elab_info());
+        t.clone().with_to_elab_info(e)
+    }
+
+    fn completion(&mut self, c: &CompletionInfo) -> CompletionInfo {
+        match c.view() {
+            CompletionInfoView::Dot {
+                term_info,
+                expected_type_q,
+            } => CompletionInfo::dot(self.term_info(term_info), expected_type_q.clone()),
+            CompletionInfoView::Id {
+                stx,
+                id,
+                dangling_dot,
+                lctx,
+                expected_type_q,
+            } => CompletionInfo::id(
+                self.syntax(stx),
+                id.clone(),
+                dangling_dot,
+                lctx.clone(),
+                expected_type_q.clone(),
+            ),
+            CompletionInfoView::DotId {
+                stx,
+                id,
+                lctx,
+                expected_type_q,
+            } => CompletionInfo::dot_id(
+                self.syntax(stx),
+                id.clone(),
+                lctx.clone(),
+                expected_type_q.clone(),
+            ),
+            CompletionInfoView::FieldId {
+                stx,
+                id,
+                lctx,
+                struct_name,
+            } => CompletionInfo::field_id(
+                self.syntax(stx),
+                id.clone(),
+                lctx.clone(),
+                struct_name.clone(),
+            ),
+            CompletionInfoView::NamespaceId { stx } => {
+                CompletionInfo::namespace_id(self.syntax(stx))
+            }
+            CompletionInfoView::Option { stx } => CompletionInfo::option(self.syntax(stx)),
+            CompletionInfoView::ErrorName { stx, partial_id } => {
+                CompletionInfo::error_name(self.syntax(stx), self.syntax(partial_id))
+            }
+            CompletionInfoView::EndSection {
+                stx,
+                id_q,
+                dangling_dot,
+                scope_names,
+            } => CompletionInfo::end_section(
+                self.syntax(stx),
+                id_q.clone(),
+                dangling_dot,
+                scope_names.clone(),
+            ),
+            CompletionInfoView::Tactic { stx } => CompletionInfo::tactic(self.syntax(stx)),
+            _ => c.clone(),
+        }
+    }
+
+    /// An info node's payload with its syntax moved; `Err` for one this module cannot see into.
+    fn info_node(&mut self, i: &Info) -> Result<Info, String> {
+        Ok(match i.view() {
+            InfoView::OfTacticInfo { i } => {
+                let e = self.elab_info(i.to_elab_info());
+                Info::of_tactic_info(i.clone().with_to_elab_info(e))
+            }
+            InfoView::OfTermInfo { i } => Info::of_term_info(self.term_info(i)),
+            InfoView::OfPartialTermInfo { i } => {
+                let e = self.elab_info(i.to_elab_info());
+                Info::of_partial_term_info(i.clone().with_to_elab_info(e))
+            }
+            InfoView::OfCommandInfo { i } => {
+                let e = self.elab_info(i.to_elab_info());
+                Info::of_command_info(CommandInfo::mk(e))
+            }
+            InfoView::OfMacroExpansionInfo { i } => {
+                let stx = self.syntax(i.stx());
+                let output = self.syntax(i.output());
+                Info::of_macro_expansion_info(i.clone().with_stx(stx).with_output(output))
+            }
+            InfoView::OfOptionInfo { i } => {
+                let stx = self.syntax(i.stx());
+                Info::of_option_info(i.clone().with_stx(stx))
+            }
+            InfoView::OfErrorNameInfo { i } => {
+                let stx = self.syntax(i.stx());
+                Info::of_error_name_info(i.clone().with_stx(stx))
+            }
+            InfoView::OfFieldInfo { i } => {
+                let stx = self.syntax(i.stx());
+                Info::of_field_info(i.clone().with_stx(stx))
+            }
+            InfoView::OfCompletionInfo { i } => Info::of_completion_info(self.completion(i)),
+            InfoView::OfFVarAliasInfo { .. } => i.clone(),
+            InfoView::OfFieldRedeclInfo { i } => {
+                let stx = self.syntax(i.stx());
+                Info::of_field_redecl_info(FieldRedeclInfo::mk(stx))
+            }
+            InfoView::OfDelabTermInfo { i } => {
+                let t = self.term_info(i.to_term_info());
+                Info::of_delab_term_info(i.clone().with_to_term_info(t))
+            }
+            InfoView::OfChoiceInfo { i } => {
+                let e = self.elab_info(i.to_elab_info());
+                Info::of_choice_info(ChoiceInfo::mk(e))
+            }
+            InfoView::OfChoiceResolutionInfo { i } => {
+                let stx = self.syntax(i.stx());
+                Info::of_choice_resolution_info(i.clone().with_stx(stx))
+            }
+            InfoView::OfDocInfo { i } => {
+                let e = self.elab_info(i.to_elab_info());
+                Info::of_doc_info(DocInfo::mk(e))
+            }
+            InfoView::OfDocElabInfo { i } => {
+                let e = self.elab_info(i.to_elab_info());
+                Info::of_doc_elab_info(i.clone().with_to_elab_info(e))
+            }
+            InfoView::OfCustomInfo { i } => {
+                use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
+                let ty = crate::doc::elab::doc_string::dynamic_type_name(i.value().as_obj());
+                let ty = crate::env::module_data::name_string(ty);
+                if !POSITION_FREE_CUSTOM_INFO.contains(&ty.as_str()) {
+                    return Err(format!(
+                        "a later command's info tree holds a custom info node ({ty})"
+                    ));
+                }
+                let stx = self.syntax(i.stx());
+                Info::of_custom_info(i.clone().with_stx(stx))
+            }
+            InfoView::OfUserWidgetInfo { .. } => {
+                return Err("a later command's info tree holds a widget".into());
+            }
+            _ => return Err("a later command's info tree holds an unknown node".into()),
+        })
+    }
+
+    fn context(&mut self, c: &PartialContextInfo) -> PartialContextInfo {
+        use lean_types::lean::elab::info_tree::types::CommandContextInfoApi as _;
+        match c.view() {
+            PartialContextInfoView::CommandCtx { info } => PartialContextInfo::command_ctx(
+                info.clone().with_file_map(self.file_map(info.file_map())),
+            ),
+            _ => c.clone(),
+        }
+    }
+
+    fn file_map(&self, m: &FileMap) -> FileMap {
+        use lean_types::lean::data::position::FileMapApi as _;
+        if m.source().as_obj().ptr_eq(&self.old_text) {
+            self.new_file_map.clone()
+        } else {
+            m.clone()
+        }
+    }
+
+    /// `t` with its syntax and contexts moved.
+    pub fn tree(&mut self, t: &InfoTree) -> Result<InfoTree, String> {
+        let addr = t.as_obj().addr();
+        if let Some(r) = self.trees.get(&addr) {
+            return Ok(r.clone());
+        }
+        let r = match t.view() {
+            InfoTreeView::Context { i, t: inner } => {
+                let c = self.context(i);
+                InfoTree::context(c, self.tree(inner)?)
+            }
+            InfoTreeView::Node { i, children } => {
+                let i = self.info_node(i)?;
+                InfoTree::node(i, self.trees_array(children)?)
+            }
+            _ => t.clone(),
+        };
+        self.keep.push(t.as_obj().clone());
+        self.trees.insert(addr, r.clone());
+        Ok(r)
+    }
+
+    fn trees_array(
+        &mut self,
+        a: &lean_types::lean::data::persistent_array::PersistentArray<InfoTree>,
+    ) -> Result<lean_types::lean::data::persistent_array::PersistentArray<InfoTree>, String> {
+        use slean_rt::containers::persistent_array::PersistentArrayExt as _;
+        let mut items = Vec::new();
+        a.foldl((), |(), t: &InfoTree| {
+            items.push(t.clone());
+        });
+        let mut out = lean_types::lean::data::persistent_array::PersistentArray::empty();
+        for t in items {
+            out = out.push(self.tree(&t)?);
+        }
+        Ok(out)
+    }
+
+    fn opt_tree(&mut self, t: &LOption<InfoTree>) -> Result<LOption<InfoTree>, String> {
+        Ok(match t.get() {
+            Some(t) => LOption::some(self.tree(t)?),
+            None => LOption::none(),
+        })
+    }
+
+    /// An info state's trees and the holes' assignments moved; a lazy assignment (the info trees
+    /// of a task the command spawned) is the task's finished tree, moved: the version the command
+    /// comes from was reported to its end, every task of it finished.
+    fn info_state(&mut self, s: &InfoState) -> Result<InfoState, String> {
+        use slean_rt::containers::PersistentHashMapExt as _;
+        let trees = self.trees_array(s.trees())?;
+        let mut assignment =
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+        let mut entries = Vec::new();
+        s.assignment().foldl((), |(), k, v: &InfoTree| {
+            entries.push((k.clone(), v.clone()));
+        });
+        for (k, v) in entries {
+            assignment = assignment.insert(k, self.tree(&v)?);
+        }
+        let mut lazy = lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+        let mut entries = Vec::new();
+        s.lazy_assignment()
+            .foldl((), |(), k, v: &lean_types::Task<InfoTree>| {
+                entries.push((k.clone(), v.clone()));
+            });
+        for (k, v) in entries {
+            let t = self.tree(v.get())?;
+            lazy = lazy.insert(k, lean_types::Task::pure(t));
+        }
+        Ok(s.clone()
+            .with_trees(trees)
+            .with_assignment(assignment)
+            .with_lazy_assignment(lazy))
+    }
+
+    fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
+        let t = self.opt_tree(s.info_tree_q())?;
+        Ok(s.clone().with_info_tree_q(t))
+    }
+
+    fn task<T: Value + Clone>(
+        &mut self,
+        t: &SnapshotTask<T>,
+        f: impl FnOnce(&mut Self, &T) -> Result<T, String>,
+    ) -> Result<SnapshotTask<T>, String> {
+        use lean_types::lean::language::basic::{ReportingRange, ReportingRangeView};
+        let v = t.task().get().clone();
+        let v = f(self, &v)?;
+        let stx = self.opt_syntax(t.stx_q());
+        let range = match t.reporting_range().view() {
+            ReportingRangeView::Some { range } => {
+                use lean_types::lean::syntax::{Range, RangeApi as _};
+                ReportingRange::some(Range::mk(self.pos(range.start()), self.pos(range.stop())))
+            }
+            _ => t.reporting_range().clone(),
+        };
+        Ok(t.clone()
+            .with_stx_q(stx)
+            .with_reporting_range(range)
+            .with_task(lean_types::Task::pure(v)))
+    }
+
+    fn snapshot_tree(&mut self, t: &SnapshotTree) -> Result<SnapshotTree, String> {
+        let element = self.snapshot(t.element())?;
+        let mut children = Vec::new();
+        for c in t.children().iter() {
+            children.push(self.task(c, |r, v| r.snapshot_tree(v))?);
+        }
+        Ok(SnapshotTree::mk(element, LArray::from_vec(children)))
+    }
+
+    /// A dynamic snapshot (an elaborator's own, such as a tactic block's): the tree it reports
+    /// moved, and in place of its value (which only the next version's reuse inside the command
+    /// reads: a tactic block's snapshots, whose info trees hold the earlier version's positions) that
+    /// tree itself, a `SnapshotTree`, which no elaborator takes for its old snapshot, so that an edit
+    /// inside a spliced command elaborates it afresh.
+    fn dynamic(&mut self, d: &DynamicSnapshot) -> Result<DynamicSnapshot, String> {
+        let tree = SnapshotTree::from_obj(
+            lean_obj::closure::Closure::cast_ref(d.to_snapshot_tree_m())
+                .apply1(crate::elab::language::basic::default_transform().into_obj()),
+        );
+        let moved = self.snapshot_tree(&tree)?;
+        let tree_fn = lean_obj::closure::Closure::from_fn_with(
+            vec![moved.clone().into_obj()],
+            1,
+            |caps, args| {
+                let t = SnapshotTree::cast_ref(&caps[0]).clone();
+                let trans =
+                    lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(&args[0]);
+                crate::elab::language::basic::tree_transform(t, trans)
+            },
+        );
+        let val = crate::doc::elab::doc_string::dynamic_mk(
+            crate::data::names::printed_name("Lean.Language.SnapshotTree").as_obj(),
+            moved.clone().into_obj(),
+        );
+        Ok(DynamicSnapshot::mk(
+            Value::from_obj(val),
+            Value::from_obj(tree_fn.into_obj()),
+        ))
+    }
+
+    /// A command state's info trees and snapshot tasks moved.
+    pub fn cmd_state(
+        &mut self,
+        s: &lean_types::lean::elab::command::State,
+    ) -> Result<lean_types::lean::elab::command::State, String> {
+        use lean_types::lean::elab::command::StateApi as _;
+        let info = self.info_state(s.info_state())?;
+        let mut tasks = Vec::new();
+        for t in s.snapshot_tasks().iter() {
+            tasks.push(self.task(t, |r, v| r.snapshot_tree(v))?);
+        }
+        Ok(s.clone()
+            .with_info_state(info)
+            .with_snapshot_tasks(LArray::from_vec(tasks)))
+    }
+
+    fn result(&mut self, r: &CommandResultSnapshot) -> Result<CommandResultSnapshot, String> {
+        let s = self.snapshot(r.to_snapshot())?;
+        let cmd_state = self.cmd_state(r.cmd_state())?;
+        Ok(r.clone().with_to_snapshot(s).with_cmd_state(cmd_state))
+    }
+
+    fn elaborating(
+        &mut self,
+        e: &CommandElaboratingSnapshot,
+    ) -> Result<CommandElaboratingSnapshot, String> {
+        let s = self.snapshot(e.to_snapshot())?;
+        let elab = self.task(e.elab_snap(), |r, v| r.dynamic(v))?;
+        let result = self.task(e.result_snap(), |r, v| r.result(v))?;
+        let info = self.task(e.info_tree_snap(), |r, v: &SnapshotLeaf| {
+            let s = r.snapshot(v.to_snapshot())?;
+            Ok(SnapshotLeaf::mk(s))
+        })?;
+        let report = self.task(e.report_snap(), |r, v| r.snapshot_tree(v))?;
+        Ok(e.clone()
+            .with_to_snapshot(s)
+            .with_elab_snap(elab)
+            .with_result_snap(result)
+            .with_info_tree_snap(info)
+            .with_report_snap(report))
+    }
+
+    /// A command's snapshots moved onto the new text (its next command left as it is: the splice
+    /// links the moved commands).
+    pub fn command(&mut self, c: &CommandParsedSnapshot) -> Result<CommandParsedSnapshot, String> {
+        use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi as _};
+        let s = self.snapshot(c.to_snapshot())?;
+        let stx = self.syntax(c.stx());
+        let ps: &ModuleParserState = c.parser_state();
+        let ps = ps.clone().with_pos(self.pos(ps.pos()));
+        let elab = self.elaborating(c.elab_snap())?;
+        Ok(c.clone()
+            .with_to_snapshot(s)
+            .with_stx(stx)
+            .with_parser_state(ps)
+            .with_elab_snap(elab))
+    }
+}

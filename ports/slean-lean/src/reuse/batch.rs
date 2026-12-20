@@ -14,6 +14,11 @@
 //! the set of constants, a name generator, an extension other than `declRangeExt` or anything
 //! else declines: the later commands are elaborated as Lean elaborates them. `SLEAN_LOG=incr`
 //! says what was decided and why.
+//!
+//! The language server's file worker arms the same cut-off of each new version against the version
+//! it last reported ([`arm_kept`], spec 043 FR12): the spliced commands are then moved onto the new
+//! text ([`crate::reuse::rebase`]) and each one's state is patched, not only the last one's, since
+//! the next version continues from them.
 
 use crate::reuse::{fast, lean as rl};
 use lean_obj::session::SessionLocal;
@@ -103,6 +108,16 @@ pub fn reset(record: bool) {
 
 /// The commands collected and not claimed yet.
 static STASH: SessionLocal<Mutex<Vec<CollectedCommand>>> = SessionLocal::new();
+
+/// `f` on the commands collected and not claimed yet, what was collected since added: the stash
+/// the cut-off shares with the language server's fast report (spec 031 FR99), which reads the
+/// same frames (neither takes a frame out: a frame stays until the fast report keeps a version).
+pub fn with_stash<R>(f: impl FnOnce(&mut Vec<CollectedCommand>) -> R) -> R {
+    let cell = STASH.get();
+    let mut stash = cell.lock().unwrap_or_else(|e| e.into_inner());
+    stash.extend(slean_record::take_collected());
+    f(&mut stash)
+}
 
 /// The recording collected for a command starting at `pos` whose syntax has the fingerprint
 /// `syntax`: the latest settled one.
@@ -320,8 +335,11 @@ struct Armed {
     old_text: String,
     new_text: String,
     old_snap: Shared<HeaderParsedSnapshot>,
-    recs: HashMap<u64, Recording>,
+    recs: std::sync::Arc<HashMap<u64, Recording>>,
     edit: fast::Edit,
+    /// The language server's splice ([`arm_kept`]): the texts' objects and the new file map, to
+    /// rebase the spliced commands on (FR12).
+    lsp: Option<LspTexts>,
     /// The edited commands, `first..after` among the old text's commands.
     first: usize,
     after: usize,
@@ -341,7 +359,98 @@ struct Armed {
     spliced_head: Option<Shared<CommandParsedSnapshot>>,
 }
 
+/// What the language server's splice moves the spliced commands with ([`crate::reuse::rebase`]):
+/// the old text's object (their whitespace `Substring`s point into it), the new text's and its file
+/// map.
+struct LspTexts {
+    old_text: Shared<lean_obj::LString>,
+    new_text: Shared<lean_obj::LString>,
+    new_file_map: Shared<lean_types::lean::data::position::FileMap>,
+}
+
 static ARMED: SessionLocal<Mutex<Option<Armed>>> = SessionLocal::new();
+
+/// The language server's last splice (FR12): its first spliced command, the byte shift, and the
+/// recordings of the version it spliced from, by the old positions. The file worker keeps a version
+/// with these recordings for the spliced commands, which it did not elaborate ([`spliced_recording`]).
+struct LastSplice {
+    head: Shared<CommandParsedSnapshot>,
+    delta: i64,
+    recs: std::sync::Arc<HashMap<u64, Recording>>,
+}
+
+static LAST_SPLICE: SessionLocal<Mutex<Option<LastSplice>>> = SessionLocal::new();
+
+/// spec 043 FR12: the recording of the command `cmd`, starting at `pos` in the version the file
+/// worker keeps, when the language server's last splice gave it back (it, or a command before it
+/// in `cmds`, is that splice's first command): the recording of the command it moved, `delta` bytes
+/// earlier in the version spliced from.
+pub fn spliced_recording(cmds: &[CommandParsedSnapshot], i: usize, pos: u64) -> Option<Recording> {
+    let g = LAST_SPLICE.get();
+    let last = g.lock().unwrap_or_else(|e| e.into_inner());
+    let l = last.as_ref()?;
+    let head = l.head.get().as_obj();
+    if !cmds[..=i].iter().any(|c| c.as_obj().ptr_eq(head)) {
+        return None;
+    }
+    let old = u64::try_from(pos as i64 - l.delta).ok()?;
+    l.recs.get(&old).cloned()
+}
+
+/// spec 043 FR12: arms the language server's cut-off of a new version, `new_text` (its file map
+/// `new_file_map`), against the version the file worker kept: `old_snap` processing `old_text`
+/// (its file map `old_file_map`), with its commands' recordings `recs` by position.
+pub fn arm_kept(
+    old_snap: &HeaderParsedSnapshot,
+    old_file_map: &lean_types::lean::data::position::FileMap,
+    recs: std::sync::Arc<HashMap<u64, Recording>>,
+    new_file_map: &lean_types::lean::data::position::FileMap,
+) {
+    use lean_types::lean::data::position::FileMapApi as _;
+    let old_text = old_file_map.source().as_str().to_string();
+    let new_text = new_file_map.source().as_str().to_string();
+    *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let Some(e) = fast::edit(&old_text, &new_text) else {
+        return;
+    };
+    let Some(oc) = rl::commands(old_snap) else {
+        log("the kept version has no commands");
+        return;
+    };
+    let spans = oc.spans(old_text.len());
+    let Some((first, after)) = fast::edited_commands(&spans, &e) else {
+        return;
+    };
+    let Some(cut) = (spans[after].0 + new_text.len()).checked_sub(old_text.len()) else {
+        return;
+    };
+    log(&format!(
+        "armed (language server): commands {first}..{after} of {} edited, the later ones from byte {cut}",
+        oc.cmds.len()
+    ));
+    *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
+        old_len: old_text.len(),
+        new_len: new_text.len(),
+        new_text,
+        old_text,
+        old_snap: Shared::new(old_snap.clone()),
+        recs,
+        edit: e,
+        lsp: Some(LspTexts {
+            old_text: Shared::new(old_file_map.source().clone()),
+            new_text: Shared::new(new_file_map.source().clone()),
+            new_file_map: Shared::new(new_file_map.clone()),
+        }),
+        first,
+        after,
+        cut,
+        decided: false,
+        spliced: false,
+        ilean: false,
+        later_decls: HashSet::new(),
+        spliced_head: None,
+    });
+}
 
 /// spec 043 FR1: arms the cut-off of a run that loaded the snapshot `old_snap` to process
 /// `new_text`, when the snapshot holds its recordings and the edit has later commands.
@@ -377,8 +486,9 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
         new_text: new_text.to_string(),
         old_text,
         old_snap: Shared::new(old_snap.clone()),
-        recs,
+        recs: std::sync::Arc::new(recs),
         edit: e,
+        lsp: None,
         first,
         after,
         cut,
@@ -390,15 +500,27 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
     });
 }
 
-/// spec 043 FR1: at the start of the command at byte `pos` of the new text, after the edited
-/// commands left `cmd_state`, the later commands' snapshots taken from the loaded snapshot (the
-/// last one's state patched, FR3) when none of them read what the edited commands changed;
+/// spec 043 FR1: at the start of the command at byte `pos` of the new text `input`, after the
+/// edited commands left `cmd_state`, the later commands' snapshots taken from the loaded snapshot
+/// (the last one's state patched, FR3) when none of them read what the edited commands changed;
 /// `None` to elaborate on.
-pub fn try_splice(pos: usize, cmd_state: &CmdState) -> Option<CommandParsedSnapshot> {
+pub fn try_splice(
+    pos: usize,
+    cmd_state: &CmdState,
+    input: &lean_obj::LString,
+) -> Option<CommandParsedSnapshot> {
     let armed_cell = ARMED.get();
     let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     let a = armed.as_mut()?;
     if a.decided || pos != a.cut {
+        return None;
+    }
+    // The language server armed the cut-off of the latest version: a run of an earlier one, which
+    // the server goes on processing until it cancels it, splices nothing.
+    if let Some(t) = &a.lsp
+        && !t.new_text.get().as_obj().ptr_eq(input.as_obj())
+        && t.new_text.get().as_str() != input.as_str()
+    {
         return None;
     }
     a.decided = true;
@@ -407,6 +529,13 @@ pub fn try_splice(pos: usize, cmd_state: &CmdState) -> Option<CommandParsedSnaps
             a.spliced = true;
             a.later_decls = later_decls;
             a.spliced_head = Some(Shared::new(s.clone()));
+            if a.lsp.is_some() {
+                *LAST_SPLICE.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(LastSplice {
+                    head: Shared::new(s.clone()),
+                    delta: a.new_len as i64 - a.old_len as i64,
+                    recs: a.recs.clone(),
+                });
+            }
             Some(s)
         }
         Err(why) => {
@@ -447,6 +576,13 @@ fn splice(
     // The lines the edit adds (removes, when negative): every later line moves by as many, its
     // columns kept, when the later commands start a line (spec 031 FR99's condition).
     let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
+    // The language server's splice moves positions by bytes only (FR12): its later commands' info
+    // trees, declaration ranges and cached diagnostics hold lines.
+    if a.lsp.is_some() && dl != 0 {
+        return Err(
+            "the edit moved lines (the language server splices only edits that keep them)".into(),
+        );
+    }
     // A `.ilean` reads the later commands' references at their old lines moved by `dl`, their
     // columns kept: so must they start lines of their own whenever their bytes moved.
     if dl != 0 || (a.ilean && a.old_len != a.new_len) {
@@ -624,66 +760,107 @@ fn splice(
             ));
         }
     }
-    let mut env = crate::env::environment::replace_local_constants(
-        old_final.env().clone(),
-        new_state.env(),
-        &names,
-    )?;
-    // The edited constants' declaration ranges, as the new run has them (the recordings' key
-    // writes do not always tell a moved range: every added name is put in place).
-    {
+    // The patch of a later command's state, the final one's (FR3), and in the language server
+    // every spliced command's (FR12): the next version continues from the state of the command
+    // before its edit, which must hold the edited constants as they are now.
+    let decl_range_idx = {
         let ext = decl_range.clone().ok_or("no declRangeExt")?;
-        let idx = ext
-            .idx()
+        ext.idx()
             .to_u64()
             .and_then(|i| usize::try_from(i).ok())
-            .ok_or("declRangeExt's index")?;
-        env = crate::env::environment::replace_map_keys(env, new_state.env(), idx, &names)?;
-    }
-    // The later commands' declaration ranges and module documentation, moved by the edit's lines.
-    if dl != 0 {
-        let before = oc.state_before(j);
-        let ext = decl_range.clone().ok_or("no declRangeExt")?;
-        let idx = ext_idx(&ext).ok_or("declRangeExt's index")?;
-        env = crate::env::environment::map_later_values(env, before.env(), idx, &|v| {
-            shift_ranges(v, dl)
-        })?;
-        if let Some(idx) = ext_named("_private.Lean.DocString.Extension.0.Lean.moduleDocExt")
-            .as_ref()
-            .and_then(ext_idx)
-        {
-            env = crate::env::environment::map_later_list_entries(env, before.env(), idx, &|d| {
-                shift_module_doc(d, dl)
-            })?;
-        }
-    }
-    // The modules the edited commands now use beyond the imports' own (`extraModUses`), in the
-    // place a run without the snapshot gives them.
-    if effects.dedup_changed {
-        let idx = ext_named("_private.Lean.ExtraModUses.0.Lean.extraModUses")
-            .as_ref()
-            .and_then(ext_idx)
-            .ok_or("no extraModUses")?;
-        env = crate::env::environment::patch_dedup_list(
-            env,
-            oc.state_before(i).env(),
-            oc.state_before(j).env(),
+            .ok_or("declRangeExt's index")?
+    };
+    let module_doc_idx = ext_named("_private.Lean.DocString.Extension.0.Lean.moduleDocExt")
+        .as_ref()
+        .and_then(ext_idx);
+    let dedup_idx = if effects.dedup_changed {
+        Some(
+            ext_named("_private.Lean.ExtraModUses.0.Lean.extraModUses")
+                .as_ref()
+                .and_then(ext_idx)
+                .ok_or("no extraModUses")?,
+        )
+    } else {
+        None
+    };
+    let (before_i, before_j) = (oc.state_before(i), oc.state_before(j));
+    let patch = |old: &CmdState| -> Result<CmdState, String> {
+        let mut env = crate::env::environment::replace_local_constants(
+            old.env().clone(),
             new_state.env(),
-            idx,
-            &rl::same_obj,
+            &names,
         )?;
-    }
-    let quot_ctxts = patched_quot_ctxts(&oc.state_before(j), new_state, &old_final);
-    let final_state = old_final.with_env(env).with_used_quot_ctxts(quot_ctxts);
-    // The later commands' snapshots, the last one's state patched, each linked to the next.
+        // The edited constants' declaration ranges, as the new run has them (the recordings' key
+        // writes do not always tell a moved range: every added name is put in place).
+        env = crate::env::environment::replace_map_keys(
+            env,
+            new_state.env(),
+            decl_range_idx,
+            &names,
+        )?;
+        // The later commands' declaration ranges and module documentation, moved by the edit's
+        // lines.
+        if dl != 0 {
+            env = crate::env::environment::map_later_values(
+                env,
+                before_j.env(),
+                decl_range_idx,
+                &|v| shift_ranges(v, dl),
+            )?;
+            if let Some(idx) = module_doc_idx {
+                env = crate::env::environment::map_later_list_entries(
+                    env,
+                    before_j.env(),
+                    idx,
+                    &|d| shift_module_doc(d, dl),
+                )?;
+            }
+        }
+        // The modules the edited commands now use beyond the imports' own (`extraModUses`), in
+        // the place a run without the snapshot gives them.
+        if let Some(idx) = dedup_idx {
+            env = crate::env::environment::patch_dedup_list(
+                env,
+                before_i.env(),
+                before_j.env(),
+                new_state.env(),
+                idx,
+                &rl::same_obj,
+            )?;
+        }
+        let quot_ctxts = patched_quot_ctxts(&before_j, new_state, old);
+        Ok(old.clone().with_env(env).with_used_quot_ctxts(quot_ctxts))
+    };
+    let final_state = patch(&old_final)?;
+    // The later commands' snapshots, the last one's state patched (in the language server each
+    // one's, and each moved onto the new text), each linked to the next.
+    let mut rebase = a.lsp.as_ref().map(|t| {
+        crate::reuse::rebase::Rebase::new(
+            spans[j].0,
+            a.new_len as i64 - a.old_len as i64,
+            t.old_text.get(),
+            t.new_text.get(),
+            t.new_file_map.get(),
+        )
+    });
     let mut next: Option<CommandParsedSnapshot> = None;
     for idx in (j..=last).rev() {
         let mut c = oc.cmds[idx].clone();
-        if dl != 0 {
-            c = shift_command(c, dl);
-        }
-        if idx == last {
-            c = with_cmd_state(c, final_state.clone());
+        if let Some(r) = rebase.as_mut() {
+            c = r.command(&c)?;
+            let state = if idx == last {
+                final_state.clone()
+            } else {
+                patch(&oc.state_after(idx))?
+            };
+            c = with_cmd_state(c, r.cmd_state(&state)?);
+        } else {
+            if dl != 0 {
+                c = shift_command(c, dl);
+            }
+            if idx == last {
+                c = with_cmd_state(c, final_state.clone());
+            }
         }
         if let Some(n) = next.take() {
             c = with_next(c, n);

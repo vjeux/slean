@@ -880,6 +880,9 @@ pub fn process_parse_cmd(
         && let Some(spliced) = crate::reuse::batch::try_splice(
             parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
             &cmd_state,
+            ctx.to_processing_context()
+                .to_input_context()
+                .input_string(),
         )
     {
         resolve(&prom, spliced);

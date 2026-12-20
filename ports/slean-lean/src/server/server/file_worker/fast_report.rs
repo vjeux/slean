@@ -4,9 +4,10 @@
 //! worker publishes the new commands' diagnostics with the later commands' diagnostics from the
 //! last version it finished reporting, moved by the lines the edit added or removed, and reports
 //! the file processed. The full elaboration of the new version still runs, so that requests in
-//! later commands answer from it; its final diagnostics are published when it ends, and a
-//! difference from the fast report turns the fast path off for the worker's life. The decisions
-//! are slean-reuse's.
+//! later commands answer from it, unless the processor spliced the later commands from the kept
+//! version (spec 043 FR12, armed by [`arm_splice`]: their snapshots moved onto the new text); its
+//! final diagnostics are published when it ends, and a difference from the fast report turns the
+//! fast path off for the worker's life. The decisions are slean-reuse's.
 
 use crate::reuse::{fast, lean as rl};
 use lean_obj::monad::LeanRef;
@@ -32,10 +33,12 @@ use std::time::{Duration, Instant};
 
 pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 
-/// The last version whose report ended: its text, its snapshot and its commands' recordings, by
-/// the byte position where each starts.
+/// The last version whose report ended: its text (and its file map: the spliced commands' info
+/// trees move off its text object, spec 043 FR12), its snapshot and its commands' recordings, by the
+/// byte position where each starts.
 struct Kept {
     text: String,
+    file_map: Shared<lean_types::lean::data::position::FileMap>,
     snap: Shared<HeaderParsedSnapshot>,
     recs: Arc<HashMap<u64, Recording>>,
 }
@@ -51,10 +54,6 @@ struct Fast {
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
     kept: Mutex<Option<Kept>>,
-    /// The commands collected and not used yet, with the fingerprint of the syntax each was
-    /// collected for: a version cancelled by the next one may still end commands, whose frames
-    /// must not pass for the next version's commands at the same position.
-    stash: Mutex<Vec<CollectedCommand>>,
 }
 
 static FAST: lean_obj::session::SessionLocal<Fast> = lean_obj::session::SessionLocal::new();
@@ -98,22 +97,31 @@ pub fn turn_off(why: String) {
 
 /// The recording collected for `cmd` (starting at `pos`): the latest settled frame of a command
 /// at that position with that syntax.
-fn collected_for(f: &Fast, pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
+fn collected_for(pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
     let fp = slean_record::syntax_fp_of(cmd.stx().as_obj());
-    let mut stash = lock(&f.stash);
-    stash.extend(slean_record::take_collected());
-    stash
-        .iter()
-        .rev()
-        .find(|c| c.pos == pos && c.syntax == fp && c.settled())
-        .map(CollectedCommand::recording)
+    // The commands collected and not used yet, with the fingerprint of the syntax each was
+    // collected for: a version cancelled by the next one may still end commands, whose frames
+    // must not pass for the next version's commands at the same position.
+    crate::reuse::batch::with_stash(|stash| {
+        stash
+            .iter()
+            .rev()
+            .find(|c| c.pos == pos && c.syntax == fp && c.settled())
+            .map(CollectedCommand::recording)
+    })
 }
 
-/// Keeps the version whose report just ended (`snap` processing `text`), with its commands'
-/// recordings: collected during its run, or kept from the last version for the commands that end
-/// before the first difference (the same text after the same text). Commands without one are left out, and an edit whose
-/// decision needs them declines.
-pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot) {
+/// Keeps the version whose report just ended (`snap` processing the text of `file_map`), with its
+/// commands' recordings: collected during its run, kept from the last version for the commands that
+/// end before the first difference (the same text after the same text), or, for the commands its
+/// run spliced from the last version (spec 043 FR12), those commands' recordings. Commands without
+/// one are left out, and an edit whose decision needs them declines.
+pub(crate) fn keep(
+    file_map: &lean_types::lean::data::position::FileMap,
+    snap: &HeaderParsedSnapshot,
+) {
+    use lean_types::lean::data::position::FileMapApi as _;
+    let text = file_map.source().as_str();
     let f = FAST.get();
     if !f.enabled.load(Ordering::Relaxed) {
         return;
@@ -129,19 +137,21 @@ pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot) {
         .map_or(0, |e| e.start as u64);
     let mut recs = HashMap::new();
     let spans = cmds.spans(text.len());
-    for (c, &(start, end)) in cmds.cmds.iter().zip(&spans) {
+    for (n, (c, &(start, end))) in cmds.cmds.iter().zip(&spans).enumerate() {
         let pos = start as u64;
-        let r = collected_for(&f, pos, c).or_else(|| {
-            kept.as_ref()
-                .filter(|_| end as u64 <= reused_below)
-                .and_then(|k| k.recs.get(&pos).cloned())
-        });
+        let r = collected_for(pos, c)
+            .or_else(|| {
+                kept.as_ref()
+                    .filter(|_| end as u64 <= reused_below)
+                    .and_then(|k| k.recs.get(&pos).cloned())
+            })
+            .or_else(|| crate::reuse::batch::spliced_recording(&cmds.cmds, n, pos));
         if let Some(r) = r {
             recs.insert(pos, r);
         }
     }
     // The stash keeps what a later version may still claim: frames that have not settled.
-    lock(&f.stash).retain(|c| !c.settled());
+    crate::reuse::batch::with_stash(|stash| stash.retain(|c| !c.settled()));
     dlog(&format!(
         "kept a version of {} commands, {} recorded",
         cmds.cmds.len(),
@@ -149,9 +159,26 @@ pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot) {
     ));
     *kept = Some(Kept {
         text: text.to_string(),
+        file_map: Shared::new(file_map.clone()),
         snap: Shared::new(snap.clone()),
         recs: Arc::new(recs),
     });
+}
+
+/// spec 043 FR12: arms the cut-off of the new version whose text `new_file_map` holds against the
+/// kept version, before the processor elaborates it, when the fast path is on and a version is
+/// kept: when the later commands read nothing the edited ones changed, the processor takes them
+/// from the kept version, moved onto the new text, instead of elaborating them again.
+pub(crate) fn arm_splice(new_file_map: &lean_types::lean::data::position::FileMap) {
+    if !on() {
+        return;
+    }
+    let f = FAST.get();
+    let kept = lock(&f.kept);
+    let Some(k) = kept.as_ref() else {
+        return;
+    };
+    crate::reuse::batch::arm_kept(k.snap.get(), k.file_map.get(), k.recs.clone(), new_file_map);
 }
 
 /// A fast decision's result.
@@ -205,12 +232,12 @@ pub(crate) fn start(
         };
         // Versions that never report to the end leave their frames in the stash: keep the latest.
         let cap = (4 * k.recs.len()).max(2000);
-        let mut stash = lock(&f.stash);
-        if stash.len() > cap {
-            let extra = stash.len() - cap;
-            stash.drain(..extra);
-        }
-        drop(stash);
+        crate::reuse::batch::with_stash(|stash| {
+            if stash.len() > cap {
+                let extra = stash.len() - cap;
+                stash.drain(..extra);
+            }
+        });
         (k.text.clone(), k.snap.clone(), k.recs.clone())
     };
     let slot = Arc::new(Mutex::new(None));
@@ -318,11 +345,10 @@ fn decide(
     }
     let deadline = Instant::now() + Duration::from_secs(2);
     let mut new_recs = Vec::new();
-    // the decision runs in a task of the worker's session, whose fast path it reads
-    let f = FAST.get();
+    // the decision runs in a task of the worker's session, whose collected commands it reads
     for (c, &(start, _)) in nc.cmds[i..k].iter().zip(&nspans[i..k]) {
         let r = loop {
-            if let Some(r) = collected_for(&f, start as u64, c) {
+            if let Some(r) = collected_for(start as u64, c) {
                 break r;
             }
             if Instant::now() > deadline {

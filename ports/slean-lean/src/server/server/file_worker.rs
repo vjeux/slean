@@ -417,6 +417,8 @@ pub fn update_document(
     let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
     // spec 031 FR99: recording starts with the first change, before the processor elaborates it.
     fast_report::begin();
+    // spec 043 FR12: the later commands taken from the kept version when they read no change.
+    fast_report::arm_splice(meta.text());
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::server::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
@@ -1513,7 +1515,7 @@ pub(crate) fn report_snapshots_fast(
             publish_diagnostics(ctx.clone(), doc.clone());
         }
         if !st.has_fatal {
-            fast_report::keep(doc.meta().text().source().as_str(), doc.init_snap());
+            fast_report::keep(doc.meta().text(), doc.init_snap());
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(

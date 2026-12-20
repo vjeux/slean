@@ -1295,6 +1295,7 @@ slean-lean	pp::parser_compiler::lean_consts	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_
 slean-lean	pp::unresolve	GLOBALS	thread-local	immutable	spec 003 FR22: resolveGlobalName's and getRevAliases' answers under one environment, options, namespace and open declarations, all four held and compared by identity: the same answers whatever ran before
 slean-lean	pp::unresolve::unresolve_avoiding_locals	IDLE	once	immutable	registers an idle hook once
 slean-lean	reuse::batch	ARMED	lock	session-scoped	a SessionLocal: each run's armed snapshot (spec 031 FR88)
+slean-lean	reuse::batch	LAST_SPLICE	lock	session-scoped	a SessionLocal: each language-server worker's last splice, its first spliced command and the recordings it came with (spec 043 FR12)
 slean-lean	reuse::batch	LOADED	lock	session-scoped	a SessionLocal: the recordings each run loaded (spec 031 FR88)
 slean-lean	reuse::batch	MINIMAL	atomic	session-scoped	a SessionLocal: whether each run's snapshot is minimal (spec 031 FR88)
 slean-lean	reuse::batch	STASH	lock	session-scoped	a SessionLocal: each run's collected commands (spec 031 FR88)
