@@ -4,8 +4,8 @@
 // (`src/runtime/apply.cpp`, Lean 4, Apache 2.0): an exact application calls the code pointer
 // directly with the closure's fixed arguments.
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_1(f: O, a1: O) -> O {
+#[inline(always)]
+unsafe fn apply_1_raw(f: O, a1: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_1`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -566,8 +566,8 @@ pub unsafe extern "C-unwind" fn lean_apply_1(f: O, a1: O) -> O {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_2(f: O, a1: O, a2: O) -> O {
+#[inline(always)]
+unsafe fn apply_2_raw(f: O, a1: O, a2: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_2`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -1074,8 +1074,8 @@ pub unsafe extern "C-unwind" fn lean_apply_2(f: O, a1: O, a2: O) -> O {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_3(f: O, a1: O, a2: O, a3: O) -> O {
+#[inline(always)]
+unsafe fn apply_3_raw(f: O, a1: O, a2: O, a3: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_3`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -1527,8 +1527,8 @@ pub unsafe extern "C-unwind" fn lean_apply_3(f: O, a1: O, a2: O, a3: O) -> O {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_4(f: O, a1: O, a2: O, a3: O, a4: O) -> O {
+#[inline(always)]
+unsafe fn apply_4_raw(f: O, a1: O, a2: O, a3: O, a4: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_4`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -1932,8 +1932,8 @@ pub unsafe extern "C-unwind" fn lean_apply_4(f: O, a1: O, a2: O, a3: O, a4: O) -
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_5(f: O, a1: O, a2: O, a3: O, a4: O, a5: O) -> O {
+#[inline(always)]
+unsafe fn apply_5_raw(f: O, a1: O, a2: O, a3: O, a4: O, a5: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_5`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -2292,8 +2292,8 @@ pub unsafe extern "C-unwind" fn lean_apply_5(f: O, a1: O, a2: O, a3: O, a4: O, a
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_6(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O) -> O {
+#[inline(always)]
+unsafe fn apply_6_raw(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_6`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -2610,17 +2610,8 @@ pub unsafe extern "C-unwind" fn lean_apply_6(f: O, a1: O, a2: O, a3: O, a4: O, a
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_7(
-    f: O,
-    a1: O,
-    a2: O,
-    a3: O,
-    a4: O,
-    a5: O,
-    a6: O,
-    a7: O,
-) -> O {
+#[inline(always)]
+unsafe fn apply_7_raw(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_7`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -2898,18 +2889,8 @@ pub unsafe extern "C-unwind" fn lean_apply_7(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_8(
-    f: O,
-    a1: O,
-    a2: O,
-    a3: O,
-    a4: O,
-    a5: O,
-    a6: O,
-    a7: O,
-    a8: O,
-) -> O {
+#[inline(always)]
+unsafe fn apply_8_raw(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_8`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -3151,19 +3132,8 @@ pub unsafe extern "C-unwind" fn lean_apply_8(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_9(
-    f: O,
-    a1: O,
-    a2: O,
-    a3: O,
-    a4: O,
-    a5: O,
-    a6: O,
-    a7: O,
-    a8: O,
-    a9: O,
-) -> O {
+#[inline(always)]
+unsafe fn apply_9_raw(f: O, a1: O, a2: O, a3: O, a4: O, a5: O, a6: O, a7: O, a8: O, a9: O) -> O {
     // SAFETY: `f` is an owned closure (or an erased-proof scalar) and the arguments are owned
     // (`lean_apply_9`'s contract). An exact application calls `f`'s code (arity up to 16: one
     // parameter per argument) with its fixed arguments, moved out of an exclusive `f` (freed) or
@@ -3372,8 +3342,8 @@ pub unsafe extern "C-unwind" fn lean_apply_9(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_10(
+#[inline(always)]
+unsafe fn apply_10_raw(
     f: O,
     a1: O,
     a2: O,
@@ -3564,8 +3534,8 @@ pub unsafe extern "C-unwind" fn lean_apply_10(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_11(
+#[inline(always)]
+unsafe fn apply_11_raw(
     f: O,
     a1: O,
     a2: O,
@@ -3730,8 +3700,8 @@ pub unsafe extern "C-unwind" fn lean_apply_11(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_12(
+#[inline(always)]
+unsafe fn apply_12_raw(
     f: O,
     a1: O,
     a2: O,
@@ -3877,8 +3847,8 @@ pub unsafe extern "C-unwind" fn lean_apply_12(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_13(
+#[inline(always)]
+unsafe fn apply_13_raw(
     f: O,
     a1: O,
     a2: O,
@@ -4004,8 +3974,8 @@ pub unsafe extern "C-unwind" fn lean_apply_13(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_14(
+#[inline(always)]
+unsafe fn apply_14_raw(
     f: O,
     a1: O,
     a2: O,
@@ -4123,8 +4093,8 @@ pub unsafe extern "C-unwind" fn lean_apply_14(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_15(
+#[inline(always)]
+unsafe fn apply_15_raw(
     f: O,
     a1: O,
     a2: O,
@@ -4234,8 +4204,8 @@ pub unsafe extern "C-unwind" fn lean_apply_15(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_apply_16(
+#[inline(always)]
+unsafe fn apply_16_raw(
     f: O,
     a1: O,
     a2: O,
@@ -4327,4 +4297,693 @@ pub unsafe extern "C-unwind" fn lean_apply_16(
             )
         }
     }
+}
+
+impl Owned {
+    /// [`lean_apply_1`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_1(self, a1: Owned) -> Owned {
+        // SAFETY: the objects as `lean_apply_1` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(apply_1_raw(self.into_raw(), a1.into_raw())) }
+    }
+
+    /// [`lean_apply_2`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_2(self, a1: Owned, a2: Owned) -> Owned {
+        // SAFETY: the objects as `lean_apply_2` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(apply_2_raw(self.into_raw(), a1.into_raw(), a2.into_raw())) }
+    }
+
+    /// [`lean_apply_3`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_3(self, a1: Owned, a2: Owned, a3: Owned) -> Owned {
+        // SAFETY: the objects as `lean_apply_3` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_3_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_4`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_4(self, a1: Owned, a2: Owned, a3: Owned, a4: Owned) -> Owned {
+        // SAFETY: the objects as `lean_apply_4` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_4_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_5`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_5(self, a1: Owned, a2: Owned, a3: Owned, a4: Owned, a5: Owned) -> Owned {
+        // SAFETY: the objects as `lean_apply_5` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_5_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_6`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_6(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_6` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_6_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_7`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_7(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_7` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_7_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_8`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_8(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_8` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_8_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_9`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_9(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_9` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_9_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_10`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_10(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_10` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_10_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_11`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_11(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+        a11: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_11` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_11_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+                a11.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_12`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_12(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+        a11: Owned,
+        a12: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_12` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_12_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+                a11.into_raw(),
+                a12.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_13`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_13(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+        a11: Owned,
+        a12: Owned,
+        a13: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_13` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_13_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+                a11.into_raw(),
+                a12.into_raw(),
+                a13.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_14`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_14(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+        a11: Owned,
+        a12: Owned,
+        a13: Owned,
+        a14: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_14` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_14_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+                a11.into_raw(),
+                a12.into_raw(),
+                a13.into_raw(),
+                a14.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_15`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_15(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+        a11: Owned,
+        a12: Owned,
+        a13: Owned,
+        a14: Owned,
+        a15: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_15` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_15_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+                a11.into_raw(),
+                a12.into_raw(),
+                a13.into_raw(),
+                a14.into_raw(),
+                a15.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_apply_16`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn apply_16(
+        self,
+        a1: Owned,
+        a2: Owned,
+        a3: Owned,
+        a4: Owned,
+        a5: Owned,
+        a6: Owned,
+        a7: Owned,
+        a8: Owned,
+        a9: Owned,
+        a10: Owned,
+        a11: Owned,
+        a12: Owned,
+        a13: Owned,
+        a14: Owned,
+        a15: Owned,
+        a16: Owned,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_apply_16` declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(apply_16_raw(
+                self.into_raw(),
+                a1.into_raw(),
+                a2.into_raw(),
+                a3.into_raw(),
+                a4.into_raw(),
+                a5.into_raw(),
+                a6.into_raw(),
+                a7.into_raw(),
+                a8.into_raw(),
+                a9.into_raw(),
+                a10.into_raw(),
+                a11.into_raw(),
+                a12.into_raw(),
+                a13.into_raw(),
+                a14.into_raw(),
+                a15.into_raw(),
+                a16.into_raw(),
+            ))
+        }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_apply_1(f: Owned, a1: Owned) -> Owned {
+    f.apply_1(a1)
+}
+
+#[abi(frame)]
+pub fn lean_apply_2(f: Owned, a1: Owned, a2: Owned) -> Owned {
+    f.apply_2(a1, a2)
+}
+
+#[abi(frame)]
+pub fn lean_apply_3(f: Owned, a1: Owned, a2: Owned, a3: Owned) -> Owned {
+    f.apply_3(a1, a2, a3)
+}
+
+#[abi(frame)]
+pub fn lean_apply_4(f: Owned, a1: Owned, a2: Owned, a3: Owned, a4: Owned) -> Owned {
+    f.apply_4(a1, a2, a3, a4)
+}
+
+#[abi(frame)]
+pub fn lean_apply_5(f: Owned, a1: Owned, a2: Owned, a3: Owned, a4: Owned, a5: Owned) -> Owned {
+    f.apply_5(a1, a2, a3, a4, a5)
+}
+
+#[abi(frame)]
+pub fn lean_apply_6(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+) -> Owned {
+    f.apply_6(a1, a2, a3, a4, a5, a6)
+}
+
+#[abi(frame)]
+pub fn lean_apply_7(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+) -> Owned {
+    f.apply_7(a1, a2, a3, a4, a5, a6, a7)
+}
+
+#[abi(frame)]
+pub fn lean_apply_8(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+) -> Owned {
+    f.apply_8(a1, a2, a3, a4, a5, a6, a7, a8)
+}
+
+#[abi(frame)]
+pub fn lean_apply_9(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+) -> Owned {
+    f.apply_9(a1, a2, a3, a4, a5, a6, a7, a8, a9)
+}
+
+#[abi(frame)]
+pub fn lean_apply_10(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+) -> Owned {
+    f.apply_10(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10)
+}
+
+#[abi(frame)]
+pub fn lean_apply_11(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+    a11: Owned,
+) -> Owned {
+    f.apply_11(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11)
+}
+
+#[abi(frame)]
+pub fn lean_apply_12(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+    a11: Owned,
+    a12: Owned,
+) -> Owned {
+    f.apply_12(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
+}
+
+#[abi(frame)]
+pub fn lean_apply_13(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+    a11: Owned,
+    a12: Owned,
+    a13: Owned,
+) -> Owned {
+    f.apply_13(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13)
+}
+
+#[abi(frame)]
+pub fn lean_apply_14(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+    a11: Owned,
+    a12: Owned,
+    a13: Owned,
+    a14: Owned,
+) -> Owned {
+    f.apply_14(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14)
+}
+
+#[abi(frame)]
+pub fn lean_apply_15(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+    a11: Owned,
+    a12: Owned,
+    a13: Owned,
+    a14: Owned,
+    a15: Owned,
+) -> Owned {
+    f.apply_15(
+        a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
+    )
+}
+
+#[abi(frame)]
+pub fn lean_apply_16(
+    f: Owned,
+    a1: Owned,
+    a2: Owned,
+    a3: Owned,
+    a4: Owned,
+    a5: Owned,
+    a6: Owned,
+    a7: Owned,
+    a8: Owned,
+    a9: Owned,
+    a10: Owned,
+    a11: Owned,
+    a12: Owned,
+    a13: Owned,
+    a14: Owned,
+    a15: Owned,
+    a16: Owned,
+) -> Owned {
+    f.apply_16(
+        a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16,
+    )
 }

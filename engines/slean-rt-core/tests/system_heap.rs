@@ -3,7 +3,7 @@
 //! buffers show where glibc puts large blocks.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 
-use slean_rt_core::alloc::{heap_stats, tune_system_heap};
+use slean_rt_core::alloc::{MMAP_THRESHOLD_KIB, heap_stats, tune_system_heap};
 
 fn mmapped() -> usize {
     heap_stats().malloc.expect("glibc's mallinfo2").mmapped
@@ -27,7 +27,7 @@ fn blocks_under_32_mib_stay_in_the_arenas_after_tuning() {
             "{k} is set: glibc's own setting wins"
         );
     }
-    tune_system_heap();
+    tune_system_heap(MMAP_THRESHOLD_KIB);
     let before = mmapped();
     let block = std::hint::black_box(vec![1u8; 8 << 20]);
     assert_eq!(

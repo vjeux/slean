@@ -30,6 +30,7 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
 
 /// Whether the context's cancellation token is set (`IO.CancelToken.isSet`).
 fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
+    use lean_types::lean::core_m::ColdApi as _;
     cold.cancel_tk_q()
         .get()
         .is_some_and(slean_init::system::init::system::cancel_token::is_set)
@@ -71,9 +72,12 @@ fn throw_max_heartbeat_at(
 }
 
 /// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
-/// context's cancellation token is set.
+/// context's cancellation token is set, or (spec 044 FR9) once the session is canceled: a served
+/// run whose client is gone stops at its next check, as the process the client was would have
+/// ended (a `lean FILE` run's commands have no token that is ever set).
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
-    if cancel_token_set(m.ctx().to_cold()) {
+    use lean_types::lean::core_m::ContextApi as _;
+    if slean_rt::session::interrupted() || cancel_token_set(m.ctx().to_cold()) {
         return Err(interrupt_exception());
     }
     Ok(())
@@ -168,9 +172,7 @@ pub fn is_trace_class_enabled(ctx: &CoreContext, cls: Name) -> bool {
 }
 
 /// `Lean.OptionFlags.ofOptions opts` (>= v4.36); in <= v4.35 computes the exact same 10-bit flag
-/// mask directly from `opts` (memoized per thread via `env::core_m::option_flags_of_options`) so
-/// `whnf` / `isDefEq` / `CoreM` see identical semantics (spec 036 FR4).
-#[inline]
+/// mask directly from `opts` so `whnf` / `isDefEq` / `CoreM` see identical semantics (spec 036 FR4).
 pub fn option_flags_of_options(opts: &Options) -> u16 {
     crate::env::core_m::option_flags_of_options(opts)
 }
@@ -297,5 +299,5 @@ pub fn message_data_of_format(f: Format) -> MessageData {
 pub fn environment_set_recording_deps(env: Environment, recording: bool) -> Environment {
     let _ = recording;
 
-    env
+    crate::env::environment::set_recording_deps(env, recording)
 }

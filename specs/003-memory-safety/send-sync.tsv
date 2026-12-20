@@ -39,6 +39,7 @@ engines/slean-term/src/chunked.rs	Chunked	Sync	no-lean-object	arena rows of Copy
 engines/slean-term/src/local.rs	Local	Send	no-lean-object	an arena overlay: rows of plain data
 engines/slean-term/src/store.rs	Data	Send	no-lean-object	an arena's frozen rows: plain data
 engines/slean-term/src/store.rs	Data	Sync	no-lean-object	an arena's frozen rows: plain data, read only
+ports/slean-leanobj/src/port.rs	Step	Sync	static-object	an init step of a module's static schedule (spec 002 FR5): symbol names, a forcer's address and the address of the module's global it stores, which only the module's initializers write, on the one thread initializers run on
 ports/slean-leanobj/src/statics.rs	SyncPtr	Sync	static-object	a pointer to a persistent object in static memory, or a scalar
 ports/slean-leanobj/src/statics.rs	StaticClosure	Sync	static-object	a closure object in static memory, laid out as Lean's compiled C: count 0, never written
 ports/slean-leanobj/src/statics.rs	ObjOnce	Sync	static-object	a closed term computed once (lean_obj_once serializes it), then persistent

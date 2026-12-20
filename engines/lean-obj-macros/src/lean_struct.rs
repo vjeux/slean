@@ -754,18 +754,15 @@ fn structure(
             #doc_attrs
             fn #fid(&self) -> #rt;
         });
+        // Inlined into callers (spec 016 FR17): a field read is a header check and a load, where a
+        // call per read was a tenth of the parser's instructions; the panic stays out of line.
         impls.extend(quote! {
+            #[inline]
             fn #fid(&self) -> #rt {
-                let #c = self
-                    .obj()
-                    .ctor()
-                    .filter(|c| c.tag() == 0 && c.has_shape(#no, #ss))
-                    .unwrap_or_else(|| {
-                        panic!(
-                            concat!(stringify!(#name), ": not a ", stringify!(#name), ": {:?}"),
-                            self.obj()
-                        )
-                    });
+                let #c = match self.obj().ctor() {
+                    Some(c) if c.tag() == 0 && c.has_shape(#no, #ss) => c,
+                    _ => ::lean_obj::obj::not_a(stringify!(#name), self.obj()),
+                };
                 #rd
             }
         });
@@ -873,4 +870,39 @@ fn structure(
             #impls
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 016 FR17: a structure's getters inline into their callers (`#[inline]`), their
+    /// wrong-shape panic out of line (`lean_obj::obj::not_a`, `#[cold]`), so that inlining them
+    /// copies no formatting code.
+    #[test]
+    fn getters_inline_and_panic_out_of_line() {
+        let opts: ItemOpts = syn::parse_quote!("Lean.Test.S");
+        let item: ItemStruct = syn::parse_quote! {
+            pub struct S {
+                a: lean_obj::Nat,
+                b: lean_obj::LString,
+            }
+        };
+        let s = expand(opts, item).expect("expands").to_string();
+        // Each getter's definition (its trait's declaration comes first).
+        for g in ["fn a (& self)", "fn b (& self)"] {
+            let at = s.rfind(g).unwrap_or_else(|| panic!("{g}: {s}"));
+            assert!(
+                s[..at].trim_end().ends_with("# [inline]"),
+                "{g} inline: {s}"
+            );
+            let body = &s[at..];
+            let body = &body[..body[1..].find(" fn ").map_or(body.len(), |e| e + 1)];
+            assert!(
+                body.contains(":: lean_obj :: obj :: not_a (stringify ! (S)"),
+                "{body}"
+            );
+            assert!(!body.contains("panic !"), "{body}");
+        }
+    }
 }

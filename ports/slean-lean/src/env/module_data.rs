@@ -304,12 +304,7 @@ fn write_module_slean(
             .map_err(|e| at(&e))?;
         return Ok(Obj::boxed(0));
     }
-    let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
-    std::fs::rename(&tmp, target).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        at(&e)
-    })?;
+    slean_pack::local_pack::atomic_write(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
@@ -824,12 +819,15 @@ pub fn read_module_data_parts_of_mod(
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
-    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false) {
+    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, usize::MAX)
+    {
         return parts;
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false) {
+        if let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, usize::MAX)
+        {
             return parts;
         }
         // a part slean serves only as a file (spec 017 FR45), or none
@@ -841,7 +839,7 @@ pub fn read_module_data_parts_of_mod(
             )));
         }
     }
-    Ok(read_parts_summarized(&m_file)?.0)
+    Ok(read_parts_summarized(&m_file, usize::MAX)?.0)
 }
 
 /// spec 017 FR44: whether the file system itself has `p` (following symbolic links), the test
@@ -855,35 +853,48 @@ pub fn on_disk(p: &FilePath) -> bool {
     crate::env::fs_view::exists(std::path::Path::new(p.to_string().as_str()))
 }
 
-/// [`read_module_data_parts_of_mod`], with the parts' summaries (none for a module read from a
-/// `.slean`).
-fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoError> {
+/// [`read_module_data_parts_of_mod`] up to its first `limit` parts (spec 017 FR65: those the
+/// import reads), with the parts' summaries (none for a module read from a `.slean`).
+fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSummaries), IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds, read once (asking whether the
     // pack holds it reads the parts).
-    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false) {
+    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, limit) {
         return Ok((parts?, Vec::new()));
     }
     if !on_disk(&m_file) {
+        // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
+        if let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, limit)
+        {
+            return Ok((parts?, Vec::new()));
+        }
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
     }
-    read_parts_summarized(&m_file)
+    read_parts_summarized(&m_file, limit)
 }
 
 /// spec 017 FR27: a module's part files and their summaries, the module system's parts when the
 /// main file's summary says it is in it (its `ModuleData` is not read when the summary was
 /// recorded).
-fn read_parts_summarized(m_file: &FilePath) -> Result<(Parts, PartSummaries), IoError> {
+fn read_parts_summarized(
+    m_file: &FilePath,
+    limit: usize,
+) -> Result<(Parts, PartSummaries), IoError> {
     let main = region::read(m_file, &LArray::new())?;
     let main_sum = part_summary(m_file, &main);
     let is_module = main_sum
         .as_ref()
         .map_or_else(|| main.fst().is_module(), |s| s.is_module);
-    if !is_module {
+    if !is_module || limit <= 1 {
         return Ok((LArray::from_vec(vec![main]), vec![main_sum]));
     }
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
     let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
+    if limit == 2 {
+        let sums = vec![main_sum, part_summary(&s_file, &server)];
+        return Ok((LArray::from_vec(vec![main, server]), sums));
+    }
     let p_file = adjust_file_name(m_file.clone(), OLeanLevel::Private);
     let private = region::read(
         &p_file,
@@ -969,7 +980,8 @@ fn name_of_components<'a>(
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
-    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true) {
+    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true, usize::MAX)
+    {
         return parts;
     }
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
@@ -980,7 +992,8 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     // the file system itself asked ([`on_disk`]).
     if !sig_on_disk
         && !on_disk(&m_file)
-        && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true)
+        && let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, true, usize::MAX)
     {
         return parts;
     }
@@ -1266,7 +1279,7 @@ impl Core<'_> {
                     .collect();
                 (parts, sums)
             }
-            _ => read_parts_of_mod_summarized(i.module().clone())?,
+            _ => read_parts_of_mod_summarized(i.module().clone(), reads(3))?,
         };
         if noted {
             self.note_summaries(i.module(), sums);
@@ -1582,9 +1595,11 @@ pub fn import_modules_core(
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
     let t0 = std::time::Instant::now();
-    let _ = crate::env::pack_read::preload_imports(
+    let preloaded = crate::env::pack_read::preload_imports(
         imports.iter().map(|i| i.module().clone()).collect(),
-    );
+        global_level,
+    )
+    .unwrap_or(0);
     let t_preload = t0.elapsed();
     let core = Core {
         global_level,
@@ -1602,7 +1617,7 @@ pub fn import_modules_core(
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
     slean_base::logln!(
         "env-loader",
-        "read: preload {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
+        "read: preload {preloaded} modules {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
         t_preload.as_millis(),
         t_data.as_millis(),
         t_ir.as_millis(),

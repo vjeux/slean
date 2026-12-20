@@ -17,9 +17,10 @@ mod core_selftest;
 mod corpus;
 mod coverage;
 mod dead_code;
-mod descr_diff;
+mod dev_core;
 mod edit_replay;
 mod elab_prof;
+mod elab_shadow;
 mod elab_smoke;
 mod env_check;
 mod export_diff;
@@ -69,10 +70,12 @@ mod perf;
 mod perf_tests;
 mod post_merge;
 mod prepush;
+mod proof_check;
 mod push;
 mod record_report;
 mod relay;
 mod release;
+mod release_cut;
 mod release_src;
 mod repl_diff;
 mod repl_serve_mem;
@@ -120,6 +123,7 @@ fn usage() -> String {
         push::USAGE,
         merge_lines::USAGE,
         release::USAGE,
+        release_cut::USAGE,
         cdn::USAGE,
         pack::USAGE,
         pack_package::USAGE,
@@ -157,6 +161,8 @@ fn usage() -> String {
         coverage::USAGE,
         dead_code::USAGE,
         alloc_stress::USAGE,
+        proof_check::USAGE,
+        elab_shadow::USAGE,
         elab_smoke::USAGE,
         nightly::USAGE,
         specs::USAGE,
@@ -170,7 +176,6 @@ fn usage() -> String {
         core_selftest::USAGE,
         core_selftest::ABI_USAGE,
         core_selftest::TACTIC_USAGE,
-        descr_diff::USAGE,
         core_selftest::ELAB_DECL_USAGE,
         ir::USAGE,
         elab_prof::USAGE,
@@ -247,6 +252,8 @@ fn main() {
         Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
+        Some("proof-check") => proof_check::run_cmd(args),
+        Some("elab-shadow") => elab_shadow::run_cmd(args),
         Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),
@@ -256,13 +263,11 @@ fn main() {
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
-        Some("sync-builtin-docs") => builtin_attrs::sync_builtin_docs(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("panic-positions") => panic_positions::run(args),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),
-        Some("descr-diff") => descr_diff::run(args),
         Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),

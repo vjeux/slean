@@ -133,8 +133,8 @@ pub fn footprint() -> usize {
     (0..SHARDS)
         .map(|i| {
             let r = record(i).lock().unwrap();
-            r.sealed.capacity() * (std::mem::size_of::<(Words, Entry)>() + 1)
-                + r.known.capacity() * (std::mem::size_of::<(Words, [u8; 32])>() + 1)
+            r.sealed.capacity() * (std::mem::size_of::<(u128, Entry)>() + 1)
+                + r.known.capacity() * (std::mem::size_of::<(u128, [u8; 32])>() + 1)
         })
         .sum()
 }
@@ -142,6 +142,12 @@ pub fn footprint() -> usize {
 /// The digest an entry records of a region file's bytes.
 pub fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
+}
+
+/// An identity's key in this process's maps of the record: a 128-bit hash of its words (an import
+/// of Mathlib's loose files checks 55,625 identities, which the maps kept whole: 96 bytes each).
+fn id_key(w: &Words) -> u128 {
+    crate::archive::key_of(&bytes_of(w))
 }
 
 fn bytes_of(w: &Words) -> [u8; 64] {
@@ -248,18 +254,19 @@ struct Record {
     path: Option<PathBuf>,
     /// The key, for the seals.
     keyed: Option<Keyed>,
-    /// Entries read from the log, by identity without change time (the last of each), their seals
-    /// not yet checked.
-    sealed: FxHashMap<Words, Entry>,
+    /// Entries read from the log, by the key ([`id_key`]) of their identity without change time (the
+    /// last of each), their seals not yet checked.
+    sealed: FxHashMap<u128, Entry>,
     /// The index, mapped (its sorted entries), its seals not yet checked.
     index: std::sync::Arc<Index>,
     /// The index entries checked one by one in this process, and whether the index's own MAC was
     /// checked ([`index_pays`]).
     index_checks: usize,
     index_whole: Whole,
-    /// Identities checked or noted in this process, with the digest their entry records
-    /// ([`NO_DIGEST`]: none; spec 017 FR22: a file whose change time alone moved is checked by it).
-    known: FxHashMap<Words, [u8; 32]>,
+    /// Identities checked or noted in this process, by their key ([`id_key`]), with the digest their
+    /// entry records ([`NO_DIGEST`]: none; spec 017 FR22: a file whose change time alone moved is
+    /// checked by it).
+    known: FxHashMap<u128, [u8; 32]>,
 }
 
 /// Whether a shard's index was vouched for by its own MAC in this process.
@@ -323,7 +330,7 @@ fn record(i: usize) -> &'static Mutex<Record> {
         {
             for e in bytes.as_chunks::<ENTRY>().0 {
                 let e = Entry::at(e);
-                sealed.insert(stable(&e.words), e);
+                sealed.insert(id_key(&stable(&e.words)), e);
             }
         }
         Mutex::new(Record {
@@ -411,7 +418,7 @@ fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>)
     // (three SHA-256 blocks) run outside it, as the import's threads read their regions at once.
     let (keyed, logged, index, whole) = {
         let r = record(shard).lock().unwrap();
-        if r.known.contains_key(&w) {
+        if r.known.contains_key(&id_key(&w)) {
             return Seen::Known;
         }
         let Some(keyed) = r.keyed.clone() else {
@@ -420,7 +427,7 @@ fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>)
         let whole = r.index_whole == Whole::Vouched;
         (
             keyed,
-            r.sealed.get(&stable(&w)).copied(),
+            r.sealed.get(&id_key(&stable(&w))).copied(),
             r.index.clone(),
             whole,
         )
@@ -443,7 +450,11 @@ fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>)
     }
     match v {
         Verdict::Known => {
-            record(shard).lock().unwrap().known.insert(w, e.digest);
+            record(shard)
+                .lock()
+                .unwrap()
+                .known
+                .insert(id_key(&w), e.digest);
             Seen::Known
         }
         Verdict::Moved => {
@@ -530,12 +541,12 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     let w = words(id, policy);
     let mut r = record(shard_of(&w)).lock().unwrap();
     // noted again with a digest when its entry has none (spec 017 FR22: [`digest_of`])
-    let before = r.known.get(&w).copied();
+    let before = r.known.get(&id_key(&w)).copied();
     let digested = *digest != NO_DIGEST && before.is_none_or(|d| d == NO_DIGEST);
     if before.is_some() && !digested {
         return;
     }
-    r.known.insert(w, *digest);
+    r.known.insert(id_key(&w), *digest);
     let (Some(path), Some(keyed)) = (r.path.clone(), r.keyed.clone()) else {
         return;
     };
@@ -562,10 +573,10 @@ pub fn note_digests(items: &[(FileId, [u8; 32])], policy: Policy) {
         let w = words(id, policy);
         let s = shard_of(&w);
         let mut r = record(s).lock().unwrap();
-        if r.known.get(&w) != Some(&NO_DIGEST) {
+        if r.known.get(&id_key(&w)) != Some(&NO_DIGEST) {
             continue;
         }
-        r.known.insert(w, *d);
+        r.known.insert(id_key(&w), *d);
         let (Some(path), Some(keyed)) = (r.path.clone(), r.keyed.clone()) else {
             continue;
         };
@@ -592,7 +603,12 @@ pub fn note_digests(items: &[(FileId, [u8; 32])], policy: Policy) {
 pub fn recorded_digest(id: &FileId, policy: Policy) -> (bool, Option<[u8; 32]>) {
     let w = words(id, policy);
     let cached = |w: &Words| {
-        let d = record(shard_of(w)).lock().unwrap().known.get(w).copied();
+        let d = record(shard_of(w))
+            .lock()
+            .unwrap()
+            .known
+            .get(&id_key(w))
+            .copied();
         d.filter(|d| *d != NO_DIGEST)
     };
     if let Some(d) = cached(&w) {

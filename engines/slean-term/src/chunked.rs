@@ -19,7 +19,7 @@ const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
 /// The all-zero bit pattern must be a valid `T` (an unused slot): chunks are allocated
 /// zeroed.
 pub(crate) struct Chunked<T: Copy> {
-    chunks: Box<[AtomicPtr<T>]>,
+    chunks: Table<T>,
     /// One past the last slot of `chunks` that may hold a chunk: what [`Drop`] scans. Scanning all
     /// 32,768 slots read the table's 64 pages of zeroes, a page fault each and eight tables to a
     /// store, for every store dropped (14% of a Mathlib-heavy file's page faults, perf-daemon).
@@ -31,6 +31,8 @@ pub(crate) struct Chunked<T: Copy> {
     /// The leading entries whose chunks are the block's: [`Chunked::slot`] finds those in the
     /// block, without reading their chunk's pointer.
     flat: AtomicUsize,
+    /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
+    unmapped: std::sync::Mutex<Vec<usize>>,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -38,39 +40,155 @@ pub(crate) struct Chunked<T: Copy> {
 unsafe impl<T: Copy + Send> Send for Chunked<T> {}
 unsafe impl<T: Copy + Send + Sync> Sync for Chunked<T> {}
 
-/// A table of `n` null chunk pointers, allocated zeroed rather than written: a null `AtomicPtr` is
-/// all zero bits, so with an allocator that zeroes by mapping fresh pages (`calloc`) the table's
-/// pages stay out of memory until a chunk pointer in them is stored (a store with a few chunks per
-/// kind holds one page of each of its eight 256 KiB tables, not all of them).
-fn null_table<T>(n: usize) -> Box<[AtomicPtr<T>]> {
-    let layout = Layout::array::<AtomicPtr<T>>(n).expect("table layout");
-    assert!(layout.size() > 0, "a table of chunk pointers is not empty");
-    // SAFETY: the layout has a nonzero size. `AtomicPtr<T>` has the size, alignment and bit
-    // validity of `*mut T`, and all zero bits are the null pointer, so the zeroed allocation holds
-    // `n` initialized null `AtomicPtr`s; the box owns it and frees it with the global allocator
-    // and this layout (`Layout::array::<AtomicPtr<T>>(n)`, a boxed slice's).
-    unsafe {
-        let p = alloc::alloc_zeroed(layout).cast::<AtomicPtr<T>>();
-        if p.is_null() {
-            alloc::handle_alloc_error(layout);
+/// `size` bytes of zeroes whose pages take no memory until they are written (spec 014 FR8): a
+/// fresh anonymous mapping, not the allocator's, whose zeroed blocks of a few MiB are memory it
+/// recycles and clears (a store's tables and first chunks are ~8 MB, most of it never written: a
+/// parallel build's ~400 small stores held 830 MiB, and clearing them was 1.5% of a cold build's
+/// cycles). Without `huge`, never backed by huge pages: a transparent huge page would make the
+/// first write to a mostly empty table or first chunk take 2 MiB (1.4 MiB a small store, not
+/// 160 KiB). Null when the system refuses (a process at its limit of mappings, or no mappings off
+/// Unix). Freed by [`unmap_zeroed`].
+fn map_zeroed(size: usize, huge: bool) -> *mut u8 {
+    #[cfg(unix)]
+    {
+        // SAFETY: a new private anonymous mapping, readable and writable, where the system puts it.
+        let p = unsafe {
+            libc::mmap(
+                ptr::null_mut(),
+                size,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+                -1,
+                0,
+            )
+        };
+        if p == libc::MAP_FAILED {
+            return ptr::null_mut();
         }
-        Box::from_raw(ptr::slice_from_raw_parts_mut(p, n))
+        #[cfg(target_os = "linux")]
+        if !huge {
+            // SAFETY: advice on the mapping just made; refused advice changes nothing.
+            unsafe { libc::madvise(p, size, libc::MADV_NOHUGEPAGE) };
+        }
+        p.cast()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (size, huge);
+        ptr::null_mut()
+    }
+}
+
+/// Frees `p`, `size` bytes [`map_zeroed`] mapped.
+///
+/// # Safety
+/// `p` came from `map_zeroed(size, _)` and nothing reads or writes it any more.
+unsafe fn unmap_zeroed(p: *mut u8, size: usize) {
+    #[cfg(unix)]
+    // SAFETY: the caller's guarantee: the mapping `map_zeroed` made, no longer used.
+    unsafe {
+        libc::munmap(p.cast(), size);
+    }
+    #[cfg(not(unix))]
+    let _ = (p, size);
+}
+
+/// The layout of a block of `size` bytes of zeroes the allocator gives where the system maps none.
+fn page_layout(size: usize) -> Layout {
+    Layout::from_size_align(size, 4096).expect("a zeroed block's layout")
+}
+
+/// `size` bytes of zeroes ([`map_zeroed`]), or the allocator's zeroed block where the system maps
+/// none (`false`), or the allocation error. Freed by [`free_zeroed`].
+fn zeroed_block(size: usize, huge: bool) -> (*mut u8, bool) {
+    let p = map_zeroed(size, huge);
+    if !p.is_null() {
+        return (p, true);
+    }
+    let layout = page_layout(size);
+    // SAFETY: the layout has a nonzero size (whole chunks and tables).
+    let p = unsafe { alloc::alloc_zeroed(layout) };
+    if p.is_null() {
+        alloc::handle_alloc_error(layout);
+    }
+    (p, false)
+}
+
+/// Frees `p`, the `size` bytes [`zeroed_block`] gave, `mapped` as it said.
+///
+/// # Safety
+/// `p` and `mapped` came from `zeroed_block(size, _)` and nothing reads or writes `p` any more.
+unsafe fn free_zeroed(p: *mut u8, size: usize, mapped: bool) {
+    if mapped {
+        // SAFETY: the caller's guarantee: mapped by `map_zeroed` with this size.
+        unsafe { unmap_zeroed(p, size) }
+    } else {
+        // SAFETY: the caller's guarantee: the allocator's block of this layout.
+        unsafe { alloc::dealloc(p, page_layout(size)) }
+    }
+}
+
+/// A table of chunk pointers, all null at first: zeroed by mapping ([`map_zeroed`]), so that its
+/// pages take memory only once a chunk pointer in them is stored (a store with a few chunks per
+/// kind holds one page of each of its eight 256 KiB tables).
+struct Table<T> {
+    ptr: *mut AtomicPtr<T>,
+    len: usize,
+    /// Whether `ptr` is a mapping ([`zeroed_block`]).
+    mapped: bool,
+}
+
+impl<T> Table<T> {
+    fn null(len: usize) -> Table<T> {
+        let size = len * std::mem::size_of::<AtomicPtr<T>>();
+        assert!(size > 0, "a table of chunk pointers is not empty");
+        let (ptr, mapped) = zeroed_block(size, false);
+        Table {
+            ptr: ptr.cast(),
+            len,
+            mapped,
+        }
+    }
+}
+
+impl<T> std::ops::Deref for Table<T> {
+    type Target = [AtomicPtr<T>];
+    #[inline(always)]
+    fn deref(&self) -> &[AtomicPtr<T>] {
+        // SAFETY: `len` zeroed `AtomicPtr`s (all zero bits are the null pointer, and `AtomicPtr<T>`
+        // has the size, alignment and bit validity of `*mut T`), from `null` for the table's life.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+    }
+}
+
+impl<T> Drop for Table<T> {
+    fn drop(&mut self) {
+        // SAFETY: from `Table::null` with this size; the table goes with its array.
+        unsafe {
+            free_zeroed(
+                self.ptr.cast(),
+                self.len * std::mem::size_of::<AtomicPtr<T>>(),
+                self.mapped,
+            )
+        };
     }
 }
 
 impl<T: Copy> Chunked<T> {
     pub(crate) fn new() -> Self {
         Chunked {
-            chunks: null_table(MAX_CHUNKS),
+            chunks: Table::null(MAX_CHUNKS),
             used: AtomicUsize::new(0),
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
+            unmapped: std::sync::Mutex::new(Vec::new()),
         }
     }
 
-    fn layout() -> Layout {
-        Layout::array::<T>(CHUNK).expect("chunk layout")
+    /// The bytes of a chunk.
+    fn chunk_bytes() -> usize {
+        CHUNK * std::mem::size_of::<T>()
     }
 
     /// The base pointers of the chunks holding the first `len` entries, in order, up to the last
@@ -106,11 +224,10 @@ impl<T: Copy> Chunked<T> {
             .next_power_of_two()
             .div_ceil(CHUNK)
             .min(MAX_CHUNKS);
-        let Ok(layout) = Layout::array::<T>(k * CHUNK) else {
+        let Some(size) = (k * CHUNK).checked_mul(std::mem::size_of::<T>()) else {
             return;
         };
-        // SAFETY: the layout has a nonzero size.
-        let base = unsafe { alloc::alloc_zeroed(layout) } as *mut T;
+        let base = map_zeroed(size, true) as *mut T;
         if base.is_null() {
             return;
         }
@@ -119,8 +236,8 @@ impl<T: Copy> Chunked<T> {
             .compare_exchange(ptr::null_mut(), base, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            // SAFETY: allocated above with this layout.
-            unsafe { alloc::dealloc(base as *mut u8, layout) };
+            // SAFETY: mapped above with this size, never shared.
+            unsafe { unmap_zeroed(base as *mut u8, size) };
             return;
         }
         self.region_chunks.store(k, Ordering::Release);
@@ -212,19 +329,23 @@ impl<T: Copy> Chunked<T> {
     #[inline(never)]
     fn allocate_chunk(&self, k: u32) -> *mut T {
         let cell = &self.chunks[k as usize];
-        // SAFETY: the layout has a nonzero size.
-        let fresh = unsafe { alloc::alloc_zeroed(Self::layout()) } as *mut T;
-        if fresh.is_null() {
-            alloc::handle_alloc_error(Self::layout());
-        }
+        // The first chunk of a kind is all a small store has of it: no huge page for it.
+        let (fresh, mapped) = zeroed_block(Self::chunk_bytes(), k > 0);
+        let fresh = fresh as *mut T;
         match cell.compare_exchange(ptr::null_mut(), fresh, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => {
+                if !mapped {
+                    self.unmapped
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(fresh as usize);
+                }
                 self.used.fetch_max(k as usize + 1, Ordering::AcqRel);
                 fresh
             }
             Err(existing) => {
-                // SAFETY: `fresh` was allocated above with this layout.
-                unsafe { alloc::dealloc(fresh as *mut u8, Self::layout()) };
+                // SAFETY: `fresh` came from `zeroed_block` above with this size, never shared.
+                unsafe { free_zeroed(fresh as *mut u8, Self::chunk_bytes(), mapped) };
                 existing
             }
         }
@@ -295,19 +416,21 @@ impl<T: Copy> Chunked<T> {
 impl<T: Copy> Drop for Chunked<T> {
     fn drop(&mut self) {
         let used = *self.used.get_mut();
+        let unmapped = std::mem::take(self.unmapped.get_mut().unwrap_or_else(|e| e.into_inner()));
         for c in self.chunks[..used].iter() {
             let p = c.load(Ordering::Acquire);
             if !p.is_null() && !self.in_region(p) {
-                // SAFETY: allocated by `slot` with this layout.
-                unsafe { alloc::dealloc(p as *mut u8, Self::layout()) };
+                let mapped = !unmapped.contains(&(p as usize));
+                // SAFETY: from `allocate_chunk` (`zeroed_block`) with this size, `mapped` as it
+                // said; the array is going.
+                unsafe { free_zeroed(p as *mut u8, Self::chunk_bytes(), mapped) };
             }
         }
         let base = self.region.load(Ordering::Acquire);
         if !base.is_null() {
             let k = self.region_chunks.load(Ordering::Acquire);
-            let layout = Layout::array::<T>(k * CHUNK).expect("region layout");
-            // SAFETY: allocated by `reserve_contiguous` with this layout.
-            unsafe { alloc::dealloc(base as *mut u8, layout) };
+            // SAFETY: mapped by `reserve_contiguous` with this size; the array is going.
+            unsafe { unmap_zeroed(base as *mut u8, k * CHUNK * std::mem::size_of::<T>()) };
         }
     }
 }

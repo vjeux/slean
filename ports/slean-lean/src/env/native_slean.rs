@@ -47,7 +47,12 @@ fn virtual_file(path: &[u8], _need_size: bool) -> Option<slean_rt::io::VirtualFi
 
 /// spec 017 FR54: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from a
 /// package pack of its directory ((a) above); `None` when none holds it.
-pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+pub fn read_package_held(
+    m: &Name,
+    m_file: &FilePath,
+    ir: bool,
+    limit: usize,
+) -> Option<Result<Parts, IoError>> {
     // Nothing to do (no string built, no lookup) when no search-path directory has a package pack,
     // as with a toolchain of `.olean` files: every module of every import comes here.
     static ANY_PACK: OnceLock<bool> = OnceLock::new();
@@ -71,24 +76,54 @@ pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result
     if crate::env::pack_read::is_pack_file(&Path::new(olean.as_str()).with_extension("slean")) {
         return None;
     }
-    let name = dotted(m)?;
-    // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
-    let rel = name.len() + ".olean".len();
-    let dir = olean
-        .as_str()
-        .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
-    let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, usize::MAX)?;
+    let dir = search_dir(m, olean.as_str())?;
+    let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
     if !ir {
         slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()));
     }
     Some(parts)
 }
 
+/// The search-path directory of module `m` whose `.olean` path is `olean`: the path without the
+/// module's own `A/B/C.olean`.
+fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
+    let rel = dotted(m)?.len() + ".olean".len();
+    olean.get(..olean.len().checked_sub(rel + 1)?)
+}
+
+/// spec 017 DEC-13: [`read_own_pack`] of module `m`, but when its own `.slean` is gone since the
+/// import saw it, the module's parts from its directory's package pack: another process compacted
+/// the module pack into the package pack (renamed into place first, then the module pack deleted)
+/// between the import's look at the directory and its read. The import's view of the file system
+/// is then asked again ([`crate::env::fs_view::recheck`]: the directory's listing, the files'
+/// identities and headers, the package packs and the packs opened at their paths, a pack swapped
+/// in being another identity). A failed read of a module pack still there is the error it was.
+pub fn read_own_pack_or_held(
+    m: &Name,
+    m_file: &FilePath,
+    ir: bool,
+    limit: usize,
+) -> Option<Result<Parts, IoError>> {
+    let read = read_own_pack(m_file, ir, limit);
+    let Some(Err(e)) = read else {
+        return read;
+    };
+    let olean = m_file.to_string();
+    // (the file system itself: the import's view still lists the module pack)
+    if Path::new(olean.as_str()).with_extension("slean").exists() {
+        return Some(Err(e));
+    }
+    crate::env::fs_view::recheck();
+    let held = search_dir(m, olean.as_str())
+        .and_then(|dir| crate::env::pack_read::read_package(Path::new(dir), m, ir, limit));
+    Some(held.unwrap_or(Err(e)))
+}
+
 /// spec 017 DEC-9 (P1): the parts of the module whose `.olean` path is `m_file` (its data parts, or
 /// with `ir` its IR parts) from its own `.slean` when that is a module pack (no `.olean` file is
 /// beside it, which the caller asked): built from the pack's rows ([`crate::env::pack_read`]), no
 /// region mapped. `None` otherwise.
-pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result<Parts, IoError>> {
     // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
     let olean = PathBuf::from(m_file.to_string().as_str());
     let own = olean.with_extension("slean");
@@ -100,7 +135,7 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoErro
     if !ir {
         slean_olean_abi::externs::note_olean_read(&olean);
     }
-    Some(crate::env::pack_read::read_parts(&own, ir, usize::MAX))
+    Some(crate::env::pack_read::read_parts(&own, ir, limit))
 }
 
 /// spec 017 FR44: the file `lean --deps` names for module `m`, whose `.olean` `findOLean` resolved
@@ -153,14 +188,35 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
             )))
         });
     }
-    if !crate::env::pack_read::is_pack_file(slean) {
-        return Err(crate::env::module_data::user_error(&format!(
+    let not_a_pack = || {
+        crate::env::module_data::user_error(&format!(
             "failed to read '{}': not a slean pack",
             slean.display()
-        )));
+        ))
+    };
+    let own = crate::env::pack_read::is_pack_file(slean).then(|| {
+        note_held(slean);
+        crate::env::pack_read::read_parts(slean, ir, limit)
+    });
+    match own {
+        Some(Ok(parts)) => Ok(parts),
+        // spec 017 DEC-13: a module pack another process compacted into its directory's package
+        // pack since Lake named it ([`read_own_pack_or_held`])
+        own if !slean.exists() => {
+            crate::env::fs_view::recheck();
+            let olean = slean.with_extension("olean");
+            let olean = olean.to_string_lossy();
+            let held = search_dir(m, &olean)
+                .and_then(|dir| crate::env::pack_read::read_package(Path::new(dir), m, ir, limit));
+            match (held, own) {
+                (Some(parts), _) => parts,
+                (None, Some(Err(e))) => Err(e),
+                (None, _) => Err(not_a_pack()),
+            }
+        }
+        Some(Err(e)) => Err(e),
+        None => Err(not_a_pack()),
     }
-    note_held(slean);
-    crate::env::pack_read::read_parts(slean, ir, limit)
 }
 
 /// spec 017 FR46: saves `data` (`saveModuleData path key data`'s region) in a `.slean` at `path`, a

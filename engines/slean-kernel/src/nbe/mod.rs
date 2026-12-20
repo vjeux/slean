@@ -38,6 +38,7 @@ macro_rules! stat {
     };
 }
 
+mod arena;
 mod closed;
 mod conv;
 mod decl;
@@ -247,63 +248,6 @@ type MemoKey = (u32, u32, u32);
 /// Values a worker makes room for up front (its tables grow from there).
 const INITIAL_VALUES: usize = 1 << 20;
 
-/// An atomic integer with the in-memory representation of its integer type.
-trait ZeroAtomic: Sync {
-    type Int: Clone + Default;
-    /// Stores zero (a write the compiler keeps).
-    fn touch(&self);
-}
-
-impl ZeroAtomic for std::sync::atomic::AtomicU64 {
-    type Int = u64;
-    fn touch(&self) {
-        self.store(0, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-impl ZeroAtomic for std::sync::atomic::AtomicU32 {
-    type Int = u32;
-    fn touch(&self) {
-        self.store(0, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-/// `n` atomics holding zero, allocated zeroed and written once per page.
-fn zeroed_atomics<A: ZeroAtomic>(n: usize) -> Vec<A> {
-    let zeros: Vec<A::Int> = vec![A::Int::default(); n];
-    let mut zeros = std::mem::ManuallyDrop::new(zeros);
-    // The size and alignment the conversion below relies on, checked at compile time for every
-    // `ZeroAtomic` it is instantiated with.
-    const {
-        assert!(
-            std::mem::size_of::<A>() == std::mem::size_of::<A::Int>()
-                && std::mem::align_of::<A>() == std::mem::align_of::<A::Int>()
-        )
-    };
-    // SAFETY: tier 1 (SAFETY.md): `AtomicU64` and `AtomicU32` (the only `ZeroAtomic`s)
-    // have the size, alignment and bit validity of `u64` and `u32`, and the vector's
-    // buffer, length and capacity move to the new vector unchanged.
-    let v =
-        unsafe { Vec::from_raw_parts(zeros.as_mut_ptr() as *mut A, zeros.len(), zeros.capacity()) };
-    // Write every page once now, on a few threads. A page the workers read before any
-    // write maps the shared zero page, and their first write to it then replaces that
-    // mapping, which interrupts every core running a worker (a TLB shootdown): on the
-    // arena Mathlib export that cost 5% of the user cycles.
-    let step = (4096 / std::mem::size_of::<A>()).max(1);
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
-    let per = v.len().div_ceil(threads).div_ceil(step).max(1) * step;
-    std::thread::scope(|s| {
-        for part in v.chunks(per) {
-            s.spawn(move || {
-                for a in part.iter().step_by(step) {
-                    a.touch();
-                }
-            });
-        }
-    });
-    v
-}
-
 /// The constants each expression names, as one more than the largest declaration order
 /// among them (1: none; 0 in the table: not computed yet), shared by the workers. A
 /// worker that checks a declaration after a later one keeps what it learnt only if the
@@ -320,7 +264,7 @@ impl ConstOrders {
     pub fn new(store: &Frozen) -> ConstOrders {
         let mut l = slean_term::Local::new(store);
         ConstOrders {
-            table: zeroed_atomics(store.expr_capacity() as usize),
+            table: slean_term::zeroed_atomics(store.expr_capacity() as usize),
             nat: l.mk_name_from_dotted("Nat"),
             string: l.mk_name_from_dotted("String"),
         }
@@ -692,8 +636,8 @@ pub(crate) struct Vk<
     mode_uses: u64,
     names: Names,
     // Values.
-    vals: Vec<Node>,
-    memo: Vec<Memo>,
+    vals: arena::Values,
+    memo: arena::Memos,
     /// The arguments of application values (`Tag::App`: `b` = start, `c` = count).
     spine: Vec<V>,
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
@@ -707,9 +651,9 @@ pub(crate) struct Vk<
     big_index: HashTable<u32>,
     /// Value ids with the high half of their hash.
     val_index: IdTable,
-    envs: Vec<EnvNode>,
+    envs: arena::Envs,
     /// The values of frame environments.
-    frame_vals: Vec<V>,
+    frame_vals: arena::FrameVals,
     /// Pushes that collapsed a run of nodes into a frame, by value and environment.
     collapsed: FxHashMap<(u32, u32), EnvId>,
     env_index: IdTable,
@@ -960,13 +904,13 @@ pub struct Buffers {
     keep: usize,
     /// The values a session holds before the next one starts ([`session_values_for`]).
     session: usize,
-    vals: Vec<Node>,
-    memo: Vec<Memo>,
+    vals: arena::Values,
+    memo: arena::Memos,
     spine: Vec<V>,
     big_index: HashTable<u32>,
     val_index: IdTable,
-    envs: Vec<EnvNode>,
-    frame_vals: Vec<V>,
+    envs: arena::Envs,
+    frame_vals: arena::FrameVals,
     env_index: IdTable,
     eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
     eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
@@ -1008,13 +952,13 @@ impl Buffers {
         Buffers {
             keep: session,
             session,
-            vals: Vec::with_capacity(INITIAL_VALUES),
-            memo: Vec::with_capacity(INITIAL_VALUES),
+            vals: arena::Values::with_capacity(INITIAL_VALUES),
+            memo: arena::Memos::with_capacity(INITIAL_VALUES),
             spine: Vec::with_capacity(INITIAL_VALUES),
             big_index: HashTable::with_capacity(1 << 16),
             val_index: IdTable::with_capacity(session),
-            envs: Vec::with_capacity(INITIAL_VALUES / 2),
-            frame_vals: Vec::with_capacity(INITIAL_VALUES),
+            envs: arena::Envs::with_capacity(INITIAL_VALUES / 2),
+            frame_vals: arena::FrameVals::with_capacity(INITIAL_VALUES),
             env_index: IdTable::with_capacity(session),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
@@ -1036,13 +980,13 @@ impl Buffers {
         Buffers {
             keep: SMALL_VALUES,
             session: session_values(),
-            vals: Vec::with_capacity(SMALL_VALUES),
-            memo: Vec::with_capacity(SMALL_VALUES),
+            vals: arena::Values::with_capacity(SMALL_VALUES),
+            memo: arena::Memos::with_capacity(SMALL_VALUES),
             spine: Vec::with_capacity(SMALL_VALUES),
             big_index: HashTable::with_capacity(1 << 8),
             val_index: IdTable::with_capacity(SMALL_VALUES),
-            envs: Vec::with_capacity(SMALL_VALUES / 2),
-            frame_vals: Vec::with_capacity(SMALL_VALUES),
+            envs: arena::Envs::with_capacity(SMALL_VALUES / 2),
+            frame_vals: arena::FrameVals::with_capacity(SMALL_VALUES),
             env_index: IdTable::with_capacity(SMALL_VALUES / 2),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
@@ -1080,11 +1024,11 @@ impl Buffers {
                 *v = Vec::with_capacity(n);
             }
         }
-        trim_vec(&mut self.vals, SMALL_VALUES);
-        trim_vec(&mut self.memo, SMALL_VALUES);
+        self.vals.shrink_past(SMALL_VALUES, true);
+        self.memo.shrink_past(SMALL_VALUES, true);
         trim_vec(&mut self.spine, SMALL_VALUES);
-        trim_vec(&mut self.envs, SMALL_VALUES / 2);
-        trim_vec(&mut self.frame_vals, SMALL_VALUES);
+        self.envs.shrink_past(SMALL_VALUES / 2, true);
+        self.frame_vals.shrink_past(SMALL_VALUES, true);
         if self.big_index.capacity() > 1 << 10 {
             self.big_index = HashTable::with_capacity(1 << 8);
         }
@@ -1412,11 +1356,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         let values = self.session;
-        vec(&mut self.vals, values);
-        vec(&mut self.memo, values);
+        self.vals.shrink_past(values, false);
+        self.memo.shrink_past(values, false);
         vec(&mut self.spine, values);
-        vec(&mut self.frame_vals, values);
-        vec(&mut self.envs, values / 2);
+        self.frame_vals.shrink_past(values, false);
+        self.envs.shrink_past(values / 2, false);
         vec(&mut self.big_nats, 1 << 10);
         vec(&mut self.big_hashes, 1 << 10);
         vec(&mut self.lctx, 1 << 10);
@@ -1509,16 +1453,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         fn map<K, T>(m: &FxHashMap<K, T>) -> usize {
             m.capacity() * (std::mem::size_of::<(K, T)>() + 1)
         }
-        let values = vec(&self.vals)
-            + vec(&self.memo)
+        let values = self.vals.bytes()
+            + self.memo.bytes()
             + vec(&self.spine)
             + self.val_index.bytes()
             + vec(&self.big_nats)
             + self.big_bytes
             + vec(&self.big_hashes)
             + self.big_index.capacity() * 4;
-        let envs =
-            vec(&self.envs) + vec(&self.frame_vals) + self.env_index.bytes() + map(&self.collapsed);
+        let envs = self.envs.bytes()
+            + self.frame_vals.bytes()
+            + self.env_index.bytes()
+            + map(&self.collapsed);
         let overlay = self.st.local_bytes() + vec(&self.lctx);
         // The regions' undo log and the filter of what their rollbacks forgot (FR30): a worker
         // whose regions logged hundreds of millions of writes kept their room for the rest of the
@@ -1552,7 +1498,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// values by their tag.
     pub fn value_kinds(&self, top: usize) -> String {
         let mut by: FxHashMap<(u8, u32, u32), usize> = FxHashMap::default();
-        for n in &self.vals {
+        for n in self.vals.iter() {
             let key = match n.tag {
                 Tag::App => {
                     let h = self.vals[n.a as usize];
@@ -2087,12 +2033,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(always)]
     fn node(&self, v: V) -> Node {
-        debug_assert!((v.0 as usize) < self.vals.len());
-        // SAFETY: tier 1 (SAFETY.md): the value arena. Value ids are only made by
-        // `intern`, the arena only grows within a session, and a session reset drops every
-        // value, environment and cache that could hold an earlier id (`start_session`);
-        // so an id in hand is below `vals.len()`.
-        unsafe { *self.vals.get_unchecked(v.0 as usize) }
+        self.vals.node(v)
     }
 
     #[inline(always)]
@@ -2107,22 +2048,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(always)]
     fn memo(&self, v: V) -> &Memo {
-        debug_assert!((v.0 as usize) < self.memo.len());
-        // SAFETY: as in `node`: `memo` grows with `vals`, one entry per value.
-        unsafe { self.memo.get_unchecked(v.0 as usize) }
+        self.memo.memo(v)
     }
 
     #[inline(always)]
     fn memo_mut(&mut self, v: V) -> &mut Memo {
-        debug_assert!((v.0 as usize) < self.memo.len());
         // An older value's memo is restored by a rollback (spec 014 FR30); `region_vals` is 0 with
         // no region open.
         if v.0 < self.region_vals {
             let old = *self.memo(v);
             self.undo.push(region::Undo::Memo(v.0, old));
         }
-        // SAFETY: as in `memo`.
-        unsafe { self.memo.get_unchecked_mut(v.0 as usize) }
+        self.memo.memo_mut(v)
     }
 
     /// The unique value with this content.
@@ -2135,7 +2072,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             .val_index
             .find_or_vacant(h32, |id| vals[id as usize] == n)
         {
-            Ok(id) => V(id),
+            Ok(id) => V::of_field(id),
             Err(slot) => self.intern_new(n, h32, slot),
         }
     }
@@ -2144,13 +2081,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn intern_new(&mut self, n: Node, h32: u32, slot: usize) -> V {
         stat!(self.new_values);
         stat!(self.new_by_tag[n.tag as usize]);
-        let id = self.vals.len() as u32;
-        assert!(id < u32::MAX - 2, "the worker's value arena is full");
-        self.vals.push(n);
+        assert!(
+            self.vals.len() < (u32::MAX - 2) as usize,
+            "the worker's value arena is full"
+        );
+        let v = self.vals.push(n);
         self.memo.push(Memo::EMPTY);
         debug_assert_eq!(val_hash32(&n), h32);
-        self.val_index.insert_at(slot, h32, id);
-        V(id)
+        self.val_index.insert_at(slot, h32, v.0);
+        v
     }
 
     fn mk_sort(&mut self, l: LevelId) -> V {
@@ -2267,7 +2206,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // `f`'s arguments then `args`, hashed and compared where they are: the joined spine
         // is copied only for a new value.
         stat!(self.interns);
-        let (head, lo, m) = (V(n.a), n.b as usize, n.c as usize);
+        let (head, lo, m) = (V::of_field(n.a), n.b as usize, n.c as usize);
         let len = m + args.len();
         // `f` keeps the hash of its own spine in `d`: only `args` are hashed.
         let h32 = spine_hash_from(n.d, args.iter());
@@ -2280,7 +2219,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 s[..m] == spine[lo..lo + m] && s[m..] == *args
             }
         }) {
-            Ok(id) => return V(id),
+            Ok(id) => return V::of_field(id),
             Err(slot) => slot,
         };
         // A new value: the joined spine is copied into the arena once.
@@ -2313,7 +2252,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 && n.c as usize == args.len()
                 && spine[n.b as usize..(n.b + n.c) as usize] == *args
         }) {
-            Ok(id) => V(id),
+            Ok(id) => V::of_field(id),
             Err(slot) => self.mk_spine_new(head, args, h32, slot),
         }
     }
@@ -2339,7 +2278,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn head(&self, v: V) -> (V, u32) {
         let n = self.node(v);
         if n.tag == Tag::App {
-            (V(n.a), n.c)
+            (V::of_field(n.a), n.c)
         } else {
             (v, 0)
         }
@@ -2395,7 +2334,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let n = &envs[id as usize];
             n.head == v && n.tail == env && !n.frame
         }) {
-            Ok(id) => EnvId(id),
+            Ok(id) => EnvId::of_field(id),
             Err(slot) => self.push_new(env, v, h32, slot),
         }
     }
@@ -2425,7 +2364,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut e = env;
         if framed > 0 {
             let start = self.frame_vals.len();
-            self.frame_vals.extend(vals[..framed].iter().rev());
+            self.frame_vals.extend(vals[..framed].iter().rev().copied());
             let mut c = (env, 0);
             while let Some((v, next)) = self.env_next(c) {
                 self.frame_vals.push(v);
@@ -2460,8 +2399,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return r;
         }
         stat!(self.new_envs);
-        let id = self.envs.len() as u32;
-        self.envs.push(EnvNode {
+        let e = self.envs.push(EnvNode {
             head: v,
             tail: env,
             len: t.len + 1,
@@ -2471,9 +2409,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             frame: false,
             sparse: false,
         });
-        debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
-        self.env_index.insert_at(slot, h32, id);
-        EnvId(id)
+        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
+        self.env_index.insert_at(slot, h32, e.0);
+        e
     }
 
     /// The frame environment holding `vals` (slot 0 first), hash-consed by content.
@@ -2503,15 +2441,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }) {
             Ok(id) => {
                 self.frame_vals.truncate(start);
-                return EnvId(id);
+                return EnvId::of_field(id);
             }
             Err(slot) => slot,
         };
         stat!(self.new_envs);
         let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
-        let id = self.envs.len() as u32;
-        self.envs.push(EnvNode {
-            head: V(start as u32),
+        let e = self.envs.push(EnvNode {
+            head: V::of_field(start as u32),
             tail: EnvId::EMPTY,
             len: len as u32,
             base: EnvId::EMPTY,
@@ -2520,9 +2457,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             frame: true,
             sparse: false,
         });
-        debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
-        self.env_index.insert_at(slot, h32, id);
-        EnvId(id)
+        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
+        self.env_index.insert_at(slot, h32, e.0);
+        e
     }
 
     /// The value in slot `k` (below its length) of sparse frame `n`: its value if the frame's
@@ -2562,26 +2499,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }) {
             Ok(id) => {
                 self.frame_vals.truncate(start);
-                return EnvId(id);
+                return EnvId::of_field(id);
             }
             Err(slot) => slot,
         };
         stat!(self.new_envs);
         let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
-        let id = self.envs.len() as u32;
-        self.envs.push(EnvNode {
-            head: V(start as u32),
+        let e = self.envs.push(EnvNode {
+            head: V::of_field(start as u32),
             tail: EnvId::EMPTY,
             len,
-            base: EnvId(set),
+            base: EnvId::of_field(set),
             depth: count as u8,
             open,
             frame: true,
             sparse: true,
         });
-        debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
-        self.env_index.insert_at(slot, h32, id);
-        EnvId(id)
+        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
+        self.env_index.insert_at(slot, h32, e.0);
+        e
     }
 
     /// The first value of an environment and the rest of it, from a cursor (an environment
@@ -2619,16 +2555,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The value of bound variable `i`.
     #[inline(always)]
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
-        let envs = &self.envs[..];
-        let n = &envs[env.0 as usize];
+        let envs = self.envs.view();
+        let n = envs.get(env);
         // Every environment refers only to older ones (`push_new` and `mk_frame` make a
-        // new id from existing ones), so below a checked id every reachable id is in
-        // bounds.
+        // new id from existing ones).
         let older = |e: EnvId| {
             debug_assert!(e.0 <= env.0);
-            // SAFETY: tier 1 (SAFETY.md): the environment arena. `e` is reachable from
-            // `env`, which is in bounds, so `e <= env`.
-            unsafe { envs.get_unchecked(e.0 as usize) }
+            envs.older(e)
         };
         let (mut e, mut k) = (env, i);
         if !n.frame && k >= u32::from(n.depth) {
@@ -2643,12 +2576,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     if n.sparse {
                         return Ok(self.sparse_get(n, k));
                     }
-                    let at = (n.head.0 + k) as usize;
-                    debug_assert!(at < self.frame_vals.len());
-                    // SAFETY: tier 1, as above: a frame's values `head..head + len` were
-                    // appended to `frame_vals` when it was made (sessions clear both
-                    // together), and `k < len`.
-                    return Ok(unsafe { *self.frame_vals.get_unchecked(at) });
+                    // A frame's values `head..head + len` were appended to `frame_vals` when it
+                    // was made (sessions clear both together), and `k < len`.
+                    return Ok(self.frame_vals.at((n.head.0 + k) as usize));
                 }
                 return reject("unexpected loose bound variable");
             }
@@ -2773,7 +2703,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let slot = (mix2(u64::from(env.0), mask) as usize) & (TRIM_CACHE - 1);
         let (ce, cm, cr) = self.trim_cache[slot];
         if ce == env.0 && cm == mask {
-            return EnvId(cr);
+            return EnvId::of_field(cr);
         }
         // The trimmed environment is a frame: one hash-consed node however many slots,
         // and the one representation of its contents, so closures over equal contents
@@ -2824,7 +2754,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let slot = (mix2(u64::from(env.0), key) as usize) & (TRIM_CACHE - 1);
         let (ce, cm, cr) = self.trim_cache[slot];
         if ce == env.0 && cm == key {
-            return EnvId(cr);
+            return EnvId::of_field(cr);
         }
         // The frame holds the values of the slots the term reads alone, its others the
         // placeholder (a sparse frame): one of all `k` slots was built for each closure
@@ -3189,11 +3119,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Nat => format!("{}", u64::from(n.a) | (u64::from(n.b) << 32)),
             Tag::NatBig => format!("{}", self.big(n.a)),
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
-            Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V(n.d), depth - 1)),
+            Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V::of_field(n.d), depth - 1)),
             Tag::Lam => "(fun …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
-            Tag::Proj => format!("{}.{}", self.pp(V(n.c), depth - 1), n.b + 1),
+            Tag::Proj => format!("{}.{}", self.pp(V::of_field(n.c), depth - 1), n.b + 1),
             Tag::App => {
                 let (h, _) = self.head(v);
                 let mut s = format!("({}", self.pp(h, depth));

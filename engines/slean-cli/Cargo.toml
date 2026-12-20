@@ -31,4 +31,5 @@ default = ["slean-runtime"]
 # The same features as slean-driver's, which `cargo xtask slean` builds the binary with.
 slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]
 memcheck = ["slean-runtime", "slean-driver/memcheck"]
+elab-shadow = ["slean-runtime", "slean-driver/elab-shadow"]
 asan = ["memcheck", "slean-driver/asan"]

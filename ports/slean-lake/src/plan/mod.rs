@@ -16,6 +16,7 @@
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
+pub mod cdn_jobs;
 mod check;
 mod git;
 pub mod jobs;

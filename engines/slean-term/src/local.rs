@@ -584,12 +584,13 @@ impl TermsMut for Local<'_> {
     #[inline]
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
         let (node, cold) = ExprNode::build(v, &Env(&*self));
+        let hash = node.hash();
         if node.children_are_base(cold)
-            && let Some(id) = self.base.find_expr(&node, cold)
+            && let Some(id) = self.base.find_expr(&node, cold, hash)
         {
             return id;
         }
-        let h = idx_fold(node.hash());
+        let h = idx_fold(hash);
         let (exprs, colds) = (&self.exprs, &self.colds);
         match self.expr_idx.find_or_vacant(h, |i| {
             exprs[i as usize].same(|| colds[i as usize], &node, cold)

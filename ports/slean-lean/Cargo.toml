@@ -60,3 +60,6 @@ slean-cadical = { path = "../../engines/slean-cadical" }
 # tests/unit (spec 004 FR34) links the runtime as slean's binary does (`lean_profileit` and the
 # executable's other entries): `cargo test -p slean-lean --features test-runtime`.
 test-runtime = ["slean-rt/lean-lib"]
+# spec 027 FR37: Stage 4c's differential shadow (`cargo xtask slean --elab-shadow`): every term the
+# native elaborator answers is elaborated again by the ported elaborator and the outcomes compared.
+elab-shadow = []

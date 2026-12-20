@@ -154,12 +154,12 @@ pub mod entries {
         super::get_package_check(m, &decl)
     }
     /// `getPackageChecks`.
-    #[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageChecks", boxed)]
+    #[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageChecks", boxed, slot)]
     pub fn get_package_checks(m: &mut CoreM<'_>) -> R<LArray<NamedPackageCheck>> {
         super::get_package_checks(m).map(LArray::from_vec)
     }
     /// `runPackageChecks checks ctx`.
-    #[lean_obj::lean_export("Lean.Linter.CodeQuality.runPackageChecks", boxed)]
+    #[lean_obj::lean_export("Lean.Linter.CodeQuality.runPackageChecks", boxed, slot)]
     pub fn run_package_checks(
         m: &mut CoreM<'_>,
         checks: LArray<NamedPackageCheck>,

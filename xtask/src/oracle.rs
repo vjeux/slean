@@ -64,9 +64,9 @@ struct OracleArgs {
     /// selection.
     #[arg(long)]
     full_corpus: bool,
-    /// With --landing-gate: a failing startup gate is reported and fails the gate once the tests
-    /// have run, instead of stopping it first (post-merge, spec 004 FR6: a startup regression must
-    /// not hide the tests' verdict).
+    /// With --landing-gate: a failing startup gate or snapshot check is reported and fails the gate
+    /// once the tests have run, instead of stopping it first (post-merge, spec 004 FR6: a startup
+    /// regression must not hide the tests' verdict).
     #[arg(long)]
     startup_report_only: bool,
     /// The slean binary to check (default: build `slean` in release mode and use it).
@@ -606,7 +606,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("gate startup: {} s", t.elapsed().as_secs());
             // spec 032: the proof-state snapshot RPC end to end (`cargo xtask snapshot test`,
             // about 15 s): the server's hooks and the splice-back agreement with the reference.
-            println!("{}", crate::snapshot::gate(b)?);
+            // Reported only as startup is (spec 004 FR6, post-merge): it fails the gate once the tests
+            // ran and never stops them (Dec 19: cycles 332 and 333 ran no Lean test, their gate stopped
+            // at a failing snapshot check).
+            match crate::snapshot::gate(b) {
+                Ok(s) => println!("{s}"),
+                Err(e) if a.startup_report_only => {
+                    println!("gate snapshot: {e}");
+                    startup_failure = Some(match startup_failure.take() {
+                        Some(s) => format!("{s}; {e}"),
+                        None => e,
+                    });
+                }
+                Err(e) => return Err(e),
+            }
         }
         // The fast gate's lean-tests: the tier's selection.
         let fast_selection = match &fast_tier {

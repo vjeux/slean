@@ -50,13 +50,11 @@ macro_rules! when_undef {
     };
 }
 
-/// The stack the engine may use below its outermost question, in bytes: deeper declines
-/// (matches `maxRecDepth` up to several thousand frames on slean's worker stacks).
-const STACK_BUDGET: usize = 4 << 20;
-
 thread_local! {
-    /// The address of a local of the outermost question's frame (0: none running).
-    static STACK_BASE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The address of a local of the outermost question's frame (0: none running), and the stack
+    /// the question may use below it ([`crate::checker::stack_budget`]): deeper stops with
+    /// `maxRecDepth`'s error, as Lean's recursion would run out of its thread's stack.
+    static STACK_BASE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
@@ -233,13 +231,13 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         return decline("isDefEq: too deep");
     }
     let here = std::ptr::addr_of!(d) as usize;
-    let base = STACK_BASE.with(|b| {
+    let (base, budget) = STACK_BASE.with(|b| {
         if d == 0 {
-            b.set(here);
+            b.set((here, crate::checker::stack_budget::<C>()));
         }
         b.get()
     });
-    if base.abs_diff(here) > STACK_BUDGET {
+    if base.abs_diff(here) > budget {
         C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
         return decline("isDefEq: the engine's stack budget");
     }
@@ -581,6 +579,7 @@ fn expand_delayed_assigned<C: ArenaCtx>(
     tf: ExprId,
     t: ExprId,
 ) -> Option<ExprId> {
+    crate::ensure_mvar(chk, tf);
     let d = chk.ctx.mctx().delayed(tf)?.clone();
     let t_new = inst(chk, t);
     if t_new != t {
@@ -616,6 +615,12 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if !tmv && !smv {
         return Ok(LB::Undef);
     }
+    if tmv {
+        crate::ensure_mvar(chk, tf);
+    }
+    if smv {
+        crate::ensure_mvar(chk, sf);
+    }
     if tmv && chk.ctx.mctx().value(tf).is_some() {
         let t = inst(chk, t);
         return is_def_eq_quick(chk, t, s);
@@ -639,9 +644,8 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         let ((_, ta), (_, sa)) = (spine(chk, t), spine(chk, s));
         return Ok(LB::of(is_def_eq_mvar_self(chk, tf, &ta, &sa)?));
     }
-    let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| mv && crate::is_assignable(chk, f);
-    let t_ok = assignable(chk, tf, tmv);
-    let s_ok = assignable(chk, sf, smv);
+    let t_ok = tmv && crate::is_assignable(chk, tf);
+    let s_ok = smv && crate::is_assignable(chk, sf);
     if C::defeq_tracing(chk) {
         C::defeq_trace_push(
             chk,
@@ -746,6 +750,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             .collect();
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
     }
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
@@ -754,7 +759,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
                 return Ok(false);
             }
-            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            crate::synth::with_new_local_instances(chk, &[x], 0)?;
         }
         let e1 = instantiate_rev(chk, e1, &fvars);
         let e2 = instantiate_rev(chk, e2, &fvars);
@@ -763,6 +768,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
     if tracing && !fvars.is_empty() {
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
     }
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -837,7 +843,7 @@ fn ctor_of<C: ArenaCtx>(
 }
 
 /// `isAbstractedUnassignedMVar e`
-fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     match chk.st.expr_view(e) {
         ExprView::Lam(_, _, b, _) => is_abstracted_unassigned_mvar(chk, b),
         ExprView::App(f, _) => is_abstracted_unassigned_mvar(chk, f),
@@ -1217,6 +1223,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
 /// but a synthetic opaque one whose type may be a class (`isClass?`; a head that may unfold to a
 /// class or is not known counts): declined.
 pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    crate::ensure_mvar(chk, m);
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return Ok(true);
     };
@@ -1266,6 +1273,7 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
             return Ok(Some(crate::inst(chk, e)));
         }
         // A metavariable of an outer level stuck: type class resolution aborts.
+        crate::ensure_mvar(chk, m);
         if chk.ctx.config().is_def_eq_stuck_ex
             && chk
                 .ctx
@@ -1418,17 +1426,13 @@ fn try_hint_candidate<C: ArenaCtx>(
                 return Ok(false);
             }
         }
+        // `trySynthInstance (← inferType x)`, then `isDefEq x val`: at the current
+        // `synthPendingDepth`, as the elaborator synthesizes ([`ArenaCtx::synth_inst_mvar`]).
         for (&x, &bi) in xs.iter().zip(bis.iter()) {
             if bi == BinderInfo::InstImplicit {
-                let synth_cfg = {
-                    let mut c = chk.ctx.config();
-                    if c.synth_pending_depth >= c.max_synth_pending_depth {
-                        c.synth_pending_depth = 0;
-                    }
-                    c
-                };
+                crate::ensure_mvar(chk, x);
                 if chk.ctx.mctx().value(x).is_none() {
-                    let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, x))?;
+                    let ok = C::synth_inst_mvar(chk, x)?;
                     if !ok || chk.ctx.mctx().value(x).is_none() {
                         return Ok(false);
                     }
@@ -1442,7 +1446,7 @@ fn try_hint_candidate<C: ArenaCtx>(
                         lctx,
                         0,
                     );
-                    let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, tmp))?;
+                    let ok = C::synth_inst_mvar(chk, tmp)?;
                     if !ok || chk.ctx.mctx().value(tmp).is_none() {
                         return Ok(false);
                     }
@@ -1745,6 +1749,9 @@ fn delta_candidate<C: ArenaCtx>(
         return Ok(None);
     };
     let Some(info) = chk.find_or_load_const(c) else {
+        // A constant the environment does not have: `getUnfoldableConst?` throws where Meta's
+        // does not have it either ([`ArenaCtx::check_unfoldable`]).
+        C::check_unfoldable(chk, c)?;
         return Ok(None);
     };
     let ConstantInfo::Defn(d) = &*info else {

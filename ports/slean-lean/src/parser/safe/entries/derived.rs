@@ -68,6 +68,7 @@ pub fn lean_parser_inst_beq_parser_cache_key() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Parser.instBEqParserCacheKey.beq",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::parser::types::ParserCacheKey", x1 = "&lean_types::lean::parser::types::ParserCacheKey")
 )]
 pub fn lean_parser_inst_beq_parser_cache_key_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {

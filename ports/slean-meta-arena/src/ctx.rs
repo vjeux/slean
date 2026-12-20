@@ -45,6 +45,13 @@ pub trait ReduceCtx: Sized {
     /// fact is cached by its terms alone and no question declines on one.
     const MVARS: bool = false;
 
+    /// The stack the calling thread has left below the caller, in bytes, when the host knows it
+    /// (its threads' sizes are its own): the engine's recursion may use most of it before it
+    /// stops (spec 027 FR20, [`crate::checker::stack_budget`]). `None`: a fixed few MiB.
+    fn stack_room() -> Option<usize> {
+        None
+    }
+
     /// The kernel's recursor and quotient rules apply to an application whose head
     /// `whnf_core` left unchanged. Off, the context reduces recursors and quotients itself
     /// ([`ReduceCtx::reduce_app`], Meta's `reduceRec` and `reduceQuotRec`).
@@ -136,6 +143,19 @@ pub trait ReduceCtx: Sized {
         true
     }
 
+    /// Meta's `zetaHave`: whether non-dependent `have x := v; b` reduces when `zeta` is on.
+    #[inline(always)]
+    fn zeta_have(&self) -> bool {
+        true
+    }
+
+    /// Meta's `zetaUnused`: whether `let`/`have` whose binder does not appear in `b` reduces
+    /// even when `zeta` (or `zetaHave`) is off.
+    #[inline(always)]
+    fn zeta_unused(&self) -> bool {
+        true
+    }
+
     /// Meta's `zetaDelta`: whether a `let` variable of the local context reduces to its value.
     #[inline(always)]
     fn zeta_delta(&self) -> bool {
@@ -207,6 +227,14 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn replay_names(&mut self, _n: u32) {}
 
+    /// Whether every hit of a cached reduction takes its computation's names again
+    /// ([`Self::replay_names`]): a context that does not follow Meta's own caches, whose names
+    /// must not depend on what its caches kept from earlier questions (spec 001 DEC-9).
+    #[inline(always)]
+    fn replays_every_hit(&self) -> bool {
+        false
+    }
+
     /// spec 027 FR32: the state a reduction of a term with metavariables reads, as a key
     /// ([`crate::MCtx::reduction_generation`]); `None`: such reductions are not kept.
     #[inline(always)]
@@ -224,6 +252,13 @@ pub trait ReduceCtx: Sized {
     /// Charges again the `n` heartbeats a kept reduction's computation counted.
     #[inline(always)]
     fn replay_heartbeats(&self, _n: u64) {}
+
+    /// The heartbeats [`Self::replay_heartbeats`] (and the thread's other memos) charged again so
+    /// far, which no count a computation records includes (spec 001 FR5).
+    #[inline(always)]
+    fn replayed_heartbeats(&self) -> u64 {
+        0
+    }
 
     /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
     /// term without free variables): counted as taken on a miss of Meta's caches, so that a

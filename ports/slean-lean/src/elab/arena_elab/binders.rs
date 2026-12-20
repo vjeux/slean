@@ -56,6 +56,10 @@ pub(super) struct LoweredBinder {
 }
 
 impl LoweredBinder {
+    pub(super) fn ty(&self) -> &LoweredTerm {
+        &self.ty
+    }
+
     pub(super) fn to_arena(
         &self,
         st: &mut slean_term::Local<'_>,
@@ -76,6 +80,7 @@ impl LoweredBinder {
 /// mutating `Core.State` until commit.
 fn fresh_binder_name(m: &TermM<'_>, ctx: &mut LowerCtx) -> Name {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    ctx.note_hyg_event();
     let quot = m.inner().inner().ctx().to_cold().quot_context().clone();
     let base = m
         .inner()
@@ -317,6 +322,12 @@ pub(super) fn lower_let(
 /// The binders `binder_stxs` (`toBinderViews` of each), each one's type lowered under the binders
 /// before it (`elabType binderView.type`), each one opened for what follows. `None` outside the
 /// native subset.
+///
+/// Both `elabBinders` and `elabFunBinders` pass each `explicitBinder`, `implicitBinder`, and
+/// `strictImplicitBinder` group unsplit into `toBinderViews` (`expandFunBinders` only splits
+/// `paren` and `typeAscription`, and `binder_views` accepts only single-identifier
+/// `typeAscription`), so all fresh `_` names within a binder group are minted before any of that
+/// group's types are elaborated.
 fn lower_binders(
     m: &mut TermM<'_>,
     ctx: &mut LowerCtx,
@@ -328,9 +339,9 @@ fn lower_binders(
         let Some(views) = binder_views(binder) else {
             return Ok(None);
         };
+        let mut resolved = Vec::with_capacity(views.len());
         for (id, ty_stx, bi) in views {
             let val = if let SyntaxView::Ident { val, .. } = id.view() {
-                // `ensureAtomicBinderName`.
                 let erased = crate::meta_match::util::erase_macro_scopes(val);
                 if !crate::data::data::name::is_atomic(&erased) {
                     return Ok(None);
@@ -341,7 +352,9 @@ fn lower_binders(
             } else {
                 return Ok(None);
             };
-            // `elabType binderView.type`.
+            resolved.push((id, val, ty_stx, bi));
+        }
+        for (id, val, ty_stx, bi) in resolved {
             let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
                 return Ok(None);
             };

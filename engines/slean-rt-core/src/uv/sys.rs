@@ -111,6 +111,11 @@ mod unix_imp {
     }
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {
+        // spec 044 FR8: the bound session's own directory, once it set one
+        if let Some(d) = crate::session::current_dir() {
+            use std::os::unix::ffi::OsStrExt as _;
+            return Ok(d.as_os_str().as_bytes().to_vec());
+        }
         let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
         // SAFETY: `buf` is writable for `buf.len()` bytes.
         unsafe {
@@ -127,6 +132,10 @@ mod unix_imp {
     }
 
     pub fn chdir(dir: &CStr) -> Result<(), c_int> {
+        // spec 044 FR8: a session moves its own directory, never the process's
+        if let Some(r) = crate::session::change_dir(dir.to_bytes()) {
+            return r.map_err(|errno| -errno);
+        }
         // SAFETY: `dir` is a valid NUL-terminated path.
         if unsafe { libc::chdir(dir.as_ptr()) } != 0 {
             Err(uv_errno())
@@ -992,7 +1001,11 @@ mod win_imp {
     }
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {
-        let p = std::env::current_dir().map_err(err_of)?;
+        // spec 044 FR8: the bound session's own directory, once it set one
+        let p = match crate::session::current_dir() {
+            Some(d) => d,
+            None => std::env::current_dir().map_err(err_of)?,
+        };
         let mut s = p.to_string_lossy().into_owned().into_bytes();
         if s.len() > 3 && matches!(s.last(), Some(b'\\') | Some(b'/')) {
             s.pop();
@@ -1001,6 +1014,10 @@ mod win_imp {
     }
 
     pub fn chdir(dir: &CStr) -> Result<(), c_int> {
+        // spec 044 FR8: a session moves its own directory, never the process's
+        if let Some(r) = crate::session::change_dir(dir.to_bytes()) {
+            return r.map_err(|errno| -errno);
+        }
         let s = String::from_utf8_lossy(dir.to_bytes());
         std::env::set_current_dir(s.as_ref()).map_err(err_of)
     }

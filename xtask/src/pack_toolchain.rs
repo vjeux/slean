@@ -46,6 +46,17 @@ pub(crate) fn pack_toolchain_into(from: &Path, out: &Path) -> Result<String, Str
     }
     let _ = std::fs::remove_dir_all(out);
     slean_oracle::fetch::link_tree(from, out)?;
+    // spec 004 FR31: a `cargo xtask slean` toolchain holds its core as released already (one pack,
+    // no module file); its files are links to `from`'s, which a pack written here would overwrite.
+    let lib = out.join("lib/lean");
+    if lib.join(slean_pack::install::CORE).is_file() && !has_module_files(&lib) {
+        return Ok(format!(
+            "{}: {} holds its Lean core as released already ({}): nothing to pack",
+            out.display(),
+            from.display(),
+            slean_pack::install::CORE
+        ));
+    }
     let started = std::time::Instant::now();
     let c = crate::release::core_pack(out, None)?;
     Ok(format!(
@@ -58,4 +69,47 @@ pub(crate) fn pack_toolchain_into(from: &Path, out: &Path) -> Result<String, Str
         c.compact / 1_000_000,
         started.elapsed().as_secs_f64()
     ))
+}
+
+/// Whether `lib` (a toolchain's `lib/lean`) holds a module's files: Lean's parts, or a module's
+/// `.slean` (but the core's pack).
+fn has_module_files(lib: &Path) -> bool {
+    let mut files = Vec::new();
+    crate::util::walk(lib, &mut files);
+    files.iter().any(|f| {
+        let name = f
+            .file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default();
+        name != slean_pack::install::CORE && [".olean", ".slean"].iter().any(|x| name.ends_with(x))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 004 FR31, spec 035 FR8: a toolchain that holds its core as released (one pack, no module
+    /// file) is linked as it is, its pack never written (its files are links to the toolchain's, and
+    /// a cached core's); one with a module's files is packed.
+    #[test]
+    fn a_packed_toolchain_is_linked_as_it_is() {
+        let d = std::env::temp_dir().join(format!("slean-pack-tc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (from, out) = (d.join("tc"), d.join("out"));
+        std::fs::create_dir_all(from.join("bin")).unwrap();
+        std::fs::write(from.join("bin/lean"), "lean").unwrap();
+        let lib = from.join("lib/lean");
+        std::fs::create_dir_all(lib.join("Init")).unwrap();
+        std::fs::write(lib.join(slean_pack::install::CORE), "pack").unwrap();
+        std::fs::write(lib.join("Init/Prelude.ilean"), "ilean").unwrap();
+        let said = super::pack_toolchain_into(&from, &out).unwrap();
+        assert!(said.contains("nothing to pack"), "{said}");
+        assert_eq!(
+            std::fs::read_to_string(out.join("lib/lean").join(slean_pack::install::CORE)).unwrap(),
+            "pack"
+        );
+        assert!(!super::has_module_files(&lib));
+        std::fs::write(lib.join("Init/Prelude.slean"), "module").unwrap();
+        assert!(super::has_module_files(&lib));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

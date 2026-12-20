@@ -71,6 +71,12 @@ pub(super) fn start_recording() {
     RECORDING.store(true, Ordering::Release);
 }
 
+/// Whether the build's jobs are recorded (spec 031 FR123: they still are once the plan's
+/// observations stopped, as after a CDN install).
+pub(super) fn recording() -> bool {
+    RECORDING.load(Ordering::Acquire)
+}
+
 /// The build `start_build` started: its store and build context.
 pub fn saw_build(store: &Obj, bctx: &Obj) {
     if !RECORDING.load(Ordering::Acquire) {
@@ -434,6 +440,142 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
     Ok((Captured::New(plan.to_bytes()), sources))
 }
 
+/// spec 031 FR123: whether this build took a table another workspace recorded that lacked a
+/// boundary key the build fetched (its table is then recorded again, with them).
+pub(super) fn cdn_missed() -> bool {
+    if !reusing_cdn() {
+        return false;
+    }
+    // One lock at a time (the build takes the memo's and the recording's in either order).
+    let fetched: Vec<Vec<u8>> = match rec().as_ref() {
+        Some(r) => r
+            .boundary
+            .iter()
+            .filter_map(|k| canonical(k.get()).ok())
+            .collect(),
+        None => return false,
+    };
+    let memo = memo_guard();
+    let Some(m) = memo.as_ref() else {
+        return false;
+    };
+    fetched.iter().any(|kb| !m.boundary.contains_key(kb))
+}
+
+/// spec 031 FR123: this build's jobs outside its root package as a table another workspace may
+/// take ([`install_cdn`]): every boundary key a root key fetched and every module outside the
+/// root package's `input` and `metaExportInfo` the store holds, with their jobs (a table this
+/// build took answered some: those, and the rest of its keys, kept from it), and the jobs
+/// registered outside the root package; the dependency packages' objects named by package name,
+/// and `root` (this workspace's directory) at the start of a string by [`ROOT_MARKER`].
+pub(super) fn capture_cdn(root: &str) -> Result<Vec<u8>, String> {
+    // The taken table's jobs, read before the recording's lock is taken (one lock at a time).
+    let taken: HashMap<Vec<u8>, Obj> = match memo_guard().as_ref() {
+        Some(m) if active() => m
+            .boundary
+            .iter()
+            .map(|(k, j)| (k.clone(), j.get().clone()))
+            .collect(),
+        _ => HashMap::new(),
+    };
+    let guard = rec();
+    let r = guard.as_ref().ok_or("no build")?;
+    let (store, bctx) = r.build.as_ref().ok_or("no build")?;
+    let ws = field(bctx.get(), 1).clone();
+    let root_name = r
+        .root
+        .as_ref()
+        .map(|n| n.get().clone())
+        .ok_or("no root package")?;
+    let refs = WsRefs::of_cdn(&ws, root);
+    let map = st_ref_get_j(store.get());
+    let mut table = Table::new(&refs);
+    let mut plan = JobPlan::default();
+    let mut keys_seen = std::collections::HashSet::new();
+    let mut keyed: Vec<(Obj, Obj)> = Vec::new();
+    for k in &r.boundary {
+        let job = slean_rt::containers::tree_map::raw::get_entry(
+            &crate::build::key::quick_cmp_ord,
+            &map,
+            k.get(),
+        )
+        .map(|(_, j)| j.clone())
+        .or_else(|| taken.get(&canonical(k.get()).ok()?).cloned())
+        .ok_or("a boundary key without a job")?;
+        keyed.push((k.get().clone(), job));
+    }
+    let wanted = [
+        crate::build::infos::MODULE_INPUT.get().as_obj().clone(),
+        crate::build::infos::MODULE_EXPORT_INFO
+            .get()
+            .as_obj()
+            .clone(),
+    ];
+    for_each_entry(&map, &mut |k, job| {
+        if let Some(c) = k.ctor()
+            && c.tag() == 4
+            && wanted.iter().any(|f| name_eq(f, c.field(1)))
+            && c.field(0).ctor().is_some_and(|t| t.tag() == 2)
+            && !is_root(k, &root_name, &ws)
+        {
+            keyed.push((k.clone(), job.clone()));
+        }
+    });
+    for (k, job) in keyed {
+        let kb = canonical(&k)?;
+        if !keys_seen.insert(kb.clone()) {
+            continue;
+        }
+        let mut rec = Vec::new();
+        table.job(&job, true, &mut rec).map_err(|e| {
+            format!(
+                "{}: {e}",
+                crate::build::key::to_string_port(k.clone()).as_str()
+            )
+        })?;
+        plan.boundary.push((kb, rec));
+    }
+    // The taken table's keys this build did not fetch.
+    let mut carried: Vec<(&Vec<u8>, &Obj)> = taken
+        .iter()
+        .filter(|(k, _)| !keys_seen.contains(*k))
+        .collect();
+    carried.sort_by(|a, b| a.0.cmp(b.0));
+    for (kb, job) in carried {
+        let (kb, job) = (kb.clone(), job.clone());
+        let mut rec = Vec::new();
+        table.job(&job, true, &mut rec)?;
+        plan.boundary.push((kb, rec));
+    }
+    for job in &r.drained {
+        let root = match r.hooked.get(&job.get().addr()) {
+            Some(root) => *root,
+            None => {
+                let caption = LString::cast_ref(field(job.get(), 2)).as_str().to_string();
+                root_by_caption(&caption, &ws, &root_name).ok_or_else(|| {
+                    format!("the registered job '{caption}': its package is not known")
+                })?
+            }
+        };
+        if root {
+            continue;
+        }
+        let mut rec = Vec::new();
+        table.job(job.get(), false, &mut rec).map_err(|e| {
+            format!(
+                "the registered job '{}': {e}",
+                LString::cast_ref(field(job.get(), 2)).as_str()
+            )
+        })?;
+        plan.registered.push(rec);
+    }
+    if plan.boundary.is_empty() {
+        return Err("the build fetched no job outside the root package".into());
+    }
+    plan.table = table.finish();
+    Ok(plan.to_bytes())
+}
+
 /// Each entry of a build store's tree (`DTreeMap`: a leaf, or `[size, key, value, left,
 /// right]`), in order.
 fn for_each_entry(t: &Obj, f: &mut impl FnMut(&Obj, &Obj)) {
@@ -549,7 +691,26 @@ impl JobPlan {
 /// address, with their place: the package's index and the field path.
 struct WsRefs {
     by_addr: HashMap<usize, (u16, Vec<u16>)>,
+    /// spec 031 FR123: for a table another workspace takes, each package's name (references name
+    /// their package by it) and the recording workspace's root.
+    cdn: Option<Cdn>,
 }
+
+/// spec 031 FR123: how a table another workspace takes names what this one holds: its
+/// dependency packages by name (the root package is not referenced), and its root directory, which
+/// a string may only start with, by [`ROOT_MARKER`].
+struct Cdn {
+    names: Vec<String>,
+    root: String,
+}
+
+/// spec 031 FR123: the recording workspace's root at the start of a string of a table another
+/// workspace takes, which that workspace's root replaces (a path holds no NUL).
+const ROOT_MARKER: &str = "\u{0}slean-workspace-root\u{0}";
+
+/// spec 031 FR123: the package index [`WsRefs`] gives the root package's objects in a table for
+/// another workspace, which may hold none of them.
+const ROOT_PACKAGE: u16 = u16::MAX;
 
 /// How deep below a package, and how wide (an array or constructor's fields), [`WsRefs`] looks:
 /// a package's own objects, not the environment its configuration was elaborated in.
@@ -566,10 +727,45 @@ fn children(o: &Obj) -> Option<&[Obj]> {
 
 impl WsRefs {
     fn of(ws: &Obj) -> WsRefs {
+        Self::walk(ws, None)
+    }
+
+    /// spec 031 FR123: the references of a table another workspace takes: the dependency packages'
+    /// objects, by package name, and `root`, the workspace's root directory.
+    fn of_cdn(ws: &Obj, root: &str) -> WsRefs {
+        let names = crate::config::workspace::packages(ws)
+            .iter()
+            .map(package_name)
+            .collect();
+        Self::walk(
+            ws,
+            Some(Cdn {
+                names,
+                root: root.to_string(),
+            }),
+        )
+    }
+
+    fn walk(ws: &Obj, cdn: Option<Cdn>) -> WsRefs {
         let mut by_addr = HashMap::new();
+        let root = crate::config::workspace::root(ws);
+        let mut order: Vec<(u16, Obj)> = crate::config::workspace::packages(ws)
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i as u16, p.clone()))
+            .collect();
+        // spec 031 FR123: for another workspace, the root package's objects are walked last, as
+        // the ones no table may hold (another workspace's root package is not this one's): what
+        // only the root package reaches fails the recording.
+        if cdn.is_some()
+            && let Some(at) = order.iter().position(|(_, p)| p.ptr_eq(&root))
+        {
+            let (_, r) = order.remove(at);
+            order.push((ROOT_PACKAGE, r));
+        }
         // Each package's own walk (a package reached from another's, its dependent's, is walked
         // from itself too, to the full depth); the first place found names an object.
-        for (i, pkg) in crate::config::workspace::packages(ws).iter().enumerate() {
+        for (i, pkg) in order {
             let mut seen = std::collections::HashSet::new();
             let mut queue = std::collections::VecDeque::new();
             queue.push_back((pkg.clone(), Vec::<u16>::new()));
@@ -577,9 +773,7 @@ impl WsRefs {
                 if o.tag().is_none() || !seen.insert(o.addr()) {
                     continue;
                 }
-                by_addr
-                    .entry(o.addr())
-                    .or_insert_with(|| (i as u16, path.clone()));
+                by_addr.entry(o.addr()).or_insert_with(|| (i, path.clone()));
                 if path.len() >= REF_DEPTH {
                     continue;
                 }
@@ -594,8 +788,49 @@ impl WsRefs {
                 }
             }
         }
-        WsRefs { by_addr }
+        WsRefs { by_addr, cdn }
     }
+}
+
+/// A package's name (`Package.name`), as written.
+fn package_name(pkg: &Obj) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        crate::config::package::name(pkg),
+        false,
+    )
+    .as_str()
+    .to_string()
+}
+
+/// spec 031 FR123: `s` as a table another workspace takes holds it: the recording workspace's
+/// root at its start replaced by [`ROOT_MARKER`]; an error when the root is anywhere else in it
+/// (or `s` holds the marker), which would not be relocated exactly.
+fn cdn_string(s: &[u8], root: &str) -> Result<Vec<u8>, String> {
+    let (r, m) = (root.as_bytes(), ROOT_MARKER.as_bytes());
+    let holds = |hay: &[u8], needle: &[u8]| hay.windows(needle.len()).any(|w| w == needle);
+    if holds(s, m) {
+        return Err("a string holding the root marker".into());
+    }
+    if let Some(rest) = s.strip_prefix(r)
+        && (rest.is_empty() || rest[0] == b'/')
+    {
+        if holds(rest, r) {
+            return Err(format!(
+                "a string holding the workspace's root twice: {}",
+                String::from_utf8_lossy(s)
+            ));
+        }
+        let mut out = m.to_vec();
+        out.extend_from_slice(rest);
+        return Ok(out);
+    }
+    if holds(s, r) {
+        return Err(format!(
+            "a string holding the workspace's root other than at its start: {}",
+            String::from_utf8_lossy(s)
+        ));
+    }
+    Ok(s.to_vec())
 }
 
 /// The object at `path` below the workspace's package `pkg`.
@@ -693,8 +928,26 @@ impl<'a> Table<'a> {
             let mut b = std::mem::take(&mut self.scratch);
             b.clear();
             if let Some((pkg, path)) = self.refs.by_addr.get(&o.addr()) {
-                b.push(4);
-                b.extend_from_slice(&pkg.to_le_bytes());
+                match &self.refs.cdn {
+                    None => {
+                        b.push(4);
+                        b.extend_from_slice(&pkg.to_le_bytes());
+                    }
+                    // spec 031 FR123: the package by its name.
+                    Some(_) if *pkg == ROOT_PACKAGE => {
+                        self.scratch = b;
+                        return Err(
+                            "an object of the root package, which another workspace's is not"
+                                .into(),
+                        );
+                    }
+                    Some(cdn) => {
+                        let name = cdn.names[*pkg as usize].as_bytes();
+                        b.push(6);
+                        b.extend_from_slice(&(name.len() as u16).to_le_bytes());
+                        b.extend_from_slice(name);
+                    }
+                }
                 b.push(path.len() as u8);
                 for p in path {
                     b.extend_from_slice(&p.to_le_bytes());
@@ -750,8 +1003,17 @@ impl<'a> Table<'a> {
                 Node::String(s) => {
                     let s = &s[..s.len().saturating_sub(1)];
                     b.push(3);
-                    b.extend_from_slice(&(s.len() as u32).to_le_bytes());
-                    b.extend_from_slice(s);
+                    match &self.refs.cdn {
+                        None => {
+                            b.extend_from_slice(&(s.len() as u32).to_le_bytes());
+                            b.extend_from_slice(s);
+                        }
+                        Some(cdn) => {
+                            let s = cdn_string(s, &cdn.root)?;
+                            b.extend_from_slice(&(s.len() as u32).to_le_bytes());
+                            b.extend_from_slice(&s);
+                        }
+                    }
                 }
                 Node::ScalarArray { elem: 1, data } => {
                     b.push(5);
@@ -837,11 +1099,14 @@ fn table_len(table: &[u8]) -> u32 {
         .map_or(0, u32::from_le_bytes)
 }
 
-/// The objects of a [`Table`], its workspace references resolved in `ws`.
-fn decode_table(bytes: &[u8], ws: &Obj) -> Option<Vec<Obj>> {
+/// The objects of a [`Table`], its workspace references resolved in `ws`; a table another
+/// workspace recorded (spec 031 FR123) has its root marker replaced by `root`.
+fn decode_table(bytes: &[u8], ws: &Obj, root: Option<&str>) -> Option<Vec<Obj>> {
     let mut r = bytes;
     let count = take_u32(&mut r)? as usize;
     let mut nodes: Vec<Obj> = Vec::with_capacity(count);
+    // spec 031 FR123: the workspace's packages by name, once a reference names one.
+    let mut names: Option<HashMap<String, u16>> = None;
     for _ in 0..count {
         let o = match take_u8(&mut r)? {
             1 => {
@@ -868,7 +1133,10 @@ fn decode_table(bytes: &[u8], ws: &Obj) -> Option<Vec<Obj>> {
                 let n = take_u32(&mut r)? as usize;
                 let s = std::str::from_utf8(r.get(..n)?).ok()?;
                 r = &r[n..];
-                LString::new(s).into_obj()
+                match (root, s.strip_prefix(ROOT_MARKER)) {
+                    (Some(root), Some(rest)) => LString::new(&format!("{root}{rest}")).into_obj(),
+                    _ => LString::new(s).into_obj(),
+                }
             }
             4 => {
                 let pkg = take_u16(&mut r)?;
@@ -884,6 +1152,25 @@ fn decode_table(bytes: &[u8], ws: &Obj) -> Option<Vec<Obj>> {
                 let data = r.get(..n)?;
                 r = &r[n..];
                 lean_obj::LByteArray::from_slice(data).into_obj()
+            }
+            // spec 031 FR123: a package of the taking workspace by name.
+            6 => {
+                let n = take_u16(&mut r)? as usize;
+                let name = std::str::from_utf8(r.get(..n)?).ok()?.to_string();
+                r = &r[n..];
+                let len = take_u8(&mut r)? as usize;
+                let mut path = Vec::with_capacity(len);
+                for _ in 0..len {
+                    path.push(take_u16(&mut r)?);
+                }
+                let names = names.get_or_insert_with(|| {
+                    crate::config::workspace::packages(ws)
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| (package_name(p), i as u16))
+                        .collect::<HashMap<String, u16>>()
+                });
+                resolve(ws, *names.get(&name)?, &path)?
             }
             _ => return None,
         };
@@ -1000,6 +1287,8 @@ struct Memo {
     /// anyway (a boundary key the plan lacks) may register again without the monitor counting it.
     registered_addrs: std::collections::HashSet<usize>,
     pending: HashMap<String, u32>,
+    /// spec 031 FR123: a table another workspace recorded, for this one's root.
+    root: Option<String>,
 }
 
 static MEMO: Mutex<Option<Memo>> = Mutex::new(None);
@@ -1012,6 +1301,10 @@ fn memo_guard() -> std::sync::MutexGuard<'static, Option<Memo>> {
 /// spec 031 FR112: a later build may reuse the plan's jobs (`jobs`), its observations holding but
 /// for the root sources `changed`, whose headers [`verify`] checks once Lean runs.
 pub(super) fn install(jobs: &[u8], changed: Vec<Vec<u8>>) -> bool {
+    install_for(jobs, changed, None)
+}
+
+fn install_for(jobs: &[u8], changed: Vec<Vec<u8>>, root: Option<String>) -> bool {
     let Some(plan) = JobPlan::of_bytes(jobs) else {
         return false;
     };
@@ -1022,8 +1315,24 @@ pub(super) fn install(jobs: &[u8], changed: Vec<Vec<u8>>) -> bool {
         registered: Vec::new(),
         registered_addrs: Default::default(),
         pending: HashMap::new(),
+        root,
     });
     true
+}
+
+/// spec 031 FR123: a build reuses `jobs`, a table another workspace recorded (its dependency
+/// packages' jobs, [`capture_cdn`]), in the workspace at `root`, when no plan of its own is reused;
+/// [`verify`] then decodes it in the loaded workspace, as a plan's.
+pub(super) fn install_cdn(jobs: &[u8], root: &str) -> bool {
+    if memo_guard().is_some() {
+        return false;
+    }
+    install_for(jobs, Vec::new(), Some(root.to_string()))
+}
+
+/// Whether the jobs this build reuses are a table another workspace recorded.
+pub(super) fn reusing_cdn() -> bool {
+    active() && memo_guard().as_ref().is_some_and(|m| m.root.is_some())
 }
 
 /// Whether this build reuses a plan's jobs.
@@ -1076,7 +1385,8 @@ pub fn verify(ws: &Obj) {
                 ));
             }
         }
-        let nodes = decode_table(&m.plan.table, ws).ok_or("its objects did not decode")?;
+        let nodes = decode_table(&m.plan.table, ws, m.root.as_deref())
+            .ok_or("its objects did not decode")?;
         for (k, rec) in &m.plan.boundary {
             let job = decode_job(rec, &nodes, true).ok_or("a boundary job did not decode")?;
             m.boundary.insert(k.clone(), Shared::new(job));
@@ -1177,4 +1487,88 @@ pub fn preregister(bctx: &Obj) {
         arr = arr.push(j);
     }
     let _ = st_ref_put_j(queue, arr.into_obj());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strings(table: &[u8], root: Option<&str>) -> Vec<String> {
+        let nodes = decode_table(table, &Obj::boxed(0), root).expect("the table decodes");
+        nodes
+            .iter()
+            .filter_map(|n| match node(n) {
+                Node::String(b) => Some(String::from_utf8_lossy(&b[..b.len() - 1]).into_owned()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// spec 031 FR123: a table another workspace takes holds the recording workspace's root only
+    /// at the start of a string, which the taking workspace's root replaces when it decodes the
+    /// table; a string holding the root anywhere else fails the recording, and so does an object
+    /// only the root package reaches. A workspace's own table (FR112) keeps every string as it is.
+    #[test]
+    fn a_table_recorded_in_one_root_decodes_in_another() {
+        let root = "/work/one";
+        let values = [
+            "/work/one/.lake/packages/mathlib/Mathlib/Logic/Basic.lean",
+            "/work/one",
+            "Mathlib.Logic.Basic",
+            "/elsewhere/file.lean",
+        ];
+        let obj = |vals: &[&str]| {
+            LArray::from_vec(vals.iter().map(|v| LString::new(v).into_obj()).collect()).into_obj()
+        };
+        let cdn = WsRefs {
+            by_addr: HashMap::new(),
+            cdn: Some(Cdn {
+                names: Vec::new(),
+                root: root.to_string(),
+            }),
+        };
+        let mut t = Table::new(&cdn);
+        let mut w = Vec::new();
+        t.put(&obj(&values), &mut w).unwrap();
+        let table = t.finish();
+        assert_eq!(
+            strings(&table, Some("/home/u/two")),
+            [
+                "/home/u/two/.lake/packages/mathlib/Mathlib/Logic/Basic.lean",
+                "/home/u/two",
+                "Mathlib.Logic.Basic",
+                "/elsewhere/file.lean",
+            ]
+        );
+        // Not at a path boundary, or not at the start: the recording fails.
+        for bad in [
+            "/work/oneself/x.lean",
+            "see /work/one/x.lean",
+            "/work/one/a/work/one",
+        ] {
+            let mut t = Table::new(&cdn);
+            assert!(t.put(&obj(&[bad]), &mut Vec::new()).is_err(), "{bad}");
+        }
+        // An object only the root package reaches: the recording fails.
+        let mine = LString::new("the root package's").into_obj();
+        let mut by_addr = HashMap::new();
+        by_addr.insert(mine.addr(), (ROOT_PACKAGE, Vec::new()));
+        let rooted = WsRefs {
+            by_addr,
+            cdn: Some(Cdn {
+                names: Vec::new(),
+                root: root.to_string(),
+            }),
+        };
+        let held = LArray::from_vec(vec![mine.clone()]).into_obj();
+        assert!(Table::new(&rooted).put(&held, &mut Vec::new()).is_err());
+        // A workspace's own table keeps its strings.
+        let own = WsRefs {
+            by_addr: HashMap::new(),
+            cdn: None,
+        };
+        let mut t = Table::new(&own);
+        t.put(&obj(&values), &mut Vec::new()).unwrap();
+        assert_eq!(strings(&t.finish(), None), values);
+    }
 }

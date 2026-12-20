@@ -850,8 +850,19 @@ impl ExprNode {
         }
     }
 
-    /// Builds a node (fields and cached data) and its cold fields from its view.
+    /// Builds a node (fields and cached data) and its cold fields from its view: an application
+    /// (nine nodes in ten during elaboration) inline in the caller, the other kinds in
+    /// [`ExprNode::build_other`].
+    #[inline(always)]
     pub fn build(v: ExprView, env: &impl NodeEnv) -> (ExprNode, Cold) {
+        match v {
+            ExprView::App(f, a) => (Self::build_app(f, a, env), Cold::default()),
+            _ => Self::build_other(v, env),
+        }
+    }
+
+    /// [`ExprNode::build`] of the kinds other than an application.
+    fn build_other(v: ExprView, env: &impl NodeEnv) -> (ExprNode, Cold) {
         let none = Cold::default();
         match v {
             ExprView::BVar(i) => {

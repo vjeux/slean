@@ -7,28 +7,7 @@
 
 use slean_term::*;
 
-/// A value id (an index into the worker's value arena).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Default)]
-pub(crate) struct V(pub u32);
-
-impl V {
-    /// "No value": an unset memo.
-    pub const NONE: V = V(u32::MAX);
-
-    #[inline(always)]
-    pub fn is_none(self) -> bool {
-        self.0 == u32::MAX
-    }
-}
-
-/// An environment id: a hash-consed list of values, the innermost bound variable first.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub(crate) struct EnvId(pub u32);
-
-impl EnvId {
-    /// The empty environment.
-    pub const EMPTY: EnvId = EnvId(0);
-}
+pub(crate) use super::arena::{EnvId, NO_UNFOLD, V};
 
 /// A universe level substitution id; [`Sub::ID`] is the identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -128,9 +107,6 @@ pub(crate) struct Memo {
     /// does not unfold.
     pub unfold: V,
 }
-
-/// The `unfold` memo of a value whose head does not unfold.
-pub(crate) const NO_UNFOLD: V = V(u32::MAX - 1);
 
 impl Memo {
     pub const EMPTY: Memo = Memo {

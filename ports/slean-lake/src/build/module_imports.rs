@@ -874,52 +874,6 @@ fn flush_imports(s: Obj, pending: &mut Vec<(Obj, Obj)>, non_module: bool) -> Obj
     })
 }
 
-/// spec 045 FR6: `module`'s import `import` recorded as finished once its job has (at once when it
-/// is not one of the build's modules: `job` `None`), and the module's pre-import asked for when that
-/// leaves exactly one of its imports to finish ([`crate::build::lake_workers::schedule::import_finished`]).
-fn pre_import_finished(module: &str, import: &str, job: Option<(&Obj, bool)>) {
-    let (module, import) = (module.to_string(), import.to_string());
-    let imported = import.clone();
-    let finished = move || {
-        if let Some(p) = crate::build::lake_workers::schedule::import_finished(&module, &import) {
-            crate::build::lake_workers::pre_import(p);
-        }
-    };
-    match job {
-        // On v4.34.1, `module_fetch_export_info` returns `ModuleExportInfo` directly
-        // (`arts` is field 1, `allArts` is field 4).
-        Some((j, true)) => crate::build::job_monad::on_finished(j, move |info| {
-            if let Some(info) = info {
-                crate::build::lake_workers::schedule::note_arts(
-                    &imported,
-                    arts_json(field(info, 1)),
-                    arts_json(field(info, 4)),
-                );
-            }
-            finished();
-        }),
-        Some((j, false)) => crate::build::job_monad::on_finished(j, move |_| finished()),
-        None => finished(),
-    }
-}
-
-/// An `ImportArtifacts` as Lake's `--setup` file writes it: its arrays of files.
-fn arts_json(arts: &Obj) -> serde_json::Value {
-    serde_json::Value::Array(
-        LArray::<Obj>::cast_ref(arts)
-            .iter()
-            .map(|files| {
-                serde_json::Value::Array(
-                    LArray::<lean_types::init::system::file_path::FilePath>::cast_ref(files)
-                        .iter()
-                        .map(|f| serde_json::Value::String(f.to_string().as_str().to_string()))
-                        .collect(),
-                )
-            })
-            .collect(),
-    )
-}
-
 /// `fetchImportInfo fileName pkgName modName header allowNonModules`: the import information of
 /// a header, each import's export information added (`addImport`; several modules of that name
 /// must agree on their disambiguation hash, else Lake's error). A module importing itself
@@ -947,36 +901,6 @@ pub fn fetch_import_info(
     let mut log = crate::util::elog::Log::of(log);
     let file = file_name.as_str().to_string();
     let ws = field(ctx, 1).clone();
-    // spec 045 FR6: the module's import statements, in order, each one's finishing recorded.
-    let me = crate::build::actions::module_key(&mod_name);
-    {
-        use lean_types::lean::setup::{Import, ImportApi as _};
-        let asked = crate::build::lake_workers::schedule::note_header(
-            &me,
-            !non_module,
-            crate::build::actions::module_key(pkg_name).as_str(),
-            LArray::<Obj>::cast_ref(hc.field(0))
-                .iter()
-                .map(|imp| {
-                    let i = Import::cast_ref(imp);
-                    crate::build::lake_workers::schedule::Statement {
-                        module: crate::build::actions::module_key(i.module()),
-                        public: i.is_exported(),
-                        meta: i.is_meta(),
-                        all: i.import_all(),
-                        workspace: !crate::config::config_target::workspace_find_modules(
-                            i.module().clone(),
-                            &ws,
-                        )
-                        .is_empty(),
-                    }
-                })
-                .collect(),
-        );
-        if let Some(p) = asked {
-            crate::build::lake_workers::pre_import(p);
-        }
-    }
     for imp in LArray::<Obj>::cast_ref(hc.field(0)).iter() {
         let imp_mod = Name::cast_ref(field(imp, 0)).clone();
         if lean_types::externs::init::prelude::name_beq(&mod_name, &imp_mod) {
@@ -1025,8 +949,6 @@ pub fn fetch_import_info(
         }
         let n = mods.len();
         if n == 0 {
-            // Not a module of the build's: nothing to wait for.
-            pre_import_finished(&me, &crate::build::actions::module_key(&imp_mod), None);
             continue;
         }
         // spec 031 FR115: the build's modules this one waits on.
@@ -1051,11 +973,6 @@ pub fn fetch_import_info(
                 let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
                 return log.finish(Err(crate::util::elog::Failed(pos)));
             }
-            pre_import_finished(
-                &me,
-                &crate::build::actions::module_key(&imp_mod),
-                Some((c.field(0), true)),
-            );
             // `s.zipWith (sync := true) (·.addImport nonModule imp ·) importJob`, one job for the
             // run of such steps ([`flush_imports`]).
             pending.push((imp.clone(), c.field(0).clone()));
@@ -1083,11 +1000,6 @@ pub fn fetch_import_info(
             let exp_job = crate::build::job_monad::collect_array(
                 &LArray::from_vec(jobs),
                 LString::new("<collection>"),
-            );
-            pre_import_finished(
-                &me,
-                &crate::build::actions::module_key(&imp_mod),
-                Some((&exp_job, false)),
             );
             let exp_s = lean_obj::Shared::new(exp_job);
             let mods_s = lean_obj::Shared::new(mods.clone().into_obj());
@@ -4226,224 +4138,9 @@ fn is_verbose_ctx(ctx: &Obj) -> bool {
     field(ctx, 0).ctor().expect("a BuildConfig").u8(3) == 2
 }
 
-/// The module name `n` as slean-ir names it.
-fn ir_name(n: &Name) -> slean_ir::name::Name {
-    use lean_types::init::prelude::NameView;
-    let mut comps = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        match cur.view() {
-            NameView::Str { pre, str } => {
-                comps.push(slean_ir::name::Comp::Str(str.as_str().into()));
-                cur = pre.clone();
-            }
-            NameView::Num { pre, i } => {
-                comps.push(slean_ir::name::Comp::Num(i.to_u64().unwrap_or(u64::MAX)));
-                cur = pre.clone();
-            }
-            _ => break,
-        }
-    }
-    comps.reverse();
-    slean_ir::name::Name::from_comps(comps)
-}
-
-/// spec 017 DEC-10 (item 3 step B): in native mode, a module's `c.o` (what an executable links)
-/// compiled from its IR by slean-ir's AOT compiler (`slean_ir::exe_object`), no C file and no C
-/// compiler: its symbols are visible as `-DLEAN_EXPORTING` makes C's on ELF and Mach-O, so the
-/// object stands for both variants (`export`). Built once its IR artifacts are (`<mod>:irArts`,
-/// whose job completes with the module's build), unless the object is up to date with its trace
-/// (`<mod> (o)`: the module's importAll trace, its setup's, the toolchain's and the C compiler's
-/// arguments), kept beside it (`<mod>.c.o.export.trace`, `<mod>.c.o.noexport.trace`). A module the
-/// AOT compiler refuses (a declaration with no code it emits, such as an `@[extern]` it has no C
-/// implementation for) compiles its C (`compile_c`) with the toolchain's cc instead, as without
-/// it. The job's trace is the object's, as `buildO`'s.
-#[allow(clippy::too_many_arguments)]
-fn rec_build_ir_to_o(
-    m: Obj,
-    export: bool,
-    fetch: Obj,
-    cur: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    log: Obj,
-) -> Obj {
-    let (job, log) = match parts(build_info_fetch(
-        infos::module_lean_arts(m.clone()),
-        fetch.clone(),
-        cur,
-        stack,
-        store,
-        ctx,
-        log,
-    )) {
-        Ok(p) => p,
-        Err(r) => return r,
-    };
-    let ms = lean_obj::Shared::new(m);
-    let body = move |jm: &mut crate::build::job_m::JobM<'_>, arts: Obj, _: &LOption<Obj>| {
-        use crate::build::common::{lean_install, strings};
-        use crate::config::module as md;
-        let m = ms.get();
-        let pj = jm.fetch_info(infos::presetup(m.clone()))?;
-        let presetup = jm.await_job(pj)?;
-        let iat = import_all_trace(jm, m, &arts)?;
-        let weak: Vec<String> = strings(&md::module_weak_leanc_args(m.clone()));
-        let mut leanc: Vec<String> = md::module_leanc_args(m)
-            .iter()
-            .map(|s| s.as_str().to_string())
-            .collect();
-        if export {
-            leanc.push("-DLEAN_EXPORTING".to_string());
-        }
-        let args_hash = leanc.iter().fold(crate::build::trace::NIL, |acc, s| {
-            let h = crate::build::trace::hash_mix(
-                crate::build::trace::NIL,
-                slean_rt::string::hash(&LString::new(s)),
-            );
-            crate::build::trace::hash_mix(acc, h)
-        });
-        let dep_trace = tmix(
-            tmix(
-                tmix(
-                    tmix(nil_t(&format!("{} (o)", mod_name_str(m))), iat),
-                    field(&presetup, 0).clone(),
-                ),
-                jm.lean_trace(),
-            ),
-            tmix(
-                crate::build::trace::of_hash(
-                    args_hash,
-                    LString::new(&format!("traceArgs: #[{}]", leanc.join(", "))),
-                ),
-                crate::build::common::platform_trace(),
-            ),
-        );
-        let (ce, gm) = crate::build::common::file_instances_pub();
-        let o_file = if export {
-            md::module_co_export_file(m.clone())
-        } else {
-            md::module_co_no_export_file(m.clone())
-        };
-        let o_trace = slean_init::system::init::system::file_path::add_extension(
-            o_file.clone(),
-            &LString::new("trace"),
-        );
-        let old = lean_types::init::system::io::SystemTime::cast_ref(field(&presetup, 1)).clone();
-        let (ms2, arts2, o2) = (
-            lean_obj::Shared::new(m.clone()),
-            lean_obj::Shared::new(arts.clone()),
-            lean_obj::Shared::new(o_file.clone()),
-        );
-        let build = Closure::from_fn(7, move |args| {
-            let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
-            let store = Store::cast_ref(&args[3]);
-            let mut jm = crate::build::job_m::JobM::of(
-                &args[0],
-                &pkg_q,
-                &args[2],
-                store,
-                &args[4],
-                args[5].clone(),
-            );
-            let r = (|| {
-                let (m, o_file) = (ms2.get(), o2.get());
-                jm.log
-                    .io(crate::util::io::create_parent_dirs(o_file.clone()))?;
-                let lean = lean_install(&jm);
-                let l = lean.ctor().expect("a LeanInstall");
-                // The module's IR and its imports': the workspace's libraries, then Lean's.
-                let ws = field(jm.ctx, 1).clone();
-                use lean_types::containers::ListApi;
-                let mut search: Vec<std::path::PathBuf> = crate::config::workspace::lean_path(&ws)
-                    .iter()
-                    .map(|p| std::path::PathBuf::from(p.to_string().as_str()))
-                    .collect();
-                search.push(std::path::PathBuf::from(
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(3))
-                        .to_string()
-                        .as_str(),
-                ));
-                let out = std::path::PathBuf::from(o_file.to_string().as_str());
-                let refused = match slean_ir::exe_object::module_object(
-                    &ir_name(Name::cast_ref(field(m, 1))),
-                    &search,
-                    &out,
-                ) {
-                    Ok(_) => {
-                        // As Lake logs the commands it runs (`compileO`'s cc).
-                        jm.log.push(
-                            crate::util::elog::TRACE,
-                            &format!(
-                                "{}: compiled from its IR to {}",
-                                mod_name_str(m),
-                                out.display()
-                            ),
-                        );
-                        return Ok(Obj::boxed(0));
-                    }
-                    Err(why) => why,
-                };
-                jm.log.push(
-                    crate::util::elog::TRACE,
-                    &format!("{}: compiled from its C ({refused})", mod_name_str(m)),
-                );
-                let c = compile_c(&mut jm, m, arts2.get().clone())?;
-                let c_file =
-                    lean_types::init::system::file_path::FilePath::cast_ref(field(&c, 1)).clone();
-                let include_dir =
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(4)).clone();
-                let mut cc_args = vec![
-                    "-I".to_string(),
-                    include_dir.to_string().as_str().to_string(),
-                ];
-                cc_args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
-                cc_args.extend(weak.iter().cloned());
-                cc_args.extend(leanc.iter().cloned());
-                let cc =
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(14)).clone();
-                crate::build::common::compile_o_in(&mut jm, o_file, &c_file, &cc_args, &cc)
-            })();
-            jm.finish(r)
-        })
-        .into_obj();
-        crate::build::common::build_unless_in(
-            jm,
-            &ce,
-            &gm,
-            &o_file.clone().into_obj(),
-            &dep_trace,
-            &o_trace,
-            &build,
-            crate::build::job_m::BUILD,
-            &old,
-        )?;
-        let art =
-            crate::build::common::compute_artifact_in(jm, &o_file, &LString::new("o"), false)?;
-        jm.set_trace(art_trace(&art));
-        Ok(field(&art, 1).clone())
-    };
-    let trace = nil_t("<nil>");
-    let j = crate::build::common::map_job_kind_sync(
-        DATA_KIND_FILE_PATH_MI.get().clone(),
-        job,
-        body,
-        false,
-        fetch,
-        cur,
-        stack,
-        store,
-        ctx,
-        &trace,
-    );
-    eresult(0, j, log)
-}
-
 /// `recBuildLeanCToOExport` / `recBuildLeanCToONoExport`: in the module's package, its C file
-/// compiled by the toolchain's cc (`buildLeanO`, `-DLEAN_EXPORTING` added for exports),
-/// registered as `<mod>:c.o` (with `(with exports)` or `(without exports)` when verbose); in
-/// native mode from the module's IR (`rec_build_ir_to_o`), but with exports on Windows.
+/// compiled by the toolchain's cc (`Internal.buildLeanO`, `-DLEAN_EXPORTING` added for exports),
+/// registered as `<mod>:c.o` (with `(with exports)` or `(without exports)` when verbose).
 #[allow(clippy::too_many_arguments)]
 fn rec_build_c_to_o(
     m: Obj,
@@ -4470,20 +4167,6 @@ fn rec_build_c_to_o(
         ctx,
         log,
         |log| {
-            // spec 017 DEC-10: in native mode, the object from the module's IR; with exports but
-            // on Windows, where exporting is the objects' own (`dllexport`).
-            if crate::build::native_slean::enabled() && !(export && cfg!(windows)) {
-                return rec_build_ir_to_o(
-                    m.clone(),
-                    export,
-                    fetch.clone(),
-                    &cur,
-                    stack,
-                    store,
-                    ctx,
-                    log,
-                );
-            }
             let run = || -> Result<Obj, Obj> {
                 let mut leanc: Vec<LString> = md::module_leanc_args(&m).iter().cloned().collect();
                 if export {

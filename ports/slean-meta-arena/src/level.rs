@@ -50,6 +50,18 @@ pub enum LevelTraceEvent {
     },
 }
 
+/// Whether `l`, its assigned universe metavariables instantiated, has a `max` or an `imax`.
+pub(crate) fn has_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+    let mut l = crate::inst_level(chk, l);
+    loop {
+        match chk.st.level_view(l) {
+            LevelView::Succ(a) => l = a,
+            LevelView::Max(..) | LevelView::IMax(..) => return true,
+            _ => return false,
+        }
+    }
+}
+
 /// `Level.getLevelOffset`: `l` without its `succ`s.
 fn level_offset<C: ArenaCtx>(chk: &Checker<'_, C>, mut l: LevelId) -> LevelId {
     while let LevelView::Succ(a) = chk.st.level_view(l) {
@@ -99,12 +111,15 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 }
 
 /// `hasAssignableLevelMVar l`
-fn has_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
+fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
         return false;
     }
     match chk.st.level_view(l) {
-        LevelView::MVar(_) => chk.ctx.mctx().level_assignable(l),
+        LevelView::MVar(_) => {
+            crate::ensure_level_mvar(chk, l);
+            chk.ctx.mctx().level_assignable(l)
+        }
         LevelView::Succ(a) => has_assignable(chk, a),
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
             has_assignable(chk, a) || has_assignable(chk, b)
@@ -127,6 +142,7 @@ fn dec_level_aux<C: ArenaCtx>(
         LevelView::Zero | LevelView::Param(_) => Ok(None),
         LevelView::Succ(a) => Ok(Some(a)),
         LevelView::MVar(_) => {
+            crate::ensure_level_mvar(chk, v);
             if !can_assign_mvars || !chk.ctx.mctx().level_assignable(v) {
                 return Ok(None);
             }
@@ -562,19 +578,23 @@ fn solve<C: ArenaCtx>(
 ) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
         (LevelView::MVar(_), _) => {
+            crate::ensure_level_mvar(chk, u);
             if chk.ctx.mctx().level_read_only(u) {
                 return Ok(LB::Undef);
             }
-            if is_mvar(chk, v) && chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
-                if let Some(tr) = trace {
-                    tr.push(LevelTraceEvent::Step {
-                        prefix: "",
-                        lhs: v,
-                        rhs: u,
-                    });
+            if is_mvar(chk, v) {
+                crate::ensure_level_mvar(chk, v);
+                if chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
+                    if let Some(tr) = trace {
+                        tr.push(LevelTraceEvent::Step {
+                            prefix: "",
+                            lhs: v,
+                            rhs: u,
+                        });
+                    }
+                    chk.ctx.mctx_mut().assign_level(v, u);
+                    return Ok(LB::True);
                 }
-                chk.ctx.mctx_mut().assign_level(v, u);
-                return Ok(LB::True);
             }
             if !occurs(chk, u, v) {
                 if let Some(tr) = trace {
@@ -727,12 +747,86 @@ fn is_level_def_eq_body<C: ArenaCtx>(
     Ok(true)
 }
 
+/// `Level.geq u v` (src/Lean/Level.lean): a sound test that `u ≥ v` under every assignment of the
+/// universe parameters, on the normalized levels.
+pub(crate) fn geq<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
+    let u = normalize(chk, u);
+    let v = normalize(chk, v);
+    geq_go(chk, u, v)
+}
+
+fn geq_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
+    if u == v {
+        return true;
+    }
+    match (chk.st.level_view(u), chk.st.level_view(v)) {
+        (_, LevelView::Zero) => true,
+        (_, LevelView::Max(v1, v2)) => geq_go(chk, u, v1) && geq_go(chk, u, v2),
+        (LevelView::Max(u1, u2), _) => geq_go(chk, u1, v) || geq_go(chk, u2, v),
+        (_, LevelView::IMax(v1, v2)) => geq_go(chk, u, v1) && geq_go(chk, u, v2),
+        (LevelView::IMax(_, u2), _) => geq_go(chk, u2, v),
+        (LevelView::Succ(u1), LevelView::Succ(v1)) => geq_go(chk, u1, v1),
+        _ => {
+            let v_base = level_offset(chk, v);
+            (level_offset(chk, u) == v_base || v_base == LevelId::ZERO)
+                && offset(chk, u) >= offset(chk, v)
+        }
+    }
+}
+
+/// `l` with every universe metavariable replaced by `0`: a lower bound of every value `l` can
+/// take, since a level only grows with its arguments (`imax a 0` is `0`, the least level).
+fn mvars_to_zero<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
+    if !chk.st.level(l).has_mvar() {
+        return l;
+    }
+    match chk.st.level_view(l) {
+        LevelView::MVar(_) => LevelId::ZERO,
+        LevelView::Succ(a) => {
+            let a = mvars_to_zero(chk, a);
+            chk.st.mk_succ(a)
+        }
+        LevelView::Max(a, b) => {
+            let (a, b) = (mvars_to_zero(chk, a), mvars_to_zero(chk, b));
+            chk.st.mk_max(a, b)
+        }
+        LevelView::IMax(a, b) => {
+            let (a, b) = (mvars_to_zero(chk, a), mvars_to_zero(chk, b));
+            chk.st.mk_imax(a, b)
+        }
+        _ => l,
+    }
+}
+
+/// Whether the postponed constraint `l =?= r` holds under no assignment of its universe
+/// metavariables: one side has none, and the other side is above it even with all of its own
+/// metavariables at `0` (`max (u+1) ?v =?= u`). Lean's `isLevelDefEq` postpones such a constraint
+/// while a metavariable is assignable, and only the final `processPostponed` reports it.
+pub(crate) fn postponed_is_unsatisfiable<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l: LevelId,
+    r: LevelId,
+) -> bool {
+    let l = inst_level(chk, l);
+    let r = inst_level(chk, r);
+    let above = |chk: &mut Checker<'_, C>, a: LevelId, b: LevelId| {
+        if chk.st.level(b).has_mvar() {
+            return false;
+        }
+        let low = mvars_to_zero(chk, a);
+        let b1 = chk.st.mk_succ(b);
+        geq(chk, low, b1)
+    };
+    above(chk, l, r) || above(chk, r, l)
+}
+
 /// Minimal `ArenaCtx` for standalone `isLevelDefEqAuxImpl` calls from `slean-lean` (universe-level
 /// unification touches only `MCtx` and `Config`, never expressions or the environment).
 pub struct LevelOnlyCtx {
     /// Metavariable context for the standalone level check.
     pub mctx: MCtx,
     cfg: Config,
+    local_insts: Vec<(NameId, ExprId)>,
 }
 
 impl ReduceCtx for LevelOnlyCtx {
@@ -745,6 +839,9 @@ impl ArenaCtx for LevelOnlyCtx {
     }
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
+    }
+    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+        &mut chk.ctx.local_insts
     }
     fn config(&self) -> Config {
         self.cfg
@@ -824,6 +921,7 @@ pub fn new_level_checker<'a>(
         env,
         LevelOnlyCtx {
             mctx: MCtx::default(),
+            local_insts: Vec::new(),
             cfg: Config {
                 transparency: Transparency::Default,
                 beta: true,
@@ -1126,7 +1224,7 @@ mod tests {
     use slean_kernel::Env;
     use slean_term::{ExprId, MDataId, NameId, Store};
 
-    struct StubCtx(MCtx);
+    struct StubCtx(MCtx, Vec<(NameId, ExprId)>);
 
     impl ReduceCtx for StubCtx {
         const META_LEVELS: bool = true;
@@ -1138,6 +1236,9 @@ mod tests {
         }
         fn mctx_mut(&mut self) -> &mut MCtx {
             &mut self.0
+        }
+        fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+            &mut chk.ctx.1
         }
         fn config(&self) -> Config {
             Config {
@@ -1233,7 +1334,7 @@ mod tests {
     fn dec_level_does_not_assign_mvars_under_max_or_imax() {
         let base = Store::new().freeze();
         let env = Env::new();
-        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default(), Vec::new()));
         let prefix = chk.st.mk_name_from_dotted("_uniq");
         let n_u = chk.st.mk_name_num(prefix, 1);
         let n_v = chk.st.mk_name_num(prefix, 2);
@@ -1278,6 +1379,44 @@ mod tests {
         assert_eq!(chk.ctx.mctx().created_lmvars().count(), 1);
     }
 
+    /// spec 027 FR28: a postponed universe constraint no assignment satisfies is recognized (a
+    /// native elaboration that leaves one declines), and one an assignment can satisfy is not.
+    #[test]
+    fn a_postponed_constraint_above_its_other_side_is_unsatisfiable() {
+        let base = Store::new().freeze();
+        let env = Env::new();
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default(), Vec::new()));
+        let prefix = chk.st.mk_name_from_dotted("_uniq");
+        let p_u = chk.st.mk_name_from_dotted("u");
+        let lp = chk.st.mk_param(p_u);
+        let lp1 = chk.st.mk_succ(lp);
+        let n1 = chk.st.mk_name_num(prefix, 1);
+        let lv = chk.st.mk_level_mvar(n1);
+        let mut mctx = MCtx::new(
+            0,
+            0,
+            Vec::new(),
+            vec![LMVarDecl {
+                level: lv,
+                depth: 0,
+            }],
+            [],
+            [],
+        );
+        mctx.ngen = NameGen { prefix, idx: 10 };
+        chk.ctx.0 = mctx;
+        // `max (u+1) ?v =?= u`: at least `u+1`, whatever `?v` is.
+        let max_u1_v = chk.st.mk_max(lp1, lv);
+        assert!(postponed_is_unsatisfiable(&mut chk, max_u1_v, lp));
+        assert!(postponed_is_unsatisfiable(&mut chk, lp, max_u1_v));
+        // `max u ?v =?= u` holds with `?v := 0`; `max u ?v =?= u+1` with `?v := u+1`.
+        let max_u_v = chk.st.mk_max(lp, lv);
+        assert!(!postponed_is_unsatisfiable(&mut chk, max_u_v, lp));
+        assert!(!postponed_is_unsatisfiable(&mut chk, max_u_v, lp1));
+        // `?v =?= u` holds with `?v := u`.
+        assert!(!postponed_is_unsatisfiable(&mut chk, lv, lp));
+    }
+
     /// spec 027 FR20: `checkpointDefEq` runs `processPostponed` on newly postponed level
     /// constraints: resolving them clears them from `postponed`, while a contradiction rolls back
     /// `MCtx` and leaves outer postponed constraints intact.
@@ -1285,7 +1424,7 @@ mod tests {
     fn checkpoint_processes_and_rolls_back_postponed_level_constraints() {
         let base = Store::new().freeze();
         let env = Env::new();
-        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default(), Vec::new()));
         let prefix = chk.st.mk_name_from_dotted("_uniq");
         let p_u = chk.st.mk_name_from_dotted("u");
         let lp = chk.st.mk_param(p_u);

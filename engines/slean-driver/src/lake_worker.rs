@@ -72,6 +72,8 @@ pub fn main() -> i32 {
 pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
+    // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
+    slean_rt::session::on_session_end(forget_freed_session);
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
     // each session's constants
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
@@ -144,9 +146,6 @@ pub(crate) fn run_session<R: Send + 'static>(
     .map_err(|e| format!("the session's thread: {e}"))?
     .join()
     .map_err(|_| "the session's thread died".to_string())?;
-    if session.wait_tasks(std::time::Duration::ZERO) {
-        slean_ir::interp::forget_session(session.id());
-    }
     Ok(ended)
 }
 
@@ -321,10 +320,25 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     // sends here next
     let prepare = req.get("prepare").and_then(Json::as_bool) == Some(true);
     // and the last of the module's imports, not built yet, taken as a stub: its own imports
-    let stub = prepare
-        .then(|| req.get("stub"))
-        .flatten()
-        .and_then(prepare_stub);
+    let stub: Option<(String, Vec<(String, bool, bool, bool)>)> =
+        prepare.then(|| req.get("stub")).flatten().and_then(|s| {
+            let module = s.get("module")?.as_str()?.to_string();
+            let flag = |i: &Json, k: &str| i.get(k).and_then(Json::as_bool).unwrap_or(false);
+            let imports = s
+                .get("imports")?
+                .as_array()?
+                .iter()
+                .map(|i| {
+                    Some((
+                        i.get("module")?.as_str()?.to_string(),
+                        flag(i, "isExported"),
+                        flag(i, "importAll"),
+                        flag(i, "isMeta"),
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            Some((module, imports))
+        });
     let run = run_session(&session, move || {
         if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
@@ -423,10 +437,32 @@ fn status_kib(field: &str) -> Option<u64> {
         .ok()
 }
 
+/// spec 044 OQ2: forgets what the IR interpreter keeps for the freed session `id` (its values and
+/// recorded environment, `slean_ir::interp::forget_session`) on a thread of its own: a session is
+/// freed where its last task ends, inside the task manager's lock, which freeing a module's whole
+/// environment there would hold up for every task of the process.
+fn forget_freed_session(id: u64) {
+    static FORGET: std::sync::OnceLock<std::sync::mpsc::Sender<u64>> = std::sync::OnceLock::new();
+    let tx = FORGET.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<u64>();
+        let _ = std::thread::Builder::new()
+            .name("session-forget".into())
+            .spawn(move || {
+                for id in rx {
+                    slean_ir::interp::forget_session(id);
+                }
+            });
+        tx
+    });
+    let _ = tx.send(id);
+}
+
 /// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
+    slean_rt::session::on_session_end(forget_freed_session);
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
@@ -487,42 +523,14 @@ fn is_own_binary(lean: &str) -> bool {
     }
 }
 
-/// A prepare request's stub (spec 044 FR26): the module, and its imports with their flags
-/// (`isExported`, `importAll`, `isMeta`).
-type Stub = (String, Vec<(String, bool, bool, bool)>);
-
-/// spec 044 FR26: a `prepare` request's stub, from its JSON (`{"module", "imports": [{"module",
-/// "isExported", "importAll", "isMeta"}, ...]}`).
-fn prepare_stub(s: &Json) -> Option<Stub> {
-    let module = s.get("module")?.as_str()?.to_string();
-    let flag = |i: &Json, k: &str| i.get(k).and_then(Json::as_bool).unwrap_or(false);
-    let imports = s
-        .get("imports")?
-        .as_array()?
-        .iter()
-        .map(|i| {
-            Some((
-                i.get("module")?.as_str()?.to_string(),
-                flag(i, "isExported"),
-                flag(i, "importAll"),
-                flag(i, "isMeta"),
-            ))
-        })
-        .collect::<Option<Vec<_>>>()?;
-    Some((module, imports))
-}
-
 /// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
 /// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
 /// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
-/// With a stub (spec 045 FR6), a `prepare` session as a worker runs one (spec 044 FR26): its import
-/// is kept as a pinned base of this process, whose modules come back with what it ran.
 pub fn run_in_process(
     lean: &str,
     args: &[String],
     env: &[(String, String)],
-    prepare: Option<&Json>,
-) -> Option<(slean_lake::build::lake_workers::Ran, Option<usize>)> {
+) -> Option<slean_lake::build::lake_workers::Ran> {
     if !slean_rt::session::enabled() || !is_own_binary(lean) {
         return None;
     }
@@ -575,28 +583,13 @@ pub fn run_in_process(
         dup(f).and_then(|fd| session.capture(i, fd)).ok()?;
     }
     let argv_owned = args.to_vec();
-    let stub = match prepare {
-        Some(s) => Some(prepare_stub(s)?),
-        None => None,
-    };
-    let preparing = stub.is_some();
     let ended = session
         .run(|| {
             if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
                 eprintln!("error: {e}");
-                return (1, None);
+                return 1;
             }
-            if let Some((module, imports)) = stub {
-                slean_lean::env::session_base::pin_imports();
-                slean_lean::env::session_base::set_prepare_stub(module, imports);
-            }
-            let code = slean_rt::startup::run_shell(&argv_owned);
-            (
-                code,
-                preparing
-                    .then(slean_lean::env::session_base::pinned_modules)
-                    .flatten(),
-            )
+            slean_rt::startup::run_shell(&argv_owned)
         })
         // spec 044 FR10: a run whose Lean code called `IO.Process.exit` ended with that code
         // (matching `run_session`), even when `run_cmd` turns the returned IO error into exit 1.
@@ -618,19 +611,16 @@ pub fn run_in_process(
         );
     }
     session.flush_streams();
-    if session.wait_tasks(std::time::Duration::ZERO) {
-        slean_ir::interp::forget_session(session.id());
-    }
     drop(session);
     // spec 044 FR3: immediately flush session-scoped thread-local caches on this reused
     // `lake-lean-*` runner thread before returning to `lake_session` or picking up the next module.
     slean_rt::session::run_switch_hooks();
-    let (exit, base) = match ended {
-        Ok((code, base)) => (code, base),
-        Err(slean_rt::session::Ended::Exit(code)) => (code, None),
+    let exit = match ended {
+        Ok(code) => code,
+        Err(slean_rt::session::Ended::Exit(code)) => code,
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
-            (1, None)
+            1
         }
     };
     let read = |f: &mut std::fs::File| -> Option<Vec<u8>> {
@@ -645,12 +635,9 @@ pub fn run_in_process(
         "in-process session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
         status_kib("RssAnon").unwrap_or(0) / 1024
     );
-    Some((
-        slean_lake::build::lake_workers::Ran {
-            exit: exit as u32,
-            stdout,
-            stderr,
-        },
-        base,
-    ))
+    Some(slean_lake::build::lake_workers::Ran {
+        exit: exit as u32,
+        stdout,
+        stderr,
+    })
 }

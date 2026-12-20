@@ -22,6 +22,7 @@ slean-base = { path = "../../engines/slean-base" }
 slean-pack = { path = "../../engines/slean-pack" }
 slean-olean = { path = "../../engines/slean-olean" }
 serde_json = { workspace = true }
+blake3 = { workspace = true }
 memchr = { workspace = true }
 # spec 031 FR106: the plan recorder's maps.
 rustc-hash = { workspace = true }

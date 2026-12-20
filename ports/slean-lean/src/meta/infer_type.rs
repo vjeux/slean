@@ -1284,7 +1284,7 @@ pub mod exports {
     }
 
     /// `inferTypeImp e` (`@[export lean_infer_type]`).
-    #[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", owned_slots = [0, 1, 2, 3], boxed, slot)]
     pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::infer_type_imp(m, e)
     }

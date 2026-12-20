@@ -84,22 +84,25 @@ fn apply_macos_deployment_target(cmd: &mut Command) {
 }
 
 pub const USAGE: &str =
-    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--memcheck | --asan]
+    "  slean [--out DIR] [--jobs N] [--memcheck | --asan | --elab-shadow] [--library-from-source]
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
-      none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
-      bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck symbolic
-      links to it; the rest from
-      --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
-      for `elan toolchain link slean target/slean-toolchain`. bin/cadical is one of its links
-      too (CaDiCaL's command-line App, spec 028 DEC-3). --library-from-source builds Lean's
-      library (Init, Std, Lean, LeanExport, Lake, LakeMain, LeanChecker, LeanIR, Leanc) from
-      the version's pinned sources (`xtask lean-src`) with the toolchain just linked, in
-      target/slean-library/<minor>, and installs its `.slean` and `.ilean` files in the
-      toolchain's lib/lean in place of the release's module files (spec 004 FR31);
-      --library-src DIR builds it from a release's `src` directory at hand instead (a
-      toolchain's `src/lean`).
+      none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory,
+      target/slean-toolchain, with nothing of a stock Lean release (spec 035 DEC-9): bin/lean =
+      slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck
+      symbolic links to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
+      vendored sources (`stdlib/`); slean's libleanshared and static runtime; and Lean's core,
+      lib/lean/core.slean with no module file beside it (spec 004 FR31): built from the vendored
+      sources by the toolchain just linked once, kept in the user's cache under a key of the
+      sources, the library build and the pack format, and linked from there by every later build
+      (a change of Rust code alone builds no module). For `elan toolchain link slean
+      target/slean-toolchain`. bin/cadical is one of its links too (CaDiCaL's command-line App,
+      spec 028 DEC-3). --library-from-source builds Lean's library (Init, Std, Lean, LeanExport,
+      Lake, LakeMain, LeanChecker, LeanIR, Leanc) again with the toolchain just linked, in
+      target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
+      lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
+      builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
       No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
@@ -113,6 +116,9 @@ pub const USAGE: &str =
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
+      --elab-shadow builds target/slean-shadow-toolchain (spec 027 FR37): each term Stage 4c's
+      native elaborator answers is elaborated again by the ported elaborator from the same
+      state, the outcomes compared, every difference an `elab-shadow: MISMATCH` line.
 ";
 
 fn mtime(p: &Path) -> Option<SystemTime> {
@@ -151,7 +157,6 @@ const SLEAN_FLAGS: &[&str] = &[
     "cc",
     "ar",
     "jobs",
-    "toolchain-base",
     "runtime",
     "pgo-use",
     "library-src",
@@ -162,13 +167,13 @@ const SLEAN_FLAGS: &[&str] = &[
 const SLEAN_SWITCHES: &[&str] = &[
     "memcheck",
     "asan",
+    "elab-shadow",
     "lto",
     "pgo-generate",
     "pgo",
     "prune-pgo-gen",
     "debuginfo",
     "library-from-source",
-    "no-stock",
 ];
 
 /// `cargo xtask slean`'s arguments, checked.
@@ -191,7 +196,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
     }
-    let no_stock = args.has("no-stock");
     if args.has("pgo") {
         return build_slean_pgo(&args, &raw);
     }
@@ -215,11 +219,25 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--runtime: slean-rt is the only runtime (Lean's C++ runtime was removed)".into(),
         );
     }
-    let features: &[&str] = &["--features", "slean-runtime"];
+    // spec 027 FR37: the shadow build compares Stage 4c's native elaborator with the ported one.
+    let shadow = args.has("elab-shadow");
+    if shadow && (memcheck || asan || pgo != Pgo::Off || args.has("lto")) {
+        return Err(
+            "--elab-shadow is a gate build of its own, without --memcheck, --asan, --lto or PGO"
+                .into(),
+        );
+    }
+    let features: &[&str] = if shadow {
+        &["--features", "slean-runtime,elab-shadow"]
+    } else {
+        &["--features", "slean-runtime"]
+    };
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
-    let tc_name = if memcheck {
+    let tc_name = if shadow {
+        "target/slean-shadow-toolchain".to_string()
+    } else if memcheck {
         "target/slean-memcheck-toolchain".to_string()
     } else if asan {
         "target/slean-asan-toolchain".to_string()
@@ -267,9 +285,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
-    // A memcheck or PGO build has its own Cargo target directory and toolchain, beside the normal
-    // ones.
-    let target = root.join(if memcheck {
+    // A memcheck, PGO or shadow build has its own Cargo target directory and toolchain, beside the
+    // normal ones.
+    let target = root.join(if shadow {
+        "target/shadow"
+    } else if memcheck {
         "target/memcheck"
     } else if asan {
         "target/asan"
@@ -452,22 +472,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The same packages, features and environment in every invocation (so the shared crates
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
     // once thrashed a 98 GB machine (Dec 10).
-    // The stock toolchain the slean toolchain is assembled over (None under `--no-stock`, where
-    // `assemble_standalone_toolchain` installs headers/sources/leanmake from pinned `lean-src`).
-    let base: Option<PathBuf> = if no_stock {
-        None
-    } else {
-        Some(match args.value("toolchain-base") {
-            Some(d) => PathBuf::from(d),
-            None => stock_toolchain(&args)?,
-        })
-    };
     // spec 035 FR10: the binary's link also writes slean's `libleanshared` (`.so`, `.dylib` on
     // macOS, FR7) beside the link arguments, linked by the wrapper from the same objects; `cargo
     // rustc` gives the binary alone that linker (one package: slean-version's features named
-    // through slean-cli). When assembled over a stock toolchain, the library also defines the
-    // compiled-only Lean functions the stock toolchain's bundled programs (lean-beam, ...) call
-    // (`SLEAN_INTERNAL_SHARED_BUNDLED`); `--no-stock` carries none.
+    // through slean-cli).
     let shared_out = (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::SONAME));
     let linker_wrapper = out.join(crate::shared_lib::wrapper_file());
     // spec 035 FR10 on Windows: the wrapper links with the C compiler driver rustc would have run
@@ -502,12 +510,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())))
             .envs(shared_out.iter().map(|p| (crate::shared_lib::OUT_ENV, p)))
             .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
-            .envs(
-                shared_out
-                    .iter()
-                    .zip(base.iter())
-                    .map(|(_, b)| (crate::shared_lib::BUNDLED_ENV, b.as_path())),
-            )
             .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
         apply_macos_deployment_target(&mut c);
         if !traps {
@@ -599,20 +601,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    // spec 004 FR31: a toolchain whose library was built from source is mirrored from the release
-    // again when this build does not build it (its `.slean` files are an older binary's).
-    if !args.has("library-from-source")
-        && toolchain_dir
-            .join("lib/lean/.slean-library-from-source")
-            .exists()
-    {
-        let lib = toolchain_dir.join("lib");
-        std::fs::remove_dir_all(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
-    }
-    let toolchain = match &base {
-        Some(b) => assemble_toolchain(&built, b, &toolchain_dir)?,
-        None => assemble_standalone_toolchain(&built, &toolchain_dir)?,
-    };
+    // spec 035 DEC-9: nothing of a stock release (its headers, sources and `lean.mk` are the
+    // vendored sources').
+    let toolchain = assemble_standalone_toolchain(&built, &toolchain_dir)?;
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
     // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
     // runtime in place of the stock static libraries for the default one.
@@ -670,8 +661,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         MULTICALL_TOOLS,
         if cfg!(windows) { "lean.exe" } else { "lean" },
     )?;
-    // spec 004 FR31: Lean's library built from its sources by this toolchain, in place of the
-    // release's module files.
+    // spec 004 FR31: Lean's core. With --library-from-source, the library built again from its
+    // sources by this toolchain, each module's `.slean` (a release's input); else the core as one
+    // raw pack, from the user's cache, built once by this toolchain when the cache has none.
     if args.has("library-from-source") {
         // --library-src DIR: a release's `src` directory already at hand (a toolchain's
         // `src/lean`), in place of the pinned sources.
@@ -687,6 +679,23 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             src.display(),
             b.seconds
         );
+    } else {
+        match crate::dev_core::install(&toolchain)? {
+            crate::dev_core::Got::Cached(entry) => {
+                eprintln!(
+                    "library: Lean's core from {} (spec 004 FR31)",
+                    entry.display()
+                )
+            }
+            crate::dev_core::Got::Built {
+                entry,
+                modules,
+                seconds,
+            } => eprintln!(
+                "library: Lean's core, {modules} modules built from the vendored sources in {seconds:.0} s, kept in {} (spec 004 FR31)",
+                entry.display()
+            ),
+        }
     }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
@@ -960,15 +969,6 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
     dir.join(lean_bin).exists().then_some(dir)
 }
 
-/// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
-/// library relative to the real path of its executable; the binaries `built` names, and the
-/// toolchain's own tools, `lake`, `leanc`, `leanexport`, `leanir` and `leanchecker`, are not taken
-/// from `base`: they are links to `lean`, spec 004 FR26, made by [`link_tools`]); the other
-/// executables (the bundled C compiler, ...)
-/// are hard links to those of `base`, `lib` mirrors `base`'s ([`mirror_lib`]) and `include` links
-/// to `base`'s. `base` is the
-/// official release when elan has it (self-contained, with its own C toolchain), else the Lean
-/// build.
 /// spec 035 FR10: where a build's libleanshared comes from.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum SharedFrom {
@@ -977,8 +977,8 @@ enum SharedFrom {
     /// The gate build's of the same sources: a non-PIC build's objects (spec 004 FR22) cannot be
     /// linked into a shared library.
     PicGate,
-    /// None: the stock libraries stay (another platform, or PGO's instrumented build, which only
-    /// trains).
+    /// None: the toolchain has no libleanshared (another platform, or PGO's instrumented build,
+    /// which only trains).
     Stock,
 }
 
@@ -1033,13 +1033,10 @@ fn pic_shared_library(args: &Args, root: &Path) -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
     let mut c = Command::new(&exe);
     c.current_dir(root).arg("slean");
-    for opt in ["lean-version", "jobs", "toolchain-base"] {
+    for opt in ["lean-version", "jobs"] {
         if let Some(v) = args.value(opt) {
             c.arg(format!("--{opt}")).arg(v);
         }
-    }
-    if args.has("no-stock") {
-        c.arg("--no-stock");
     }
     eprintln!(
         "slean: a non-PIC build's libleanshared is the gate build's (spec 035 FR10): building it"
@@ -1127,7 +1124,7 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) 
 /// (glibc's and musl's executables, and shared libraries loaded with them).
 const INITIAL_EXEC_TLS: bool = cfg!(target_os = "linux");
 
-/// spec 004 FR31, spec 035 DEC-9: host linker flags for a pure-Rust (`--no-stock`) link of `slean`
+/// spec 004 FR31, spec 035 DEC-9: host linker flags for the pure-Rust link of `slean`
 /// with zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags` call.
 fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
     let mut tail = Vec::new();
@@ -1143,7 +1140,7 @@ fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
     tail
 }
 
-/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` for a pure-Rust (`--no-stock`) link of
+/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` for the pure-Rust link of
 /// `slean` with zero stock Lean archives, zero C, and zero `.ir`.
 fn write_pure_rust_link_args(
     args: &Args,
@@ -1235,8 +1232,8 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
         }
         std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
     }
-    let platform = crate::release::Platform::host()
-        .ok_or("xtask slean --no-stock: unsupported host platform")?;
+    let platform =
+        crate::release::Platform::host().ok_or("xtask slean: unsupported host platform")?;
     let lean_source = crate::lean_src::ensure()?;
     crate::release_src::install(
         &lean_source,
@@ -1252,151 +1249,6 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
         crate::release_src::install_windows_c_toolchain(dir, &lean_source)?;
     }
     Ok(dir.to_path_buf())
-}
-
-fn assemble_toolchain(
-    built: &[(PathBuf, &str)],
-    base: &Path,
-    dir: &Path,
-) -> Result<PathBuf, String> {
-    let bin = dir.join("bin");
-    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
-    // Replace rather than overwrite in place: the old binary may be running.
-    for (from, name) in built {
-        let exe_name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-        let tmp = bin.join(format!("{exe_name}.tmp"));
-        std::fs::copy(from, &tmp)
-            .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
-        let dst = bin.join(&exe_name);
-        if cfg!(windows) {
-            let _ = std::fs::remove_file(&dst);
-        }
-        std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
-    }
-    let entries =
-        std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let stem = name
-            .to_string_lossy()
-            .strip_suffix(std::env::consts::EXE_SUFFIX)
-            .map(str::to_string)
-            .unwrap_or_else(|| name.to_string_lossy().into_owned());
-        if matches!(
-            stem.as_str(),
-            "lean"
-                | "lake"
-                | "leanexport"
-                | "leanir"
-                | "leanchecker"
-                | "leanc"
-                | "leantar"
-                | "leanmake"
-        ) {
-            continue;
-        }
-        let (from, to) = (entry.path(), bin.join(&name));
-        let _ = std::fs::remove_file(&to);
-        if let Ok(target) = std::fs::read_link(&from) {
-            crate::util::symlink_any(&target, &to).map_err(|e| format!("{}: {e}", to.display()))?;
-        } else if std::fs::hard_link(&from, &to).is_err() {
-            std::fs::copy(&from, &to)
-                .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
-        }
-    }
-    // `lib` is the toolchain's own directory, never a link to `base`'s. Its `lean` is a tree of
-    // hard links to `base`'s files, and its other entries are links to `base`'s. With `lib` a
-    // symlink to `base/lib`, as before Dec 13, any file a tool or a person added to or removed
-    // from the toolchain's `lib/lean` landed in the stock toolchain, which no slean tool may
-    // change. That happened on one box on Dec 13: elan's v4.36.0 was left with a `.store.slean`
-    // and no `.olean`.
-    mirror_lib(&base.join("lib"), &dir.join("lib"))?;
-    let link = dir.join("include");
-    let target = base.join("include");
-    if std::fs::read_link(&link).ok().as_deref() != Some(target.as_path()) && !link.exists() {
-        let _ = std::fs::remove_file(&link);
-        crate::util::symlink_any(&target, &link).map_err(|e| format!("{}: {e}", link.display()))?;
-    }
-    Ok(dir.to_path_buf())
-}
-
-/// The record in a toolchain's `lib` of the stock `lib` it mirrors: its path and its `lean`
-/// tree's file count, so that an unchanged mirror is kept as it is.
-const LIB_MIRROR_STAMP: &str = ".slean-lib-mirror";
-
-/// `to` as a directory mirroring `from` (a stock toolchain's `lib`): each directory (`lean`,
-/// `lean-beam`, ...) a tree of hard links to its files (copies across file systems), every other
-/// entry a link to `from`'s. Nothing in `to` reaches `from` by a link to a directory into which a
-/// file could be written, and a program that checks where its files really are finds them in the
-/// toolchain (spec 035 FR10: lean-beam, on slean's `libleanshared`, refuses a component that
-/// "escapes its recorded path"). Built beside `to` and renamed into place; a `to` that is a
-/// symlink (the old layout) is replaced, never followed.
-pub(crate) fn mirror_lib(from: &Path, to: &Path) -> Result<(), String> {
-    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    let lean = from.join("lean");
-    let mut files = 0usize;
-    count_files(&lean, &mut files).map_err(|e| io(&lean, e))?;
-    // 2: every directory a tree of hard links (was: `lean` alone).
-    let stamp = format!("2\n{}\n{files}\n", from.display());
-    let is_dir = std::fs::symlink_metadata(to).is_ok_and(|m| m.is_dir());
-    if is_dir
-        && std::fs::read_to_string(to.join(LIB_MIRROR_STAMP))
-            .ok()
-            .as_deref()
-            == Some(&stamp)
-    {
-        return Ok(());
-    }
-    let tmp = to.with_extension(format!("tmp.{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| io(&tmp, e))?;
-    for e in std::fs::read_dir(from).map_err(|e| io(from, e))? {
-        let e = e.map_err(|e| io(from, e))?;
-        let (src, dst) = (e.path(), tmp.join(e.file_name()));
-        if e.file_type().map_err(|x| io(&src, x))?.is_dir() {
-            link_tree(&src, &dst).map_err(|x| io(&src, x))?;
-        } else {
-            crate::util::symlink_any(&src, &dst).map_err(|x| io(&dst, x))?;
-        }
-    }
-    std::fs::write(tmp.join(LIB_MIRROR_STAMP), &stamp).map_err(|e| io(&tmp, e))?;
-    match std::fs::symlink_metadata(to) {
-        Ok(m) if m.is_dir() => std::fs::remove_dir_all(to).map_err(|e| io(to, e))?,
-        Ok(_) => std::fs::remove_file(to).map_err(|e| io(to, e))?,
-        Err(_) => {}
-    }
-    std::fs::rename(&tmp, to).map_err(|e| io(to, e))
-}
-
-fn count_files(dir: &Path, n: &mut usize) -> std::io::Result<()> {
-    for e in std::fs::read_dir(dir)? {
-        let e = e?;
-        if e.file_type()?.is_dir() {
-            count_files(&e.path(), n)?;
-        } else {
-            *n += 1;
-        }
-    }
-    Ok(())
-}
-
-/// `to` as a tree of hard links to the files under `from` (copies when they are on another file
-/// system); a symlink in it is the same symlink.
-fn link_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir(to)?;
-    for e in std::fs::read_dir(from)? {
-        let e = e?;
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        let t = e.file_type()?;
-        if t.is_dir() {
-            link_tree(&src, &dst)?;
-        } else if t.is_symlink() {
-            crate::util::symlink_any(&std::fs::read_link(&src)?, &dst)?;
-        } else if std::fs::hard_link(&src, &dst).is_err() {
-            std::fs::copy(&src, &dst)?;
-        }
-    }
-    Ok(())
 }
 
 /// The toolchain's tools that the multi-call `lean` also is (spec 004 FR26), each a link to it in
@@ -1435,30 +1287,6 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
             .map_err(|e| format!("{}: {e}", link.display()))?;
     }
     Ok(())
-}
-
-/// spec 002 FR28: the stock toolchain the build takes Lean's code from (its sources' C, its
-/// archives' symbols, its CaDiCaL and system libraries): `--toolchain-base` when given and usable,
-/// else elan's release of the Lean version when it can serve ([`crate::stock_lean::usable`]); there
-/// is no Lean build. Another Lean version links Lean's unported modules, which slean compiles
-/// itself, from the C the release's `lean --c` generates for every package (against its own
-/// `lean.h`, with the functions Rust replaces weak): the release's objects are never linked, and no
-/// `.ir` is (spec 002 FR30).
-fn stock_toolchain(args: &Args) -> Result<PathBuf, String> {
-    if let Some(base) = args.value("toolchain-base").map(PathBuf::from)
-        && crate::stock_lean::usable(&base)
-    {
-        return Ok(base);
-    }
-    official_toolchain()
-        .filter(|d| crate::stock_lean::usable(d))
-        .ok_or_else(|| {
-            format!(
-                "no usable Lean v{} release: install it with `elan toolchain install leanprover/lean4:v{}`, or pass --toolchain-base",
-                crate::lean_src::DEFAULT_LEAN_VERSION,
-                crate::lean_src::DEFAULT_LEAN_VERSION
-            )
-        })
 }
 
 /// Profile-guided optimization (spec 004 FR21): `--pgo-generate` builds slean, its tools and
@@ -1551,7 +1379,9 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
-        let base = if args.has("memcheck") {
+        let base = if args.has("elab-shadow") {
+            "target/slean-shadow"
+        } else if args.has("memcheck") {
             "target/slean-memcheck"
         } else if args.has("asan") {
             "target/slean-asan"
@@ -1896,41 +1726,6 @@ mod tests {
         }
     }
 
-    /// spec 002 FR28: every Lean version builds from its release (a usable `--toolchain-base`, else
-    /// elan's), another version too: it links Lean's unported modules, compiled by slean from the C
-    /// the release's `lean --c` generates for every package (never the release's objects: linked
-    /// into slean, a 4.37 tactic read a shifted argument, Dec 15). There is no Lean build: a
-    /// `--toolchain-base` that cannot serve falls back to elan's release.
-    #[test]
-    fn every_version_builds_from_its_release() {
-        let base = std::env::temp_dir().join(format!("slean-stock-minor-{}", std::process::id()));
-        let lean = if cfg!(windows) {
-            "bin/lean.exe"
-        } else {
-            "bin/lean"
-        };
-        for f in [
-            lean,
-            "src/lean/Init.lean",
-            "lib/lean/libLean.a",
-            "lib/lean/libInit.a",
-        ] {
-            std::fs::create_dir_all(base.join(f).parent().unwrap()).unwrap();
-            std::fs::write(base.join(f), b"").unwrap();
-        }
-        let b = base.to_string_lossy().to_string();
-        let args = |v: &[&str]| {
-            crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["toolchain-base"]).unwrap()
-        };
-        let with_base = args(&["--toolchain-base", &b]);
-        assert_eq!(super::stock_toolchain(&with_base), Ok(base.clone()));
-        assert_ne!(
-            super::stock_toolchain(&args(&["--toolchain-base", "/no/such/toolchain"])),
-            Ok(base.clone())
-        );
-        let _ = std::fs::remove_dir_all(&base);
-    }
-
     /// spec 010 FR45, DEC-4: a release build aborts on a panic; the profiles we iterate and test with
     /// (dev, gate, xtask) unwind, so their deliberate catches catch.
     #[test]
@@ -2074,52 +1869,6 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&profdata).unwrap(), "merged");
         let _ = std::fs::remove_dir_all(&tmp);
     }
-    /// spec 035 FR4: a toolchain `xtask slean` assembles has a `lib` of its own. Files added to
-    /// or removed from its `lib/lean` never reach the stock toolchain it mirrors. On Dec 13 a gate
-    /// toolchain whose `lib` linked to elan's left elan's v4.36.0 with a `.store.slean` and no
-    /// `.olean`.
-    #[test]
-    fn assembled_toolchains_mirror_the_stock_lib_never_link_it() {
-        let d = std::env::temp_dir().join(format!("slean-lib-mirror-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let stock = d.join("stock/lib");
-        std::fs::create_dir_all(stock.join("lean/Init")).unwrap();
-        std::fs::create_dir_all(stock.join("glibc")).unwrap();
-        std::fs::write(stock.join("lean/Init.olean"), b"i").unwrap();
-        std::fs::write(stock.join("lean/Init/Prelude.olean"), b"p").unwrap();
-        std::fs::write(stock.join("libfoo.so"), b"so").unwrap();
-        let lib = d.join("tc/lib");
-        std::fs::create_dir_all(d.join("tc")).unwrap();
-        // The layout before Dec 13: a link to the stock `lib`, replaced, not followed.
-        crate::util::symlink_any(&stock, &lib).unwrap();
-        super::mirror_lib(&stock, &lib).unwrap();
-        let md = |p: &std::path::Path| std::fs::symlink_metadata(p).unwrap().file_type();
-        assert!(md(&lib).is_dir() && md(&lib.join("lean")).is_dir());
-        // spec 035 FR10: every directory is the toolchain's own (lean-beam checks that its
-        // components are where its toolchain is).
-        assert!(md(&lib.join("glibc")).is_dir());
-        assert_eq!(
-            std::fs::read(lib.join("lean/Init/Prelude.olean")).unwrap(),
-            b"p"
-        );
-        assert_eq!(
-            std::fs::read_link(lib.join("libfoo.so")).unwrap(),
-            stock.join("libfoo.so")
-        );
-        // What is written into the mirror stays there.
-        std::fs::write(lib.join("lean/.store.slean"), b"s").unwrap();
-        std::fs::remove_file(lib.join("lean/Init.olean")).unwrap();
-        assert!(!stock.join("lean/.store.slean").exists());
-        assert_eq!(std::fs::read(stock.join("lean/Init.olean")).unwrap(), b"i");
-        // An unchanged mirror is kept; a changed stock `lib` is mirrored again.
-        super::mirror_lib(&stock, &lib).unwrap();
-        assert!(lib.join("lean/.store.slean").exists());
-        std::fs::write(stock.join("lean/New.olean"), b"n").unwrap();
-        super::mirror_lib(&stock, &lib).unwrap();
-        assert!(!lib.join("lean/.store.slean").exists());
-        assert!(lib.join("lean/Init.olean").exists() && lib.join("lean/New.olean").exists());
-        let _ = std::fs::remove_dir_all(d);
-    }
     /// spec 004 FR28: no crate depends on a crate that builds a `staticlib` or a `cdylib`. Such an
     /// output needs every dependency codegen'd, so a library crate with one keeps cargo from
     /// starting its dependents on its dependencies' metadata (slean-rt's did, on lean-types', for
@@ -2257,7 +2006,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
-    /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero
+    /// spec 004 FR31, spec 035 DEC-9: `slean` links with host system flags only (zero
     /// stock Lean archives, zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags`).
     #[test]
     fn pure_rust_link_flags_need_no_stock_lean() {
@@ -2276,7 +2025,7 @@ mod tests {
             ]
         );
         assert!(pure_rust_link_flags(Linker::LldMingw).is_empty());
-        let tmp = std::env::temp_dir().join(format!("slean-no-stock-args-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("slean-pure-rust-args-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let args = Args::parse(std::iter::empty(), &[]).unwrap();
         let link = write_pure_rust_link_args(&args, &tmp, &BTreeSet::new()).unwrap();

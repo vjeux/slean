@@ -355,6 +355,11 @@ const REPLACED: &[&str] = &[
     ".ir.sig",
 ];
 
+/// The file of a toolchain's `lib/lean` that says its library is the one [`build_and_install`]
+/// built from the sources (each module its `.slean`), holding the key of that build: what `release
+/// build` packs into the release's core (spec 035 FR4).
+pub(crate) const FROM_SOURCE: &str = ".slean-library-from-source";
+
 /// What [`build_and_install`] did.
 pub(crate) struct LibraryBuild {
     pub(crate) modules: usize,
@@ -404,10 +409,36 @@ fn build_env(
     env
 }
 
+/// spec 004 FR31: `lib` (a toolchain's `lib/lean`) without the core pack a build without
+/// `--library-from-source` linked there (from the user's cache: the link alone goes), which would be
+/// read in place of the modules [`build_and_install`] installs.
+fn without_core_pack(lib: &Path) -> Result<(), String> {
+    let core = lib.join(slean_pack::install::CORE);
+    if std::fs::symlink_metadata(&core).is_ok() {
+        std::fs::remove_file(&core).map_err(|e| format!("{}: {e}", core.display()))?;
+    }
+    Ok(())
+}
+
+/// The file of a library build's directory naming the toolchain its last build ran with
+/// ([`toolchain_key`]).
+const KEY_FILE: &str = ".toolchain-key";
+
+/// spec 004 FR31: `out`, a library build's directory, made ready for a build by the toolchain whose
+/// key is `key`: when its last build's toolchain was another (or is unknown), what that build left
+/// goes (its `build`, its `.lake` and its own caches, whose artifacts Lake would restore: Lake's
+/// traces know only Lean's version line, which every slean binary shares) and the build starts over.
+fn start_over_unless(out: &Path, key: &str) {
+    if std::fs::read_to_string(out.join(KEY_FILE)).ok().as_deref() != Some(key) {
+        for dir in ["build", ".lake", "cache"] {
+            let _ = std::fs::remove_dir_all(out.join(dir));
+        }
+    }
+}
+
 /// Builds Lean's library from `src` (a release's `src` directory) with `toolchain`'s `lake` in
 /// `out`, then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
-/// the release's files of that module there (links into the mirrored release: removing one never
-/// touches the release itself; spec 035 FR10's mirror).
+/// any other file of that module there.
 pub(crate) fn build_and_install(
     toolchain: &Path,
     src: &Path,
@@ -417,12 +448,9 @@ pub(crate) fn build_and_install(
     let start = std::time::Instant::now();
     std::fs::create_dir_all(out).map_err(|e| io(out, e))?;
     let key = toolchain_key(toolchain)?;
-    let key_file = out.join(".toolchain-key");
+    let key_file = out.join(KEY_FILE);
     let build = out.join("build");
-    if std::fs::read_to_string(&key_file).ok().as_deref() != Some(key.as_str()) {
-        let _ = std::fs::remove_dir_all(&build);
-        let _ = std::fs::remove_dir_all(out.join(".lake"));
-    }
+    start_over_unless(out, &key);
     std::fs::write(
         out.join("lakefile.toml"),
         // The package's source and build directories relative to it (`src`, `build`), as Lean's own
@@ -489,6 +517,7 @@ pub(crate) fn build_and_install(
     std::fs::write(&key_file, &key).map_err(|e| io(&key_file, e))?;
     let built = build.join("lib/lean");
     let lib = toolchain.join("lib/lean");
+    without_core_pack(&lib)?;
     let mut files = Vec::new();
     crate::util::walk(&built, &mut files);
     let mut modules = 0;
@@ -543,7 +572,7 @@ pub(crate) fn build_and_install(
             std::fs::copy(&from, &to).map_err(|e| io(&from, e))?;
         }
     }
-    std::fs::write(lib.join(".slean-library-from-source"), &key).map_err(|e| io(&lib, e))?;
+    std::fs::write(lib.join(FROM_SOURCE), &key).map_err(|e| io(&lib, e))?;
     Ok(LibraryBuild {
         modules,
         seconds: start.elapsed().as_secs_f64(),
@@ -552,6 +581,62 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR31: a library built from source drops the core pack a build without
+    /// `--library-from-source` linked into the toolchain (it would be read in place of the modules
+    /// installed), its link alone: the cache entry it was linked from stays.
+    #[test]
+    fn a_library_built_from_source_drops_the_linked_core_pack() {
+        let d = std::env::temp_dir().join(format!("slean-lib-core-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (entry, lib) = (d.join("cache/entry"), d.join("tc/lib/lean"));
+        std::fs::create_dir_all(&entry).unwrap();
+        std::fs::create_dir_all(&lib).unwrap();
+        let cached = entry.join(slean_pack::install::CORE);
+        std::fs::write(&cached, "pack").unwrap();
+        let mut perm = std::fs::metadata(&cached).unwrap().permissions();
+        perm.set_readonly(true);
+        std::fs::set_permissions(&cached, perm).unwrap();
+        std::fs::hard_link(&cached, lib.join(slean_pack::install::CORE)).unwrap();
+        super::without_core_pack(&lib).unwrap();
+        assert!(!lib.join(slean_pack::install::CORE).exists());
+        assert_eq!(std::fs::read_to_string(&cached).unwrap(), "pack");
+        // None there: nothing to do.
+        super::without_core_pack(&lib).unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR31: a library build by another toolchain starts over, its own caches included
+    /// (Lake would restore another binary's modules from them: its traces know only Lean's version
+    /// line); a build by the same toolchain keeps what the last one left.
+    #[test]
+    fn another_toolchains_library_build_starts_over_caches_included() {
+        let out = std::env::temp_dir().join(format!("slean-library-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out);
+        let left = [
+            "build/lib/lean/Init.slean",
+            ".lake/x",
+            "cache/lake/artifacts/a",
+        ];
+        let leave = || {
+            for f in left {
+                let p = out.join(f);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(p, "x").unwrap();
+            }
+        };
+        leave();
+        std::fs::write(out.join(super::KEY_FILE), "aaaa").unwrap();
+        super::start_over_unless(&out, "aaaa");
+        assert!(left.iter().all(|f| out.join(f).is_file()));
+        super::start_over_unless(&out, "bbbb");
+        assert!(left.iter().all(|f| !out.join(f).exists()));
+        leave();
+        std::fs::remove_file(out.join(super::KEY_FILE)).unwrap();
+        super::start_over_unless(&out, "aaaa");
+        assert!(left.iter().all(|f| !out.join(f).exists()));
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
     /// spec 004 FR31, spec 002 FR30, spec 017 FR48: the library build's `lake` sees `PATH`, `HOME` and,
     /// when set, `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the
     /// caller's; the proof-term cache is off (a strict-parity build); its caches are its own, in its
