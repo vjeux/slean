@@ -796,6 +796,16 @@ fn expects_implicit_lambda<C: ArenaCtx>(
     ))
 }
 
+/// `shouldPropagateExpectedTypeFor` (`src/Lean/Elab/App.lean:516-523`): do not propagate expected
+/// type before an already-elaborated expression, `_` hole, or `?_` synthetic hole.
+#[inline]
+fn should_propagate_expected_type_for(arg: &ElabTerm) -> bool {
+    !matches!(
+        arg,
+        ElabTerm::Expr { .. } | ElabTerm::Hole { .. } | ElabTerm::SyntheticHole { .. }
+    )
+}
+
 /// `Lean.Meta.whnfForall e` (`src/Lean/Meta/Basic.lean:1050`): reduces `e` to WHNF and keeps
 /// the reduct only when it is a `Pi`. Used by `elabAppArgs`'s `fTypeIsForall` (`App.lean:247`)
 /// even when all explicit arguments are consumed, so trailing `{x}` / `[inst]` parameters behind
@@ -1822,9 +1832,11 @@ fn elab_app_args_refs<C: ArenaCtx>(
                     }
                     break;
                 }
-                if !propagated {
+                if !propagated && should_propagate_expected_type_for(args[arg_idx]) {
                     if propagate_expected_type(
                         chk,
+                        es,
+                        inst_mark,
                         f_type,
                         args.len() - arg_idx,
                         &[],
@@ -1850,11 +1862,12 @@ fn elab_app_args_refs<C: ArenaCtx>(
     }
     register_implicits(es, implicits, ref_slot, f);
     try_synthesize_inst_mvars(chk, es, inst_mark)?;
-    let f_ty = inst(chk, f_type);
+    let e_ty = infer::infer_type(chk, f)?;
     let et_inst = inst(chk, expected_ty);
-    if !defeq::is_def_eq(chk, et_inst, f_ty)? {
+    if !defeq::is_def_eq(chk, et_inst, e_ty)? {
         return decline("elab_struct_inst: resulting type mismatch");
     }
+    try_synthesize_inst_mvars(chk, es, inst_mark)?;
     Ok(f)
 }
 
@@ -1960,10 +1973,12 @@ fn elab_app_args_core<C: ArenaCtx>(
                 .position(|(i, (nm, _))| (used_named & (1u64 << i)) == 0 && *nm == bname)
             {
                 let named_val = &named_args[nidx].1;
-                if !propagated && !matches!(named_val, ElabTerm::Expr { .. }) {
+                if !propagated && should_propagate_expected_type_for(named_val) {
                     if let Some(et) = expected_ty {
                         if propagate_expected_type(
                             chk,
+                            es,
+                            inst_mark,
                             f_type,
                             args.len() - arg_idx,
                             named_args,
@@ -2068,11 +2083,13 @@ fn elab_app_args_core<C: ArenaCtx>(
                     }
                     break;
                 }
-                // `shouldPropagateExpectedTypeFor`: never at an already elaborated argument.
-                if !propagated && !matches!(args[arg_idx], ElabTerm::Expr { .. }) {
+                // `shouldPropagateExpectedTypeFor`: never at an already-elaborated arg or hole.
+                if !propagated && should_propagate_expected_type_for(&args[arg_idx]) {
                     if let Some(et) = expected_ty {
                         if propagate_expected_type(
                             chk,
+                            es,
+                            inst_mark,
                             f_type,
                             args.len() - arg_idx,
                             named_args,
@@ -2124,16 +2141,19 @@ fn elab_app_args_core<C: ArenaCtx>(
     if remaining_named > 0 {
         return decline("elab_app_args: unused named argument");
     }
-    // Match Lean's `elabAppArgs.finalize` (`app.rs:1407`): synthesize ready instance metavariables
-    // first, then check `isDefEq expectedType eType`.
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    // Match Lean's `elabAppArgs.finalize` (`src/Lean/Elab/App.lean:629, 648-657`): compute
+    // `eType ← inferType e` (not unfolded `f_type`), synthesize ready instances before and after
+    // `isDefEq expectedType eType`.
+    let e_ty = infer::infer_type(chk, f)?;
     if let Some(et) = expected_ty {
-        let f_ty = inst(chk, f_type);
+        try_synthesize_inst_mvars(chk, es, inst_mark)?;
+        let e_ty = inst(chk, e_ty);
         let et_inst = inst(chk, et);
-        if !defeq::is_def_eq(chk, et_inst, f_ty)? {
+        if !defeq::is_def_eq(chk, et_inst, e_ty)? {
             return decline("elab_app_args: resulting type mismatch or coercion");
         }
     }
+    try_synthesize_inst_mvars(chk, es, inst_mark)?;
 
     Ok(f)
 }
@@ -2254,15 +2274,16 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
     }
 
     register_implicits(es, implicits, ref_slot, f);
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
-
+    let e_ty = infer::infer_type(chk, f)?;
     if let Some(et) = expected_ty {
-        let f_ty = inst(chk, f_type);
+        try_synthesize_inst_mvars(chk, es, inst_mark)?;
+        let e_ty = inst(chk, e_ty);
         let et_inst = inst(chk, et);
-        if !defeq::is_def_eq(chk, f_ty, et_inst)? {
+        if !defeq::is_def_eq(chk, et_inst, e_ty)? {
             return decline("elab_app_pre_elab_args: resulting type mismatch or coercion");
         }
     }
+    try_synthesize_inst_mvars(chk, es, inst_mark)?;
     Ok(f)
 }
 
@@ -2286,8 +2307,11 @@ fn expected_type_has_implicit_pi<C: ArenaCtx>(
 /// explicit argument, if `expected_ty` is not `Prop` and the application's resulting type after
 /// `remaining_explicit` explicit arguments does not depend on un-elaborated bound arguments,
 /// unifies `resulting_ty =?= expected_ty` (rolling back on failure so propagation is best-effort).
+#[allow(clippy::too_many_arguments)]
 fn propagate_expected_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    inst_mark: usize,
     mut f_type: ExprId,
     mut remaining_explicit: usize,
     named_args: &[(NameId, ElabTerm)],
@@ -2302,7 +2326,14 @@ fn propagate_expected_type<C: ArenaCtx>(
     let mut binders_crossed = 0u32;
     let mut remaining_named = named_args.len() - used_named.count_ones() as usize;
     loop {
-        let ExprView::Pi(bname, _, body, bi) = chk.st.expr_view(f_type) else {
+        let f_type_view = if matches!(chk.st.expr_view(f_type), ExprView::Pi(..))
+            || chk.st.expr(f_type).loose_bvar_range() > 0
+        {
+            f_type
+        } else {
+            whnf_forall(chk, f_type)?
+        };
+        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type_view) else {
             break;
         };
         if remaining_named > 0 {
@@ -2321,6 +2352,12 @@ fn propagate_expected_type<C: ArenaCtx>(
         let is_exp = explicit || bi == BinderInfo::Default;
         if is_exp {
             if remaining_explicit == 0 {
+                let (_, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
+                if !explicit
+                    && (is_opt_or_auto || f_type_has_opt_auto_params(chk, &es.names, f_type_view))
+                {
+                    return Ok(false);
+                }
                 break;
             }
             remaining_explicit -= 1;
@@ -2342,6 +2379,9 @@ fn propagate_expected_type<C: ArenaCtx>(
     if binders_crossed > 0 && chk.st.expr(f_type).loose_bvar_range() > 0 {
         return Ok(false);
     }
+    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    let et = inst(chk, et);
+    let f_type = inst(chk, f_type);
     let cp = chk.ctx.mctx().checkpoint();
     match defeq::is_def_eq(chk, et, f_type) {
         Ok(true) => Ok(true),
