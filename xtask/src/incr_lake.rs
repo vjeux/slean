@@ -207,16 +207,12 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
             if rel.ends_with(".slean-regions") {
                 continue;
             }
-            let mut bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-            // A setup names an import's artifacts in the build's artifact cache, each build here
-            // its own (`cache`, `clean-cache`): the same files by their hashes.
-            if rel.ends_with(".setup.json")
-                && let Some(dir) = ws.parent()
-            {
-                let text = String::from_utf8_lossy(&bytes)
-                    .replace(&format!("{}/clean-cache/", dir.display()), "<cache>/")
-                    .replace(&format!("{}/cache/", dir.display()), "<cache>/");
-                bytes = text.into_bytes();
+            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            // A module's setup is Lake's input for its `lean` run, written again before every
+            // run: a kept module's is its last build's (spec 043 FR16), naming the artifacts that
+            // build read.
+            if rel.ends_with(".setup.json") {
+                continue;
             }
             if rel.ends_with(".slean") {
                 out.insert(rel.clone(), payload(&bytes));
@@ -358,10 +354,10 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
             .collect();
         if !differ.is_empty() {
             let show: Vec<String> = differ.iter().take(8).map(|k| k.to_string()).collect();
-            // A trace's or a setup's two texts, for the reader (both are JSON).
+            // A trace's two texts, for the reader (a trace is JSON).
             let texts: Vec<String> = differ
                 .iter()
-                .filter(|k| k.ends_with(".trace") || k.ends_with(".setup.json"))
+                .filter(|k| k.ends_with(".trace"))
                 .take(3)
                 .map(|k| {
                     let text = |m: &BTreeMap<String, Vec<u8>>| {
