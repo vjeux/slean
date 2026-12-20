@@ -1252,9 +1252,41 @@ pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
 /// and multi-module `Profile::Package` packs carrying per-module records in row order).
 pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64)>> {
     let raw = part_hashes(pack)?;
-    let slices = crate::records::split_part_hashes_records(raw).ok()?;
-    let entry = slices.get(module as usize)?;
-    crate::records::parse_part_hashes_record(entry).ok()
+    let starts = part_hash_record_starts(pack, raw)?;
+    let start = *starts.get(module as usize)? as usize;
+    let end = start + 1 + 9 * usize::from(*raw.get(start)?);
+    crate::records::parse_part_hashes_record(raw.get(start..end)?).ok()
+}
+
+/// Where each module's record starts in the `PartHashes` section `raw` of `pack` (row order), by
+/// the pack's content id: [`part_hashes_of`] reads one module's record without splitting the whole
+/// section each time (each of a package pack's 7,000 modules imported once made the lookups of
+/// their hashes quadratic: seconds).
+fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
+    type Starts = FxHashMap<[u8; 32], std::sync::Arc<Vec<u32>>>;
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<Starts>> = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(s) = cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&pack.content_id)
+    {
+        return Some(s.clone());
+    }
+    let base = raw.as_ptr() as usize;
+    let starts: Vec<u32> = crate::records::split_part_hashes_records(raw)
+        .ok()?
+        .iter()
+        .map(|r| (r.as_ptr() as usize - base) as u32)
+        .collect();
+    let starts = std::sync::Arc::new(starts);
+    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
+    // (a long-lived process sees a package pack again after each rebuild: the old ones go)
+    if c.len() >= 64 {
+        c.clear();
+    }
+    c.insert(pack.content_id, starts.clone());
+    Some(starts)
 }
 
 /// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
