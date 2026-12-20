@@ -33,6 +33,20 @@ pub(crate) struct Internalize<'m, 'a> {
     pub(crate) pu: Purity,
     pub(crate) subst: Subst,
     pub(crate) unique_idents: bool,
+    /// `normalizeFVarIds`' run ([`normalize`]), when it is one.
+    pub(crate) renumber: Option<Renumbering>,
+}
+
+/// `normalizeFVarIds`' internalization (`CompilerM.run` from an empty state, under a name
+/// generator `_uniq` from 1, the caller's generator restored afterwards), done in place: the fresh
+/// ids are numbered here, and the local context that run fills and drops is not filled; its one
+/// reader, `findParam` of the parameters internalized, asks [`Renumbering::params`].
+pub(crate) struct Renumbering {
+    /// The next id's number under `_uniq`.
+    next: u64,
+    params: rustc_hash::FxHashSet<crate::compiler::lcnf::basic::FKey>,
+    /// Binder names kept (spec 001 DEC-9, [`renumber_fvar_ids`]), not refreshed.
+    keep_names: bool,
 }
 
 /// `InternalizeM`'s substitution: the caller's [`FVarSubst`] under the bindings this run adds (an
@@ -80,16 +94,10 @@ enum Frame {
     Del(FVarId),
 }
 
-thread_local! {
-    /// spec 001 DEC-9: binder names are kept as they are ([`renumber_fvar_ids`]), only the free
-    /// variables numbered from the start.
-    static KEEP_BINDER_NAMES: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
-}
-
 impl Internalize<'_, '_> {
     /// `refreshBinderName` (private).
     fn refresh_binder_name(&mut self, binder_name: &Name) -> Name {
-        if KEEP_BINDER_NAMES.with(|k| k.get()) {
+        if self.renumber.as_ref().is_some_and(|r| r.keep_names) {
             return binder_name.clone();
         }
         match binder_name.view() {
@@ -106,7 +114,14 @@ impl Internalize<'_, '_> {
 
     /// `mkNewFVarId` (private).
     fn mk_new_fvar_id(&mut self, fvar_id: &FVarId) -> FVarId {
-        let fresh = mk_fresh_fvar_id(self.m);
+        let fresh = match &mut self.renumber {
+            Some(r) => {
+                let n = r.next;
+                r.next += 1;
+                FVarId::mk(Name::num(uniq(), Nat::from_u64(n)))
+            }
+            None => mk_fresh_fvar_id(self.m),
+        };
         self.subst.add(fvar_id.clone(), Arg::fvar(fresh.clone()));
         fresh
     }
@@ -133,7 +148,13 @@ impl Internalize<'_, '_> {
                 Some(arg) => match arg.view() {
                     // In LCNF, types cannot depend on let-bound variables.
                     ArgView::Fvar { fvar_id: f } => {
-                        if find_param(self.m, self.pu, f).is_some() {
+                        let is_param = match &self.renumber {
+                            Some(r) => r
+                                .params
+                                .contains(&crate::compiler::lcnf::basic::FKey(f.clone())),
+                            None => find_param(self.m, self.pu, f).is_some(),
+                        };
+                        if is_param {
                             Expr::fvar(f.clone())
                         } else {
                             crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
@@ -209,8 +230,16 @@ impl Internalize<'_, '_> {
         let ty = self.internalize_expr(p.r#type());
         let fvar_id = self.mk_new_fvar_id(p.fvar_id());
         let p = Param::mk(fvar_id, binder_name, ty, p.borrow());
-        let pu = self.pu;
-        crate::compiler::lcnf::lctx_store::add_param(self.m, pu, p.clone());
+        match &mut self.renumber {
+            Some(r) => {
+                r.params
+                    .insert(crate::compiler::lcnf::basic::FKey(p.fvar_id().clone()));
+            }
+            None => {
+                let pu = self.pu;
+                crate::compiler::lcnf::lctx_store::add_param(self.m, pu, p.clone());
+            }
+        }
         p
     }
 
@@ -312,8 +341,10 @@ impl Internalize<'_, '_> {
         let value = self.internalize_let_value(decl.value());
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
         let decl = LetDecl::mk(fvar_id, binder_name, ty, value);
-        let pu = self.pu;
-        crate::compiler::lcnf::lctx_store::add_let_decl(self.m, pu, decl.clone());
+        if self.renumber.is_none() {
+            let pu = self.pu;
+            crate::compiler::lcnf::lctx_store::add_let_decl(self.m, pu, decl.clone());
+        }
         decl
     }
 
@@ -325,8 +356,10 @@ impl Internalize<'_, '_> {
         let value = self.internalize_code(decl.value())?;
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
         let decl = FunDecl::mk(fvar_id, binder_name, params, ty, value);
-        let pu = self.pu;
-        crate::compiler::lcnf::lctx_store::add_fun_decl(self.m, pu, decl.clone());
+        if self.renumber.is_none() {
+            let pu = self.pu;
+            crate::compiler::lcnf::lctx_store::add_fun_decl(self.m, pu, decl.clone());
+        }
         Ok(decl)
     }
 
@@ -532,6 +565,7 @@ pub fn code_internalize(
         pu,
         subst: Subst::over(FVarSubst::from_obj(s)),
         unique_idents,
+        renumber: None,
     };
     i.internalize_code(&code)
 }
@@ -550,6 +584,7 @@ pub fn decl_internalize(
         pu,
         subst: Subst::over(FVarSubst::from_obj(s)),
         unique_idents,
+        renumber: None,
     };
     i.internalize_decl(&decl)
 }
@@ -563,7 +598,7 @@ pub fn normalize_fvar_ids(
     pu: Purity,
     decl: Decl,
 ) -> Res<Decl> {
-    normalize(m, pu, decl)
+    normalize(m, pu, decl, false)
 }
 
 /// spec 001 DEC-9: `decl`'s free variables numbered from the start, as [`normalize_fvar_ids`]
@@ -578,65 +613,53 @@ pub(crate) fn renumber_fvar_ids(
     pu: Purity,
     decl: Decl,
 ) -> Res<Decl> {
-    struct Keep(bool);
-    impl Drop for Keep {
-        fn drop(&mut self) {
-            KEEP_BINDER_NAMES.with(|k| k.set(self.0));
-        }
-    }
-    let _keep = Keep(KEEP_BINDER_NAMES.with(|k| k.replace(true)));
-    normalize(m, pu, decl)
+    normalize(m, pu, decl, true)
 }
 
-/// `normalizeFVarIds`' body.
-fn normalize(m: &mut lean_types::monad::CoreM<'_>, pu: Purity, decl: Decl) -> Res<Decl> {
-    use lean_obj::Value;
-    use lean_obj::closure::Closure;
-    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::StateApi;
-    let saved = m.with_state(|s| s.ngen().clone());
-    let fresh = NameGenerator::mk(
-        crate::compiler::closed!(
-            Name,
-            Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
-        ),
-        Nat::small(1),
-    );
-    m.state().update(|s| s.with_ngen(fresh));
-    let pu_u8 = pu as u8;
-    let x = Closure::from_monadic_fn_with::<lean_types::monad::CompilerFamily>(
-        vec![decl.into_obj()],
-        0,
-        move |m, caps, _| {
-            let decl = Decl::cast_ref(&caps[0]).clone();
-            let pu = if pu_u8 == Purity::Pure as u8 {
-                Purity::Pure
-            } else {
-                Purity::Impure
-            };
-            let subst: lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, Arg> =
-                HashMapExt::empty();
-            crate::compiler::lcnf::lctx_store::run(m, |m| {
-                decl_internalize(m, pu, decl, subst.into_obj(), false)
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-            })
-        },
-    );
-    let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
+/// `_uniq`, the empty name generator's prefix.
+fn uniq() -> Name {
+    crate::compiler::closed!(
+        Name,
+        Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
+    )
+}
+
+/// `normalizeFVarIds`' body: `Decl.internalize` in `CompilerM.run` from an empty state in the base
+/// phase, under a fresh name generator, as a [`Renumbering`] (binder names kept when
+/// `keep_names`). The caller's name generator is never touched, as Lean's `try … finally`
+/// restores it.
+fn normalize(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: Purity,
+    decl: Decl,
+    keep_names: bool,
+) -> Res<Decl> {
+    use crate::core::rt::core_m::CoreOps as _;
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::compiler::lcnf::compiler_m::{Context, ContextApi as _, Phase, State};
+    let config = crate::compiler::lcnf::config_options::to_config_options(m.options());
+    let ctx = Context::mk(Phase::Base, config);
+    let st = State::mk(
         crate::lean_globals::lean::compiler::lcnf::l_ctx::DEFAULT
             .get()
             .clone(),
         Nat::small(1),
     );
-    let r = crate::compiler::lcnf::compiler_m_ports::m_entries::compiler_m_run(
-        m,
-        x.into_obj(),
-        st,
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
-    )
-    .map(Decl::from_obj);
-    m.state().update(|s| s.with_ngen(saved));
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |cm| {
+        let mut cm = cm.reborrow();
+        let mut i = Internalize {
+            m: &mut cm,
+            pu,
+            subst: Subst::over(HashMapExt::empty()),
+            unique_idents: false,
+            renumber: Some(Renumbering {
+                next: 1,
+                params: rustc_hash::FxHashSet::default(),
+                keep_names,
+            }),
+        };
+        i.internalize_decl(&decl)
+    });
     r
 }
 
@@ -657,6 +680,7 @@ fn with_internalize_m<R>(
             pu,
             subst: Subst::over(subst),
             unique_idents,
+            renumber: None,
         };
         let r = f(&mut i);
         (r, i.subst.into_lean())
