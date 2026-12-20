@@ -19,14 +19,14 @@ use crate::fmt::line_info::collect_syntax_line_infos;
 use crate::fmt::primitives as p;
 use crate::fmt::range_tree::{bin_search_leftmost, bin_search_rightmost, range_start, range_stop};
 use crate::fmt::util_module::mk_module_syntax;
-use lean_obj::{LArray, LString, Nat, Obj, Value as _};
+use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{
     Except, ExceptApi as _, PosRaw, PosRawApi as _, SourceInfo, SourceInfoView, SubstringRaw,
-    SubstringRawApi as _, Syntax, SyntaxApi as _, SyntaxView,
+    Syntax, SyntaxApi as _, SyntaxView,
 };
 use lean_types::lean::data::position::{FileMap, FileMapApi as _};
 use lean_types::lean::fmt::fmt_m::attribute::{
-    BacktrackableStateApi as _, Comment, CommentApi as _, Context as FmtContext, ContextApi as _,
+    BacktrackableStateApi as _, Comment, CommentApi as _, FmtContext, FmtContextApi as _,
     Kind as CommentKind, Placement as CommentPlacement, RangeKind, StateApi as _,
     TaggedDocApi as _, Whitespace as CommentWhitespace,
 };
@@ -36,7 +36,7 @@ use lean_types::lean::fmt::fmt_m::error::{
 use lean_types::lean::fmt::fmt_m::line_info::SyntaxLineInfo;
 use lean_types::lean::fmt::fmt_m::main::{
     CommandRendering, CommandRenderingApi as _, RenderedUnit, RenderedUnitApi as _,
-    RenderingCheckFailure, RenderingCheckFailureApi as _, UnitMismatch,
+    RenderingCheckFailure, UnitMismatch,
 };
 use lean_types::lean::syntax::{Range, RangeApi as _};
 use lean_types::{Option as LOption, OptionApi as _};

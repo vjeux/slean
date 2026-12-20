@@ -38,9 +38,9 @@ use lean_types::lean::data::position::FileMapApi as _;
 use lean_types::lean::declaration::ConstantValApi as _;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::fmt::fmt_m::attribute::{
-    BacktrackableState, BacktrackableStateApi as _, Comment, CommentApi as _,
-    Context as FmtContext, ContextApi as _, InfixOperation, InfixOperationApi as _,
-    InfixOperationPrecs, InfixOperationPrecsApi as _, Kind as CommentKind, MissingChoiceResolution,
+    BacktrackableState, BacktrackableStateApi as _, Comment, CommentApi as _, FmtContext,
+    FmtContextApi as _, InfixOperation, InfixOperationApi as _, InfixOperationPrecs,
+    InfixOperationPrecsApi as _, Kind as CommentKind, MissingChoiceResolution,
     MissingChoiceResolutionApi as _, MissingFormatter, MissingFormatterApi as _, PartialFormatter,
     PartialFormatterApi as _, Placement as CommentPlacement, QuantifierBindersView,
     QuantifierHeadComponents, QuantifierHeadComponentsApi as _, State as FmtState, StateApi as _,

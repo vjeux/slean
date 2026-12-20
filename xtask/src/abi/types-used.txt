@@ -676,8 +676,12 @@ Lean.Firefox.SampleUnits
 Lean.Firefox.SamplesTable
 Lean.Firefox.StackTable
 Lean.Firefox.Thread
+Lean.Fmt.CommandRendering
+Lean.Fmt.CommentCollectorEntry
 Lean.Fmt.Conditional
 Lean.Fmt.Conditional.ElseIf
+Lean.Fmt.Context
+Lean.Fmt.FmtProviderEntry
 Lean.Fmt.QuantifierComponents
 Lean.ForEachExprWhere.State
 Lean.FormatWithInfos

@@ -198,8 +198,15 @@ pub struct MetaData {
     propagate: lean_obj::Obj,
 }
 
-#[lean_obj::lean_struct("Lean.Fmt.Context")]
+#[lean_obj::lean_struct("Lean.Fmt.CommentCollector.Context")]
 pub struct Context {
+    env: crate::lean::environment::LeanEnvironment,
+    opts: crate::lean::data::options::Options,
+    line_infos: lean_obj::LArray<crate::lean::fmt::fmt_m::line_info::SyntaxLineInfo>,
+}
+
+#[lean_obj::lean_struct("Lean.Fmt.Context")]
+pub struct FmtContext {
     env: crate::lean::environment::LeanEnvironment,
     text: crate::lean::data::position::FileMap,
     resolve_choice_node: lean_obj::Obj,
@@ -227,6 +234,7 @@ pub mod kinds {
     pub struct Conditional;
     pub struct Context;
     pub struct ElseIf;
+    pub struct FmtContext;
     pub struct FmtProviderEntry;
     pub struct FormattedWhitespace;
     pub struct InfixOperation;

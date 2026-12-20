@@ -6,10 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::fmt::core_basic::{self as cb, FmtDoc};
-use lean_obj::{LString, Nat, Obj, Value as _};
-use lean_types::Option as LOption;
-use lean_types::OptionApi as _;
-use lean_types::init::prelude::Except;
+use lean_obj::{LString, Nat, Value as _};
 use lean_types::lean::fmt::core::basic::{Assertion, AssertionApi as _};
 use lean_types::lean::fmt::core::formatter::{DefaultCost, DefaultCostApi as _, FormattingError};
 use std::collections::{HashMap, HashSet};

@@ -17,9 +17,9 @@ use lean_types::lean::elab::info_tree::types::{
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::fmt::fmt_m::attribute::{
-    Context as FmtContext, ContextApi as _, MissingChoiceResolution,
-    MissingChoiceResolutionApi as _, MissingFormatter, MissingFormatterApi as _, PartialFormatter,
-    PartialFormatterApi as _, StateApi as _,
+    FmtContext, FmtContextApi as _, MissingChoiceResolution, MissingChoiceResolutionApi as _,
+    MissingFormatter, MissingFormatterApi as _, PartialFormatter, PartialFormatterApi as _,
+    StateApi as _,
 };
 use lean_types::lean::syntax::{Range, RangeApi as _};
 use lean_types::monad::CommandM;

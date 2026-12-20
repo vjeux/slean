@@ -111,21 +111,21 @@ impl lean_obj::monad::ValueStateHandle for MacroM<'_> {
 /// the context borrowed and the state a value threaded through each call (same `-v` shape as
 /// [`MacroM`]).
 pub struct FmtM<'a> {
-    ctx: &'a crate::lean::fmt::fmt_m::attribute::Context,
+    ctx: &'a crate::lean::fmt::fmt_m::attribute::FmtContext,
     st: Option<crate::lean::fmt::fmt_m::attribute::State>,
 }
 
 impl<'a> FmtM<'a> {
     /// A handle over `ctx` and the state `st`.
     pub fn new(
-        ctx: &'a crate::lean::fmt::fmt_m::attribute::Context,
+        ctx: &'a crate::lean::fmt::fmt_m::attribute::FmtContext,
         st: crate::lean::fmt::fmt_m::attribute::State,
     ) -> Self {
         FmtM { ctx, st: Some(st) }
     }
 
     /// The context (`read`).
-    pub fn ctx(&self) -> &crate::lean::fmt::fmt_m::attribute::Context {
+    pub fn ctx(&self) -> &crate::lean::fmt::fmt_m::attribute::FmtContext {
         self.ctx
     }
 

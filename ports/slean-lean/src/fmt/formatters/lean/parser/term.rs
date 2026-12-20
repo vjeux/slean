@@ -23,7 +23,7 @@ use lean_types::OptionApi as _;
 use lean_types::init::prelude::{NameApi as _, PosRawApi as _};
 use lean_types::lean::data::position::FileMapApi as _;
 use lean_types::lean::fmt::fmt_m::attribute::{
-    ContextApi as _, QuantifierBinders, QuantifierBindersApi as _, QuantifierComponents,
+    FmtContextApi as _, QuantifierBinders, QuantifierBindersApi as _, QuantifierComponents,
     QuantifierComponentsApi as _, QuantifierHeadComponents, QuantifierHeadComponentsApi as _,
     TaggedDocApi as _,
 };
