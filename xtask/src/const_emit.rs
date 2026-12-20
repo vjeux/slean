@@ -257,6 +257,12 @@ impl Emitter<'_> {
                     self.helpers.insert("s");
                     format!("s({s:?})")
                 }
+                Expr::Lit(LitVal::ByteArray(b), _) => {
+                    return Err(format!(
+                        "byte array literal ({} bytes) not yet emitted",
+                        b.len()
+                    ));
+                }
                 Expr::Ctor(info, _) if !info.is_ref() => {
                     self.helpers.insert("boxed");
                     format!("boxed({})", info.cidx)

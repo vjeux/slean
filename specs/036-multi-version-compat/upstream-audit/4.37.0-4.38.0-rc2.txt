@@ -1,0 +1,13 @@
+# upstream-audit 4.37.0 -> 4.38.0-rc2 (spec 036 FR5): `<class> <path>` or `<class> <dir>/`
+# classes: ported, engine-gated, test-suite, stage0-na, docs-ci-na, differences-md, gap-open
+gap-open .claude/
+gap-open .github/
+gap-open .gitpod.Dockerfile
+gap-open CMakeLists.txt
+gap-open CODEOWNERS
+gap-open doc/
+gap-open flake.nix
+gap-open script/
+gap-open src/
+gap-open stage0/
+gap-open tests/

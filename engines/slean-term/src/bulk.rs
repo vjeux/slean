@@ -69,6 +69,10 @@ impl NodeEnv for FlatEnv<'_> {
         self.env.str_hash(s)
     }
     #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.env.bytes_hash(b)
+    }
+    #[inline(always)]
     fn nat_hash(&self, n: NatId) -> u64 {
         self.env.nat_hash(n)
     }

@@ -2066,8 +2066,8 @@ impl TypeDb {
             cv,
             num_params,
             num_indices,
+            all,
             num_nested,
-            is_reflexive,
             ..
         }) = self.db.constant(i)
         else {
@@ -2076,10 +2076,48 @@ impl TypeDb {
         if !cv.level_params.is_empty() || num_params != 0 || num_indices != 0 {
             return true;
         }
-        if num_nested > 0 || is_reflexive {
+        if num_nested > 0 {
             return true;
         }
         let t = self.db.terms();
+        // Lean v4.38 `Lean.Meta.isReflexive`: any constructor field whose domain is a Pi
+        // mentioning one of the mutual inductive types (`all`).
+        let mentions_all = |root: ExprId| -> bool {
+            let mut stack = vec![root];
+            while let Some(cur) = stack.pop() {
+                match t.expr_view(cur) {
+                    ExprView::Const(n, _) if all.contains(&n) => return true,
+                    ExprView::App(f, a) => {
+                        stack.push(f);
+                        stack.push(a);
+                    }
+                    ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+                        stack.push(d);
+                        stack.push(b);
+                    }
+                    ExprView::Let(_, d, v, b, _) => {
+                        stack.push(d);
+                        stack.push(v);
+                        stack.push(b);
+                    }
+                    ExprView::MData(_, e) | ExprView::Proj(_, _, e) => stack.push(e),
+                    _ => {}
+                }
+            }
+            false
+        };
+        for ctor in &ind.ctors {
+            let Some(rec) = self.record(ctor) else {
+                continue;
+            };
+            let mut e = ExprId(self.db.consts()[rec as usize].ty);
+            while let ExprView::Pi(_, dom, body, _) = t.expr_view(e) {
+                if matches!(t.expr_view(dom), ExprView::Pi(..)) && mentions_all(dom) {
+                    return true;
+                }
+                e = body;
+            }
+        }
         for ctor in &ind.ctors {
             let Some(short) = ctor.strip_prefix(&format!("{}.", ind.name)) else {
                 continue;

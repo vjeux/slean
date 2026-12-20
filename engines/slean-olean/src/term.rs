@@ -185,6 +185,9 @@ impl<T: TermsMut> TermSink for TermsSink<'_, T> {
     fn expr_lit_str(&mut self, s: &str) -> ExprId {
         self.0.mk_str_lit(s)
     }
+    fn expr_lit_byte_array(&mut self, b: &[u8]) -> ExprId {
+        self.0.mk_byte_array_lit(b)
+    }
     fn expr_mdata(&mut self, m: MDataId, e: ExprId) -> ExprId {
         self.0.mk_mdata(m, e)
     }

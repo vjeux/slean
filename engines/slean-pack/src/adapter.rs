@@ -93,6 +93,13 @@ pub struct PartInfo {
     /// The module row it belongs to (0 in a module pack; a package pack holds its modules'
     /// parts in order).
     pub module: u32,
+    /// Whether `ModuleData` carries v4.37+ `constTrie?` and `extraConstTrie?` fields (7 object
+    /// fields vs 5).
+    pub has_tries: bool,
+    /// Value row of `constTrie?` (`NONE` if `Option.none` or absent).
+    pub const_trie: u32,
+    /// Value row of `extraConstTrie?` (`NONE` if `Option.none` or absent).
+    pub extra_const_trie: u32,
 }
 
 fn put_str(b: &mut Vec<u8>, s: &str) {
@@ -107,10 +114,17 @@ pub(crate) fn parts_section(parts: &[PartInfo]) -> Section {
         b.push(p.level);
         b.push(p.version);
         b.push(p.flags);
-        b.push(p.is_module as u8);
+        b.push(p.is_module as u8 | ((p.has_tries as u8) << 1));
         b.extend_from_slice(&p.base_addr.to_le_bytes());
         for w in [
-            p.imports, p.entries, p.extra, p.consts.0, p.consts.1, p.module,
+            p.imports,
+            p.entries,
+            p.extra,
+            p.consts.0,
+            p.consts.1,
+            p.module,
+            p.const_trie,
+            p.extra_const_trie,
         ] {
             b.extend_from_slice(&w.to_le_bytes());
         }
@@ -139,12 +153,15 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     };
     let mut out = Vec::new();
     for _ in 0..n {
-        let h = take(36)?;
-        let (level, version, flags, is_module) = (h[0], h[1], h[2], h[3] != 0);
+        let h = take(44)?;
+        let (level, version, flags) = (h[0], h[1], h[2]);
+        let is_module = h[3] & 1 != 0;
+        let has_tries = h[3] & 2 != 0;
         let base_addr = u64::from_le_bytes(h[4..12].try_into().expect("8 bytes"));
         let w =
             |i: usize| u32::from_le_bytes(h[12 + 4 * i..16 + 4 * i].try_into().expect("4 bytes"));
-        let (imports, entries, extra, c0, c1, module) = (w(0), w(1), w(2), w(3), w(4), w(5));
+        let (imports, entries, extra, c0, c1, module, const_trie, extra_const_trie) =
+            (w(0), w(1), w(2), w(3), w(4), w(5), w(6), w(7));
         let mut s = || -> Result<String> {
             let len = u32::from_le_bytes(take(4)?.try_into().expect("4 bytes")) as usize;
             String::from_utf8(take(len)?.to_vec()).map_err(|_| bad())
@@ -164,6 +181,9 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
             extra,
             consts: (c0, c1),
             module,
+            has_tries,
+            const_trie,
+            extra_const_trie,
         });
     }
     Ok(out)
@@ -457,7 +477,11 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             num_nested,
             is_rec,
             is_unsafe,
-            is_reflexive,
+            is_impredicative,
+            is_k,
+            has_projections,
+            has_eta,
+            has_large_elim,
             ..
         } => {
             let (all, ctors) = (name_array(v, all), name_array(v, ctors));
@@ -472,7 +496,13 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
                     Ref::Scalar(*num_nested),
                 ],
             );
-            let fl = (*is_rec as u8) | (*is_unsafe as u8) << 1 | (*is_reflexive as u8) << 2;
+            let fl = (*is_rec as u8)
+                | (*is_unsafe as u8) << 1
+                | (*is_impredicative as u8) << 2
+                | (*is_k as u8) << 3
+                | (*has_projections as u8) << 4
+                | (*has_eta as u8) << 5
+                | (*has_large_elim as u8) << 6;
             (INDUCT, fl, NONE, x)
         }
         ConstantInfo::Ctor {
@@ -632,6 +662,15 @@ fn encode_chain(
             &mut memo,
             o.field(4)?,
         )?);
+        let (has_tries, const_trie, extra_const_trie) = if let Some((ct, ect)) = md.const_tries {
+            (
+                true,
+                as_value(value(img, b, enc, &mut names, &exprs, &mut memo, ct)?),
+                as_value(value(img, b, enc, &mut names, &exprs, &mut memo, ect)?),
+            )
+        } else {
+            (false, NONE, NONE)
+        };
         out.push(PartRows {
             consts: (start, end),
             imports,
@@ -653,6 +692,9 @@ fn encode_chain(
             extra,
             consts: (start, end),
             module,
+            has_tries,
+            const_trie,
+            extra_const_trie,
         });
     }
     Ok(out)
@@ -765,6 +807,7 @@ impl ObjGraph for PackGraph<'_> {
                 },
                 EncNode::Array(cs) => Node::Array(cs.iter().map(|&c| lift(c)).collect()),
                 EncNode::String(s) => Node::String(s.as_bytes(), s.chars().count() as u64),
+                EncNode::Bytes(b) => Node::ScalarArray(1, b.as_slice()),
                 EncNode::Mpz(neg, limbs) => Node::Mpz(*neg, limbs.clone()),
             },
             PId::Val(v) => {
@@ -953,7 +996,11 @@ pub fn const_info(
                 num_nested: scalar(*nn)?,
                 is_rec: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
-                is_reflexive: row.flags & 4 != 0,
+                is_impredicative: row.flags & 4 != 0,
+                is_k: row.flags & 8 != 0,
+                has_projections: row.flags & 16 != 0,
+                has_eta: row.flags & 32 != 0,
+                has_large_elim: row.flags & 64 != 0,
             }
         }
         CTOR => {
@@ -1088,11 +1135,23 @@ fn files_of(pack: &Pack, select: &dyn Fn(&PartInfo) -> bool) -> Result<Vec<(Part
         } else {
             &[0; 8]
         };
+        let mut fields = vec![imports, names, constants, extra, entries];
+        if p.has_tries {
+            let opt_val = |v: u32| {
+                if v == NONE {
+                    Child::Scalar(1)
+                } else {
+                    Child::Obj(PId::Val(v))
+                }
+            };
+            fields.push(opt_val(p.const_trie));
+            fields.push(opt_val(p.extra_const_trie));
+        }
         roots.push(push(
             &mut built,
             Node::Ctor {
                 tag: 0,
-                fields: vec![imports, names, constants, extra, entries],
+                fields,
                 scalars,
             },
         ));

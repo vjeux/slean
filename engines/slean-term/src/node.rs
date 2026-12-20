@@ -318,6 +318,8 @@ pub enum ExprKind {
     MData,
     /// Structure projection.
     Proj,
+    /// Byte array literal (`Literal.byteArrayVal`, Lean v4.38).
+    ByteArrayLit,
 }
 
 impl ExprKind {
@@ -333,6 +335,7 @@ impl ExprKind {
                 | ExprKind::Const
                 | ExprKind::NatLit
                 | ExprKind::StrLit
+                | ExprKind::ByteArrayLit
         )
     }
 }
@@ -487,6 +490,8 @@ pub enum ExprView {
     NatBig(NatId),
     /// A string literal.
     Str(StrId),
+    /// A byte array literal (`Literal.byteArrayVal`).
+    ByteArray(BytesId),
     /// `mdata m e`
     MData(MDataId, ExprId),
     /// `e.idx` for the structure `name` (`Expr.proj name idx e`).
@@ -506,6 +511,7 @@ const SEED_NAT: u64 = 0xe0_000a;
 const SEED_STR: u64 = 0xe0_000b;
 const SEED_MDATA: u64 = 0xe0_000c;
 const SEED_PROJ: u64 = 0xe0_000d;
+const SEED_BYTE_ARRAY: u64 = 0xe0_000e;
 
 /// What building an expression node needs to know about the objects it refers to: the store
 /// it is interned into, or a pack's unpack, which computes every derived field from the
@@ -522,6 +528,8 @@ pub trait NodeEnv {
     fn levels_info(&self, ls: LevelsId) -> (u64, u8);
     /// A string's hash ([`crate::hash::lean_string_hash`]).
     fn str_hash(&self, s: StrId) -> u64;
+    /// A byte array's hash ([`crate::hash::lean_byte_array_hash`]).
+    fn bytes_hash(&self, b: BytesId) -> u64;
     /// A big natural's hash ([`crate::big_nat_hash`]).
     fn nat_hash(&self, n: NatId) -> u64;
     /// A metadata map's hash ([`crate::kvmap_hash`]).
@@ -734,6 +742,7 @@ impl ExprNode {
                 }
             }
             ExprKind::StrLit => ExprView::Str(StrId(self.a)),
+            ExprKind::ByteArrayLit => ExprView::ByteArray(BytesId(self.a)),
             ExprKind::MData => ExprView::MData(MDataId(self.a), ExprId(self.b)),
             ExprKind::Proj => ExprView::Proj(NameId(self.a), self.b, ExprId(self.c)),
             ExprKind::Hole => panic!("read of an unused expression slot"),
@@ -769,7 +778,7 @@ impl ExprNode {
             }
             ExprKind::Let => base(self.a) && base(self.b) && base(self.c) && base(self.d),
             ExprKind::NatLit => self.bits & BITS_BIG_NAT == 0 || base(self.a),
-            ExprKind::StrLit => base(self.a),
+            ExprKind::StrLit | ExprKind::ByteArrayLit => base(self.a),
             ExprKind::Hole => true,
         }
     }
@@ -865,6 +874,11 @@ impl ExprNode {
                 n.kind = ExprKind::StrLit;
                 n.a = s.0;
                 hh = hash::hash1(SEED_STR, env.str_hash(s));
+            }
+            ExprView::ByteArray(b) => {
+                n.kind = ExprKind::ByteArrayLit;
+                n.a = b.0;
+                hh = hash::hash1(SEED_BYTE_ARRAY, env.bytes_hash(b));
             }
             ExprView::MData(m, e) => {
                 let ne = &env.e(e);
@@ -1045,6 +1059,7 @@ impl ExprNode {
             11 => ExprKind::StrLit,
             12 => ExprKind::MData,
             13 => ExprKind::Proj,
+            14 => ExprKind::ByteArrayLit,
             _ => return None,
         };
         Some(ExprNode {

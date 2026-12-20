@@ -4,22 +4,24 @@
 //! channel, the release packages, the runtime's `Lean.githash` and version numbers) take it from
 //! here, and a test holds it to the stock toolchain's `lean --version` and `lean --githash`.
 
-/// The release's version, as `lean --version` prints it (`Lean (version 4.37.0, …)`).
-pub const VERSION: &str = "4.37.0";
+/// The release's version, as `lean --version` prints it (`Lean (version 4.38.0-rc2, …)`).
+pub const VERSION: &str = "4.38.0-rc2";
 /// [`VERSION`]'s major number.
 pub const MAJOR: usize = 4;
 /// [`VERSION`]'s minor number.
-pub const MINOR: usize = 37;
+pub const MINOR: usize = 38;
 /// [`VERSION`]'s patch number.
 pub const PATCH: usize = 0;
+/// [`VERSION`]'s special description (`LEAN_SPECIAL_VERSION_DESC`, e.g. `"rc2"` or `""`).
+pub const SPECIAL_DESC: &str = "rc2";
 /// The release's commit in the lean4 repository: `lean --githash`, `Lean.githash`.
-pub const GITHASH: &str = "8ace68f13a4e75a6379035dc8cb6366221ca8c1d";
+pub const GITHASH: &str = "f0762daa887268d43a6198ba4c4eed7f8e3ad59b";
 /// The release's tag in the lean4 repository.
-pub const TAG: &str = "v4.37.0";
+pub const TAG: &str = "v4.38.0-rc2";
 /// The stock toolchain of the release, as elan names it (`elan toolchain install …`).
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.37.0";
+pub const TOOLCHAIN: &str = "leanprover/lean4:v4.38.0-rc2";
 /// The release's reference manual (`LEAN_MANUAL_ROOT`), which Lean's messages link to.
-pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.37.0/";
+pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.38.0-rc2/";
 
 #[cfg(test)]
 mod tests {
@@ -55,7 +57,12 @@ mod tests {
     /// elan, or `LEAN_SYSROOT`'s; skipped, saying so, with neither).
     #[test]
     fn the_release_is_the_stock_toolchains() {
-        assert_eq!(VERSION, format!("{MAJOR}.{MINOR}.{PATCH}"));
+        let expected_version = if SPECIAL_DESC.is_empty() {
+            format!("{MAJOR}.{MINOR}.{PATCH}")
+        } else {
+            format!("{MAJOR}.{MINOR}.{PATCH}-{SPECIAL_DESC}")
+        };
+        assert_eq!(VERSION, expected_version);
         assert_eq!(TAG, format!("v{VERSION}"));
         assert_eq!(TOOLCHAIN, format!("leanprover/lean4:{TAG}"));
         assert_eq!(

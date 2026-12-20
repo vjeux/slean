@@ -1,6 +1,6 @@
 //! [`Local`]: a single-threaded overlay on a [`Frozen`] store.
 
-use crate::hash::lean_string_hash;
+use crate::hash::{lean_byte_array_hash, lean_string_hash};
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
@@ -32,6 +32,8 @@ pub struct Local<'a> {
     mdata_idx: HashTable<u32>,
     syntaxes: Vec<BoxEntry<SyntaxNode>>,
     syntax_idx: HashTable<u32>,
+    bytes: Vec<BoxEntry<Vec<u8>>>,
+    bytes_idx: HashTable<u32>,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by this overlay.
@@ -63,6 +65,8 @@ impl<'a> Local<'a> {
             mdata_idx: HashTable::new(),
             syntaxes: Vec::new(),
             syntax_idx: HashTable::new(),
+            bytes: Vec::new(),
+            bytes_idx: HashTable::new(),
         }
     }
 
@@ -86,6 +90,7 @@ impl<'a> Local<'a> {
             && self.nats.is_empty()
             && self.mdatas.is_empty()
             && self.syntaxes.is_empty()
+            && self.bytes.is_empty()
     }
 
     /// An estimate of the heap bytes held by local objects.
@@ -108,6 +113,8 @@ impl<'a> Local<'a> {
         self.mdata_idx.clear();
         self.syntaxes.clear();
         self.syntax_idx.clear();
+        self.bytes.clear();
+        self.bytes_idx.clear();
     }
 
     /// The number of levels added locally.
@@ -134,6 +141,8 @@ impl<'a> Local<'a> {
         self.mdata_idx.clear();
         self.syntaxes.clear();
         self.syntax_idx.clear();
+        self.bytes.clear();
+        self.bytes_idx.clear();
     }
 
     /// [`Local::clear`], then gives back the room a large overlay grew to (spec 014 FR19): a
@@ -170,6 +179,8 @@ impl<'a> Local<'a> {
         idx(&mut self.mdata_idx, keep);
         vec(&mut self.syntaxes, keep);
         idx(&mut self.syntax_idx, keep);
+        vec(&mut self.bytes, keep);
+        idx(&mut self.bytes_idx, keep);
     }
 
     /// Frees the heap objects of the entries about to be cleared: big numbers, metadata and
@@ -195,6 +206,9 @@ impl<'a> Local<'a> {
                 e.free();
             }
             for e in &self.syntaxes {
+                e.free();
+            }
+            for e in &self.bytes {
                 e.free();
             }
         }
@@ -280,6 +294,14 @@ impl Terms for Local<'_> {
         }
     }
     #[inline(always)]
+    fn bytes(&self, b: BytesId) -> &[u8] {
+        if b.0 & LOCAL_BIT != 0 {
+            self.bytes[local_index(b.0)].get().as_slice()
+        } else {
+            self.base.data.bytes.get(b.0).get().as_slice()
+        }
+    }
+    #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         if s.0 & LOCAL_BIT != 0 {
             self.strs[local_index(s.0)].hash
@@ -318,6 +340,14 @@ impl Terms for Local<'_> {
             self.syntaxes[local_index(s.0)].hash
         } else {
             self.base.data.syntaxes.get(s.0).hash
+        }
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        if b.0 & LOCAL_BIT != 0 {
+            self.bytes[local_index(b.0)].hash
+        } else {
+            self.base.data.bytes.get(b.0).hash
         }
     }
 }
@@ -505,6 +535,25 @@ impl TermsMut for Local<'_> {
         self.syntax_idx
             .insert_unique(hash, id, |&id| ss[local_index(id)].hash);
         SyntaxId(id)
+    }
+
+    fn intern_bytes(&mut self, b: &[u8]) -> BytesId {
+        let hash = lean_byte_array_hash(b);
+        if let Some(id) = self.base.find_bytes(b, hash) {
+            return id;
+        }
+        let bs = &self.bytes;
+        if let Some(&id) = self
+            .bytes_idx
+            .find(hash, |&id| bs[local_index(id)].get().as_slice() == b)
+        {
+            return BytesId(id);
+        }
+        let id = Self::push(&mut self.bytes, BoxEntry::new(b.to_vec(), hash));
+        let bs = &self.bytes;
+        self.bytes_idx
+            .insert_unique(hash, id, |&id| bs[local_index(id)].hash);
+        BytesId(id)
     }
 }
 

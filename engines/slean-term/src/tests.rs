@@ -284,6 +284,9 @@ fn every_node_rebuilds_from_its_structural_fields() {
         fn str_hash(&self, s: StrId) -> u64 {
             hash::lean_string_hash(self.t.str(s))
         }
+        fn bytes_hash(&self, b: BytesId) -> u64 {
+            hash::lean_byte_array_hash(self.t.bytes(b))
+        }
         fn nat_hash(&self, n: NatId) -> u64 {
             big_nat_hash(self.t.nat(n))
         }

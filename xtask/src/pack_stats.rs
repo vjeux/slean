@@ -169,7 +169,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let tt = TermTables::of(&pack).map_err(|e| at(&e))?;
     let values = pack.values().map_err(|e| at(&e))?;
     let consts = pack.consts().map_err(|e| at(&e))?;
-    let [n_strs, _, _, _, _] = tt.side_counts();
+    let [n_strs, _, _, _, _, _] = tt.side_counts();
     let mut seen = Seen {
         values: vec![false; values.len() as usize],
         exprs: vec![false; tt.n_exprs as usize],

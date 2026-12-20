@@ -290,6 +290,12 @@ impl Ctx<'_> {
                     st.len()
                 )
             }
+            Expr::Lit(LitVal::ByteArray(b), _) => {
+                format!(
+                    "lean_mk_byte_array_unchecked({b:?}.as_ptr() as *const core::ffi::c_char, {})",
+                    b.len()
+                )
+            }
             Expr::Lit(LitVal::Num(n), _) => match (ty, n.to_u64()) {
                 (
                     IrType::UInt8

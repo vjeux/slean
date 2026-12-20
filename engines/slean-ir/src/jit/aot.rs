@@ -248,6 +248,20 @@ impl Jit {
         Ok(id)
     }
 
+    /// A read-only copy of raw bytes (for `ByteArray` literals).
+    pub(super) fn raw_bytes(&mut self, bytes: &[u8]) -> Result<DataId, String> {
+        let u = self.unit();
+        let n = u.lit_values.len() + u.cstrings.len();
+        let id = u
+            .module
+            .declare_data(&format!("_slean_bytes_{n}"), Linkage::Local, false, false)
+            .map_err(|e| e.to_string())?;
+        let mut d = DataDescription::new();
+        d.define(bytes.to_vec().into_boxed_slice());
+        u.module.define_data(id, &d).map_err(|e| e.to_string())?;
+        Ok(id)
+    }
+
     /// The once-cell and function building this module's literals ([`define_literal_init`]), which
     /// every use of a literal and every initializer of the module run first: built at their first
     /// use when no initializer ran (spec 015 FR33: a shim's, which a plain program never runs).
@@ -274,6 +288,15 @@ impl Jit {
     fn literal_slot(&mut self, v: &LitVal) -> Result<DataId, String> {
         let key = match v {
             LitVal::Str(s) => format!("s{s}"),
+            LitVal::ByteArray(b) => {
+                let mut k = String::with_capacity(1 + b.len() * 2);
+                k.push('b');
+                for &x in b {
+                    use std::fmt::Write;
+                    let _ = write!(k, "{x:02x}");
+                }
+                k
+            }
             LitVal::Num(n) => format!("n{}", n.to_decimal()),
         };
         if let Some(&id) = self.unit().lits.get(&key) {
@@ -450,7 +473,7 @@ impl Translator<'_, '_> {
         let ty = cl_ty(t);
         match v {
             // Built once, persistent (so `inc`/`dec` skip it).
-            LitVal::Str(_) => {
+            LitVal::Str(_) | LitVal::ByteArray(_) => {
                 let slot = self.jit.literal_slot(v)?;
                 self.literals_built()?;
                 let addr = self.data_addr(slot);
@@ -1406,6 +1429,18 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
                         &[types::I64, types::I64, types::I64],
                         types::I64,
                         &[p, sz, len],
+                    )
+                    .unwrap()
+                }
+                LitVal::ByteArray(b) => {
+                    let data = t.jit.raw_bytes(b)?;
+                    let p = t.data_addr(data);
+                    let sz = t.b.ins().iconst(types::I64, b.len() as i64);
+                    t.c_call(
+                        "lean_mk_byte_array_unchecked",
+                        &[types::I64, types::I64],
+                        types::I64,
+                        &[p, sz],
                     )
                     .unwrap()
                 }

@@ -73,6 +73,13 @@ impl Display for LitVal {
         match self {
             LitVal::Num(n) => write!(f, "{n}"),
             LitVal::Str(s) => f.write_str(&quote(s)),
+            LitVal::ByteArray(b) => {
+                f.write_str("b\"")?;
+                for &x in b {
+                    write!(f, "{x:02x}")?;
+                }
+                f.write_str("\"")
+            }
         }
     }
 }

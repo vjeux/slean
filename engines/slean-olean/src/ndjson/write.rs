@@ -318,6 +318,19 @@ pub fn expr_str(out: &mut Vec<u8>, id: u64, s: &str) {
     out.push(b'}');
 }
 
+/// `{"ie":id,"byteArrayVal":"<lowercase hex>"}`.
+pub fn expr_byte_array(out: &mut Vec<u8>, id: u64, bytes: &[u8]) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    out.extend_from_slice(b"{\"ie\":");
+    u64(out, id);
+    out.extend_from_slice(b",\"byteArrayVal\":\"");
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize]);
+        out.push(HEX[(b & 0xf) as usize]);
+    }
+    out.extend_from_slice(b"\"}");
+}
+
 /// `{"ie":id,"mdata":{"data":data,"expr":e}}`, `data` the compressed JSON of the
 /// metadata (`KVMap.toJson`), written as given.
 pub fn expr_mdata(out: &mut Vec<u8>, id: u64, data: &[u8], e: u64) {
@@ -438,10 +451,18 @@ pub struct Inductive<'a> {
     pub num_nested: Num<'a>,
     /// `isRec`.
     pub is_rec: bool,
-    /// `isReflexive`.
-    pub is_reflexive: bool,
     /// `isUnsafe`.
     pub is_unsafe: bool,
+    /// `isImpredicative`.
+    pub is_impredicative: bool,
+    /// `isK`.
+    pub is_k: bool,
+    /// `hasProjections`.
+    pub has_projections: bool,
+    /// `hasEta`.
+    pub has_eta: bool,
+    /// `hasLargeElim`.
+    pub has_large_elim: bool,
 }
 
 /// A constructor of an `inductive` record.
@@ -495,17 +516,26 @@ pub struct Recursor<'a> {
     pub is_unsafe: bool,
 }
 
-/// `{"all":[…],"ctors":[…],"isRec":b,"isReflexive":b,"isUnsafe":b,"levelParams":[…],"name":n,
-/// "numIndices":i,"numNested":i,"numParams":i,"type":t}`.
+/// `{"all":[…],"ctors":[…],"hasEta":b,"hasLargeElim":b,"hasProjections":b,"isImpredicative":b,
+/// "isK":b,"isRec":b,"isUnsafe":b,"levelParams":[…],"name":n,"numIndices":i,"numNested":i,
+/// "numParams":i,"type":t}`.
 fn inductive_type(out: &mut Vec<u8>, t: &Inductive<'_>) {
     out.extend_from_slice(b"{\"all\":");
     u64_array(out, t.all);
     out.extend_from_slice(b",\"ctors\":");
     u64_array(out, t.ctors);
+    out.extend_from_slice(b",\"hasEta\":");
+    bool(out, t.has_eta);
+    out.extend_from_slice(b",\"hasLargeElim\":");
+    bool(out, t.has_large_elim);
+    out.extend_from_slice(b",\"hasProjections\":");
+    bool(out, t.has_projections);
+    out.extend_from_slice(b",\"isImpredicative\":");
+    bool(out, t.is_impredicative);
+    out.extend_from_slice(b",\"isK\":");
+    bool(out, t.is_k);
     out.extend_from_slice(b",\"isRec\":");
     bool(out, t.is_rec);
-    out.extend_from_slice(b",\"isReflexive\":");
-    bool(out, t.is_reflexive);
     out.extend_from_slice(b",\"isUnsafe\":");
     bool(out, t.is_unsafe);
     level_params_name(out, &t.cval);
@@ -607,10 +637,10 @@ pub fn inductive(
 }
 
 /// The metadata record lean4export writes first: `{"meta":{"exporter":{"name":"lean4export",
-/// "version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":g,"version":v}}}`.
+/// "version":"3.2.0"},"format":{"version":"3.2.0"},"lean":{"githash":g,"version":v}}}`.
 pub fn meta(out: &mut Vec<u8>, lean_version: &str, lean_githash: &str) {
     out.extend_from_slice(
-        b"{\"meta\":{\"exporter\":{\"name\":\"lean4export\",\"version\":\"3.1.0\"},\"format\":{\"version\":\"3.1.0\"},\"lean\":{\"githash\":",
+        b"{\"meta\":{\"exporter\":{\"name\":\"lean4export\",\"version\":\"3.2.0\"},\"format\":{\"version\":\"3.2.0\"},\"lean\":{\"githash\":",
     );
     str(out, lean_githash);
     out.extend_from_slice(b",\"version\":");

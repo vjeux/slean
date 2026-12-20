@@ -11,14 +11,16 @@ use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::writer::{Child, Node, ObjGraph};
 use rustc_hash::FxHashMap;
-use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash, lean_uint32_mix_hash};
+use slean_term::hash::{
+    lean_byte_array_hash, lean_mix_hash as mix_hash, lean_string_hash, lean_uint32_mix_hash,
+};
 
-/// `mixHash32` of two `Expr.Data` words' (or other 64-bit values') low 32 bits (v4.37).
+/// `mixHash32` of two `Expr.Data` words' (or other 64-bit values') low 32 bits (v4.37+).
 fn mix32(h: u64, k: u64) -> u32 {
     lean_uint32_mix_hash(h as u32, k as u32)
 }
 use slean_term::{
-    DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, NatValue,
+    BytesId, DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, NatValue,
     Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode, Terms,
 };
 
@@ -37,6 +39,7 @@ pub enum EncNode {
     },
     Array(Vec<Child<Hid>>),
     String(Box<str>),
+    Bytes(Vec<u8>),
     Mpz(bool, Vec<u64>),
 }
 
@@ -117,13 +120,17 @@ pub struct Encoder<'t, T: Terms> {
     pub nodes: Vec<EncNode>,
     names: FxHashMap<NameId, Child<Hid>>,
     strs: FxHashMap<StrId, Child<Hid>>,
+    bytes: FxHashMap<BytesId, Child<Hid>>,
     levels: FxHashMap<LevelId, (Child<Hid>, u64)>,
     exprs: FxHashMap<ExprId, (Child<Hid>, u64)>,
     mdatas: FxHashMap<MDataId, Child<Hid>>,
     syntaxes: FxHashMap<SyntaxId, Child<Hid>>,
-    /// Compute `Expr.data` hashes as v4.37 does (its `mixHash32` combinations, written in
-    /// `.olean` format 4) instead of as earlier releases do.
+    /// Compute `Expr.data` hashes as v4.37+ does (its `mixHash32` combinations, written in
+    /// `.olean` format 4/5) instead of as earlier releases do.
     pub expr_hash_v4_37: bool,
+    /// Encode bignums as v5 scalar arrays (`Init.Data.Nat.BigRuntime`, `.olean` format 5)
+    /// rather than `TAG_MPZ`.
+    pub bignum_sarray: bool,
 }
 
 impl<'t, T: Terms> Encoder<'t, T> {
@@ -133,11 +140,13 @@ impl<'t, T: Terms> Encoder<'t, T> {
             nodes: Vec::new(),
             names: FxHashMap::default(),
             strs: FxHashMap::default(),
+            bytes: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             mdatas: FxHashMap::default(),
             syntaxes: FxHashMap::default(),
-            expr_hash_v4_37: false,
+            expr_hash_v4_37: true,
+            bignum_sarray: true,
         }
     }
 
@@ -167,12 +176,36 @@ impl<'t, T: Terms> Encoder<'t, T> {
         c
     }
 
+    pub fn bytes_id(&mut self, b: BytesId) -> Child<Hid> {
+        if let Some(&c) = self.bytes.get(&b) {
+            return c;
+        }
+        let c = self.push(EncNode::Bytes(self.t.bytes(b).to_vec()));
+        self.bytes.insert(b, c);
+        c
+    }
+
+    fn push_bignum(&mut self, neg: bool, limbs: Vec<u64>) -> Child<Hid> {
+        if self.bignum_sarray {
+            let mut out = Vec::with_capacity(limbs.len() * 8 + usize::from(neg));
+            for l in limbs {
+                out.extend_from_slice(&l.to_le_bytes());
+            }
+            if neg {
+                out.push(1);
+            }
+            self.push(EncNode::Bytes(out))
+        } else {
+            self.push(EncNode::Mpz(neg, limbs))
+        }
+    }
+
     /// A `Nat`: boxed below 2^63, else a bignum.
     pub fn nat_small(&mut self, n: u64) -> Child<Hid> {
         if n < 1 << 63 {
             Child::Scalar(n << 1 | 1)
         } else {
-            self.push(EncNode::Mpz(false, vec![n]))
+            self.push_bignum(false, vec![n])
         }
     }
 
@@ -181,7 +214,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             NatValue::Small(v) => self.nat_small(v),
             NatValue::Big(id) => {
                 let limbs = self.t.nat(id).iter_u64_digits().collect();
-                self.push(EncNode::Mpz(false, limbs))
+                self.push_bignum(false, limbs)
             }
         }
     }
@@ -199,7 +232,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             NatValue::Small(m) => vec![m],
             NatValue::Big(id) => self.t.nat(id).iter_u64_digits().collect(),
         };
-        self.push(EncNode::Mpz(neg, limbs))
+        self.push_bignum(neg, limbs)
     }
 
     pub fn list(&mut self, items: Vec<Child<Hid>>) -> Child<Hid> {
@@ -482,6 +515,13 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let d = expr_mk_data(mix_hash(3, h), 0, 0, false, false, false, false)?;
                 (self.ctor(9, vec![lit], data_only(d)), d)
             }
+            ExprView::ByteArray(b) => {
+                let h = lean_byte_array_hash(self.t.bytes(b));
+                let cb = self.bytes_id(b);
+                let lit = self.ctor(2, vec![cb], vec![]);
+                let d = expr_mk_data(mix_hash(3, h), 0, 0, false, false, false, false)?;
+                (self.ctor(9, vec![lit], data_only(d)), d)
+            }
             ExprView::MData(m, b) => {
                 let cm = self.mdata(m)?;
                 let (cb, db) = kid(self, b);
@@ -727,7 +767,11 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 num_nested,
                 is_rec,
                 is_unsafe,
-                is_reflexive,
+                is_impredicative,
+                is_k,
+                has_projections,
+                has_eta,
+                has_large_elim,
             } => {
                 let c = self.constant_val(cv)?;
                 let np = self.nat_small(*num_params);
@@ -740,7 +784,15 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     self.ctor(
                         0,
                         vec![c, np, ni, a, cs, nn],
-                        vec![*is_rec as u8, *is_unsafe as u8, *is_reflexive as u8],
+                        vec![
+                            *is_rec as u8,
+                            *is_unsafe as u8,
+                            *is_impredicative as u8,
+                            *is_k as u8,
+                            *has_projections as u8,
+                            *has_eta as u8,
+                            *has_large_elim as u8,
+                        ],
                     ),
                 )
             }
@@ -864,6 +916,7 @@ impl<T: Terms> ObjGraph for HybridGraph<'_, T> {
                 },
                 EncNode::Array(cs) => Node::Array(cs.clone()),
                 EncNode::String(s) => Node::String(s.as_bytes(), s.chars().count() as u64),
+                EncNode::Bytes(b) => Node::ScalarArray(1, b.as_slice()),
                 EncNode::Mpz(neg, limbs) => Node::Mpz(*neg, limbs.clone()),
             }),
         }
@@ -899,8 +952,9 @@ pub fn roundtrip_constants(img: &Image) -> Result<Vec<Vec<u8>>> {
     let first = img.parts().first().ok_or_else(|| corrupt("empty chain"))?;
     let h = first.header();
     let mut enc = Encoder::new(&b);
-    // `.olean` format 4 is v4.37's, with its `Expr` hashes.
-    enc.expr_hash_v4_37 = h.version == 4;
+    // `.olean` format 4/5 use v4.37+'s `Expr` hashes; format 5 encodes bignums as scalar arrays.
+    enc.expr_hash_v4_37 = h.version >= 4;
+    enc.bignum_sarray = h.version >= 5;
     let mut roots = Vec::new();
     for (root, cis) in &parts {
         let md = ModuleData::read(img, *root)?;

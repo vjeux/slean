@@ -45,6 +45,8 @@ pub trait View: Copy {
     fn ctor_u8(self, offset: usize) -> Result<u8>;
     /// The contents of a `String` object.
     fn string(self) -> Result<String>;
+    /// The contents of a `ByteArray` object (`LeanScalarArray` with `elem_size = 1`).
+    fn byte_array(self) -> Result<Vec<u8>>;
     /// The contents of a `String` object, shared (a name component).
     fn arc_str(self) -> Result<std::sync::Arc<str>> {
         Ok(self.string()?.into())
@@ -141,6 +143,13 @@ impl View for LiveObj {
         self.with_string_bytes(|b| String::from_utf8(b.to_vec()))?
             .map_err(|e| DecodeError(e.to_string()))
     }
+    fn byte_array(self) -> Result<Vec<u8>> {
+        if self.tag()? != abi::LEAN_SCALAR_ARRAY {
+            return err("expected a byte array object");
+        }
+        // SAFETY: a live scalar array object.
+        Ok(unsafe { abi::lean_sarray_bytes(self.0) }.to_vec())
+    }
     fn arc_str(self) -> Result<std::sync::Arc<str>> {
         self.with_string_bytes(|b| std::str::from_utf8(b).map(std::sync::Arc::from))?
             .map_err(|e| DecodeError(e.to_string()))
@@ -149,11 +158,12 @@ impl View for LiveObj {
         self.header().is_ok_and(|(_, persistent)| persistent)
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
-        if self.tag()? != abi::LEAN_MPZ {
+        let tag = self.tag()?;
+        if tag != abi::LEAN_SCALAR_ARRAY && tag != abi::LEAN_MPZ {
             return err("expected a big number object");
         }
-        // SAFETY: a live GMP number object.
-        Ok(unsafe { abi::mpz_limbs(self.0) }.to_vec())
+        // SAFETY: a live big number object.
+        Ok(unsafe { abi::mpz_limbs(self.0) })
     }
     fn array(self) -> Result<Vec<LiveObj>> {
         if self.tag()? != abi::LEAN_ARRAY {
@@ -353,6 +363,7 @@ impl Decoder {
         match o.tag()? {
             0 => Ok((LitVal::Num(self.nat(v)?), obj)),
             1 => Ok((LitVal::Str(v.string()?), obj)),
+            2 => Ok((LitVal::ByteArray(v.byte_array()?), obj)),
             t => err(format!("invalid LitVal tag {t}")),
         }
     }
@@ -762,6 +773,9 @@ mod decl_info_tests {
                 Fake::Str(s) => Ok(s.clone()),
                 _ => err("not a string"),
             }
+        }
+        fn byte_array(self) -> Result<Vec<u8>> {
+            err("unused")
         }
         fn mpz_limbs(self) -> Result<Vec<u64>> {
             err("unused")

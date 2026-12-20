@@ -1087,6 +1087,11 @@ impl ColdProofs {
                 ExprView::NatBig(b.intern_big_nat(v))
             }
             ERec::Str(s) => ExprView::Str(b.intern_str(ar.str(s))),
+            ERec::ByteArray(s) => {
+                let bytes = super::super::parse::decode_hex(ar.str(s))
+                    .ok_or("a malformed byte array literal")?;
+                ExprView::ByteArray(b.intern_bytes(&bytes))
+            }
             ERec::MData(_) => return Err("an annotation in a theorem's value".into()),
         };
         Ok(b.intern_expr(v))

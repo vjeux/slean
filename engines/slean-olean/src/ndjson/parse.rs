@@ -50,6 +50,7 @@ pub enum ERec {
     NatSmall(u64),
     NatBig(Span),
     Str(Span),
+    ByteArray(Span),
     MData(u64),
 }
 
@@ -70,7 +71,11 @@ pub struct IndRec {
     pub num_nested: u64,
     pub is_rec: bool,
     pub is_unsafe: bool,
-    pub is_reflexive: bool,
+    pub is_impredicative: bool,
+    pub is_k: bool,
+    pub has_projections: bool,
+    pub has_eta: bool,
+    pub has_large_elim: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -432,7 +437,6 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
-                        no_ind_flags(p, &f)?;
                         v.push(IndRec {
                             cval: f.cval(p)?,
                             num_params: need(p, f.num_params, "numParams")?,
@@ -442,7 +446,11 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                             num_nested: need(p, f.num_nested, "numNested")?,
                             is_rec: need(p, f.is_rec, "isRec")?,
                             is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
-                            is_reflexive: need(p, f.is_reflexive, "isReflexive")?,
+                            is_impredicative: need(p, f.flags[0], "isImpredicative")?,
+                            is_k: need(p, f.flags[1], "isK")?,
+                            has_projections: need(p, f.flags[2], "hasProjections")?,
+                            has_eta: need(p, f.flags[3], "hasEta")?,
+                            has_large_elim: need(p, f.flags[4], "hasLargeElim")?,
                         });
                     }
                     types = Some(v);
@@ -700,6 +708,17 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                 let s = p.string()?;
                 Body::Expr(ERec::Str(ar.push_str(&s)))
             }
+            "byteArrayVal" => {
+                let s = p.string()?;
+                if s.len() % 2 != 0
+                    || !s
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+                {
+                    return p.err("byteArrayVal is not a lowercase hexadecimal string");
+                }
+                Body::Expr(ERec::ByteArray(ar.push_str(&s)))
+            }
             "mdata" => {
                 let mut e = None;
                 let mut o2 = p.obj()?;
@@ -772,16 +791,19 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
     })
 }
 
-/// spec 014 FR27: an inductive type record with any of Lean 4.38's flags (`isImpredicative`, `isK`,
-/// `hasProjections`, `hasEta`, `hasLargeElim`) is refused: it is an export of Lean 4.38, whose
-/// kernel slean does not have (slean targets Lean v4.36.0 alone, spec 036 DEC-4).
-fn no_ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<()> {
-    if f.flags.iter().any(Option::is_some) {
-        return p.err(
-            "an inductive type has Lean 4.38's flags (isImpredicative, isK, hasProjections, hasEta, \
-             hasLargeElim): an export of a Lean version slean does not check (Lean v4.36.0)"
-                .to_string(),
-        );
+/// Decode a validated even-length lowercase hexadecimal string into bytes.
+pub fn decode_hex(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 {
+        return None;
     }
-    Ok(())
+    let hex = |b: u8| match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        _ => None,
+    };
+    let mut out = Vec::with_capacity(s.len() / 2);
+    for pair in s.as_bytes().chunks_exact(2) {
+        out.push((hex(pair[0])? << 4) | hex(pair[1])?);
+    }
+    Some(out)
 }

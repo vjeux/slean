@@ -51,7 +51,7 @@ fn headers_are_the_toolchains() {
         slean_base::lean_release::VERSION,
         "not the branch's Lean release"
     );
-    let format = 4;
+    let format = 5;
     let img = Image::open_module(&lib.join("Init/Prelude.olean")).unwrap();
     assert_eq!(
         img.parts().len(),
@@ -61,7 +61,7 @@ fn headers_are_the_toolchains() {
     for p in img.parts() {
         assert_eq!(p.header().lean_version, version);
         assert_eq!(p.header().version, format);
-        assert!(p.header().gmp());
+        assert!(!p.header().gmp());
     }
 }
 

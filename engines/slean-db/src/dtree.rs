@@ -130,14 +130,20 @@ mod num_bigint_compat {
 pub fn key_lt(t: &impl Terms, x: &KeyRec, y: &KeyRec) -> bool {
     match (x.kind, y.kind) {
         (K_LIT, K_LIT) => {
-            // `Literal.lt`: natural numbers before strings.
-            let xs = x.lit == 2;
-            let ys = y.lit == 2;
-            match (xs, ys) {
-                (false, true) => true,
-                (true, false) => false,
-                (true, true) => t.str(StrId(x.a)).as_bytes() < t.str(StrId(y.a)).as_bytes(),
-                (false, false) => lit_nat_value(t, x).cmp(&lit_nat_value(t, y)) == Ordering::Less,
+            // `Literal.lt`: natural numbers before strings before byte arrays.
+            let rank = |lit: u8| match lit {
+                0 | 1 => 0u8,
+                2 => 1,
+                _ => 2,
+            };
+            match rank(x.lit).cmp(&rank(y.lit)) {
+                Ordering::Less => true,
+                Ordering::Greater => false,
+                Ordering::Equal => match rank(x.lit) {
+                    0 => lit_nat_value(t, x).cmp(&lit_nat_value(t, y)) == Ordering::Less,
+                    1 => t.str(StrId(x.a)).as_bytes() < t.str(StrId(y.a)).as_bytes(),
+                    _ => t.bytes(slean_term::BytesId(x.a)) < t.bytes(slean_term::BytesId(y.a)),
+                },
             }
         }
         (K_FVAR, K_FVAR) | (K_CONST, K_CONST) => {
@@ -167,10 +173,10 @@ pub fn key_hash(t: &impl Terms, k: &KeyRec) -> u64 {
             lean_mix_hash(lean_mix_hash(0, name(k.a)), u64::from(k.b)),
         ),
         K_LIT => {
-            let h = if k.lit == 2 {
-                lean_string_hash(t.str(StrId(k.a)))
-            } else {
-                lit_nat_value(t, k).hash()
+            let h = match k.lit {
+                2 => lean_string_hash(t.str(StrId(k.a))),
+                3 => slean_term::hash::lean_byte_array_hash(t.bytes(slean_term::BytesId(k.a))),
+                _ => lit_nat_value(t, k).hash(),
             };
             lean_mix_hash(1879, h)
         }

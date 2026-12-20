@@ -90,6 +90,7 @@ fn name_quick_cmp(t: &impl Terms, a: NameId, b: NameId) -> Ordering {
 }
 
 /// `Name.isInternal`: a component starts with `_`.
+#[allow(dead_code)]
 fn is_internal(t: &impl Terms, mut n: NameId) -> bool {
     loop {
         match t.name_view(n) {
@@ -438,6 +439,9 @@ struct Exporter<'a, W: Write> {
     nat: Option<NameId>,
     char_of_nat: Option<NameId>,
     string_of_list: Option<NameId>,
+    string: Option<NameId>,
+    byte_array: Option<NameId>,
+    uint8_of_nat: Option<NameId>,
     eq: Option<NameId>,
     quot: [Option<NameId>; 4],
 }
@@ -615,6 +619,7 @@ impl<W: Write> Exporter<'_, W> {
             NatSmall(u64),
             NatBig(String),
             Str(&'s str),
+            ByteArray(&'s [u8]),
             Sort(u64),
             Const(u64, Vec<u64>),
             App(u64, u64),
@@ -635,7 +640,15 @@ impl<W: Write> Exporter<'_, W> {
             ExprView::Str(s) => {
                 self.dep_if_new(self.char_of_nat)?;
                 self.dep_if_new(self.string_of_list)?;
+                self.dep_if_new(self.string)?;
+                self.dep_if_new(self.byte_array)?;
+                self.dep_if_new(self.uint8_of_nat)?;
                 R::Str(t.str(s))
+            }
+            ExprView::ByteArray(b) => {
+                self.dep_if_new(self.byte_array)?;
+                self.dep_if_new(self.uint8_of_nat)?;
+                R::ByteArray(t.bytes(b))
             }
             ExprView::Sort(l) => R::Sort(self.level(l)?),
             ExprView::Const(n, ls) => {
@@ -681,6 +694,7 @@ impl<W: Write> Exporter<'_, W> {
             R::NatSmall(v) => w::expr_nat(o, idx, w::Num::Small(v)),
             R::NatBig(d) => w::expr_nat(o, idx, w::Num::Digits(&d)),
             R::Str(s) => w::expr_str(o, idx, s),
+            R::ByteArray(b) => w::expr_byte_array(o, idx, b),
             R::Sort(l) => w::expr_sort(o, idx, l),
             R::Const(n, us) => w::expr_const(o, idx, n, &us),
             R::App(f, a) => w::expr_app(o, idx, f, a),
@@ -752,8 +766,15 @@ impl<W: Write> Exporter<'_, W> {
         self.env.get(&c)
     }
 
-    fn is_unsafe(ci: &CI) -> bool {
+    fn is_unsafe_or_partial(ci: &CI) -> bool {
         ci.is_unsafe()
+            || matches!(
+                ci,
+                ConstantInfo::Defn {
+                    safety: DefinitionSafety::Partial,
+                    ..
+                }
+            )
     }
 
     /// `dumpConstant`.
@@ -767,7 +788,9 @@ impl<W: Write> Exporter<'_, W> {
                 self.t.name_to_string(c)
             )));
         };
-        if (Self::is_unsafe(&ci) && !self.opts.export_unsafe) || self.visited.contains(&c) {
+        if (Self::is_unsafe_or_partial(&ci) && !self.opts.export_unsafe)
+            || self.visited.contains(&c)
+        {
             return Ok(());
         }
         self.visited.insert(c);
@@ -941,8 +964,12 @@ impl<W: Write> Exporter<'_, W> {
             ctors: Vec<u64>,
             num_nested: u64,
             is_rec: bool,
-            is_reflexive: bool,
             is_unsafe: bool,
+            is_impredicative: bool,
+            is_k: bool,
+            has_projections: bool,
+            has_eta: bool,
+            has_large_elim: bool,
         }
         let mut types_f = Vec::new();
         for ty in &types {
@@ -955,7 +982,11 @@ impl<W: Write> Exporter<'_, W> {
                 num_nested,
                 is_rec,
                 is_unsafe,
-                is_reflexive,
+                is_impredicative,
+                is_k,
+                has_projections,
+                has_eta,
+                has_large_elim,
             } = ty
             else {
                 unreachable!()
@@ -971,8 +1002,12 @@ impl<W: Write> Exporter<'_, W> {
                 ctors: cs,
                 num_nested: *num_nested,
                 is_rec: *is_rec,
-                is_reflexive: *is_reflexive,
                 is_unsafe: *is_unsafe,
+                is_impredicative: *is_impredicative,
+                is_k: *is_k,
+                has_projections: *has_projections,
+                has_eta: *has_eta,
+                has_large_elim: *has_large_elim,
             });
         }
         struct CtorF {
@@ -1064,8 +1099,12 @@ impl<W: Write> Exporter<'_, W> {
                 ctors: &t.ctors,
                 num_nested: w::Num::Small(t.num_nested),
                 is_rec: t.is_rec,
-                is_reflexive: t.is_reflexive,
                 is_unsafe: t.is_unsafe,
+                is_impredicative: t.is_impredicative,
+                is_k: t.is_k,
+                has_projections: t.has_projections,
+                has_eta: t.has_eta,
+                has_large_elim: t.has_large_elim,
             })
             .collect();
         let ctors_w: Vec<w::Ctor<'_>> = ctors_f
@@ -1151,6 +1190,9 @@ pub fn export(
         nat: lookup("Nat"),
         char_of_nat: lookup("Char.ofNat"),
         string_of_list: lookup("String.ofList"),
+        string: lookup("String"),
+        byte_array: lookup("ByteArray"),
+        uint8_of_nat: lookup("UInt8.ofNat"),
         eq: lookup("Eq"),
         quot: [
             lookup("Quot"),
@@ -1162,12 +1204,7 @@ pub fn export(
     ex.emit(|o| w::meta(o, slean_base::lean_release::VERSION, &env.githash))?;
     let all: Vec<NameId> = match constants {
         Some(cs) => cs.to_vec(),
-        None => env
-            .order
-            .iter()
-            .copied()
-            .filter(|&n| !is_internal(t, n))
-            .collect(),
+        None => env.order.clone(),
     };
     for c in all {
         ex.constant(c)?;

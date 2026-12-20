@@ -296,7 +296,7 @@ first component is not typically useful due to proof irrelevance: there's no poi
 specific proof because all proofs are equal anyway.
 -/
 @[pp_using_anonymous_constructor]
-structure PSigma {α : Sort u} (β : α → Sort v) where
+structure PSigma {α : Sort u} (β : α → Sort v) : Sort (max u v) where
   /-- Constructs a fully universe-polymorphic dependent pair. -/
   mk ::
   /--
@@ -415,6 +415,8 @@ class ForIn' (m : Type u₁ → Type u₂) (ρ : Type u) (α : outParam (Type v)
 
 export ForIn' (forIn')
 
+namespace Legacy
+
 /--
 Auxiliary type used to compile `do` notation. It is used when compiling a do block
 nested inside a combinator like `tryCatch`. It encodes the possible ways the
@@ -482,6 +484,8 @@ inductive DoResultSBC (α σ : Type u) where
   /-- `continue s` means that `continue` was called, meaning that we should continue
   to the next iteration of the containing loop -/
   | continue   : σ → DoResultSBC α σ
+
+end Legacy
 
 /-- `HasEquiv α` is the typeclass which supports the notation `x ≈ y` where `x y : α`.-/
 class HasEquiv (α : Sort u) where
@@ -694,7 +698,9 @@ be available and then calls `f` on the result.
 `prio`, if provided, is the priority of the task.
 If `sync` is set to true, `f` is executed on the current thread if `x` has already finished and
 otherwise on the thread that `x` finished on. `prio` is ignored in this case. This should only be
-done when executing `f` is cheap and non-blocking.
+done when executing `f` is cheap and non-blocking. A task that the event loop of `Std.Internal.UV`
+finishes, such as the result of a socket or timer operation, finishes on the event loop's thread, so
+`f` then holds up all I/O of the program until it returns.
 -/
 @[noinline, extern "lean_task_map"]
 protected def map (f : α → β) (x : Task α) (prio := Priority.default) (sync := false) : Task β :=
@@ -710,7 +716,9 @@ resulting in a new task which is then run for a result.
 `prio`, if provided, is the priority of the task.
 If `sync` is set to true, `f` is executed on the current thread if `x` has already finished and
 otherwise on the thread that `x` finished on. `prio` is ignored in this case. This should only be
-done when executing `f` is cheap and non-blocking.
+done when executing `f` is cheap and non-blocking. A task that the event loop of `Std.Internal.UV`
+finishes, such as the result of a socket or timer operation, finishes on the event loop's thread, so
+`f` then holds up all I/O of the program until it returns.
 -/
 @[noinline, extern "lean_task_bind"]
 protected def bind (x : Task α) (f : α → Task β) (prio := Priority.default) (sync := false) :
@@ -803,7 +811,13 @@ class LawfulBEq (α : Type u) [BEq α] : Prop extends ReflBEq α where
 
 export LawfulBEq (eq_of_beq)
 
-instance [DecidableEq α] : LawfulBEq α where
+/--
+`LawfulBEq α` for the `BEq α` of a `DecidableEq α`. Its priority is high so that instance search
+finds it before the routes through `Ord` and the order classes (such as
+`Std.LawfulBEqOrd.lawfulBEq`), whose instance terms are several times larger and can exceed
+`synthInstance.maxSize` in a goal with many `∈` tests.
+-/
+instance (priority := high) instLawfulBEq [DecidableEq α] : LawfulBEq α where
   eq_of_beq := of_decide_eq_true
   rfl := of_decide_eq_self_eq_true _
 
@@ -1514,24 +1528,6 @@ instance [h : DecidableEq α] [h' : DecidableEq β] : DecidableEq (α × β) :=
 instance [BEq α] [BEq β] : BEq (α × β) where
   beq := fun (a₁, b₁) (a₂, b₂) => a₁ == a₂ && b₁ == b₂
 
-/--
-Lexicographical order for products.
-
-Two pairs are lexicographically ordered if their first elements are ordered or if their first
-elements are equal and their second elements are ordered.
--/
-def Prod.lexLt [LT α] [LT β] (s : α × β) (t : α × β) : Prop :=
-  s.1 < t.1 ∨ (s.1 = t.1 ∧ s.2 < t.2)
-
-instance Prod.lexLtDec
-    [LT α] [LT β] [DecidableEq α]
-    [(a b : α) → Decidable (a < b)] [(a b : β) → Decidable (a < b)]
-    : (s t : α × β) → Decidable (Prod.lexLt s t) :=
-  fun _ _ => inferInstanceAs (Decidable (_ ∨ _))
-
-theorem Prod.lexLt_def [LT α] [LT β] (s t : α × β) : (Prod.lexLt s t) = (s.1 < t.1 ∨ (s.1 = t.1 ∧ s.2 < t.2)) :=
-  rfl
-
 theorem Prod.eta (p : α × β) : (p.1, p.2) = p := rfl
 
 /--
@@ -1670,16 +1666,16 @@ gen_injective_theorems% Array
 gen_injective_theorems% BitVec
 gen_injective_theorems% ByteArray
 gen_injective_theorems% Char
-gen_injective_theorems% DoResultBC
-gen_injective_theorems% DoResultPR
-gen_injective_theorems% DoResultPRBC
-gen_injective_theorems% DoResultSBC
 gen_injective_theorems% EStateM.Result
 gen_injective_theorems% Except
 gen_injective_theorems% Fin
 gen_injective_theorems% ForInStep
 gen_injective_theorems% Lean.Name
 gen_injective_theorems% Lean.Syntax
+gen_injective_theorems% Legacy.DoResultBC
+gen_injective_theorems% Legacy.DoResultPR
+gen_injective_theorems% Legacy.DoResultPRBC
+gen_injective_theorems% Legacy.DoResultSBC
 gen_injective_theorems% List
 gen_injective_theorems% MProd
 gen_injective_theorems% NonScalar

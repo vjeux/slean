@@ -124,8 +124,16 @@ pub struct InductiveVal {
     pub is_rec: bool,
     /// `unsafe inductive`
     pub is_unsafe: bool,
-    /// Whether a constructor has a field that is a function returning the type.
-    pub is_reflexive: bool,
+    /// Whether the type eliminates into `Prop` (`Sort 0`).
+    pub is_impredicative: bool,
+    /// Whether K-like reduction applies.
+    pub is_k: bool,
+    /// Whether structure projections are permitted.
+    pub has_projections: bool,
+    /// Whether structure eta expansion applies.
+    pub has_eta: bool,
+    /// Whether the type supports large elimination.
+    pub has_large_elim: bool,
 }
 
 /// `Lean.ConstructorVal`.

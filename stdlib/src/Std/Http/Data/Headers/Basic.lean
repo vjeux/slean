@@ -47,7 +47,8 @@ class Header (α : Type) where
 Appends the field line `Name: value\r\n`.
 -/
 def Internal.appendFieldLine (out : ByteArray) (name : Header.Name) (value : Header.Value) : ByteArray :=
-  out ++ name ++ ": " ++ value ++ "\r\n"
+  let out := (out ++ name).push ':'.toUInt8 |>.push ' '.toUInt8
+  (out ++ value).push '\r'.toUInt8 |>.push '\n'.toUInt8
 
 instance [h : Header α] : Encode .v11 α where
   encode out a :=
@@ -61,9 +62,19 @@ Splits a comma-separated list into its lowercased elements. Empty elements (`a, 
 a recipient must accept them (RFC 9110 §5.6.1.2), so an empty value is an empty list.
 -/
 private def parseTokenList (v : Value) : Option (Array String) :=
-  some <| (v.value.split ',' |>.toStringList).toArray.filterMap fun part =>
-    let part := part.trimAscii
-    if part.isEmpty then none else some part.toString.toLower
+  some (go v.value 0 #[])
+where
+  -- `,` and whitespace are ASCII, so the bounds found on bytes are character boundaries.
+  go (s : String) (start : Nat) (acc : Array String) : Array String :=
+    let stop := Bytes.findByte s ','.toUInt8 start
+    let a := Bytes.skipWhitespace s start stop
+    let b := Bytes.skipWhitespaceBack s a stop
+    let acc := if a < b then acc.push (String.Pos.Raw.extract s ⟨a⟩ ⟨b⟩).toLower else acc
+    if h : stop < s.utf8ByteSize then go s (stop + 1) acc else acc
+  termination_by s.utf8ByteSize - start
+  decreasing_by
+    have : start ≤ stop := Bytes.le_findByte h
+    omega
 
 /--
 The `Content-Length` header, representing the size of the message body in bytes.
@@ -86,8 +97,13 @@ Parses a content length header value.
 -/
 def parse (v : Value) : Option ContentLength :=
   let s := v.value
-  if s.isEmpty || !s.all Char.isDigit then none
-  else s.toNat?.map (.mk)
+  if s.isEmpty || !Bytes.all (fun b => '0'.toUInt8 ≤ b && b ≤ '9'.toUInt8) s then none
+  else some ⟨digits s 0 0⟩
+where
+  digits (s : String) (i acc : Nat) : Nat :=
+    if i < s.utf8ByteSize then digits s (i + 1) (acc * 10 + (Bytes.get s i - '0'.toUInt8).toNat)
+    else acc
+  termination_by s.utf8ByteSize - i
 
 /--
 Serializes a content length header back to a name-value pair.
@@ -154,6 +170,20 @@ def isChunked (te : TransferEncoding) : Bool :=
   te.codings.back? == some "chunked"
 
 /--
+Splits `s` at each `sep` outside a quoted-string (RFC 9110 §5.6.4), so a quoted parameter value may
+contain `sep`. An unterminated quoted-string runs to the end of `s`, and its part then fails to parse.
+-/
+private def splitOutsideQuotes (s : String) (sep : Char) : List String :=
+  let (parts, part, _, _) := s.foldl (init := (#[], "", false, false))
+    fun (parts, part, quoted, escaped) c =>
+      if escaped then (parts, part.push c, quoted, false)
+      else if quoted && c == '\\' then (parts, part.push c, quoted, true)
+      else if c == '"' then (parts, part.push c, !quoted, false)
+      else if c == sep && !quoted then (parts.push part, "", quoted, false)
+      else (parts, part.push c, quoted, false)
+  (parts.push part).toList
+
+/--
 Checks a transfer parameter: `token BWS "=" BWS ( token / quoted-string )` (RFC 9112 §7).
 -/
 private def isTransferParameter (param : String) : Bool :=
@@ -168,18 +198,37 @@ Parses a comma-separated list of transfer codings into their lowercased names, w
 placement rules of `parse`.
 
 Empty list elements (`gzip, , chunked`) are skipped (RFC 9110 §5.6.1.2). Transfer parameters
-(`gzip;level=1`) are checked and dropped. `chunked` defines none, so a list in which `chunked` has
-one is rejected. A quoted parameter value that contains `,` or `;` is not supported.
+(`gzip;level=1`) are checked and dropped; a quoted value may contain `,` and `;`. `chunked` defines
+none, so a list in which `chunked` has one is rejected.
 -/
 def parseCodings? (v : Value) : Option (Array String) :=
-  (v.value.split ',' |>.toStringList).toArray.filterMapM fun element => do
-    if element.trimAscii.isEmpty then
-      return none
-    let name :: params := element.split ';' |>.toStringList | none
-    let name := name.trimAscii.toString.toLower
-    guard (isToken name && params.all isTransferParameter)
-    guard (params.isEmpty || name != "chunked")
-    return some name
+  -- Without quotes, `;` or `=`, every element is a coding name with no parameters.
+  if Bytes.all (fun b => Bytes.isTchar b || b == ' '.toUInt8 || b == '\t'.toUInt8 ||
+      b == ','.toUInt8) v.value then
+    names v.value 0 #[]
+  else
+    (splitOutsideQuotes v.value ',').toArray.filterMapM fun element => do
+      if element.trimAscii.isEmpty then
+        return none
+      let name :: params := splitOutsideQuotes element ';' | none
+      let name := name.trimAscii.toString.toLower
+      guard (isToken name && params.all isTransferParameter)
+      guard (params.isEmpty || name != "chunked")
+      return some name
+where
+  names (s : String) (start : Nat) (acc : Array String) : Option (Array String) :=
+    let stop := Bytes.findByte s ','.toUInt8 start
+    let a := Bytes.skipWhitespace s start stop
+    let b := Bytes.skipWhitespaceBack s a stop
+    if a < b && !Bytes.allBetween Bytes.isTchar s a b then
+      none
+    else
+      let acc := if a < b then acc.push (String.Pos.Raw.extract s ⟨a⟩ ⟨b⟩).toLower else acc
+      if h : stop < s.utf8ByteSize then names s (stop + 1) acc else some acc
+  termination_by s.utf8ByteSize - start
+  decreasing_by
+    have : start ≤ stop := Bytes.le_findByte h
+    omega
 
 /--
 Parses the transfer codings of all of a message's `Transfer-Encoding` field lines, in order, with

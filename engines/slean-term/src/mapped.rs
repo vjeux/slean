@@ -29,16 +29,16 @@ use crate::ids::*;
 use crate::mdata::{DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
 use crate::node::*;
 use crate::store::{
-    BoxEntry, Data, Frozen, FrozenIndex, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT, K_STR,
-    K_SYNTAX, KINDS, ListEntry, StrEntry,
+    BoxEntry, Data, Frozen, FrozenIndex, K_BYTES, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT,
+    K_STR, K_SYNTAX, KINDS, ListEntry, StrEntry,
 };
 use num_bigint::BigUint;
 use std::io::{self, Write};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 
-/// v4 (Dec 12, 2026): expression nodes keep their support in `d` (spec 014 DEC-9).
-const MAGIC: &[u8; 8] = b"SLTERMv4";
+/// v5 (Lean v4.38): byte array literals (`BytesId`, `ExprKind::ByteArrayLit`).
+const MAGIC: &[u8; 8] = b"SLTERMv5";
 const ENDIAN: u32 = 0x0102_0304;
 const ALIGN: usize = 4096;
 
@@ -52,7 +52,8 @@ pub(crate) const S_LIST_ARENA: usize = 6;
 pub(crate) const S_NATS: usize = 7;
 pub(crate) const S_MDATAS: usize = 8;
 pub(crate) const S_SYNTAXES: usize = 9;
-pub(crate) const S_INDEX: usize = 10;
+pub(crate) const S_BYTES: usize = 10;
+pub(crate) const S_INDEX: usize = 11;
 pub(crate) const SECTIONS: usize = S_INDEX + KINDS;
 
 /// The offset of an unused string or level-list slot in a mapped store.
@@ -115,6 +116,8 @@ pub struct TermCounts {
     pub mdatas: u32,
     /// Syntax nodes.
     pub syntaxes: u32,
+    /// Byte arrays.
+    pub bytes: u32,
 }
 
 /// An open-addressing table of ids in a mapped store.
@@ -260,6 +263,7 @@ impl Frozen {
             nats: d.len(K_NAT),
             mdatas: d.len(K_MDATA),
             syntaxes: d.len(K_SYNTAX),
+            bytes: d.len(K_BYTES),
         }
     }
 
@@ -324,10 +328,11 @@ impl Frozen {
             sections[S_LIST_ENTRIES] = e;
             sections[S_LIST_ARENA] = a;
         }
-        let [nats, mdatas, syntaxes] = boxed_sections(d, &n);
+        let [nats, mdatas, syntaxes, bytes] = boxed_sections(d, &n);
         sections[S_NATS] = nats;
         sections[S_MDATAS] = mdatas;
         sections[S_SYNTAXES] = syntaxes;
+        sections[S_BYTES] = bytes;
         // Indexes: every non-hole id by its stored hash.
         for (k, sec) in sections[S_INDEX..].iter_mut().enumerate() {
             let mut hashes: Vec<(u32, u64)> = Vec::new();
@@ -367,7 +372,12 @@ impl Frozen {
                         hashes.push((i, x.hash));
                     }
                 }),
-                _ => d.syntaxes.for_each_slot(n[k], |i, x| {
+                K_SYNTAX => d.syntaxes.for_each_slot(n[k], |i, x| {
+                    if !x.ptr.is_null() {
+                        hashes.push((i, x.hash));
+                    }
+                }),
+                _ => d.bytes.for_each_slot(n[k], |i, x| {
                     if !x.ptr.is_null() {
                         hashes.push((i, x.hash));
                     }
@@ -384,14 +394,15 @@ impl Frozen {
     pub fn open_mapped(bytes: Backing) -> Result<Frozen, String> {
         let b: &[u8] = (*bytes).as_ref();
         let err = |m: &str| format!("slean-term store: {m}");
-        if b.len() >= 64 && b[..6] == MAGIC[..6] && b[..8] != MAGIC[..] {
+        const HEADER_LEN: usize = 32 + 4 * KINDS;
+        if b.len() >= HEADER_LEN && b[..6] == MAGIC[..6] && b[..8] != MAGIC[..] {
             return Err(err(&format!(
                 "written in format {}, this build reads {}: rebuild the file",
                 String::from_utf8_lossy(&b[6..8]),
                 String::from_utf8_lossy(&MAGIC[6..8])
             )));
         }
-        if b.len() < 64 || &b[..8] != MAGIC {
+        if b.len() < HEADER_LEN || &b[..8] != MAGIC {
             return Err(err("not a store file"));
         }
         if b.as_ptr() as usize % 8 != 0 {
@@ -487,7 +498,7 @@ impl Frozen {
             || !kinds_in(
                 sec[S_EXPRS],
                 std::mem::size_of::<ExprNode>(),
-                ExprKind::Proj as u8,
+                ExprKind::ByteArrayLit as u8,
             )
         {
             return Err(err("node kind out of range"));
@@ -499,8 +510,10 @@ impl Frozen {
         let lists = Chunked::mapped(sec[S_LIST_ENTRIES].as_ptr() as *const ListEntry, n[K_LIST]);
         let arena_lens = [sec[S_STR_ARENA].len(), sec[S_LIST_ARENA].len()];
 
-        let (nats, mdatas, syntaxes) =
-            read_boxed([sec[S_NATS], sec[S_MDATAS], sec[S_SYNTAXES]], &n)?;
+        let (nats, mdatas, syntaxes, bytes_tbl) = read_boxed(
+            [sec[S_NATS], sec[S_MDATAS], sec[S_SYNTAXES], sec[S_BYTES]],
+            &n,
+        )?;
 
         let mut index = Vec::with_capacity(KINDS);
         for (k, s) in sec[S_INDEX..].iter().enumerate() {
@@ -528,6 +541,7 @@ impl Frozen {
             nats,
             mdatas,
             syntaxes,
+            bytes: bytes_tbl,
             next: std::array::from_fn(|k| AtomicU32::new(n[k])),
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
@@ -612,17 +626,19 @@ impl Frozen {
         let nats = boxed_bits(&d.nats, c.nats);
         let mdatas = boxed_bits(&d.mdatas, c.mdatas);
         let syntaxes = boxed_bits(&d.syntaxes, c.syntaxes);
+        let bytes_bits = boxed_bits(&d.bytes, c.bytes);
         // A mapped index's slots: a lookup compares the entry of the id a slot holds, so for
         // the kinds whose entries point elsewhere the id must hold an object (an expression
         // or a name is compared in place: `FlatIndex::find` bounds their ids).
         if let (FrozenIndex::Flat(index, _), Some(backing)) = (&self.index, &self.backing) {
             let bytes: &[u8] = (**backing).as_ref();
-            let kinds: [(usize, &Bits, &str); 5] = [
+            let kinds: [(usize, &Bits, &str); 6] = [
                 (K_STR, &strs, "string"),
                 (K_LIST, &lists, "level list"),
                 (K_NAT, &nats, "natural number"),
                 (K_MDATA, &mdatas, "metadata"),
                 (K_SYNTAX, &syntaxes, "syntax"),
+                (K_BYTES, &bytes_bits, "byte array"),
             ];
             for (k, live, what) in kinds {
                 let slots = &bytes[index[k].range_in(bytes)];
@@ -685,6 +701,7 @@ impl Frozen {
             }
             ExprView::NatBig(n) => nats.has(n.0),
             ExprView::Str(s) => strs.has(s.0),
+            ExprView::ByteArray(b) => bytes_bits.has(b.0),
             ExprView::MData(m, e) => mdatas.has(m.0) && exprs.has(e.0),
             ExprView::Proj(n, _, e) => names.has(n.0) && exprs.has(e.0),
         }) {
@@ -914,10 +931,10 @@ impl Reader<'_> {
     }
 }
 
-/// The boxed objects of a store (natural numbers, metadata maps, syntax), as `to_bytes` writes
-/// them: one record per slot.
-pub(crate) fn boxed_sections(d: &Data, n: &[u32; KINDS]) -> [Vec<u8>; 3] {
-    let mut sections: [Vec<u8>; 3] = Default::default();
+/// The boxed objects of a store (natural numbers, metadata maps, syntax, byte arrays), as
+/// `to_bytes` writes them: one record per slot.
+pub(crate) fn boxed_sections(d: &Data, n: &[u32; KINDS]) -> [Vec<u8>; 4] {
+    let mut sections: [Vec<u8>; 4] = Default::default();
     {
         let out = &mut sections[0];
         d.nats.for_each_slot(n[K_NAT], |_, b| {
@@ -1033,6 +1050,20 @@ pub(crate) fn boxed_sections(d: &Data, n: &[u32; KINDS]) -> [Vec<u8>; 3] {
             }
         });
     }
+    {
+        let out = &mut sections[3];
+        d.bytes.for_each_slot(n[K_BYTES], |_, b| {
+            if b.ptr.is_null() {
+                out.push(0);
+            } else {
+                out.push(1);
+                put_u64(out, b.hash);
+                let data = b.get();
+                put_var(out, data.len() as u64);
+                out.extend_from_slice(data);
+            }
+        });
+    }
     sections
 }
 
@@ -1086,15 +1117,16 @@ pub(crate) fn assemble(n: &[u32; KINDS], sections: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-/// The boxed objects of a store: natural numbers, metadata maps, syntax.
+/// The boxed objects of a store: natural numbers, metadata maps, syntax, byte arrays.
 pub(crate) type Boxed = (
     Chunked<BoxEntry<BigUint>>,
     Chunked<BoxEntry<KVMap>>,
     Chunked<BoxEntry<SyntaxNode>>,
+    Chunked<BoxEntry<Vec<u8>>>,
 );
 
 /// The boxed objects of a store from their records ([`boxed_sections`]).
-pub(crate) fn read_boxed(secs: [&[u8]; 3], n: &[u32; KINDS]) -> Result<Boxed, String> {
+pub(crate) fn read_boxed(secs: [&[u8]; 4], n: &[u32; KINDS]) -> Result<Boxed, String> {
     let err = |m: &str| format!("slean-term store: {m}");
     let mut r = Reader { b: secs[0], pos: 0 };
     let nats = Chunked::<BoxEntry<BigUint>>::new();
@@ -1198,5 +1230,21 @@ pub(crate) fn read_boxed(secs: [&[u8]; 3], n: &[u32; KINDS]) -> Result<Boxed, St
         };
         syntaxes.write(i, BoxEntry::new(node, hash));
     }
-    Ok((nats, mdatas, syntaxes))
+    let mut r = Reader { b: secs[3], pos: 0 };
+    let bytes_tbl = Chunked::<BoxEntry<Vec<u8>>>::new();
+    for i in 0..n[K_BYTES] {
+        if r.byte()? == 0 {
+            continue;
+        }
+        let hash = r.u64()?;
+        let k = usize::try_from(r.var()?).map_err(|_| err("byte array length"))?;
+        let slice = r
+            .pos
+            .checked_add(k)
+            .and_then(|end| r.b.get(r.pos..end))
+            .ok_or_else(|| err("truncated byte array"))?;
+        r.pos += k;
+        bytes_tbl.write(i, BoxEntry::new(slice.to_vec(), hash));
+    }
+    Ok((nats, mdatas, syntaxes, bytes_tbl))
 }

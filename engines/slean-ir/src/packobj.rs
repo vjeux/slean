@@ -302,12 +302,29 @@ impl View for PackObj<'_> {
     fn str_eq(self, s: &str) -> bool {
         matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
     }
-    fn mpz_limbs(self) -> Result<Vec<u64>> {
-        let Ref::Nat(id) = self.r else {
-            return bad("expected a big number object");
+    fn byte_array(self) -> Result<Vec<u8>> {
+        let Ref::Value(id) = self.r else {
+            return bad("expected a byte array object");
         };
         let v = self.value(id)?;
-        Ok(v.scalars
+        if v.kind != value_kind::SARRAY || v.tag != 1 {
+            return bad("expected a byte array object");
+        }
+        Ok(v.scalars.to_vec())
+    }
+    fn mpz_limbs(self) -> Result<Vec<u64>> {
+        let bytes = match self.r {
+            Ref::Nat(id) => self.value(id)?.scalars,
+            Ref::Value(id) => {
+                let v = self.value(id)?;
+                if v.kind != value_kind::SARRAY || v.tag != 1 {
+                    return bad("expected a big number object");
+                }
+                v.scalars
+            }
+            _ => return bad("expected a big number object"),
+        };
+        Ok(bytes
             .chunks(8)
             .map(|c| {
                 let mut b = [0u8; 8];

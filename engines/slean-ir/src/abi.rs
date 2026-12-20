@@ -111,6 +111,7 @@ runtime_fns! {
     lean_apply_n(f: Obj, n: u32, args: *mut Obj) -> Obj;
     lean_apply_m(f: Obj, n: u32, args: *mut Obj) -> Obj;
     lean_mk_string_unchecked(s: *const c_char, sz: usize, len: usize) -> Obj;
+    lean_mk_byte_array_unchecked(s: *const c_char, sz: usize) -> Obj;
     lean_cstr_to_nat(s: *const c_char) -> Obj;
     lean_big_usize_to_nat(n: usize) -> Obj;
     lean_big_uint64_to_nat(n: u64) -> Obj;
@@ -1531,6 +1532,18 @@ lean_h! {
         lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), s.chars().count())
     }
 
+    /// A new Lean `ByteArray` with the given bytes.
+    pub fn mk_byte_array(b: &[u8]) -> Obj {
+        lean_mk_byte_array_unchecked(b.as_ptr() as *const c_char, b.len())
+    }
+
+    /// Bytes of a `LeanScalarArray` (`elem_size == 1`, e.g. `ByteArray` or v4.38 `BigNat`).
+    pub fn lean_sarray_bytes<'a>(o: Obj) -> &'a [u8] {
+        let size = *((o as *const u8).add(8) as *const usize);
+        let ptr = (o as *const u8).add(24);
+        std::slice::from_raw_parts(ptr, size)
+    }
+
     pub fn lean_array_size(o: Obj) -> usize {
         *((o as *const u8).add(8) as *const usize)
     }
@@ -1579,12 +1592,19 @@ lean_h! {
         }
     }
 
-    /// The limbs of a GMP-backed `Nat` object (`mpz_object`: header, `_mp_alloc`, `_mp_size`,
-    /// `_mp_d`).
-    pub fn mpz_limbs<'a>(o: Obj) -> &'a [u64] {
+    /// The limbs of a big `Nat` object: v4.38 scalar array of little-endian 64-bit limbs
+    /// (`Init.Data.Nat.BigRuntime`), or legacy `mpz_object`.
+    pub fn mpz_limbs<'a>(o: Obj) -> Vec<u64> {
+        if lean_ptr_tag(o) == LEAN_SCALAR_ARRAY {
+            let bytes = lean_sarray_bytes(o);
+            return bytes
+                .chunks_exact(8)
+                .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+                .collect();
+        }
         let size = *((o as *const u8).add(12) as *const i32);
         let d = *((o as *const u8).add(16) as *const *const u64);
-        std::slice::from_raw_parts(d, size.unsigned_abs() as usize)
+        std::slice::from_raw_parts(d, size.unsigned_abs() as usize).to_vec()
     }
 
     pub fn lean_io_result_is_ok(r: Obj) -> bool {

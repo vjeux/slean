@@ -150,6 +150,7 @@ pub trait TermSink {
     ) -> Self::Expr;
     fn expr_lit_nat(&mut self, n: &Nat) -> Self::Expr;
     fn expr_lit_str(&mut self, s: &str) -> Self::Expr;
+    fn expr_lit_byte_array(&mut self, b: &[u8]) -> Self::Expr;
     fn expr_mdata(&mut self, m: Self::MData, e: Self::Expr) -> Self::Expr;
     fn expr_proj(&mut self, struct_name: Self::Name, idx: u32, e: Self::Expr) -> Self::Expr;
 
@@ -263,7 +264,11 @@ pub enum ConstantInfo<N, E> {
         num_nested: u64,
         is_rec: bool,
         is_unsafe: bool,
-        is_reflexive: bool,
+        is_impredicative: bool,
+        is_k: bool,
+        has_projections: bool,
+        has_eta: bool,
+        has_large_elim: bool,
     },
     Ctor {
         cv: ConstantVal<N, E>,
@@ -716,6 +721,10 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                         let s = self.img.str(lo.field(0)?)?;
                         self.sink.expr_lit_str(s)
                     }
+                    2 => {
+                        let b = self.img.byte_array(lo.field(0)?)?;
+                        self.sink.expr_lit_byte_array(b)
+                    }
                     lt => return Err(corrupt(format!("Literal tag {lt} at {l:?}"))),
                 }
             }
@@ -1008,7 +1017,11 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                     num_nested: self.small_nat_field(&v, 5)?,
                     is_rec: v.scalar_bool(0)?,
                     is_unsafe: v.scalar_bool(1)?,
-                    is_reflexive: v.scalar_bool(2)?,
+                    is_impredicative: v.scalar_bool(2)?,
+                    is_k: v.scalar_bool(3)?,
+                    has_projections: v.scalar_bool(4)?,
+                    has_eta: v.scalar_bool(5)?,
+                    has_large_elim: v.scalar_bool(6)?,
                 }
             }
             tag::CTOR => {

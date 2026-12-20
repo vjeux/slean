@@ -477,6 +477,9 @@ fn expr_fields(
         ExprView::Str(s) => {
             b.u8(10).bytes(t.str(s).as_bytes());
         }
+        ExprView::ByteArray(bs) => {
+            b.u8(11).bytes(t.bytes(bs));
+        }
         ExprView::Proj(s, i, e) => {
             b.u8(12).fp(name(s)).u64(u64::from(i)).fp(child(e));
         }
@@ -808,7 +811,11 @@ pub fn constant_fps(
             num_nested,
             is_rec,
             is_unsafe,
-            is_reflexive,
+            is_impredicative,
+            is_k,
+            has_projections,
+            has_eta,
+            has_large_elim,
             ..
         } => {
             b.u64(*num_params).u64(*num_indices);
@@ -817,7 +824,11 @@ pub fn constant_fps(
             b.u64(*num_nested)
                 .u8(u8::from(*is_rec))
                 .u8(u8::from(*is_unsafe))
-                .u8(u8::from(*is_reflexive));
+                .u8(u8::from(*is_impredicative))
+                .u8(u8::from(*is_k))
+                .u8(u8::from(*has_projections))
+                .u8(u8::from(*has_eta))
+                .u8(u8::from(*has_large_elim));
             None
         }
         ConstantInfo::Ctor {

@@ -2,7 +2,7 @@
 //! [`Frozen`].
 
 use crate::chunked::Chunked;
-use crate::hash::lean_string_hash;
+use crate::hash::{lean_byte_array_hash, lean_string_hash};
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
@@ -20,13 +20,14 @@ pub(crate) const K_EXPR: usize = 4;
 pub(crate) const K_NAT: usize = 5;
 pub(crate) const K_MDATA: usize = 6;
 pub(crate) const K_SYNTAX: usize = 7;
-pub(crate) const KINDS: usize = 8;
+pub(crate) const K_BYTES: usize = 8;
+pub(crate) const KINDS: usize = 9;
 
 const SHARD_BITS: u32 = 8;
 pub(crate) const SHARDS: usize = 1 << SHARD_BITS;
 
 /// Ids reserved by a builder at a time, per kind.
-const BLOCK: [u32; KINDS] = [256, 256, 64, 16, 1024, 4, 4, 4];
+const BLOCK: [u32; KINDS] = [256, 256, 64, 16, 1024, 4, 4, 4, 4];
 
 #[inline(always)]
 pub(crate) fn shard_of(hash: u64) -> usize {
@@ -253,6 +254,7 @@ pub(crate) struct Data {
     pub(crate) nats: Chunked<BoxEntry<BigUint>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
+    pub(crate) bytes: Chunked<BoxEntry<Vec<u8>>>,
     /// Ids reserved so far, per kind.
     pub(crate) next: [AtomicU32; KINDS],
     /// Bulk loading: the expressions below this are written (`Store::bulk_publish_exprs`).
@@ -282,6 +284,7 @@ impl Data {
             nats: Chunked::new(),
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
+            bytes: Chunked::new(),
             next: Default::default(),
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
@@ -307,15 +310,14 @@ impl Drop for Data {
             let n = self.len(K_LIST);
             self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
         }
-        let n = self.len(K_NAT);
-        // SAFETY: as above.
-        self.nats.for_each_slot(n, |_, e| unsafe { e.free() });
-        let n = self.len(K_MDATA);
-        // SAFETY: as above.
-        self.mdatas.for_each_slot(n, |_, e| unsafe { e.free() });
-        let n = self.len(K_SYNTAX);
-        // SAFETY: as above.
-        self.syntaxes.for_each_slot(n, |_, e| unsafe { e.free() });
+        fn drop_boxed<T>(c: &Chunked<BoxEntry<T>>, n: u32) {
+            // SAFETY: the store owns every boxed entry and nothing can use them any more.
+            c.for_each_slot(n, |_, e| unsafe { e.free() });
+        }
+        drop_boxed(&self.nats, self.len(K_NAT));
+        drop_boxed(&self.mdatas, self.len(K_MDATA));
+        drop_boxed(&self.syntaxes, self.len(K_SYNTAX));
+        drop_boxed(&self.bytes, self.len(K_BYTES));
     }
 }
 
@@ -353,6 +355,10 @@ impl Terms for Data {
         self.syntaxes.get(s.0).get()
     }
     #[inline(always)]
+    fn bytes(&self, b: BytesId) -> &[u8] {
+        self.bytes.get(b.0).get().as_slice()
+    }
+    #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         self.strs.get(s.0).hash
     }
@@ -372,6 +378,10 @@ impl Terms for Data {
     #[inline(always)]
     fn syntax_hash(&self, s: SyntaxId) -> u64 {
         self.syntaxes.get(s.0).hash
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.bytes.get(b.0).hash
     }
 }
 
@@ -476,6 +486,7 @@ impl Store {
         data.nats.allocate_chunks_below(data.len(K_NAT));
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
+        data.bytes.allocate_chunks_below(data.len(K_BYTES));
         let index = index.map(|shards| {
             shards
                 .into_vec()
@@ -609,6 +620,10 @@ impl Terms for Store {
         self.data.syntax(s)
     }
     #[inline(always)]
+    fn bytes(&self, b: BytesId) -> &[u8] {
+        self.data.bytes(b)
+    }
+    #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         self.data.str_hash(s)
     }
@@ -627,6 +642,10 @@ impl Terms for Store {
     #[inline(always)]
     fn syntax_hash(&self, s: SyntaxId) -> u64 {
         self.data.syntax_hash(s)
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.data.bytes_hash(b)
     }
 }
 
@@ -726,6 +745,10 @@ impl Terms for Builder<'_> {
         self.store.data.syntax(s)
     }
     #[inline(always)]
+    fn bytes(&self, b: BytesId) -> &[u8] {
+        self.store.data.bytes(b)
+    }
+    #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         self.store.data.str_hash(s)
     }
@@ -744,6 +767,10 @@ impl Terms for Builder<'_> {
     #[inline(always)]
     fn syntax_hash(&self, s: SyntaxId) -> u64 {
         self.store.data.syntax_hash(s)
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.store.data.bytes_hash(b)
     }
 }
 
@@ -863,6 +890,19 @@ impl TermsMut for Builder<'_> {
             hash,
             |e| *e.get() == probe,
             || BoxEntry::new(s, hash),
+        ))
+    }
+
+    fn intern_bytes(&mut self, b: &[u8]) -> BytesId {
+        let d = &self.store.data;
+        let hash = lean_byte_array_hash(b);
+        BytesId(self.store.intern(
+            K_BYTES,
+            &d.bytes,
+            &mut self.blocks[K_BYTES],
+            hash,
+            |e| e.get().as_slice() == b,
+            || BoxEntry::new(b.to_vec(), hash),
         ))
     }
 }
@@ -1154,6 +1194,12 @@ impl Frozen {
         self.find(K_SYNTAX, &self.data.syntaxes, hash, |e| e.get() == s)
             .map(SyntaxId)
     }
+
+    #[inline]
+    pub(crate) fn find_bytes(&self, b: &[u8], hash: u64) -> Option<BytesId> {
+        self.find(K_BYTES, &self.data.bytes, hash, |e| e.get().as_slice() == b)
+            .map(BytesId)
+    }
 }
 
 impl Terms for Frozen {
@@ -1190,6 +1236,10 @@ impl Terms for Frozen {
         self.data.syntax(s)
     }
     #[inline(always)]
+    fn bytes(&self, b: BytesId) -> &[u8] {
+        self.data.bytes(b)
+    }
+    #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         self.data.str_hash(s)
     }
@@ -1208,6 +1258,10 @@ impl Terms for Frozen {
     #[inline(always)]
     fn syntax_hash(&self, s: SyntaxId) -> u64 {
         self.data.syntax_hash(s)
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.data.bytes_hash(b)
     }
 }
 

@@ -392,6 +392,7 @@ fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         ERec::NatSmall(v) => (ExprKind::NatLit, 0, v as u32, (v >> 32) as u32, 0, 0),
         ERec::NatBig(s) => (ExprKind::NatLit, 8, p.chunk, s.start, s.len, 0),
         ERec::Str(s) => (ExprKind::StrLit, 0, p.chunk, s.start, s.len, 0),
+        ERec::ByteArray(s) => (ExprKind::ByteArrayLit, 0, p.chunk, s.start, s.len, 0),
         ERec::MData(_) => {
             chunk.fallback = true;
             return;
@@ -1094,6 +1095,18 @@ fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<
                 r.b = 0;
                 r.c = 0;
             }
+            ExprKind::ByteArrayLit => {
+                if r.a != k {
+                    return false;
+                }
+                let hex = &c.ar.text[r.b as usize..(r.b + r.c) as usize];
+                let Some(bytes) = super::parse::decode_hex(hex) else {
+                    return false;
+                };
+                r.a = b.intern_bytes(&bytes).0;
+                r.b = 0;
+                r.c = 0;
+            }
             // Applications, variables and small literals refer to nothing chunk-local.
             _ => continue,
         }
@@ -1492,6 +1505,11 @@ impl<'s, 'm> Load<'s, 'm> {
                 self.b.mk_nat_lit(&v)
             }
             ERec::Str(s) => self.b.mk_str_lit(ar.str(s)),
+            ERec::ByteArray(s) => {
+                let bytes = super::parse::decode_hex(ar.str(s))
+                    .ok_or_else(|| "invalid byteArrayVal literal".to_string())?;
+                self.b.mk_byte_array_lit(&bytes)
+            }
             ERec::MData(e) => self.expr(e)?,
         })
     }
@@ -1549,7 +1567,11 @@ impl<'s, 'm> Load<'s, 'm> {
                         num_nested: Self::u32(t.num_nested, "numNested")?,
                         is_rec: t.is_rec,
                         is_unsafe: t.is_unsafe,
-                        is_reflexive: t.is_reflexive,
+                        is_impredicative: t.is_impredicative,
+                        is_k: t.is_k,
+                        has_projections: t.has_projections,
+                        has_eta: t.has_eta,
+                        has_large_elim: t.has_large_elim,
                     });
                 }
                 let mut cv = Vec::with_capacity(ctors.len());

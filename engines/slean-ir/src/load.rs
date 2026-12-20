@@ -111,6 +111,9 @@ impl View for FileObj<'_> {
     fn string(self) -> Result<String> {
         Ok(self.img.str(self.ptr).map_err(olean_err)?.to_string())
     }
+    fn byte_array(self) -> Result<Vec<u8>> {
+        Ok(self.img.byte_array(self.ptr).map_err(olean_err)?.to_vec())
+    }
     fn str_eq(self, s: &str) -> bool {
         self.img.str(self.ptr).is_ok_and(|x| x == s)
     }

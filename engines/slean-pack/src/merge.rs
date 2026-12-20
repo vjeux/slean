@@ -186,6 +186,8 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
                 extra: opt(&m.lists, SectionKind::List, q.extra)?,
                 consts: m.range(q.consts),
                 module: q.module + m.modules,
+                const_trie: opt(&m.values, SectionKind::Value, q.const_trie)?,
+                extra_const_trie: opt(&m.values, SectionKind::Value, q.extra_const_trie)?,
                 ..q
             });
         }

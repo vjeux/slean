@@ -168,6 +168,10 @@ fn key_rec<T: TermsMut>(t: &mut T, k: &Key<NameId>) -> Result<KeyRec> {
                     r.lit = 2;
                     r.a = t.intern_str(s).0;
                 }
+                Literal::ByteArray(b) => {
+                    r.lit = 3;
+                    r.a = t.intern_bytes(b).0;
+                }
             }
         }
         Key::FVar(n, a) => {
@@ -803,13 +807,21 @@ fn encode_const(ci: &CI, module: u32, value: u32, v: u8, extra: &mut Vec<u32>) -
             num_nested,
             is_rec,
             is_unsafe,
-            is_reflexive,
+            is_impredicative,
+            is_k,
+            has_projections,
+            has_eta,
+            has_large_elim,
             ..
         } => {
             rec.kind = kind::INDUCT;
             rec.flags = (u8::from(*is_unsafe) * flag::UNSAFE)
                 | (u8::from(*is_rec) * flag::IS_REC)
-                | (u8::from(*is_reflexive) * flag::IS_REFLEXIVE);
+                | (u8::from(*is_impredicative) * flag::IS_IMPREDICATIVE)
+                | (u8::from(*is_k) * flag::IS_K)
+                | (u8::from(*has_projections) * flag::HAS_PROJECTIONS)
+                | (u8::from(*has_eta) * flag::HAS_ETA)
+                | (u8::from(*has_large_elim) * flag::HAS_LARGE_ELIM);
             extra.push(small(*num_params, "numParams")?);
             extra.push(small(*num_indices, "numIndices")?);
             names(extra, all);

@@ -647,6 +647,11 @@ fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
                 abi::lean_mark_persistent(o);
                 Ok(o as u64)
             }
+            LitVal::ByteArray(b) => {
+                let o = abi::mk_byte_array(b);
+                abi::lean_mark_persistent(o);
+                Ok(o as u64)
+            }
             LitVal::Num(n) => {
                 let o = match n {
                     Nat::Small(v) => abi::lean_uint64_to_nat(*v),

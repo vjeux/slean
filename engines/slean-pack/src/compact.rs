@@ -510,7 +510,7 @@ fn stream_count(kind: SectionKind) -> usize {
         K::Name => 4,
         K::Level => 3,
         K::Expr => 11,
-        K::Str | K::Levels | K::Nat | K::MData | K::Syntax | K::List => 2,
+        K::Str | K::Levels | K::Nat | K::MData | K::Syntax | K::Bytes | K::List => 2,
         K::Value => 4,
         K::ValueRefs => 7,
         K::Const => 8,
@@ -758,6 +758,10 @@ fn encode_exprs(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
                 put_var(&mut scal, u64::from(k));
                 s(e);
             }
+            ExprView::ByteArray(b) => {
+                tags.push(14);
+                put_var(&mut scal, u64::from(b.0));
+            }
         }
     }
     let mut out = vec![tags];
@@ -929,6 +933,7 @@ fn encode_consts(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
 struct Derived {
     strs: Vec<u64>,
     nats: Vec<u64>,
+    bytes: Vec<u64>,
     names: Vec<NameNode>,
     levels: Vec<(u64, u8)>,
     lists: Vec<(u64, u8)>,
@@ -964,6 +969,9 @@ impl NodeEnv for ExprEnv<'_> {
     fn str_hash(&self, s: StrId) -> u64 {
         self.d.strs[s.0 as usize]
     }
+    fn bytes_hash(&self, b: slean_term::BytesId) -> u64 {
+        self.d.bytes[b.0 as usize]
+    }
     fn nat_hash(&self, n: NatId) -> u64 {
         self.d.nats[n.0 as usize]
     }
@@ -997,8 +1005,8 @@ fn check(id: u32, len: usize, what: &str, at: usize) -> Result<()> {
     }
 }
 
-fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 6]) -> Result<()> {
-    let [names, levels, lists, strs, nats, mdatas] = counts;
+fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 7]) -> Result<()> {
+    let [names, levels, lists, strs, nats, mdatas, bytes] = counts;
     let e = |x: ExprId| {
         if (x.0 as usize) < i {
             Ok(())
@@ -1034,6 +1042,7 @@ fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 6]) -> Result<()> {
         }
         ExprView::NatBig(k) => check(k.0, nats, "expr", i),
         ExprView::Str(k) => check(k.0, strs, "expr", i),
+        ExprView::ByteArray(b) => check(b.0, bytes, "expr", i),
         ExprView::MData(m, x) => {
             check(m.0, mdatas, "expr", i)?;
             e(x)
@@ -1088,6 +1097,7 @@ pub fn encode(raw: &Pack, level: i32) -> Result<Vec<u8>> {
                 K::Nat => encode_offsets(b, s.rows, 1, "naturals")?,
                 K::MData => encode_offsets(b, s.rows, 1, "metadata")?,
                 K::Syntax => encode_offsets(b, s.rows, 1, "syntax")?,
+                K::Bytes => encode_offsets(b, s.rows, 1, "bytes")?,
                 K::List => encode_offsets(b, s.rows, 4, "lists")?,
                 K::Value => encode_values(
                     b,
@@ -1351,6 +1361,7 @@ impl<'s> ExprCursor<'s> {
                 let k = self.scal.var32()?;
                 ExprView::Proj(st, k, kid()?)
             }
+            14 => ExprView::ByteArray(slean_term::BytesId(self.scal.var32()?)),
             k => return Err(corrupt(format!("expr {i}: tag {k}"))),
         }))
     }
@@ -1536,6 +1547,7 @@ fn decode_consts(s: &[Vec<u8>], rows: u64, out: &mut [u8]) -> Result<()> {
 struct Side {
     strs: Vec<u64>,
     nats: Vec<u64>,
+    bytes: Vec<u64>,
     lists: Vec<Vec<LevelId>>,
     syntaxes: Vec<slean_term::SyntaxNode>,
     mdatas: Vec<slean_term::KVMap>,
@@ -1543,10 +1555,11 @@ struct Side {
 
 impl Side {
     fn read(t: &TermTables<'_>) -> Result<Side> {
-        let [n_strs, n_lists, n_nats, n_mdatas, n_syntaxes] = t.side_counts();
+        let [n_strs, n_lists, n_nats, n_mdatas, n_syntaxes, n_bytes] = t.side_counts();
         let mut s = Side {
             strs: Vec::with_capacity(n_strs as usize),
             nats: Vec::with_capacity(n_nats as usize),
+            bytes: Vec::with_capacity(n_bytes as usize),
             lists: Vec::with_capacity(n_lists as usize),
             syntaxes: Vec::with_capacity(n_syntaxes as usize),
             mdatas: Vec::with_capacity(n_mdatas as usize),
@@ -1556,6 +1569,10 @@ impl Side {
         }
         for i in 0..n_nats {
             s.nats.push(slean_term::big_nat_hash(&t.nat(i)?));
+        }
+        for i in 0..n_bytes {
+            s.bytes
+                .push(slean_term::hash::lean_byte_array_hash(t.bytes(i)?));
         }
         for i in 0..n_lists {
             s.lists.push(t.levels(i)?);
@@ -1660,6 +1677,7 @@ pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
                 K::Nat => decode_offsets(st, s.rows, 1, "naturals", o)?,
                 K::MData => decode_offsets(st, s.rows, 1, "metadata", o)?,
                 K::Syntax => decode_offsets(st, s.rows, 1, "syntax", o)?,
+                K::Bytes => decode_offsets(st, s.rows, 1, "bytes", o)?,
                 K::List => decode_offsets(st, s.rows, 4, "lists", o)?,
                 K::Const => decode_consts(st, s.rows, o)?,
                 K::ValueRefs => return Err(corrupt("value references without their values")),
@@ -1777,6 +1795,7 @@ fn derive(
     let mut d = Derived {
         strs: side.strs,
         nats: side.nats,
+        bytes: side.bytes,
         ..Derived::default()
     };
     let mut o = Out::new(names_out, "names");
@@ -1861,6 +1880,7 @@ fn derive(
         d.strs.len(),
         d.nats.len(),
         d.mdatas.len(),
+        d.bytes.len(),
     ];
     let rows = pack.sections[ei].rows;
     let mut cur = ExprCursor::new(&mut streams[ei], rows)?;

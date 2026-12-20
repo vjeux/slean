@@ -81,6 +81,10 @@ id_type!(
     /// An interned syntax tree (`Lean.Syntax`), used inside metadata values.
     SyntaxId
 );
+id_type!(
+    /// An interned byte array (`ByteArray`), used for `Literal.byteArrayVal`.
+    BytesId
+);
 
 impl NameId {
     /// `Name.anonymous`.

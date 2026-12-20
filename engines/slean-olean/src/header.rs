@@ -51,14 +51,14 @@ impl Header {
         }
         let version = bytes[5];
         // Any release's file: the tools read the oleans of whichever toolchain they inspect.
-        if !(2..=4).contains(&version) {
+        if !(2..=5).contains(&version) {
             return Err(Error::Unsupported(
                 path.to_path_buf(),
                 format!("olean format version {version}"),
             ));
         }
         let flags = bytes[6];
-        if flags & !FLAG_GMP != 0 {
+        if (version >= 5 && flags != 0) || (version < 5 && flags & !FLAG_GMP != 0) {
             return Err(Error::Unsupported(
                 path.to_path_buf(),
                 format!("olean flags {flags:#x}"),
@@ -100,8 +100,8 @@ mod tests {
     #[test]
     fn round_trip() {
         let h = Header {
-            version: 4,
-            flags: FLAG_GMP,
+            version: 5,
+            flags: 0,
             lean_version: slean_base::lean_release::VERSION.into(),
             githash: slean_base::lean_release::GITHASH.into(),
             base_addr: 0x31fc_9d50_0000,

@@ -146,6 +146,9 @@ impl TermSink for Arena {
     fn expr_lit_str(&mut self, s: &str) -> u32 {
         self.push(Node::Str(s.to_string()))
     }
+    fn expr_lit_byte_array(&mut self, _: &[u8]) -> u32 {
+        self.push(Node::Other)
+    }
     fn expr_mdata(&mut self, _: (), e: u32) -> u32 {
         e
     }

@@ -73,6 +73,7 @@ pub enum ExprNode {
     },
     NatLit(Box<str>),
     StrLit(Box<str>),
+    ByteArrayLit(Box<str>),
     Proj {
         type_name: u32,
         idx: u64,
@@ -214,6 +215,8 @@ struct Line<'a> {
     nat_val: Option<Cow<'a, str>>,
     #[serde(rename = "strVal", borrow)]
     str_val: Option<Cow<'a, str>>,
+    #[serde(rename = "byteArrayVal", borrow)]
+    byte_array_val: Option<Cow<'a, str>>,
     sort: Option<u64>,
     #[serde(rename = "const")]
     const_: Option<ConstE>,
@@ -567,6 +570,9 @@ impl Export {
         } else if let Some(v) = l.str_val {
             let h = nh.start(9).str(&v).finish();
             (ExprNode::StrLit(v.into()), h)
+        } else if let Some(v) = l.byte_array_val {
+            let h = nh.start(12).str(&v).finish();
+            (ExprNode::ByteArrayLit(v.into()), h)
         } else if let Some(p) = l.proj {
             let (type_name, e) = (self.name(p.type_name)?, self.expr(p.e)?);
             let h = nh
@@ -627,8 +633,12 @@ impl Export {
                 "ctors",
                 "numNested",
                 "isRec",
-                "isReflexive",
                 "isUnsafe",
+                "isImpredicative",
+                "isK",
+                "hasProjections",
+                "hasEta",
+                "hasLargeElim",
             ],
             "ctor" => &[
                 "name",
@@ -911,6 +921,11 @@ impl Export {
             }
             ExprNode::NatLit(v) => out.push_str(v),
             ExprNode::StrLit(v) => out.push_str(&serde_json::to_string(&**v).unwrap()),
+            ExprNode::ByteArrayLit(v) => {
+                out.push_str("b\"");
+                out.push_str(v);
+                out.push('"');
+            }
             ExprNode::Proj { type_name, idx, e } => {
                 out.push('(');
                 self.render_into(*e, d, max, out);
@@ -985,7 +1000,9 @@ fn shallow_eq(a: &Export, x: u32, b: &Export, y: u32) -> bool {
                 name: m, nondep: q, ..
             },
         ) => a.nh(*n) == b.nh(*m) && p == q,
-        (NatLit(u), NatLit(v)) | (StrLit(u), StrLit(v)) => u == v,
+        (NatLit(u), NatLit(v)) | (StrLit(u), StrLit(v)) | (ByteArrayLit(u), ByteArrayLit(v)) => {
+            u == v
+        }
         (
             Proj {
                 type_name: n,
@@ -1006,7 +1023,7 @@ fn shallow_eq(a: &Export, x: u32, b: &Export, y: u32) -> bool {
 fn children(x: &Export, e: u32) -> Vec<(&'static str, u32)> {
     use ExprNode::*;
     match x.exprs[e as usize].as_ref().unwrap() {
-        BVar(_) | Sort(_) | Const(..) | NatLit(_) | StrLit(_) => vec![],
+        BVar(_) | Sort(_) | Const(..) | NatLit(_) | StrLit(_) | ByteArrayLit(_) => vec![],
         App(f, a) => vec![("fn", *f), ("arg", *a)],
         Lam { ty, body, .. } | Pi { ty, body, .. } => vec![("type", *ty), ("body", *body)],
         Let { ty, val, body, .. } => vec![("type", *ty), ("value", *val), ("body", *body)],

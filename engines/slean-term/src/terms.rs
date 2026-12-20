@@ -26,6 +26,8 @@ pub trait Terms {
     fn mdata(&self, m: MDataId) -> &KVMap;
     /// The syntax tree `s`.
     fn syntax(&self, s: SyntaxId) -> &SyntaxNode;
+    /// The byte array `b`.
+    fn bytes(&self, b: BytesId) -> &[u8];
 
     #[doc(hidden)]
     fn str_hash(&self, s: StrId) -> u64;
@@ -37,6 +39,8 @@ pub trait Terms {
     fn mdata_hash(&self, m: MDataId) -> u64;
     #[doc(hidden)]
     fn syntax_hash(&self, s: SyntaxId) -> u64;
+    #[doc(hidden)]
+    fn bytes_hash(&self, b: BytesId) -> u64;
 
     /// Decodes the expression `e`.
     #[inline]
@@ -148,6 +152,8 @@ pub trait TermsMut: Terms {
     fn intern_mdata(&mut self, m: KVMap) -> MDataId;
     /// Interns a syntax tree.
     fn intern_syntax(&mut self, s: SyntaxNode) -> SyntaxId;
+    /// Interns a byte array.
+    fn intern_bytes(&mut self, b: &[u8]) -> BytesId;
 
     /// `Name.str prefix s`
     fn mk_name_str(&mut self, prefix: NameId, s: &str) -> NameId {
@@ -292,6 +298,12 @@ pub trait TermsMut: Terms {
         self.intern_expr(ExprView::Str(s))
     }
 
+    /// A byte array literal.
+    fn mk_byte_array_lit(&mut self, b: &[u8]) -> ExprId {
+        let b = self.intern_bytes(b);
+        self.intern_expr(ExprView::ByteArray(b))
+    }
+
     /// `mdata m e`
     fn mk_mdata(&mut self, m: MDataId, e: ExprId) -> ExprId {
         self.intern_expr(ExprView::MData(m, e))
@@ -337,6 +349,10 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
     #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         self.0.str_hash(s)
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.0.bytes_hash(b)
     }
     #[inline(always)]
     fn nat_hash(&self, n: NatId) -> u64 {

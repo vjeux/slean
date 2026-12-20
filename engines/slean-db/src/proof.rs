@@ -31,6 +31,7 @@ const T_LEVELS: u8 = 8;
 const T_NAT: u8 = 9;
 const T_MDATA: u8 = 10;
 const T_SYNTAX: u8 = 11;
+const T_BYTES: u8 = 12;
 const T_BVAR: u8 = 16;
 const T_FVAR: u8 = 17;
 const T_MVAR: u8 = 18;
@@ -45,6 +46,7 @@ const T_NAT_BIG: u8 = 26;
 const T_STR_LIT: u8 = 27;
 const T_MDATA_E: u8 = 28;
 const T_PROJ: u8 = 29;
+const T_BYTES_LIT: u8 = 30;
 
 const LOCAL: u32 = slean_term::LOCAL_BIT;
 
@@ -65,6 +67,7 @@ enum Key {
     Nat(u32),
     MData(u32),
     Syntax(u32),
+    Bytes(u32),
     Expr(u32),
 }
 
@@ -128,6 +131,20 @@ impl<T: Terms> Enc<'_, T> {
         var(&mut self.out, b.len() as u64);
         self.out.extend_from_slice(&b);
         self.record(Key::Str(s.0))
+    }
+
+    fn bytes(&mut self, b_id: slean_term::BytesId) -> u64 {
+        if b_id.0 & LOCAL == 0 {
+            return u64::from(b_id.0) << 1;
+        }
+        if let Some(&i) = self.done.get(&Key::Bytes(b_id.0)) {
+            return u64::from(i) << 1 | 1;
+        }
+        let b = self.t.bytes(b_id).to_vec();
+        self.out.push(T_BYTES);
+        var(&mut self.out, b.len() as u64);
+        self.out.extend_from_slice(&b);
+        self.record(Key::Bytes(b_id.0))
     }
 
     fn name(&mut self, n: NameId) -> u64 {
@@ -446,6 +463,7 @@ impl<T: Terms> Enc<'_, T> {
                 ExprView::NatSmall(x) => (T_NAT_SMALL, vec![F::N(x)]),
                 ExprView::NatBig(n) => (T_NAT_BIG, vec![F::R(self.nat(n))]),
                 ExprView::Str(s) => (T_STR_LIT, vec![F::R(self.str(s))]),
+                ExprView::ByteArray(b) => (T_BYTES_LIT, vec![F::R(self.bytes(b))]),
                 ExprView::MData(m, b) => {
                     let m = self.mdata(m);
                     (T_MDATA_E, vec![F::R(m), r(self, b)])
@@ -522,6 +540,7 @@ enum K {
     Nat,
     MData,
     Syntax,
+    Bytes,
     Expr,
 }
 
@@ -541,6 +560,7 @@ fn resolve(r: u64, objs: &[(u32, K)], k: K, base: &TermCounts) -> Result<u32> {
             K::Nat => base.nats,
             K::MData => base.mdatas,
             K::Syntax => base.syntaxes,
+            K::Bytes => base.bytes,
             K::Expr => base.exprs,
         };
         if id >= n {
@@ -585,6 +605,15 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T, base: &TermCounts) -> Result<
                 let s = std::str::from_utf8(s)
                     .map_err(|_| Error::Corrupt("string is not UTF-8".into()))?;
                 t.intern_str(s).0
+            }
+            T_BYTES => {
+                let n = usize::try_from(d.var()?).map_err(|_| bad())?;
+                let end = d.pos.checked_add(n).ok_or_else(bad)?;
+                let b =
+                    d.b.get(d.pos..end)
+                        .ok_or_else(|| Error::Corrupt("truncated bytes in proof blob".into()))?;
+                d.pos = end;
+                t.intern_bytes(b).0
             }
             T_NAME_STR => {
                 let p = NameId(get(&mut d, &objs, K::Name)?);
@@ -810,6 +839,10 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T, base: &TermCounts) -> Result<
                 let s = StrId(get(&mut d, &objs, K::Str)?);
                 t.intern_expr(ExprView::Str(s)).0
             }
+            T_BYTES_LIT => {
+                let b = slean_term::BytesId(get(&mut d, &objs, K::Bytes)?);
+                t.intern_expr(ExprView::ByteArray(b)).0
+            }
             T_MDATA_E => {
                 let m = MDataId(get(&mut d, &objs, K::MData)?);
                 let b = ExprId(get(&mut d, &objs, K::Expr)?);
@@ -831,6 +864,7 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T, base: &TermCounts) -> Result<
             T_NAT => K::Nat,
             T_MDATA => K::MData,
             T_SYNTAX => K::Syntax,
+            T_BYTES => K::Bytes,
             _ => K::Expr,
         };
         objs.push((id, kind));

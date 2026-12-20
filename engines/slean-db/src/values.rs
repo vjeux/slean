@@ -1153,7 +1153,9 @@ fn renumber(
 /// is 4 (the data size, the data, then empty closure and library tables); v4.33-v4.36 plain parts
 /// are version 2 (spec 036 FR4).
 fn part_version(lean_version: &str) -> u8 {
-    if lean_version.starts_with("4.37") {
+    if lean_version.starts_with("4.38") {
+        5
+    } else if lean_version.starts_with("4.37") {
         4
     } else {
         2

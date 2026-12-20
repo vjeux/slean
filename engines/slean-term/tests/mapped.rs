@@ -235,10 +235,10 @@ fn rejects_corrupt_files() {
 fn validate_catches_bad_string_offsets() {
     let (frozen, _) = sample();
     let mut bytes = frozen.to_bytes();
-    // Section table: 16-byte (offset, len) entries after the 64-byte header; strings' entries
+    // Section table: 16-byte (offset, len) entries after the 68-byte header; strings' entries
     // are section 3. Point the first string past its arena: opening refuses the file
     // (spec 003 FR14).
-    let t = 64 + 16 * 3;
+    let t = 68 + 16 * 3;
     let off = u64::from_le_bytes(bytes[t..t + 8].try_into().unwrap()) as usize;
     bytes[off..off + 8].copy_from_slice(&(1u64 << 40).to_le_bytes());
     let err = open_err(&bytes);
@@ -253,19 +253,19 @@ fn open_err(bytes: &[u8]) -> String {
     }
 }
 
-/// Section `i`'s byte range (the section table follows the 64-byte header).
+/// Section `i`'s byte range (the section table follows the 68-byte header).
 fn section(bytes: &[u8], i: usize) -> std::ops::Range<usize> {
-    let t = 64 + 16 * i;
+    let t = 68 + 16 * i;
     let off = u64::from_le_bytes(bytes[t..t + 8].try_into().unwrap()) as usize;
     let len = u64::from_le_bytes(bytes[t + 8..t + 16].try_into().unwrap()) as usize;
     off..off + len
 }
 
-/// Sections of the format: the node arrays, then (from 10) one index per kind.
+/// Sections of the format: the node arrays, then (from 11) one index per kind.
 const S_LEVELS: usize = 1;
 const S_EXPRS: usize = 2;
-const S_STR_INDEX: usize = 10 + 1;
-const S_EXPR_INDEX: usize = 10 + 4;
+const S_STR_INDEX: usize = 11 + 1;
+const S_EXPR_INDEX: usize = 11 + 4;
 
 /// The byte offset of the first expression node of kind `kind` (24-byte nodes, the kind in
 /// the first byte, the first child in bytes 4..8).

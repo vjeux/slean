@@ -12,17 +12,17 @@
 
 use crate::ids::*;
 use crate::mapped::{
-    HOLE, Reader, S_EXPRS, S_INDEX, S_LEVELS, S_LIST_ARENA, S_LIST_ENTRIES, S_MDATAS, S_NAMES,
-    S_NATS, S_STR_ARENA, S_STR_ENTRIES, S_SYNTAXES, SECTIONS, assemble, boxed_sections,
+    HOLE, Reader, S_BYTES, S_EXPRS, S_INDEX, S_LEVELS, S_LIST_ARENA, S_LIST_ENTRIES, S_MDATAS,
+    S_NAMES, S_NATS, S_STR_ARENA, S_STR_ENTRIES, S_SYNTAXES, SECTIONS, assemble, boxed_sections,
     index_section, list_hole, padded, put_u32, put_u64, put_var, read_boxed, str_hole,
 };
 use crate::mdata::{DataValue, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
 use crate::node::*;
 use crate::store::{
-    Frozen, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT, K_STR, K_SYNTAX, KINDS,
+    Frozen, K_BYTES, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT, K_STR, K_SYNTAX, KINDS,
 };
 
-const MAGIC: &[u8; 8] = b"SLTERMc1";
+const MAGIC: &[u8; 8] = b"SLTERMc2";
 
 fn zigzag(v: i64) -> u64 {
     ((v << 1) ^ (v >> 63)) as u64
@@ -51,6 +51,7 @@ const E_NAT_BIG: u8 = 11;
 const E_STR: u8 = 12;
 const E_MDATA: u8 = 13;
 const E_PROJ: u8 = 14;
+const E_BYTE_ARRAY: u8 = 15;
 
 fn binder_bits(bi: BinderInfo) -> u8 {
     match bi {
@@ -219,6 +220,10 @@ impl Frozen {
                     out.push(E_STR);
                     put_var(out, u64::from(s.0));
                 }
+                ExprView::ByteArray(b) => {
+                    out.push(E_BYTE_ARRAY);
+                    put_var(out, u64::from(b.0));
+                }
                 ExprView::MData(m, e) => {
                     out.push(E_MDATA);
                     put_var(out, u64::from(m.0));
@@ -257,6 +262,7 @@ struct Env<'a> {
     strs: &'a [u64],
     nats: &'a [u64],
     mdatas: &'a [u64],
+    bytes: &'a [u64],
 }
 
 impl NodeEnv for Env<'_> {
@@ -275,6 +281,9 @@ impl NodeEnv for Env<'_> {
     }
     fn str_hash(&self, s: StrId) -> u64 {
         self.strs[s.0 as usize]
+    }
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        self.bytes[b.0 as usize]
     }
     fn nat_hash(&self, n: NatId) -> u64 {
         self.nats[n.0 as usize]
@@ -419,6 +428,7 @@ struct Refs<'a> {
     str_ok: &'a [bool],
     nat_ok: &'a [bool],
     mdata_ok: &'a [bool],
+    bytes_ok: &'a [bool],
     n_exprs: u32,
 }
 
@@ -501,6 +511,11 @@ fn read_expr(r: &mut Reader, i: u32, refs: &Refs) -> Result<Option<ExprView>, St
             |v| refs.str_ok.get(v).copied().unwrap_or(false),
             "a literal's string",
         )?))),
+        E_BYTE_ARRAY => Some(ExprView::ByteArray(BytesId(checked(
+            r,
+            |v| refs.bytes_ok.get(v).copied().unwrap_or(false),
+            "a literal's byte array",
+        )?))),
         E_MDATA => {
             let m = checked(
                 r,
@@ -527,8 +542,8 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
     }
     let n: [u32; KINDS] = std::array::from_fn(|k| u32_at(12 + 4 * k));
     let mut pos = 12 + 4 * KINDS;
-    let mut streams: Vec<&[u8]> = Vec::with_capacity(8);
-    for _ in 0..8 {
+    let mut streams: Vec<&[u8]> = Vec::with_capacity(9);
+    for _ in 0..9 {
         let len = c
             .get(pos..pos + 8)
             .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
@@ -553,6 +568,7 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
         (K_NAT, 5),
         (K_MDATA, 6),
         (K_SYNTAX, 7),
+        (K_BYTES, 8),
     ] {
         if n[k] as usize > streams[s].len() {
             return Err(err("a count larger than its stream"));
@@ -822,7 +838,8 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
     }
 
     // The boxed objects, as they are; their hashes, for the expressions' and the indexes.
-    let (nats, mdatas, syntaxes) = read_boxed([streams[5], streams[6], streams[7]], &n)?;
+    let (nats, mdatas, syntaxes, bytes_tbl) =
+        read_boxed([streams[5], streams[6], streams[7], streams[8]], &n)?;
     let boxed_hash = |len: u32, get: &dyn Fn(u32) -> Option<u64>| -> Vec<Option<u64>> {
         (0..len).map(get).collect()
     };
@@ -841,18 +858,27 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
             .filter(|e| !e.ptr.is_null())
             .map(|e| e.hash)
     });
-    drop((nats, mdatas, syntaxes));
+    let bytes_hash = boxed_hash(n[K_BYTES], &|i| {
+        bytes_tbl
+            .try_get(i)
+            .filter(|e| !e.ptr.is_null())
+            .map(|e| e.hash)
+    });
+    drop((nats, mdatas, syntaxes, bytes_tbl));
     sections[S_NATS] = streams[5].to_vec();
     sections[S_MDATAS] = streams[6].to_vec();
     sections[S_SYNTAXES] = streams[7].to_vec();
+    sections[S_BYTES] = streams[8].to_vec();
 
     // Expressions, built as they are read when their children are built (nearly all), else
     // after the rest (`build_deferred`, reading them again from where they start).
     let ne = n[K_EXPR];
     let nat_ok: Vec<bool> = nat_hash.iter().map(Option::is_some).collect();
     let mdata_ok: Vec<bool> = mdata_hash.iter().map(Option::is_some).collect();
+    let bytes_ok: Vec<bool> = bytes_hash.iter().map(Option::is_some).collect();
     let nats_h: Vec<u64> = nat_hash.iter().map(|h| h.unwrap_or(0)).collect();
     let mdatas_h: Vec<u64> = mdata_hash.iter().map(|h| h.unwrap_or(0)).collect();
+    let bytes_h: Vec<u64> = bytes_hash.iter().map(|h| h.unwrap_or(0)).collect();
     let refs = Refs {
         names: &names,
         level_ok: &level_ok,
@@ -860,6 +886,7 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
         str_ok: &str_ok,
         nat_ok: &nat_ok,
         mdata_ok: &mdata_ok,
+        bytes_ok: &bytes_ok,
         n_exprs: ne,
     };
     let mut exprs = vec![ExprNode::default(); ne as usize];
@@ -878,6 +905,7 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
                 strs: &str_hash,
                 nats: &nats_h,
                 mdatas: &mdatas_h,
+                bytes: &bytes_h,
             },
         )
     };
@@ -973,6 +1001,7 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
         (K_NAT, &nat_hash),
         (K_MDATA, &mdata_hash),
         (K_SYNTAX, &syntax_hash),
+        (K_BYTES, &bytes_hash),
     ] {
         sections[S_INDEX + k] = index_section(
             h.iter().filter(|x| x.is_some()).count(),
@@ -1251,6 +1280,7 @@ fn expr_tag(v: &ExprView) -> u8 {
         ExprView::NatSmall(_) => E_NAT_SMALL,
         ExprView::NatBig(_) => E_NAT_BIG,
         ExprView::Str(_) => E_STR,
+        ExprView::ByteArray(_) => E_BYTE_ARRAY,
         ExprView::MData(..) => E_MDATA,
         ExprView::Proj(..) => E_PROJ,
     }
@@ -1328,6 +1358,14 @@ impl Canon<'_> {
             return std::cmp::Ordering::Equal;
         }
         let (x, y) = (self.d.nats.get(a), self.d.nats.get(b));
+        x.hash.cmp(&y.hash).then_with(|| x.get().cmp(y.get()))
+    }
+
+    fn bytes(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.bytes.get(a), self.d.bytes.get(b));
         x.hash.cmp(&y.hash).then_with(|| x.get().cmp(y.get()))
     }
 
@@ -1541,6 +1579,7 @@ impl Canon<'_> {
                 (ExprView::NatSmall(v), ExprView::NatSmall(w)) => v.cmp(&w),
                 (ExprView::NatBig(n), ExprView::NatBig(m)) => self.nat(n.0, m.0),
                 (ExprView::Str(s), ExprView::Str(t)) => self.str(s.0, t.0),
+                (ExprView::ByteArray(s), ExprView::ByteArray(t)) => self.bytes(s.0, t.0),
                 (ExprView::MData(m, e), ExprView::MData(n, f)) => {
                     self.mdata(m.0, n.0).then_with(|| self.expr(e.0, f.0))
                 }
@@ -1582,7 +1621,8 @@ impl Frozen {
                     K_EXPR => !d.exprs.get(i).is_hole(),
                     K_NAT => !d.nats.get(i).ptr.is_null(),
                     K_MDATA => !d.mdatas.get(i).ptr.is_null(),
-                    _ => !d.syntaxes.get(i).ptr.is_null(),
+                    K_SYNTAX => !d.syntaxes.get(i).ptr.is_null(),
+                    _ => !d.bytes.get(i).ptr.is_null(),
                 })
                 .collect()
         };
@@ -1655,7 +1695,8 @@ impl Frozen {
                     K_EXPR => c.expr(a, b),
                     K_NAT => c.nat(a, b),
                     K_MDATA => c.mdata(a, b),
-                    _ => c.syntax(a, b),
+                    K_SYNTAX => c.syntax(a, b),
+                    _ => c.bytes(a, b),
                 })
             });
             ids
@@ -1807,6 +1848,10 @@ impl Frozen {
                     out.push(E_STR);
                     put_var(out, u64::from(id(K_STR, s.0)));
                 }
+                ExprView::ByteArray(b) => {
+                    out.push(E_BYTE_ARRAY);
+                    put_var(out, u64::from(id(K_BYTES, b.0)));
+                }
                 ExprView::MData(m, x) => {
                     out.push(E_MDATA);
                     put_var(out, u64::from(id(K_MDATA, m.0)));
@@ -1842,7 +1887,7 @@ fn boxed_sections_in(
     d: &crate::store::Data,
     order: &[Vec<u32>; KINDS],
     id: &impl Fn(usize, u32) -> u32,
-) -> [Vec<u8>; 3] {
+) -> [Vec<u8>; 4] {
     let nat_value = |out: &mut Vec<u8>, v: NatValue| match v {
         NatValue::Small(x) => {
             out.push(0);
@@ -1883,7 +1928,7 @@ fn boxed_sections_in(
         }
         SourceInfo::None => out.push(2),
     };
-    let mut sections: [Vec<u8>; 3] = Default::default();
+    let mut sections: [Vec<u8>; 4] = Default::default();
     let out = &mut sections[0];
     for &old in &order[K_NAT] {
         let b = d.nats.get(old);
@@ -1983,6 +2028,15 @@ fn boxed_sections_in(
                 }
             }
         }
+    }
+    let out = &mut sections[3];
+    for &old in &order[K_BYTES] {
+        let b = d.bytes.get(old);
+        out.push(1);
+        put_u64(out, b.hash);
+        let data = b.get();
+        put_var(out, data.len() as u64);
+        out.extend_from_slice(data);
     }
     sections
 }

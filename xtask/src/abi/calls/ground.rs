@@ -229,6 +229,7 @@ impl Detect<'_> {
     fn final_let(&self, e: &Expr) -> Option<Ground> {
         match e {
             Expr::Lit(LitVal::Str(_), _) => Some(Ground::Str),
+            Expr::Lit(LitVal::ByteArray(_), _) => Some(Ground::Other),
             Expr::Ctor(info, args) => {
                 (info.usize == 0 && info.ssize == 0 && !args.is_empty()).then_some(())?;
                 self.args(args)?;

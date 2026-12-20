@@ -221,6 +221,12 @@ impl View for AnyObj<'_> {
             AnyObj::Pack(o) => o.str_eq(s),
         }
     }
+    fn byte_array(self) -> crate::decode::Result<Vec<u8>> {
+        match self {
+            AnyObj::File(o) => o.byte_array(),
+            AnyObj::Pack(o) => o.byte_array(),
+        }
+    }
     fn mpz_limbs(self) -> crate::decode::Result<Vec<u64>> {
         match self {
             AnyObj::File(o) => o.mpz_limbs(),

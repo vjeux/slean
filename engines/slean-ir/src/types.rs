@@ -150,6 +150,7 @@ impl std::hash::Hash for LitObj {
 pub enum LitVal {
     Num(Nat),
     Str(String),
+    ByteArray(Vec<u8>),
 }
 
 /// `CtorInfo`: constructor name, tag, number of object fields, of `usize` fields, and the byte

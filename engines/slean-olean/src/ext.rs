@@ -16,6 +16,7 @@ use crate::image::{Obj, Ptr};
 pub enum Literal {
     Nat(crate::image::Nat),
     Str(String),
+    ByteArray(Vec<u8>),
 }
 
 /// `Lean.Meta.DiscrTree.Key` (nullary constructors are boxed: `star` 0, `other` 1, `arrow` 5).
@@ -155,6 +156,10 @@ impl<S: TermSink> Decoder<'_, S> {
                     1 => {
                         expect(&l, 1, 1, 0, "Literal.strVal")?;
                         Literal::Str(self.img.str(l.field(0)?)?.to_owned())
+                    }
+                    2 => {
+                        expect(&l, 2, 1, 0, "Literal.byteArrayVal")?;
+                        Literal::ByteArray(self.img.byte_array(l.field(0)?)?.to_vec())
                     }
                     t => return Err(corrupt(format!("Literal tag {t}"))),
                 })

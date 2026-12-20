@@ -369,10 +369,39 @@ impl Image {
         self.obj_tagged(p, TAG_STRING, "a String")?.str()
     }
 
-    /// A `Nat`: a boxed scalar or a bignum.
+    /// A `ByteArray` (`LeanScalarArray` of 1-byte elements).
+    pub fn byte_array(&self, p: Ptr) -> Result<&[u8]> {
+        let (elem, bytes) = self
+            .obj_tagged(p, TAG_SCALAR_ARRAY, "a ByteArray")?
+            .sarray()?;
+        if elem != 1 {
+            return Err(corrupt(format!(
+                "expected a ByteArray at {p:?}, found scalar array with elem_size {elem}"
+            )));
+        }
+        Ok(bytes)
+    }
+
+    /// A `Nat`: a boxed scalar or a bignum (v5 scalar array of little-endian 64-bit limbs, or
+    /// v2–v4 `TAG_MPZ`).
     pub fn nat(&self, p: Ptr) -> Result<Nat> {
         if let Some(n) = p.unbox() {
             return Ok(Nat::Small(n));
+        }
+        let o = self.obj(p)?;
+        if o.tag() == TAG_SCALAR_ARRAY {
+            let (elem, bytes) = o.sarray()?;
+            if elem != 1 || bytes.len() % 8 != 0 {
+                return Err(corrupt(format!(
+                    "expected a big Nat at {p:?}, found scalar array (elem={elem}, len={})",
+                    bytes.len()
+                )));
+            }
+            let limbs: Vec<u64> = bytes
+                .chunks_exact(8)
+                .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+                .collect();
+            return Ok(Nat::from_limbs(&limbs));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "a Nat")?;
         let (neg, limbs) = o.mpz_limbs()?;
@@ -390,10 +419,34 @@ impl Image {
         }
     }
 
-    /// An `Int`: a boxed 32-bit scalar or a bignum (`lean_scalar_to_int`).
+    /// An `Int`: a boxed 32-bit scalar or a bignum (v5 scalar array: little-endian 64-bit
+    /// magnitude limbs, plus one trailing `1` byte if negative; or v2–v4 `TAG_MPZ`).
     pub fn int(&self, p: Ptr) -> Result<Int> {
         if p.is_scalar() {
             return Ok(Int::Small(((p.0 >> 1) as u32) as i32 as i64));
+        }
+        let o = self.obj(p)?;
+        if o.tag() == TAG_SCALAR_ARRAY {
+            let (elem, bytes) = o.sarray()?;
+            if elem != 1 || bytes.len() % 8 > 1 {
+                return Err(corrupt(format!(
+                    "expected a big Int at {p:?}, found scalar array (elem={elem}, len={})",
+                    bytes.len()
+                )));
+            }
+            let neg = bytes.len() % 8 == 1;
+            if neg && bytes[bytes.len() - 1] != 1 {
+                return Err(corrupt(format!(
+                    "expected sign byte 1 in big Int at {p:?}, found {}",
+                    bytes[bytes.len() - 1]
+                )));
+            }
+            let digit_bytes = &bytes[..bytes.len() & !7];
+            let limbs: Vec<u64> = digit_bytes
+                .chunks_exact(8)
+                .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+                .collect();
+            return Ok(Int::from_sign_limbs(neg, &limbs));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "an Int")?;
         let (neg, limbs) = o.mpz_limbs()?;

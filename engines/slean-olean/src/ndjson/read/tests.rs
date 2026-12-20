@@ -462,21 +462,20 @@ const LFALSE_438: &str = r#"{"in":1,"str":{"pre":0,"str":"LFalse"}}
 {"inductive":{"ctors":[],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[3],"name":2,"numIndices":0,"numMinors":0,"numMotives":1,"numParams":0,"rules":[],"type":8}],"types":[{"all":[1],"ctors":[],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
 "#;
 
-/// spec 014 FR27: an export of Lean 4.38 (its inductive types with the five flags, or with some of
-/// them) is refused, with the line, on any number of threads: slean checks Lean v4.36.0's kernel's
-/// declarations alone (spec 036 DEC-4).
+/// Lean v4.38's five inductive flags (`isImpredicative`, `isK`, `hasProjections`, `hasEta`,
+/// `hasLargeElim`) are read back faithfully on any number of threads.
 #[test]
-fn lean_4_38s_inductive_flags_are_refused() {
-    let partial = LFALSE_438.replace("\"isK\":false,", "");
-    let line = LFALSE_438.lines().count() as u64;
-    for text in [LFALSE_438, &partial] {
-        for threads in [1, 3] {
-            let Err(err) = read_bytes(text.as_bytes(), threads) else {
-                panic!("an export with Lean 4.38's flags read");
-            };
-            assert_eq!(err.line, Some(line), "{err:?}");
-            assert!(err.to_string().contains("Lean 4.38"), "{err}");
-        }
+fn lean_4_38s_inductive_flags_are_read() {
+    for threads in [1, 3] {
+        let out = read_bytes(LFALSE_438.as_bytes(), threads).expect("v4.38 export reads");
+        let Some(ExportDecl::Inductive { types, .. }) = out.decls.first() else {
+            panic!("expected inductive decl");
+        };
+        assert!(!types[0].is_impredicative);
+        assert!(!types[0].is_k);
+        assert!(!types[0].has_projections);
+        assert!(!types[0].has_eta);
+        assert!(types[0].has_large_elim);
     }
     assert!(read_bytes(SMALL.as_bytes(), 2).is_ok());
 }

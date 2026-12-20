@@ -61,9 +61,14 @@ pub const SOURCE_TARBALL_4_37_0: SourceTarball = SourceTarball {
     url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.0.tar.gz",
     sha256: "6d5a6f42f3d58eefe280f51ce5364fcca54c2f677b10a37fd189606804302a9b",
 };
+pub const SOURCE_TARBALL_4_38_0_RC2: SourceTarball = SourceTarball {
+    version: "4.38.0-rc2",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.38.0-rc2.tar.gz",
+    sha256: "7d62362bc550316f1b4e14cb35a7b05248446eab4b23a3ebbc535734609d23f3",
+};
 
 /// Every pinned exact Lean patch release tarball (spec 036 FR7, DEC-3).
-pub const ALL_SOURCE_TARBALLS: [SourceTarball; 7] = [
+pub const ALL_SOURCE_TARBALLS: [SourceTarball; 8] = [
     SOURCE_TARBALL_4_33_0,
     SOURCE_TARBALL_4_33_1,
     SOURCE_TARBALL_4_34_0,
@@ -71,14 +76,18 @@ pub const ALL_SOURCE_TARBALLS: [SourceTarball; 7] = [
     SOURCE_TARBALL_4_35_0,
     SOURCE_TARBALL_4_36_0,
     SOURCE_TARBALL_4_37_0,
+    SOURCE_TARBALL_4_38_0_RC2,
 ];
 
-/// Pinned source tarball for an exact release tag (`"4.33.0"`, `"v4.34.0"`, `"leanprover/lean4:v4.34.1"`)
+/// Pinned source tarball for an exact release tag (`"4.33.0"`, `"v4.34.0"`, `"leanprover/lean4:v4.38.0-rc2"`)
 /// or a minor (`"4.35"` -> its default patch) (spec 036 FR7, DEC-3).
 pub fn source_tarball_for(raw: &str) -> Result<SourceTarball, String> {
     let s = raw.trim();
     let s = s.strip_prefix("leanprover/lean4:").unwrap_or(s);
     let s = s.strip_prefix('v').unwrap_or(s);
+    if let Some(pin) = ALL_SOURCE_TARBALLS.iter().find(|t| t.version == s) {
+        return Ok(*pin);
+    }
     let core = s.split('-').next().unwrap_or(s);
     if let Some(pin) = ALL_SOURCE_TARBALLS.iter().find(|t| t.version == core) {
         return Ok(*pin);
@@ -89,13 +98,14 @@ pub fn source_tarball_for(raw: &str) -> Result<SourceTarball, String> {
         "4.35" => Ok(SOURCE_TARBALL_4_35_0),
         "4.36" => Ok(SOURCE_TARBALL_4_36_0),
         "4.37" => Ok(SOURCE_TARBALL_4_37_0),
+        "4.38" => Ok(SOURCE_TARBALL_4_38_0_RC2),
         _ => Err(format!(
-            "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0)"
+            "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0, 4.38.0-rc2)"
         )),
     }
 }
 
-/// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.37.0"`)
+/// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.38.0-rc2"`)
 /// (spec 036 DEC-3).
 #[allow(dead_code)]
 pub fn githash_for(raw: &str) -> Result<&'static str, String> {
@@ -108,6 +118,7 @@ pub fn githash_for(raw: &str) -> Result<&'static str, String> {
         "4.35.0" => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
         "4.36.0" => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
         "4.37.0" => "8ace68f13a4e75a6379035dc8cb6366221ca8c1d",
+        "4.38.0-rc2" => "f0762daa887268d43a6198ba4c4eed7f8e3ad59b",
         other => return Err(format!("no pinned githash for Lean `{other}`")),
     })
 }
@@ -136,9 +147,9 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
 /// ([`STDLIB_DIGEST`]). They are read from there; nothing is downloaded.
 pub const STDLIB: &str = "stdlib";
 
-/// [`tree_digest`] of `stdlib/`: Lean v4.37.0's files, as its source tarball
-/// ([`SOURCE_TARBALL_4_37_0`]) holds them. A vendored tree with any other byte is not Lean's.
-pub const STDLIB_DIGEST: &str = "d20724ff056672d34c03eb0903861f61ccd66b9751bc9a4bd4590f332d482964";
+/// [`tree_digest`] of `stdlib/`: Lean v4.38.0-rc2's files, as its source tarball
+/// ([`SOURCE_TARBALL_4_38_0_RC2`]) holds them. A vendored tree with any other byte is not Lean's.
+pub const STDLIB_DIGEST: &str = "1eaf98bf2a4f167dc168701fc603e80817060ae1697f51e37325eaa507d66c05";
 
 /// The SHA-256 of a tree's files (`files`: each path relative to the tree's root, `/`-separated, and
 /// its bytes), in path order: each path, a NUL byte, the length of its bytes (8 bytes, little

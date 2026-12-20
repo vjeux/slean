@@ -209,7 +209,11 @@ pub mod kind {
 pub mod flag {
     pub const UNSAFE: u8 = 1;
     pub const IS_REC: u8 = 2;
-    pub const IS_REFLEXIVE: u8 = 4;
+    pub const IS_IMPREDICATIVE: u8 = 4;
+    pub const IS_K: u8 = 8;
+    pub const HAS_PROJECTIONS: u8 = 16;
+    pub const HAS_ETA: u8 = 32;
+    pub const HAS_LARGE_ELIM: u8 = 64;
     pub const K: u8 = 8;
 }
 

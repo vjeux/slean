@@ -1150,6 +1150,9 @@ impl IrEval<'_> {
             }
             Expr::Lit(LitVal::Num(n), _) => Term::Num(n.to_decimal()),
             Expr::Lit(LitVal::Str(s), _) => Term::Str(s.clone()),
+            Expr::Lit(LitVal::ByteArray(b), _) => {
+                Term::Opaque(format!("ByteArray({} bytes)", b.len()))
+            }
             Expr::Box(_, x) | Expr::Unbox(x) => var(x),
             Expr::Proj(i, x) => match var(x) {
                 Term::Ctor { fields, .. } => fields

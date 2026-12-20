@@ -22,6 +22,12 @@ pub fn lean_string_hash(s: &str) -> u64 {
     slean_base::hash::string_hash(s.as_bytes())
 }
 
+/// Lean's `ByteArray.hash` (`lean_byte_array_hash`: MurmurHash64A with seed 11).
+#[inline]
+pub fn lean_byte_array_hash(b: &[u8]) -> u64 {
+    slean_base::hash::string_hash(b)
+}
+
 /// v4.37's `mixHash32` (`lean_uint32_mix_hash`, lean.h: a MurmurHash3 round), which v4.37's
 /// `Expr.data` uses for applications, binders, `let`, `mdata` and projections.
 #[inline(always)]

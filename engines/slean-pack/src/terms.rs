@@ -254,6 +254,10 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
             SectionKind::Syntax,
             (0..counts.syntaxes).map(|i| encode_syntax(t.syntax(SyntaxId(i)))),
         ),
+        offsets_section(
+            SectionKind::Bytes,
+            (0..counts.bytes).map(|i| t.bytes(slean_term::BytesId(i)).to_vec()),
+        ),
     ]
 }
 
@@ -367,6 +371,7 @@ pub struct TermTables<'a> {
     nats: Offsets<'a>,
     mdatas: Offsets<'a>,
     syntaxes: Offsets<'a>,
+    bytes: Offsets<'a>,
     pub n_names: u32,
     pub n_levels: u32,
     pub n_exprs: u32,
@@ -401,20 +406,22 @@ impl<'a> TermTables<'a> {
             nats: Offsets::of(pack, SectionKind::Nat)?,
             mdatas: Offsets::of(pack, SectionKind::MData)?,
             syntaxes: Offsets::of(pack, SectionKind::Syntax)?,
+            bytes: Offsets::of(pack, SectionKind::Bytes)?,
             n_names,
             n_levels,
             n_exprs,
         })
     }
 
-    /// The number of strings, level lists, big naturals, metadata maps and syntax nodes.
-    pub fn side_counts(&self) -> [u32; 5] {
+    /// The number of strings, level lists, big naturals, metadata maps, syntax nodes and byte arrays.
+    pub fn side_counts(&self) -> [u32; 6] {
         [
             self.strs.len,
             self.lists.len,
             self.nats.len,
             self.mdatas.len,
             self.syntaxes.len,
+            self.bytes.len,
         ]
     }
 
@@ -527,6 +534,7 @@ impl<'a> TermTables<'a> {
             }
             ExprView::NatBig(k) => Self::check_row(SectionKind::Nat, k.0, self.nats.len)?,
             ExprView::Str(s) => Self::check_row(SectionKind::Str, s.0, self.strs.len)?,
+            ExprView::ByteArray(b) => Self::check_row(SectionKind::Bytes, b.0, self.bytes.len)?,
             ExprView::MData(m, b) => {
                 Self::check_row(SectionKind::MData, m.0, self.mdatas.len)?;
                 earlier(b)?;
@@ -543,6 +551,11 @@ impl<'a> TermTables<'a> {
     pub fn str(&self, id: u32) -> Result<&'a str, Error> {
         let b = self.strs.get(id)?;
         std::str::from_utf8(b).map_err(|_| Self::bad(SectionKind::Str, id, 0))
+    }
+
+    /// Byte array `id`.
+    pub fn bytes(&self, id: u32) -> Result<&'a [u8], Error> {
+        self.bytes.get(id)
     }
 
     /// Level list `id`: each a level of the table.
@@ -723,6 +736,7 @@ impl<'a> TermTables<'a> {
         same(SectionKind::Nat, &mut m.nats.iter().map(|x| x.0))?;
         same(SectionKind::Syntax, &mut m.syntaxes.iter().map(|x| x.0))?;
         same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))?;
+        same(SectionKind::Bytes, &mut m.bytes.iter().map(|x| x.0))?;
         same(SectionKind::Expr, &mut m.exprs.iter().map(|x| x.0))
     }
 
@@ -756,7 +770,8 @@ impl<'a> TermTables<'a> {
         same(SectionKind::Levels, &mut m.lists.iter().map(|x| x.0))?;
         same(SectionKind::Nat, &mut m.nats.iter().map(|x| x.0))?;
         same(SectionKind::Syntax, &mut m.syntaxes.iter().map(|x| x.0))?;
-        same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))
+        same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))?;
+        same(SectionKind::Bytes, &mut m.bytes.iter().map(|x| x.0))
     }
 
     /// [`TermTables::thaw_into`], the expressions too when `exprs`.
@@ -771,6 +786,9 @@ impl<'a> TermTables<'a> {
         let mut m = TermMap::default();
         for i in 0..self.strs.len {
             m.strs.push(b.intern_str(self.str(i)?));
+        }
+        for i in 0..self.bytes.len {
+            m.bytes.push(b.intern_bytes(self.bytes(i)?));
         }
         let s = |m: &TermMap, x: StrId| at(&m.strs, SectionKind::Str, x.0).map(Some);
         for i in 0..self.n_names {
@@ -936,6 +954,9 @@ impl<'a> TermTables<'a> {
                 ExprView::NatSmall(k) => ExprView::NatSmall(k),
                 ExprView::NatBig(x) => ExprView::NatBig(at(&m.nats, SectionKind::Nat, x.0)?),
                 ExprView::Str(x) => ExprView::Str(s(&m, x)?.expect("a string")),
+                ExprView::ByteArray(x) => {
+                    ExprView::ByteArray(at(&m.bytes, SectionKind::Bytes, x.0)?)
+                }
                 ExprView::MData(d, x) => {
                     ExprView::MData(at(&m.mdatas, SectionKind::MData, d.0)?, e(&m, x)?)
                 }
@@ -959,5 +980,6 @@ pub struct TermMap {
     pub nats: Vec<NatId>,
     pub syntaxes: Vec<SyntaxId>,
     pub mdatas: Vec<MDataId>,
+    pub bytes: Vec<slean_term::BytesId>,
     pub exprs: Vec<ExprId>,
 }

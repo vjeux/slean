@@ -433,7 +433,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         flags: u8,
         version: u8,
     ) -> Result<Vec<u8>> {
-        if version != 2 && version != 4 {
+        if version != 2 && version != 4 && version != 5 {
             return Err(corrupt(format!(
                 "format version {version} parts cannot be written"
             )));
@@ -447,8 +447,8 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
             githash: githash.to_owned(),
             base_addr: self.part_base(&p),
         };
-        // Format 4's closure and library tables, both empty: `num_closure_offsets`, `num_libs`.
-        let empty: &[&[u8]] = if version == 4 {
+        // Format 4/5's closure and library tables, both empty: `num_closure_offsets`, `num_libs`.
+        let empty: &[&[u8]] = if version >= 4 {
             &[&[0; 4], &[0; 4]]
         } else {
             &[]
@@ -606,8 +606,8 @@ pub fn recompact_with(img: &Image, share_mpz: bool) -> Result<Vec<Vec<u8>>> {
     for part in img.parts() {
         // Format 2 parts (up to v4.36) and v4.37's format 4 ones; a format 3 part holds closures.
         let version = part.header().version;
-        if version != 2 && version != 4 {
-            return Err(corrupt("only format 2 and 4 parts can be recompacted"));
+        if version != 2 && version != 4 && version != 5 {
+            return Err(corrupt("only format 2, 4 and 5 parts can be recompacted"));
         }
         let root = child(part.root());
         out.push(c.write_part(&g, root, &h.lean_version, &h.githash, h.flags, version)?);

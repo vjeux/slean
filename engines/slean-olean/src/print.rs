@@ -134,6 +134,9 @@ fn fmt_expr<T: Terms + ?Sized>(t: &T, e: ExprId, out: &mut String, left: &mut us
         ExprView::Str(s) => {
             let _ = write!(out, "{:?}", t.str(s));
         }
+        ExprView::ByteArray(b) => {
+            let _ = write!(out, "b\"{:?}\"", t.bytes(b));
+        }
         ExprView::MData(m, x) => {
             out.push_str("(mdata [");
             for (i, (k, v)) in t.mdata(m).0.iter().enumerate() {

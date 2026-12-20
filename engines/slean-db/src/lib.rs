@@ -562,7 +562,11 @@ impl Db {
                     num_nested: u64::from(next()?),
                     is_rec: r.flags & flag::IS_REC != 0,
                     is_unsafe: unsafe_,
-                    is_reflexive: r.flags & flag::IS_REFLEXIVE != 0,
+                    is_impredicative: r.flags & flag::IS_IMPREDICATIVE != 0,
+                    is_k: r.flags & flag::IS_K != 0,
+                    has_projections: r.flags & flag::HAS_PROJECTIONS != 0,
+                    has_eta: r.flags & flag::HAS_ETA != 0,
+                    has_large_elim: r.flags & flag::HAS_LARGE_ELIM != 0,
                 }
             }
             kind::CTOR => ConstantInfo::Ctor {

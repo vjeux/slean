@@ -97,6 +97,8 @@ pub enum SectionKind {
     Parts = 19,
     /// spec 017 FR48 tier 2: the proof-term cache entries a module's elaboration stored.
     ProofCache = 20,
+    /// Byte arrays (`Literal.byteArrayVal`, Lean v4.38): offsets, then raw bytes.
+    Bytes = 21,
 }
 
 /// A reference held in a value's field: its space in the top byte, its index below.
