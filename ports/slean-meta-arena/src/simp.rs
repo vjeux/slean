@@ -3369,8 +3369,17 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     {
         return Ok(Some(Step::Visit(r)));
     }
-    // `simpMatchCore`: each equation theorem by `withReducible <| tryTheorem? e thm` (extra
-    // arguments retried).
+    Ok(simp_match_core(chk, s, e, c)?.map(Step::Visit))
+}
+
+/// `simpMatchCore matcherName e`: each equation theorem of the matcher `c` by `withReducible <|
+/// tryTheorem? e thm` (extra arguments retried), the first that applies.
+pub fn simp_match_core<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    c: NameId,
+) -> R<Option<Res>> {
     let Some(eqns) = C::simp_match_eqns(chk, c) else {
         return decline("simp: simpMatch's equation theorems");
     };
@@ -3378,7 +3387,7 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     cfg.transparency = Transparency::Reducible;
     for thm in eqns {
         if let Some(r) = with_cfg(chk, cfg, |chk| try_theorem(chk, s, e, &thm))? {
-            return Ok(Some(Step::Visit(r)));
+            return Ok(Some(r));
         }
     }
     Ok(None)
@@ -3386,7 +3395,7 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
 
 /// `simpMatchDiscrs? info e`: the discriminants simplified (`simp` where no later argument
 /// depends on them or the function is an arrow there, else `dsimp`), if one changed.
-fn simp_match_discrs<C: SimpHost>(
+pub fn simp_match_discrs<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
@@ -3892,7 +3901,7 @@ fn try_theorem_with_extra_args<C: SimpHost>(
 /// `tryTheorem? e thm` (Lean/Meta/Tactic/Simp/Rewrite.lean, for `simpMatchCore`):
 /// `tryTheoremCore` with no extra argument, then, failing, with the arguments `e` has past the
 /// left-hand side's, in the same deeper context (what the first attempt assigned stays).
-fn try_theorem<C: SimpHost>(
+pub fn try_theorem<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
@@ -4246,7 +4255,7 @@ fn discharge_default<C: SimpHost>(
 
 /// `dischargeRfl e`: under `e`'s `∀`s (`forallTelescope`), an equation with a metavariable at
 /// the head of a side that `isDefEq` proves, by `rfl` abstracted over them (`mkLambdaFVars`).
-fn discharge_rfl<C: SimpHost>(
+pub fn discharge_rfl<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,

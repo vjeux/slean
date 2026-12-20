@@ -1522,23 +1522,48 @@ fn shadow_at(
     Ok(())
 }
 
-/// The call a native run answers: `Simp.main`'s `simp e`, `Simp.dsimpMain`'s `dsimp e`, or a
-/// default method's step at `e` (`Simp.preDefault s e`, `Simp.postDefault s e` when `post`) over
-/// its simprocs `s`, whatever the call's methods (their discharger is the call's).
+/// The call a native run answers: `Simp.main`'s `simp e`, `Simp.dsimpMain`'s `dsimp e`, or one
+/// of simp's steps a tactic's code takes at `e` ([`promote_op`]).
 #[derive(Clone)]
 enum Entry {
     Simp,
     Dsimp,
-    Step {
+    Op(Op),
+}
+
+/// One of simp's steps a tactic's code takes at a term (from its methods, or in a `SimpM` of its
+/// own), answered by the engine with the call's methods ([`promote_op`]).
+#[derive(Clone)]
+pub(crate) enum Op {
+    /// `Simp.preDefault s e` (`Simp.postDefault s e` when `post`): the default methods' step over
+    /// the simprocs `s`, whatever the call's methods (their discharger is the call's).
+    Default {
         post: bool,
         simprocs: lean_obj::LArray<Simprocs>,
     },
+    /// `Simp.tryTheorem? e thm`
+    TryTheorem(SimpTheorem),
+    /// `Simp.simpMatchCore matcher e`
+    SimpMatchCore(Name),
+    /// `Simp.simpMatchDiscrs? info e`: the matcher's prefix (its parameters and motive), its
+    /// discriminants and its arity.
+    SimpMatchDiscrs {
+        prefix: usize,
+        ndiscrs: usize,
+        arity: usize,
+    },
+    /// `Simp.dischargeRfl e`
+    DischargeRfl,
 }
 
 /// What the engine answered: a call's result, or a step's.
 enum Answer {
     Result(slean_meta_arena::simp::Res),
     Step(slean_meta_arena::simp::Step),
+    /// An `Option Result`.
+    OptResult(Option<slean_meta_arena::simp::Res>),
+    /// An `Option Expr`.
+    OptExpr(Option<ExprId>),
 }
 
 /// What a native run of a `Simp.main` call is for.
@@ -1641,22 +1666,52 @@ pub(crate) fn promote(
     promote_at(sm, e, Entry::Simp)
 }
 
-/// [`promote`] for a default method's step at `e` (`Simp.preDefault simprocs e`,
-/// `Simp.postDefault simprocs e` when `post`) a tactic's methods call ([`apply_step`]).
-pub(crate) fn promote_step(
+/// [`promote`] for one of simp's steps a tactic's code takes at `e` ([`apply_op`]).
+pub(crate) fn promote_op(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
-    post: bool,
-    simprocs: &lean_obj::LArray<Simprocs>,
+    op: Op,
 ) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
-    promote_at(
-        sm,
-        e,
-        Entry::Step {
-            post,
-            simprocs: simprocs.clone(),
-        },
-    )
+    promote_at(sm, e, Entry::Op(op))
+}
+
+/// The engine's run of the step `op` at `id`.
+fn run_op(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &mut slean_meta_arena::simp::Simp,
+    id: ExprId,
+    op: &Op,
+) -> slean_kernel::R<Answer> {
+    use slean_meta_arena::simp as engine;
+    match op {
+        Op::Default { post, .. } => engine::default_step(chk, s, id, *post).map(Answer::Step),
+        Op::TryTheorem(thm) => {
+            let t = {
+                let sd = seed(chk);
+                let n = sd.thms.len() as u32;
+                sd.thms.push(thm.clone());
+                ThmRef(n)
+            };
+            let thm = <MetaCtx as engine::SimpHost>::simp_thm(chk, t)?;
+            engine::try_theorem(chk, s, id, &thm).map(Answer::OptResult)
+        }
+        Op::SimpMatchCore(n) => {
+            let c = chk.ctx.name_id(&mut chk.st, n);
+            let r = engine::simp_match_core(chk, s, id, c)?;
+            Ok(Answer::Step(match r {
+                Some(r) => engine::Step::Visit(r),
+                None => engine::Step::Continue(None),
+            }))
+        }
+        Op::SimpMatchDiscrs {
+            prefix,
+            ndiscrs,
+            arity,
+        } => {
+            engine::simp_match_discrs(chk, s, id, *prefix, *ndiscrs, *arity).map(Answer::OptResult)
+        }
+        Op::DischargeRfl => engine::discharge_rfl(chk, s, id).map(Answer::OptExpr),
+    }
 }
 
 /// [`promote`] for a `Simp.dsimpMain` call.
@@ -1748,11 +1803,12 @@ pub(crate) fn apply(
     Ok(Value::from_obj(apply_answer(sm, p)?))
 }
 
-/// [`apply`] for a default method's step ([`promote_step`]): its `Simp.Step`.
-pub(crate) fn apply_step(
+/// [`apply`] for a step ([`promote_op`]): its answer (a `Simp.Step`, an `Option Result`, an
+/// `Option Expr`).
+pub(crate) fn apply_op<T: Value>(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     p: Box<Promoted>,
-) -> crate::meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+) -> crate::meta::imports::MetaResult<T> {
     Ok(Value::from_obj(apply_answer(sm, p)?))
 }
 
@@ -1871,7 +1927,7 @@ fn run(
         match (registered_methods(&methods), entry) {
             // A default method's step runs over its own simprocs: the call's methods give only their
             // discharger.
-            (r, Entry::Step { simprocs, .. }) => {
+            (r, Entry::Op(Op::Default { simprocs, .. })) => {
                 (simprocs.clone(), r.is_some_and(|(_, d, _)| d), false, false)
             }
             (Some((s, d, se)), _) => (s, d, false, se),
@@ -2256,10 +2312,7 @@ fn run(
                     Entry::Dsimp => {
                         slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
                     }
-                    Entry::Step { post, .. } => {
-                        slean_meta_arena::simp::default_step(chk, &mut s, id, *post)
-                            .map(Answer::Step)
-                    }
+                    Entry::Op(op) => run_op(chk, &mut s, id, op),
                 };
                 if let Some(a) = after {
                     reentry.set_states(a);
@@ -2288,8 +2341,8 @@ fn run(
                         };
                     }
                     (Ok(Answer::Result(res)), Some(m)) => (res, m),
-                    // A step's run is never compared ([`promote_step`]).
-                    (Ok(Answer::Step(_)), Some(_)) => unreachable!("a step's run is a promotion"),
+                    // A step's run is never compared ([`promote_op`]).
+                    (Ok(_), Some(_)) => unreachable!("a step's run is a promotion"),
                 };
                 {
                     {
@@ -2464,7 +2517,11 @@ fn run(
         Mode::Promote => {
             if slean_base::debug("simp-native-stats") {
                 let step = match entry {
-                    Entry::Step { .. } => " (a default method's step)",
+                    Entry::Op(Op::Default { .. }) => " (a default method's step)",
+                    Entry::Op(Op::TryTheorem(_)) => " (a step: tryTheorem?)",
+                    Entry::Op(Op::SimpMatchCore(_)) => " (a step: simpMatchCore)",
+                    Entry::Op(Op::SimpMatchDiscrs { .. }) => " (a step: simpMatchDiscrs?)",
+                    Entry::Op(Op::DischargeRfl) => " (a step: dischargeRfl)",
                     Entry::Simp | Entry::Dsimp => "",
                 };
                 let why = match &out {
@@ -2531,14 +2588,17 @@ fn promoted(
     // What is written besides the metavariables: the answer, the kept cache and dsimp entries.
     let mut clean = rustc_hash::FxHashSet::default();
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
-        Answer::Result(r) => Some(*r),
+        Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
         Answer::Step(Step::Done(r) | Step::Visit(r) | Step::Continue(Some(r))) => Some(*r),
-        Answer::Step(Step::Continue(None)) => None,
+        Answer::Step(Step::Continue(None)) | Answer::OptResult(None) | Answer::OptExpr(_) => None,
     };
     let mut reach = Vec::new();
     if let Some(r) = answered {
         reach.push(r.expr);
         reach.extend(r.proof);
+    }
+    if let Answer::OptExpr(Some(p)) = answer {
+        reach.push(p);
     }
     for i in cache_start..s.cache_order.len() {
         let k = s.cache_order[i];
@@ -2592,6 +2652,20 @@ fn promoted(
                 None => None,
             };
             LStep::r#continue(lean_types::Option::from_option(r)).into_obj()
+        }
+        Answer::OptResult(r) => {
+            let r = match r {
+                Some(r) => Some(result_of(chk, r)?),
+                None => None,
+            };
+            lean_types::Option::from_option(r).into_obj()
+        }
+        Answer::OptExpr(p) => {
+            let p = match p {
+                Some(p) => Some(enc(chk, p, "promotion: the proof")?),
+                None => None,
+            };
+            lean_types::Option::from_option(p).into_obj()
         }
     };
     let mut cache = Vec::new();
