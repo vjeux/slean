@@ -2688,9 +2688,16 @@ pub fn is_type_ascription(stx: Syntax) -> bool {
     stx_is_of_kind(&stx, K_TYPE_ASCRIPTION.get())
 }
 
+/// `isRawTerm stx` (v4.38): `raw⟦ ... ⟧` and `show_raw_term ...` block implicit lambdas.
+fn is_raw_term(stx: &Syntax) -> bool {
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    k == crate::core::rt::names::name(&["Lean", "Parser", "Term", "rawTerm"])
+        || k == crate::core::rt::names::name(&["Lean", "Parser", "Term", "showRawTerm"])
+}
+
 /// `blockImplicitLambda stx`: implicit lambdas are not introduced for `@f`, `@f a ...`, `fun`
-/// with implicit binders, holes, tactic blocks, `no_implicit_lambda%` and type ascriptions
-/// (parentheses dropped first).
+/// with implicit binders, holes, tactic blocks, `no_implicit_lambda%`, type ascriptions, and raw
+/// terms (parentheses dropped first).
 #[lean_obj::lean_export("Lean.Elab.Term.blockImplicitLambda", boxed)]
 pub fn block_implicit_lambda(stx: Syntax) -> bool {
     let stx = crate::grammar::command_hand::drop_parens(stx);
@@ -2700,7 +2707,8 @@ pub fn block_implicit_lambda(stx: Syntax) -> bool {
         || is_hole(stx.clone())
         || is_tactic_block(stx.clone())
         || is_no_implicit_lambda(stx.clone())
-        || is_type_ascription(stx)
+        || is_type_ascription(stx.clone())
+        || is_raw_term(&stx)
 }
 
 /// `ensureHasType expectedType? e errorMsgHeader? f?`: `e`, coerced to the expected type when its

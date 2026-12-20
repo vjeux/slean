@@ -494,6 +494,48 @@ fn add_ext_entry(c: &mut CoreM<'_>, ext_obj: &Obj, env: LeanEnvironment, b: Obj)
     c.state().update(|s| s.with_env(new_env));
 }
 
+fn fmt_attr_scope_err(c: &CoreM<'_>, attr: &str, kind: AttributeKind) -> Exception {
+    let kstr = match kind {
+        AttributeKind::Global => "global",
+        AttributeKind::Local => "local",
+        AttributeKind::Scoped => "scoped",
+    };
+    Exception::error(
+        c.ref_().clone(),
+        crate::m!(
+            "Invalid attribute scope: Attribute `[",
+            attr,
+            "]` must be global, not `",
+            kstr,
+            "`"
+        ),
+    )
+}
+
+fn fmt_attr_type_err(
+    c: &CoreM<'_>,
+    attr: &str,
+    decl: &Name,
+    decl_ty: &Expr,
+    expected_ty: &Name,
+) -> Exception {
+    let exp_expr = Expr::r#const(expected_ty.clone(), List::nil());
+    let md = crate::m!(
+        "Cannot add attribute `[",
+        attr,
+        "]`: Declaration `",
+        crate::data::vocab::message_format::of_const_name_port(decl.clone(), false),
+        "` has type",
+        crate::core::rt::message::indent_expr(decl_ty),
+        "\nbut `[",
+        attr,
+        "]` can only be added to declarations of type",
+        crate::core::rt::message::indent_expr(&exp_expr)
+    );
+    let md = crate::elab::linter::env_linter_frontend::add_message_context_partial(c, md);
+    Exception::error(c.ref_().clone(), md)
+}
+
 fn core_add_fmt_provider(
     c: &mut CoreM<'_>,
     decl: Name,
@@ -504,25 +546,18 @@ fn core_add_fmt_provider(
     let priority = crate::env::attributes::get_prio(c, stx)?;
     crate::env::attributes::ensure_attr_decl_is_meta(c, attr_name.clone(), decl.clone(), kind)?;
     if kind != AttributeKind::Global {
-        return Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "invalid attribute `[fmt_provider]`, must be global",
-            )),
-        ));
+        return Err(fmt_attr_scope_err(c, "fmt_provider", kind));
     }
     let env = c.env().clone();
     let expected_ty = s_name(&["Lean", "Fmt", "FmtProvider"]);
     let decl_ty = const_info_type(c, &env, &decl)?;
     if !crate::data::vocab::expr::is_const_of(&decl_ty, &expected_ty) {
-        return Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                &format!(
-                    "invalid attribute `[fmt_provider]`, declaration `{}` does not have expected type `Lean.Fmt.FmtProvider`",
-                    name_str(&decl)
-                ),
-            )),
+        return Err(fmt_attr_type_err(
+            c,
+            "fmt_provider",
+            &decl,
+            &decl_ty,
+            &expected_ty,
         ));
     }
     let opts = c.options().clone();
@@ -745,25 +780,18 @@ fn core_add_comment_collector(
     let priority = crate::env::attributes::get_prio(c, stx)?;
     crate::env::attributes::ensure_attr_decl_is_meta(c, attr_name.clone(), decl.clone(), kind)?;
     if kind != AttributeKind::Global {
-        return Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "invalid attribute `[comment_collector]`, must be global",
-            )),
-        ));
+        return Err(fmt_attr_scope_err(c, "comment_collector", kind));
     }
     let env = c.env().clone();
     let expected_ty = s_name(&["Lean", "Fmt", "CommentCollector"]);
     let decl_ty = const_info_type(c, &env, &decl)?;
     if !crate::data::vocab::expr::is_const_of(&decl_ty, &expected_ty) {
-        return Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                &format!(
-                    "invalid attribute `[comment_collector]`, declaration `{}` does not have expected type `Lean.Fmt.CommentCollector`",
-                    name_str(&decl)
-                ),
-            )),
+        return Err(fmt_attr_type_err(
+            c,
+            "comment_collector",
+            &decl,
+            &decl_ty,
+            &expected_ty,
         ));
     }
     let opts = c.options().clone();
@@ -890,25 +918,18 @@ fn core_add_sticky_term(
         crate::env::attributes::ensure_attr_decl_is_meta(c, an2.clone(), decl.clone(), kind)?;
     }
     if kind != AttributeKind::Global {
-        return Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                &format!("invalid attribute `[{attr_name_str}]`, must be global"),
-            )),
-        ));
+        return Err(fmt_attr_scope_err(c, attr_name_str, kind));
     }
     let env = c.env().clone();
     let expected_ty = s_name(&["Lean", "Fmt", "StickyTermFn"]);
     let decl_ty = const_info_type(c, &env, &decl)?;
     if !crate::data::vocab::expr::is_const_of(&decl_ty, &expected_ty) {
-        return Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                &format!(
-                    "invalid attribute `[{attr_name_str}]`, declaration `{}` does not have expected type `Lean.Fmt.StickyTermFn`",
-                    name_str(&decl)
-                ),
-            )),
+        return Err(fmt_attr_type_err(
+            c,
+            attr_name_str,
+            &decl,
+            &decl_ty,
+            &expected_ty,
         ));
     }
     if builtin {

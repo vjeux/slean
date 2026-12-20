@@ -730,7 +730,10 @@ pub fn find_recorded_sorry_dep_q(env: LeanEnvironment, decl_name: Name) -> LOpti
     find_recorded_sorry_dep_ref(&env, &decl_name)
 }
 
-fn find_recorded_sorry_dep_ref(env: &LeanEnvironment, decl_name: &Name) -> LOption<Name> {
+pub(crate) fn find_recorded_sorry_dep_ref(
+    env: &LeanEnvironment,
+    decl_name: &Name,
+) -> LOption<Name> {
     use lean_types::Prod;
     use lean_types::ProdApi as _;
     use slean_rt::containers::TreeMapExt as _;
@@ -822,10 +825,16 @@ pub fn get_sorry_dep_export(env: &LeanEnvironment, decl_name: &Name) -> LOption<
     }
     match find_env_decl_ref(env, decl_name) {
         Some(d) => match d.view() {
-            DeclView::Fdecl { info, .. } => info.sorry_dep_q().clone(),
-            _ => LOption::none(),
+            DeclView::Fdecl { info, .. } => {
+                if info.sorry_dep_q().get().is_some() {
+                    info.sorry_dep_q().clone()
+                } else {
+                    find_recorded_sorry_dep_ref(env, decl_name)
+                }
+            }
+            _ => find_recorded_sorry_dep_ref(env, decl_name),
         },
-        None => LOption::none(),
+        None => find_recorded_sorry_dep_ref(env, decl_name),
     }
 }
 

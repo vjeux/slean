@@ -223,6 +223,9 @@ pub fn check_let_config_in_do(m: &mut DoElabM<'_>, config: &LetConfig) -> R<()> 
     if config.generalize() {
         return throw_error(m, text("`+generalize` is not supported in `do` blocks"));
     }
+    if let Some(h) = config.eq_q().get() {
+        crate::elab_decl::do_::basic::check_mut_vars_for_shadowing_one(m, h)?;
+    }
     Ok(())
 }
 
@@ -1208,6 +1211,7 @@ pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<
     let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
     let vars =
         crate::elab_decl::do_::pattern_var::get_let_rec_decls_vars(dm::term(m), t(decls.clone()))?;
+    check_mut_vars_for_shadowing(m, &vars)?;
     let rt = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, rt)?;
     let d2 = dec.clone();

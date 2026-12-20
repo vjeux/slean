@@ -219,7 +219,7 @@ pub fn is_lsp_only_leaf(info: &Info) -> bool {
         InfoView::OfCompletionInfo { .. }
         | InfoView::OfErrorNameInfo { .. }
         | InfoView::OfUserWidgetInfo { .. } => true,
-        _ => matches!(info.view(), InfoView::OfChoiceResolutionInfo { .. }),
+        _ => false,
     }
 }
 

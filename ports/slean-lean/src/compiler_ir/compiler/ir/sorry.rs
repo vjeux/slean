@@ -51,14 +51,19 @@ fn get_sorry_dep_for_q(m: &mut CoreM<'_>, s: &State, f: &Name) -> Result<(), Nam
     if let Some(g) = s.local_sorry_map.get(f) {
         return found(g);
     }
-    match m.with_env_ref(|env| find_env_decl_ref(env, f)) {
-        Some(d) => match d.view() {
-            DeclView::Fdecl { info, .. } => match info.sorry_dep_q().get() {
-                Some(g) => found(g),
-                None => Ok(()),
-            },
-            _ => Ok(()),
-        },
+    match m.with_env_ref(|env| {
+        if let Some(d) = find_env_decl_ref(env, f) {
+            if let DeclView::Fdecl { info, .. } = d.view() {
+                if let Some(g) = info.sorry_dep_q().get() {
+                    return Some(g.clone());
+                }
+            }
+        }
+        crate::compiler_ir::compiler::ir::compiler_m::find_recorded_sorry_dep_ref(env, f)
+            .get()
+            .cloned()
+    }) {
+        Some(g) => found(&g),
         None => Ok(()),
     }
 }

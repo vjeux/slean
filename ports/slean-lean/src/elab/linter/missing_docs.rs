@@ -281,6 +281,24 @@ pub fn has_inherit_doc(attrs: &Syntax) -> bool {
     })
 }
 
+/// `Attribute.anySelfOrForwarded attr p` / `Attribute.marksDeprecated attr` (v4.38).
+fn attr_marks_deprecated(attr: &lean_types::lean::elab::attributes::Attribute) -> bool {
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    attr.name() == &name(&["deprecated"]) || attr.forwarded().iter().any(attr_marks_deprecated)
+}
+
+/// `hasDeprecated attrs` (v4.38): whether `attrs` contains `@[deprecated]`, possibly forwarded.
+fn has_deprecated(m: &mut CommandM<'_>, attrs: &Syntax) -> R<bool> {
+    for inst in attr_instances(attrs) {
+        if let Ok(a) = crate::elab::attributes::elab_attr(m, &inst) {
+            if attr_marks_deprecated(&a) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// `hasTacticAlt attrs`.
 pub fn has_tactic_alt(attrs: &Syntax) -> bool {
     let tactic_alt = name(&["Lean", "Parser", "Attr", "tactic_alt"]);
@@ -310,7 +328,7 @@ pub fn decl_modifiers_doc_status(m: &mut CommandM<'_>, mods: &Syntax) -> R<Optio
     } else {
         vis != cmd_kind("private")
     };
-    if !is_public || has_inherit_doc(&arg(mods, 1)) {
+    if !is_public || has_inherit_doc(&arg(mods, 1)) || has_deprecated(m, &arg(mods, 1))? {
         return Ok(None);
     }
     if is_none(&arg(mods, 0)) {
@@ -353,7 +371,7 @@ fn doc_opt_status(
     attrs: &Syntax,
     check_tactic_alt: bool,
 ) -> R<Option<bool>> {
-    if has_inherit_doc(attrs) {
+    if has_inherit_doc(attrs) || has_deprecated(m, attrs)? {
         return Ok(None);
     }
     if check_tactic_alt && has_tactic_alt(attrs) {
@@ -376,6 +394,9 @@ pub fn check_decl(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let head = arg(stx, 0);
     let rest = arg(stx, 1);
     if kind(&arg(&arg(&head, 2), 0)) == cmd_kind("private") {
+        return Ok(());
+    }
+    if has_deprecated(m, &arg(&head, 1))? {
         return Ok(());
     }
     let k = kind(&rest);

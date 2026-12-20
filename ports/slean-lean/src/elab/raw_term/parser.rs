@@ -176,12 +176,16 @@ impl<'a, 'm> Parser<'a, 'm> {
         match r {
             Ok(v) => Ok(v),
             Err(e) => {
-                let mut msg = e.msg;
+                let mut md = string_to_message_data_port(LString::new(&e.msg));
                 if let Some(h) = e.hint {
-                    msg.push_str("\nHint: ");
-                    msg.push_str(&h);
+                    md = crate::m!(
+                        md,
+                        crate::data::vocab::message::message_hint_prime(
+                            string_to_message_data_port(LString::new(&h))
+                        )
+                    );
                 }
-                self.err_at(e.pos, &msg)
+                Err(Exception::error(ref_at(self.src_offset, e.pos), md))
             }
         }
     }
@@ -949,6 +953,29 @@ impl<'a, 'm> Parser<'a, 'm> {
             );
         };
         let d = self.depth();
+        // Lean v4.38: in a meta-let's value, with a type mentioning the meta-let's parameters
+        let note = match &self.meta_let_def {
+            Some((m_name, m_depth)) => {
+                let n_params = d.saturating_sub(*m_depth);
+                let mentions_param =
+                    (0..n_params).any(|i| crate::tactic::calls::has_loose_bvar(&ty, i));
+                if mentions_param {
+                    let ns = slean_init::core_data::init::data::to_string::name::name_to_string(
+                        m_name.clone(),
+                        true,
+                    );
+                    let body = crate::m!(
+                        "`?[]` is solved once, where the meta-let `$",
+                        ns.as_str(),
+                        "` is defined, so its parameters are variables here; if the instance depends on their values, write the `?[]` where the meta-let is used, or make the instance a parameter of the meta-let."
+                    );
+                    Some(crate::data::vocab::message::message_note(body))
+                } else {
+                    None
+                }
+            }
+            None => None,
+        };
         self.materialize(d)?;
         let xs_vec = self.fvars[..d].to_vec();
         let xs = LArray::from_vec(xs_vec.clone());
@@ -963,7 +990,27 @@ impl<'a, 'm> Parser<'a, 'm> {
             m.with_inner(
                 |core| core.rebind(&new_ctx),
                 |m| {
-                    let raw = synth_instance(m, ty_inst)?;
+                    let raw = match synth_instance(m, ty_inst) {
+                        Ok(v) => v,
+                        Err(ex) => {
+                            if let Some(note_md) = note {
+                                if !matches!(
+                                    ex.view(),
+                                    lean_types::lean::exception::ExceptionView::Internal { .. }
+                                ) {
+                                    let md = crate::m!(
+                                        crate::env::exception::to_message_data(ex),
+                                        note_md
+                                    );
+                                    return Err(Exception::error(
+                                        m.core().ctx().r#ref().clone(),
+                                        md,
+                                    ));
+                                }
+                            }
+                            return Err(ex);
+                        }
+                    };
                     let mc = m.mctx();
                     let pair = instantiate_mvars_core(mc, raw);
                     m.set_mctx(pair.snd().clone());

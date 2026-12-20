@@ -1160,6 +1160,30 @@ pub fn eval_const_meta(
     use lean_types::init::prelude::ExceptView;
     let env = m.inner().env().clone();
     let opts = m.inner().options().clone();
+    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        const_name.clone(),
+    ) {
+        if crate::data::data::options::meta_restrict_get(&opts) {
+            let msg = crate::m!(
+                "Cannot evaluate `",
+                crate::data::vocab::message_format::of_const_name_port(const_name, false),
+                "`: code generation is disabled by `meta.restrict`"
+            );
+            let msg = crate::meta::specializations::add_message_context_full(m, msg.into_obj())
+                .map(lean_types::lean::message::MessageData::from_obj)
+                .unwrap_or_else(|_| {
+                    crate::m!("Cannot evaluate: code generation is disabled by `meta.restrict`")
+                });
+            return Err(Exception::error(m.inner().ref_(), msg));
+        }
+        return Err(Exception::internal(
+            crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+                .get()
+                .clone(),
+            crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
+        ));
+    }
     // `Environment.evalConst α env opts constName checkMeta`.
     if check_meta {
         let r = crate::compiler_ir::compiler::ir::meta::eval_check_meta(

@@ -76,7 +76,7 @@ fn lit_hint(a: &Expr, ty: &Expr) -> MessageData {
                     crate::core::rt::message::indent_expr(ty),
                     "\nNumerals are written `(@OfNat.ofNat.{u} T ",
                     n.as_str(),
-                    " inst)`, typically through a meta-let such as `raw_let $n := fun (k : @Nat) => (@OfNat.ofNat.{u} T k (?[] : (@OfNat.ofNat.{u} T k)));`"
+                    " inst)`, typically through a meta-let such as `raw_let $n := fun (k : @Nat) => (@OfNat.ofNat.{u} T k (?[] : (@OfNat.{u} T k)));`"
                 );
                 return crate::data::vocab::message::message_hint_prime(hint_body);
             }
