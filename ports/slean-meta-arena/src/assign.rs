@@ -758,7 +758,11 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
 /// `MetavarContext.elimMVarDeps xs e` (Lean/MetavarContext.lean): replaces any unassigned
 /// metavariable `?m` in `e` whose local context overlaps `xs` by `?m_new toRevert`, assigning
 /// `?m := ?m_new toRevert` where `?m_new` lives in `?m`'s local context minus `toRevert`.
-fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -> R<ExprId> {
+pub(crate) fn elim_mvar_deps<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+) -> R<ExprId> {
     let e = crate::elim_inst(chk, e);
     if xs.is_empty() || !chk.st.expr(e).has_expr_mvar() {
         return Ok(e);

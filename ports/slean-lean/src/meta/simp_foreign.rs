@@ -1192,9 +1192,9 @@ fn levels_all(
 /// once those the closure made are declared to it as Lean's: Meta's simp takes the closure's
 /// answer whatever metavariables it names (a `conv` pattern's goals), and they are in Lean's
 /// context already (the closure made them there). Their types are imported likewise. `false`
-/// where one cannot be: a universe metavariable, or one made under the engine's binders (whose
-/// variables Meta's `mkLambdaFVars` would abstract with a delayed assignment), delayed-assigned,
-/// or whose declaration does not decode in the question's local context.
+/// where one cannot be: a universe metavariable Lean does not declare, one delayed-assigned,
+/// one at a local context with a variable the closure opened, or whose declaration does not
+/// decode.
 fn import_mvars(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
@@ -1251,10 +1251,7 @@ fn import_mvars(
             if chk.ctx.mctx().decl(m).is_some() {
                 continue;
             }
-            if !names.is_empty() {
-                return false;
-            }
-            let Some(ty) = import_mvar(chk, mctx, m) else {
+            let Some(ty) = import_mvar(chk, mctx, names, m) else {
                 return false;
             };
             todo.push(ty);
@@ -1263,12 +1260,48 @@ fn import_mvars(
     true
 }
 
+/// The local context `lctx` of a metavariable a closure made under the engine's binders, by
+/// code: the question's variables (a prefix of its context) and the binders' (named in `names`,
+/// as [`Locals::of`] named them); `None` where it has a variable the closure opened.
+fn binder_lctx(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    names: &FxHashMap<NameId, ExprId>,
+    lctx: &lean_types::lean::local_context::LocalContext,
+) -> Option<std::rc::Rc<[u32]>> {
+    use lean_types::lean::expr::FVarIdApi as _;
+    let mut base: FxHashMap<NameId, u32> = FxHashMap::default();
+    for &k in chk.ctx.arena.base_lctx.clone().iter() {
+        let o = chk.ctx.fvar_objs.get(k as usize)?.clone();
+        let n = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o)
+            .name()
+            .clone();
+        base.insert(chk.ctx.name_id(&mut chk.st, &n), k);
+    }
+    let mut codes = Vec::new();
+    for id in crate::data::vocab::local_context::get_fvar_ids(lctx).iter() {
+        let n = chk.ctx.name_id(&mut chk.st, id.name());
+        match names.get(&n) {
+            Some(&x) => {
+                let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
+                    return None;
+                };
+                codes.push(i | slean_meta_arena::LOCAL_FVAR);
+            }
+            None => codes.push(*base.get(&n)?),
+        }
+    }
+    Some(codes.into())
+}
+
 /// The metavariable `m`, made by a closure, declared to the engine from its declaration in
 /// `mctx` (a metavariable of Lean's, as the question's are: the engine may assign it, and never
-/// declares it again); its type, or `None` where it cannot be (see [`import_mvars`]).
+/// declares it again); its type, or `None` where it cannot be (see [`import_mvars`]). Made under
+/// the engine's binders (`names`), its local context names their variables: the engine's
+/// `mkLambdaFVars` then reverts them as Meta's `elimMVarDeps` would.
 fn import_mvar(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
     m: ExprId,
 ) -> Option<ExprId> {
     use lean_types::lean::metavar_context::{MetavarContextApi as _, MetavarDeclApi as _};
@@ -1286,20 +1319,21 @@ fn import_mvar(
         return None;
     }
     let d = crate::meta::meta_basic::mctx_find_decl(mctx, &id)?;
-    let (lctx, scope) = dec.lctx_scope(&mut chk.st, d.lctx());
-    // Its local context is the question's (or a prefix of it): no variable a closure opened.
-    let base = &chk.ctx.arena.base_lctx;
-    if !lctx.iter().all(|k| base.contains(k)) {
-        return None;
-    }
+    let (lctx, scope) = if names.is_empty() {
+        let (lctx, scope) = dec.lctx_scope(&mut chk.st, d.lctx());
+        // Its local context is the question's (or a prefix of it): no variable a closure opened.
+        let base = &chk.ctx.arena.base_lctx;
+        if !lctx.iter().all(|k| base.contains(k)) {
+            return None;
+        }
+        (lctx, scope)
+    } else {
+        let lctx = binder_lctx(chk, names, d.lctx())?;
+        let scope = slean_meta_arena::ScopeSet::new(lctx.clone());
+        (lctx, scope)
+    };
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), d.r#type().clone());
-    let dec = chk
-        .ctx
-        .synth_seed
-        .as_mut()
-        .and_then(|s| s.lean.as_mut())
-        .and_then(|l| l.dec.as_mut())?;
-    let ty = dec.expr(&mut chk.st, p.fst().as_obj())?;
+    let ty = with_locals(chk, names, p.fst(), &mut FxHashMap::default())?;
     chk.ctx.arena.add_decl(
         slean_meta_arena::MVarDecl {
             term: m,

@@ -132,6 +132,31 @@ pub mod simproc;
 /// variables, 6,600 over 67). Stock Lean allocates about four times as much.
 const STEP_HEARTBEATS: u64 = 90;
 
+/// `mkLambdaFVars xs e` as Meta's `simp` makes it: `elimMVarDeps xs e` first, a metavariable
+/// with one of `xs` in its local context (one a closure made under the engine's binders, or
+/// the engine's own) replaced by a new one applied to them, then `mkBinding`
+/// ([`crate::synth::mk_lambda_fvars`], whose own `elimMVarDeps` relies on type class
+/// resolution making none such).
+pub(crate) fn mk_lambda_fvars<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+    eta_reduce: bool,
+) -> R<ExprId> {
+    let e = crate::assign::elim_mvar_deps(chk, xs, e)?;
+    crate::synth::mk_lambda_fvars(chk, xs, e, eta_reduce)
+}
+
+/// `mkForallFVars xs e` likewise ([`mk_lambda_fvars`]).
+pub(crate) fn mk_forall_fvars<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+) -> R<ExprId> {
+    let e = crate::assign::elim_mvar_deps(chk, xs, e)?;
+    crate::synth::mk_forall_fvars(chk, xs, e)
+}
+
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
@@ -719,9 +744,9 @@ fn simp_forall_prop_domain<C: SimpHost>(
             let body = chk.instantiate_body(b, h1_substr_a);
             let rb = simp(chk, s, body)?;
             let pr = get_proof(chk, rb)?;
-            let h2 = crate::synth::mk_lambda_fvars(chk, &[a], pr, false)?;
-            let q2 = crate::synth::mk_lambda_fvars(chk, &[a], rb.expr, false)?;
-            let result = crate::synth::mk_forall_fvars(chk, &[a], rb.expr)?;
+            let h2 = mk_lambda_fvars(chk, &[a], pr, false)?;
+            let q2 = mk_lambda_fvars(chk, &[a], rb.expr, false)?;
+            let result = mk_forall_fvars(chk, &[a], rb.expr)?;
             let k = mk_const(chk, "forall_prop_domain_congr", &[]);
             let proof = chk.st.mk_apps(k, &[p1, p2, q1, q2, h1, h2]);
             Ok(Res {
@@ -775,12 +800,12 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         with_new_lemmas(chk, s, &[x], |chk, s| {
             let body = chk.instantiate_body(b, x);
             let rb = simp(chk, s, body)?;
-            let e_new = crate::synth::mk_forall_fvars(chk, &[x], rb.expr)?;
+            let e_new = mk_forall_fvars(chk, &[x], rb.expr)?;
             match rb.proof {
                 None => Ok(Res::of(e_new)),
                 Some(h) => {
                     // `mkForallCongr (← mkLambdaFVars #[x] h)`: `mkAppM ``forall_congr #[…]`.
-                    let l = crate::synth::mk_lambda_fvars(chk, &[x], h, false)?;
+                    let l = mk_lambda_fvars(chk, &[x], h, false)?;
                     let p = mk_app_m(chk, "forall_congr", &[l])?;
                     Ok(Res {
                         expr: e_new,
@@ -816,12 +841,12 @@ fn simp_arrow_contextual<C: SimpHost>(
             let Some(hq) = rq.proof else {
                 return mk_imp_congr(chk, e, rp, rq);
             };
-            let hq = crate::synth::mk_lambda_fvars(chk, &[h], hq, false)?;
+            let hq = mk_lambda_fvars(chk, &[h], hq, false)?;
             let hp = get_proof(chk, rp)?;
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Default;
             if contextual::contains_fvar(chk, rq.expr, h) {
-                let expr = crate::synth::mk_forall_fvars(chk, &[h], rq.expr)?;
+                let expr = mk_forall_fvars(chk, &[h], rq.expr)?;
                 let p = with_cfg(chk, cfg, |chk| {
                     mk_app_m(chk, "implies_dep_congr_ctx", &[hp, hq])
                 })?;
@@ -952,13 +977,13 @@ fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> 
     if xs.is_empty() {
         return Ok(r);
     }
-    let e = crate::synth::mk_lambda_fvars(chk, xs, r.expr, false)?;
+    let e = mk_lambda_fvars(chk, xs, r.expr, false)?;
     let Some(h) = r.proof else {
         return Ok(Res::of(e));
     };
     let mut p = h;
     for &x in xs.iter().rev() {
-        let l = crate::synth::mk_lambda_fvars(chk, &[x], p, false)?;
+        let l = mk_lambda_fvars(chk, &[x], p, false)?;
         // `mkFunExt`: `mkAppM ``funext #[h]`.
         p = mk_app_m(chk, "funext", &[l])?;
     }
@@ -1416,9 +1441,9 @@ fn dsimp_visit_binders<C: SimpHost>(
         }
         let body = dsimp_visit(chk, s, t)?;
         if pi {
-            crate::synth::mk_forall_fvars(chk, &xs, body)
+            mk_forall_fvars(chk, &xs, body)
         } else {
-            crate::synth::mk_lambda_fvars(chk, &xs, body, false)
+            mk_lambda_fvars(chk, &xs, body, false)
         }
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
@@ -1802,7 +1827,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             return Ok(None);
         }
         let eq = mk_eq(chk, e, p)?;
-        crate::synth::mk_lambda_fvars(chk, &[x], eq, false).map(Some)
+        mk_lambda_fvars(chk, &[x], eq, false).map(Some)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let Some(motive) = motive? else {
@@ -2021,7 +2046,7 @@ fn process_congr_hypothesis<C: SimpHost>(
             let lhs = inst(chk, lhs);
             let r = simp(chk, s, lhs)?;
             let (m, zs) = spine(chk, rhs);
-            let val = crate::synth::mk_lambda_fvars(chk, &zs, r.expr, false)?;
+            let val = mk_lambda_fvars(chk, &zs, r.expr, false)?;
             if !with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, m, val))? {
                 return Ok(None);
             }
@@ -2037,7 +2062,7 @@ fn process_congr_hypothesis<C: SimpHost>(
                     mk_app_m(chk, "Iff.of_eq", &[proof])?
                 };
             }
-            let l = crate::synth::mk_lambda_fvars(chk, xs, proof, false)?;
+            let l = mk_lambda_fvars(chk, xs, proof, false)?;
             if !crate::defeq::is_def_eq(chk, h, l)? {
                 return Ok(None);
             }
@@ -3596,7 +3621,7 @@ fn discharge_rfl<C: SimpHost>(
         let u = get_level(chk, t)?;
         let rfl = mk_const(chk, "rfl", &[u]);
         let p = chk.st.mk_apps(rfl, &[t, a]);
-        crate::synth::mk_lambda_fvars(chk, xs, p, false).map(Some)
+        mk_lambda_fvars(chk, xs, p, false).map(Some)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r

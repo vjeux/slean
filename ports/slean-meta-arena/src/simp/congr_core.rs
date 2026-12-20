@@ -121,7 +121,7 @@ fn mk<C: SimpHost>(
         let lhs = chk.st.mk_apps(f, &lhss);
         let rhs = chk.st.mk_apps(f, &rhss);
         let eq = mk_eq(chk, lhs, rhs)?;
-        let ty = crate::synth::mk_forall_fvars(chk, &hyps, eq)?;
+        let ty = super::mk_forall_fvars(chk, &hyps, eq)?;
         let proof = mk_proof(chk, ty, kinds, 0)?;
         Ok(Some(AutoCongr {
             ty,
@@ -295,7 +295,7 @@ fn mk_cast<C: SimpHost>(
     }
     let mut t = x;
     for (&e, &(goal, rhs)) in hyps.iter().zip(&steps).rev() {
-        let motive = crate::synth::mk_lambda_fvars(chk, &[rhs], goal, false)?;
+        let motive = super::mk_lambda_fvars(chk, &[rhs], goal, false)?;
         t = mk_eq_ndrec(chk, motive, t, e)?;
     }
     Ok(t)
@@ -352,7 +352,7 @@ fn mk_proof<C: SimpHost>(
         match kinds[i] {
             CongrKind::Fixed | CongrKind::Cast => {
                 let p = mk_proof(chk, ty1, kinds, i + 1)?;
-                crate::synth::mk_lambda_fvars(chk, &[lhs], p, false)
+                super::mk_lambda_fvars(chk, &[lhs], p, false)
             }
             CongrKind::Eq => {
                 // `type.bindingBody!.bindingBody!.instantiate #[← mkEqRefl lhs, lhs]`
@@ -366,10 +366,10 @@ fn mk_proof<C: SimpHost>(
                 let ty_sub = chk.instantiate_rev(b2, &[lhs, refl]);
                 let (rhs, ty2) = with_next(chk, ty1)?;
                 let (heq, ty3) = with_next(chk, ty2)?;
-                let motive = crate::synth::mk_lambda_fvars(chk, &[rhs, heq], ty3, false)?;
+                let motive = super::mk_lambda_fvars(chk, &[rhs, heq], ty3, false)?;
                 let sub = mk_proof(chk, ty_sub, kinds, i + 1)?;
                 let p = mk_eq_rec(chk, motive, sub, heq)?;
-                crate::synth::mk_lambda_fvars(chk, &[lhs, rhs, heq], p, false)
+                super::mk_lambda_fvars(chk, &[lhs, rhs, heq], p, false)
             }
             CongrKind::SubsingletonInst => {
                 // `type.bindingBody!.instantiate #[lhs]`
@@ -378,11 +378,11 @@ fn mk_proof<C: SimpHost>(
                 };
                 let ty_sub = chk.instantiate_rev(b1, &[lhs]);
                 let (rhs, ty2) = with_next(chk, ty1)?;
-                let motive = crate::synth::mk_lambda_fvars(chk, &[rhs], ty2, false)?;
+                let motive = super::mk_lambda_fvars(chk, &[rhs], ty2, false)?;
                 let sub = mk_proof(chk, ty_sub, kinds, i + 1)?;
                 let heq = mk_subsingleton_elim(chk, lhs, rhs)?;
                 let p = mk_eq_ndrec(chk, motive, sub, heq)?;
-                crate::synth::mk_lambda_fvars(chk, &[lhs, rhs], p, false)
+                super::mk_lambda_fvars(chk, &[lhs, rhs], p, false)
             }
         }
     })();

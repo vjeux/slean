@@ -5417,8 +5417,23 @@ fn encode(
         }
         TExprView::FVar(FVarId(i)) => {
             let locals = chk.ctx.native_locals.borrow();
-            let o = locals.get(&i)?;
-            Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+            match locals.get(&i) {
+                Some(o) => {
+                    Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+                }
+                None => {
+                    // A binder the engine opened under the name Meta's `mkFreshFVarId` gives it
+                    // (noted in `fvar_ngen`): a term that outlives it (an assignment
+                    // `elimMVarDeps` made) names it as Meta's state does.
+                    use slean_meta_arena::ArenaCtx as _;
+                    let idx = *chk.ctx.mctx().fvar_ngen.get(&i)?;
+                    let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+                    Expr::fvar(lean_types::lean::expr::FVarId::mk(Name::num(
+                        prefix,
+                        lean_obj::Nat::from_u64(idx),
+                    )))
+                }
+            }
         }
         TExprView::MData(m, b) => Expr::mdata(encode_mdata(chk, m)?, encode(chk, dec, b, memo)?),
         TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),

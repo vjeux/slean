@@ -835,7 +835,7 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         crate::synth::with_new_local_instances(chk, &[h], 0, None)?;
         let f = mk_const(chk, "False", &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
-        let lam = crate::synth::mk_lambda_fvars(chk, &[h], nc, false)?;
+        let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))

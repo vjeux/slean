@@ -76,7 +76,7 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
             let ex = chk.st.mk_apps(e, xs);
             let mut out = Vec::new();
             for val in preprocess(chk, ex, body)? {
-                out.push(crate::synth::mk_lambda_fvars(chk, xs, val, false)?);
+                out.push(super::mk_lambda_fvars(chk, xs, val, false)?);
             }
             Ok(out)
         });
