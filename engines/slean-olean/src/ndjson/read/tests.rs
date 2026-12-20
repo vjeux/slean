@@ -752,3 +752,74 @@ fn a_binder_naming_no_name_after_many_that_do_is_refused() {
         .expect("a binder naming no name is refused");
     assert!(err.msg.contains("undefined name"), "{}", err.msg);
 }
+
+/// spec 014 FR13: a held range's cold fields (a `let`'s name and body, a projection's
+/// structure, a constant's chunk-relative levels) read back and are rewritten in any order, the
+/// lookups starting from where the last one ended (a fix-up reads them in id order).
+#[test]
+fn held_cold_fields_in_any_order() {
+    let s = Store::new();
+    s.reserve_exprs(1024);
+    let bulk = s.bulk_exprs(1000, true);
+    let w = bulk.writer();
+    let raw = |id: u32| match id % 4 {
+        0 => RawExpr {
+            kind: ExprKind::Let,
+            bits: 0,
+            a: id + 1,
+            b: 0,
+            c: 0,
+            d: id + 2,
+        },
+        1 => RawExpr {
+            kind: ExprKind::Proj,
+            bits: 0,
+            a: id + 3,
+            b: 1,
+            c: 0,
+            d: 0,
+        },
+        2 => RawExpr {
+            kind: ExprKind::Const,
+            bits: 0,
+            a: id + 4,
+            b: 0,
+            c: id + 5,
+            d: id % 7,
+        },
+        _ => RawExpr {
+            kind: ExprKind::BVar,
+            bits: 0,
+            a: id,
+            b: 0,
+            c: 0,
+            d: 0,
+        },
+    };
+    for id in 1..200u32 {
+        assert!(w.claim_write(u64::from(id), raw(id)));
+    }
+    let mut held = w.finish().expect("one range").expect("ids");
+    let fields = |r: RawExpr| (r.kind, r.bits, r.a, r.b, r.c, r.d);
+    let mut order: Vec<u32> = (1..200).collect();
+    order.extend((1..200).rev());
+    order.extend((1..200).map(|k| 1 + (k * 37) % 199));
+    for &id in &order {
+        assert_eq!(fields(held.read(id)), fields(raw(id)), "expression {id}");
+    }
+    // Rewritten backwards (a constant's levels once interned, as the fix-up does), then read
+    // in id order.
+    let fixed = |id: u32| {
+        let mut r = raw(id);
+        if r.kind == ExprKind::Const {
+            (r.b, r.c, r.d) = (id + 9, 0, 0);
+        }
+        r
+    };
+    for id in (1..200u32).rev() {
+        held.write(id, fixed(id));
+    }
+    for id in 1..200u32 {
+        assert_eq!(fields(held.read(id)), fields(fixed(id)), "expression {id}");
+    }
+}

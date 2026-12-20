@@ -265,6 +265,7 @@ impl<'b> BulkWriter<'b> {
             lo,
             hi,
             colds,
+            at: std::cell::Cell::new(0),
         }))
     }
 }
@@ -278,6 +279,8 @@ pub struct Held<'b> {
     hi: u32,
     /// The cold fields of the expressions held (`let`s and projections), in id order.
     colds: Vec<(u32, Cold)>,
+    /// Where in `colds` the last lookup ended ([`Held::find`]).
+    at: std::cell::Cell<usize>,
 }
 
 impl Held<'_> {
@@ -286,10 +289,32 @@ impl Held<'_> {
         self.lo..self.hi
     }
 
+    /// `colds.binary_search_by_key(&id, ..)`, from where the last lookup ended when `id` is
+    /// there or just after (expressions are read and written again in id order: a fix-up pass).
+    #[inline]
+    fn find(&self, id: u32) -> Result<usize, usize> {
+        let k = self.at.get();
+        let key = |k: usize| self.colds.get(k).map(|&(i, _)| i);
+        let found = match key(k) {
+            Some(i) if i == id => Ok(k),
+            Some(i) if i < id => match key(k + 1) {
+                Some(j) if j == id => Ok(k + 1),
+                Some(j) if j > id => Err(k + 1),
+                None => Err(k + 1),
+                Some(_) => self.colds.binary_search_by_key(&id, |&(i, _)| i),
+            },
+            _ => self.colds.binary_search_by_key(&id, |&(i, _)| i),
+        };
+        if let Ok(k) | Err(k) = found {
+            self.at.set(k);
+        }
+        found
+    }
+
     /// The raw fields of expression `id` (held).
     pub fn read(&self, id: u32) -> RawExpr {
         assert!(self.range().contains(&id), "expression {id} is not held");
-        let cold = match self.colds.binary_search_by_key(&id, |&(i, _)| i) {
+        let cold = match self.find(id) {
             Ok(k) => self.colds[k].1,
             Err(_) => Cold::default(),
         };
@@ -302,7 +327,7 @@ impl Held<'_> {
         let (node, cold) = split_raw(&r);
         self.bulk.store.bulk_write_expr(id, node);
         let cold = self.bulk.kept(node.kind(), cold);
-        match self.colds.binary_search_by_key(&id, |&(i, _)| i) {
+        match self.find(id) {
             Ok(k) => self.colds[k].1 = cold,
             Err(k) if cold != Cold::default() => self.colds.insert(k, (id, cold)),
             Err(_) => {}
