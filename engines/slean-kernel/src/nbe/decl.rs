@@ -229,6 +229,44 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
+    /// The constants `value` names, each once, in the order a depth-first walk meets them.
+    fn value_constants(&self, value: ExprId) -> Vec<NameId> {
+        let mut out = Vec::new();
+        if value == ExprId::NONE {
+            return out;
+        }
+        let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
+        let mut stack = vec![value];
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match self.ex(e).shape() {
+                Shape::Const(c, _) => {
+                    if !out.contains(&c) {
+                        out.push(c);
+                    }
+                }
+                Shape::App(f, a) => {
+                    stack.push(a);
+                    stack.push(f);
+                }
+                Shape::Lam(t, b) | Shape::Pi(t, b) => {
+                    stack.push(b);
+                    stack.push(t);
+                }
+                Shape::Let(t, v) => {
+                    stack.push(self.st.let_body(e));
+                    stack.push(v);
+                    stack.push(t);
+                }
+                Shape::MData(_, x) | Shape::Proj(_, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        out
+    }
+
     fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
@@ -253,6 +291,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.block_defs.push(d.cval.name);
                 for &n in &d.all {
                     if n != d.cval.name
+                        && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
+                        && m.safety == d.safety
+                        && m.cval.level_params == d.cval.level_params
+                        && m.all == d.all
+                    {
+                        self.block_defs.push(n);
+                    }
+                }
+                // Mathlib's `compile_inductive` gives the members of its blocks (`Foo.rec✝`,
+                // `Foo.rec_1✝`, calling each other) their inductive types' `all`, none of them
+                // in it: in an export, the definitions the value names that share `d`'s
+                // safety, universe parameters and `all` are of its block. (A declaration's
+                // members get the block itself for `all`: `nbe_bridge`.)
+                for n in self.value_constants(d.value) {
+                    if n != d.cval.name
+                        && !self.block_defs.contains(&n)
                         && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
                         && m.safety == d.safety
                         && m.cval.level_params == d.cval.level_params

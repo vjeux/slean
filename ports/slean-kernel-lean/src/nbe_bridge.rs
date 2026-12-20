@@ -2199,8 +2199,18 @@ fn decode_own<B: TermsMut>(
             })));
         }
         LDeclView::MutualDefnDecl { defns } => {
+            // `add_mutual` adds every member of the block before it checks any value, whatever
+            // the members' `all` say: Mathlib's `compile_inductive` gives its partial
+            // definitions (`Foo.rec✝`, `Foo.rec_1✝`, calling each other) their inductive types'
+            // `all`, where slean-kernel looks for a partial definition's block.
+            let block: Vec<NameId> = defns
+                .iter()
+                .map(|v| dec.const_name(v.to_constant_val().name()))
+                .collect();
             for v in defns.iter() {
-                own.push(ExportDecl::Constant(ConstantInfo::Defn(dec.defn(v, true))));
+                let mut d = dec.defn(v, true);
+                d.all = block.clone();
+                own.push(ExportDecl::Constant(ConstantInfo::Defn(d)));
             }
         }
         LDeclView::InductDecl {
