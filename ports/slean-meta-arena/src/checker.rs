@@ -1811,11 +1811,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && !cheap_proj
             && let Some(&(r, names, beats)) = self.caches.whnf_core.get(&e.raw())
         {
-            // Meta never caches `whnfCore`: replay its names and heartbeats (spec 001 FR5).
+            // Meta never caches `whnfCore`, but `whnf` caches closed terms (`useWHNFCache`):
+            // replaying `beats` on closed `whnf_core` hits causes exponential `2^d` heartbeat
+            // blowups on DAG `decide` proofs (`PhysProofOS/BootProof.lean`). Only replay
+            // heartbeats for open (`has_fvar`) terms, matching `whnf` below (spec 001 FR5).
             if names != 0 {
                 self.ctx.replay_names(names);
             }
-            if beats != 0 {
+            if self.st.expr(e).has_fvar() && beats != 0 {
                 self.ctx.replay_heartbeats(beats);
                 C::whnf_enter(self, self.whnf_depth)?;
             }

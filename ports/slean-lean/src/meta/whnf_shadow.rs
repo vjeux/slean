@@ -2453,7 +2453,10 @@ fn reduce_rec(
     }
     major = match chk.st.expr_view(major) {
         TExprView::NatSmall(_) | TExprView::NatBig(_) => chk.nat_lit_to_constructor(major),
-        TExprView::Str(_) => chk.string_lit_to_constructor(major),
+        TExprView::Str(_) => {
+            let c = chk.string_lit_to_constructor(major);
+            chk.whnf(c)?
+        }
         _ => major,
     };
     major = cleanup_nat_offset_major(chk, major)?;
