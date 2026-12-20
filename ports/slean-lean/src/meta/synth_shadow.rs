@@ -545,9 +545,9 @@ impl SynthHost for MetaCtx<'_> {
         };
         // Not kept exporting, as the instances' memo ([`SynthHost::instances_memo_get`]): the
         // exported environment lacks the module's private constants, whose lookup throws there.
-        let exporting = state(chk).exporting;
+        // Nor for a key with a `let` variable ([`mentions_let_fvar`]).
+        let key = key.filter(|&k| !state(chk).exporting && !mentions_let_fvar(chk, k));
         let r = if let Some(k) = key
-            && !exporting
             && unify_holds(chk, &mut tree.memo, k)
         {
             Ok(tree.memo.unify[&k].result.clone())
@@ -563,7 +563,6 @@ impl SynthHost for MetaCtx<'_> {
             };
             let log = UNFOLD_LOG.with(|l| l.replace(prev)).unwrap_or_default();
             if let Some(k) = key
-                && !exporting
                 && let Ok(es) = &r
             {
                 tree.memo.unify.insert(
@@ -683,7 +682,7 @@ impl SynthHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: ExprId,
     ) -> Option<std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>> {
-        if state(chk).exporting {
+        if state(chk).exporting || mentions_let_fvar(chk, key) {
             return None;
         }
         let mut tree = state(chk).tree.take()?;
@@ -705,6 +704,9 @@ impl SynthHost for MetaCtx<'_> {
         key: ExprId,
         v: std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>,
     ) {
+        if mentions_let_fvar(chk, key) {
+            return;
+        }
         let env = chk.ctx.env.as_obj().clone();
         let s = state(chk);
         if s.exporting {
@@ -2221,6 +2223,49 @@ fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, ty: ExprId) -
         Some(r)
     }
     go(chk, ty, &mut FxHashMap::default())
+}
+
+/// Whether `e` mentions a `let` variable of the question's local context. What Meta's
+/// discrimination tree finds for such a term (`getUnify` unfolds the variable) holds only while
+/// the variable's value does, and the decoder's number for it outlives a name generator restarted
+/// to give its `FVarId` to another variable (Lean's tests/elab/tc_cache_persist_fvar: a variable in
+/// one command, a `let` variable with value `Nat` in the next): the candidates' memos keep nothing
+/// for it.
+fn mentions_let_fvar(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
+    use slean_meta_arena::ReduceCtx as _;
+    if !chk.st.expr(e).has_fvar() {
+        return false;
+    }
+    let mut stack = vec![e];
+    let mut seen = FxHashSet::default();
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            TExprView::FVar(fv) => {
+                if fv.0 & FOREIGN_FVAR != 0 && chk.ctx.foreign_is_let(&mut chk.st, fv) {
+                    return true;
+                }
+            }
+            TExprView::App(f, a) => {
+                stack.push(f);
+                stack.push(a);
+            }
+            TExprView::Lam(_, d, b, _) | TExprView::Pi(_, d, b, _) => {
+                stack.push(d);
+                stack.push(b);
+            }
+            TExprView::Let(_, t, v, b, _) => {
+                stack.push(t);
+                stack.push(v);
+                stack.push(b);
+            }
+            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => stack.push(b),
+            _ => {}
+        }
+    }
+    false
 }
 
 fn unify_holds(
