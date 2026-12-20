@@ -45,6 +45,13 @@ pub trait ReduceCtx: Sized {
     /// fact is cached by its terms alone and no question declines on one.
     const MVARS: bool = false;
 
+    /// The stack the calling thread has left below the caller, in bytes, when the host knows it
+    /// (its threads' sizes are its own): the engine's recursion may use most of it before it
+    /// stops (spec 027 FR20, [`crate::checker::stack_budget`]). `None`: a fixed few MiB.
+    fn stack_room() -> Option<usize> {
+        None
+    }
+
     /// The kernel's recursor and quotient rules apply to an application whose head
     /// `whnf_core` left unchanged. Off, the context reduces recursors and quotients itself
     /// ([`ReduceCtx::reduce_app`], Meta's `reduceRec` and `reduceQuotRec`).

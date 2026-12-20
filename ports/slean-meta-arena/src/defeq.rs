@@ -50,13 +50,11 @@ macro_rules! when_undef {
     };
 }
 
-/// The stack the engine may use below its outermost question, in bytes: deeper declines
-/// (matches `maxRecDepth` up to several thousand frames on slean's worker stacks).
-const STACK_BUDGET: usize = 4 << 20;
-
 thread_local! {
-    /// The address of a local of the outermost question's frame (0: none running).
-    static STACK_BASE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The address of a local of the outermost question's frame (0: none running), and the stack
+    /// the question may use below it ([`crate::checker::stack_budget`]): deeper stops with
+    /// `maxRecDepth`'s error, as Lean's recursion would run out of its thread's stack.
+    static STACK_BASE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
@@ -233,13 +231,13 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         return decline("isDefEq: too deep");
     }
     let here = std::ptr::addr_of!(d) as usize;
-    let base = STACK_BASE.with(|b| {
+    let (base, budget) = STACK_BASE.with(|b| {
         if d == 0 {
-            b.set(here);
+            b.set((here, crate::checker::stack_budget::<C>()));
         }
         b.get()
     });
-    if base.abs_diff(here) > STACK_BUDGET {
+    if base.abs_diff(here) > budget {
         C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
         return decline("isDefEq: the engine's stack budget");
     }

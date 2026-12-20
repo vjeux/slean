@@ -177,6 +177,21 @@ impl Caches {
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
 const DEFAULT_STACK_ROOM: usize = 4 << 20;
 
+/// The stack a native question may recurse into, below where it starts (spec 027 FR20): the room
+/// the host says its thread has left ([`ReduceCtx::stack_room`]) but 32 MiB, kept for what runs
+/// above and after it (half the room when that is under 64 MiB), else [`DEFAULT_STACK_ROOM`].
+/// Lean's threads have stacks of 1 GiB (`LEAN_DEFAULT_THREAD_STACK_SIZE`), where Lean recurses
+/// as deep as `maxRecDepth` lets it: 4 MiB below a question stopped a `set_option maxRecDepth
+/// 100000` comparison of a long string literal with `String.ofList` of its characters with a
+/// false `maxRecDepth` error.
+pub fn stack_budget<C: ReduceCtx>() -> usize {
+    match C::stack_room() {
+        Some(room) if room > 64 << 20 => room - (32 << 20),
+        Some(room) => room / 2,
+        None => DEFAULT_STACK_ROOM,
+    }
+}
+
 /// A constant found in the environment or in the overlay of an inductive block being
 /// added.
 pub enum CRef<'e> {
@@ -467,7 +482,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             value_missing: false,
             e,
         };
-        c.set_stack_room(DEFAULT_STACK_ROOM);
+        c.set_stack_room(stack_budget::<C>());
         c
     }
 

@@ -1818,6 +1818,15 @@ impl ReduceCtx for MetaCtx<'_> {
     const FOREIGN_FVARS: bool = true;
     const KERNEL_RECURSORS: bool = false;
     const MVARS: bool = true;
+
+    /// The room below the caller on Lean's thread (spec 027 FR20): 1 GiB stacks
+    /// (`slean_rt::init::thread_stack_size`), less what the elaboration holds above.
+    fn stack_room() -> Option<usize> {
+        let low = slean_rt::init::current_thread_stack_low()?;
+        let marker = 0u8;
+        let sp = std::hint::black_box(&marker) as *const u8 as usize;
+        Some(sp.saturating_sub(low))
+    }
     const META_LEVELS: bool = true;
 
     /// Metavariables Meta had assigned were decoded as their values: a value here is one the
@@ -6045,10 +6054,12 @@ fn new_meta_ctx<'a>(m: &MetaM<'_>, dec: &'a mut Dec) -> MetaCtx<'a> {
                 .max_rec_depth()
                 .to_u64()
                 .unwrap_or(512);
+            // `maxRecDepth` itself (0: no limit): the engine's stack budget bounds it as the
+            // thread's stack bounds Lean (`slean_meta_arena::checker::stack_budget`).
             if max == 0 {
-                8192
+                u32::MAX
             } else {
-                max.clamp(512, 8192) as u32
+                max.max(512).min(u64::from(u32::MAX)) as u32
             }
         },
         whnf_rec_budget: {
