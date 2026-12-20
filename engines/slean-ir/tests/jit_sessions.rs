@@ -3,8 +3,8 @@
 //! declaration), and a constant may hold its session's `[init]` values (FR5), so the value it reads
 //! is the calling session's, which the interpreter computes the first time that session reads it;
 //! the environment a session records for compiled code's calls back into the interpreter on its
-//! other threads is the environment's shared copy, and a session that recorded none calls back
-//! with the one a session recorded last.
+//! other threads is the environment's shared copy (never one it would have to mark), and a
+//! session that recorded none calls back with the one a session recorded last.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -308,4 +308,82 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
     bind(0);
     assert_eq!(v, 90, "session 9's own value");
     drop(jit);
+}
+
+/// An environment of a thread's objects (`shared_if_multi_threaded` declines), which counts the
+/// copies made by marking (`shared`).
+struct ThreadsOwn(Decls, Arc<AtomicUsize>);
+
+impl Env for ThreadsOwn {
+    fn code(&self, f: FnId) -> Option<Arc<Code>> {
+        self.0.code(f)
+    }
+    fn symbol_stem(&self, f: &Name) -> String {
+        self.0.symbol_stem(f)
+    }
+    fn export_name(&self, f: &Name) -> Option<String> {
+        self.0.export_name(f)
+    }
+    fn has_init_attr(&self, f: &Name) -> bool {
+        self.0.has_init_attr(f)
+    }
+    fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+        self.0.regular_init_fn_name(f)
+    }
+    fn sorry_dep(&self, f: &Name) -> Option<Name> {
+        self.0.sorry_dep(f)
+    }
+    fn main_returns_uint32(&self) -> bool {
+        false
+    }
+    fn identity(&self) -> (usize, usize) {
+        (abi::lean_box(5) as usize, abi::lean_box(0) as usize)
+    }
+    fn closure_ctx(&self) -> (Obj, Obj) {
+        (abi::lean_box(0), abi::lean_box(0))
+    }
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
+        self.1.fetch_add(1, Ordering::Relaxed);
+        self.0.shared()
+    }
+    fn shared_if_multi_threaded(&self) -> Option<Arc<SharedEnv>> {
+        None
+    }
+}
+
+/// spec 044 FR27: a session's interpreter running at top level on an environment of its thread's
+/// objects records nothing and marks nothing (marking the environment being elaborated made its
+/// every later in-place update copy); an environment code is compiled in, multi-threaded, is
+/// recorded as the bound session's.
+#[test]
+fn a_sessions_environment_is_recorded_without_marking_it() {
+    setup();
+    let marked = Arc::new(AtomicUsize::new(0));
+    let own: Arc<dyn Env> = Arc::new(ThreadsOwn(
+        Decls {
+            decls: decls(),
+            codes: Mutex::new(HashMap::new()),
+        },
+        marked.clone(),
+    ));
+    bind(11);
+    slean_ir::interp::with_interpreter(own, None, |_| ());
+    let recorded = slean_ir::interp::session_env();
+    let compiled: Arc<SharedEnv> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    slean_ir::interp::note_compiled_env(&compiled);
+    let after = slean_ir::interp::session_env().expect("session 11's environment");
+    bind(0);
+    assert!(
+        recorded.is_none(),
+        "an environment of the thread's objects is not recorded"
+    );
+    assert_eq!(marked.load(Ordering::Relaxed), 0, "nothing marked");
+    assert_eq!(
+        Arc::as_ptr(&after) as *const (),
+        Arc::as_ptr(&compiled) as *const (),
+        "the environment code is compiled in is the session's"
+    );
 }

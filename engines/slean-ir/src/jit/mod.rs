@@ -210,6 +210,8 @@ pub fn compile_hot(
     code: &crate::code::Code,
     known: &crate::interp::KnownCodes,
 ) {
+    let shared: Arc<crate::interp::SharedEnv> = env.clone();
+    interp::note_compiled_env(&shared);
     let start = std::time::Instant::now();
     let r = hot_batch(&env, code, known);
     // Its declaration not given now (the module being elaborated, spec 015 FR10): counted

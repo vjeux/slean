@@ -373,6 +373,15 @@ pub trait Env {
     fn shared(&self) -> Option<Arc<SharedEnv>> {
         None
     }
+
+    /// [`Env::shared`] if this environment's objects are multi-threaded already, `None` if
+    /// sharing it would have to mark them: spec 044 FR27's record of a session's environment
+    /// ([`note_session_env`]) marks nothing, since marking the environment a session is
+    /// elaborating made every later in-place update of it copy, and its walk of what changed was
+    /// 1.8% of a cold Mathlib build's cycles.
+    fn shared_if_multi_threaded(&self) -> Option<Arc<SharedEnv>> {
+        self.shared()
+    }
 }
 
 /// spec 003 FR21: an environment any thread may use: one holding no object of a thread, or holding
@@ -875,9 +884,20 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     // Other threads of the session take references to its objects (spec 044 FR27): their counts
     // must be atomic, or two threads updating one at once lose updates and free it early (spec 003
     // FR21: only a `SharedEnv` goes in the map).
-    if let Some(shared) = env.shared() {
+    if let Some(shared) = env.shared_if_multi_threaded() {
         *last_session_env().write().unwrap() = Some(shared.clone());
         session_envs().write().unwrap().insert(s, shared);
+    }
+}
+
+/// Records `env`, an environment code is compiled in (multi-threaded, as compiled code's are), as
+/// the bound session's ([`session_envs`]) and the one recorded last: a session whose environment
+/// is never multi-threaded when its interpreter runs at top level has one so (spec 044 FR27).
+pub fn note_compiled_env(env: &Arc<SharedEnv>) {
+    let s = abi::session_id();
+    *last_session_env().write().unwrap() = Some(env.clone());
+    if s != 0 {
+        session_envs().write().unwrap().insert(s, env.clone());
     }
 }
 

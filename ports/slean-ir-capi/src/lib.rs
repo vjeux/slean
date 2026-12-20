@@ -800,6 +800,17 @@ impl<O: Objects> Env for LeanEnv<O> {
     fn shared(&self) -> Option<Arc<SharedEnv>> {
         Some(Arc::new(self.shared_copy()))
     }
+
+    fn shared_if_multi_threaded(&self) -> Option<Arc<SharedEnv>> {
+        // The environment is marked by nothing here: only its options (a small map) are.
+        let env = as_raw(self.env()) as Obj;
+        // SAFETY: a valid object (the environment this value borrows or holds), checked not
+        // scalar before its header is read.
+        if !abi::lean_is_scalar(env) && unsafe { abi::lean_is_st(env) } {
+            return None;
+        }
+        Some(Arc::new(self.shared_copy()))
+    }
 }
 
 /// spec 003 FR21: only an environment of multi-threaded objects compiles code, which any thread
