@@ -1439,8 +1439,14 @@ impl Core<'_> {
             let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();
             let is_exported = is_exported && i.is_exported();
             let needs_ir_trans = needs_ir_trans || (!self.load_ir_sig && needs_data && i.is_meta());
+            // spec 015 FR47: a module whose native code stock Lake loads into this process (a
+            // precompiled library's) runs here through its IR, its private declarations included:
+            // the `[builtin_init]` registrations it runs as its native initializer would, and the
+            // code they register. Its IR is read as for `import all`, whatever the import.
+            let native = crate::compiler_ir::compiler::init_attr::is_native_import(i.module());
             let needs_ir = needs_ir_trans
                 || import_all
+                || native
                 || level > OLeanLevel::Exported as u8
                 || (self.load_ir_sig && needs_data);
             if !needs_data && !needs_ir {
@@ -1461,7 +1467,8 @@ impl Core<'_> {
                 let is_exported = is_exported || mi.to_import().is_exported();
                 let needs_data = needs_data || mi.has_data();
                 let needs_ir_trans = needs_ir_trans || m.needs_ir_trans();
-                let needs_ir = needs_ir_trans || import_all || (self.load_ir_sig && needs_data);
+                let needs_ir =
+                    needs_ir_trans || import_all || native || (self.load_ir_sig && needs_data);
                 let ir_phases = if ir_phases == mi.ir_phases() {
                     ir_phases
                 } else {

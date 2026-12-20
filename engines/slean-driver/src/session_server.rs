@@ -17,14 +17,14 @@
 //! A run of a file (one of its arguments a `.lean` file) asks the server of its environment
 //! ([`client`]): its socket is named after the `lean` binary (path, size and modification time),
 //! the directory and the environment (every variable but the shell's `PWD`, `OLDPWD`, `SHLVL` and
-//! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR21: a session runs no package's native
-//! code, as in a lake worker), so a run only ever runs in a server its own command would have
-//! started. An environment's first run runs by itself while its server starts beside it (one start
+//! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR47: a run that names native imports runs
+//! by itself, below), so a run only ever runs in a server its own command would have started. An environment's first run runs by itself while its server starts beside it (one start
 //! at a time); at most [`MAX_SERVERS`] live in a user's runtime directory, and
 //! a server ends after [`IDLE_S`] seconds without a run. The language server starts one for its
 //! workers ([`ENV`]), which ends with it. Declined, and run by the client itself: an option that
 //! changes the process, plugins or dynamic libraries (on the command line or through the setup
-//! file: native code with globals of its own, FR12), `--no-proof-cache`, and any run once the
+//! file: native code with globals of its own, FR12), native imports (spec 015 FR47: their
+//! initializers run in the process that runs them), `--no-proof-cache`, and any run once the
 //! server holds more than its memory budget (it then ends when its sessions did).
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -614,6 +614,14 @@ pub fn client(args: &[String]) -> Option<i32> {
     }
     // A file's run: Lake's module runs name the file before their output options.
     if !args.iter().any(|a| a.ends_with(".lean")) {
+        return None;
+    }
+    // spec 015 FR47: a run that imports modules stock Lake runs natively (a precompiled library's,
+    // listed in `SLEAN_INTERNAL_NATIVE_IMPORTS`) runs by itself, as a run loading plugins or
+    // dynamic libraries does ([`crate::worker_decline::served`]): their initializers, which
+    // register what the run then uses (a `@[builtin_term_parser]`'s syntax), run in the process
+    // that reads the list, and a server's session ran none of them (loogle's `⊢` quotations).
+    if std::env::var_os(NATIVE_IMPORTS).is_some_and(|v| !v.is_empty()) {
         return None;
     }
     let cwd = std::env::current_dir().ok()?;

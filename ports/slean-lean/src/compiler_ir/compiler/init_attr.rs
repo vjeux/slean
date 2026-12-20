@@ -57,7 +57,7 @@ fn dotted(n: &Name) -> String {
 /// this process (a precompiled library's shared library, among its `--setup` plugins) and that
 /// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such modules,
 /// which slean's `lake` writes for each module it builds so.
-fn is_native_import(module: &Name) -> bool {
+pub(crate) fn is_native_import(module: &Name) -> bool {
     let s = NATIVE_IMPORTS.get_or_init(|| {
         native_imports_of(std::env::var_os("SLEAN_INTERNAL_NATIVE_IMPORTS").map(Into::into))
     });
@@ -772,8 +772,14 @@ fn run_init_attr_for_mod_inits(
 ) -> Result<Ran, IoError> {
     use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
-    let init_runtime = runs_runtime_inits(opts, &m);
     let module = m.to_import().module().clone();
+    // spec 015 FR47: a precompiled module's native code is loaded as a plugin, whose initializer
+    // runs its runtime phase's initializers, `[builtin_init]` ones included (EmitC's runtime
+    // initializer with `builtin`), whatever the import's phases: so do its initializers here (an
+    // importer under the module system imports it for its runtime only, and loogle's
+    // `@[builtin_term_parser]`s were never registered for its own `⊢` quotations).
+    let native = is_native_import(&module);
+    let init_runtime = runs_runtime_inits(opts, &m) || native;
     let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
         &env, mod_idx,
     );
@@ -839,7 +845,7 @@ fn run_init_attr_for_mod_inits(
     };
     // spec 015 FR21: a module whose native code stock Lake would have loaded here, run natively
     // without it, runs its `[builtin_init]` initializers too, as its native initializer does.
-    let mut all = if is_native_import(&module) {
+    let mut all = if native {
         module_entries(crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get())
     } else {
         Vec::new()
