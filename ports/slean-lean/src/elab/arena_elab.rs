@@ -1190,8 +1190,13 @@ fn lower_syntax(
             let expanded = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    tem::with_fresh_macro_scope_r(m, |m| {
-                        crate::elab::util::expand_macro_r(m, ctx.env.clone(), &cur_stx, &cur_kind)
+                    // `elabTerm stx`'s `withRef stx`: the expansion's synthesized syntax takes its
+                    // position from the syntax expanded (not from the root's).
+                    let env = ctx.env.clone();
+                    tem::with_ref(m, &cur_stx, |m| {
+                        tem::with_fresh_macro_scope_r(m, |m| {
+                            crate::elab::util::expand_macro_r(m, env, &cur_stx, &cur_kind)
+                        })
                     })
                     .map(Some)
                 },
@@ -1334,7 +1339,12 @@ fn lower_op_operand(
         let expanded = lean_obj::except::try_catch(
             m,
             |m| {
-                crate::elab::util::expand_macro_r(m, ctx.env.clone(), &cur_stx, &cur_kind).map(Some)
+                // `Op.toTree.go`'s `withRef s`.
+                let env = ctx.env.clone();
+                tem::with_ref(m, &cur_stx, |m| {
+                    crate::elab::util::expand_macro_r(m, env, &cur_stx, &cur_kind)
+                })
+                .map(Some)
             },
             // Non-runtime macro exception -> decline lowering so `elab_term_aux` reports it.
             |_, _ex| Ok(None),

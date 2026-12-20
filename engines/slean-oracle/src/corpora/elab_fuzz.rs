@@ -227,6 +227,44 @@ impl Gen {
         }
     }
 
+    /// Instances and coercions the elaborator works out later: literals of a type not yet known
+    /// (default instances), failing instances, coercions inside operator trees, `·` functions.
+    fn frag_pending(&mut self) {
+        let n = self.num();
+        let d = self.fresh("d");
+        match self.rng.below(20) {
+            0 => self.cmd(&format!("#check fun x => x + {n}")),
+            1 => self.cmd(&format!("example := (fun x => x * {n}) 3")),
+            2 => self.cmd(&format!("#check ({n} : _) + 3")),
+            3 => self.cmd(&format!("#check ({n} : String)")),
+            4 => self.cmd(&format!("example : String := {n} + 2")),
+            5 => self.cmd("#check fun (b : Bool) => b + 1"),
+            6 => self.cmd("#check fun (n : Nat) (i : Int) => n + i"),
+            7 => self.cmd(&format!("#check fun (n : Nat) (i : Int) => i + n * {n}")),
+            8 => self.cmd("#check fun (a : Nat) (b : Fin 3) => a + b"),
+            9 => {
+                self.cmd(&format!("def {d} := let y := {n}; y + 1"));
+                self.cmd(&format!("#eval {d}"));
+            }
+            10 => self.cmd("#check fun (f : Nat → Int) (m : Nat) => f m + m"),
+            11 => self.cmd("#check fun {α} [Inhabited α] (xs : List α) => xs.headD default"),
+            12 => self.cmd(&format!("#eval (2 : Nat) ^ {} + (3 : Int)", n % 4)),
+            13 => self.cmd(&format!(
+                "#check fun x : Nat => (x, x + {n}, (x : Int) - {n})"
+            )),
+            14 => self.cmd(&format!("#check fun (x : Float) => x + {n}")),
+            15 => self.cmd(&format!("#check fun (s : String) => s ++ toString {n}")),
+            16 => self.cmd(&format!("#check [1, 2, {n}].map (· + 1)")),
+            17 => self.cmd("#check fun x y => x + y = y + x"),
+            18 => self.cmd(&format!(
+                "example : ∃ x, x + {n} = {n} + x := ⟨0, by omega⟩"
+            )),
+            _ => self.cmd(&format!(
+                "#check fun (x : Int) (h : x > {n}) => (x.toNat, h)"
+            )),
+        }
+    }
+
     fn frag_eta(&mut self) {
         match self.rng.below(4) {
             0 => self.cmd("example (p : Nat × Nat) : p = (p.1, p.2) := rfl"),
@@ -335,7 +373,7 @@ fn program(i: usize) -> String {
     }
     let frags = 3 + g.rng.below(4);
     for _ in 0..frags {
-        match g.rng.below(11) {
+        match g.rng.below(12) {
             0 => g.frag_binop(),
             1 => g.frag_universes(),
             2 => g.frag_named_inst(),
@@ -346,6 +384,7 @@ fn program(i: usize) -> String {
             7 => g.frag_dot(),
             8 => g.frag_ctor(),
             9 => g.frag_explicit(),
+            10 => g.frag_pending(),
             _ => g.frag_module_decls(),
         }
     }
