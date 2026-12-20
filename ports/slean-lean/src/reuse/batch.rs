@@ -500,41 +500,6 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
     });
 }
 
-/// Where the language server's splice of a version stands ([`lsp_splice`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LspSplice {
-    /// Armed for the version, the processor not at the cut yet.
-    Pending,
-    /// The later commands were spliced.
-    Spliced,
-    /// Not armed for the version, or declined.
-    No,
-}
-
-/// spec 043 FR12: where the splice of the version whose text is `text` (the document's object, as
-/// [`arm_kept`] got it) stands: the fast report (spec 031 FR99) waits for the decision, and
-/// stands down for a spliced version, whose run ends at once and reports the moved commands'
-/// references before it says the file is processed.
-pub fn lsp_splice(text: &lean_obj::LString) -> LspSplice {
-    let armed_cell = ARMED.get();
-    let armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(a) = armed.as_ref() else {
-        return LspSplice::No;
-    };
-    match &a.lsp {
-        Some(t) if t.new_text.get().as_obj().ptr_eq(text.as_obj()) => {
-            if !a.decided {
-                LspSplice::Pending
-            } else if a.spliced {
-                LspSplice::Spliced
-            } else {
-                LspSplice::No
-            }
-        }
-        _ => LspSplice::No,
-    }
-}
-
 /// spec 043 FR1: at the start of the command at byte `pos` of the new text `input`, after the
 /// edited commands left `cmd_state`, the later commands' snapshots taken from the loaded snapshot
 /// (the last one's state patched, FR3) when none of them read what the edited commands changed;

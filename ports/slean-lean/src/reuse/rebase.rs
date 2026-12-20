@@ -457,8 +457,14 @@ impl<'a> Rebase<'a> {
 
     fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
         let t = self.opt_tree(s.info_tree_q())?;
+        // When lines moved, its messages move too, with a fresh cell for the interactive
+        // diagnostics the reporter memorizes (the fast report of the next version reads them, spec
+        // 031 FR99); the old cell holds the old lines.
         let s = if self.dl != 0 {
-            crate::reuse::batch::shift_snapshot(s, self.dl)
+            use lean_types::lean::language::basic::{DiagnosticsApi as _, SnapshotApi as _};
+            let log = crate::reuse::batch::shift_log(s.diagnostics().msg_log(), self.dl);
+            s.clone()
+                .with_diagnostics(crate::elab::language::basic::of_message_log(log))
         } else {
             s.clone()
         };

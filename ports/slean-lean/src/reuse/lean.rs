@@ -36,7 +36,7 @@ pub struct Commands {
     pub cmds: Vec<CommandParsedSnapshot>,
 }
 
-fn byte_pos(p: &lean_types::init::prelude::PosRaw) -> usize {
+pub fn byte_pos(p: &lean_types::init::prelude::PosRaw) -> usize {
     p.byte_idx().to_u64().unwrap_or(0) as usize
 }
 
@@ -65,10 +65,11 @@ pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
     })
 }
 
-/// The commands of a processed file up to the first one starting at or after byte `until` (that
-/// one included), waiting only for those to be parsed: a command is parsed once the commands
-/// before it have elaborated (their notations may change the parser), so the commands after an
-/// edit need not elaborate first. The last one's span runs to the end of the text.
+/// The commands of a processed file that start before byte `until`, waiting only for those to be
+/// parsed: a command is parsed once the commands before it have elaborated (their notations may
+/// change the parser), so neither the command at `until` nor the ones after it are waited for (the
+/// language server's splice, spec 043 FR12, gives the command at an edit's cut). The last one's
+/// span runs to the end of the text; its parser position tells where the next one starts.
 pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands> {
     let parsed = snap.result_q().get()?;
     let header_end = byte_pos(parsed.parser_state().pos());
@@ -79,9 +80,8 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
     let mut cmds = Vec::new();
     let mut start = header_end;
     loop {
-        let this_start = start;
         start = byte_pos(cmd.parser_state().pos());
-        let next = if this_start < until {
+        let next = if start < until {
             cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone())
         } else {
             None

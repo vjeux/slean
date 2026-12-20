@@ -1112,6 +1112,9 @@ struct Rs {
     has_blocked: bool,
     all_info_trees: Vec<InfoTree>,
     new_info_trees: Vec<InfoTree>,
+    /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
+    /// sends none until its final ones.
+    refs_sent: bool,
     has_fatal: bool,
     /// The version's fast report (spec 031 FR99), when its decision was started.
     fast: Option<fast_report::Reporting>,
@@ -1123,6 +1126,7 @@ impl Rs {
             has_blocked: s.has_blocked(),
             all_info_trees: s.all_info_trees().iter().cloned().collect(),
             new_info_trees: s.new_info_trees().iter().cloned().collect(),
+            refs_sent: false,
             has_fatal: s.has_fatal(),
             fast: None,
         }
@@ -1175,7 +1179,10 @@ fn report_handle_tasks(
                     _ => None,
                 })
                 .collect();
-            f.poll(ctx, doc, cancel_tk, &starts);
+            if f.poll(ctx, doc, cancel_tk, &starts, &st.all_info_trees) {
+                st.refs_sent = true;
+                st.new_info_trees.clear();
+            }
         }
         // All of `ts` are (likely) in progress: report them. When none of them has a range, the
         // client takes the file for processed: the references of the commands reported so far go
@@ -1183,9 +1190,10 @@ fn report_handle_tasks(
         // by the watchdog (the reporter sends them only after it waited once, and a run whose
         // commands were spliced, spec 043 FR12, may wait only for tasks without a range).
         if !st.quiet() {
-            if ts
-                .iter()
-                .all(|t| !matches!(t.reporting_range().view(), ReportingRangeView::Some { .. }))
+            if !st.refs_sent
+                && ts
+                    .iter()
+                    .all(|t| !matches!(t.reporting_range().view(), ReportingRangeView::Some { .. }))
             {
                 report_flush_info_trees(ctx, doc, st);
             }
@@ -1346,7 +1354,7 @@ fn report_handle_node(
     if let Some(itree) = element.info_tree_q().get() {
         let mut new_info_trees = st.new_info_trees.clone();
         new_info_trees.push(itree.clone());
-        if st.has_blocked {
+        if st.has_blocked && !st.refs_sent {
             let n = mk_ilean_info_update_notification(
                 doc.meta().clone(),
                 &lean_obj::LArray::from_vec(new_info_trees.clone()),
@@ -1504,6 +1512,7 @@ pub(crate) fn report_snapshots_fast(
             has_blocked: false,
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
+            refs_sent: false,
             has_fatal: false,
             fast,
         };
@@ -1552,6 +1561,9 @@ pub(crate) fn report_snapshots_fast(
             doc.meta().clone(),
             &lean_obj::LArray::from_vec(st.all_info_trees),
         );
+        if !st.has_fatal {
+            fast_report::keep_refs(doc.init_snap(), n.param());
+        }
         let msg = notification_msg(
             &n,
             crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
