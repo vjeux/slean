@@ -263,7 +263,7 @@ fn get_slot(
     async_decl: &Name,
 ) -> Option<Obj> {
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
-    // spec 011 FR30: an extension registered since the states were made has its initial state
+    // spec 011: an extension registered since the states were made has its initial state
     let at = |exts: &LArray<Obj>| exts.get(idx).cloned().or_else(|| initial_state(ext));
     let local = env.base().private().extensions();
     let branch = match async_mode.view() {
@@ -582,7 +582,9 @@ pub fn get_module_ir_entries(
         Some(s) => s.clone(),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
-    imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
+    let entries = imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()));
+    // spec 017 FR59: a pack-held module's IR declarations, built when first read.
+    crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries)
 }
 /// `PersistentEnvExtension.getState ext env asyncMode asyncDecl genRecorded`: the state part of
 /// `EnvExtension.getState` (recorded there).
@@ -2361,7 +2363,7 @@ pub fn register_env_extension(
 }
 
 /// [`register_env_extension`] in the slot `slot` when a persistent extension is registered again
-/// under its name (spec 011 FR30: its index, the index every environment holds its state at, and
+/// under its name (spec 011: its index, the index every environment holds its state at, and
 /// its generation index stay; its entry in the registry is the new one), else in a new slot.
 fn register_env_extension_at(
     slot: Option<usize>,
@@ -2387,7 +2389,7 @@ fn register_env_extension_at(
     Ok(ext)
 }
 
-// ---- spec 011 FR30: the module whose initializers registered each persistent extension ----
+// ---- spec 011: the module whose initializers registered each persistent extension ----
 
 thread_local! {
     /// The hash of the name of the module whose `[init]` declarations this thread runs
@@ -2408,7 +2410,7 @@ pub(crate) fn name_hash(n: &Name) -> u64 {
 /// Whether a module's `[init]` declarations ran in this process ([`running_inits_of`]).
 static RAN_INITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
+/// spec 011: `f`, run as the `[init]` declarations of the module `module`: the persistent
 /// extensions they register are that module's ([`defined_outside`]), and so is what they add to
 /// another registry ([`initializing_module`]).
 pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
@@ -2419,7 +2421,7 @@ pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// spec 011 FR32: whether a module's `[init]` declarations ran in this process. An import image's
+/// spec 011: whether a module's `[init]` declarations ran in this process. An import image's
 /// initializers' state, which replaces the cells' values with what they held in the saving
 /// process, is then not restored: the image's modules' initializers run instead (those that ran
 /// are skipped, `interpretedModInits`), and what they register is tagged as it is.
@@ -2427,7 +2429,7 @@ pub fn module_inits_ran() -> bool {
     RAN_INITS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// spec 011 FR32: the module whose `[init]` declarations this thread runs, by the hash of its name
+/// spec 011: the module whose `[init]` declarations this thread runs, by the hash of its name
 /// (`Name.hash`), or `None` outside them (the binary's builtin initialization, part of every
 /// import closure). A process-wide registry that `initialize` declarations fill tags each entry
 /// with it, so that each environment sees the entries of its own imports ([`closure_rank`]), as a
@@ -2436,7 +2438,7 @@ pub fn initializing_module() -> Option<u64> {
     INIT_MODULE.with(std::cell::Cell::get)
 }
 
-/// spec 011 FR32: the rank of a registry entry tagged with [`initializing_module`] in the view of
+/// spec 011: the rank of a registry entry tagged with [`initializing_module`] in the view of
 /// `env`'s imports: 0 for an untagged entry (builtin), 1 + the module's index for one of `env`'s
 /// modules, and `None` for an entry of another import closure (left out). Sorting the entries
 /// kept by their rank, stably, orders them as a fresh process importing `env`'s modules registers
@@ -2452,11 +2454,11 @@ pub fn closure_rank(env: &LeanEnvironment) -> impl Fn(Option<u64>) -> Option<usi
     }
 }
 
-/// spec 011 FR32: whether the registries' scope is the process rather than each environment's
+/// spec 011: whether the registries' scope is the process rather than each environment's
 /// imports ([`set_process_scope`]).
 static PROCESS_SCOPE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 011 FR32: the registries initializers fill are seen whole by every environment of this
+/// spec 011: the registries initializers fill are seen whole by every environment of this
 /// process, in registration order, as Lean's process-global ones are: a REPL session, which the
 /// reference REPL runs in one process, sees what its earlier commands' imports registered in its
 /// later environments (its later headers' environments included).
@@ -2528,10 +2530,10 @@ pub fn visible_order(
     Some(kept.into_iter().map(|(_, i)| i).collect())
 }
 
-/// The three registries' tags in an import image's initializers' state (spec 011 FR19): a hit
+/// The three registries' tags in an import image's initializers' state (spec 011): a hit
 /// replaces the arrays with the saving process's, and these with their tags. Registered before any
 /// import saves or restores (the builtin linters register first, at the binary's initialization).
-/// spec 011 FR32: a registry whose entries are a list or an array in registration order: the
+/// spec 011: a registry whose entries are a list or an array in registration order: the
 /// tag of each entry ([`initializing_module`]), kept with import images' initializers' state as
 /// the participant `label` ([`list_tags!`] declares one).
 pub struct ListTags {
@@ -2582,7 +2584,7 @@ impl ListTags {
     }
 }
 
-/// spec 011 FR32: declares a static [`ListTags`] named `$tags`, saved with import images'
+/// spec 011: declares a static [`ListTags`] named `$tags`, saved with import images'
 /// initializers' state as `$label`.
 macro_rules! list_tags {
     ($vis:vis static $tags:ident = $label:literal;) => {
@@ -2605,7 +2607,7 @@ macro_rules! list_tags {
 }
 pub(crate) use list_tags;
 
-/// spec 011 FR32: a registry keyed by names: for each key, whether the binary's builtin
+/// spec 011: a registry keyed by names: for each key, whether the binary's builtin
 /// initialization registered it and the modules whose initializers did (a key may be registered
 /// several times: a builtin derivable class a module registers a handler for again), by the
 /// hashes of the names, kept with import images' initializers' state as the participant `label`
@@ -2678,7 +2680,7 @@ impl KeyedTags {
     }
 }
 
-/// spec 011 FR32: declares a static [`KeyedTags`] named `$tags`, saved with import images'
+/// spec 011: declares a static [`KeyedTags`] named `$tags`, saved with import images'
 /// initializers' state as `$label`.
 macro_rules! keyed_tags {
     ($vis:vis static $tags:ident = $label:literal;) => {
@@ -2701,12 +2703,12 @@ macro_rules! keyed_tags {
 }
 pub(crate) use keyed_tags;
 
-/// spec 011 FR30, FR32: [`DEFINED_BY`] kept in an import image's initializers' state, so that a
+/// spec 011: [`DEFINED_BY`] kept in an import image's initializers' state, so that a
 /// hit, which registers the image's persistent extensions without running their initializers,
 /// knows their modules too.
 fn defined_by_participant() {}
 
-/// spec 011 FR30: a function telling, by position among the persistent extensions, those an
+/// spec 011: a function telling, by position among the persistent extensions, those an
 /// initializer of a module outside `modules` (an import closure's) registered: another closure's,
 /// which this closure's import leaves at their initial state.
 pub fn defined_outside(
@@ -2732,14 +2734,14 @@ pub fn defined_outside(
     }
 }
 
-/// spec 011 FR32: the builtin module whose `lean_module_init!` body registered each persistent
+/// spec 011: the builtin module whose `lean_module_init!` body registered each persistent
 /// extension (when `DEFINED_BY[i]` is `None`), so `persistent_extensions_visible` orders builtin
 /// extensions by `initialize_Lean`'s canonical DFS order even when a driver defers frontend
 /// initializers (`begin_deferral`, spec 031 FR85).
 static BUILTIN_MODULE: std::sync::Mutex<Vec<Option<&'static str>>> =
     std::sync::Mutex::new(Vec::new());
 
-/// spec 011 FR32: a builtin module's rank in `initialize_Lean`'s canonical DFS init order.
+/// spec 011: a builtin module's rank in `initialize_Lean`'s canonical DFS init order.
 pub fn builtin_init_rank(module: &str) -> Option<usize> {
     crate::module_init::builtin_init_rank(module)
 }
@@ -2785,7 +2787,7 @@ pub fn visible_persistent_order(
     Some(kept.into_iter().map(|(_, i)| i).collect())
 }
 
-/// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees (`len` of them
+/// spec 011: the positions of the persistent extensions `env` sees (`len` of them
 /// registered), in the order a fresh process running full `lean_initialize()` and importing `env`'s
 /// modules registers them: the builtin ones in `initialize_Lean` DFS order, then each imported
 /// module's in `env`'s order, each module's in its order; another closure's are left out. `None`
@@ -2833,7 +2835,7 @@ pub fn register_persistent_env_extension_unsafe(
     )
     .expect("persistentEnvExtensionsRef: an IO.Ref");
     let p_exts = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(p_exts_ref.get());
-    // spec 011 FR30: an extension registered again under its name (stock Lean: "invalid
+    // spec 011: an extension registered again under its name (stock Lean: "invalid
     // environment extension, '…' has already been used") keeps its place and its environment
     // extension's slot, its entries the new ones
     let again = p_exts
@@ -2886,7 +2888,7 @@ pub fn register_persistent_env_extension_unsafe(
         }
         .into_obj(),
     );
-    // spec 011 FR30: the module whose initializers registered it (kept when registered again
+    // spec 011: the module whose initializers registered it (kept when registered again
     // outside a module's)
     // registered with the builtin extensions, before any import saves or restores an image's state
     static PARTICIPATES: std::sync::Once = std::sync::Once::new();
@@ -5203,7 +5205,7 @@ fn ext_index<S: Value>(ext: &EnvExtension<S>, exts: &LArray<Obj>) -> Option<usiz
         .filter(|&i| i < exts.len())
 }
 
-/// spec 011 FR30: the state of an extension registered after an environment's extension states
+/// spec 011: the state of an extension registered after an environment's extension states
 /// were made (by another import closure's initializers): its initial state, `ext.mkInitial` run
 /// (stock Lean: `panic! invalidExtMsg`); `None` for an index past the registry, or when it fails.
 fn initial_state<S: Value>(ext: &EnvExtension<S>) -> Option<Obj> {
@@ -5216,7 +5218,7 @@ fn initial_state<S: Value>(ext: &EnvExtension<S>) -> Option<Obj> {
     run_io_closure(ext.mk_initial()).ok()
 }
 
-/// spec 011 FR30: `exts` grown to hold the state of the extension `ext`: the initial states of the
+/// spec 011: `exts` grown to hold the state of the extension `ext`: the initial states of the
 /// extensions registered since it was made, up to `ext`'s (stock Lean: `panic! invalidExtMsg`);
 /// `None` for an index past the registry, or when an initial state fails.
 fn grown<S: Value>(ext: &EnvExtension<S>, exts: LArray<Obj>) -> Option<(usize, LArray<Obj>)> {
@@ -5234,7 +5236,7 @@ fn grown<S: Value>(ext: &EnvExtension<S>, exts: LArray<Obj>) -> Option<(usize, L
 }
 
 /// `ext.getStateImpl exts`: the state at the extension's index (out of range, the initial state
-/// of an extension registered since, spec 011 FR30; past the registry, the default after
+/// of an extension registered since, spec 011; past the registry, the default after
 /// `panic! invalidExtMsg`).
 pub fn get_state_impl_port<S: Value>(
     inh: &lean_types::init::prelude::Inhabited<Obj>,
@@ -5251,7 +5253,7 @@ pub fn get_state_impl_port<S: Value>(
 }
 
 /// `ext.setStateImpl exts s`: `s` at the extension's index (out of range, `exts` grown first,
-/// spec 011 FR30; past the registry, `exts` after `panic! invalidExtMsg`).
+/// spec 011; past the registry, `exts` after `panic! invalidExtMsg`).
 pub fn set_state_impl_port<S: Value>(
     ext: &EnvExtension<S>,
     exts: LArray<Obj>,
@@ -5267,7 +5269,7 @@ pub fn set_state_impl_port<S: Value>(
 }
 
 /// `ext.modifyStateImpl exts f`: the state at the extension's index replaced by `f` of it, taken
-/// out first so `f` may update it in place (out of range, `exts` grown first, spec 011 FR30; past
+/// out first so `f` may update it in place (out of range, `exts` grown first, spec 011; past
 /// the registry, `exts` after `panic! invalidExtMsg`).
 pub fn modify_state_impl_port<S: Value>(
     ext: &EnvExtension<S>,

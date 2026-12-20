@@ -658,3 +658,23 @@ pub fn lean_env_mk(
         is_exporting,
     )
 }
+
+/// Construct `Lean.IR.DeclInfo` (unboxed 1-field `sorry_dep_q` in <= v4.35; spec 036 FR4).
+#[inline]
+pub fn ir_decl_info_mk(
+    sorry_dep_q: crate::Option<Name>,
+    max_jp: lean_obj::Nat,
+    max_var: lean_obj::Nat,
+) -> crate::lean::compiler::ir::basic::DeclInfo {
+    let _ = (&max_jp, &max_var);
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(sorry_dep_q))
+}
+
+/// `{ info with sorryDep? := v }` in <= v4.35 (unboxed 1-field; spec 036 FR4).
+#[inline]
+pub fn ir_decl_info_with_sorry_dep_q(
+    _info: crate::lean::compiler::ir::basic::DeclInfo,
+    sorry_dep_q: crate::Option<Name>,
+) -> crate::lean::compiler::ir::basic::DeclInfo {
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(sorry_dep_q))
+}
