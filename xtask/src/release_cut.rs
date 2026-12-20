@@ -513,12 +513,28 @@ pub fn local_build_steps(d: &Dispatch, p: Platform, version: [u32; 3]) -> String
     )
 }
 
+/// spec 035 DEC-18: a release is a minor version, `X.Y.0`: each train takes the next minor and
+/// whatever is green on `main` then; there are no point releases.
+pub fn minor_release(version: [u32; 3]) -> Result<[u32; 3], String> {
+    if version[2] != 0 {
+        return Err(format!(
+            "{}.{}.{}: no point releases (spec 035 DEC-18): cut {}.{}.0, the next minor, with what main has",
+            version[0],
+            version[1],
+            version[2],
+            version[0],
+            version[1] + 1
+        ));
+    }
+    Ok(version)
+}
+
 /// `release cut` (spec 035 FR25).
 pub fn cut(args: &Args) -> Result<(), String> {
-    let version = parse_version(
+    let version = minor_release(parse_version(
         args.value("version")
             .ok_or("release cut: --version X.Y.Z")?,
-    )?;
+    )?)?;
     let repo = args.value("repo").unwrap_or(DEFAULT_REPO);
     // Platforms built on this machine (a fast local Linux PGO build) are not built by the workflow.
     let local: Vec<Platform> = match args.value("local-platforms") {
@@ -807,6 +823,18 @@ pub fn ship(args: &Args) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 DEC-18: a release is a minor version: `release cut` takes 1.8.0 and refuses a point
+    /// release (1.7.1), naming the next minor to cut instead.
+    #[test]
+    fn a_cut_is_a_minor_version_never_a_point_release() {
+        assert_eq!(super::minor_release([1, 8, 0]), Ok([1, 8, 0]));
+        let e = super::minor_release([1, 7, 1]).unwrap_err();
+        assert!(
+            e.contains("no point releases") && e.contains("cut 1.8.0"),
+            "{e}"
+        );
+    }
+
     use super::*;
 
     /// spec 035 FR26: `release ship` attaches its archives only once GitHub lists the draft it made
