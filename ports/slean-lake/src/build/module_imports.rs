@@ -3923,8 +3923,8 @@ fn cut_off_in(
             return Ok(false);
         }
     };
-    // Its setup file stays its last build's: the same imports (any change of them is no
-    // cut-off), each artifact named by one of its equal copies.
+    // Its setup file stays its last build's (Lake's input for its `lean` run, which Lake writes
+    // again before every run): it names the artifacts that build read.
     jm.log
         .io(crate::build::common::write_metadata(trace_file, new_meta))?;
     crate::build::cutoff::after_cut(&trace, &src, closure);
