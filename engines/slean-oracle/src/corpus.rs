@@ -1325,7 +1325,7 @@ pub fn test_toolchain(
     let mut k = KeyBuilder::new("test-toolchain");
     // 9: a directory of the merged `lib` is a directory of hard links (pkg/lean-beam copies one).
     // 8: merge slean's `lib/lean` & `include/lean` with the reference's C++/LLVM runtime files so
-    // a `--no-stock` toolchain's staged `bin/clang` still finds `lib/libc++.so.1` and `include/lean/lean.h`
+    // slean's toolchain (nothing of a stock release) staged with `bin/clang` still finds `lib/libc++.so.1` and `include/lean/lean.h`
     // is slean's. 7: slean's side takes slean's own `lib` when slean's toolchain has one (spec 035 FR10).
     // 6: slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
     // linked lake is a relative link, as shipped. 4: one directory per binary.

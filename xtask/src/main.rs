@@ -17,6 +17,7 @@ mod core_selftest;
 mod corpus;
 mod coverage;
 mod dead_code;
+mod dev_core;
 mod edit_replay;
 mod elab_prof;
 mod elab_shadow;
