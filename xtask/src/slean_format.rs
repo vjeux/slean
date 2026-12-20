@@ -1,8 +1,9 @@
 //! `cargo xtask slean-format-check` (spec 017 FR44, FR46): the gated toolchain's `lean` writes a
 //! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_PACK=0`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
-//! or in a directory's package pack; `kcheck --olean --pack` checks a self-contained package pack and
-//! refuses one that is not (spec 017 FR55); runs served by the session server (spec 044 FR23).
+//! or in a directory's package pack; `slean-kcheck --olean --pack` checks a self-contained package
+//! pack and refuses one that is not (spec 017 FR55); runs served by the session server (spec 044
+//! FR23).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -164,7 +165,39 @@ fn shut_down(servers: &Path) {
     }
 }
 
-/// spec 017 FR55: `kcheck --olean --pack=PATH` checks every declaration of a self-contained pack
+/// slean-kcheck built (`cargo build --release -p slean-kernel --bin slean-kcheck`, slean-kernel
+/// alone) and its path.
+fn slean_kcheck() -> Result<PathBuf, String> {
+    let root = crate::util::repo_root();
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let st = Command::new(cargo)
+        .current_dir(&root)
+        .args([
+            "build",
+            "-q",
+            "--release",
+            "-p",
+            "slean-kernel",
+            "--bin",
+            "slean-kcheck",
+        ])
+        .status()
+        .map_err(|e| format!("cargo build -p slean-kernel --bin slean-kcheck: {e}"))?;
+    if !st.success() {
+        return Err(format!(
+            "cargo build -p slean-kernel --bin slean-kcheck: {st}"
+        ));
+    }
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("target"));
+    Ok(target
+        .join("release")
+        .join(format!("slean-kcheck{}", std::env::consts::EXE_SUFFIX)))
+}
+
+/// spec 017 FR55: `slean-kcheck --olean --pack=PATH` (the cargo target: no toolchain ships it)
+/// checks every declaration of a self-contained pack
 /// with slean's kernel (here the package pack of one `prelude` module, which imports nothing), and
 /// refuses a pack one of whose modules imports a module it does not hold, naming both
 /// (`pkg/Pkg.slean`, whose `M` and `P` import `Init`).
@@ -180,7 +213,7 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
     let pack = own.join("K.slean");
     std::fs::write(&pack, pkg).map_err(|e| e.to_string())?;
-    let kcheck = lean.with_file_name("kcheck");
+    let kcheck = slean_kcheck()?;
     let run = |pack: &Path| -> Result<(bool, String), String> {
         let o = Command::new(&kcheck)
             .arg("--olean")
@@ -206,18 +239,21 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     // the inductives E and N (each with its constructors and recursor), N.add, N.add_z and N.add_s
     // at least
     if !ok || accepted.is_none_or(|n| n < 5) {
-        return Err(format!("kcheck --olean --pack={}:\n{out}", pack.display()));
+        return Err(format!(
+            "slean-kcheck --olean --pack={}:\n{out}",
+            pack.display()
+        ));
     }
     let foreign = dir.join("pkg/Pkg.slean");
     let (ok, out) = run(&foreign)?;
     if ok || !out.contains("not self-contained") || !out.contains("imports Init") {
         return Err(format!(
-            "kcheck --olean --pack={} (its modules import Init, which it does not hold):\n{out}",
+            "slean-kcheck --olean --pack={} (its modules import Init, which it does not hold):\n{out}",
             foreign.display()
         ));
     }
     println!(
-        "ok: kcheck --olean --pack accepted the {} declarations of a self-contained package pack, refused pkg/Pkg.slean ({})",
+        "ok: slean-kcheck --olean --pack accepted the {} declarations of a self-contained package pack, refused pkg/Pkg.slean ({})",
         accepted.unwrap_or(0),
         out.lines()
             .find(|l| l.contains("not self-contained"))

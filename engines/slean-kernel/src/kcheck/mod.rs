@@ -236,9 +236,8 @@ pub fn check_export(
     result.map(|()| n)
 }
 
-/// `slean-kcheck FILE.ndjson ...` (and `--olean`): see the `slean-kcheck` binary's
-/// documentation. The multi-call `lean` started as `kcheck` runs it (spec 004 FR26), and so does
-/// this package's executable, with the plain `slean` build's allocator.
+/// `slean-kcheck FILE.ndjson ...` (and `--olean`): this package's `slean-kcheck` executable (see
+/// its documentation), which runs it with the plain `slean` build's allocator.
 pub fn main() -> ! {
     run();
     std::process::exit(0)

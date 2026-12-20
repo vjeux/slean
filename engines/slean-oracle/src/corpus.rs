@@ -1383,7 +1383,7 @@ pub fn test_toolchain(
 
 /// A test toolchain's `bin`: the reference's executables, with slean's binary as `lean`, and on
 /// slean's side every tool slean's own toolchain links to its multi-call binary (`lake`, `leanc`,
-/// `leanchecker`, `leanexport`, `leanir`, `kcheck`, …) as the same relative link to `lean`, so
+/// `leanchecker`, `leanexport`, `leanir`, `repl`, …) as the same relative link to `lean`, so
 /// that Lake's tests run slean's tools wherever slean ships its own (spec 040 FR53; perf-daemon,
 /// Dec 13: the reference's `leanir` couldn't read slean's native `.slean` files, and slean's
 /// ports of those tools went untested); a separate `lake` program is hard-linked; everything
@@ -1441,7 +1441,7 @@ fn link_test_bin(
             std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
-    // Tools only slean has (`kcheck`).
+    // Tools only slean has (`repl`).
     for name in &multi_call {
         if !reference_bin.join(name).exists() {
             link(name)?;
@@ -2957,7 +2957,7 @@ mod tests {
         let slean = tmp.join("slean/bin");
         std::fs::create_dir_all(&slean).unwrap();
         std::fs::write(slean.join("lean"), "slean multi-call binary").unwrap();
-        for name in ["lake", "leanir", "kcheck"] {
+        for name in ["lake", "leanir", "repl"] {
             std::os::unix::fs::symlink("lean", slean.join(name)).unwrap();
         }
         let bin = tmp.join("test-toolchain/bin");
@@ -2984,7 +2984,7 @@ mod tests {
         assert_eq!(resolved.ino(), binary.ino(), "bin/lake runs slean's binary");
         // spec 040 FR53: every tool slean links to its binary runs slean, the reference's tools
         // slean doesn't ship stay the reference's, and a tool only slean has is there too.
-        for name in ["leanir", "kcheck"] {
+        for name in ["leanir", "repl"] {
             assert_eq!(
                 std::fs::read_link(bin.join(name)).unwrap(),
                 std::path::PathBuf::from("lean"),

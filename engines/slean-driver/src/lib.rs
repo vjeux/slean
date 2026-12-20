@@ -46,11 +46,11 @@ fn unsupported(reason: &str) -> ! {
 }
 
 /// The toolchain's tools this binary also is (spec 004 FR26): `bin/lake`, `bin/leanc`,
-/// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/kcheck`, `bin/leantar` and `bin/leanmake`
-/// are links to `bin/lean`, and
+/// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/leantar` and `bin/leanmake` are links
+/// to `bin/lean`, and
 /// a process started through one runs that tool's `main`, with the compiled code of the packages
 /// its own executable did not link hidden ([`hide_packages`]).
-const TOOLS: [(&str, fn() -> !, &[&str]); 9] = [
+const TOOLS: [(&str, fn() -> !, &[&str]); 8] = [
     ("lake", tools::lake::main, &["LeanChecker"]),
     // Lean's `leanmake` script, ported: `make` with the toolchain's `lean.mk` (spec 035 FR4).
     ("leanmake", tools::leanmake::main, LEAN_HIDES),
@@ -63,7 +63,6 @@ const TOOLS: [(&str, fn() -> !, &[&str]); 9] = [
     ),
     ("leanchecker", tools::leanchecker::main, &["LakeMain"]),
     ("leanir", slean_frontend::leanir::main, LEAN_HIDES),
-    ("kcheck", slean_kernel::kcheck::main, LEAN_HIDES),
     ("leantar", tools::leantar::main, LEAN_HIDES),
 ];
 

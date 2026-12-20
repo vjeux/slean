@@ -1166,7 +1166,7 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
 }
 
 /// slean's own tools in the toolchain's `bin`: its six (spec 035 FR4) and the multi-call binary's
-/// other tools (slean's `kcheck`, its `cadical`: spec 028 DEC-3).
+/// other tools (slean's `repl`, its `cadical`: spec 028 DEC-3).
 fn slean_tools(toolchain: &Path) -> Result<Vec<String>, String> {
     let mut tools: BTreeSet<String> = SLEAN_BINARIES
         .iter()
@@ -4975,16 +4975,14 @@ mod tests {
         let tc = base.join("tc/bin");
         std::fs::create_dir_all(&tc).unwrap();
         for t in [
-            "lean", "lake", "cadical", "clang", "kcheck", "leantar", "leanmake", "extra",
+            "lean", "lake", "cadical", "clang", "repl", "leantar", "leanmake", "extra",
         ] {
             std::fs::write(tc.join(t), "x").unwrap();
         }
         let exe = std::env::consts::EXE_SUFFIX;
         let without = slean_tools(&base.join("tc")).unwrap();
         assert!(!without.contains(&"clang".to_string()) && !without.contains(&"extra".to_string()));
-        assert!(
-            without.contains(&format!("lean{exe}")) && without.contains(&format!("kcheck{exe}"))
-        );
+        assert!(without.contains(&format!("lean{exe}")) && without.contains(&format!("repl{exe}")));
         // No helper tool from elsewhere: leantar (slean-leantar) and leanmake are slean's own tools.
         for t in ["leantar", "leanmake"] {
             assert!(without.contains(&format!("{t}{exe}")), "{t}: {without:?}");

@@ -90,8 +90,8 @@ pub const USAGE: &str =
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
       none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory,
       target/slean-toolchain, with nothing of a stock Lean release (spec 035 DEC-9): bin/lean =
-      slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck
-      symbolic links to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
+      slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker and bin/leanir symbolic links
+      to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
       vendored sources (`stdlib/`); slean's libleanshared and static runtime; and Lean's core,
       lib/lean/core.slean with no module file beside it (spec 004 FR31): built from the vendored
       sources by the toolchain just linked once, kept in the user's cache under a key of the
@@ -1258,7 +1258,6 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "leanexport",
     "leanchecker",
     "leanir",
-    "kcheck",
     // Lean's `leanmake` script, ported into the binary (spec 035 FR4): no shell script ships.
     "leanmake",
     // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
