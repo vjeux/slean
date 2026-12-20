@@ -1107,6 +1107,91 @@ impl MCtx {
         }
     }
 
+    /// Resets this `MCtx` for a fresh question while reusing its warm heap buffers (capped so one
+    /// huge question never pins excess memory) and issuing a brand-new `MCtxId`.
+    pub fn reset_for_question(
+        &mut self,
+        depth: u32,
+        level_assign_depth: u32,
+        base_lctx: std::rc::Rc<[u32]>,
+        ngen: Option<NameGen>,
+    ) {
+        const CAP: usize = 1024;
+        macro_rules! clear_vec {
+            ($v:expr) => {
+                if $v.capacity() > CAP {
+                    $v = Vec::new();
+                } else {
+                    $v.clear();
+                }
+            };
+        }
+        macro_rules! clear_map {
+            ($m:expr) => {
+                if $m.capacity() > CAP {
+                    $m = Default::default();
+                } else {
+                    $m.clear();
+                }
+            };
+        }
+        self.depth = depth;
+        self.level_assign_depth = level_assign_depth;
+        clear_vec!(self.mvars);
+        clear_vec!(self.lmvars);
+        clear_map!(self.by_term);
+        clear_map!(self.by_level);
+        clear_vec!(self.created);
+        clear_vec!(self.created_levels);
+        clear_vec!(self.created_indices);
+        self.has_lazy_expr_assigns = false;
+        self.has_lazy_level_assigns = false;
+        clear_map!(self.base_evalue);
+        clear_map!(self.base_lvalue);
+        clear_map!(self.delayed);
+        clear_map!(self.evalue);
+        clear_map!(self.lvalue);
+        clear_vec!(self.postponed);
+        clear_vec!(self.etrail);
+        clear_vec!(self.eprev);
+        clear_vec!(self.enext);
+        clear_vec!(self.ltrail);
+        clear_vec!(self.lprev);
+        clear_vec!(self.lnext);
+        self.ngen = ngen.unwrap_or_default();
+        self.mvar_counter = 0;
+        clear_map!(self.fun_info_done);
+        clear_map!(self.full_fun_info_done);
+        clear_map!(self.infer_done);
+        clear_map!(self.def_eq_perm);
+        clear_map!(self.def_eq_trans);
+        self.base_lctx = base_lctx;
+        clear_vec!(self.open_locals);
+        *self.current.get_mut() = None;
+        clear_vec!(self.scopes);
+        clear_map!(self.instance_typed);
+        clear_vec!(self.itrail);
+        self.frozen = None;
+        self.layers = 0;
+        self.snap_head = None;
+        self.snap_etrail = 0;
+        self.snap_ltrail = 0;
+        self.snap_itrail = 0;
+        clear_map!(self.lean_infer_seen);
+        clear_map!(self.lean_fun_info_seen);
+        self.silent = 0;
+        self.miss_depth = 0;
+        self.miss_names = 0;
+        clear_map!(self.match_memo);
+        self.assign_gen = 0;
+        self.id = MCtxId::default();
+        self.side_gen = 0;
+        self.inst_memo.generation = 0;
+        clear_map!(self.inst_memo.map);
+        self.inst_memo.visits = 0;
+        clear_map!(self.fvar_ngen);
+    }
+
     /// The metavariables the engine assigned (not the base), in order.
     pub fn engine_assigned(&self) -> &[ExprId] {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");

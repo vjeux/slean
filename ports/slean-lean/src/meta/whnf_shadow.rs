@@ -4454,6 +4454,7 @@ fn run_arena_term<U, T>(
             m,
             crate::meta::synth_instance::nested_key_template(m),
         )),
+        lazy_lean: None,
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -4477,6 +4478,7 @@ fn run_arena_term<U, T>(
             kept: kept_caches,
             synth_memo,
             meta_locals,
+            spare_mctx: _,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -5895,10 +5897,8 @@ fn shadow_at(
             // Native `isDefEq` and `rewrite` metavariables live at the question's local context,
             // with its local instances (spec 027 FR20, FR21).
             base_local_instances: Some(m.local_instances().clone()),
-            lean: Some(synth_shadow::LeanTiers::of(
-                m,
-                crate::meta::synth_instance::nested_key_template(m),
-            )),
+            lean: None,
+            lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
         }));
     }
     let samples = false;
@@ -5941,6 +5941,7 @@ fn shadow_at(
             kept: kept_caches,
             synth_memo,
             meta_locals,
+            spare_mctx,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -5951,6 +5952,7 @@ fn shadow_at(
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
                 was_kept = kept;
+                chk.ctx.arena = std::mem::take(spare_mctx);
                 if !kept {
                     *dec = Dec::new(lctx.clone());
                     *session = None;
@@ -5993,6 +5995,7 @@ fn shadow_at(
                     *kept_caches = Some(keep_caches(chk));
                 }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
+                *spare_mctx = std::mem::take(&mut chk.ctx.arena);
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -6008,6 +6011,7 @@ fn shadow_at(
     // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
     // entries its resolutions' nested queries made go to Meta's cache, as Meta's own would.
     if let Some(l) = lean_out
+        && !l.is_empty_output()
         && matches!(
             &outcome,
             Outcome::Native {
@@ -6362,6 +6366,9 @@ struct Persist {
     /// swapped into the thread-local only while this `Persist` is active so nested overlays on
     /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
     meta_locals: Vec<(NameId, Obj)>,
+    /// Reusable `MCtx` buffer kept warm across questions so `start`/`leaving` avoid allocating
+    /// and freeing 36 `Vec`/`FxHashMap` fields on every `isDefEq`/`whnf` call.
+    spare_mctx: slean_meta_arena::MCtx,
 }
 
 /// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
@@ -6417,6 +6424,7 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
             kept: None,
             synth_memo: None,
             meta_locals: Vec::new(),
+            spare_mctx: slean_meta_arena::MCtx::default(),
         })
 }
 
@@ -6683,10 +6691,18 @@ fn shadow_question_on(
         make_ctx(d, l, e, la, da, b)
     };
     lap(5, &mut t);
-    chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
-    if lazy_all {
+    if lazy_all && !samples {
+        chk.ctx
+            .arena
+            .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
         chk.ctx.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
         chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+    } else {
+        chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
+        if lazy_all {
+            chk.ctx.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+            chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+        }
     }
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
@@ -6807,6 +6823,8 @@ fn shadow_question_on(
         // to report. The decoder is lent to the resolutions' lookups in Meta's cache.
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
         let res = slean_meta_arena::check::check(
             chk,
@@ -6814,13 +6832,13 @@ fn shadow_question_on(
             slean_meta_arena::Transparency::All,
             Some(<MetaCtx as slean_meta_arena::synth::SynthHost>::local_instances),
         );
-        if let Some(d) = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.take())
-        {
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
             *dec = d;
         }
         {

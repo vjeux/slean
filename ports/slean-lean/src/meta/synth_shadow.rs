@@ -1511,6 +1511,75 @@ pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool 
 /// What a question other than a resolution keeps to run `synthPending` natively: Meta's
 /// metavariable context (a pending metavariable's local instances are its declaration's) and
 /// the options a resolution reads.
+/// Lightweight capture of the fields needed to materialize [`LeanTiers`] lazily inside
+/// `resolution_in` (only ~0.9% of `isDefEq`/`whnf` questions ever run typeclass resolution, so
+/// the other 99.1% skip allocating `Box<LeanTiers>`, `SynthInstanceCacheKey`, `Expr::bvar(0)`,
+/// `LArray::new()`, and cloning `env`/`opts`).
+pub(crate) struct LazyLeanTiers {
+    transient: crate::meta::synth_instance::cache::Cache,
+    synth_pending_depth: lean_obj::Nat,
+    option_flags: u16,
+    tracing: bool,
+    exporting: bool,
+}
+
+impl LazyLeanTiers {
+    #[inline]
+    pub(crate) fn of(m: &MetaM<'_>) -> Self {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        use lean_types::lean::meta::basic::{CacheApi as _, ContextApi as _, StateApi as _};
+        let tracing = m.inner().options().has_trace()
+            && crate::core::rt::trace::is_tracing_enabled_for(
+                m.inner(),
+                crate::meta::synth_instance::C_SYNTH.get(),
+            );
+        Self {
+            transient: m.with_state(|s| s.cache().synth_instance().clone()),
+            synth_pending_depth: m.ctx().synth_pending_depth().clone(),
+            option_flags: m.inner().ctx().option_flags(),
+            tracing,
+            exporting: m.with_env_ref(|e| e.is_exporting()),
+        }
+    }
+
+    pub(crate) fn materialize(
+        self,
+        env: &lean_types::lean::environment::LeanEnvironment,
+        opts: &Obj,
+        base_local_instances: Option<
+            &lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+        >,
+    ) -> Box<LeanTiers> {
+        use lean_types::lean::data::options::Options;
+        use lean_types::lean::meta::basic::SynthInstanceCacheKey;
+        let base_key = SynthInstanceCacheKey::mk(
+            base_local_instances.cloned().unwrap_or_default(),
+            Expr::bvar(lean_obj::Nat::small(0)),
+            self.synth_pending_depth,
+            lean_obj::Nat::small(0),
+            self.option_flags,
+            self.tracing,
+            self.exporting,
+            lean_obj::LArray::new(),
+        );
+        Box::new(LeanTiers {
+            transient: self.transient,
+            env: env.clone(),
+            opts: <Options as Value>::cast_ref(opts).clone(),
+            base_key,
+            dec: None,
+            missed: Missed(Vec::new()),
+            pending: Vec::new(),
+            extra_reads: Vec::new(),
+        })
+    }
+}
+
+/// What a question outside a resolution (`isDefEq`, `whnf`) needs if it resolves a pending
+/// metavariable (`synthPending`): the metavariable context before it started (the local instances
+/// of a metavariable the question decoded come from its declaration there), the local instances of
+/// the question's own context (a metavariable the engine made lives there), and the options a
+/// resolution reads.
 pub(crate) struct SynthSeed {
     pub(crate) mctx: lean_types::lean::metavar_context::MetavarContext,
     pub(crate) opts: SynthOptions,
@@ -1521,6 +1590,8 @@ pub(crate) struct SynthSeed {
     /// Meta's resolution cache for the resolutions' nested queries, and what they leave there
     /// ([`LeanTiers`]), across the question's resolutions.
     pub(crate) lean: Option<Box<LeanTiers>>,
+    /// Deferred [`LeanTiers`] seed materialized only if `resolution_in` is actually entered.
+    pub(crate) lazy_lean: Option<LazyLeanTiers>,
 }
 
 impl LeanTiers {
@@ -1539,6 +1610,10 @@ impl LeanTiers {
             pending: Vec::new(),
             extra_reads: Vec::new(),
         })
+    }
+
+    pub(crate) fn is_empty_output(&self) -> bool {
+        self.pending.is_empty() && self.extra_reads.is_empty()
     }
 
     /// Keeps `self` for [`LeanTiers::flush_kept`], from where the question ends without a Meta
@@ -1809,6 +1884,24 @@ fn resolution_in<T>(
         chk.ctx.decode_mvar_self(&mut chk.st, m);
     }
     let mut seed = chk.ctx.synth_seed.take().expect("a resolution seed");
+    if seed.lean.is_none()
+        && let Some(ll) = seed.lazy_lean.take()
+    {
+        seed.lean = Some(ll.materialize(
+            &chk.ctx.env,
+            &chk.ctx.options,
+            seed.base_local_instances.as_ref(),
+        ));
+    }
+    let borrowed_lazy_dec = if let Some(l) = seed.lean.as_mut()
+        && l.dec.is_none()
+        && let Some(d) = chk.ctx.lazy_dec.take()
+    {
+        l.dec = Some(d);
+        true
+    } else {
+        false
+    };
     let r = (|| {
         if seed.opts.max_heartbeats.is_none() {
             return slean_meta_arena::decline(
@@ -2004,6 +2097,9 @@ fn resolution_in<T>(
         }
         r
     })();
+    if borrowed_lazy_dec && let Some(d) = seed.lean.as_mut().and_then(|l| l.dec.take()) {
+        chk.ctx.lazy_dec = Some(d);
+    }
     chk.ctx.synth_seed = Some(seed);
     r
 }
