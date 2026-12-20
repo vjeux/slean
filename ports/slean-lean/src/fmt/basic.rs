@@ -1174,12 +1174,23 @@ pub fn get_formatter_for_kind_q(m: &FmtM<'_>, kind: &Name) -> Option<(Name, Obj)
     None
 }
 
-pub fn fmt_with(m: &mut FmtM<'_>, f: &Obj, formatter_name: Name, stx: Syntax) -> R<TaggedDoc> {
-    match run_fmt_m_closure(m, f, stx.clone()) {
-        Ok(td_obj) => {
-            let td = TaggedDoc::from_obj(td_obj);
-            Ok(tag(m, td, &stx))
-        }
+fn fmt_with_closure(m: &mut FmtM<'_>, f: &Obj, formatter_name: Name, stx: Syntax) -> R<TaggedDoc> {
+    fmt_with(
+        m,
+        &|m, s| run_fmt_m_closure(m, f, s).map(TaggedDoc::from_obj),
+        formatter_name,
+        stx,
+    )
+}
+
+pub fn fmt_with(
+    m: &mut FmtM<'_>,
+    f: &dyn Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>,
+    formatter_name: Name,
+    stx: Syntax,
+) -> R<TaggedDoc> {
+    match f(m, stx.clone()) {
+        Ok(td) => Ok(tag(m, td, &stx)),
         Err(e) => {
             use lean_types::lean::fmt::fmt_m::error::{ErrorView, InternalError};
             if matches!(
@@ -1228,7 +1239,7 @@ pub fn fmt(m: &mut FmtM<'_>, stx: Syntax) -> R<TaggedDoc> {
                 }
                 return Ok(doc);
             };
-            fmt_with(m, &f, f_name, stx)
+            fmt_with_closure(m, &f, f_name, stx)
         }
     }
 }
@@ -1257,7 +1268,7 @@ pub fn fmt_q(m: &mut FmtM<'_>, stx: Option<Syntax>) -> R<TaggedDoc> {
 
 pub fn fmt_with_opt(
     m: &mut FmtM<'_>,
-    f: &Obj,
+    f: &dyn Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>,
     formatter_name: Name,
     stx: Option<Syntax>,
 ) -> R<TaggedDoc> {
@@ -1265,6 +1276,16 @@ pub fn fmt_with_opt(
         None => Ok(empty()),
         Some(s) => fmt_with(m, f, formatter_name, s),
     }
+}
+
+/// Alias for [`fmt_with_opt`] (`fmtWith?` in Lean).
+pub fn fmt_with_q(
+    m: &mut FmtM<'_>,
+    f: &dyn Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>,
+    formatter_name: Name,
+    stx: Option<Syntax>,
+) -> R<TaggedDoc> {
+    fmt_with_opt(m, f, formatter_name, stx)
 }
 
 pub fn fmt_array(m: &mut FmtM<'_>, stxs: &[Syntax]) -> R<Vec<TaggedDoc>> {
@@ -1277,8 +1298,8 @@ pub fn fmt_array(m: &mut FmtM<'_>, stxs: &[Syntax]) -> R<Vec<TaggedDoc>> {
 
 pub fn fmt_array_with(
     m: &mut FmtM<'_>,
-    f: &Obj,
-    formatter_name: &Name,
+    f: &dyn Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>,
+    formatter_name: Name,
     stxs: &[Syntax],
 ) -> R<Vec<TaggedDoc>> {
     let mut out = Vec::with_capacity(stxs.len());
@@ -1294,8 +1315,8 @@ pub fn fmt_sep_array(m: &mut FmtM<'_>, elems_and_seps: &[Syntax]) -> R<SepArray>
 
 pub fn fmt_sep_array_with(
     m: &mut FmtM<'_>,
-    f: &Obj,
-    formatter_name: &Name,
+    f: &dyn Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>,
+    formatter_name: Name,
     elems_and_seps: &[Syntax],
 ) -> R<SepArray> {
     let mut out = Vec::with_capacity(elems_and_seps.len());
@@ -1315,8 +1336,8 @@ pub fn fmt_tsep_array(m: &mut FmtM<'_>, elems_and_seps: &[Syntax]) -> R<SepArray
 
 pub fn fmt_tsep_array_with(
     m: &mut FmtM<'_>,
-    f: &Obj,
-    formatter_name: &Name,
+    f: &dyn Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>,
+    formatter_name: Name,
     elems_and_seps: &[Syntax],
 ) -> R<SepArray> {
     fmt_sep_array_with(m, f, formatter_name, elems_and_seps)

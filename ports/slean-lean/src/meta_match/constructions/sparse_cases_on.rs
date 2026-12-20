@@ -55,6 +55,22 @@ fn cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> Cache {
     Cache::from_obj(s)
 }
 
+/// `findSparseCasesOn? indName ctors`: lookup cached sparse `casesOn` name without creating one.
+pub fn find_sparse_cases_on_q(
+    m: &mut MetaM<'_>,
+    ind_name: &Name,
+    ctors: &[Name],
+) -> R<Option<Name>> {
+    let env = m.env().clone();
+    let is_private = crate::env::environment::header(&env).is_module() && !env.is_exporting();
+    let key = SparseCasesOnKey::mk(
+        ind_name.clone(),
+        LArray::from_vec(ctors.to_vec()),
+        is_private,
+    );
+    Ok(cache_find(&cache_state(&env), &key))
+}
+
 /// `mkSparseCasesOn indName ctors`: the sparse `casesOn` for `ctors` (cached per key).
 pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) -> R<Name> {
     let env = m.env().clone();
