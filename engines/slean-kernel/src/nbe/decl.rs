@@ -90,20 +90,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
-        if self.lazy {
-            // spec 014 DEC-21: the type's value is checked.
-            let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-            let s = self.check_v(tv)?;
-            return match self.ensure_sort(s) {
-                Ok(l) => Ok(l),
-                Err(err) => self.type_expected_value(err, tv),
-            };
-        }
-        let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
-        // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
+        // spec 014 DEC-21: the type's value is checked. `check_constant_val`'s `ensure_sort(sort,
+        // type)`: Lean's `typeExpected` names the type.
+        let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+        let s = self.check_v(tv)?;
         match self.ensure_sort(s) {
             Ok(l) => Ok(l),
-            Err(err) => self.type_expected(err, cv.ty, EnvId::EMPTY, Sub::ID),
+            Err(err) => self.type_expected_value(err, tv),
         }
     }
 
@@ -135,35 +128,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        if self.lazy {
-            // spec 014 DEC-21: the value's value is checked against the type's.
-            let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
-            let (ok, vt) = if self.tag(v) == Tag::Lam && self.tag(t) == Tag::Pi {
-                (self.check_against_v(v, t)?, None)
-            } else {
-                let vt = self.check_v(v)?;
-                (vt == t || self.def_eq(vt, t)?, Some(vt))
-            };
-            if !ok {
-                return self.decl_type_mismatch(cv.name, value, vt);
-            }
-            return Ok(());
-        }
-        let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
-            let ok = super::dbg_scope!(
-                self,
-                "check-value",
-                self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
-            )?;
+        // spec 014 DEC-21: the value's value is checked against the type's.
+        let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+        let (ok, vt) = if self.tag(v) == Tag::Lam && self.tag(t) == Tag::Pi {
+            let ok = super::dbg_scope!(self, "check-value", self.check_against_v(v, t))?;
             (ok, None)
         } else {
-            let vt = super::dbg_scope!(
-                self,
-                "infer-value",
-                self.infer(value, EnvId::EMPTY, Sub::ID, false)
-            )?;
+            let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
             (
-                super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
+                vt == t || super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
                 Some(vt),
             )
         };
@@ -183,7 +156,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let given = (|| {
             let vt = match vt {
                 Some(vt) => vt,
-                None => self.infer(value, EnvId::EMPTY, Sub::ID, false)?,
+                None => {
+                    let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+                    self.check_v(v)?
+                }
             };
             let mut rb = super::terms::ReadBack::new(Default::default());
             let g = self.term_of(vt, &mut rb)?;
@@ -1893,11 +1869,11 @@ mod tests {
                 v => panic!("case {j}: {v:?}"),
             }
             let kinds = w.vk.value_kinds(64);
-            // spec 014 DEC-21: a lazy value keeps the application (whnf's `cases_unfold` jumps);
-            // neither makes the recursor's spine.
+            // spec 014 DEC-21: a value keeps the application (whnf's `cases_unfold` jumps), no
+            // recursor's spine is made.
             assert!(
-                (w.vk.lazy || !kinds.contains("E.casesOn")) && !kinds.contains("E.rec"),
-                "case {j}: no spine of the application or of the recursor: {kinds}"
+                !kinds.contains("E.rec"),
+                "case {j}: no spine of the recursor: {kinds}"
             );
         }
         // On `d`, which reduces to `c5`: case 5's minor premise, without the recursor's spine.
