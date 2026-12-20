@@ -4730,7 +4730,7 @@ fn run_arena_term<U, T>(
             synth_memo,
             meta_locals,
             spare_mctx: _,
-        } = &mut persist;
+        } = &mut *persist;
         let mut ctx = new_meta_ctx(m, dec);
         ctx.lval_scope = Some({
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6171,7 +6171,7 @@ fn shadow_at(
             synth_memo,
             meta_locals,
             spare_mctx,
-        } = &mut persist;
+        } = &mut *persist;
         let mut ctx = new_meta_ctx(m, dec);
         if matches!(
             want,
@@ -6230,7 +6230,8 @@ fn shadow_at(
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
                 was_kept = kept;
-                chk.ctx.arena = std::mem::take(spare_mctx);
+                // The warm context in, the question's empty one out to the slot until the end.
+                std::mem::swap(&mut chk.ctx.arena, spare_mctx);
                 if !kept {
                     chk.ctx.dec.reset(lctx.clone());
                     *session = None;
@@ -6272,7 +6273,7 @@ fn shadow_at(
                     *kept_caches = Some(keep_caches(chk));
                 }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                *spare_mctx = std::mem::take(&mut chk.ctx.arena);
+                std::mem::swap(&mut chk.ctx.arena, spare_mctx);
                 too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
                     || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -6690,24 +6691,27 @@ struct KeptCaches {
 const KEPT_ROOM: usize = 1 << 16;
 
 thread_local! {
-    static PERSIST: RefCell<Vec<Persist>> = const { RefCell::new(Vec::new()) };
+    // Boxed: a question takes and gives back a pointer, not the slot's kilobytes (spec 027 FR39).
+    static PERSIST: RefCell<Vec<Box<Persist>>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
 /// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
-pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Persist {
+pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
     PERSIST
         .with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.pop()))
-        .unwrap_or_else(|| Persist {
-            arena: Default::default(),
-            dec: dec_seal::persist_new_dec(lctx.clone()),
-            session: None,
-            imported: ImportedMemo::default(),
-            spare: Vec::new(),
-            kept: None,
-            synth_memo: None,
-            meta_locals: Vec::new(),
-            spare_mctx: slean_meta_arena::MCtx::default(),
+        .unwrap_or_else(|| {
+            Box::new(Persist {
+                arena: Default::default(),
+                dec: dec_seal::persist_new_dec(lctx.clone()),
+                session: None,
+                imported: ImportedMemo::default(),
+                spare: Vec::new(),
+                kept: None,
+                synth_memo: None,
+                meta_locals: Vec::new(),
+                spare_mctx: slean_meta_arena::MCtx::default(),
+            })
         })
 }
 
@@ -6722,7 +6726,7 @@ pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthI
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
-pub(super) fn put_persist(persist: Persist) {
+pub(super) fn put_persist(persist: Box<Persist>) {
     let _ = PERSIST.with(|p| {
         p.try_borrow_mut().map(|mut g| {
             if g.len() < 2 {

@@ -949,7 +949,7 @@ pub(crate) fn native_main(
         synth_memo,
         meta_locals,
         ..
-    } = &mut persist;
+    } = &mut *persist;
     let mut ctx = new_meta_ctx(m, pdec);
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo

@@ -1629,7 +1629,7 @@ fn run(
         synth_memo,
         meta_locals,
         ..
-    } = &mut persist;
+    } = &mut *persist;
     let mut mctx_new = new_meta_ctx(m, pdec);
     let base_cfg = mctx_new.acfg;
     let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
