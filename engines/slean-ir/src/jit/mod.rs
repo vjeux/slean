@@ -1241,6 +1241,15 @@ impl Jit {
         matches!(self.backend, Backend::Aot(_))
     }
 
+    /// spec 015 FR2: whether this code charges the heartbeats of the allocations the reference's
+    /// interpreter makes boxing scalars at calls into its native code ([`aot::boxing_heartbeats`]):
+    /// a library's object code, which `lean` loads where the reference interprets the package. Not
+    /// an executable's (spec 017 DEC-10), whose reference is the program compiled from C, which boxes
+    /// nothing there; nor the JIT's, whose code the reference runs natively too.
+    fn charges_interpreter_boxing(&self) -> bool {
+        self.is_aot() && !self.executable()
+    }
+
     fn declare_runtime(&mut self) -> Result<(), String> {
         use types::{I32, I64};
         let sigs: &[(&'static str, &[ir::Type], &[ir::Type])] = &[
@@ -2551,11 +2560,12 @@ impl Translator<'_, '_> {
             } => {
                 // In object code, what the reference interpreter would allocate calling a
                 // function it runs natively (`--aot`'s heartbeat charging).
-                let (before, after) = if self.jit.is_aot() && self.jit.reference_native(&decl) {
-                    aot::boxing_heartbeats(&decl)
-                } else {
-                    (0, 0)
-                };
+                let (before, after) =
+                    if self.jit.charges_interpreter_boxing() && self.jit.reference_native(&decl) {
+                        aot::boxing_heartbeats(&decl)
+                    } else {
+                        (0, 0)
+                    };
                 let fr = self.jit.m().declare_func_in_func(func, self.b.func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
@@ -2597,7 +2607,7 @@ impl Translator<'_, '_> {
                 Ok(self.b.inst_results(c)[0])
             }
             Callee::Inline { cname, decl } => {
-                let (before, after) = if self.jit.is_aot() {
+                let (before, after) = if self.jit.charges_interpreter_boxing() {
                     aot::boxing_heartbeats(&decl)
                 } else {
                     (0, 0)

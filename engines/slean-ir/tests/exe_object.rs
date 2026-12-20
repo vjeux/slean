@@ -253,3 +253,68 @@ fn ld_lld_runs_the_link_clang_would_run() {
     assert_eq!(ours, theirs);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Whether the object file at `path` names the symbol `name` (defined or not).
+fn names_symbol(path: &Path, name: &str) -> bool {
+    use object::{Object, ObjectSymbol};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    file.symbols().any(|s| s.name() == Ok(name))
+}
+
+/// spec 015 FR2, spec 017 DEC-10: an executable's object charges none of the heartbeats of the
+/// reference interpreter's boxing at its calls into native code (its reference is the program
+/// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
+/// the reference interprets the package, charges them: of one module calling native code on
+/// `UInt64`s, the library's object names `lean_inc_heartbeat` and the executable's does not.
+#[test]
+fn an_executables_object_charges_no_interpreter_boxing() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-boxing-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write(
+        "Tpkg/H.lean",
+        "@[noinline] def Tpkg.h (n : Nat) : UInt64 := n.toUInt64 * 3\n@[noinline] def Tpkg.k (x : UInt64) : Nat := (x + 1).toNat\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib.clone(), sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let name = slean_ir::name::Name::from_dotted("Tpkg.H");
+    let exe = dir.join("H.exe.o");
+    slean_ir::exe_object::module_object(&name, &search, &exe).unwrap();
+    let env =
+        slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env.module_infos().unwrap().pop().unwrap();
+    let library = dir.join("H.lib.o");
+    slean_ir::jit::aot::compile_module(
+        std::sync::Arc::new(env),
+        std::sync::Arc::new(info),
+        &library,
+    )
+    .unwrap();
+    assert!(
+        names_symbol(&library, "lean_inc_heartbeat"),
+        "the library's object charges the interpreter's boxing"
+    );
+    assert!(
+        !names_symbol(&exe, "lean_inc_heartbeat"),
+        "the executable's object charges no heartbeat"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
