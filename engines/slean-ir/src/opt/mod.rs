@@ -7,6 +7,7 @@
 //!   constant folding, intraprocedural RC cancellation, `proj+inc+dec -> del` fusion, and
 //!   same-size `del -> reuse` in-place mutation.
 
+pub mod cross_inline;
 pub mod rc_opt;
 
 use std::collections::HashMap;
@@ -41,7 +42,8 @@ impl Env for OverlayEnv {
 
     fn symbol_stem(&self, f: &Name) -> String {
         if self.extra.contains_key(f) {
-            return format!("{}_slean_uniq", self.base.symbol_stem(&f.prefix()));
+            let suffix = f.last_str().unwrap_or("_slean_opt");
+            return format!("{}{}", self.base.symbol_stem(&f.prefix()), suffix);
         }
         self.base.symbol_stem(f)
     }
