@@ -4239,6 +4239,9 @@ pub(crate) struct ArenaInfo {
     pub(crate) expected: Option<Expr>,
     pub(crate) scope: u32,
     pub(crate) binder: bool,
+    /// `elabAppFnId`'s own node for an identifier or a head: no elaborator
+    /// (`slean_meta_arena::elab::ElabInfoRecord::head`).
+    pub(crate) head: bool,
 }
 
 /// A native elaboration ([`run_arena_elab`]): its expression, its `TermInfo` records, its
@@ -4394,6 +4397,7 @@ fn encode_infos(
             expected: et,
             scope: rec.scope,
             binder: rec.binder,
+            head: rec.head,
         });
     }
     Some(out)

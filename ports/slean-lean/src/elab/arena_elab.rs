@@ -521,9 +521,14 @@ struct LowerCtx {
     synthetic_mvars_empty: bool,
     fvar_objs: Vec<Expr>,
     info_stxs: Vec<Syntax>,
-    /// Each macro expansion's syntax before and after, and the binder of the term in scope there
+    /// Each macro expansion by the slot of its `TermInfo` (whose syntax is the syntax before): the
+    /// macro's declaration, the syntax after, and the binder of the term in scope there
     /// (`slean_meta_arena::elab::NO_SCOPE`: none).
-    macro_infos: Vec<(Syntax, Syntax, u32)>,
+    macro_slots: rustc_hash::FxHashMap<u32, (Name, Syntax, u32)>,
+    /// The slots of `binop%`/`binrel%`/`unop%` trees' own nodes, which `Op.toExprCore` records
+    /// with no elaborator (`mkTermInfo .anonymous ref`), inside the operator elaborator's node
+    /// where `elabTerm` elaborated the tree.
+    op_slots: rustc_hash::FxHashSet<u32>,
     node_count: u32,
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
     /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
@@ -563,6 +568,33 @@ impl LowerCtx {
         let idx = self.info_stxs.len() as u32;
         self.info_stxs.push(stx.clone());
         idx
+    }
+
+    /// An operator tree node's slot ([`LowerCtx::op_slots`]).
+    fn op_slot(&mut self, stx: &Syntax) -> u32 {
+        let slot = self.info_slot(stx);
+        self.op_slots.insert(slot);
+        slot
+    }
+
+    /// The `TermInfo` slot of a macro expansion of `before` into `after` by `decl`, pushed on
+    /// `outer`: `elabTermAux`'s (or `Op.toExprCore`'s) `withInfoContext' before (mkTermInfo decl)`
+    /// around `withMacroExpansion before after`, which [`Lowered::commit`] nests that way.
+    fn macro_expansion_info(
+        &mut self,
+        before: &Syntax,
+        decl: Name,
+        after: &Syntax,
+        outer: &mut Vec<u32>,
+    ) {
+        let slot = self.info_slot(before);
+        let scope = self
+            .binder_scopes
+            .last()
+            .copied()
+            .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
+        self.macro_slots.insert(slot, (decl, after.clone(), scope));
+        outer.push(slot);
     }
 
     fn intern_fvar(&mut self, fvar: Expr) -> usize {
@@ -821,16 +853,6 @@ impl Lowered {
         if lctx.info_enabled {
             let local_ctx = m.inner().ctx().lctx().clone();
             let scope_lctx = |scope: u32| lctxs.get(scope as usize).cloned();
-            for (before, after, scope) in lctx.macro_infos {
-                crate::elab::info_tree::main::push_info_leaf(
-                    m,
-                    Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                        scope_lctx(scope).unwrap_or_else(|| local_ctx.clone()),
-                        before,
-                        after,
-                    )),
-                );
-            }
             use lean_types::init::core::SumView;
             use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
             let n = encoded_infos.len();
@@ -838,6 +860,7 @@ impl Lowered {
             let mut roots: Vec<InfoTree> = Vec::new();
             let attr =
                 crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
+            let completions = !crate::elab::info_tree::batch::elide_lsp_only_leaves();
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
@@ -853,23 +876,30 @@ impl Lowered {
                     // (so `Info.docString?` finds e.g. `Lean.Elab.Term.elabDepArrow`'s docstring
                     // on hover in `tests/server_interactive/4078.lean`), and `isDisplayableTerm`
                     // is `false` (matching `withTermInfoContext'` / `addTermInfo`).
-                    let elaborator = if info.binder {
-                        Name::anonymous()
-                    } else {
-                        let kind = get_kind(sub_stx.clone());
-                        use lean_types::lean::keyed_decls_attribute::{
-                            AttributeEntryApi as _, OLeanEntryApi as _,
+                    // An identifier's or a head's own node (`elabAppFnId`'s `addTermInfo`) has
+                    // none either.
+                    let macro_slot = lctx.macro_slots.get(&info_idx);
+                    let elaborator =
+                        if info.binder || info.head || lctx.op_slots.contains(&info_idx) {
+                            Name::anonymous()
+                        } else if let Some((decl, _, _)) = macro_slot {
+                            // A macro expansion's: `mkTermInfo decl`.
+                            decl.clone()
+                        } else {
+                            let kind = get_kind(sub_stx.clone());
+                            use lean_types::lean::keyed_decls_attribute::{
+                                AttributeEntryApi as _, OLeanEntryApi as _,
+                            };
+                            let entries = crate::env::keyed_decls_attribute::get_entries(
+                                attr,
+                                lctx.env.clone(),
+                                &kind,
+                            );
+                            match entries.iter().next() {
+                                Some(entry) => entry.to_o_lean_entry().decl_name().clone(),
+                                None => Name::anonymous(),
+                            }
                         };
-                        let entries = crate::env::keyed_decls_attribute::get_entries(
-                            attr,
-                            lctx.env.clone(),
-                            &kind,
-                        );
-                        match entries.iter().next() {
-                            Some(entry) => entry.to_o_lean_entry().decl_name().clone(),
-                            None => Name::anonymous(),
-                        }
-                    };
                     let lctx_opt = match scope_lctx(info.scope) {
                         Some(l) => LOption::some(l),
                         None => LOption::none(),
@@ -889,6 +919,22 @@ impl Lowered {
                     for ch in my_children {
                         pa = crate::data::data::persistent_array::push(pa, ch.into_obj());
                     }
+                    if let Some((_, after, scope)) = macro_slot {
+                        // `withMacroExpansion before after`: the expansion's node holds what the
+                        // syntax after elaborated to.
+                        let expansion = InfoTree::node(
+                            Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                                scope_lctx(*scope).unwrap_or_else(|| local_ctx.clone()),
+                                sub_stx.clone(),
+                                after.clone(),
+                            )),
+                            ::lean_obj::retype(pa),
+                        );
+                        pa = crate::data::data::persistent_array::push(
+                            crate::data::data::persistent_array::empty(),
+                            expansion.into_obj(),
+                        );
+                    }
                     let pa = ::lean_obj::retype(pa);
                     Some(match sum.view() {
                         SumView::Inl { val } => InfoTree::node(val.clone(), pa),
@@ -898,12 +944,41 @@ impl Lowered {
                 } else {
                     None
                 };
+                // `resolveName`'s `CompletionInfo.id` before an identifier's own node, where the
+                // info tree keeps LSP-only leaves.
+                let completion = (info.head && completions)
+                    .then(|| lctx.info_stxs.get(info_idx as usize))
+                    .flatten()
+                    .filter(|stx| matches!(stx.view(), SyntaxView::Ident { .. }))
+                    .map(|stx| {
+                        use lean_types::lean::elab::info_tree::types::{
+                            CompletionInfo, CompletionInfoApi as _,
+                        };
+                        let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
+                        let expected = match &info.expected {
+                            Some(t) => LOption::some(t.clone()),
+                            None => LOption::none(),
+                        };
+                        InfoTree::node(
+                            Info::of_completion_info(CompletionInfo::id(
+                                stx.clone(),
+                                id,
+                                false,
+                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
+                                expected,
+                            )),
+                            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
+                        )
+                    });
                 if let Some(tree) = tree_opt {
-                    if parent != u32::MAX && (parent as usize) < i {
-                        children[parent as usize].push(tree);
+                    let siblings = if parent != u32::MAX && (parent as usize) < i {
+                        &mut children[parent as usize]
                     } else {
-                        roots.push(tree);
-                    }
+                        &mut roots
+                    };
+                    // Built back to front: the completion leaf, pushed after, comes first.
+                    siblings.push(tree);
+                    siblings.extend(completion);
                 }
             }
             for root in roots.into_iter().rev() {
@@ -1021,7 +1096,8 @@ pub(crate) fn lower_term(
         synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
-        macro_infos: Vec::new(),
+        macro_slots: Default::default(),
+        op_slots: Default::default(),
         node_count: 0,
         pending_scope_bumps: 0,
         hyg_events: 0,
@@ -1123,20 +1199,13 @@ fn lower_syntax(
                 |_, _ex| Ok(None),
             )?;
             match expanded {
-                Some(Some((_decl, next_stx))) => {
+                Some(Some((decl, next_stx))) => {
                     ctx.note_hyg_event();
                     // `elab_term_aux` expands `cur_stx` in one scope, then recurses on `next_stx`
                     // in a fresh scope (`consumed_final_scope` stays false for `next_stx`).
                     consumed_final_scope = false;
                     if ctx.info_enabled {
-                        macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                        let scope = ctx
-                            .binder_scopes
-                            .last()
-                            .copied()
-                            .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
-                        ctx.macro_infos
-                            .push((cur_stx.clone(), next_stx.clone(), scope));
+                        ctx.macro_expansion_info(&cur_stx, decl, &next_stx, &mut macro_outer_slots);
                     }
                     cur_stx = next_stx;
                     if matches!(cur_stx.view(), SyntaxView::Missing) {
@@ -1163,13 +1232,24 @@ fn lower_syntax(
     }
     // `f.{u}` elaborated as a term of its own (the root, or a child `elabTerm` elaborates) has
     // `elabTermAux`'s `TermInfo` around its identifier's.
-    if depth == 0 || bump_scope {
+    let elab_term_node = depth == 0 || bump_scope;
+    if elab_term_node {
         explicit_univ_term_info(ctx, &cur_stx, &cur_kind, &mut macro_outer_slots);
     }
+    // An operator tree `elabTerm` elaborates: the operator elaborator's node (`Op.elabBinOp`)
+    // around the tree's own (`Op.toExprCore`).
+    let op_node = (elab_term_node && ctx.info_enabled && is_op_kind(&cur_kind))
+        .then(|| ctx.info_slot(&cur_stx));
 
     let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
         return Ok(None);
     };
+    if let Some(slot) = op_node {
+        term = LoweredTerm::Paren {
+            inner: Box::new(term),
+            info_idx: slot,
+        };
+    }
     for slot in macro_outer_slots.into_iter().rev() {
         term = LoweredTerm::Paren {
             inner: Box::new(term),
@@ -1260,17 +1340,10 @@ fn lower_op_operand(
             |_, _ex| Ok(None),
         )?;
         match expanded {
-            Some(Some((_decl, next_stx))) => {
+            Some(Some((decl, next_stx))) => {
                 ctx.note_hyg_event();
                 if ctx.info_enabled {
-                    macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                    let scope = ctx
-                        .binder_scopes
-                        .last()
-                        .copied()
-                        .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
-                    ctx.macro_infos
-                        .push((cur_stx.clone(), next_stx.clone(), scope));
+                    ctx.macro_expansion_info(&cur_stx, decl, &next_stx, &mut macro_outer_slots);
                 }
                 cur_stx = next_stx;
                 if matches!(cur_stx.view(), SyntaxView::Missing) {
@@ -1319,6 +1392,11 @@ fn explicit_univ_term_info(
     if ctx.info_enabled && *kind == *KIND_EXPLICIT_UNIV.get() {
         outer_slots.push(ctx.info_slot(stx));
     }
+}
+
+/// `binop%`, `binrel%` or `unop%`.
+fn is_op_kind(kind: &Name) -> bool {
+    kind == KIND_BINOP.get() || kind == KIND_BINREL.get() || kind == KIND_UNOP.get()
 }
 
 fn lower_syntax_expanded(
@@ -1524,7 +1602,7 @@ fn lower_syntax_expanded(
         let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
             return Ok(None);
         };
-        let info_idx = ctx.info_slot(&cur_stx);
+        let info_idx = ctx.op_slot(&cur_stx);
         return Ok(Some(LoweredTerm::BinOp {
             f: Box::new(f),
             lhs: Box::new(lhs),
@@ -1550,7 +1628,7 @@ fn lower_syntax_expanded(
         let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
             return Ok(None);
         };
-        let info_idx = ctx.info_slot(&cur_stx);
+        let info_idx = ctx.op_slot(&cur_stx);
         return Ok(Some(LoweredTerm::BinRel {
             f: Box::new(f),
             lhs: Box::new(lhs),
@@ -1572,7 +1650,7 @@ fn lower_syntax_expanded(
         let Some(arg) = lower_op_operand(m, ctx, &arg_stx, depth + 1)? else {
             return Ok(None);
         };
-        let info_idx = ctx.info_slot(&cur_stx);
+        let info_idx = ctx.op_slot(&cur_stx);
         return Ok(Some(LoweredTerm::UnOp {
             f: Box::new(f),
             arg: Box::new(arg),

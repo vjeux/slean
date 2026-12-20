@@ -300,6 +300,10 @@ pub struct ElabInfoRecord {
     pub scope: u32,
     /// A binder's own `TermInfo` (`addLocalVarInfo`, `isBinder := true`).
     pub binder: bool,
+    /// An identifier's or an application head's own `TermInfo`, which `elabAppFnId` records with
+    /// `addTermInfo` and no elaborator (spec 027 FR37's shadow), inside the node of the term
+    /// elaborated around it, if any.
+    pub head: bool,
 }
 
 /// [`ElabInfoRecord::scope`] outside every binder of the session.
@@ -572,6 +576,25 @@ impl ElabState {
                 expected_ty,
                 scope: self.scope,
                 binder: false,
+                head: false,
+            });
+        }
+    }
+
+    /// An identifier's or an application head's own `TermInfo` ([`ElabInfoRecord::head`]): the
+    /// constant or variable `expr`, under the application's expected type.
+    #[inline]
+    pub(crate) fn record_head(&mut self, info_idx: u32, expr: ExprId, expected_ty: Option<ExprId>) {
+        if self.record_info && info_idx != NO_INFO {
+            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
+            self.infos.push(ElabInfoRecord {
+                info_idx,
+                parent,
+                expr,
+                expected_ty,
+                scope: self.scope,
+                binder: false,
+                head: true,
             });
         }
     }
@@ -590,6 +613,7 @@ impl ElabState {
             expected_ty,
             scope: self.scope,
             binder: false,
+            head: false,
         });
         self.info_stack.push(idx as u32);
         Some(idx)
@@ -616,6 +640,7 @@ impl ElabState {
                 expected_ty: None,
                 scope: self.scope,
                 binder: true,
+                head: false,
             });
         }
     }
@@ -778,7 +803,8 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::UnOp { info_idx, .. }
         | ElabTerm::Fun { info_idx, .. }
         | ElabTerm::Forall { info_idx, .. }
-        | ElabTerm::Let { info_idx, .. } => *info_idx,
+        | ElabTerm::Let { info_idx, .. }
+        | ElabTerm::LVals { info_idx, .. } => *info_idx,
         _ => NO_INFO,
     }
 }
@@ -891,13 +917,14 @@ fn elab_term_inner<C: ArenaCtx>(
     expected_ty: Option<ExprId>,
 ) -> R<ExprId> {
     match term {
+        // An identifier elaborated as a term: `elabTermAux`'s node (`elabIdent`) around
+        // `elabAppFnId`'s own (`addTermInfo`, no elaborator).
         ElabTerm::FVar { id, info_idx } => {
-            es.record(*info_idx, *id, expected_ty);
-            let e = elab_app_args(chk, es, *id, &[], expected_ty, false, *info_idx)?;
-            if e != *id {
-                es.record(*info_idx, e, expected_ty);
-            }
-            Ok(e)
+            let slot = es.enter_info(*info_idx, expected_ty);
+            es.record_head(*info_idx, *id, expected_ty);
+            let r = elab_app_args(chk, es, *id, &[], expected_ty, false, *info_idx);
+            es.leave_info(slot, &r);
+            r
         }
         ElabTerm::Const {
             name,
@@ -905,12 +932,11 @@ fn elab_term_inner<C: ArenaCtx>(
             info_idx,
         } => {
             let f = elab_const_head_elab(chk, *name, levels.as_deref())?;
-            es.record(*info_idx, f, expected_ty);
-            let e = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx)?;
-            if e != f {
-                es.record(*info_idx, e, expected_ty);
-            }
-            Ok(e)
+            let slot = es.enter_info(*info_idx, expected_ty);
+            es.record_head(*info_idx, f, expected_ty);
+            let r = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx);
+            es.leave_info(slot, &r);
+            r
         }
         ElabTerm::DotIdent {
             field,
@@ -1098,22 +1124,11 @@ fn elab_term_inner<C: ArenaCtx>(
             rhs,
             info_idx,
         } => {
+            // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
-                ElabTerm::FVar {
-                    id,
-                    info_idx: f_info,
-                } => {
-                    es.record(*f_info, *id, None);
-                    *id
-                }
-                ElabTerm::Const {
-                    name,
-                    levels,
-                    info_idx: f_info,
-                } => {
-                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
-                    es.record(*f_info, c, None);
-                    c
+                ElabTerm::FVar { id, .. } => *id,
+                ElabTerm::Const { name, levels, .. } => {
+                    elab_const_head_elab(chk, *name, levels.as_deref())?
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
@@ -1196,22 +1211,11 @@ fn elab_term_inner<C: ArenaCtx>(
             rhs,
             info_idx,
         } => {
+            // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
-                ElabTerm::FVar {
-                    id,
-                    info_idx: f_info,
-                } => {
-                    es.record(*f_info, *id, None);
-                    *id
-                }
-                ElabTerm::Const {
-                    name,
-                    levels,
-                    info_idx: f_info,
-                } => {
-                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
-                    es.record(*f_info, c, None);
-                    c
+                ElabTerm::FVar { id, .. } => *id,
+                ElabTerm::Const { name, levels, .. } => {
+                    elab_const_head_elab(chk, *name, levels.as_deref())?
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
@@ -1275,12 +1279,14 @@ fn elab_term_inner<C: ArenaCtx>(
             args,
             info_idx,
         } => {
+            // `elabAppFnId`'s own node for the identifier's head, inside the term's
+            // ([`compound_info_idx`]).
             let f = match &**base {
                 ElabTerm::FVar {
                     id,
                     info_idx: b_info,
                 } => {
-                    es.record(*b_info, *id, expected_ty);
+                    es.record_head(*b_info, *id, expected_ty);
                     *id
                 }
                 ElabTerm::Const {
@@ -1289,32 +1295,19 @@ fn elab_term_inner<C: ArenaCtx>(
                     info_idx: b_info,
                 } => {
                     let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
-                    es.record(*b_info, c, expected_ty);
+                    es.record_head(*b_info, c, expected_ty);
                     c
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
-            let e = crate::elab_lval::elab_lvals(chk, es, f, lvals, args, expected_ty, *info_idx)?;
-            es.record(*info_idx, e, expected_ty);
-            Ok(e)
+            crate::elab_lval::elab_lvals(chk, es, f, lvals, args, expected_ty, *info_idx)
         }
         ElabTerm::UnOp { f, arg, info_idx } => {
+            // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
-                ElabTerm::FVar {
-                    id,
-                    info_idx: f_info,
-                } => {
-                    es.record(*f_info, *id, None);
-                    *id
-                }
-                ElabTerm::Const {
-                    name,
-                    levels,
-                    info_idx: f_info,
-                } => {
-                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
-                    es.record(*f_info, c, None);
-                    c
+                ElabTerm::FVar { id, .. } => *id,
+                ElabTerm::Const { name, levels, .. } => {
+                    elab_const_head_elab(chk, *name, levels.as_deref())?
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
@@ -1888,7 +1881,7 @@ fn elab_app_head<C: ArenaCtx>(
             id,
             info_idx: f_info,
         } => {
-            es.record(*f_info, *id, None);
+            es.record_head(*f_info, *id, expected_ty);
             Ok(*id)
         }
         ElabTerm::Const {
@@ -1897,7 +1890,7 @@ fn elab_app_head<C: ArenaCtx>(
             info_idx: f_info,
         } => {
             let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
-            es.record(*f_info, c, None);
+            es.record_head(*f_info, c, expected_ty);
             Ok(c)
         }
         ElabTerm::DotIdent {
@@ -1906,7 +1899,7 @@ fn elab_app_head<C: ArenaCtx>(
             info_idx: f_info,
         } => {
             let c = elab_dot_ident_head(chk, es, *field, levels.as_deref(), expected_ty)?;
-            es.record(*f_info, c, None);
+            es.record_head(*f_info, c, expected_ty);
             Ok(c)
         }
         ElabTerm::Bound {
@@ -1914,7 +1907,7 @@ fn elab_app_head<C: ArenaCtx>(
             info_idx: f_info,
         } => {
             let x = es.bound(*idx)?;
-            es.record(*f_info, x, None);
+            es.record_head(*f_info, x, expected_ty);
             Ok(x)
         }
         other => elab_term_go(chk, es, other, None),
