@@ -1165,10 +1165,11 @@ fn elab_term_inner<C: ArenaCtx>(
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
+            // `analyze`'s `(← instantiateMVars expectedType).cleanupAnnotations`.
             let unwrap_concrete =
                 |chk: &mut Checker<'_, C>, es: &ElabState, ty: ExprId| -> Option<ExprId> {
                     let t = inst(chk, ty);
-                    let (t, _) = unwrap_opt_or_auto_param(chk, &es.names, t);
+                    let t = cleanup_annotations(chk, &es.names, t);
                     (!chk.st.expr(t).has_mvar()).then_some(t)
                 };
             let concrete_et = expected_ty.and_then(|et| unwrap_concrete(chk, es, et));
@@ -1231,7 +1232,7 @@ fn elab_term_inner<C: ArenaCtx>(
                 // `analyze` starts from the expected type when it is known, metavariables and
                 // all, and compares the operands' types with it under `withNewMCtxDepth`.
                 let t = inst(chk, et);
-                let (t, _) = unwrap_opt_or_auto_param(chk, &es.names, t);
+                let t = cleanup_annotations(chk, &es.names, t);
                 if !is_unknown_type(chk, t) && t != lt {
                     return decline("binop: expected type Lean's analyze compares through hasCoe");
                 }
@@ -1354,9 +1355,10 @@ fn elab_term_inner<C: ArenaCtx>(
             // `HomotopyCofiber`: `-𝟙 F` in `biprod.lift (𝟙 F) (-𝟙 F)`); finally
             // `ensureHasType expectedType? result`. An operand whose type the expected type does not
             // match takes `applyCoe`'s coercion: declined.
+            // `analyze`'s `cleanupAnnotations` (an `@& Int` parameter's `mdata` peeled too).
             let et = expected_ty.map(|et| {
                 let t = inst(chk, et);
-                unwrap_opt_or_auto_param(chk, &es.names, t).0
+                cleanup_annotations(chk, &es.names, t)
             });
             let concrete_et = et.filter(|t| !chk.st.expr(*t).has_mvar());
             let arg_e = if is_binop_poly(arg) {
@@ -1463,6 +1465,30 @@ fn op_types_comparable<C: ArenaCtx>(chk: &mut Checker<'_, C>, lt: ExprId, rt: Ex
         chk.ctx.mctx_mut().rollback(cp);
     }
     comparable
+}
+
+/// `Expr.cleanupAnnotations`: metadata and `optParam`/`autoParam`/`outParam` wrappers peeled,
+/// as often as they nest.
+fn cleanup_annotations<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    names: &ElabNames,
+    mut t: ExprId,
+) -> ExprId {
+    loop {
+        let before = t;
+        while let ExprView::MData(_, x) = chk.st.expr_view(t) {
+            t = x;
+        }
+        t = unwrap_opt_or_auto_param(chk, names, t).0;
+        if let ExprView::App(op, a) = chk.st.expr_view(t) {
+            if matches!(chk.st.expr_view(op), ExprView::Const(n, _) if n == names.out_param) {
+                t = a;
+            }
+        }
+        if t == before {
+            return t;
+        }
+    }
 }
 
 fn is_binop_poly(t: &ElabTerm) -> bool {
