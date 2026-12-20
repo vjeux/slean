@@ -239,7 +239,9 @@ impl crate::facts::Exprs for PackExprs<'_, '_> {
             ExprView::Const(n, _) => Node::Const(self.dotted(n.0)?),
             ExprView::App(f, a) => Node::App(f.0, a.0),
             ExprView::Lam(_, ty, b, _) => Node::Lam(ty.0, b.0),
-            ExprView::Pi(_, ty, b, _) => Node::Pi(ty.0, b.0),
+            ExprView::Pi(_, ty, b, bi) => {
+                Node::Pi(ty.0, b.0, bi == slean_term::BinderInfo::InstImplicit)
+            }
             ExprView::NatSmall(n) => Node::Nat(Some(n as u128)),
             ExprView::NatBig(k) => {
                 let n = self.0.nat(k.0).map_err(|x| DecodeError(x.to_string()))?;

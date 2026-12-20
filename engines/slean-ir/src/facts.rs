@@ -140,6 +140,12 @@ pub struct DeclFacts {
     /// The element type `S` of an `Array S` (its head constant), for each parameter and then the
     /// result; empty when none is an array whose element type is a constant application.
     pub elems: Vec<Option<Name>>,
+    /// The length `n` of a `Vector α n` (a literal), for each parameter and then the result; empty
+    /// when none is such a vector.
+    pub lens: Vec<Option<u128>>,
+    /// Whether each parameter is instance-implicit (`[inst : C α]`: a type class dictionary);
+    /// empty when none is.
+    pub insts: Vec<bool>,
 }
 
 impl DeclFacts {
@@ -151,6 +157,21 @@ impl DeclFacts {
     /// The element type of the result, an `Array S`.
     pub fn ret_elem(&self) -> Option<&Name> {
         self.elems.get(self.params.len()).and_then(Option::as_ref)
+    }
+
+    /// The length of parameter `i`, a `Vector α n`.
+    pub fn param_len(&self, i: usize) -> Option<u128> {
+        self.lens.get(i).copied().flatten()
+    }
+
+    /// The length of the result, a `Vector α n`.
+    pub fn ret_len(&self) -> Option<u128> {
+        self.lens.get(self.params.len()).copied().flatten()
+    }
+
+    /// Whether parameter `i` is a type class dictionary (an instance-implicit binder).
+    pub fn is_inst(&self, i: usize) -> bool {
+        self.insts.get(i).copied().unwrap_or(false)
     }
 
     /// The range of the result of a call with arguments in `args`.
@@ -177,6 +198,8 @@ impl DeclFacts {
         self.ret != ValFact::Any
             || self.params.iter().any(|f| *f != ValFact::Any)
             || self.elems.iter().any(Option::is_some)
+            || self.lens.iter().any(Option::is_some)
+            || self.insts.iter().any(|i| *i)
     }
 }
 
@@ -193,8 +216,8 @@ pub enum Node<E> {
     App(E, E),
     /// `fun (_ : ty) => body`
     Lam(E, E),
-    /// `(_ : ty) → body`
-    Pi(E, E),
+    /// `(_ : ty) → body`, and whether the binder is instance-implicit (`[inst : C α]`).
+    Pi(E, E, bool),
     /// A natural number literal (`None`: at least 2^128).
     Nat(Option<u128>),
     /// `mdata _ e`
@@ -248,7 +271,9 @@ impl<V: View> Exprs for Objs<'_, V> {
             CONST => Node::Const(self.dec.name(e.field(0)?)?.to_string()),
             APP => Node::App(e.field(0)?, e.field(1)?),
             LAM => Node::Lam(e.field(1)?, e.field(2)?),
-            FORALL => Node::Pi(e.field(1)?, e.field(2)?),
+            // `binderInfo` is the byte after the cached `Expr.Data` (8 bytes) behind the three
+            // object fields; `instImplicit` is 3.
+            FORALL => Node::Pi(e.field(1)?, e.field(2)?, e.ctor_u8(3 * 8 + 8)? == 3),
             LIT => {
                 let l = e.field(0)?;
                 // `Literal.natVal` (tag 0), not `strVal`.
@@ -424,22 +449,47 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
 pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<DeclFacts>> {
     let mut params = Vec::with_capacity(arity);
     let mut elems = Vec::with_capacity(arity + 1);
+    let mut lens = Vec::with_capacity(arity + 1);
+    let mut insts = Vec::with_capacity(arity);
     let mut t = ty;
     for i in 0..arity {
-        let Node::Pi(dom, body) = strip(x, t)?.1 else {
+        let Node::Pi(dom, body, inst) = strip(x, t)?.1 else {
             return Ok(None);
         };
         params.push(type_fact(x, dom, i)?);
         elems.push(array_elem(x, dom)?);
+        lens.push(vector_len(x, dom)?);
+        insts.push(inst);
         t = body;
     }
     let ret = type_fact(x, t, arity)?;
     elems.push(array_elem(x, t)?);
+    lens.push(vector_len(x, t)?);
     if elems.iter().all(Option::is_none) {
         elems.clear();
     }
-    let f = DeclFacts { params, ret, elems };
+    if lens.iter().all(Option::is_none) {
+        lens.clear();
+    }
+    if !insts.iter().any(|i| *i) {
+        insts.clear();
+    }
+    let f = DeclFacts {
+        params,
+        ret,
+        elems,
+        lens,
+        insts,
+    };
     Ok(f.is_informative().then_some(f))
+}
+
+/// The length of `Vector α n`, a literal `n`.
+fn vector_len<X: Exprs>(x: &mut X, ty: X::E) -> Result<Option<u128>> {
+    match head_const(x, ty)? {
+        Some((h, args)) if h == "Vector" && args.len() == 2 => nat_lit(x, args[1]),
+        _ => Ok(None),
+    }
 }
 
 /// The element type's head constant of `Array S`.
@@ -920,7 +970,12 @@ mod kernel_type_tests {
     enum Fake {
         Scalar(usize),
         Str(String),
-        Ctor { tag: u8, fields: Vec<Fake> },
+        /// A constructor: its tag, object fields and scalar bytes.
+        Ctor {
+            tag: u8,
+            fields: Vec<Fake>,
+            bytes: Vec<u8>,
+        },
     }
 
     #[derive(Clone, Copy)]
@@ -960,8 +1015,14 @@ mod kernel_type_tests {
                 _ => Err(DecodeError("not a constructor".into())),
             }
         }
-        fn ctor_u8(self, _: usize) -> Result<u8> {
-            Err(DecodeError("unused".into()))
+        fn ctor_u8(self, offset: usize) -> Result<u8> {
+            match self.0 {
+                Fake::Ctor { fields, bytes, .. } => offset
+                    .checked_sub(8 * fields.len())
+                    .and_then(|i| bytes.get(i).copied())
+                    .ok_or_else(|| DecodeError("no such byte".into())),
+                _ => Err(DecodeError("not a constructor".into())),
+            }
         }
         fn string(self) -> Result<String> {
             match self.0 {
@@ -981,6 +1042,7 @@ mod kernel_type_tests {
         dotted.split('.').fold(Fake::Scalar(0), |p, c| Fake::Ctor {
             tag: 1,
             fields: vec![p, Fake::Str(c.to_string())],
+            bytes: vec![],
         })
     }
 
@@ -988,6 +1050,7 @@ mod kernel_type_tests {
         Fake::Ctor {
             tag: CONST,
             fields: vec![name(n), Fake::Scalar(0)],
+            bytes: vec![],
         }
     }
 
@@ -995,6 +1058,7 @@ mod kernel_type_tests {
         args.into_iter().fold(f, |f, a| Fake::Ctor {
             tag: APP,
             fields: vec![f, a],
+            bytes: vec![],
         })
     }
 
@@ -1002,6 +1066,7 @@ mod kernel_type_tests {
         Fake::Ctor {
             tag: BVAR,
             fields: vec![Fake::Scalar(i)],
+            bytes: vec![],
         }
     }
 
@@ -1012,7 +1077,9 @@ mod kernel_type_tests {
             fields: vec![Fake::Ctor {
                 tag: 0,
                 fields: vec![Fake::Scalar(n)],
+                bytes: vec![],
             }],
+            bytes: vec![],
         };
         app(
             cnst("OfNat.ofNat"),
@@ -1020,11 +1087,19 @@ mod kernel_type_tests {
         )
     }
 
-    fn binder(tag: u8, ty: Fake, body: Fake) -> Fake {
+    /// A binder (`fun` or `∀`) of binder info `bi`: the cached `Expr.Data`, then the info.
+    fn binder_bi(tag: u8, bi: u8, ty: Fake, body: Fake) -> Fake {
+        let mut bytes = vec![0; 8];
+        bytes.push(bi);
         Fake::Ctor {
             tag,
             fields: vec![name("x"), ty, body],
+            bytes,
         }
+    }
+
+    fn binder(tag: u8, ty: Fake, body: Fake) -> Fake {
+        binder_bi(tag, 0, ty, body)
     }
 
     fn arrow(tys: Vec<Fake>, ret: Fake) -> Fake {
@@ -1104,6 +1179,34 @@ mod kernel_type_tests {
         assert_eq!(f.param_elem(1), None);
         assert_eq!(f.ret_elem(), Some(&Name::from_dotted("Prod")));
         assert_eq!(f.params, vec![ValFact::Any, ValFact::Any]);
+    }
+
+    /// spec 047 FR9: a `Vector α n` parameter or result has the literal length `n`, and an
+    /// instance-implicit binder (`[inst : Add α]`) is a type class dictionary.
+    #[test]
+    fn vectors_have_lengths_and_instances_are_marked() {
+        // `{α : Type} → [inst : Add α] → Vector α 4 → Vector α 4`
+        let vec4 = |a: Fake| app(cnst("Vector"), vec![a, num(4)]);
+        let ty = binder(
+            FORALL,
+            Fake::Ctor {
+                tag: 3,
+                fields: vec![Fake::Scalar(0)],
+                bytes: vec![],
+            },
+            binder_bi(
+                FORALL,
+                3,
+                app(cnst("Add"), vec![bvar(0)]),
+                binder(FORALL, vec4(bvar(1)), vec4(bvar(2))),
+            ),
+        );
+        let f = facts(&ty, 3).expect("facts");
+        assert_eq!(f.param_len(2), Some(4));
+        assert_eq!(f.param_len(0), None);
+        assert_eq!(f.ret_len(), Some(4));
+        assert!(f.is_inst(1));
+        assert!(!f.is_inst(0) && !f.is_inst(2));
     }
 
     /// spec 047 FR1: a subtype of `Nat` bounds its values by its predicate: `x < c`, `x ≤ c`,
@@ -1304,6 +1407,8 @@ mod tests {
             params: vec![ValFact::Any, ValFact::BelowParam(0), ValFact::BelowParam(0)],
             ret: ValFact::BelowParam(0),
             elems: vec![],
+            lens: vec![],
+            insts: vec![],
         };
         let ret_of = |f: &Name, args: &[Range]| -> Option<Range> {
             (f.to_string() == "Fin.add").then(|| facts.ret_range(args))

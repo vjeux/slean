@@ -1358,6 +1358,19 @@ mod tests {
         std::fs::write(&path, bytes).unwrap();
         let src = PackSrc::open(&path).unwrap();
         assert_eq!(src.kernel_facts(&add, 3).unwrap().as_ref(), Some(&*facts));
+        // Every declaration of the module: the same facts from the pack, instance binders
+        // included.
+        let mut insts = 0;
+        for n in env.module_infos().unwrap().last().unwrap().decls.iter() {
+            let Some(d) = crate::jit::JitEnv::decl(&env, n) else {
+                continue;
+            };
+            let from_olean = env.facts(n);
+            let from_pack = src.kernel_facts(n, d.params().len()).unwrap();
+            assert_eq!(from_olean.as_deref(), from_pack.as_ref(), "{n}");
+            insts += from_pack.map_or(0, |f| f.insts.iter().filter(|i| **i).count());
+        }
+        assert!(insts > 0, "some declaration takes an instance");
         let _ = std::fs::remove_dir_all(&d);
     }
 
