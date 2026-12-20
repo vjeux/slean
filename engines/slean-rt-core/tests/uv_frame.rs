@@ -19,6 +19,38 @@ fn init() {
     });
 }
 
+/// spec 003 FR19: the task entries over the frame: a pure task's value and state, a promise's
+/// result task (running until the promise is resolved, then holding `some` of its value), that
+/// task waited for with `IO.wait`, and an `Option` taken apart by `option_get_or_block`.
+#[test]
+fn tasks_and_promises_answer() {
+    use slean_rt_core::task::*;
+    init();
+    // SAFETY: the entries' Lean signatures: owned values and tasks, borrowed tasks and promises.
+    unsafe {
+        let t = lean_task_pure(lean_box(5));
+        assert_eq!(lean_task_get(t), lean_box(5));
+        assert_eq!(lean_io_get_task_state(t), LEAN_TASK_STATE_FINISHED);
+        lean_dec(t);
+        let p = lean_io_promise_new();
+        let r = lean_io_promise_result_opt(p);
+        assert_ne!(
+            lean_io_get_task_state(r),
+            LEAN_TASK_STATE_FINISHED,
+            "not resolved yet"
+        );
+        assert_eq!(lean_io_promise_resolve(lean_box(7), p), lean_box(0));
+        lean_inc(r);
+        let some = lean_io_wait(r);
+        assert_eq!(lean_ptr_tag(some), 1, "`some`");
+        assert_eq!(lean_ctor_get(some, 0), lean_box(7));
+        assert_eq!(lean_io_get_task_state(r), LEAN_TASK_STATE_FINISHED);
+        assert_eq!(lean_option_get_or_block(some), lean_box(7));
+        lean_dec(r);
+        lean_dec(p);
+    }
+}
+
 /// The owned `IO` result `r`'s value, retained (and `r` released); panics on an error.
 unsafe fn value(r: *mut lean_object) -> *mut lean_object {
     // SAFETY: an owned result.
