@@ -7,7 +7,7 @@
 
 use super::ev::{Handle, Timer};
 use super::event_loop::Guard;
-use super::{mk_mt_promise, promise_resolve};
+use super::{mk_except_ok, mk_mt_promise, promise_resolve};
 use crate::abi;
 use crate::lean::*;
 use core::ffi::c_void;
@@ -113,7 +113,7 @@ unsafe fn handle_timer_event(t: *mut Timer) {
                 lean_dec(obj);
                 // The timer may be freed by now.
                 if !promise_is_resolved(promise) {
-                    promise_resolve(lean_box(0), promise);
+                    promise_resolve(mk_except_ok(lean_box(0)), promise);
                 }
                 lean_dec(promise);
             }
@@ -128,7 +128,7 @@ unsafe fn handle_timer_event(t: *mut Timer) {
             lean_dec(obj);
             if !promise.is_null() {
                 if !promise_is_resolved(promise) {
-                    promise_resolve(lean_box(0), promise);
+                    promise_resolve(mk_except_ok(lean_box(0)), promise);
                 }
                 lean_dec(promise);
             }

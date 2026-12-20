@@ -3187,7 +3187,7 @@ fn normalize_alt(
                 })?;
                 return lambda_fvars(m, xs[..num_params].to_vec(), body);
             }
-            let ty = crate::meta::imports::infer_type(m, e0.clone())?;
+            let ty = crate::meta::imports::infer_type(m, body.clone())?;
             m.forall_telescope_reducing_aux(
                 ty,
                 Some(num_params - xs.len()),
@@ -3195,7 +3195,7 @@ fn normalize_alt(
                 false,
                 |m, ys, _| {
                     let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
-                    let applied = mk_app_n(e0.clone(), &LArray::from_vec(ys.to_vec()));
+                    let applied = mk_app_n(body.clone(), &LArray::from_vec(ys.to_vec()));
                     lambda_fvars(m, all, applied)
                 },
             )

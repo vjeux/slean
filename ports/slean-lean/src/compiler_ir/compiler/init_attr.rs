@@ -311,13 +311,13 @@ pub fn register_init_attr_unsafe(
     };
     let core = AttributeImplCore::mk(
         r,
-        attr_name,
+        attr_name.clone(),
         LString::new("initialization procedure for global references"),
         AttributeApplicationTime::AfterTypeChecking,
     );
     let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
         core,
-        register_init_attr_get_param(Obj::boxed(0)).into_obj(),
+        register_init_attr_get_param(attr_name.into_obj()).into_obj(),
         register_init_attr_after_set().into_obj(),
         true,
         register_init_attr_filter_export(run_after_import as u8, 1).into_obj(),
@@ -335,9 +335,18 @@ pub fn register_init_attr_unsafe_lam_0(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Obj,
     stx: Obj,
-    _x3: Obj,
+    attr_name: Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
+    if crate::data::data::options::is_meta_restricted() {
+        let attr_name = Name::from_obj(attr_name);
+        let msg = crate::m!(
+            "Cannot use `[",
+            attr_name,
+            "]` because `meta.restrict` is set"
+        );
+        return crate::compiler_ir::throw_error(m, msg);
+    }
     let decl = init_attr_get_const_info(m, Name::from_obj(decl_name))?;
     let decl_type = crate::data::vocab::declaration::to_constant_val(&decl)
         .r#type()

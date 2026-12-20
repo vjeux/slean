@@ -1074,11 +1074,16 @@ pub fn init_fn_meta_restricted_ref() -> Result<Obj, lean_types::init::system::io
         .clone())
 }
 
+/// `Lean.meta.restrict.get opts`.
+pub fn meta_restrict_get(opts: &Options) -> bool {
+    let opt_name = crate::core::rt::names::name(&["meta", "restrict"]);
+    get_bool(opts, &opt_name, false)
+}
+
 /// `Lean.restrictMetaIfRequested` (`Lean/Data/Options.lean`).
 #[lean_obj::lean_export("Lean.restrictMetaIfRequested", world, boxed)]
 pub fn restrict_meta_if_requested(opts: &Options) {
-    let opt_name = crate::core::rt::names::name(&["meta", "restrict"]);
-    if get_bool(opts, &opt_name, false) {
+    if meta_restrict_get(opts) {
         let r = lean_obj::monad::LeanRef::<Obj>::new(
             crate::lean_globals::lean::data::options::META_RESTRICTED_REF
                 .get()

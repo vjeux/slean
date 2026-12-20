@@ -639,7 +639,21 @@ fn of_elem_default(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     );
     for handler in handlers.iter() {
         let f = lean_obj::closure::Closure::cast_ref(handler.value()).clone();
-        match f.call(m, vec![stx.clone().into_obj()]) {
+        // Lean v4.38: `ControlInfoHandler := DoElem → ReaderT ControlInfoCache TermElabM ControlInfo`.
+        let empty_buckets =
+            lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![lean_obj::Obj::boxed(0); 8]);
+        let empty_map = lean_obj::Obj::new_ctor(
+            0,
+            [lean_obj::Nat::small(0).into_obj(), empty_buckets.into_obj()],
+            0,
+        )
+        .finish();
+        let cache_ref = lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty_map)
+            .as_obj()
+            .clone();
+        let cache =
+            lean_types::lean::elab::r#do::infer_control_info::ControlInfoCache::from_obj(cache_ref);
+        match f.call(m, vec![stx.clone().into_obj(), cache.into_obj()]) {
             Ok(info) => return Ok(ControlInfo::from_obj(info)),
             Err(ex) => {
                 let ex = lean_types::lean::exception::Exception::from_obj(ex);

@@ -683,6 +683,11 @@ pub fn run_frontend(
         let n = lean_types::externs::init::system::io::mono_nanos_now();
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
     };
+    crate::data::data::options::restrict_meta_if_requested(&opts);
+    if let Some(setup) = setup_q.get() {
+        let setup_opts = crate::data::util::lean_options::to_options(setup.options().clone());
+        crate::data::data::options::restrict_meta_if_requested(&setup_opts);
+    }
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
     let input_ctx = crate::parser::safe::extension::ext_entries3::mk_input_context(
         input, file_name, true, end_pos,

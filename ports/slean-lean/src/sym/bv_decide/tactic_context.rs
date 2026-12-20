@@ -102,6 +102,12 @@ pub fn tactic_context_new(
     restricted_types: lean_types::Option<LArray<Name>>,
 ) -> Res<TacticContext> {
     use crate::core::rt::trace::MetaStack;
+    if crate::data::data::options::is_meta_restricted() {
+        return crate::sym::bv_decide::external::throw_error(
+            t.inner_mut().inner_mut(),
+            "`bv_decide` and related tactics cannot be used because `meta.restrict` is set",
+        );
+    }
     let expr_def = crate::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
     let cert_def = crate::elab::term::term_elab_m::mk_aux_name(t, CERT_DEF.get().clone())?;
     let reflection_def =

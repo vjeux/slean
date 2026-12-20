@@ -1106,7 +1106,19 @@ fn term_eval_const(
 ) -> R<lean_obj::Obj> {
     use lean_types::init::prelude::ExceptView;
     let env = m.inner().inner().with_state(|st| st.env().clone());
+    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(env.clone(), decl.clone()) {
+        if crate::data::data::options::meta_restrict_get(&opts) {
+            let msg = crate::m!(
+                "Cannot evaluate `",
+                crate::data::vocab::message_format::of_const_name_port(decl.clone(), false),
+                "`: code generation is disabled by `meta.restrict`"
+            );
+            return Err(Exception::error(
+                m.inner().inner().ctx().r#ref().clone(),
+                msg,
+            ));
+        }
         return Err(Exception::internal(
             crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
                 .get()
@@ -1114,7 +1126,6 @@ fn term_eval_const(
             crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
         ));
     }
-    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let r = crate::env::environment::eval_const(&env, &opts, decl, check_meta);
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),

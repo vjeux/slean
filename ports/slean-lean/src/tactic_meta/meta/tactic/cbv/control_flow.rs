@@ -1354,6 +1354,7 @@ pub fn reduce_rec_matcher(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let r = with_cbv_opaque_guard(meta(d), |m| crate::meta::whnf::reduce_rec_matcher_q(m, &e1))?;
     match r {
         Some(e2) => {
+            let e2 = crate::sym::sym_m::share(sym(d), e2)?;
             crate::core::rt::trace::trace(d, TRACE_REWRITE.get(), || {
                 use crate::core::rt::message::indent_expr;
                 m!("recMatcher:", indent_expr(e), "\n==>", indent_expr(&e2))

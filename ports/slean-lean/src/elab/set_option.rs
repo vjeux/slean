@@ -183,6 +183,9 @@ pub fn elab_set_option<M: SetOptionM>(
             decl.decl_name().clone(),
         )),
     );
+    if option_name == crate::core::rt::names::name(&["meta", "restrict"]) {
+        return throw_unconfigurable(m, &option_name);
+    }
     if let Some(s) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(val).get() {
         return elab_set_option_set_option(m, &option_name, &decl, DataValue::of_string(s.clone()));
     }

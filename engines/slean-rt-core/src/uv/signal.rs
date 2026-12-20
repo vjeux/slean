@@ -9,7 +9,7 @@ use super::ev::Handle;
 use super::event_loop::Guard;
 use super::signal_ev::{self, Signal};
 use super::timer::promise_is_resolved;
-use super::{io_result_mk_uv_error, mk_mt_promise, promise_resolve};
+use super::{io_result_mk_uv_error, mk_except_ok, mk_mt_promise, promise_resolve};
 use crate::abi;
 use crate::lean::*;
 use core::ffi::{c_int, c_void};
@@ -115,7 +115,7 @@ unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
                 // the signal and release the field's reference
                 let promise = (*s).promise;
                 lean_inc(promise);
-                promise_resolve(lean_box(signum as u32 as usize), promise);
+                promise_resolve(mk_except_ok(lean_box(signum as u32 as usize)), promise);
                 lean_dec(promise);
             }
         } else {
@@ -134,7 +134,7 @@ unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
             }
             // the signal may be freed by now
             if !promise_is_resolved(promise) {
-                promise_resolve(lean_box(signum as u32 as usize), promise);
+                promise_resolve(mk_except_ok(lean_box(signum as u32 as usize)), promise);
             }
             lean_dec(promise);
         }
@@ -266,7 +266,7 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_next(obj: b_lean_obj_arg) -> lean
                             if (*s).received {
                                 (*s).received = false;
                                 promise_resolve(
-                                    lean_box((*s).lean_signum as u32 as usize),
+                                    mk_except_ok(lean_box((*s).lean_signum as u32 as usize)),
                                     (*s).promise,
                                 );
                             }

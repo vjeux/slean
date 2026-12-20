@@ -433,16 +433,32 @@ pub fn eval_const<'a, H: TraceM<'a>>(
 ) -> CoreResult<lean_obj::Obj> {
     use lean_types::init::prelude::ExceptView;
     let env = env_of(h);
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
-        env.clone(),
-        const_name.clone(),
-    ) {
-        return throw_abort_command();
-    }
     let opts = {
         use super::core_m::CoreOps as _;
         h.trace_core().options().clone()
     };
+    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        const_name.clone(),
+    ) {
+        if crate::data::data::options::meta_restrict_get(&opts) {
+            return Err(Exception::error(
+                {
+                    use super::core_m::CoreOps as _;
+                    h.trace_core().ref_().clone()
+                },
+                crate::m!(
+                    "Cannot evaluate `",
+                    crate::data::vocab::message_format::of_const_name_port(
+                        const_name.clone(),
+                        false
+                    ),
+                    "`: code generation is disabled by `meta.restrict`"
+                ),
+            ));
+        }
+        return throw_abort_command();
+    }
     let r = crate::env::environment::eval_const(&env, &opts, const_name, check_meta);
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),

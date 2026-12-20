@@ -256,7 +256,11 @@ pub fn init_fn_deriving_meta_hashable() -> Result<Obj, IoError> {
     types(ret = "()")
 )]
 pub fn init_fn_deriving_meta_to_expr() -> Result<Obj, IoError> {
-    register(&[(&["ToExpr"], meta_to_expr())], &[], || unreachable!())
+    register(
+        &[(&["Lean", "ToExpr"], meta_to_expr())],
+        &[],
+        || unreachable!(),
+    )
 }
 
 lean_obj::import! {

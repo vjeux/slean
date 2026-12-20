@@ -328,6 +328,29 @@ fn eval_fmt_attribute_key(
     Ok(id)
 }
 
+/// `evalFmtAttributeKey attrName extraKinds builtin stx` (exported for compactable `pap` closures).
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.evalFmtAttributeKey",
+    boxed
+)]
+pub fn eval_fmt_attribute_key_export(
+    c: &mut CoreM<'_>,
+    attr_name: Name,
+    extra_kinds: &lean_types::List<Name>,
+    builtin: bool,
+    stx: Syntax,
+) -> Result<Name, Exception> {
+    let extras: Vec<Name> = extra_kinds.iter().cloned().collect();
+    eval_fmt_attribute_key(c, &attr_name, &extras, builtin, stx)
+}
+
+lean_obj::import! {
+    pap fn eval_fmt_attr_key_pap(attr_name: Obj, extra_kinds: Obj) -> Closure =
+        "l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_evalFmtAttributeKey___boxed" / 7;
+    pap fn fmt_attr_on_added_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn___lam__0_00___x40_Lean_PrettyPrinter_Formatter_2023902769____hygCtx___hyg_2____boxed" / 6;
+}
+
 fn mk_keyed_fmt_attr(
     builtin_name: &[&str],
     attr_name: &'static [&'static str],
@@ -336,17 +359,18 @@ fn mk_keyed_fmt_attr(
     attr_decl: &[&str],
     extra_kinds: &'static [&'static [&'static str]],
 ) -> Result<Obj, IoError> {
-    let eval_key = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(2, move |c, args| {
-        let builtin = args[0].unbox() == Some(1);
-        let stx = Syntax::from_obj(args[1].clone());
-        let aname = name(attr_name);
-        let extras: Vec<Name> = extra_kinds.iter().map(|p| name(p)).collect();
-        eval_fmt_attribute_key(c, &aname, &extras, builtin, stx)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
-    let on_added =
-        Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(3, |_c, _args| Ok(Obj::boxed(0)));
+    use lean_types::ListApi as _;
+    let extras_list = extra_kinds
+        .iter()
+        .rev()
+        .fold(lean_types::List::<Name>::nil(), |acc, p| {
+            lean_types::List::cons(s_name(p), acc)
+        });
+    let eval_key = eval_fmt_attr_key_pap(
+        s_name(attr_name).into_obj(),
+        Shared::new(extras_list).into_inner().into_obj(),
+    );
+    let on_added = fmt_attr_on_added_pap();
     let def = Def::<Obj>::mk(
         s_name(builtin_name),
         s_name(attr_name),

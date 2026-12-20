@@ -209,8 +209,54 @@ pub fn handle_const_app(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     or_else(d, e, try_equations, try_unfold)
 }
 
+/// `isPartialAppQuick e` (v4.38): decides `isPartialApp` from the declared type alone when possible.
+fn is_partial_app_quick(s: &mut SymM<'_>, e: &Expr) -> Option<bool> {
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return None;
+    };
+    let env = s.inner().inner().with_state(|st| {
+        use lean_types::lean::core_m::StateApi as _;
+        st.env().clone()
+    });
+    let info = crate::env::environment::find_q(env.clone(), decl_name.clone(), false)
+        .get()
+        .cloned()?;
+    let mut ty = crate::data::vocab::declaration::to_constant_val(&info)
+        .r#type()
+        .clone();
+    let num_args = e.get_app_num_args();
+    for _ in 0..num_args {
+        match ty.view() {
+            ExprView::ForallE { body, .. } => ty = body.clone(),
+            _ => return None,
+        }
+    }
+    if matches!(ty.view(), ExprView::ForallE { .. }) {
+        return Some(true);
+    }
+    match ty.get_app_fn().view() {
+        ExprView::Sort { .. } => Some(false),
+        ExprView::Const { decl_name: n, .. } => {
+            if matches!(
+                crate::env::environment::find_q(env, n.clone(), false)
+                    .get()
+                    .map(|c| c.view()),
+                Some(lean_types::lean::declaration::ConstantInfoView::InductInfo { .. })
+            ) {
+                Some(false)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
 /// `isPartialApp e`: whether `e`'s type is a function type (after `whnfD`).
 pub fn is_partial_app(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
+    if let Some(b) = is_partial_app_quick(s, e) {
+        return Ok(b);
+    }
     let ty = crate::sym::infer_type::infer_type(s, e.clone())?;
     // Fast path: a syntactically functional type cannot whnf to a non-function.
     if matches!(ty.view(), ExprView::ForallE { .. }) {

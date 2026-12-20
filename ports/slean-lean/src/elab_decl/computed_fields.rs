@@ -40,6 +40,34 @@ pub fn is_scalar_field(m: &mut CoreM<'_>, ctor: Name) -> R<bool> {
 #[lean_obj::lean_export("Lean.Elab.ComputedFields.validateComputedFields", boxed)]
 pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let ctx = m.ctx().clone();
+    let env = {
+        use lean_types::lean::core_m::StateApi as _;
+        m.inner().inner().with_state(|s| s.env().clone())
+    };
+    for cfn in ctx.comp_fields().iter() {
+        if crate::compiler_ir::compiler::inline_attrs::has_macro_inline_attribute(
+            env.clone(),
+            cfn.clone(),
+        ) {
+            let msg = crate::m!(
+                "computed field `",
+                crate::data::vocab::message_format::of_const_name_port(cfn.clone(), false),
+                "` must not be tagged with `@[macro_inline]`"
+            );
+            return throw_error(m, msg);
+        }
+        if crate::compiler_ir::compiler::specialize::has_specialize_attribute(
+            env.clone(),
+            cfn.clone(),
+        ) {
+            let msg = crate::m!(
+                "computed field `",
+                crate::data::vocab::message_format::of_const_name_port(cfn.clone(), false),
+                "` must not be tagged with `@[specialize]`"
+            );
+            return throw_error(m, msg);
+        }
+    }
     let val_id = crate::data::vocab::expr::fvar_id_bang(ctx.val());
     for cf in ctx.comp_field_vars().iter() {
         let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), cf.clone())?;
