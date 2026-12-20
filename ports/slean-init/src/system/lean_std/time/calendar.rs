@@ -332,7 +332,11 @@ macro_rules! time_shifts {
         $(
             $(#[$doc])*
             pub fn $name(time: &PlainTime, n: &UnitVal) -> PlainTime {
-                plain_time_of(&plain_time_nanos(time).add(&units(n, $unit, $sub)))
+                let delta = units(n, $unit, $sub);
+                if delta.to_i64() == Some(0) {
+                    return time.clone();
+                }
+                plain_time_of(&plain_time_nanos(time).add(&delta))
             }
         )*
     };
@@ -362,14 +366,22 @@ time_shifts! {
 /// which drops the time's nanoseconds below a millisecond.
 #[lean_obj::lean_export("Std.Time.PlainTime.addMilliseconds", boxed)]
 pub fn plain_time_add_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
-    let total = plain_time_millis(time).add(Int::cast_ref(ms.as_obj()));
+    let delta = Int::cast_ref(ms.as_obj());
+    if delta.to_i64() == Some(0) {
+        return time.clone();
+    }
+    let total = plain_time_millis(time).add(delta);
     plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
 }
 
 /// `Std.Time.PlainTime.subMilliseconds time ms`: `addMilliseconds time (-ms)`.
 #[lean_obj::lean_export("Std.Time.PlainTime.subMilliseconds", boxed)]
 pub fn plain_time_sub_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
-    let total = plain_time_millis(time).sub(Int::cast_ref(ms.as_obj()));
+    let delta = Int::cast_ref(ms.as_obj());
+    if delta.to_i64() == Some(0) {
+        return time.clone();
+    }
+    let total = plain_time_millis(time).sub(delta);
     plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
 }
 

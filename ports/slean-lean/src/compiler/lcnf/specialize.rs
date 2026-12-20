@@ -501,7 +501,20 @@ impl Spec {
         }
         let infos = entry.params_info().clone();
         let (arg_mask, params, decls) = self.collect(m, &infos, args)?;
-        let key_args: LArray<Arg> = arg_mask.iter().flatten().cloned().collect();
+        // Lean v4.38 (`Specialize.lean`, lean4#17000): strip trailing unused arguments and replace
+        // interior `None` slots with `lcUnusedSpec` so distinct argument positions never collide.
+        let mut key_mask = arg_mask.clone();
+        while key_mask.last().is_some_and(|a| a.is_none()) {
+            key_mask.pop();
+        }
+        let unused_spec = Arg::r#type(lean_types::lean::expr::Expr::r#const(
+            crate::core::rt::names::name(&["lcUnusedSpec"]),
+            List::nil(),
+        ));
+        let key_args: LArray<Arg> = key_mask
+            .into_iter()
+            .map(|a| a.unwrap_or_else(|| unused_spec.clone()))
+            .collect();
         let key_body = LetValue::r#const(decl_name.clone(), us.clone(), key_args);
         let (key, level_params_new) = mk_key(m, &params, &decls, &key_body)?;
         if tracing(m, &c_cand) {

@@ -219,22 +219,30 @@ impl ToExprM {
                                 s.mk_lambda_m(&params, b)
                             });
                             Expr::app(
-                                Expr::r#const(ctor_name.clone(), lean_types::List::nil()),
+                                Expr::app(
+                                    mk_const(&["lcCase"]),
+                                    Expr::r#const(ctor_name.clone(), lean_types::List::nil()),
+                                ),
                                 body,
                             )
                         }
-                        AltView::Default { code } => self.code_to_expr_m(code),
+                        AltView::Default { code } => {
+                            Expr::app(mk_const(&["lcCaseDefault"]), self.code_to_expr_m(code))
+                        }
                         AltView::CtorAlt { info, code, .. } => {
                             let body = self.code_to_expr_m(code);
                             Expr::app(
-                                Expr::r#const(info.name().clone(), lean_types::List::nil()),
+                                Expr::app(
+                                    mk_const(&["lcCase"]),
+                                    Expr::r#const(info.name().clone(), lean_types::List::nil()),
+                                ),
                                 body,
                             )
                         }
                     });
                 }
                 let discr = self.fvar_to_expr(self.offset, cases.discr());
-                app_n(mk_const(&["cases"]), std::iter::once(discr).chain(out))
+                app_n(mk_const(&["lcCases"]), std::iter::once(discr).chain(out))
             }
             CodeView::Sset {
                 fvar_id,

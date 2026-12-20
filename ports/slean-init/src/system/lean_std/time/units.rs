@@ -64,12 +64,11 @@ pub fn nanosecond_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
 
-/// `Std.Time.Second.instOfNatOrdinal` (`OfNat (Second.Ordinal leap) n`): `n` wrapped into
-/// `0 … 59` (`Bounded.LE.ofNatWrapping`), with or without a leap second: the leap ordinal only
-/// widens that instance's bound (`expandTop`).
+/// `Std.Time.Second.instOfNatOrdinal` (`OfNat (Second.Ordinal leap) n`, Lean v4.38): `n` wrapped
+/// into `0 … 59` when `leap = false` and `0 … 60` when `leap = true`.
 #[lean_obj::lean_export("Std.Time.Second.instOfNatOrdinal", boxed)]
-pub fn second_of_nat_ordinal(_leap: bool, n: Nat) -> OfNat<Obj> {
-    let m = Nat::from_u64(60);
+pub fn second_of_nat_ordinal(leap: bool, n: Nat) -> OfNat<Obj> {
+    let m = Nat::from_u64(if leap { 61 } else { 60 });
     OfNat::from_obj(n.modulo(&m).to_int().into_obj())
 }
 

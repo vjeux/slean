@@ -914,7 +914,6 @@ pub fn set_computed_fields(
             )
         })
         .collect();
-    crate::env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
     let mut to_compile = Vec::new();
     for p in computed_fields.iter() {
         let ind = get_const_info_induct(m, p.fst().clone())?;
@@ -930,6 +929,12 @@ pub fn set_computed_fields(
             }
         }
     }
+    // Lean v4.38 (`ComputedFields.lean`, lean4#16925): do not specialize computed field overrides.
+    let nospec = crate::lean_globals::lean::compiler::specialize::NOSPECIALIZE_ATTR.get();
+    for decl_name in cases.iter().chain(to_compile.iter()) {
+        crate::env::attributes::tag_attribute_set_tag_check(m.inner_mut(), nospec, decl_name)?;
+    }
+    crate::env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
     crate::env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(to_compile), true)?;
     Ok(())
 }

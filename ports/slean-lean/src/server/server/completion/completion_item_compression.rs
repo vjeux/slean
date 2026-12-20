@@ -110,9 +110,8 @@ fn range(acc: &mut String, r: &Range) {
 fn edit(acc: &mut String, e: &InsertReplaceEdit) {
     acc.push_str("{\"insert\":");
     range(acc, e.insert());
-    acc.push_str(",\"newText\":\"");
-    acc.push_str(e.new_text().as_str());
-    acc.push('"');
+    acc.push_str(",\"newText\":");
+    render_string(e.new_text().as_str(), acc);
     acc.push_str(",\"replace\":");
     range(acc, e.replace());
     acc.push('}');

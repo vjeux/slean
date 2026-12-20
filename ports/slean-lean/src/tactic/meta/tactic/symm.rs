@@ -90,58 +90,207 @@ fn failure<T>(m: &mut MetaM<'_>) -> MetaResult<T> {
     throw_error(m, calls::string_to_message_data("failed"))
 }
 
-/// `e.applySymm`: a proof of `b ~ a` from `e : a ~ b`.
+fn throw_invalid_symm_lemma<T>(m: &mut MetaM<'_>, lem: &Name) -> MetaResult<T> {
+    throw_error(
+        m,
+        m!(
+            "Invalid symmetry lemma `",
+            crate::data::vocab::message_format::of_const_name_port(lem.clone(), false),
+            "`. (Please report this issue.)"
+        ),
+    )
+}
+
+fn postprocess_symm_args(
+    m: &mut MetaM<'_>,
+    lem: &Name,
+    g_q: Option<&MVarId>,
+    xs: &[Expr],
+    bis: &[lean_types::lean::expr::BinderInfo],
+) -> MetaResult<Option<lean_types::lean::message::MessageData>> {
+    let tactic_name = crate::core::rt::names::name(&["symm"]);
+    let dummy_g = MVarId::mk(Name::anonymous());
+    let g_ref = g_q.unwrap_or(&dummy_g);
+    let synth_err = lean_obj::except::try_catch(
+        m,
+        |m| {
+            crate::meta::meta_tactic::apply::synth_app_instances(
+                m,
+                &tactic_name,
+                g_ref,
+                xs,
+                bis,
+                true,
+                false,
+            )?;
+            Ok(None)
+        },
+        |_m, ex| {
+            let ex_msg = crate::core::rt::imports::exception_to_message_data(ex);
+            Ok(Some(m!(
+                "Cannot apply symmetry lemma `",
+                crate::data::vocab::message_format::of_const_name_port(lem.clone(), false),
+                "`: ",
+                ex_msg
+            )))
+        },
+    )?;
+    if synth_err.is_some() {
+        return Ok(synth_err);
+    }
+    for x in xs {
+        if let ExprView::Mvar { mvar_id } = x.view() {
+            if m.get_expr_mvar_assignment(mvar_id).is_none() {
+                return Ok(Some(m!(
+                    "Cannot solve for all arguments of symmetry lemma `",
+                    crate::data::vocab::message_format::of_const_name_port(lem.clone(), false),
+                    "`."
+                )));
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn throw_symm_errors<T>(
+    m: &mut MetaM<'_>,
+    errors: Vec<lean_types::lean::message::MessageData>,
+    tgt: &Expr,
+) -> MetaResult<T> {
+    if errors.is_empty() {
+        let note = crate::data::vocab::message::message_note(m!(
+            "Additional symmetry lemmas can be registered using the `[symm]` attribute"
+        ));
+        let msg = calls::message_append(
+            m!("No applicable symmetry lemma found for", indent_expr(tgt)),
+            note,
+        );
+        throw_error(m, msg)
+    } else {
+        let mut iter = errors.into_iter();
+        let mut acc = iter.next().expect("non-empty");
+        for e in iter {
+            acc = calls::message_append(acc, m!("\n\n", e));
+        }
+        throw_error(m, acc)
+    }
+}
+
+/// `e.applySymm`: a proof of `b ~ a` from `e : a ~ b` (Lean v4.38 `Lean/Meta/Tactic/Symm.lean`).
 pub fn expr_apply_symm(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    expr_apply_symm_with(m, e, true)
+}
+
+pub fn expr_apply_symm_with(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    synth_instances: bool,
+) -> MetaResult<Expr> {
     let ty = m.infer_type(e.clone())?;
-    let tgt = m.instantiate_mvars(ty);
+    let tgt = crate::data::vocab::expr2::cleanup_annotations(m.instantiate_mvars(ty));
     let lems = get_symm_lems(m, &tgt)?;
     let s = m.save_state()?;
-    first_m(m, &lems, &tgt, |m, lem| {
+    let mut errors = Vec::new();
+    for lem in lems.iter() {
         m.restore(&s)?;
         let c = calls::mk_const_with_fresh_mvar_levels(m, lem.clone())?;
         let ct = m.infer_type(c.clone())?;
-        let (args, _, body) = m.with_transparency(TransparencyMode::Reducible, |m| {
+        let (xs, bis, _) = m.with_transparency(TransparencyMode::Reducible, |m| {
             calls::forall_meta_telescope_reducing(m, ct, None)
         })?;
-        let Some(last) = args.last().cloned() else {
-            return failure(m);
+        let Some(last) = xs.last() else {
+            return throw_invalid_symm_lemma(m, lem);
         };
-        if !m.is_def_eq(last, e.clone())? {
-            return failure(m);
+        let ExprView::Mvar { mvar_id: h } = last.view() else {
+            return throw_invalid_symm_lemma(m, lem);
+        };
+        let h = h.clone();
+        let h_ty = get_type(m, &h)?;
+        if !m.is_def_eq(h_ty.clone(), tgt.clone())? {
+            let mismatch = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                m,
+                tgt.clone(),
+                h_ty,
+                lean_types::Option::none(),
+                &lean_obj::LArray::new(),
+            )?;
+            let err = crate::core::rt::trace::TraceM::add_message_context(
+                m,
+                m!(
+                    "Cannot apply symmetry lemma `",
+                    crate::data::vocab::message_format::of_const_name_port(lem.clone(), false),
+                    "`. Expression ",
+                    mismatch
+                ),
+            )?;
+            errors.push(err);
+            continue;
         }
-        let body = m.instantiate_mvars(body);
-        calls::mk_expected_type_hint(m, crate::tactic::expr_util::mk_app_n(c, args), body)
-    })
+        calls::assign(m, &h, e.clone());
+        if synth_instances {
+            let n_init = xs.len().saturating_sub(1);
+            if let Some(err) = postprocess_symm_args(m, lem, None, &xs[..n_init], &bis[..n_init])? {
+                errors.push(crate::core::rt::trace::TraceM::add_message_context(m, err)?);
+                continue;
+            }
+        }
+        return Ok(m.instantiate_mvars(crate::tactic::expr_util::mk_app_n(c, xs)));
+    }
+    throw_symm_errors(m, errors, &tgt)
 }
 
-/// `g.applySymm`: `g : a ~ b` to a goal `b ~ a`.
+/// `g.applySymm`: `g : a ~ b` to a goal `b ~ a` (Lean v4.38 `Lean/Meta/Tactic/Symm.lean`).
 pub fn mvar_apply_symm(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MVarId> {
     let ty = get_type(m, g)?;
     let tgt = crate::data::vocab::expr2::cleanup_annotations(m.instantiate_mvars(ty));
     let lems = get_symm_lems(m, &tgt)?;
-    first_m(m, &lems, &tgt, |m, lem| {
+    let s = m.save_state()?;
+    let mut errors = Vec::new();
+    for lem in lems.iter() {
+        m.restore(&s)?;
         let c = calls::mk_const_with_fresh_mvar_levels(m, lem.clone())?;
         let ct = m.infer_type(c.clone())?;
-        let (args, _, body) = m.with_transparency(TransparencyMode::Reducible, |m| {
+        let (xs, bis, body) = m.with_transparency(TransparencyMode::Reducible, |m| {
             calls::forall_meta_telescope_reducing(m, ct, None)
         })?;
-        let gt = get_type(m, g)?;
-        if !m.is_def_eq(gt, body)? {
-            return failure(m);
-        }
-        let Some(last) = args.last().cloned() else {
-            return failure(m);
+        let Some(last) = xs.last() else {
+            return throw_invalid_symm_lemma(m, lem);
         };
-        calls::assign(m, g, crate::tactic::expr_util::mk_app_n(c, args));
         let ExprView::Mvar { mvar_id: g2 } = last.view() else {
-            // `args.back!.mvarId!` panics on a non-metavariable; the telescope only makes these.
-            return failure(m);
+            return throw_invalid_symm_lemma(m, lem);
         };
         let g2 = g2.clone();
         let tag = get_tag(m, g)?;
         set_tag(m, &g2, tag);
-        Ok(g2)
-    })
+        if !m.is_def_eq(tgt.clone(), body.clone())? {
+            let mismatch = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                m,
+                tgt.clone(),
+                body,
+                lean_types::Option::none(),
+                &lean_obj::LArray::new(),
+            )?;
+            let err = crate::core::rt::trace::TraceM::add_message_context(
+                m,
+                m!(
+                    "Cannot apply symmetry lemma `",
+                    crate::data::vocab::message_format::of_const_name_port(lem.clone(), false),
+                    "`. Goal ",
+                    mismatch
+                ),
+            )?;
+            errors.push(err);
+            continue;
+        }
+        calls::assign(m, g, crate::tactic::expr_util::mk_app_n(c, xs.clone()));
+        let n_init = xs.len().saturating_sub(1);
+        if let Some(err) = postprocess_symm_args(m, lem, Some(g), &xs[..n_init], &bis[..n_init])? {
+            errors.push(crate::core::rt::trace::TraceM::add_message_context(m, err)?);
+            continue;
+        }
+        return Ok(g2);
+    }
+    throw_symm_errors(m, errors, &tgt)
 }
 
 /// `g.applySymmAt h`: the hypothesis `h : a ~ b` replaced by `b ~ a`.
@@ -225,9 +374,9 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Expr.applySymm", boxed)]
-    pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr, _synth_instances: bool) -> MetaResult<Expr> {
+    pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr, synth_instances: bool) -> MetaResult<Expr> {
         crate::tactic::init_ports();
-        super::expr_apply_symm(m, &e)
+        super::expr_apply_symm_with(m, &e, synth_instances)
     }
 
     #[lean_obj::lean_export("Lean.MVarId.applySymm", boxed)]

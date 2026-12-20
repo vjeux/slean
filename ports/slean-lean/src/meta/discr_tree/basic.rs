@@ -619,11 +619,7 @@ fn keys_as_pattern_go(
         }
         KeyView::Arrow => {
             let args = go_n(m, keys, &lean_obj::Nat::small(1))?;
-            Ok(keys_as_pattern_mk_app(
-                text("∀ "),
-                args,
-                paren_if_non_atomic,
-            ))
+            Ok(keys_as_pattern_mk_app(text("∀"), args, paren_if_non_atomic))
         }
         KeyView::Star => Ok(text("_")),
         KeyView::Other => Ok(text("<other>")),
