@@ -561,6 +561,11 @@ impl Store {
                 self.data.exprs.write(id, node);
             }
         }
+        // spec 014 FR26: not those kept in a file.
+        let file_from = self.data.file_from.load(Ordering::Relaxed);
+        if leaves.last().is_some_and(|&id| id >= file_from) {
+            leaves.retain(|&id| id < file_from);
+        }
         if !leaves.is_empty() {
             self.data
                 .bulk_leaves

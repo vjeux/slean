@@ -246,6 +246,12 @@ pub(crate) struct Data {
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
     pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
+    /// spec 014 FR26: the expressions from this id on are kept in a file
+    /// ([`Store::reserve_exprs_backing_from`]; `u32::MAX`: none), and the deferred index of the
+    /// leaves ([`Store::freeze_deferring_expr_index`]) leaves theirs out: an overlay's equal leaf
+    /// gets an id of its own, as its compound terms do (spec 014 DEC-15), and building the index
+    /// reads no page of the file.
+    pub(crate) file_from: AtomicU32,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -271,6 +277,7 @@ impl Data {
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
             bulk_leaves: Default::default(),
+            file_from: AtomicU32::new(u32::MAX),
         }
     }
 
@@ -545,13 +552,15 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
-    /// spec 014 FR26: [`Store::reserve_exprs`] for `n` expressions, those from `from` in a file of
-    /// `dir` that no name reaches (gone with the store), so that [`Frozen::evict_exprs`] can drop
-    /// them from memory once read. False if no file backs them (another system than Linux, a
-    /// directory that refuses the file): the block is then the usual one.
+    /// spec 014 FR26: [`Store::reserve_exprs`] for `n` expressions, those from `from` to go to a
+    /// file of `dir` that no name reaches (gone with the store) once built
+    /// ([`Store::move_exprs_to_file`]), so that [`Frozen::evict_exprs`] can drop them from memory
+    /// once read. False if no file takes them (another system than Linux, a directory that
+    /// refuses the file): the block is then the usual one.
     pub fn reserve_exprs_backing_from(&self, n: u32, from: u32, dir: &std::path::Path) -> bool {
         let n = n.min(LOCAL_BIT);
         self.data.exprs.reserve_contiguous(n);
+        self.data.file_from.store(from, Ordering::Relaxed);
         #[cfg(target_os = "linux")]
         {
             use std::os::unix::fs::OpenOptionsExt;
@@ -564,7 +573,7 @@ impl Store {
             else {
                 return false;
             };
-            self.data.exprs.back_with_file(from, n, &file)
+            self.data.exprs.attach_file(from, n, file)
         }
         #[cfg(not(target_os = "linux"))]
         {
@@ -573,11 +582,19 @@ impl Store {
         }
     }
 
-    /// spec 014 FR26: drops from memory the file-backed expressions of `range`
-    /// ([`Store::reserve_exprs_backing_from`]), whole pages of them: reading one later reads it
-    /// again from the file.
+    /// spec 014 FR26: drops from memory the expressions of `range` the file holds
+    /// ([`Store::move_exprs_to_file`]), whole pages of them: reading one later reads it again
+    /// from the file.
     pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
         self.data.exprs.evict(range);
+    }
+
+    /// spec 014 FR26: hands the file ([`Store::reserve_exprs_backing_from`]) the whole pages of
+    /// expressions below `upto` (`u32::MAX`: all it takes) it does not hold yet: every one of
+    /// them built, nothing writes them any more. Their memory is freed, and a read of one finds
+    /// it in the file. False if the system refused: they stay in memory.
+    pub fn move_exprs_to_file(&self, upto: u32) -> bool {
+        self.data.exprs.move_to_file(upto)
     }
 
     /// Makes room in the index for about `names` names and `strs` strings, spread over the

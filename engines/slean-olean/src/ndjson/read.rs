@@ -1044,10 +1044,6 @@ fn read_fast_with(
                     let ok = !bail.load(Ordering::Relaxed)
                         && fix_up(store, maps, &c, k, &c.fix, held.as_mut())
                         && fix_up(store, maps, &c, k, &c.cold_fix, cold.as_mut());
-                    // The file's pages of the chunk leave memory until its expressions are built.
-                    if slab {
-                        store.evict_exprs(clo..chi);
-                    }
                     drop(c);
                     if ftx.send((k, ok, (lo, hi, held, clo, chi, cold))).is_err() {
                         break;
@@ -1100,9 +1096,26 @@ fn read_fast_with(
                 drop(jtx);
             })
         };
+        // spec 014 FR26 (`cold_proofs`): the built expressions of the file's part go to the file,
+        // whole pages behind the builders, and what building read again of it leaves memory.
+        let (mtx, mrx) = mpsc::channel::<u32>();
+        let mover = {
+            let store = &store;
+            s.spawn(move || {
+                while let Ok(mut hi) = mrx.recv() {
+                    while let Ok(h) = mrx.try_recv() {
+                        hi = hi.max(h);
+                    }
+                    if store.move_exprs_to_file(hi) {
+                        store.evict_exprs(cold_base as u32..hi);
+                    }
+                }
+            })
+        };
         let build_threads: Vec<_> = (0..builders)
             .map(|_| {
                 let (bail, store, jrx, rests) = (&bail, &store, &jrx, &rests);
+                let mtx = mtx.clone();
                 s.spawn(move || {
                     loop {
                         let job = jrx.lock().unwrap_or_else(|p| p.into_inner()).recv();
@@ -1135,10 +1148,8 @@ fn read_fast_with(
                             {
                                 bail.store(true, Ordering::Relaxed);
                             } else if slab && hi > cold_base as u32 {
-                                // Building reads earlier expressions again (a child's flags):
-                                // every built page of the file leaves memory, not only the
-                                // chunk's.
-                                store.evict_exprs(cold_base as u32..hi);
+                                // The built expressions go to the file (`cold_proofs`).
+                                let _ = mtx.send(hi);
                             }
                             q = rests.lock().unwrap_or_else(|p| p.into_inner());
                         }
@@ -1240,6 +1251,8 @@ fn read_fast_with(
             .map(|h| h.join().expect("builder thread"))
             .max()
             .unwrap_or(t_parsed);
+        drop(mtx);
+        mover.join().expect("mover thread");
     });
     if bail.load(Ordering::Relaxed)
         || consumed != n_chunks
@@ -1296,6 +1309,10 @@ fn read_fast_with(
     };
     if let Some(hot) = &hot {
         cold::translate_decls(&mut decls, &hot.remap, &hot.decl_pos, cold_base)?;
+    }
+    // spec 014 FR26 (`cold_proofs`): the file takes the rest of its part.
+    if slab {
+        store.move_exprs_to_file(u32::MAX);
     }
     let store = if opts.defer_index {
         store.freeze_deferring_expr_index(n_total as u32, 2 * threads)

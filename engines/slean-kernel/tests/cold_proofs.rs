@@ -13,7 +13,7 @@ use slean_kernel::CheckOptions;
 use slean_kernel::nbe::check_export_nbe;
 use slean_olean::ndjson::{Export, ReadOptions, read_file_with};
 use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Terms};
+use slean_term::{ExprId, ExprView, LevelsId, Local, Terms, TermsMut};
 use std::fmt::Write as _;
 
 /// Theorems in the export: enough lines for several chunks of the reader.
@@ -245,6 +245,32 @@ fn proofs_out_of_memory_are_the_terms_read() {
         }
         assert_eq!(checked, THEOREMS);
     }
+}
+
+/// spec 014 FR26: a leaf only proofs hold is not in the deferred index of the store's leaves (an
+/// overlay's equal leaf gets an id of its own, as its compound terms do: spec 014 DEC-15), so that
+/// building it reads no page of the file; a held leaf is found there.
+#[test]
+fn a_leaf_only_proofs_hold_is_not_indexed() {
+    let dir = std::env::temp_dir().join(format!("slean-cold-leaves-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let path = dir.join("export.ndjson");
+    std::fs::write(&path, export(None)).expect("write the export");
+    // As a checker reads it: the leaves indexed when first looked up.
+    let opts = ReadOptions {
+        cold_proofs: true,
+        defer_index: true,
+        ..ReadOptions::default()
+    };
+    let ex = read_file_with(&path, 4, opts).expect("read the export");
+    let _ = std::fs::remove_dir_all(&dir);
+    let held = ex.slab.as_ref().expect("proofs in a file")[0];
+    let mut l = Local::new(&ex.store);
+    let (t_ty, t) = (l.mk_name_from_dotted("T"), l.mk_name_from_dotted("t"));
+    let ty = l.mk_const(t_ty, LevelsId::EMPTY);
+    assert!(!ty.is_local() && ty.0 < held, "`T` is the store's: {ty:?}");
+    let proof_leaf = l.mk_const(t, LevelsId::EMPTY);
+    assert!(proof_leaf.is_local(), "`t` gets its own id: {proof_leaf:?}");
 }
 
 /// An export whose reader chunks alternate between lines with no expression the store holds
