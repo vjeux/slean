@@ -34,30 +34,59 @@ use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};
 use protocol::{BranchParams, ReleaseParams, ms};
 use serde_json::{Value as JsonValue, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use store::SnapshotStore;
 
 pub use protocol::is_snapshot_method;
 
-/// This worker's snapshots.
-static STORE: LazyLock<Mutex<SnapshotStore<Arc<ProofState>>>> = LazyLock::new(|| {
-    let capacity =
-        store::capacity_from_env(slean_base::tune::<String>("snapshot-capacity").as_deref());
-    Mutex::new(SnapshotStore::new(capacity, id_prefix()))
-});
+/// A file worker's snapshots and their health. Each worker has its own, in its session (spec 044
+/// FR3): the language server's workers are sessions of one session server (spec 044 FR23), and
+/// one file's snapshot ids answered another file's requests, its captures evicted the other's and
+/// its stuck candidates degraded the other.
+struct Snapshots {
+    store: Mutex<SnapshotStore<Arc<ProofState>>>,
+    /// Abandoned candidates whose tasks still run (each holds a thread and a core until it ends,
+    /// which pure code that never checks for cancellation never does).
+    stuck: AtomicUsize,
+}
 
-/// A prefix that makes this process's ids distinct from another worker's (spec 032 FR5).
-fn id_prefix() -> String {
+impl Default for Snapshots {
+    fn default() -> Self {
+        let capacity =
+            store::capacity_from_env(slean_base::tune::<String>("snapshot-capacity").as_deref());
+        Snapshots {
+            store: Mutex::new(SnapshotStore::new(capacity, id_prefix())),
+            stuck: AtomicUsize::new(0),
+        }
+    }
+}
+
+static SNAPSHOTS: lean_obj::session::SessionLocal<Snapshots> =
+    lean_obj::session::SessionLocal::new();
+
+/// The bound session's worker's snapshots.
+fn snapshots() -> Arc<Snapshots> {
+    SNAPSHOTS.get()
+}
+
+/// A prefix that makes this worker's ids distinct from another worker's (spec 032 FR5): another
+/// process's, or another session's of this one (it ends with the bound session's id).
+pub fn id_prefix() -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.subsec_nanos())
         .unwrap_or(0);
-    format!("s{:x}{:04x}-", std::process::id(), nanos & 0xffff)
+    format!(
+        "s{:x}{:04x}{:x}-",
+        std::process::id(),
+        nanos & 0xffff,
+        slean_rt::session::bound_session_id()
+    )
 }
 
-fn store() -> std::sync::MutexGuard<'static, SnapshotStore<Arc<ProofState>>> {
-    STORE.lock().unwrap_or_else(|e| e.into_inner())
+fn store(s: &Snapshots) -> std::sync::MutexGuard<'_, SnapshotStore<Arc<ProofState>>> {
+    s.store.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn available_threads() -> usize {
@@ -181,11 +210,12 @@ pub fn handle_request(
     let v = to_serde(params).map_err(invalid_params)?;
     match method {
         protocol::PING => Ok(crate::server::server::requests::request_task_pure(
-            response(&ping_json(Some(&store()))).into_obj(),
+            response(&ping_json(Some(&store(&snapshots())))).into_obj(),
         )),
         protocol::RELEASE => {
             let p = protocol::parse_release(&v).map_err(invalid_params)?;
-            let mut t = store();
+            let s = snapshots();
+            let mut t = store(&s);
             let released = match p {
                 ReleaseParams::Ids(ids) => t.release(ids.iter().map(String::as_str)),
                 ReleaseParams::All => t.clear(),
@@ -263,7 +293,7 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
         })?;
     let (goals, version, guarded) = (state.goals_pp.clone(), state.version, state.guard.is_some());
     let hole_kind = state.hole_kind;
-    let id = store().insert(Arc::new(state));
+    let id = store(&snapshots()).insert(Arc::new(state));
     let mut v = json!({
         "snapshotId": id,
         "goals": goals,
@@ -292,10 +322,6 @@ const PRIO_DEDICATED: usize = 9;
 /// waiting for it.
 const STOP_GRACE: Duration = Duration::from_millis(1000);
 
-/// Abandoned candidates whose tasks still run (each holds a thread and a core until it ends,
-/// which pure code that never checks for cancellation never does).
-static STUCK: AtomicUsize = AtomicUsize::new(0);
-
 /// How many stuck candidates the worker tolerates before it is degraded and refuses branch
 /// requests: half the machine's threads (`SLEAN_TUNE=snapshot-max-stuck` overrides it).
 fn max_stuck() -> usize {
@@ -305,12 +331,12 @@ fn max_stuck() -> usize {
 }
 
 fn degraded() -> bool {
-    STUCK.load(Ordering::SeqCst) >= max_stuck()
+    snapshots().stuck.load(Ordering::SeqCst) >= max_stuck()
 }
 
 /// The worker's health, in every snapshot response (spec 032 FR10).
 fn health(v: &mut JsonValue) {
-    v["stuckCandidates"] = json!(STUCK.load(Ordering::SeqCst));
+    v["stuckCandidates"] = json!(snapshots().stuck.load(Ordering::SeqCst));
     v["degraded"] = json!(degraded());
 }
 
@@ -320,8 +346,8 @@ fn degraded_error() -> RequestError {
          (pure code that never checks for cancellation) and keep {} threads busy; restart the \
          file worker (close and reopen the document). Untrusted candidates belong in \
          `slean verify-batch`, whose worker processes it kills",
-        STUCK.load(Ordering::SeqCst),
-        STUCK.load(Ordering::SeqCst)
+        snapshots().stuck.load(Ordering::SeqCst),
+        snapshots().stuck.load(Ordering::SeqCst)
     ))
 }
 
@@ -335,8 +361,10 @@ struct Work {
     started: Mutex<Vec<Option<Instant>>>,
     results: Mutex<Vec<Option<BranchOutcome>>>,
     /// Candidates the request stopped waiting for (written under `results`' lock, as results
-    /// are, so that `STUCK` counts exactly the abandoned candidates still running).
+    /// are, so that `stuck` counts exactly the abandoned candidates still running).
     abandoned: Vec<std::sync::atomic::AtomicBool>,
+    /// The worker's snapshots, whose `stuck` counts the candidates abandoned.
+    snapshots: Arc<Snapshots>,
 }
 
 impl Work {
@@ -370,7 +398,7 @@ impl Work {
             let mut results = self.results.lock().unwrap_or_else(|e| e.into_inner());
             results[i] = Some(r);
             if self.abandoned[i].load(Ordering::SeqCst) {
-                STUCK.fetch_sub(1, Ordering::SeqCst);
+                self.snapshots.stuck.fetch_sub(1, Ordering::SeqCst);
             }
         }
     }
@@ -383,7 +411,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
         return Err(degraded_error());
     }
     let started = Instant::now();
-    let parent = store().get(&p.snapshot_id).ok_or_else(|| {
+    let parent = store(&snapshots()).get(&p.snapshot_id).ok_or_else(|| {
         invalid_params(format!(
             "unknown snapshot id `{}` (released, evicted, or from another worker)",
             p.snapshot_id
@@ -426,6 +454,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
         abandoned: (0..n)
             .map(|_| std::sync::atomic::AtomicBool::new(false))
             .collect(),
+        snapshots: snapshots(),
     });
     let spawn_drain = |prio: usize| -> lean_types::Task<Obj> {
         let w = work.clone();
@@ -477,7 +506,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
                         let results = work.results.lock().unwrap_or_else(|e| e.into_inner());
                         if results[i].is_none() {
                             work.abandoned[i].store(true, Ordering::SeqCst);
-                            STUCK.fetch_add(1, Ordering::SeqCst);
+                            work.snapshots.stuck.fetch_add(1, Ordering::SeqCst);
                         }
                     }
                     if degraded() {
@@ -538,7 +567,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
     };
     let mut results = Vec::with_capacity(n);
     {
-        let mut t = store();
+        let mut t = store(&work.snapshots);
         for (i, o) in outcomes.into_iter().enumerate() {
             let mut out = o.out;
             if let Some(why) = fired[i]

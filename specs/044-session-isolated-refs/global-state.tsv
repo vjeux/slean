@@ -1260,10 +1260,7 @@ slean-lean	server::derive_rpc_rt	TYPE_NAME_MESSAGE_DATA	static	immutable	global!
 slean-lean	server::derive_rpc_rt	TYPE_NAME_TERM_INFO	static	immutable	global! reader of l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server::code_actions::basic_startup::derived	G_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT	static	immutable	global! reader of l_Lean_Server_instInhabitedRequestError_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server::completion::completion_collectors	RUN_M_ACTIONS	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the run_m calls (spec 003 FR13)
-slean-lean	server::server::file_worker::fast_report	ENABLED	atomic	TODO	
-slean-lean	server::server::file_worker::fast_report	KEPT	lock	TODO	
-slean-lean	server::server::file_worker::fast_report	OFF	lock	TODO	
-slean-lean	server::server::file_worker::fast_report	STASH	lock	TODO	
+slean-lean	server::server::file_worker::fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99), its own in a session server's process (FR3)
 slean-lean	server::server::protocol_overview	ENTRIES	static	TODO	
 slean-lean	server::server::rpc::request_handling::derived	G_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT	static	immutable	global! reader of l_Lean_Server_instInhabitedRequestError_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server::watchdog	SESSION_SERVER	once	TODO	
@@ -1340,8 +1337,7 @@ slean-lean	server::server_startup::rpc_insts	TO_JSON_POSITION	static	immutable	g
 slean-lean	server::server_startup::rpc_insts	TO_JSON_WIDGET_SOURCE	static	immutable	global! reader of l_Lean_Widget_instToJsonWidgetSource: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server_startup::rpc_insts	TYPE_NAME_INFO_WITH_CTX	static	immutable	global! reader of l_Lean_Widget_instTypeNameInfoWithCtx: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server_startup::rpc_insts	TYPE_NAME_LAZY_TRACE_CHILDREN	static	immutable	global! reader of l_Lean_Widget_instTypeNameLazyTraceChildren: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	server::snapshot_rpc	STORE	lock	TODO	
-slean-lean	server::snapshot_rpc	STUCK	atomic	TODO	
+slean-lean	server::snapshot_rpc	SNAPSHOTS	static	session-scoped	a SessionLocal: each file worker's snapshots and stuck candidates (spec 032), its own in a session server's process (FR3)
 slean-lean	server::snapshot_rpc::proof_state	CHECK_COUNTER	atomic	TODO	
 slean-lean	session	DEPTH	thread-local	thread	how many ElabSession::run calls run on this thread
 slean-lean	session	SESSION	thread-local	thread	this thread's per-file elaboration state, reset by ElabSession::run and when the thread starts another session's task (reset_thread, spec 044 FR3's session-switch hook)
@@ -2610,9 +2606,8 @@ slean-rt-core	task	TASK_MANAGER	atomic	TODO
 slean-rt-core	task_context	CONTEXTS	lock	TODO	
 slean-rt-core	task_context	HOOKS	once	TODO	
 slean-rt-core	task_context	LIVE	atomic	TODO	
-slean-rt-core	time_task	CUM_TIMES	lock	TODO	
 slean-rt-core	time_task	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the profiler's time task running on this thread)
-slean-rt-core	time_task	REPORT_TASK_GET_BLOCKED	atomic	TODO	
+slean-rt-core	time_task	PROFILING	static	session-scoped	a SessionLocal: each run's profiling times and blocked-wait reporting (`lean --profile`), its own in a process of sessions (FR3)
 slean-rt-core	time_task::report_task_get_blocked_time	TRACE	lazy	TODO	
 slean-rt-core	uv::dns	COMPLETED	lock	TODO	
 slean-rt-core	uv::ev::now_ms	CLOCK	once	TODO	
