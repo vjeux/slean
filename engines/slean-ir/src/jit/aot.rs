@@ -695,6 +695,7 @@ fn compile_module_with(
         alloc_charges: Default::default(),
         single_threaded,
         rc_ann: Default::default(),
+        flat_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -786,6 +787,20 @@ fn compile_module_with(
             mid_funcs.push(clone.clone());
         }
     }
+    // Deliverable 3a (`opt::flat_layout::flatten_nested_structs`): inline flat non-recursive
+    // scalar sub-structs directly into closed-world enclosing structs (standard IR, before RC opt).
+    if executable {
+        let mut const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
+        if crate::opt::flat_layout::flatten_nested_structs(&mut mid_funcs, &mut const_decls) > 0 {
+            for ((slot, _, _), updated) in consts.iter_mut().zip(const_decls.into_iter()) {
+                overlay_decls.insert(updated.name().clone(), updated.clone());
+                *slot = updated;
+            }
+            for d in &mid_funcs {
+                overlay_decls.insert(d.name().clone(), d.clone());
+            }
+        }
+    }
     if !overlay_decls.is_empty() {
         jit.env = Arc::new(crate::opt::OverlayEnv::new(
             jit.env.clone(),
@@ -848,6 +863,14 @@ fn compile_module_with(
     }
     let empty_ret: HashMap<Name, crate::opt::rc_opt::UniqFact> = HashMap::new();
     let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
+    struct PreparedFn {
+        decl: Arc<Decl>,
+        alloc_charges: std::collections::HashSet<crate::types::VarId>,
+        stack_ctors: std::collections::HashSet<crate::types::VarId>,
+        stack_checks: std::collections::HashSet<crate::types::VarId>,
+        rc_ann: crate::opt::rc_opt::RcOptAnnotations,
+    }
+    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(all_funcs.len());
     for d in &all_funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
             if let Some(c) = clone_map.get(f) {
@@ -859,24 +882,27 @@ fn compile_module_with(
             env.decl(f)
         };
         let inlined = super::inline::inline_calls_charging(d, &callee);
-        if let Some((_, charges)) = &inlined {
-            jit.alloc_charges = charges.clone();
-        }
+        let alloc_charges = inlined
+            .as_ref()
+            .map(|(_, charges)| charges.clone())
+            .unwrap_or_default();
         let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
         let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| env.decl(f));
+        let mut stack_ctors = std::collections::HashSet::new();
+        let mut stack_checks = std::collections::HashSet::new();
         let d_stacked = match planned {
             // The escape analysis's check: allocated as usual, asserted exclusive where they die.
             Some((_, stack)) if slean_base::env::debug("stack-sentinel") => {
-                jit.stack_checks = stack;
+                stack_checks = stack;
                 std::borrow::Cow::Borrowed(d_inlined)
             }
             Some((pd, stack)) => {
-                jit.stack_ctors = stack;
+                stack_ctors = stack;
                 std::borrow::Cow::Owned(pd)
             }
             None => std::borrow::Cow::Borrowed(d_inlined),
         };
-        let d_final = if executable {
+        let (decl, rc_ann) = if executable {
             let pfacts = uniq_plan
                 .as_ref()
                 .and_then(|p| p.param_facts.get(d.name()))
@@ -888,18 +914,71 @@ fn compile_module_with(
                 &summary,
                 &|f: &Name| clone_map.get(f).cloned().or_else(|| env.decl(f)),
             );
-            jit.rc_ann = rc_ann;
-            std::borrow::Cow::Owned(opt_d)
+            (Arc::new(opt_d), rc_ann)
         } else {
-            d_stacked
+            (Arc::new(d_stacked.into_owned()), Default::default())
         };
-        let r = jit.define(&d_final);
+        prepared.push(PreparedFn {
+            decl,
+            alloc_charges,
+            stack_ctors,
+            stack_checks,
+            rc_ann,
+        });
+    }
+
+    // Deliverable 3b (`opt::flat_layout::flatten_monomorphic_arrays`): specialize closed-world
+    // monomorphic `Array Struct` onto contiguous `lean_sarray_object` right before lowering!
+    let flat_arr_plan = if executable {
+        let post_rc_funcs: Vec<Arc<Decl>> = prepared.iter().map(|p| p.decl.clone()).collect();
+        let const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
+        let fp = crate::opt::flat_layout::flatten_monomorphic_arrays(&post_rc_funcs, &const_decls);
+        if !fp.clones.is_empty() {
+            for clone in &fp.clones {
+                clone_map.insert(clone.name().clone(), clone.clone());
+            }
+            jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
+            for clone in &fp.clones {
+                jit.declare_defined(clone, Linkage::Local)?;
+            }
+        }
+        Some(fp)
+    } else {
+        None
+    };
+
+    for mut pf in prepared {
+        if let Some(fp) = &flat_arr_plan {
+            if let Some(rw) = fp.rewritten.get(pf.decl.name()) {
+                pf.decl = Arc::new(rw.clone());
+            }
+            if let Some(fann) = fp.annotations.get(pf.decl.name()) {
+                jit.flat_ann = fann.clone();
+            }
+        }
+        jit.alloc_charges = pf.alloc_charges;
+        jit.stack_ctors = pf.stack_ctors;
+        jit.stack_checks = pf.stack_checks;
+        jit.rc_ann = pf.rc_ann;
+        let r = jit.define(&pf.decl);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
         jit.rc_ann = Default::default();
+        jit.flat_ann = Default::default();
         r?;
         stats.functions += 1;
+    }
+    if let Some(fp) = &flat_arr_plan {
+        for clone in &fp.clones {
+            if let Some(fann) = fp.annotations.get(clone.name()) {
+                jit.flat_ann = fann.clone();
+            }
+            let r = jit.define(clone);
+            jit.flat_ann = Default::default();
+            r?;
+            stats.functions += 1;
+        }
     }
     for (d, init, sig) in &consts {
         jit.define_as(d, *init, sig.clone())?;

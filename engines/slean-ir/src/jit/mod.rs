@@ -74,6 +74,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_big_int64_to_int",
     "lean_big_usize_to_nat",
     "lean_copy_expand_array_nonlinear",
+    "lean_copy_sarray",
     "lean_cstr_to_nat",
     "lean_dec_ref_cold",
     "lean_float32_once_cold",
@@ -99,6 +100,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_nat_big_sub",
     "lean_nat_overflow_mul",
     "lean_obj_once_cold",
+    "lean_sarray_ensure_capacity",
     "lean_uint16_of_big_nat",
     "lean_uint16_once_cold",
     "lean_uint32_of_big_nat",
@@ -894,6 +896,8 @@ pub struct Jit {
     single_threaded: bool,
     /// Per-function static uniqueness / RC lowering annotations from `opt::rc_opt`.
     rc_ann: crate::opt::rc_opt::RcOptAnnotations,
+    /// Per-function contiguous `lean_sarray_object` flat-array annotations from `opt::flat_layout`.
+    flat_ann: crate::opt::flat_layout::FlatArrayAnnotations,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1246,6 +1250,7 @@ impl Jit {
             alloc_charges: Default::default(),
             single_threaded: false,
             rc_ann: Default::default(),
+            flat_ann: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -2772,6 +2777,314 @@ impl Translator<'_, '_> {
         o
     }
 
+    /// Lowers a monomorphic flat contiguous `Array Struct` op (`opt::flat_layout::FlatArrayOp`)
+    /// onto `lean_sarray_object` (`m_tag = 248`, `m_other = elem_size`, `m_size` at `+8`,
+    /// `m_capacity` at `+16`, inline contiguous struct data at `+24`).
+    fn emit_flat_array_op(
+        &mut self,
+        op: &crate::opt::flat_layout::FlatArrayOp,
+        ys: &[Arg],
+    ) -> ir::Value {
+        use crate::opt::flat_layout::FlatArrayOp;
+        match op {
+            FlatArrayOp::MkEmpty { elem_size } => {
+                let cap_nat = self.arg(&ys[0]);
+                let one64 = self.b.ins().iconst(types::I64, 1);
+                let zero64 = self.b.ins().iconst(types::I64, 0);
+                let is_small = self.b.ins().band(cap_nat, one64);
+                let shifted = self.b.ins().ushr_imm_u(cap_nat, 1);
+                // Clamp non-small / huge capacity hints safely to 0 (preallocation hint only).
+                let max_cap = self.b.ins().iconst(types::I64, 1i64 << 34);
+                let ok_sz = self.b.ins().icmp(IntCC::UnsignedLessThan, shifted, max_cap);
+                let small_ok = self.b.ins().icmp_imm_s(IntCC::NotEqual, is_small, 0);
+                let use_cap = self.b.ins().band(small_ok, ok_sz);
+                let cap_u = self.b.ins().select(use_cap, shifted, zero64);
+                let esz = self.b.ins().iconst(types::I64, i64::from(*elem_size));
+                let data_bytes = self.b.ins().imul(cap_u, esz);
+                let total_bytes = self.b.ins().iadd_imm_s(data_bytes, 24);
+                let o = self
+                    .c_call(
+                        "lean_alloc_object",
+                        &[types::I64],
+                        types::I64,
+                        &[total_bytes],
+                    )
+                    .unwrap();
+                let one32 = self.b.ins().iconst(types::I32, 1);
+                self.b.ins().store(NOTRAP, one32, o, 0);
+                let z16 = self.b.ins().iconst(types::I16, 0);
+                self.b.ins().store(NOTRAP, z16, o, 4);
+                let other = self.b.ins().iconst(types::I8, i64::from(*elem_size));
+                self.b.ins().store(NOTRAP, other, o, 6);
+                let tag = self.b.ins().iconst(types::I8, 248); // LeanScalarArray
+                self.b.ins().store(NOTRAP, tag, o, 7);
+                self.b.ins().store(NOTRAP, zero64, o, 8);
+                self.b.ins().store(NOTRAP, cap_u, o, 16);
+                o
+            }
+            FlatArrayOp::Push { elem_size, fields } => {
+                let arr = self.arg(&ys[0]);
+                let field_vals: Vec<ir::Value> = ys[1..].iter().map(|a| self.arg(a)).collect();
+                let sz = self.b.ins().load(types::I64, NOTRAP, arr, 8);
+                let cap = self.b.ins().load(types::I64, NOTRAP, arr, 16);
+                let rc = self.b.ins().load(types::I32, NOTRAP, arr, 0);
+                let is_uniq = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+                let has_room = self.b.ins().icmp(IntCC::UnsignedLessThan, sz, cap);
+                let fast_ok = self.b.ins().band(is_uniq, has_room);
+
+                let slow_blk = self.b.create_block();
+                let write_blk = self.b.create_block();
+                self.b.append_block_param(write_blk, types::I64);
+                self.b.ins().brif(
+                    fast_ok,
+                    write_blk,
+                    &[ir::BlockArg::Value(arr)],
+                    slow_blk,
+                    &[],
+                );
+
+                // Slow path: grow capacity if needed, then ensure exclusivity via `lean_copy_sarray`.
+                self.b.switch_to_block(slow_blk);
+                let new_sz_s = self.b.ins().iadd_imm_s(sz, 1);
+                let exact_false = self.b.ins().iconst(types::I8, 0);
+                let arr2 = self
+                    .c_call(
+                        "lean_sarray_ensure_capacity",
+                        &[types::I64, types::I64, types::I8],
+                        types::I64,
+                        &[arr, new_sz_s, exact_false],
+                    )
+                    .unwrap();
+                let rc2 = self.b.ins().load(types::I32, NOTRAP, arr2, 0);
+                let uniq2 = self.b.ins().icmp_imm_s(IntCC::Equal, rc2, 1);
+                let cow_blk = self.b.create_block();
+                self.b
+                    .ins()
+                    .brif(uniq2, write_blk, &[ir::BlockArg::Value(arr2)], cow_blk, &[]);
+
+                self.b.switch_to_block(cow_blk);
+                let cap2 = self.b.ins().load(types::I64, NOTRAP, arr2, 16);
+                let arr3 = self
+                    .c_call(
+                        "lean_copy_sarray",
+                        &[types::I64, types::I64],
+                        types::I64,
+                        &[arr2, cap2],
+                    )
+                    .unwrap();
+                self.b.ins().jump(write_blk, &[ir::BlockArg::Value(arr3)]);
+
+                // Write inline scalar fields at `dst + 24 + sz * elem_size + foff`, bump `m_size`.
+                self.b.switch_to_block(write_blk);
+                let dst = self.b.block_params(write_blk)[0];
+                let esz = self.b.ins().iconst(types::I64, i64::from(*elem_size));
+                let byte_off = self.b.ins().imul(sz, esz);
+                let elem_ptr = self.b.ins().iadd(dst, byte_off);
+                for ((foff, _), &fv) in fields.iter().zip(field_vals.iter()) {
+                    self.b
+                        .ins()
+                        .store(NOTRAP, fv, elem_ptr, (24 + *foff) as i32);
+                }
+                let next_sz = self.b.ins().iadd_imm_s(sz, 1);
+                self.b.ins().store(NOTRAP, next_sz, dst, 8);
+                dst
+            }
+            FlatArrayOp::ElemPtr {
+                elem_size,
+                checked,
+                idx_is_usize,
+            } => {
+                let arr = self.arg(&ys[0]);
+                let idx = self.arg(&ys[1]);
+                let esz = self.b.ins().iconst(types::I64, i64::from(*elem_size));
+                let u = if *idx_is_usize {
+                    idx
+                } else {
+                    self.b.ins().ushr_imm_u(idx, 1)
+                };
+                if !*checked {
+                    let byte_off = self.b.ins().imul(u, esz);
+                    let base = self.b.ins().iadd(arr, byte_off);
+                    return self.b.ins().iadd_imm_s(base, 24);
+                }
+                let def = self.arg(&ys[2]);
+                let sz = self.b.ins().load(types::I64, NOTRAP, arr, 8);
+                let one64 = self.b.ins().iconst(types::I64, 1);
+                let is_small = self.b.ins().band(idx, one64);
+                let small_ok = self.b.ins().icmp_imm_s(IntCC::NotEqual, is_small, 0);
+                let lt = self.b.ins().icmp(IntCC::UnsignedLessThan, u, sz);
+                let in_bounds = self.b.ins().band(small_ok, lt);
+                let in_blk = self.b.create_block();
+                let oob_blk = self.b.create_block();
+                let done_blk = self.b.create_block();
+                self.b.append_block_param(done_blk, types::I64);
+                self.b.ins().brif(in_bounds, in_blk, &[], oob_blk, &[]);
+
+                self.b.switch_to_block(in_blk);
+                let byte_off = self.b.ins().imul(u, esz);
+                let in_ptr = self.b.ins().iadd(arr, byte_off);
+                let in_ptr = self.b.ins().iadd_imm_s(in_ptr, 24);
+                self.b.ins().jump(done_blk, &[ir::BlockArg::Value(in_ptr)]);
+
+                self.b.switch_to_block(oob_blk);
+                self.inc(def, 1, true);
+                let d2 = self
+                    .c_call("lean_array_get_panic", &[types::I64], types::I64, &[def])
+                    .unwrap();
+                self.dec(d2, true);
+                let def_ptr = self.b.ins().iadd_imm_s(def, 8);
+                self.b.ins().jump(done_blk, &[ir::BlockArg::Value(def_ptr)]);
+
+                self.b.switch_to_block(done_blk);
+                self.b.block_params(done_blk)[0]
+            }
+            FlatArrayOp::GetCtor {
+                ctor,
+                fields,
+                checked,
+                idx_is_usize,
+            } => {
+                let arr = self.arg(&ys[0]);
+                let idx = self.arg(&ys[1]);
+                let def = if *checked {
+                    Some(self.arg(&ys[2]))
+                } else {
+                    None
+                };
+                let esz = self.b.ins().iconst(types::I64, i64::from(ctor.ssize));
+                let in_blk = self.b.create_block();
+                let out_blk = self.b.create_block();
+                let done_blk = self.b.create_block();
+                self.b.append_block_param(done_blk, types::I64);
+
+                let u = if *idx_is_usize {
+                    idx
+                } else {
+                    self.b.ins().ushr_imm_u(idx, 1)
+                };
+                if *checked {
+                    let sz = self.b.ins().load(types::I64, NOTRAP, arr, 8);
+                    let one64 = self.b.ins().iconst(types::I64, 1);
+                    let is_small = self.b.ins().band(idx, one64);
+                    let small_ok = self.b.ins().icmp_imm_s(IntCC::NotEqual, is_small, 0);
+                    let lt = self.b.ins().icmp(IntCC::UnsignedLessThan, u, sz);
+                    let in_bounds = self.b.ins().band(small_ok, lt);
+                    self.b.ins().brif(in_bounds, in_blk, &[], out_blk, &[]);
+                } else {
+                    self.b.ins().jump(in_blk, &[]);
+                }
+
+                self.b.switch_to_block(in_blk);
+                let byte_off = self.b.ins().imul(u, esz);
+                let elem_ptr = self.b.ins().iadd(arr, byte_off);
+                let o = self.alloc_ctor(ctor.cidx, 0, ctor.ssize);
+                for (foff, fty) in fields {
+                    let v = self
+                        .b
+                        .ins()
+                        .load(cl_ty(fty), NOTRAP, elem_ptr, (24 + *foff) as i32);
+                    self.b.ins().store(NOTRAP, v, o, (8 + *foff) as i32);
+                }
+                self.b.ins().jump(done_blk, &[ir::BlockArg::Value(o)]);
+
+                self.b.switch_to_block(out_blk);
+                let fallback = if let Some(d) = def {
+                    self.inc(d, 1, true);
+                    self.c_call("lean_array_get_panic", &[types::I64], types::I64, &[d])
+                        .unwrap()
+                } else {
+                    self.b.ins().iconst(types::I64, 1)
+                };
+                self.b
+                    .ins()
+                    .jump(done_blk, &[ir::BlockArg::Value(fallback)]);
+
+                self.b.switch_to_block(done_blk);
+                self.b.block_params(done_blk)[0]
+            }
+            FlatArrayOp::Set {
+                elem_size,
+                fields,
+                checked,
+                idx_is_usize,
+            } => {
+                let arr = self.arg(&ys[0]);
+                let idx = self.arg(&ys[1]);
+                let field_vals: Vec<ir::Value> = ys[2..].iter().map(|a| self.arg(a)).collect();
+                let u = if *idx_is_usize {
+                    idx
+                } else {
+                    self.b.ins().ushr_imm_u(idx, 1)
+                };
+                let in_blk = self.b.create_block();
+                let oob_blk = self.b.create_block();
+                let done_blk = self.b.create_block();
+                self.b.append_block_param(done_blk, types::I64);
+
+                if *checked {
+                    let sz = self.b.ins().load(types::I64, NOTRAP, arr, 8);
+                    let one64 = self.b.ins().iconst(types::I64, 1);
+                    let is_small = self.b.ins().band(idx, one64);
+                    let small_ok = self.b.ins().icmp_imm_s(IntCC::NotEqual, is_small, 0);
+                    let lt = self.b.ins().icmp(IntCC::UnsignedLessThan, u, sz);
+                    let in_bounds = self.b.ins().band(small_ok, lt);
+                    self.b.ins().brif(in_bounds, in_blk, &[], oob_blk, &[]);
+                } else {
+                    self.b.ins().jump(in_blk, &[]);
+                }
+
+                self.b.switch_to_block(oob_blk);
+                let dummy = self.b.ins().iconst(types::I64, 1);
+                let arr_oob = self
+                    .c_call(
+                        "lean_array_set_panic",
+                        &[types::I64, types::I64],
+                        types::I64,
+                        &[arr, dummy],
+                    )
+                    .unwrap();
+                self.b.ins().jump(done_blk, &[ir::BlockArg::Value(arr_oob)]);
+
+                self.b.switch_to_block(in_blk);
+                let rc = self.b.ins().load(types::I32, NOTRAP, arr, 0);
+                let uniq = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+                let cow_blk = self.b.create_block();
+                let write_blk = self.b.create_block();
+                self.b.append_block_param(write_blk, types::I64);
+                self.b
+                    .ins()
+                    .brif(uniq, write_blk, &[ir::BlockArg::Value(arr)], cow_blk, &[]);
+
+                self.b.switch_to_block(cow_blk);
+                let cap = self.b.ins().load(types::I64, NOTRAP, arr, 16);
+                let arr2 = self
+                    .c_call(
+                        "lean_copy_sarray",
+                        &[types::I64, types::I64],
+                        types::I64,
+                        &[arr, cap],
+                    )
+                    .unwrap();
+                self.b.ins().jump(write_blk, &[ir::BlockArg::Value(arr2)]);
+
+                self.b.switch_to_block(write_blk);
+                let dst = self.b.block_params(write_blk)[0];
+                let esz = self.b.ins().iconst(types::I64, i64::from(*elem_size));
+                let byte_off = self.b.ins().imul(u, esz);
+                let elem_ptr = self.b.ins().iadd(dst, byte_off);
+                for ((foff, _), &fv) in fields.iter().zip(field_vals.iter()) {
+                    self.b
+                        .ins()
+                        .store(NOTRAP, fv, elem_ptr, (24 + *foff) as i32);
+                }
+                self.b.ins().jump(done_blk, &[ir::BlockArg::Value(dst)]);
+
+                self.b.switch_to_block(done_blk);
+                self.b.block_params(done_blk)[0]
+            }
+        }
+    }
+
     fn ctor(&mut self, i: &CtorInfo, ys: &[Arg]) -> ir::Value {
         if !i.is_ref() {
             return self.b.ins().iconst(types::I64, ((i.cidx as i64) << 1) | 1);
@@ -3288,11 +3601,17 @@ impl Translator<'_, '_> {
             }
             Expr::SProj(n, off, x) => {
                 let o = self.get(*x);
-                self.b
-                    .ins()
-                    .load(cl_ty(t), NOTRAP, o, (8 + 8 * n + off) as i32)
+                let byte_off = if self.jit.flat_ann.raw_sproj_ptrs.contains(x) {
+                    *off as i32
+                } else {
+                    (8 + 8 * n + off) as i32
+                };
+                self.b.ins().load(cl_ty(t), NOTRAP, o, byte_off)
             }
             Expr::Fap(c, ys) => {
+                if let Some(op) = self.jit.flat_ann.ops.get(&dest).cloned() {
+                    return Ok(self.emit_flat_array_op(&op, ys));
+                }
                 // A nullary `extern` with a C implementation is a C function call. Other nullary
                 // declarations are loaded as the interpreter loads them (`load`, `[init]` globals
                 // first), including `[init]`/`meta` declarations, which IR stores as opaque externs.
