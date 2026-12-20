@@ -866,27 +866,27 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
 // ---------------------------------------------------------------------------------------------
 // Arrays
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_array_get_panic(def_val: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: `def_val` and a fresh message pass on owned.
+/// `panic! msg` returning `default` (`lean_panic_fn`: the message reported as the panic setting
+/// says, the default passed back).
+pub fn panic_with(default: Owned, msg: &str) -> Owned {
+    // SAFETY: O2: the owned default and a fresh message pass on owned; the result is owned.
     unsafe {
-        lean_panic_fn(
-            def_val,
-            crate::string::mk_string("Error: index out of bounds"),
-        )
+        Owned::from_raw(lean_panic_fn(
+            default.into_raw(),
+            crate::string::mk_string(msg),
+        ))
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_array_set_panic(
-    a: lean_obj_arg,
-    v: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: O2: the owned `v` is released; `a` and a fresh message pass on owned.
-    unsafe {
-        lean_dec(v);
-        lean_panic_fn(a, crate::string::mk_string("Error: index out of bounds"))
-    }
+#[abi(frame)]
+pub fn lean_array_get_panic(def_val: Owned) -> Owned {
+    panic_with(def_val, "Error: index out of bounds")
+}
+
+#[abi(frame)]
+pub fn lean_array_set_panic(a: Owned, v: Owned) -> Owned {
+    drop(v);
+    panic_with(a, "Error: index out of bounds")
 }
 
 fn should_abort_on_nonlinearity() -> bool {
@@ -1048,18 +1048,11 @@ pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_sarray_eq_cold(
-    a1: b_lean_obj_arg,
-    a2: b_lean_obj_arg,
-) -> bool {
-    // SAFETY: O1: two borrowed scalar arrays of the same element size and length (the caller,
-    // `lean_sarray_eq`, checked), whose data spans `len` bytes each.
-    unsafe {
-        let len = lean_sarray_elem_size(a1) as usize * lean_sarray_size(a1);
-        core::slice::from_raw_parts(lean_sarray_cptr(a1), len)
-            == core::slice::from_raw_parts(lean_sarray_cptr(a2), len)
-    }
+/// Two scalar arrays' elements compared bytewise (`lean_sarray_eq`'s cold path, once it compared
+/// their element sizes and lengths).
+#[abi(frame)]
+pub fn lean_sarray_eq_cold(a1: Borrowed<'_>, a2: Borrowed<'_>) -> bool {
+    a1.sarray_bytes().expect("a scalar array") == a2.sarray_bytes().expect("a scalar array")
 }
 
 #[abi]

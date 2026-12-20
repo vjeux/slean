@@ -366,6 +366,54 @@ fn timing_byte_slices_and_errors_answer() {
     }
 }
 
+/// spec 003 FR19: the array and string entries over the frame: out-of-bounds `get!`/`set!` panic
+/// and return their default or array; scalar arrays compare by their bytes; `String.get!` reads
+/// the character at a byte position, and panics with the default character at a position inside
+/// a character, past the end or too large.
+#[test]
+fn array_and_string_entries_answer() {
+    use slean_rt_core::object::{lean_array_get_panic, lean_array_set_panic, lean_sarray_eq_cold};
+    use slean_rt_core::string::lean_string_utf8_get_bang;
+    // SAFETY: the entries' Lean signatures: owned defaults, arrays and values; borrowed arrays,
+    // strings and positions.
+    unsafe {
+        assert_eq!(lean_array_get_panic(lean_box(7)), lean_box(7));
+        let arr = lean_alloc_array(0, 1);
+        assert_eq!(lean_array_set_panic(arr, s("dropped")), arr);
+        lean_dec(arr);
+        let (a, b, c) = (bytes(b"abc"), bytes(b"abc"), bytes(b"abd"));
+        assert!(lean_sarray_eq_cold(a, b) != 0);
+        assert!(lean_sarray_eq_cold(a, c) == 0);
+        let t = s("h\u{e9}llo");
+        assert_eq!(lean_string_utf8_get_bang(t, lean_box(0)), 'h' as u32);
+        assert_eq!(lean_string_utf8_get_bang(t, lean_box(1)), 0xe9);
+        let default = 'A' as u32;
+        assert_eq!(
+            lean_string_utf8_get_bang(t, lean_box(2)),
+            default,
+            "inside a character"
+        );
+        assert_eq!(
+            lean_string_utf8_get_bang(t, lean_box(6)),
+            default,
+            "past the end"
+        );
+        for o in [a, b, c, t] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// A fresh `ByteArray` of `b`.
+fn bytes(b: &[u8]) -> *mut lean_object {
+    // SAFETY: a fresh byte array of `b.len()` bytes, all written.
+    unsafe {
+        let a = lean_alloc_sarray(1, b.len(), b.len());
+        core::ptr::copy_nonoverlapping(b.as_ptr(), lean_sarray_cptr(a), b.len());
+        a
+    }
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]

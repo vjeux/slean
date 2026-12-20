@@ -406,40 +406,34 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up (the panic message is a string).
-unsafe fn utf8_get_panic() -> u32 {
-    unsafe {
-        lean_panic_fn(
-            lean_box(0),
-            mk_string("Error: invalid `String.Pos` at `String.get!`"),
-        )
-    };
+/// `String.get!`'s panic for an invalid position: the default character.
+fn utf8_get_panic() -> u32 {
+    crate::object::panic_with(
+        crate::frame::Owned::boxed(0),
+        "Error: invalid `String.Pos` at `String.get!`",
+    );
     lean_char_default_value()
 }
 
-/// # Safety
-/// `s` is a live string object (borrowed); `i0` is any `Nat`.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_get_bang(
-    s: b_lean_obj_arg,
-    i0: b_lean_obj_arg,
+/// `String.get! s i`: the character at byte position `i`, a panic (the default character) where
+/// none starts.
+#[abi(frame)]
+pub fn lean_string_utf8_get_bang(
+    s: crate::frame::Borrowed<'_>,
+    i0: crate::frame::Borrowed<'_>,
 ) -> u32 {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return utf8_get_panic();
-        }
-        let i = lean_unbox(i0);
-        let b = lean_string_bytes(s);
-        if i >= b.len() {
-            return utf8_get_panic();
-        }
-        let mut r = 0;
-        if utf8_get_core(b, i, &mut r).is_some() {
-            r
-        } else {
-            utf8_get_panic()
-        }
+    let Some(i) = i0.small_nat() else {
+        return utf8_get_panic();
+    };
+    let b = s.str_bytes().expect("a String");
+    if i >= b.len() {
+        return utf8_get_panic();
+    }
+    let mut r = 0;
+    if utf8_get_core(b, i, &mut r).is_some() {
+        r
+    } else {
+        utf8_get_panic()
     }
 }
 

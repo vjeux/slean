@@ -353,6 +353,24 @@ impl<'a> Borrowed<'a> {
         }
     }
 
+    /// The bytes of a scalar array's elements (`ByteArray`, `FloatArray`, …: its size times its
+    /// element size), or `None` for any other object.
+    pub fn sarray_bytes(self) -> Option<&'a [u8]> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header read; a scalar array holds
+        // its size's elements of its element size, alive while borrowed.
+        unsafe {
+            (lean_ptr_tag(self.0) == LeanScalarArray).then(|| {
+                core::slice::from_raw_parts(
+                    lean_sarray_cptr(self.0),
+                    lean_sarray_elem_size(self.0) as usize * lean_sarray_size(self.0),
+                )
+            })
+        }
+    }
+
     /// The bytes of a `ByteArray`, or `None` for any other object.
     pub fn byte_array_bytes(self) -> Option<&'a [u8]> {
         if lean_is_scalar(self.0) {

@@ -25,7 +25,7 @@ fn byte_array_eq_matches_the_runtime() {
         for y in &arrays {
             if x.len() == y.len() {
                 // SAFETY: borrowed arrays of the same size.
-                let want = unsafe { lean_sarray_eq_cold(as_raw(x), as_raw(y)) };
+                let want = unsafe { lean_sarray_eq_cold(as_raw(x), as_raw(y)) } != 0;
                 assert_eq!(a::byte_array_eq(x, y), want);
             }
         }
