@@ -649,9 +649,14 @@ fn runnable_threads(loadavg: &str) -> Option<usize> {
         .ok()
 }
 
-/// Hands `slot` to the workers with `env`, unless the real check took it or its elaboration was
-/// cancelled, or speculating cannot pay now (`worth_speculating`: the real check takes it).
-fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
+/// Hands `slot` to the workers with `env` and its `session`, unless the real check took it or its
+/// elaboration was cancelled, or speculating cannot pay now (`worth_speculating`: the real check
+/// takes it).
+fn dispatch(
+    slot: Arc<Slot>,
+    env: &SharedObj,
+    session: Option<std::sync::Weak<slean_rt::session::Session>>,
+) {
     if slot.cancelled() || !worth_speculating(&slot) {
         return;
     }
@@ -667,6 +672,7 @@ fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
         pool().push(Job {
             slot,
             env: env.clone(),
+            session,
         });
     }
 }
@@ -700,7 +706,7 @@ fn engine_main() {
         let (id, session) = sub.session;
         let (spec_env, _) = spec_envs
             .entry(id)
-            .or_insert_with(|| (SpecEnv::default(), session));
+            .or_insert_with(|| (SpecEnv::default(), session.clone()));
         if let Some(c) = &sub.checked {
             spec_env.rebase(c);
         }
@@ -721,7 +727,7 @@ fn engine_main() {
         if Environment::from_obj(env.get().clone()).diagnostics_enabled() {
             continue;
         }
-        dispatch(sub.slot, &env);
+        dispatch(sub.slot, &env, session);
     }
 }
 
@@ -729,6 +735,11 @@ struct Job {
     slot: Arc<Slot>,
     /// The speculative environment to check against.
     env: SharedObj,
+    /// spec 044 FR3: the session the declaration was elaborated in, bound to the worker for the
+    /// check, which then takes the session's stores of decoded constants (one set of imports
+    /// each): unbound, the workers took the process's, which the sessions of other imports
+    /// emptied for each other at nearly every check.
+    session: Option<std::sync::Weak<slean_rt::session::Session>>,
 }
 
 /// The workers' queue of speculative checks.
@@ -813,11 +824,28 @@ fn worker_main() {
             }
             *st = State::Running;
         }
-        let r = speculate(&job);
-        let Job { slot, env } = job;
+        let r = in_session(job.session.as_ref(), || speculate(&job));
+        let Job { slot, env, .. } = job;
         drop(env);
         *slot.state.lock().expect("speculation slot") = State::Done(r);
         slot.done.notify_all();
+    }
+}
+
+/// spec 014 FR41, spec 044 FR3: `f`, a declaration's speculative check, run in `session`, the
+/// session the declaration was elaborated in, as a task of it runs (a worker that last ran another
+/// session's check drops its thread's caches first): its checks take the session's stores of
+/// decoded constants. Not run once that session ended; run unbound without one.
+fn in_session<T>(
+    session: Option<&std::sync::Weak<slean_rt::session::Session>>,
+    f: impl FnOnce() -> Result<T, Why>,
+) -> Result<T, Why> {
+    match session.map(std::sync::Weak::upgrade) {
+        None => f(),
+        Some(Some(s)) => s
+            .run(f)
+            .unwrap_or_else(|e| Err(Why::Rejected(format!("{e:?}")))),
+        Some(None) => Err(Why::Ended),
     }
 }
 
@@ -832,6 +860,8 @@ enum Why {
     Rejected(String),
     /// A read could not be recorded.
     Poisoned,
+    /// The declaration's session ended before a worker started it.
+    Ended,
 }
 
 impl std::fmt::Display for Why {
@@ -841,6 +871,7 @@ impl std::fmt::Display for Why {
             Why::Queued => write!(f, "queued"),
             Why::Rejected(e) => write!(f, "rejected ({e})"),
             Why::Poisoned => write!(f, "poisoned"),
+            Why::Ended => write!(f, "its session ended"),
         }
     }
 }
@@ -1046,6 +1077,19 @@ fn reads_match(reads: &[Read], mut lookup: impl FnMut(&Read) -> Option<usize>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR41, spec 044 FR3: a speculation runs in its declaration's session (and takes
+    /// that session's stores), unbound without one, and not at all once the session ended.
+    #[test]
+    fn a_speculation_runs_in_its_declarations_session() {
+        let id = || Ok::<_, Why>(slean_rt::session::bound_session_id());
+        let s = slean_rt::session::Session::new();
+        let w = Arc::downgrade(&s);
+        assert_eq!(in_session(Some(&w), id).ok(), Some(s.id()));
+        assert_eq!(in_session(None, id).ok(), Some(0));
+        drop(s);
+        assert!(matches!(in_session(Some(&w), id), Err(Why::Ended)));
+    }
 
     fn read(name: &[&str], found: Option<usize>) -> Read {
         Read {
