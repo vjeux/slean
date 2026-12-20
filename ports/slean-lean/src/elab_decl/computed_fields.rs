@@ -29,11 +29,18 @@ pub fn mk_unsafe_cast_to(m: &mut MetaM<'_>, expected_type: Expr, e: Expr) -> R<E
     )
 }
 
-/// `isScalarField ctor`: the constructor has no fields.
+/// `isScalarField ctor` (v4.38): `!(← Compiler.LCNF.ctorHasRelevantField (← getConstInfoCtor ctor))`.
 #[lean_obj::lean_export("Lean.Elab.ComputedFields.isScalarField", boxed)]
 pub fn is_scalar_field(m: &mut CoreM<'_>, ctor: Name) -> R<bool> {
+    use lean_types::lean::declaration::ConstantValApi as _;
     let v = get_const_info_ctor(m, ctor)?;
-    Ok(nat_usize(v.num_fields()) == 0)
+    let num_params = nat_usize(v.num_params());
+    let ctor_type = v.to_constant_val().r#type().clone();
+    Ok(
+        !crate::compiler::lcnf::impure::to_impure_type::has_relevant_field(
+            m, ctor_type, num_params,
+        )?,
+    )
 }
 
 /// `validateComputedFields`: no computed field's type depends on the value or the indices.

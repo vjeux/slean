@@ -544,6 +544,117 @@ fn core_add_fmt_provider(
     Ok(Obj::boxed(0))
 }
 
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.initFn._lam_0._@.Lean.Fmt.FmtM.Attribute.960770660._hygCtx._hyg.2",
+    boxed
+)]
+pub fn fmt_attr_forwarded_empty(_x1: &Obj) -> LArray<Obj> {
+    LArray::<Obj>::new()
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.initFn._lam_1._@.Lean.Fmt.FmtM.Attribute.1916596973._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+pub fn fmt_attr_erase_err(
+    c: &mut CoreM<'_>,
+    attr_name: Name,
+    _decl: &Name,
+) -> Result<Obj, Exception> {
+    Err(Exception::error(
+        c.ref_().clone(),
+        crate::data::vocab::message_format::string_to_message_data_port(LString::new(&format!(
+            "Attribute `[{}]` cannot be erased",
+            name_str(&attr_name)
+        ))),
+    ))
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.initFn._lam_2._@.Lean.Fmt.FmtM.Attribute.960770660._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+#[allow(clippy::too_many_arguments)]
+pub fn fmt_provider_add_lam(
+    c: &mut CoreM<'_>,
+    _x1: Obj,
+    _x2: Obj,
+    _x3: Obj,
+    _x4: Obj,
+    decl: Name,
+    stx: Syntax,
+    kind: u8,
+) -> Result<Obj, Exception> {
+    core_add_fmt_provider(c, decl, stx, AttributeKind::from_repr(kind))
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.initFn._lam_0._@.Lean.Fmt.FmtM.Attribute.3853185248._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+#[allow(clippy::too_many_arguments)]
+pub fn comment_collector_add_lam(
+    c: &mut CoreM<'_>,
+    _x1: Obj,
+    _x2: Obj,
+    _x3: Obj,
+    _x4: Obj,
+    decl: Name,
+    stx: Syntax,
+    kind: u8,
+) -> Result<Obj, Exception> {
+    core_add_comment_collector(c, decl, stx, AttributeKind::from_repr(kind))
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.initFn._lam_2._@.Lean.Fmt.FmtM.Attribute.1916596973._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+#[allow(clippy::too_many_arguments)]
+pub fn sticky_term_add_lam(
+    c: &mut CoreM<'_>,
+    builtin: u8,
+    _x2: Obj,
+    _x3: Obj,
+    _x4: Obj,
+    _x5: Obj,
+    decl: Name,
+    stx: Syntax,
+    kind: u8,
+) -> Result<Obj, Exception> {
+    let is_builtin = builtin != 0;
+    let attr_name_str = if is_builtin {
+        "builtin_fmt_sticky_term"
+    } else {
+        "fmt_sticky_term"
+    };
+    core_add_sticky_term(
+        c,
+        is_builtin,
+        attr_name_str,
+        decl,
+        stx,
+        AttributeKind::from_repr(kind),
+    )
+}
+
+lean_obj::import! {
+    pap fn fmt_forwarded_pap() -> Closure =
+        "l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn___lam__0_00___x40_Lean_Fmt_FmtM_Attribute_960770660____hygCtx___hyg_2____boxed" / 1;
+    pap fn fmt_erase_pap(attr_name: Obj) -> Closure =
+        "l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn___lam__1_00___x40_Lean_Fmt_FmtM_Attribute_1916596973____hygCtx___hyg_2____boxed" / 5;
+    pap fn fmt_provider_add_pap(x1: Obj, x2: Obj, x3: Obj, x4: Obj) -> Closure =
+        "l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn___lam__2_00___x40_Lean_Fmt_FmtM_Attribute_960770660____hygCtx___hyg_2____boxed" / 10;
+    pap fn comment_collector_add_pap(x1: Obj, x2: Obj, x3: Obj, x4: Obj) -> Closure =
+        "l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn___lam__0_00___x40_Lean_Fmt_FmtM_Attribute_3853185248____hygCtx___hyg_2____boxed" / 10;
+    pap fn sticky_term_add_pap(builtin: Obj, x2: Obj, x3: Obj, x4: Obj, x5: Obj) -> Closure =
+        "l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn___lam__2_00___x40_Lean_Fmt_FmtM_Attribute_1916596973____hygCtx___hyg_2____boxed" / 11;
+}
+
 /// `@[fmt_provider]` attribute.
 #[lean_obj::lean_export(
     "_private.Lean.Fmt.FmtM.Attribute.0.Lean.Fmt.initFn._@.Lean.Fmt.FmtM.Attribute.960770660._hygCtx._hyg.2",
@@ -552,22 +663,9 @@ fn core_add_fmt_provider(
     types(ret = "()")
 )]
 pub fn init_fn_fmt_provider_attr() -> Result<Obj, IoError> {
-    let add = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(3, |c, args| {
-        let decl = Name::from_obj(args[0].clone());
-        let stx = Syntax::from_obj(args[1].clone());
-        let kind = AttributeKind::from_repr(args[2].unbox().unwrap_or(0) as u8);
-        core_add_fmt_provider(c, decl, stx, kind).map_err(Value::into_obj)
-    });
-    let erase = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, |c, _| {
-        Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "Attribute `[fmt_provider]` cannot be erased",
-            )),
-        )
-        .into_obj())
-    });
-    let forwarded = Closure::from_fn(1, |_| LArray::<Obj>::new().into_obj());
+    let add = fmt_provider_add_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0), Obj::boxed(0));
+    let erase = fmt_erase_pap(s_name(&["fmt_provider"]).into_obj());
+    let forwarded = fmt_forwarded_pap();
     let core = AttributeImplCore::mk(
         private_name(&["Lean", "Fmt", "initFn"]),
         s_name(&["fmt_provider"]),
@@ -695,22 +793,9 @@ fn core_add_comment_collector(
     types(ret = "()")
 )]
 pub fn init_fn_comment_collector_attr() -> Result<Obj, IoError> {
-    let add = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(3, |c, args| {
-        let decl = Name::from_obj(args[0].clone());
-        let stx = Syntax::from_obj(args[1].clone());
-        let kind = AttributeKind::from_repr(args[2].unbox().unwrap_or(0) as u8);
-        core_add_comment_collector(c, decl, stx, kind).map_err(Value::into_obj)
-    });
-    let erase = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, |c, _| {
-        Err(Exception::error(
-            c.ref_().clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "Attribute `[comment_collector]` cannot be erased",
-            )),
-        )
-        .into_obj())
-    });
-    let forwarded = Closure::from_fn(1, |_| LArray::<Obj>::new().into_obj());
+    let add = comment_collector_add_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0), Obj::boxed(0));
+    let erase = fmt_erase_pap(s_name(&["comment_collector"]).into_obj());
+    let forwarded = fmt_forwarded_pap();
     let core = AttributeImplCore::mk(
         private_name(&["Lean", "Fmt", "initFn"]),
         s_name(&["comment_collector"]),
@@ -865,23 +950,15 @@ fn core_add_sticky_term(
 pub fn init_fn_sticky_term_attrs() -> Result<Obj, IoError> {
     let mk_attr = |builtin: bool, attr_name_str: &'static str| -> Result<(), IoError> {
         let attr_name = s_name(&[attr_name_str]);
-        let add = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(3, move |c, args| {
-            let decl = Name::from_obj(args[0].clone());
-            let stx = Syntax::from_obj(args[1].clone());
-            let kind = AttributeKind::from_repr(args[2].unbox().unwrap_or(0) as u8);
-            core_add_sticky_term(c, builtin, attr_name_str, decl, stx, kind)
-                .map_err(Value::into_obj)
-        });
-        let erase = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |c, _| {
-            Err(Exception::error(
-                c.ref_().clone(),
-                crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                    &format!("Attribute `[{attr_name_str}]` cannot be erased"),
-                )),
-            )
-            .into_obj())
-        });
-        let forwarded = Closure::from_fn(1, |_| LArray::<Obj>::new().into_obj());
+        let add = sticky_term_add_pap(
+            Obj::boxed(builtin as usize),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+        );
+        let erase = fmt_erase_pap(attr_name.clone().into_obj());
+        let forwarded = fmt_forwarded_pap();
         let descr = if builtin {
             "(builtin) Marks a function of type `Lean.Fmt.StickyTermFn` that determines whether a term propagates the stickiness of its right-hand side in applications."
         } else {

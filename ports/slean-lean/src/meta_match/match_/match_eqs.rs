@@ -351,7 +351,14 @@ fn const_value_q(ci: &lean_types::lean::declaration::ConstantInfo) -> Option<Exp
 /// different ones. They are computed once, in the auxiliary theorem
 /// `matchDeclName.strLitCodes : code "a" = n₁ ∧ code "b" = n₂ ∧ …` (private), and each proof is a
 /// projection of it.
-fn get_str_lit_codes(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<StrLitCodes> {
+fn get_str_lit_codes(_m: &mut MetaM<'_>, _match_decl_name: &Name) -> R<StrLitCodes> {
+    // Lean v4.38: `String.Internal.code` was removed; distinct `String` and `ByteArray` literals
+    // are proved distinct directly via `mkStringLitNeProof` / `mkByteArrayLitNeProof`.
+    Ok(StrLitCodes::new())
+}
+
+#[allow(dead_code)]
+fn get_str_lit_codes_legacy(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<StrLitCodes> {
     let Some(match_info) = get_matcher_info_core_q(&m.env(), match_decl_name) else {
         return Ok(StrLitCodes::new());
     };

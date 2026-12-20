@@ -158,7 +158,18 @@ pub fn unify_eq_q(
             let g = clear::clear(m, mvar_id, eq_fvar_id)?;
             return Ok(Some(result(g, subst, 0)));
         }
-        // `injection a b`.
+        // `injection a b`: v4.38 `mkLitNeProof?` for distinct `String` / `ByteArray` literals.
+        if let Some(hne) = mk_lit_ne_proof_q(m, &a2, &b2)? {
+            let target = get_type(m, mvar_id)?;
+            let absurd = crate::meta::app_builder::exports::mk_absurd(
+                m,
+                target,
+                Expr::fvar(eq_fvar_id.clone()),
+                hne,
+            )?;
+            calls::assign(m, mvar_id, absurd);
+            return Ok(None);
+        }
         if let Some(g) = injection_offset_q(m, mvar_id, eq_fvar_id, &a2, &b2)? {
             return Ok(Some(result(g, subst, 1)));
         }
@@ -202,6 +213,57 @@ pub fn unify_eq_q(
             }
         }
     })
+}
+
+/// `mkLitNeProof? a b` (v4.38): proves `a ≠ b` directly for distinct `String` or `ByteArray` literals.
+fn mk_lit_ne_proof_q(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>> {
+    use lean_types::lean::expr::LiteralView;
+    if let (ExprView::Lit { a0: la }, ExprView::Lit { a0: lb }) = (a.view(), b.view()) {
+        match (la.view(), lb.view()) {
+            (LiteralView::StrVal { val: s1 }, LiteralView::StrVal { val: s2 }) => {
+                if s1.as_str() == s2.as_str() {
+                    return Ok(None);
+                }
+                let thm = crate::core::rt::names::name(&[
+                    "String",
+                    "Internal",
+                    "ne_of_toByteArray_getAsNat!_beq_false",
+                ]);
+                if !crate::env::environment::contains(m.env(), thm, true) {
+                    return Ok(None);
+                }
+                let p = crate::meta::string_lit_proof::mk_string_lit_ne_proof(
+                    m,
+                    s1.as_str(),
+                    s2.as_str(),
+                )?;
+                return Ok(Some(p));
+            }
+            (LiteralView::ByteArrayVal { val: b1 }, LiteralView::ByteArrayVal { val: b2 }) => {
+                use lean_obj::Value as _;
+                let s1 = lean_obj::LByteArray::cast_ref(b1.obj()).as_slice();
+                let s2 = lean_obj::LByteArray::cast_ref(b2.obj()).as_slice();
+                if s1 == s2 {
+                    return Ok(None);
+                }
+                let thm = crate::core::rt::names::name(&[
+                    "ByteArray",
+                    "Internal",
+                    "ne_of_getAsNat!_beq_false",
+                ]);
+                if !crate::env::environment::contains(m.env(), thm, true) {
+                    return Ok(None);
+                }
+                let p = crate::meta::string_lit_proof::mk_byte_array_lit_ne_proof(
+                    b1.clone(),
+                    b2.clone(),
+                );
+                return Ok(Some(p));
+            }
+            _ => {}
+        }
+    }
+    Ok(None)
 }
 
 /// `injectionOffset? a b`: `x + ka = y + kb` (or numerals) reduced by `Nat.Internal.elimOffset`.

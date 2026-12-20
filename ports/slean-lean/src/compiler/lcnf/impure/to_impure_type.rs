@@ -184,7 +184,11 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
 
 /// `computeImpureType`'s `Meta.MetaM.run' <| Meta.forallTelescope ctorInfo.type fun params _ => …`:
 /// whether a field after the constructor's parameters has a non-erased mono type.
-fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> Res<bool> {
+pub(crate) fn has_relevant_field(
+    m: &mut CoreM<'_>,
+    ctor_type: Expr,
+    num_params: usize,
+) -> Res<bool> {
     use lean_obj::monad::MonadHandle as _;
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         Vec::new(),

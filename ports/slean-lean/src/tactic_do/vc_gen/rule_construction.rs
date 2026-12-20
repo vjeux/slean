@@ -59,9 +59,10 @@ tactic_do_name! {
     PRE = "Pre",
     VC = "vc",
     BOT = "Lean.Order.bot",
-    WP_MONOTONE_POST_LE = "Std.WP.WP.wp_monotone_post_le",
-    WP_MONOTONE_BOT_LE = "Std.WP.WP.wp_monotone_bot_le",
-    WP_MONOTONE_EPOST_LE = "Std.WP.WP.wp_monotone_epost_le",
+    WP_MONOTONE_POST_LE = "Std.WP.WP.wp_mono_post_le",
+    WP_MONOTONE_BOT_LE = "Std.WP.WP.wp_mono_bot_le",
+    WP_MONOTONE_EPOST_LE = "Std.WP.WP.wp_mono_epost_le",
+    COMPLETE_LATTICE = "Lean.Order.CompleteLattice",
     EQ = "Eq",
     Q = "Q",
     E = "E",
@@ -426,8 +427,29 @@ pub fn mk_spec_backward_proof(
             )
         })?;
         if is_bot {
+            // Lean v4.38: `wp_mono_bot_le` takes a `CompleteLattice EPosts` in place of its `PartialOrder`.
+            let eposts_lvl = crate::meta::infer_type::exports::get_level(m, eposts_ty.clone())?;
+            let lattice_ty = Expr::app(
+                Expr::r#const(
+                    COMPLETE_LATTICE.get().clone(),
+                    List::cons(eposts_lvl, List::nil()),
+                ),
+                eposts_ty.clone(),
+            );
+            let lattice_eposts = crate::meta::synth_instance::exports::synth_instance(
+                m,
+                lattice_ty,
+                LOption::none(),
+            )?;
+            let mut bot_args: Vec<Expr> = wp_args.iter().take(5).cloned().collect();
+            bot_args.push(lattice_eposts);
+            bot_args.push(wp_args[6].clone());
+            let bot_lemma = mk_app_n(
+                Expr::r#const(WP_MONOTONE_BOT_LE.get().clone(), levels.clone()),
+                &bot_args,
+            );
             spec_applied = mk_app_n(
-                wp_lemma(WP_MONOTONE_BOT_LE.get()),
+                bot_lemma,
                 &[
                     prog.clone(),
                     post_abstract.clone(),

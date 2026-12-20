@@ -113,13 +113,19 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
 ) -> lean_obj_res {
     unsafe {
         let (ss, len) = socket_address_to_sockaddr(addr);
+        // Lean v4.38: port 0 asks for an ephemeral port no other socket holds, so do not set SO_REUSEADDR.
+        let port = if ss.ss_family as i32 == libc::AF_INET6 {
+            (*(&ss as *const _ as *const libc::sockaddr_in6)).sin6_port
+        } else {
+            (*(&ss as *const _ as *const libc::sockaddr_in)).sin_port
+        };
         let r = {
             let _g = Guard::new();
             udp_ev::bind(
                 obj_of(socket) as *mut Udp,
                 &ss as *const _ as *const super::net_os::SockAddr,
                 len,
-                true,
+                port != 0,
             )
         };
         unit_result(r)

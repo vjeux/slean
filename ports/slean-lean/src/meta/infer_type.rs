@@ -316,7 +316,7 @@ fn infer_proj_type(m: &mut MetaM<'_>, struct_name: &Name, idx: &Nat, e: &Expr) -
     else {
         return failed(m);
     };
-    if struct_val.to_constant_val().name() != struct_name {
+    if struct_val.to_constant_val().name() != struct_name || !struct_val.has_projections() {
         return failed(m);
     }
     let args = struct_type.get_app_args();

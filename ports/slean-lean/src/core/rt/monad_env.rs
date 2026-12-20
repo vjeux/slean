@@ -442,11 +442,8 @@ pub fn eval_const<'a, H: TraceM<'a>>(
         const_name.clone(),
     ) {
         if crate::data::data::options::meta_restrict_get(&opts) {
-            return Err(Exception::error(
-                {
-                    use super::core_m::CoreOps as _;
-                    h.trace_core().ref_().clone()
-                },
+            return throw_error(
+                h,
                 crate::m!(
                     "Cannot evaluate `",
                     crate::data::vocab::message_format::of_const_name_port(
@@ -455,7 +452,7 @@ pub fn eval_const<'a, H: TraceM<'a>>(
                     ),
                     "`: code generation is disabled by `meta.restrict`"
                 ),
-            ));
+            );
         }
         return throw_abort_command();
     }

@@ -1114,6 +1114,14 @@ fn term_eval_const(
                 crate::data::vocab::message_format::of_const_name_port(decl.clone(), false),
                 "`: code generation is disabled by `meta.restrict`"
             );
+            let msg = crate::meta::specializations::add_message_context_full(
+                m.inner_mut(),
+                msg.into_obj(),
+            )
+            .map(lean_types::lean::message::MessageData::from_obj)
+            .unwrap_or_else(|_| {
+                crate::m!("Cannot evaluate: code generation is disabled by `meta.restrict`")
+            });
             return Err(Exception::error(
                 m.inner().inner().ctx().r#ref().clone(),
                 msg,

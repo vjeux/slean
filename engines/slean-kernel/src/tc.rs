@@ -1425,6 +1425,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let nparams = i_val.num_params as usize;
         let c_info = self.get_const(i_val.ctors[0])?;
+        let ConstantInfo::Ctor(c_val) = &*c_info else {
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
+        };
+        if c_val.induct != i_name {
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
+        }
         let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
         let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls);
@@ -2829,6 +2835,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             _ => return Ok(false),
         };
         let c_info = self.get_const(ctor)?;
+        let ConstantInfo::Ctor(c_val) = &*c_info else {
+            return Ok(false);
+        };
+        if c_val.induct != i_name || c_val.num_fields != 0 {
+            return Ok(false);
+        }
         let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
         let mut ctor_ty = instantiate_lparams(&mut self.st, cty, &cps, &ls);
