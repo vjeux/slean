@@ -125,6 +125,10 @@ const REPLAY_STEPS: u32 = 32;
 /// before reducing either side ([`Vk::def_eq_core`]).
 const EARLY_PROBE: u64 = 16384;
 
+/// The most steps an early probe at the top that ran out is given again, doubling from
+/// [`EARLY_PROBE`] (spec 014 FR67).
+const EARLY_PROBE_MAX: u64 = 1 << 20;
+
 /// Forms lazy delta keeps from the side it unfolds, to meet the other side on a shared
 /// head (nano-lean's `met_past`).
 const PAST: usize = 4;
@@ -334,7 +338,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
                 };
-                match self.probe(budget, |k| k.def_eq_args(t, s))? {
+                match self.probe_early(budget, matches!(h, ReducibilityHints::Regular(_)), t, s)? {
                     Some(true) => {
                         if !self.open(t) && !self.open(s) {
                             self.refuse_as_lean(t)?;
@@ -1129,6 +1133,35 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// first as Lean's `is_def_eq_args` (spec 014 FR35): the last arguments (an index, a list's
     /// tail) tell two applications apart cheaply where the first ones (a whole array) may cost a
     /// computation.
+    /// The early argument probe of two applications of a common head ([`Vk::def_eq_core`]): their
+    /// arguments compared within `budget` steps, as [`Vk::probe`] (`None` when the steps run out).
+    /// For a regular definition (spec 014 FR67), a probe inside another takes what the enclosing
+    /// one has left, so that the comparisons inside a probe are cut only where it is; and a probe at
+    /// the top that runs out is made again with twice the steps, up to [`EARLY_PROBE_MAX`]. A chain
+    /// of n nested applications of one definition whose arguments agree (`Nat.add (… (Nat.add 0
+    /// x₁) …) xₙ` on both sides) is then compared in O(n) steps: with a budget of its own at each
+    /// link, the links past it fell back to unfolding, and each of the n comparisons that unfolding
+    /// made probed the chain again, n·EARLY_PROBE steps (the arena's `perf/unit-like-eta-fail`, 18 s
+    /// for 20,000 links, AITP 0.07 s).
+    fn probe_early(&mut self, budget: u64, regular: bool, t: V, s: V) -> R<Option<bool>> {
+        if !regular {
+            return self.probe(budget, |k| k.def_eq_args(t, s));
+        }
+        let mut b = if self.budget == u64::MAX {
+            budget
+        } else {
+            self.budget
+        };
+        loop {
+            let r = self.probe(b, |k| k.def_eq_args(t, s))?;
+            if r.is_none() && self.budget == u64::MAX && b < EARLY_PROBE_MAX {
+                b *= 2;
+                continue;
+            }
+            return Ok(r);
+        }
+    }
+
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
         let ta = self.args(t);
         let sa = self.args(s);
@@ -1809,6 +1842,9 @@ mod tests {
         let env = crate::build_env(&store, &decls).expect("the environment");
         for (i, (l, r, refused)) in cases.into_iter().enumerate() {
             let mut w: Vk<'_> = Vk::new(&store, &env);
+            // The operations are `fun x y => x`: native here by fiat (spec 014 FR63's check
+            // would find them forged).
+            w.trust_builtins();
             let lv = w.eval(l, EnvId::EMPTY, Sub::ID).expect("a value");
             let rv = w.eval(r, EnvId::EMPTY, Sub::ID).expect("a value");
             match w.def_eq(lv, rv) {

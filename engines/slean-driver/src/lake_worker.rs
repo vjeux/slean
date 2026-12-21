@@ -84,12 +84,13 @@ pub(crate) fn set_up() -> Result<usize, String> {
     slean_olean_abi::reader::share_regions();
     // spec 044 FR28: the imports' maps are built on threads kept for the process, which never forks
     slean_olean_abi::import::keep_threads();
-    // What `lean` sets up before its shell (the kernel's speculative checks among it). Not the
-    // packages' native code (spec 015 FR4): its `[init]` values and module initialization flags are
-    // process-wide globals, which a later session would find set by an earlier one (spec 044 OQ1:
-    // a package's attributes and options then missing); sessions run it interpreted, or compiled
-    // just in time (FR27)
+    // What `lean` sets up before its shell (the kernel's speculative checks among it).
     slean_frontend::set_up_shell();
+    // spec 015 FR4, FR37: the packages' native code, as `lean` takes it (spec 044 OQ1: each
+    // session runs a package module's `[init]` declarations itself and reads its package
+    // constants through `slean_aot_session_const`, since a module's initializer and variables are
+    // the process's; a library a session finds a module of rebuilt since is retired)
+    crate::aot::set_up();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
@@ -245,9 +246,14 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
 /// Environment variables that configure process-wide singletons (`OnceLock`s, runtime allocator,
 /// thread pool, proof-cache root) and therefore cannot be overridden per session (spec 044 FR12).
 /// `SLEAN_INTERNAL_OBSERVE` is isolated per session via `SessionLocal` (spec 044 FR8, spec 031
-/// FR105) and is intentionally excluded here so Lake builds stay in-process.
+/// FR105), as is `SLEAN_INTERNAL_IMPORT_READS` (spec 043 FR13, read through the session's own
+/// variables), and `SLEAN_INTERNAL_NATIVE_IMPORTS` is read from the session's own environment (spec
+/// 015 FR21): all are intentionally excluded here so Lake builds stay in-process.
 fn is_process_wide_env(name: &str) -> bool {
-    (name.starts_with("SLEAN_") && name != slean_rt::observe::VAR)
+    (name.starts_with("SLEAN_")
+        && name != slean_rt::observe::VAR
+        && name != slean_lean::reuse::cross::VAR
+        && name != "SLEAN_INTERNAL_NATIVE_IMPORTS")
         || matches!(
             name,
             "LEAN_NUM_THREADS"
@@ -457,10 +463,16 @@ fn forget_freed_session(id: u64) {
     let _ = tx.send(id);
 }
 
+/// spec 044 FR17: the bases Lake's in-process modules keep, each an import two of them made
+/// (`session_base::offer_repeated_imports`).
+const LAKE_BASES: usize = 8;
+
 /// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    // spec 044 FR17: the imports two of the build's modules made are shared, as bases
+    slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
     slean_rt::session::on_session_end(forget_freed_session);
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
@@ -480,6 +492,9 @@ pub fn prepare_in_process_sessions() {
     ]);
     slean_frontend::set_up_shell();
     slean_lean::meta_match::shell::return_at_the_end();
+    // spec 015 FR4, FR37: the packages' native code (spec 044 OQ1, as in `set_up`); each module
+    // build's search path is noted as its session starts ([`run_in_process`])
+    crate::aot::set_up();
 }
 
 /// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during
@@ -576,6 +591,12 @@ pub fn run_in_process(
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
+    }
+    // spec 015 FR4, FR37: the libraries beside the module build's search path, which the lake
+    // process's own environment may lack
+    if let Some((_, lp)) = env.iter().find(|(k, _)| k == "LEAN_PATH") {
+        let dirs: Vec<std::path::PathBuf> = std::env::split_paths(lp).collect();
+        slean_ir::jit::aot::note_search_path(&dirs);
     }
     let null = std::fs::File::open("/dev/null").ok()?;
     let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);

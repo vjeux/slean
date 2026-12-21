@@ -1,7 +1,7 @@
 //! Mathlib v4.36.0 (https://github.com/leanprover-community/mathlib4, tag `v4.36.0`), with the
 //! oleans of Mathlib's cache (built by the reference toolchain):
 //! - kernel mode: `lake env leanexport Mathlib`, every constant of Mathlib and its dependencies
-//!   (the arena's `mathlib` test), for `slean check`;
+//!   (the arena's `mathlib` test), for `leanchecker --from-export`;
 //! - decls mode: `slean export Mathlib` from the same `.olean` files, compared declaration by
 //!   declaration with that export.
 
@@ -151,7 +151,6 @@ impl Corpus for Mathlib {
                 task: Task::OleanCheck(OleanCheckTask {
                     root: "Mathlib".into(),
                     search: lean_path,
-                    threads: None,
                     version: REV.into(),
                     timeout: Duration::from_secs(4 * 3600),
                 }),

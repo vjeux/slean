@@ -1866,33 +1866,45 @@ pub mod entries {
                     .apply(vec![a, decl_name.clone().into_obj()]),
             )
         };
-        if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &decl_name).get() {
-            let ir = crate::env::environment::get_module_ir_entries(inst.clone(), ext, &env, idx);
-            let r = call(&find_at_sorted, ir.into_obj());
-            if r.get().is_some() {
-                return r;
-            }
-            let entries = crate::env::environment::get_module_entries(
-                inst.clone(),
-                ext,
-                &env,
-                idx,
-                lean_types::lean::environment::OLeanLevel::Exported,
-            );
-            let r = call(&find_at_sorted, entries.into_obj());
-            if r.get().is_some() {
-                return r;
-            }
-        }
-        let async_mode = ext.to_env_extension().async_mode().clone();
-        let st = crate::env::environment::persistent_get_state(
-            inst,
-            ext,
-            env,
-            &async_mode,
-            Name::anonymous(),
+        // A lookup of `declName` only: spec 043 FR13, sunk as a read of that key of the imports'
+        // state (a frame records the state's read, as before).
+        crate::env::environment::keyed_lookup(
+            lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+                ext.to_env_extension().as_obj(),
+            ),
+            &decl_name,
         );
-        call(&find_in_state, st)
+        slean_record::unrecorded(|| {
+            if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &decl_name).get()
+            {
+                let ir =
+                    crate::env::environment::get_module_ir_entries(inst.clone(), ext, &env, idx);
+                let r = call(&find_at_sorted, ir.into_obj());
+                if r.get().is_some() {
+                    return r;
+                }
+                let entries = crate::env::environment::get_module_entries(
+                    inst.clone(),
+                    ext,
+                    &env,
+                    idx,
+                    lean_types::lean::environment::OLeanLevel::Exported,
+                );
+                let r = call(&find_at_sorted, entries.into_obj());
+                if r.get().is_some() {
+                    return r;
+                }
+            }
+            let async_mode = ext.to_env_extension().async_mode().clone();
+            let st = crate::env::environment::persistent_get_state(
+                inst,
+                ext,
+                env,
+                &async_mode,
+                Name::anonymous(),
+            );
+            call(&find_in_state, st)
+        })
     }
 
     /// `Purity.ofNat n`: `pure` at 0, `impure` (the last constructor) for any other index.

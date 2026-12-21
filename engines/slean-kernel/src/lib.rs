@@ -67,12 +67,20 @@ pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
 
 /// The environment of an export: every constant, with the index of its declaration as
 /// its order.
-pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError> {
-    let mut env = Env::new();
+pub fn build_env<'d>(store: &Frozen, decls: &'d [ExportDecl]) -> Result<Env<'d>, CheckError> {
+    let mut env = Env::of_decls(decls);
     for (k, d) in decls.iter().enumerate() {
-        let mut add = |info: ConstantInfo| -> Result<(), CheckError> {
-            let n = info.name();
-            if !env.add(info, k as u32) {
+        let mut add = |info: Option<ConstantInfo>| -> Result<(), CheckError> {
+            let (n, added) = match info {
+                // An inductive block's constants: the environment's own.
+                Some(info) => (info.name(), env.add(info, k as u32)),
+                // A constant: read in place from its declaration.
+                None => (
+                    crate::decl_name(d).unwrap_or(NameId::ANONYMOUS),
+                    env.add_decl(k, k as u32),
+                ),
+            };
+            if !added {
                 return Err(CheckError {
                     decl: k,
                     name: store.name_to_string(n),
@@ -89,16 +97,16 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
             Ok(())
         };
         match d {
-            ExportDecl::Constant(c) => add(c.clone())?,
+            ExportDecl::Constant(_) => add(None)?,
             ExportDecl::Inductive { types, ctors, recs } => {
                 for t in types {
-                    add(ConstantInfo::Induct(t.clone()))?;
+                    add(Some(ConstantInfo::Induct(t.clone())))?;
                 }
                 for c in ctors {
-                    add(ConstantInfo::Ctor(c.clone()))?;
+                    add(Some(ConstantInfo::Ctor(c.clone())))?;
                 }
                 for r in recs {
-                    add(ConstantInfo::Rec(r.clone()))?;
+                    add(Some(ConstantInfo::Rec(r.clone())))?;
                 }
             }
         }
@@ -113,7 +121,7 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
 /// else beside the package was declared before it (which then cannot be added) or after it
 /// (declared twice). Without the package (a `prelude` file that never initializes it) the
 /// names are free, as in Lean.
-fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
+fn check_quot_names(store: &Frozen, env: &Env<'_>) -> Result<(), CheckError> {
     if !env.iter().any(|e| matches!(e.info, ConstantInfo::Quot(_))) {
         return Ok(());
     }
@@ -124,7 +132,7 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
             continue;
         };
         let want = builtins::quot_kind_of(&names, n);
-        if !matches!(&e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
+        if !matches!(e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
             return Err(CheckError {
                 decl: e.order as usize,
                 name: store.name_to_string(n),
@@ -163,9 +171,27 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
+    /// Told each declaration's index once its check is done (spec 014 FR26: its proof's pages
+    /// can leave memory).
+    pub checked: Option<CheckedHook>,
+    /// The declarations name only constants before them, but an inductive block its own, as the
+    /// export's reader found (spec 014 FR57): the check makes no pass of its own over the store's
+    /// expressions to find it (one that reads every proof, which a store keeping them in a file
+    /// faults back into memory) and keeps no table of every expression's constants.
+    pub names_only_earlier: bool,
 }
 
-/// Theorem values kept outside the store the declarations' terms are in (`slean check --olean
+/// [`CheckOptions::checked`].
+#[derive(Clone)]
+pub struct CheckedHook(pub std::sync::Arc<dyn Fn(usize) + Send + Sync>);
+
+impl std::fmt::Debug for CheckedHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CheckedHook")
+    }
+}
+
+/// Theorem values kept outside the store the declarations' terms are in (`slean-kcheck --olean
 /// --cold-proofs` leaves them in the `.olean` files, spec 014 FR26): a theorem whose value is `ExprId::NONE` gets it from
 /// here, decoded into the overlay of the checker that needs it, which drops it with its
 /// session, so a check holds only the proofs of the declarations in flight (spec 014 FR12).
@@ -215,6 +241,8 @@ impl Default for CheckOptions {
             keep_going: false,
             theorem_values: None,
             session_budget: None,
+            checked: None,
+            names_only_earlier: false,
         }
     }
 }

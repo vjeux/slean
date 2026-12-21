@@ -362,3 +362,124 @@ fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
     assert_eq!(v, 290, "session 29's own value");
     drop(jit);
 }
+
+/// The test's declarations as an environment registered for the process (`register_env`, its
+/// number `.0`): a stub closure made on it carries that number, and runs on it.
+struct Registered(AtomicUsize, Decls);
+
+impl Registered {
+    /// `decls` registered: the environment, its number set.
+    fn new(decls: HashMap<Name, Arc<Decl>>) -> Arc<Registered> {
+        let env = Arc::new(Registered(
+            AtomicUsize::new(0),
+            Decls {
+                decls,
+                codes: Mutex::new(HashMap::new()),
+            },
+        ));
+        let i = slean_ir::interp::register_env(env.clone());
+        env.0.store(i, Ordering::Relaxed);
+        env
+    }
+}
+
+impl Env for Registered {
+    fn code(&self, f: FnId) -> Option<Arc<Code>> {
+        self.1.code(f)
+    }
+    fn symbol_stem(&self, f: &Name) -> String {
+        self.1.symbol_stem(f)
+    }
+    fn export_name(&self, n: &Name) -> Option<String> {
+        self.1.export_name(n)
+    }
+    fn has_init_attr(&self, n: &Name) -> bool {
+        self.1.has_init_attr(n)
+    }
+    fn regular_init_fn_name(&self, n: &Name) -> Option<Name> {
+        self.1.regular_init_fn_name(n)
+    }
+    fn sorry_dep(&self, n: &Name) -> Option<Name> {
+        self.1.sorry_dep(n)
+    }
+    fn main_returns_uint32(&self) -> bool {
+        false
+    }
+    fn identity(&self) -> (usize, usize) {
+        let i = self.0.load(Ordering::Relaxed);
+        (abi::lean_box(i) as usize, abi::lean_box(0) as usize)
+    }
+    fn closure_ctx(&self) -> (Obj, Obj) {
+        (
+            abi::lean_box(self.0.load(Ordering::Relaxed)),
+            abi::lean_box(0),
+        )
+    }
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
+        Some(Arc::new(Registered(
+            AtomicUsize::new(self.0.load(Ordering::Relaxed)),
+            Decls {
+                decls: self.1.decls.clone(),
+                codes: Mutex::new(HashMap::new()),
+            },
+        )))
+    }
+}
+
+/// spec 044 FR27: a stub closure run at top level runs on the environment it was made in, without
+/// recording that environment as the bound session's: a closure in a state sessions share (a macro
+/// table of an import base) holds another session's environment, or an import's first modules',
+/// which lacks the declarations of the session's own imports, and compiled code calling back with
+/// it raised `unknown declaration` (Lake building a package's modules in-process aborted).
+#[test]
+fn a_stub_closure_leaves_the_sessions_recorded_environment() {
+    setup();
+    // `Test.mk (x_1 : obj) : obj := pap Test.f`: a closure over `Test.f`, which has no native code.
+    let mk = Name::from_dotted("Test.mk");
+    let mut with_mk = decls();
+    with_mk.insert(
+        mk.clone(),
+        Arc::new(Decl::Fdecl {
+            name: mk.clone(),
+            params: vec![Param {
+                x: 1,
+                borrow: true,
+                ty: IrType::Object,
+            }],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(
+                    2,
+                    IrType::Object,
+                    Expr::Pap(Name::from_dotted("Test.f"), vec![]),
+                )],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+            info: info(2),
+        }),
+    );
+    let made_in = Registered::new(with_mk);
+    // Made with no session bound, so that nothing records `made_in`.
+    bind(0);
+    let closure = slean_ir::interp::with_interpreter(made_in.clone(), None, |i| {
+        i.call_values(intern(&mk), &[abi::lean_box(0) as u64])
+    }) as Obj;
+    // The session's own environment, recorded by its first run at top level.
+    let own = Registered::new(decls());
+    bind(41);
+    slean_ir::interp::with_interpreter(own.clone(), None, |_| ());
+    let mut args = [abi::lean_box(0)];
+    // SAFETY: a closure of arity one, given one owned argument (a scalar).
+    let v = abi::lean_unbox(unsafe { abi::lean_apply_n(closure, 1, args.as_mut_ptr()) });
+    let recorded = slean_ir::interp::session_env().expect("session 41's environment");
+    bind(0);
+    assert_eq!(
+        v, 410,
+        "session 41's own value, through the closure's environment"
+    );
+    assert_eq!(
+        recorded.identity(),
+        own.identity(),
+        "the session's environment, not the closure's"
+    );
+}

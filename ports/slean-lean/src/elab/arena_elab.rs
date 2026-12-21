@@ -266,6 +266,8 @@ enum LoweredTerm {
         base: Box<LoweredTerm>,
         lvals: Vec<lval::LoweredLVal>,
         args: Vec<LoweredTerm>,
+        /// [`ElabTerm::LVals`]'s.
+        univ_checkpoint: bool,
         info_idx: u32,
     },
     StructInst {
@@ -448,8 +450,10 @@ impl LoweredTerm {
                 base,
                 lvals,
                 args,
+                univ_checkpoint,
                 info_idx,
             } => ElabTerm::LVals {
+                univ_checkpoint: *univ_checkpoint,
                 base: Box::new(base.to_arena(st, intern_name, fvars)),
                 lvals: lvals.iter().map(|l| l.to_arena(st, intern_name)).collect(),
                 args: args
@@ -713,10 +717,9 @@ pub(crate) fn try_elab_term(
         return Ok(None);
     };
     let expr = arena.expr;
-    let run_postponed = is_app_kind(kind)
-        || lval::is_pipe_proj(kind)
-        || binders::is_forall(kind)
-        || lowered.has_univ_checkpoint();
+    // The native elaborator ran each subterm's `universeConstraintsCheckpoint` where Lean's
+    // elaborator runs it (`slean_meta_arena::elab::univ_checkpoint`); the constraints still stuck
+    // are Meta's postponed ones now.
     lowered.commit(
         m,
         arena.infos,
@@ -724,21 +727,7 @@ pub(crate) fn try_elab_term(
         arena.skipped_hole_scopes,
         &arena.lctxs,
     )?;
-    // Match `elab_app`'s, `elabPipeProj`'s, and `elabBinders`' `universeConstraintsCheckpoint`:
-    // run `processPostponed` whenever the root or any lowered subterm (e.g. an application inside
-    // `fun ... => ...`, as in `Mathlib.Data.Set.Card.le_encard_iff_exists_fin_injective`) would
-    // have entered `elabApp`, `elabPipeProj`, `elabForall`, or `elabDepArrow` in Lean's elaborator.
-    if run_postponed {
-        crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
-    }
     Ok(Some(expr))
-}
-
-impl Lowered {
-    /// Whether any lowered subterm would run `universeConstraintsCheckpoint` in Lean's elaborator.
-    fn has_univ_checkpoint(&self) -> bool {
-        self.term.has_univ_checkpoint()
-    }
 }
 
 /// The number of universe constraints postponed in `Meta.State` (`getNumPostponed`).
@@ -750,7 +739,8 @@ fn lean_postponed(m: &TermM<'_>) -> usize {
 
 impl LoweredTerm {
     /// Whether a proper subterm would run `universeConstraintsCheckpoint` (its own `elabApp`,
-    /// `elabPipeProj`, `elabForall` or `elabDepArrow`) before the rest of the term is elaborated.
+    /// `elabPipeProj`, `elabForall`, `elabDepArrow` or `let`) before the rest of the term is
+    /// elaborated.
     fn has_inner_univ_checkpoint(&self) -> bool {
         match self {
             Self::App { f, args, .. } => {
@@ -778,9 +768,18 @@ impl LoweredTerm {
 
     fn has_univ_checkpoint(&self) -> bool {
         match self {
-            Self::App { .. } | Self::AppNamed { .. } | Self::LVals { .. } | Self::Forall { .. } => {
-                true
+            Self::App { f, args, .. } => !args.is_empty() || f.has_univ_checkpoint(),
+            Self::LVals {
+                base,
+                args,
+                univ_checkpoint,
+                ..
+            } => {
+                *univ_checkpoint
+                    || base.has_univ_checkpoint()
+                    || args.iter().any(Self::has_univ_checkpoint)
             }
+            Self::AppNamed { .. } | Self::Forall { .. } | Self::Let { .. } => true,
             Self::Paren { inner, .. } => inner.has_univ_checkpoint(),
             Self::TypeAscription { term, ty, .. } => {
                 term.has_univ_checkpoint() || ty.has_univ_checkpoint()
@@ -795,9 +794,6 @@ impl LoweredTerm {
             Self::UnOp { f, arg, .. } => f.has_univ_checkpoint() || arg.has_univ_checkpoint(),
             Self::Fun { binders, body, .. } => {
                 body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
-            }
-            Self::Let { ty, val, body, .. } => {
-                ty.has_univ_checkpoint() || val.has_univ_checkpoint() || body.has_univ_checkpoint()
             }
             Self::StructInst {
                 fields,
@@ -824,12 +820,6 @@ impl LoweredTerm {
             | Self::Bound { .. } => false,
         }
     }
-}
-
-/// Whether `kind` is an application's (`elabApp`, whose `universeConstraintsCheckpoint`
-/// processes the postponed universe constraints).
-pub(crate) fn is_app_kind(kind: &Name) -> bool {
-    kind == KIND_APP.get()
 }
 
 /// A surface term lowered for native elaboration ([`lower_term`]), with what committing its
@@ -1699,16 +1689,20 @@ fn lower_syntax_expanded(
             base,
             lvals,
             args: head_args,
+            univ_checkpoint: head_checkpoint,
             info_idx: head_info,
         } = f_lowered
         {
             // Dot notation: the arguments are the last access's (`elabAppLValsAux`); a head in
-            // parentheses is a term of its own, applied to them.
+            // parentheses is a term of its own, applied to them. `elabAppFn` takes a head
+            // `e |>.f` in, as an access (no checkpoint of its own); `e |>.f a` is `elabTerm`'s
+            // (`elabPipeProj`'s).
             if !head_args.is_empty() || (fn_kind != *KIND_IDENT.get() && !lval::is_proj(&fn_kind)) {
                 return Ok(Some(LoweredTerm::App {
                     f: Box::new(LoweredTerm::LVals {
                         base,
                         lvals,
+                        univ_checkpoint: head_checkpoint && !head_args.is_empty(),
                         args: head_args,
                         info_idx: head_info,
                     }),
@@ -1721,6 +1715,7 @@ fn lower_syntax_expanded(
                 base,
                 lvals,
                 args,
+                univ_checkpoint: true,
                 info_idx,
             }));
         }

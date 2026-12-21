@@ -120,6 +120,7 @@ pub fn erase(o: Options, k: &Name) -> Options {
         .with_map(m.into_obj())
         .with_has_trace(has_trace)
 }
+
 /// `Options.getInPattern o`: the `_inPattern` option, `false` by default.
 #[lean_obj::lean_export("Lean.Options.getInPattern", boxed)]
 pub fn get_in_pattern(o: &Options) -> bool {

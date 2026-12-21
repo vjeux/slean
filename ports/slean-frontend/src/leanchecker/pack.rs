@@ -13,7 +13,7 @@ use slean_olean::closure::ModName;
 use slean_pack::adapter::PartInfo;
 use slean_pack::format::Ref;
 use slean_pack::raw::Pack;
-use slean_pack::terms::TermTables;
+use slean_pack::terms::{TermMap, TermTables};
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, NameView, TermsMut};
 use std::path::{Path, PathBuf};
@@ -42,6 +42,10 @@ pub(super) struct Package {
     last: Vec<Option<usize>>,
     /// The module rows, by name.
     rows: FxHashMap<ModName, u32>,
+    /// The store's ids of the pack's names, levels, strings, level lists, numbers and metadata,
+    /// when they are not the pack's own ([`Package::thaw_mapped`]: a pack after the first of a
+    /// closure); `None` after [`Package::thaw_side`].
+    map: Option<TermMap>,
 }
 
 impl Package {
@@ -79,6 +83,7 @@ impl Package {
             parts_of,
             last,
             rows,
+            map: None,
         })
     }
 
@@ -101,10 +106,30 @@ impl Package {
 
     /// The modules module `row` imports, in order (its last data part's `imports`).
     pub(super) fn imports(&self, row: u32) -> Result<Vec<ModName>, String> {
+        match self.last[row as usize] {
+            Some(p) => self.part_imports(p),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The imports module `row`'s first data part names (its exported part, or its only one), as
+    /// `replayFromImports` reads a target's header: those of its last part ([`Package::imports`]),
+    /// for a pack as for a module's `.olean` files ([`super::fast`]'s `read_as_lean_does`).
+    pub(super) fn first_imports(&self, row: u32) -> Result<Vec<ModName>, String> {
+        let first = self.parts_of[row as usize]
+            .iter()
+            .copied()
+            .filter(|&k| self.parts[k].level < 3)
+            .min_by_key(|&k| self.parts[k].level);
+        match first {
+            Some(p) => self.part_imports(p),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The modules part `p` imports, in order.
+    fn part_imports(&self, p: usize) -> Result<Vec<ModName>, String> {
         let e = |x: &dyn std::fmt::Display| self.err(x);
-        let Some(p) = self.last[row as usize] else {
-            return Ok(Vec::new());
-        };
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
         let values = self.pack.values().map_err(|x| e(&x))?;
         let arr = values.get(self.parts[p].imports).map_err(|x| e(&x))?;
@@ -141,6 +166,16 @@ impl Package {
         tt.thaw_side(b).map_err(|x| self.err(&x))
     }
 
+    /// [`Package::thaw_side`] into a store that holds another pack's already (a closure held in
+    /// several packs: a release's `core.slean` and a CDN install's or a package's own pack, a
+    /// module's own `.slean`): each row interned gets the id the store gives it, and
+    /// [`Package::decode`] names them by those ids.
+    pub(super) fn thaw_mapped(&mut self, b: &mut impl TermsMut) -> Result<(), String> {
+        let tt = TermTables::of(&self.pack).map_err(|x| self.err(&x))?;
+        self.map = Some(tt.thaw_side_into(b).map_err(|x| self.err(&x))?);
+        Ok(())
+    }
+
     /// The constants of each module of `rows`, in their order (theorems with their proofs),
     /// decoded into `store` after [`Package::thaw_side`]: every expression a constant holds is
     /// interned once, on the thread that first needs it.
@@ -167,13 +202,21 @@ impl Package {
                         return Ok(Vec::new());
                     };
                     let (start, end) = self.parts[p].consts;
+                    let map = self.map.as_ref();
                     (start..end)
                         .map(|i| {
                             let r = consts.get(i).map_err(|x| e(&x))?;
                             let ci = slean_pack::adapter::const_info(&r, &lists, &values)
                                 .map_err(|x| e(&x))?;
                             let mut k = slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))?;
-                            map_exprs(&mut k, &mut |x| expr(&tt, b, &memo, x).map_err(|x| e(&x)))?;
+                            if let Some(m) = map {
+                                map_names(&mut k, &mut |n| {
+                                    mapped(&m.names, n.0).map_err(|x| e(&x))
+                                })?;
+                            }
+                            map_exprs(&mut k, &mut |x| {
+                                expr(&tt, map, b, &memo, x).map_err(|x| e(&x))
+                            })?;
                             Ok(k)
                         })
                         .collect()
@@ -203,11 +246,39 @@ fn components(tt: &TermTables<'_>, mut id: u32) -> Result<ModName, slean_pack::r
     Ok(out)
 }
 
+/// The store's id of row `id` of a pack's table, as [`Package::thaw_mapped`] interned it.
+fn mapped<T: Copy>(table: &[T], id: u32) -> Result<T, String> {
+    table
+        .get(id as usize)
+        .copied()
+        .ok_or_else(|| format!("row {id} past its table of {}", table.len()))
+}
+
+/// The view `v` of an expression row with the store's ids of what it names (its children are
+/// the store's already), through `m` ([`Package::thaw_mapped`]).
+fn view_mapped(m: &TermMap, v: ExprView) -> Result<ExprView, String> {
+    let n = |x: slean_term::NameId| mapped(&m.names, x.0);
+    Ok(match v {
+        ExprView::Sort(l) => ExprView::Sort(mapped(&m.levels, l.0)?),
+        ExprView::Const(c, ls) => ExprView::Const(n(c)?, mapped(&m.lists, ls.0)?),
+        ExprView::Lam(x, t, b, bi) => ExprView::Lam(n(x)?, t, b, bi),
+        ExprView::Pi(x, t, b, bi) => ExprView::Pi(n(x)?, t, b, bi),
+        ExprView::Let(x, t, v, b, nondep) => ExprView::Let(n(x)?, t, v, b, nondep),
+        ExprView::Proj(s, i, x) => ExprView::Proj(n(s)?, i, x),
+        ExprView::Str(s) => ExprView::Str(mapped(&m.strs, s.0)?),
+        ExprView::NatBig(k) => ExprView::NatBig(mapped(&m.nats, k.0)?),
+        ExprView::MData(d, x) => ExprView::MData(mapped(&m.mdatas, d.0)?, x),
+        other => other,
+    })
+}
+
 /// Expression row `root` of `tt` interned into `b` (children first, with an explicit stack), its
 /// rows' ids in `memo` (`u32::MAX`: not yet), which threads decoding at once share: a row two of
-/// them intern gets one id, the store's.
+/// them intern gets one id, the store's. With `map`, what each row names gets the store's ids
+/// ([`Package::thaw_mapped`]).
 fn expr(
     tt: &TermTables<'_>,
+    map: Option<&TermMap>,
     b: &mut impl TermsMut,
     memo: &[AtomicU32],
     root: ExprId,
@@ -267,11 +338,60 @@ fn expr(
             ExprView::Proj(s, i, _) => ExprView::Proj(s, i, c[0]),
             leaf => leaf,
         };
+        let w = match map {
+            Some(m) => view_mapped(m, w)?,
+            None => w,
+        };
         let id = b.intern_expr(w);
         memo[r as usize].store(id.0, Ordering::Relaxed);
         done.push(id);
     }
     done.pop().ok_or_else(|| "an empty expression".to_string())
+}
+
+/// Every name of `c` (its own, its universe parameters', its block's, its constructors', its
+/// inductive type's, its rules' constructors') through `f`.
+fn map_names(
+    c: &mut ConstantInfo,
+    f: &mut dyn FnMut(slean_term::NameId) -> Result<slean_term::NameId, String>,
+) -> Result<(), String> {
+    let cval = match c {
+        ConstantInfo::Axiom(v) => &mut v.cval,
+        ConstantInfo::Defn(v) => &mut v.cval,
+        ConstantInfo::Thm(v) => &mut v.cval,
+        ConstantInfo::Opaque(v) => &mut v.cval,
+        ConstantInfo::Quot(v) => &mut v.cval,
+        ConstantInfo::Induct(v) => &mut v.cval,
+        ConstantInfo::Ctor(v) => &mut v.cval,
+        ConstantInfo::Rec(v) => &mut v.cval,
+    };
+    cval.name = f(cval.name)?;
+    for p in cval.level_params.iter_mut() {
+        *p = f(*p)?;
+    }
+    let lists: Vec<&mut Vec<slean_term::NameId>> = match c {
+        ConstantInfo::Defn(v) => vec![&mut v.all],
+        ConstantInfo::Thm(v) => vec![&mut v.all],
+        ConstantInfo::Opaque(v) => vec![&mut v.all],
+        ConstantInfo::Induct(v) => vec![&mut v.all, &mut v.ctors],
+        ConstantInfo::Rec(v) => {
+            for r in v.rules.iter_mut() {
+                r.ctor = f(r.ctor)?;
+            }
+            vec![&mut v.all]
+        }
+        ConstantInfo::Ctor(v) => {
+            v.induct = f(v.induct)?;
+            vec![]
+        }
+        ConstantInfo::Axiom(_) | ConstantInfo::Quot(_) => vec![],
+    };
+    for l in lists {
+        for n in l.iter_mut() {
+            *n = f(*n)?;
+        }
+    }
+    Ok(())
 }
 
 /// Every expression of `c` (its type, its value, its rules' right-hand sides) through `f`.

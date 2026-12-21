@@ -36,7 +36,7 @@ pub struct Commands {
     pub cmds: Vec<CommandParsedSnapshot>,
 }
 
-fn byte_pos(p: &lean_types::init::prelude::PosRaw) -> usize {
+pub fn byte_pos(p: &lean_types::init::prelude::PosRaw) -> usize {
     p.byte_idx().to_u64().unwrap_or(0) as usize
 }
 
@@ -65,10 +65,11 @@ pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
     })
 }
 
-/// The commands of a processed file up to the first one starting at or after byte `until` (that
-/// one included), waiting only for those to be parsed: a command is parsed once the commands
-/// before it have elaborated (their notations may change the parser), so the commands after an
-/// edit need not elaborate first. The last one's span runs to the end of the text.
+/// The commands of a processed file that start before byte `until`, waiting only for those to be
+/// parsed: a command is parsed once the commands before it have elaborated (their notations may
+/// change the parser), so neither the command at `until` nor the ones after it are waited for (the
+/// language server's splice, spec 043 FR12, gives the command at an edit's cut). The last one's
+/// span runs to the end of the text; its parser position tells where the next one starts.
 pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands> {
     let parsed = snap.result_q().get()?;
     let header_end = byte_pos(parsed.parser_state().pos());
@@ -79,9 +80,8 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
     let mut cmds = Vec::new();
     let mut start = header_end;
     loop {
-        let this_start = start;
         start = byte_pos(cmd.parser_state().pos());
-        let next = if this_start < until {
+        let next = if start < until {
             cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone())
         } else {
             None
@@ -196,6 +196,43 @@ fn same_scopes(
                 .iter()
                 .zip(y.attrs().iter())
                 .all(|(p, q)| syn(p, q))
+    })
+}
+
+/// spec 043 FR12: whether two scope stacks the same up to positions ([`same_scopes`]) hold syntax
+/// at different positions: a `variable` binder or an attribute of the edited commands moved. The
+/// later commands' states, which a splice keeps, hold the earlier version's, and the next version's
+/// commands elaborated after them would take its positions.
+pub fn scope_syntax_moved(
+    a: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
+    b: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
+) -> bool {
+    use lean_types::ListApi as _;
+    use lean_types::init::prelude::TSyntaxApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    if a.as_obj().ptr_eq(b.as_obj()) {
+        return false;
+    }
+    let range = |t: &lean_types::init::prelude::TSyntax| {
+        let pos = |tail: bool| {
+            let p = if tail {
+                slean_init::core_data::init::prelude::syntax_get_tail_pos_q(t.raw(), false)
+            } else {
+                slean_init::core_data::init::prelude::syntax_get_pos_q(t.raw(), false)
+            };
+            p.get().and_then(|p| p.byte_idx().to_u64())
+        };
+        (pos(false), pos(true))
+    };
+    a.iter().zip(b.iter()).any(|(x, y)| {
+        x.var_decls()
+            .iter()
+            .zip(y.var_decls().iter())
+            .any(|(p, q)| range(p) != range(q))
+            || x.attrs()
+                .iter()
+                .zip(y.attrs().iter())
+                .any(|(p, q)| range(p) != range(q))
     })
 }
 

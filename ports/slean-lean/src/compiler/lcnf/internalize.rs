@@ -33,6 +33,20 @@ pub(crate) struct Internalize<'m, 'a> {
     pub(crate) pu: Purity,
     pub(crate) subst: Subst,
     pub(crate) unique_idents: bool,
+    /// `normalizeFVarIds`' run ([`normalize`]), when it is one.
+    pub(crate) renumber: Option<Renumbering>,
+}
+
+/// `normalizeFVarIds`' internalization (`CompilerM.run` from an empty state, under a name
+/// generator `_uniq` from 1, the caller's generator restored afterwards), done in place: the fresh
+/// ids are numbered here, and the local context that run fills and drops is not filled; its one
+/// reader, `findParam` of the parameters internalized, asks [`Renumbering::params`].
+pub(crate) struct Renumbering {
+    /// The next id's number under `_uniq`.
+    next: u64,
+    params: rustc_hash::FxHashSet<crate::compiler::lcnf::basic::FKey>,
+    /// Binder names kept (spec 001 DEC-9, [`renumber_fvar_ids`]), not refreshed.
+    keep_names: bool,
 }
 
 /// `InternalizeM`'s substitution: the caller's [`FVarSubst`] under the bindings this run adds (an
@@ -80,16 +94,10 @@ enum Frame {
     Del(FVarId),
 }
 
-thread_local! {
-    /// spec 001 DEC-9: binder names are kept as they are ([`renumber_fvar_ids`]), only the free
-    /// variables numbered from the start.
-    static KEEP_BINDER_NAMES: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
-}
-
 impl Internalize<'_, '_> {
     /// `refreshBinderName` (private).
     fn refresh_binder_name(&mut self, binder_name: &Name) -> Name {
-        if KEEP_BINDER_NAMES.with(|k| k.get()) {
+        if self.renumber.as_ref().is_some_and(|r| r.keep_names) {
             return binder_name.clone();
         }
         match binder_name.view() {
@@ -106,7 +114,14 @@ impl Internalize<'_, '_> {
 
     /// `mkNewFVarId` (private).
     fn mk_new_fvar_id(&mut self, fvar_id: &FVarId) -> FVarId {
-        let fresh = mk_fresh_fvar_id(self.m);
+        let fresh = match &mut self.renumber {
+            Some(r) => {
+                let n = r.next;
+                r.next += 1;
+                FVarId::mk(Name::num(uniq(), Nat::from_u64(n)))
+            }
+            None => mk_fresh_fvar_id(self.m),
+        };
         self.subst.add(fvar_id.clone(), Arg::fvar(fresh.clone()));
         fresh
     }
@@ -133,7 +148,13 @@ impl Internalize<'_, '_> {
                 Some(arg) => match arg.view() {
                     // In LCNF, types cannot depend on let-bound variables.
                     ArgView::Fvar { fvar_id: f } => {
-                        if find_param(self.m, self.pu, f).is_some() {
+                        let is_param = match &self.renumber {
+                            Some(r) => r
+                                .params
+                                .contains(&crate::compiler::lcnf::basic::FKey(f.clone())),
+                            None => find_param(self.m, self.pu, f).is_some(),
+                        };
+                        if is_param {
                             Expr::fvar(f.clone())
                         } else {
                             crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
@@ -209,8 +230,16 @@ impl Internalize<'_, '_> {
         let ty = self.internalize_expr(p.r#type());
         let fvar_id = self.mk_new_fvar_id(p.fvar_id());
         let p = Param::mk(fvar_id, binder_name, ty, p.borrow());
-        let pu = self.pu;
-        crate::compiler::lcnf::lctx_store::add_param(self.m, pu, p.clone());
+        match &mut self.renumber {
+            Some(r) => {
+                r.params
+                    .insert(crate::compiler::lcnf::basic::FKey(p.fvar_id().clone()));
+            }
+            None => {
+                let pu = self.pu;
+                crate::compiler::lcnf::lctx_store::add_param(self.m, pu, p.clone());
+            }
+        }
         p
     }
 
@@ -312,8 +341,10 @@ impl Internalize<'_, '_> {
         let value = self.internalize_let_value(decl.value());
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
         let decl = LetDecl::mk(fvar_id, binder_name, ty, value);
-        let pu = self.pu;
-        crate::compiler::lcnf::lctx_store::add_let_decl(self.m, pu, decl.clone());
+        if self.renumber.is_none() {
+            let pu = self.pu;
+            crate::compiler::lcnf::lctx_store::add_let_decl(self.m, pu, decl.clone());
+        }
         decl
     }
 
@@ -325,8 +356,10 @@ impl Internalize<'_, '_> {
         let value = self.internalize_code(decl.value())?;
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
         let decl = FunDecl::mk(fvar_id, binder_name, params, ty, value);
-        let pu = self.pu;
-        crate::compiler::lcnf::lctx_store::add_fun_decl(self.m, pu, decl.clone());
+        if self.renumber.is_none() {
+            let pu = self.pu;
+            crate::compiler::lcnf::lctx_store::add_fun_decl(self.m, pu, decl.clone());
+        }
         Ok(decl)
     }
 
@@ -518,238 +551,6 @@ impl Internalize<'_, '_> {
     }
 }
 
-/// A binder of skipped code (see [`Internalize::skip_let_decl`]), as `findFunDecl'?` would see
-/// its internalized copy in the local context.
-#[derive(Clone)]
-pub(crate) enum Skipped {
-    /// A local function or join point: `findFunDecl'?` finds it.
-    Fun,
-    /// A parameter, or a `let` whose value is not a variable: `findFunDecl'?` finds nothing.
-    Opaque,
-    /// `let x := y` (no arguments): `findFunDecl'?` follows it to `y`.
-    Alias(FVarId),
-}
-
-/// Where `findFunDecl'?` lands for a variable of skipped code.
-pub(crate) enum Target {
-    /// Nowhere (`none`), or the argument is no variable.
-    Nothing,
-    /// A local function or join point of skipped code: found, but its own info is never read
-    /// again (it is erased with the code), so there is no count to keep.
-    Skipped,
-    /// A variable of the local context: `findFunDecl'?` itself decides.
-    Lctx(FVarId),
-}
-
-/// An occurrence `FunDeclInfoMap.update` would count in the internalized copy of skipped code.
-pub(crate) enum Occ {
-    /// `addArgOcc` of an argument.
-    Arg(FVarId),
-    /// A `let _ := f args`, or a jump's arguments: when the head is found (`None`: a skipped local
-    /// function, always found), its occurrence (not for a skipped one) and its arguments' count.
-    App(Option<FVarId>, Vec<FVarId>),
-}
-
-/// What skipping declarations leaves to do: the fresh ids and binder-name indices their
-/// internalization would have taken (not yet taken), their binders, and their occurrences.
-#[derive(Default)]
-pub(crate) struct Skip {
-    pub(crate) fresh_ids: u64,
-    pub(crate) name_idxs: u64,
-    pub(crate) binders: rustc_hash::FxHashMap<crate::compiler::lcnf::basic::FKey, Skipped>,
-    pub(crate) occs: Vec<Occ>,
-}
-
-impl Internalize<'_, '_> {
-    /// Takes the fresh ids and binder-name indices skipped code would have taken, so that what
-    /// is internalized next gets the ids and names a full internalization gives it.
-    pub(crate) fn take_skipped_counts(&mut self, skip: &mut Skip) {
-        crate::compiler::lcnf::compiler_m::advance_fresh_fvar_ids(self.m, skip.fresh_ids);
-        crate::compiler::lcnf::compiler_m::advance_next_idx(self.m, skip.name_idxs);
-        skip.fresh_ids = 0;
-        skip.name_idxs = 0;
-    }
-
-    /// Whether `normFVar f` is `.erased` (a variable substituted by an erased or type argument).
-    pub(crate) fn erased_ref(&self, f: &FVarId) -> bool {
-        matches!(
-            self.subst.find(f).map(|a| a.view()),
-            Some(ArgView::Erased | ArgView::Type { .. })
-        )
-    }
-
-    /// Where `findFunDecl'?` lands for `f` (a variable of skipped code, before substitution).
-    pub(crate) fn target(&self, skip: &Skip, f: &FVarId) -> Target {
-        let mut f = f.clone();
-        loop {
-            match skip
-                .binders
-                .get(&crate::compiler::lcnf::basic::FKey(f.clone()))
-            {
-                Some(Skipped::Fun) => return Target::Skipped,
-                Some(Skipped::Opaque) => return Target::Nothing,
-                Some(Skipped::Alias(y)) => {
-                    f = y.clone();
-                    continue;
-                }
-                None => {}
-            }
-            return match self.subst.find(&f) {
-                Some(a) => match a.view() {
-                    ArgView::Fvar { fvar_id } => Target::Lctx(fvar_id.clone()),
-                    _ => Target::Nothing,
-                },
-                None => Target::Lctx(f),
-            };
-        }
-    }
-
-    /// The arguments `addArgOcc` counts in `args`' internalized copy: their local-context targets.
-    fn arg_targets(&self, skip: &Skip, args: &LArray<Arg>) -> Vec<FVarId> {
-        args.iter()
-            .filter_map(|a| match a.view() {
-                ArgView::Fvar { fvar_id } => match self.target(skip, fvar_id) {
-                    Target::Lctx(t) => Some(t),
-                    Target::Nothing | Target::Skipped => None,
-                },
-                ArgView::Erased | ArgView::Type { .. } => None,
-            })
-            .collect()
-    }
-
-    /// `refreshBinderName`'s count: an index for a numbered name (or any, with `uniqueIdents`).
-    fn skip_binder_name(&self, n: &Name, skip: &mut Skip) {
-        if KEEP_BINDER_NAMES.with(|k| k.get()) {
-            return;
-        }
-        if self.unique_idents || matches!(n.view(), NameView::Num { .. }) {
-            skip.name_idxs += 1;
-        }
-    }
-
-    fn skip_param(&self, p: &Param, skip: &mut Skip) {
-        self.skip_binder_name(p.binder_name(), skip);
-        skip.fresh_ids += 1;
-        skip.binders.insert(
-            crate::compiler::lcnf::basic::FKey(p.fvar_id().clone()),
-            Skipped::Opaque,
-        );
-    }
-
-    /// Skips `d`: builds nothing and takes nothing yet, recording what internalizing it would take
-    /// ([`Internalize::take_skipped_counts`] takes the counts), bind and count.
-    pub(crate) fn skip_let_decl(&self, d: &LetDecl, skip: &mut Skip) {
-        self.skip_binder_name(d.binder_name(), skip);
-        // `FunDeclInfoMap.update`'s `addLetValueOccs` on the internalized value.
-        match d.value().view() {
-            LetValueView::Const { args, .. } => {
-                for t in self.arg_targets(skip, args) {
-                    skip.occs.push(Occ::Arg(t));
-                }
-            }
-            LetValueView::Fvar { fvar_id, args } => match self.target(skip, fvar_id) {
-                Target::Nothing => {}
-                Target::Skipped => {
-                    let ts = self.arg_targets(skip, args);
-                    skip.occs.push(Occ::App(None, ts));
-                }
-                Target::Lctx(t) => {
-                    let ts = self.arg_targets(skip, args);
-                    skip.occs.push(Occ::App(Some(t), ts));
-                }
-            },
-            _ => {}
-        }
-        skip.fresh_ids += 1;
-        let kind = match d.value().view() {
-            LetValueView::Fvar { fvar_id, args }
-                if args.is_empty() && !self.erased_ref(fvar_id) =>
-            {
-                Skipped::Alias(fvar_id.clone())
-            }
-            _ => Skipped::Opaque,
-        };
-        skip.binders.insert(
-            crate::compiler::lcnf::basic::FKey(d.fvar_id().clone()),
-            kind,
-        );
-    }
-
-    /// [`Internalize::skip_let_decl`] for a local function or join point.
-    pub(crate) fn skip_fun_decl(&self, d: &FunDecl, skip: &mut Skip) {
-        self.skip_binder_name(d.binder_name(), skip);
-        for p in d.params().iter() {
-            self.skip_param(p, skip);
-        }
-        self.skip_code(d.value(), skip);
-        skip.fresh_ids += 1;
-        skip.binders.insert(
-            crate::compiler::lcnf::basic::FKey(d.fvar_id().clone()),
-            Skipped::Fun,
-        );
-    }
-
-    /// `mkReturnErased`'s count: a binder name and a fresh id.
-    fn skip_return_erased(skip: &mut Skip) {
-        skip.name_idxs += 1;
-        skip.fresh_ids += 1;
-    }
-
-    /// [`Internalize::internalize_code`]'s counts and binders without building anything (pure
-    /// code: the base phase's).
-    fn skip_code(&self, code: &Code, skip: &mut Skip) {
-        let mut c = code;
-        loop {
-            match c.view() {
-                CodeView::Let { decl, k } => {
-                    self.skip_let_decl(decl, skip);
-                    c = k;
-                }
-                CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
-                    self.skip_fun_decl(decl, skip);
-                    c = k;
-                }
-                CodeView::Return { fvar_id } => {
-                    if self.erased_ref(fvar_id) {
-                        Self::skip_return_erased(skip);
-                    }
-                    return;
-                }
-                CodeView::Jmp { fvar_id, args } => {
-                    if self.erased_ref(fvar_id) {
-                        Self::skip_return_erased(skip);
-                    } else {
-                        // `getFunDecl` of the join point, then `addArgOcc` of its arguments.
-                        let head = match self.target(skip, fvar_id) {
-                            Target::Lctx(t) => Some(t),
-                            Target::Skipped | Target::Nothing => None,
-                        };
-                        let ts = self.arg_targets(skip, args);
-                        skip.occs.push(Occ::App(head, ts));
-                    }
-                    return;
-                }
-                CodeView::Unreach { .. } => return,
-                CodeView::Cases { cases } => {
-                    if self.erased_ref(cases.discr()) {
-                        Self::skip_return_erased(skip);
-                        return;
-                    }
-                    for alt in cases.alts().iter() {
-                        if let AltView::Alt { params, .. } = alt.view() {
-                            for p in params.iter() {
-                                self.skip_param(p, skip);
-                            }
-                        }
-                        self.skip_code(alt_code(alt), skip);
-                    }
-                    return;
-                }
-                _ => unreachable!("skip_code: impure code in the base phase"),
-            }
-        }
-    }
-}
 /// `Lean.Compiler.LCNF.Code.internalize`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.internalize", boxed, repr(x0 = u8))]
 pub fn code_internalize(
@@ -764,6 +565,7 @@ pub fn code_internalize(
         pu,
         subst: Subst::over(FVarSubst::from_obj(s)),
         unique_idents,
+        renumber: None,
     };
     i.internalize_code(&code)
 }
@@ -782,6 +584,7 @@ pub fn decl_internalize(
         pu,
         subst: Subst::over(FVarSubst::from_obj(s)),
         unique_idents,
+        renumber: None,
     };
     i.internalize_decl(&decl)
 }
@@ -795,7 +598,7 @@ pub fn normalize_fvar_ids(
     pu: Purity,
     decl: Decl,
 ) -> Res<Decl> {
-    normalize(m, pu, decl)
+    normalize(m, pu, decl, false)
 }
 
 /// spec 001 DEC-9: `decl`'s free variables numbered from the start, as [`normalize_fvar_ids`]
@@ -810,65 +613,53 @@ pub(crate) fn renumber_fvar_ids(
     pu: Purity,
     decl: Decl,
 ) -> Res<Decl> {
-    struct Keep(bool);
-    impl Drop for Keep {
-        fn drop(&mut self) {
-            KEEP_BINDER_NAMES.with(|k| k.set(self.0));
-        }
-    }
-    let _keep = Keep(KEEP_BINDER_NAMES.with(|k| k.replace(true)));
-    normalize(m, pu, decl)
+    normalize(m, pu, decl, true)
 }
 
-/// `normalizeFVarIds`' body.
-fn normalize(m: &mut lean_types::monad::CoreM<'_>, pu: Purity, decl: Decl) -> Res<Decl> {
-    use lean_obj::Value;
-    use lean_obj::closure::Closure;
-    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::StateApi;
-    let saved = m.with_state(|s| s.ngen().clone());
-    let fresh = NameGenerator::mk(
-        crate::compiler::closed!(
-            Name,
-            Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
-        ),
-        Nat::small(1),
-    );
-    m.state().update(|s| s.with_ngen(fresh));
-    let pu_u8 = pu as u8;
-    let x = Closure::from_monadic_fn_with::<lean_types::monad::CompilerFamily>(
-        vec![decl.into_obj()],
-        0,
-        move |m, caps, _| {
-            let decl = Decl::cast_ref(&caps[0]).clone();
-            let pu = if pu_u8 == Purity::Pure as u8 {
-                Purity::Pure
-            } else {
-                Purity::Impure
-            };
-            let subst: lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, Arg> =
-                HashMapExt::empty();
-            crate::compiler::lcnf::lctx_store::run(m, |m| {
-                decl_internalize(m, pu, decl, subst.into_obj(), false)
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-            })
-        },
-    );
-    let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
+/// `_uniq`, the empty name generator's prefix.
+fn uniq() -> Name {
+    crate::compiler::closed!(
+        Name,
+        Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
+    )
+}
+
+/// `normalizeFVarIds`' body: `Decl.internalize` in `CompilerM.run` from an empty state in the base
+/// phase, under a fresh name generator, as a [`Renumbering`] (binder names kept when
+/// `keep_names`). The caller's name generator is never touched, as Lean's `try … finally`
+/// restores it.
+fn normalize(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: Purity,
+    decl: Decl,
+    keep_names: bool,
+) -> Res<Decl> {
+    use crate::core::rt::core_m::CoreOps as _;
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::compiler::lcnf::compiler_m::{Context, ContextApi as _, Phase, State};
+    let config = crate::compiler::lcnf::config_options::to_config_options(m.options());
+    let ctx = Context::mk(Phase::Base, config);
+    let st = State::mk(
         crate::lean_globals::lean::compiler::lcnf::l_ctx::DEFAULT
             .get()
             .clone(),
         Nat::small(1),
     );
-    let r = crate::compiler::lcnf::compiler_m_ports::m_entries::compiler_m_run(
-        m,
-        x.into_obj(),
-        st,
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
-    )
-    .map(Decl::from_obj);
-    m.state().update(|s| s.with_ngen(saved));
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |cm| {
+        let mut cm = cm.reborrow();
+        let mut i = Internalize {
+            m: &mut cm,
+            pu,
+            subst: Subst::over(HashMapExt::empty()),
+            unique_idents: false,
+            renumber: Some(Renumbering {
+                next: 1,
+                params: rustc_hash::FxHashSet::default(),
+                keep_names,
+            }),
+        };
+        i.internalize_decl(&decl)
+    });
     r
 }
 
@@ -889,6 +680,7 @@ fn with_internalize_m<R>(
             pu,
             subst: Subst::over(subst),
             unique_idents,
+            renumber: None,
         };
         let r = f(&mut i);
         (r, i.subst.into_lean())

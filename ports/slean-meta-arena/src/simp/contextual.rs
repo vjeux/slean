@@ -30,7 +30,7 @@ pub(super) fn add_theorems<C: SimpHost>(
         ExprView::FVar(slean_term::FVarId(k)) => chk.ctx.mctx().fvar_ngen.get(&k).copied(),
         _ => None,
     };
-    s.local_origins.push(ngen);
+    s.local_origins.push((ngen, x));
     // `withConfigWithKey config <| withReducible`
     let mut cfg = s.index_cfg;
     cfg.transparency = Transparency::Reducible;
@@ -145,7 +145,7 @@ fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<K
     let ty = crate::infer::infer_type(chk, val)?;
     let ty = crate::inst(chk, ty);
     crate::with_new_mctx_depth(chk, |chk| {
-        let (_, _, ty) = super::forall_meta_telescope_reducing(chk, ty)?;
+        let (_, _, ty) = super::forall_meta_telescope_reducing(chk, ty, false)?;
         let ty = chk.whnf(ty)?;
         let Some((_, lhs, rhs)) = eq_q(chk, ty) else {
             return decline("simp: a contextual hypothesis that is not an equation");

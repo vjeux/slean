@@ -328,6 +328,23 @@ pub fn module_payload_end(bytes: &[u8]) -> usize {
 
 /// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
 /// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
+/// The section of [`TRAILING`] kind `kind` of the raw pack at `path`, mapped (the whole file
+/// read-only, with the section's range in it): a large section's bytes stay the file's pages,
+/// which the kernel can drop, rather than a copy in the process's heap (a package pack's `Ilean`
+/// section, read by Lake's every job: 450 MB of Mathlib's held by each build). `None` when the
+/// pack has no such section or cannot be mapped.
+pub fn map_slot(
+    path: &Path,
+    kind: SectionKind,
+) -> Option<(slean_olean::archive::ReadOnlyMap, std::ops::Range<usize>)> {
+    let mut f = slean_base::observe::open(path).ok()?;
+    let s = slot(&mut f, kind)?;
+    let map = slean_olean::archive::map_readonly(path)?;
+    let start = usize::try_from(s.offset).ok()?;
+    let end = start.checked_add(usize::try_from(s.stored).ok()?)?;
+    (end <= map.len()).then_some((map, start..end))
+}
+
 pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
     let mut f = slean_base::observe::open(path).ok()?;
     let s = slot(&mut f, kind)?;
@@ -584,10 +601,22 @@ pub fn get(path: &Path) -> Option<Record> {
     let (h, key) = holder(path)?;
     let cell = records_of(path_of(&h), matches!(h, Holder::Package(_)))?;
     let state = cell.lock().unwrap_or_else(|e| e.into_inner());
-    match &*state {
+    let r = match &*state {
         State::Held(r) => r.get(&key).cloned(),
         _ => None,
+    };
+    drop(state);
+    // A record written for a module a package's pack holds (read only) is Lake's file ([`put`]):
+    // read there once it is newer than the pack's (spec 043 FR16: a module whose outputs a build
+    // kept gets a trace of its own, its module still in the package's pack).
+    if matches!(h, Holder::Package(_))
+        && let Ok(meta) = slean_base::observe::metadata(path)
+        && let Ok(m) = meta.modified()
+        && r.as_ref().is_none_or(|r| mtime_of(m) > r.mtime)
+    {
+        return None;
     }
+    r
 }
 
 /// Whether a pack with a slot holds the module of the record at `path`: its record is read there,

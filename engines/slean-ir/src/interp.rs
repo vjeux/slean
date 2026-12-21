@@ -105,6 +105,27 @@ pub extern "C" fn slean_ir_rt_stack_escape() {
     std::process::abort();
 }
 
+/// spec 015 FR2: `n` heartbeats at once, for just-in-time code charging a straight-line run's
+/// heartbeats together (`slean_ir_add_heartbeats(n)`, n ≥ 2): the runtime's
+/// `lean_add_heartbeats` when it has one (slean's), else `lean_inc_heartbeat` `n` times (Lean's
+/// runtime, which tests load, has no such entry). Defined whatever slean-ir's features (the code
+/// finds it by name in the process: spec 015 FR15); object code charges through a helper of its
+/// own, which needs no slean-ir entry (`Jit::heartbeats_helper`).
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn slean_ir_add_heartbeats(n: u64) {
+    static ADD: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let add = *ADD.get_or_init(|| abi::lookup_symbol("lean_add_heartbeats") as usize);
+    if add != 0 {
+        // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`.
+        unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(u64)>(add)(n) }
+    } else {
+        for _ in 0..n {
+            // SAFETY: the runtime's `lean_inc_heartbeat`, which takes nothing.
+            unsafe { abi::lean_inc_heartbeat() }
+        }
+    }
+}
+
 /// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8).
 ///
 /// # Safety
@@ -807,6 +828,89 @@ fn native_lookups() -> &'static std::sync::Mutex<()> {
     &L
 }
 
+/// spec 015 FR4, spec 044 OQ1: whether the native variable at `addr` is an ahead-of-time
+/// library's in a process running sessions, where it is never initialized: its module's
+/// initializer, which would set it for every session, does not run there ([`abi::run_initializer`]),
+/// so each session computes the constant itself ([`slean_aot_session_const`] for object code).
+fn session_scoped_native(addr: usize) -> bool {
+    abi::session_hooks().is_some() && abi::in_aot_library(addr)
+}
+
+/// spec 015 FR4, spec 044 OQ1: forgets every native lookup [`native_cache`] holds into the object
+/// `file` (an ahead-of-time library taken out of the native objects: [`abi::retire_native_object`]),
+/// so the next lookup of each finds what the native objects hold then.
+pub fn forget_natives_in(file: &std::path::Path) {
+    native_cache().for_each(|s| {
+        let v = s.load(std::sync::atomic::Ordering::Acquire);
+        if v > 1 && abi::object_file_of((v >> 1) as usize).as_deref() == Some(file) {
+            s.store(0, std::sync::atomic::Ordering::Release);
+        }
+    });
+}
+
+/// spec 015 FR4, spec 044 OQ1: the value (slot bits, borrowed) of the package constant named
+/// `name` (a NUL-terminated name as `Name::to_string_escaped` spells it) for the bound session,
+/// which object code of an ahead-of-time library reads in a process running sessions rather than
+/// its module's variable (`slean_aot_sessions`): computed the first time each session reads it, by
+/// the interpreter active on the thread or one on an environment the session recorded that holds
+/// it, held by the session (released when it ends), as [`jit`]'s `session_load` for code compiled
+/// just in time.
+///
+/// # Safety
+/// `name` must be a NUL-terminated UTF-8 string that lives as long as the process (object code's
+/// read-only data).
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_aot_session_const(name: *const std::ffi::c_char) -> u64 {
+    static IDS: OnceLock<RwLock<FxMap<usize, FnId>>> = OnceLock::new();
+    let ids = IDS.get_or_init(Default::default);
+    let known = ids.read().unwrap().get(&(name as usize)).copied();
+    let f = match known {
+        Some(f) => f,
+        None => {
+            // SAFETY: the caller's NUL-terminated string.
+            let s = unsafe { std::ffi::CStr::from_ptr(name) }.to_string_lossy();
+            let f = intern(&Name::parse_escaped(&s));
+            ids.write().unwrap().insert(name as usize, f);
+            f
+        }
+    };
+    session_const(f, || {
+        let run = |i: &Interp| {
+            let v = i.load_const(f);
+            if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+                // SAFETY: the interpreter's borrowed constant, a reference of the session's own
+                // (or the process's, outside any session).
+                unsafe {
+                    abi::lean_inc(v as Obj);
+                    abi::lean_mark_mt(v as Obj);
+                }
+                if abi::session_id() != 0
+                    && let Some(hooks) = abi::session_hooks()
+                {
+                    // SAFETY: an owned reference, which the session releases when it ends.
+                    unsafe { (hooks.hold)(v as usize) };
+                }
+            }
+            v
+        };
+        let cur = CURRENT.with(|c| c.get());
+        // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+        if !cur.is_null() && unsafe { &*cur }.knows(f) {
+            return run(unsafe { &*cur });
+        }
+        match recorded_session_envs()
+            .into_iter()
+            .find(|e| e.code(f).is_some())
+        {
+            Some(e) => with_interpreter_of(e, Some(f), run),
+            None => throw(format!(
+                "(interpreter) unknown declaration '{}'",
+                name_of(f).display_cpp()
+            )),
+        }
+    })
+}
+
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
 /// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration.
 fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
@@ -921,6 +1025,21 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
     if s != 0 {
         note_session_env(s, env);
     }
+}
+
+/// The code of `f` when `f` is `g._boxed`, found through `g` in `env` ([`Interp::boxed_via_base`]).
+fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
+    let name = name_of(f);
+    if name.last_str() != Some("_boxed") {
+        return None;
+    }
+    env.code_boxed(intern(&name.prefix()))
+}
+
+/// spec 044 FR27: whether an interpreter on `env` finds `f`'s code, as its first call of `f` looks
+/// it up: under `f`'s own name, or, for `g._boxed`, through `g` ([`Interp::boxed_via_base`]).
+pub fn holds(env: &dyn Env, f: FnId) -> bool {
+    env.code(f).is_some() || boxed_via_base(env, f).is_some()
 }
 
 /// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
@@ -1130,7 +1249,7 @@ pub fn with_interpreter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, false, decl, f)
+    enter(env, false, true, decl, f)
 }
 
 /// spec 044 FR27: runs `f` with an interpreter of its own for `env`, kept for no later call and
@@ -1160,15 +1279,17 @@ pub fn with_active_interpreter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, true, decl, f)
+    enter(env, true, true, decl, f)
 }
 
 /// [`with_interpreter`], or with `any_active` [`with_active_interpreter`]. `decl` is the function
 /// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
-/// fn, ...)`).
+/// fn, ...)`). With `record`, a top-level run's environment is recorded as the bound session's
+/// (spec 044 FR27); a stub closure's is not ([`stub_entry`]).
 fn enter<R>(
     env: Arc<dyn Env>,
     any_active: bool,
+    record: bool,
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
@@ -1193,7 +1314,7 @@ fn enter<R>(
             .with(|c| c.borrow_mut().take())
             .filter(|i| i.env.identity() == id && i.session == session)
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
-        if session != 0 {
+        if record && session != 0 {
             note_session_env(session, &cached.env);
         }
         let r = {
@@ -1504,11 +1625,7 @@ impl Interp {
     /// first read): compiled code naming it (`rt::pap` of a closure over `g._boxed`) failed so on
     /// a session's thread that had not read that module's declarations yet.
     fn boxed_via_base(&self, f: FnId) -> Option<Arc<Code>> {
-        let name = name_of(f);
-        if name.last_str() != Some("_boxed") {
-            return None;
-        }
-        self.env.code_boxed(intern(&name.prefix()))
+        boxed_via_base(&*self.env, f)
     }
 
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
@@ -2131,6 +2248,10 @@ impl Interp {
             });
         }
         let (code, native) = self.slot(f)?;
+        // spec 015 FR4, spec 044 OQ1: in a process running sessions, an ahead-of-time library's
+        // variable is never initialized (its module's initializer does not run there): the
+        // session computes the constant from its body, as without native code.
+        let native = native.filter(|n| !session_scoped_native(n.addr as usize));
         if let Some(n) = native {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
@@ -2407,6 +2528,9 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 let o = abi::lean_io_result_get_value(r);
                 let (_, native) = interp.slot(decl)?;
                 let session = abi::session_id();
+                // spec 015 FR4, spec 044 OQ1: an ahead-of-time library's variable is every
+                // session's: a session keeps its value in the map, as without native code
+                let native = native.filter(|n| !session_scoped_native(n.addr as usize));
                 match abi::session_hooks() {
                     // spec 044 OQ2: a session's value, shared by its threads and released when
                     // the session ends (the map forgets it then, [`forget_session`])
@@ -2583,10 +2707,14 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
         if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
             return run(&*cur);
         }
-        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`.
+        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
+        // environment the closure was made in, not recorded as the session's: a closure in a
+        // shared state (a macro table of an import base) holds the environment of another
+        // session, or of an import's first modules, which lacks the declarations of the session's
+        // own imports, and compiled code calling back then raised `unknown declaration`.
         let env = env_from_closure(a, b);
         let decl = env.stub_code(d).id;
-        with_interpreter(env, Some(decl), run)
+        enter(env, false, false, Some(decl), run)
     }
 }
 
@@ -2917,5 +3045,23 @@ mod boxed_lookup_tests {
         assert!(i.slot(other).is_err(), "M.g has no boxed version");
         let plain = intern(&Name::from_dotted("M.f"));
         assert!(i.slot(plain).is_err(), "no declaration under its own name");
+    }
+
+    /// spec 044 FR27: an environment holds `M.f._boxed` for compiled code's call back (`rt::pap` of
+    /// a closure over it) when its interpreter finds it, through `M.f`, though the environment
+    /// finds nothing under the boxed name itself: such an environment was passed over, and Lake
+    /// building a package's modules in-process aborted on `unknown declaration
+    /// 'Mathlib.Linter.declTypeLinter._lam_0._boxed'`.
+    #[test]
+    fn an_environment_holds_a_boxed_version_its_interpreter_finds() {
+        let boxed = intern(&Name::from_dotted("M.f").str("_boxed"));
+        assert!(
+            BoxedViaBase.code(boxed).is_none(),
+            "none under its own name"
+        );
+        assert!(holds(&BoxedViaBase, boxed));
+        let other = intern(&Name::from_dotted("M.g").str("_boxed"));
+        assert!(!holds(&BoxedViaBase, other), "M.g has no boxed version");
+        assert!(!holds(&BoxedViaBase, intern(&Name::from_dotted("M.f"))));
     }
 }

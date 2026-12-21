@@ -39,6 +39,10 @@ pub(crate) struct MemoMap<K, V> {
     slots: Vec<(u32, K, V)>,
     mask: usize,
     len: usize,
+    /// The slots filled since the map was last emptied, while `tracked` (at most an eighth of
+    /// the slots): emptying a map a small session used clears those alone (spec 014 FR60).
+    filled: Vec<u32>,
+    tracked: bool,
 }
 
 /// The most slots a map grows to: one that would grow past them empties instead (its entries
@@ -63,6 +67,8 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             slots: vec![(0, K::default(), V::default()); size],
             mask: size - 1,
             len: 0,
+            filled: Vec::new(),
+            tracked: true,
         }
     }
 
@@ -112,6 +118,9 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             if s.0 == 0 {
                 *s = (h, k, v);
                 self.len += 1;
+                if self.tracked {
+                    self.note_filled(i);
+                }
                 return;
             }
             if s.0 == h && s.1 == k {
@@ -160,12 +169,37 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         self.len -= 1;
     }
 
+    /// Records that slot `i` was filled, or stops recording once that is more than an eighth of
+    /// the slots (emptying then fills them all).
+    #[inline(always)]
+    fn note_filled(&mut self, i: usize) {
+        if self.filled.len() < self.slots.len() / 8 {
+            self.filled.push(i as u32);
+        } else {
+            self.tracked = false;
+        }
+    }
+
+    /// Drops every entry, keeping the slots: those filled since the last time, if known, else
+    /// all of them.
+    fn clear_slots(&mut self) {
+        if self.tracked {
+            for &i in &self.filled {
+                self.slots[i as usize] = (0, K::default(), V::default());
+            }
+        } else {
+            self.slots.fill((0, K::default(), V::default()));
+        }
+        self.filled.clear();
+        self.tracked = true;
+        self.len = 0;
+    }
+
     /// Drops every entry, keeping the slots: a map at [`MAX_SLOTS`] that would grow.
     #[cold]
     #[inline(never)]
     fn empty(&mut self) {
-        self.slots.fill((0, K::default(), V::default()));
-        self.len = 0;
+        self.clear_slots();
     }
 
     #[cold]
@@ -175,6 +209,9 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         let size = old.len() * 2;
         self.slots = vec![(0, K::default(), V::default()); size];
         self.mask = size - 1;
+        // The entries move: which slots they fill is no longer recorded.
+        self.filled.clear();
+        self.tracked = false;
         for s in old {
             if s.0 != 0 {
                 let mut i = self.home(s.0);
@@ -193,8 +230,10 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         if self.slots.len() > size {
             self.slots = vec![(0, K::default(), V::default()); size];
             self.mask = size - 1;
-        } else if self.len > 0 {
-            self.slots.fill((0, K::default(), V::default()));
+            self.filled.clear();
+            self.tracked = true;
+        } else if self.len > 0 || !self.tracked {
+            self.clear_slots();
         }
         self.len = 0;
     }
@@ -245,6 +284,44 @@ mod tests {
         s.insert((u32::MAX, 0), ());
         assert!(s.contains_key(&(u32::MAX, 0)));
         assert!(!s.contains_key(&(0, u32::MAX)));
+    }
+
+    /// spec 014 FR60: emptying a map clears every slot its entries filled, whether it recorded
+    /// them (few entries, some removed) or not (more than an eighth of its slots, or grown), and
+    /// a map emptied that way keeps its slots.
+    #[test]
+    fn emptying_a_memo_map_clears_the_slots_it_filled() {
+        let empty = |m: &MemoMap<(u32, u32), u32>| m.slots.iter().all(|s| s.0 == 0);
+        let mut m: MemoMap<(u32, u32), u32> = MemoMap::with_capacity(1 << 10);
+        let (size, ptr) = (m.slots.len(), m.slots.as_ptr());
+        for i in 0..40u32 {
+            m.insert((i, 1), i);
+        }
+        m.remove(&(3, 1));
+        m.remove(&(17, 1));
+        assert!(m.tracked && m.filled.len() == 40);
+        m.reset(1 << 10);
+        assert!(empty(&m) && m.len() == 0 && m.filled.is_empty());
+        assert_eq!((m.slots.len(), m.slots.as_ptr()), (size, ptr));
+        // Past an eighth of the slots: not recorded, every slot cleared.
+        for i in 0..(size as u32 / 8 + 10) {
+            m.insert((i, 2), i);
+        }
+        assert!(!m.tracked);
+        m.reset(1 << 10);
+        assert!(empty(&m) && m.tracked);
+        // Grown past its slots, then reset to its size.
+        for i in 0..(size as u32) {
+            m.insert((i, 3), i);
+        }
+        assert!(m.slots.len() > size);
+        m.reset(1 << 10);
+        assert!(empty(&m) && m.slots.len() == size);
+        for i in 0..5u32 {
+            m.insert((i, 4), i);
+        }
+        assert_eq!(m.get(&(4, 4)), Some(&4));
+        assert_eq!(m.get(&(4, 3)), None);
     }
 
     /// spec 014 FR30: entries removed from a memo map, in any order and across growths, are gone,

@@ -95,7 +95,7 @@ pub fn check(
     let Mixed {
         mods,
         closure,
-        package,
+        packages: mut packs,
     } = open_mixed(search, targets)?;
     let closure = Arc::new(closure);
     let index: FxHashMap<&ModName, u32> = mods
@@ -130,20 +130,21 @@ pub fn check(
             let dir = m.name.first().and_then(|p| packages[p.as_str()]);
             match m.held {
                 Held::Olean(k) => read_as_lean_does(dir, &closure[k], !fresh && is_target[i]),
-                Held::Pack(row) => {
-                    let pkg = package.as_ref().ok_or("a module of no package pack")?;
-                    if !fresh && is_target[i] {
-                        return Err(format!(
-                            "{} is held in {}",
-                            mod_name_string(&m.name),
-                            pkg.path.display()
-                        ));
-                    }
-                    if dir.map(|d| d.as_path()) != pkg.path.parent() {
+                Held::Pack(p, row) => {
+                    let pkg = &packs[p];
+                    if !dir.is_some_and(|d| held_where_lean_reads(d, &m.name, pkg)) {
                         return Err(format!(
                             "Lean's search path does not find {} in {}",
                             mod_name_string(&m.name),
                             pkg.path.display()
+                        ));
+                    }
+                    // A target of `replayFromImports` names the same imports in its first part as
+                    // in its last, as for its `.olean` files (`read_as_lean_does`).
+                    if !fresh && is_target[i] && pkg.first_imports(row)? != pkg.imports(row)? {
+                        return Err(format!(
+                            "{}'s parts name different imports",
+                            mod_name_string(&m.name)
                         ));
                     }
                     pkg.check_headers(row)
@@ -182,7 +183,7 @@ pub fn check(
         mods.iter()
             .map(|m| match m.held {
                 Held::Olean(k) => k as u32,
-                Held::Pack(_) => u32::MAX,
+                Held::Pack(..) => u32::MAX,
             })
             .collect(),
     );
@@ -190,8 +191,9 @@ pub fn check(
 
     // Without `fresh`, the proofs of the imports' theorems are decoded only if a check unfolds one
     // ([`OleanProofs`]), and of the other modules only what the targets' checks name
-    // ([`ClosureLoader`]). A package pack's modules are decoded whole, before the images: the
-    // pack's names and levels take the store's first ids, as its rows name them.
+    // ([`ClosureLoader`]). A pack's modules are decoded whole, before the images: the first pack's
+    // names and levels take the store's first ids, as its rows name them, and the other packs' get
+    // the ids the store gives them ([`Package::thaw_mapped`]).
     let (
         ClosureInfos {
             store,
@@ -203,23 +205,41 @@ pub fn check(
     ) = decode_pool.install(|| -> Result<_, String> {
         let store = slean_term::Store::new();
         let estimate = lazy_exprs_estimate(&closure);
+        // The infos of the modules packs hold, in the closure's order.
         let mut pack_infos: Vec<Vec<ConstantInfo>> = Vec::new();
         let mut declared: FxHashSet<NameId> = FxHashSet::default();
-        let pack_rows: Vec<u32> = mods
-            .iter()
-            .filter_map(|m| match m.held {
-                Held::Pack(row) => Some(row),
-                Held::Olean(_) => None,
-            })
-            .collect();
-        match &package {
-            Some(pkg) => {
-                pkg.thaw_side(&mut store.builder())?;
-                store.reserve_exprs(pkg.exprs().saturating_add(estimate));
-                pack_infos = pkg.decode(&store, &pack_rows)?;
-                declared.extend(pack_infos.iter().flatten().map(ConstantInfo::name));
+        if packs.is_empty() {
+            store.reserve_exprs(estimate);
+        } else {
+            // Each pack's rows, in the closure's order.
+            let mut rows_of: Vec<Vec<u32>> = vec![Vec::new(); packs.len()];
+            for m in mods.iter() {
+                if let Held::Pack(p, row) = m.held {
+                    rows_of[p].push(row);
+                }
             }
-            None => store.reserve_exprs(estimate),
+            {
+                let mut b = store.builder();
+                packs[0].thaw_side(&mut b)?;
+                for pkg in packs[1..].iter_mut() {
+                    pkg.thaw_mapped(&mut b)?;
+                }
+            }
+            let exprs = packs
+                .iter()
+                .fold(estimate, |n, pkg| n.saturating_add(pkg.exprs()));
+            store.reserve_exprs(exprs);
+            let mut decoded: Vec<std::vec::IntoIter<Vec<ConstantInfo>>> = packs
+                .iter()
+                .zip(&rows_of)
+                .map(|(pkg, rows)| pkg.decode(&store, rows).map(Vec::into_iter))
+                .collect::<Result<_, String>>()?;
+            for m in mods.iter() {
+                if let Held::Pack(p, _) = m.held {
+                    pack_infos.push(decoded[p].next().ok_or("a pack module's infos")?);
+                }
+            }
+            declared.extend(pack_infos.iter().flatten().map(ConstantInfo::name));
         }
         let (images, index) = if fresh {
             (
@@ -259,7 +279,7 @@ pub fn check(
                 .enumerate()
                 .map(|(m, module)| match module.held {
                     Held::Olean(_) => index.names[m].len(),
-                    Held::Pack(_) => infos[m].len(),
+                    Held::Pack(..) => infos[m].len(),
                 })
                 .sum(),
             None => infos.iter().map(Vec::len).sum(),
@@ -486,11 +506,11 @@ pub fn check(
 }
 
 /// Where a module of the closure is held: as `.olean` files (its image, by index in
-/// [`Mixed::closure`]) or in the package pack (its row).
+/// [`Mixed::closure`]) or in a pack (its index in [`Mixed::packages`], its row there).
 #[derive(Clone, Copy)]
 enum Held {
     Olean(usize),
-    Pack(u32),
+    Pack(usize, u32),
 }
 
 /// A module of the closure.
@@ -507,16 +527,16 @@ struct Mixed {
     mods: Vec<Module>,
     /// The images of the modules held as `.olean` files, in the same order.
     closure: Vec<ClosureModule>,
-    /// The package pack that holds the others, if any.
-    package: Option<Package>,
+    /// The packs that hold the others: package packs (a release's `core.slean`, a CDN install's,
+    /// a package's own compacted one) and modules' own `.slean` files.
+    packages: Vec<Package>,
 }
 
-/// The closure of `targets` (slean-olean's `open_closure`, a module a package pack holds read
-/// from the pack: spec 017 FR53, DEC-9 P2). The modules of one package pack at most: a closure
-/// held in two declines the fast path.
+/// The closure of `targets` (slean-olean's `open_closure`, a module a pack holds read from the
+/// pack: spec 017 FR53, DEC-9 P2, DEC-12), from as many packs as hold its modules.
 fn open_mixed(search: &[PathBuf], targets: &[ModName]) -> Result<Mixed, String> {
     let sp = slean_olean::closure::SearchPath::new(search.to_vec());
-    let mut package: Option<Package> = None;
+    let mut packages: Vec<Package> = Vec::new();
     let mut mods: Vec<Module> = Vec::new();
     let mut closure: Vec<ClosureModule> = Vec::new();
     let mut seen: FxHashSet<ModName> = FxHashSet::default();
@@ -546,13 +566,12 @@ fn open_mixed(search: &[PathBuf], targets: &[ModName]) -> Result<Mixed, String> 
         if !seen.insert(next.clone()) {
             continue;
         }
-        if let Some(row) = in_package(search, &next, &mut package)? {
-            let pkg = package.as_ref().expect("the package pack is open");
-            let imports = pkg.imports(row)?;
+        if let Some((p, row)) = in_pack(search, &next, &mut packages)? {
+            let imports = packages[p].imports(row)?;
             stack.push((
                 Module {
                     name: next,
-                    held: Held::Pack(row),
+                    held: Held::Pack(p, row),
                     imports,
                 },
                 None,
@@ -592,39 +611,50 @@ fn open_mixed(search: &[PathBuf], targets: &[ModName]) -> Result<Mixed, String> 
     Ok(Mixed {
         mods,
         closure,
-        package,
+        packages,
     })
 }
 
-/// The row of module `m` in the package pack of the search directory Lean reads its package
-/// from, when that directory holds it there and not as an `.olean` file; the pack opened in
-/// `package` the first time (another pack is an error: one per closure).
-fn in_package(
+/// The pack and row of module `m`, when the search directory Lean reads its package from holds
+/// it in a pack and not as an `.olean` file: its own `.slean` there (spec 017 DEC-12: it overrides
+/// its package's packs), else the package pack there that holds it; each pack opened in `packages`
+/// the first time a module of it is met.
+fn in_pack(
     search: &[PathBuf],
     m: &ModName,
-    package: &mut Option<Package>,
-) -> Result<Option<u32>, String> {
+    packages: &mut Vec<Package>,
+) -> Result<Option<(usize, u32)>, String> {
     let Some(dir) = m.first().and_then(|p| package_dir(search, p)) else {
         return Ok(None);
     };
-    if olean_under(dir, m).exists() {
+    let olean = olean_under(dir, m);
+    if olean.exists() {
         return Ok(None);
     }
-    let Some(path) = slean_pack::adapter::package_pack_holding(dir, &m.join(".")) else {
-        return Ok(None);
-    };
-    match package {
-        Some(p) if p.path != path => {
-            return Err(format!(
-                "{} and {} hold modules of the closure",
-                p.path.display(),
-                path.display()
-            ));
+    let own = olean.with_extension("slean");
+    let path = if slean_lean::env::pack_read::is_pack_file(&own) {
+        own
+    } else {
+        match slean_pack::adapter::package_pack_holding(dir, &m.join(".")) {
+            Some(path) => path,
+            None => return Ok(None),
         }
-        Some(_) => {}
-        None => *package = Some(Package::open(&path)?),
-    }
-    Ok(package.as_ref().and_then(|p| p.row(m)))
+    };
+    let p = match packages.iter().position(|pkg| pkg.path == path) {
+        Some(p) => p,
+        None => {
+            packages.push(Package::open(&path)?);
+            packages.len() - 1
+        }
+    };
+    Ok(packages[p].row(m).map(|row| (p, row)))
+}
+
+/// Whether the pack `pkg` holds module `m` where Lean's search path, at the search directory
+/// `dir` of its package, reads it ([`in_pack`]): the module's own `.slean` there, or a package
+/// pack of that directory.
+fn held_where_lean_reads(dir: &std::path::Path, m: &ModName, pkg: &Package) -> bool {
+    pkg.path == olean_under(dir, m).with_extension("slean") || pkg.path.parent() == Some(dir)
 }
 
 /// The infos of the closure's modules: the images' (`images`, in the order of
@@ -659,7 +689,7 @@ fn merge(
                 all_refs.push(r);
                 at.push(m as u32);
             }
-            Held::Pack(_) => {
+            Held::Pack(..) => {
                 all_infos.push(pack.next().expect("a pack module's infos"));
                 all_proofs.push(Vec::new());
                 all_refs.push(FxHashMap::default());
@@ -698,7 +728,7 @@ fn image_of<'a>(
 ) -> Result<&'a Image, String> {
     match olean_of.get(m as usize) {
         Some(&k) if k != u32::MAX => Ok(&closure[k as usize].image),
-        _ => Err("a module its package pack holds".into()),
+        _ => Err("a module a pack holds".into()),
     }
 }
 
@@ -748,7 +778,7 @@ fn package_dir<'a>(search: &'a [PathBuf], pkg: &str) -> Option<&'a PathBuf> {
 
 /// The file Lean reads module `m` from in the search directory `dir` when `.olean` files hold it:
 /// `modToFilePath dir m "olean"` (a module a pack holds is read from the pack's rows, as
-/// [`in_package`] reads it).
+/// [`in_pack`] reads it).
 fn lean_reads(dir: &std::path::Path, m: &ModName) -> PathBuf {
     olean_under(dir, m)
 }

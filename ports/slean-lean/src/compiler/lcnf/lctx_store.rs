@@ -546,6 +546,11 @@ pub(crate) fn modify(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
 /// `findParam?`, `findLetDecl?`, `findFunDecl?` (CompilerM.lean): the map of `kind` and `pu`.
 #[inline]
 pub(crate) fn find(m: &CompilerM<'_>, kind: Kind, pu: Purity, f: &FVarId) -> Option<Obj> {
+    if pu == Purity::Pure
+        && let Some(r) = crate::compiler::lcnf::arena::lookup_active(kind, f)
+    {
+        return r;
+    }
     match with_maps_ref(m, |maps| maps.0[slot(kind, pu)].get(f).cloned()) {
         Some(r) => r,
         None => m.with_state(|s| {
@@ -579,21 +584,23 @@ pub(crate) fn find_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option
 /// `LetDecl`s without refcount churn.
 pub(crate) fn follow_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option<FunDecl> {
     use lean_types::lean::compiler::lcnf::basic::LetValueView;
-    if let Some(r) = with_maps_ref(m, |maps| {
-        let funs = &maps.0[slot(Kind::Fun, pu)];
-        let lets = &maps.0[slot(Kind::Let, pu)];
-        let mut cur: &FVarId = f;
-        loop {
-            if let Some(d) = funs.get(cur) {
-                return Some(FunDecl::cast_ref(d).clone());
+    if !crate::compiler::lcnf::arena::active()
+        && let Some(r) = with_maps_ref(m, |maps| {
+            let funs = &maps.0[slot(Kind::Fun, pu)];
+            let lets = &maps.0[slot(Kind::Let, pu)];
+            let mut cur: &FVarId = f;
+            loop {
+                if let Some(d) = funs.get(cur) {
+                    return Some(FunDecl::cast_ref(d).clone());
+                }
+                let d = LetDecl::cast_ref(lets.get(cur)?);
+                match d.value().view() {
+                    LetValueView::Fvar { fvar_id, args } if args.is_empty() => cur = fvar_id,
+                    _ => return None,
+                }
             }
-            let d = LetDecl::cast_ref(lets.get(cur)?);
-            match d.value().view() {
-                LetValueView::Fvar { fvar_id, args } if args.is_empty() => cur = fvar_id,
-                _ => return None,
-            }
-        }
-    }) {
+        })
+    {
         return r;
     }
     let mut owned_f;
@@ -664,6 +671,15 @@ pub(crate) fn insert(m: &mut CompilerM<'_>, kind: Kind, pu: Purity, key: FVarId,
     let (k, v) = kv.expect("not taken without a store");
     m.state()
         .update(|s| s.update_lctx(|l| update_lean_map(l, kind, pu, |mp| mp.insert(k, v))));
+}
+
+/// Erases `f` from the map of `kind` and `pu` (the arena passes' write-back: spec 023 FR86).
+pub(crate) fn erase(m: &mut CompilerM<'_>, kind: Kind, pu: Purity, f: &FVarId) {
+    if with_maps(m, |maps| maps.0[slot(kind, pu)].erase(f)).is_some() {
+        return;
+    }
+    m.state()
+        .update(|s| s.update_lctx(|l| update_lean_map(l, kind, pu, |mp| mp.erase(f))));
 }
 
 /// `modifyLCtx (·.addParam p)`.

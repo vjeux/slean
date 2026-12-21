@@ -130,7 +130,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The serial of constant `c`: the loader's ([`crate::EnvLoader::serial`]), none for the
     /// declaration's own constants; without a loader, 0 for one the environment holds (fixed
     /// for the worker's life).
-    fn closed_serial(&self, c: NameId) -> Option<u64> {
+    pub(super) fn closed_serial(&self, c: NameId) -> Option<u64> {
         if L::LOADS {
             // The loader answers for the environment's constants too: it may hold one of the
             // file's own for a check.
@@ -360,7 +360,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                     continue;
                 }
-                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::FVar => return Err(Unkept::Refused),
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::FVar | Tag::Let => {
+                    return Err(Unkept::Refused);
+                }
             };
             out.push(node);
             index.insert(v, (out.len() - 1) as u32);

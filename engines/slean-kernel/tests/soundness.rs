@@ -132,7 +132,8 @@ fn a_literal_names_its_type_for_backward_jumps() {
 }
 
 /// spec 014 FR57: an export whose declarations name only constants declared before them is
-/// found so in one pass (and its check keeps what a worker learnt across backward jumps), and the
+/// found so in one pass (and its check keeps what a worker learnt across backward jumps), by the
+/// reader as it reads too (`Export::names_only_earlier`), and the
 /// same export with its first inductive block's line moved last, whose declarations then name
 /// the block's type before it, is not: a worker jumping back to one of them drops what it
 /// learnt, and the check rejects it, at one thread and at four.
@@ -148,7 +149,7 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
     lines.push(block);
     let bad = lines.join("\n") + "\n";
     let bad: &'static str = Box::leak(bad.into_boxed_str());
-    for (text, early) in [(good, true), (bad, false)] {
+    for (i, (text, early)) in [(good, true), (bad, false)].into_iter().enumerate() {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
         let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let orders = ConstOrders::new(&ex.store);
@@ -157,10 +158,73 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
             early,
             "names only earlier constants: {early}"
         );
+        // The reader finds the same as it reads, also when the proofs' ids come after every
+        // held one (`cold_proofs`, spec 014 FR26), where the pass over the store cannot.
+        assert_eq!(ex.names_only_earlier, early, "the reader's answer");
+        let dir = std::env::temp_dir().join(format!("slean-fr57-{}-{i}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let path = dir.join("export.ndjson");
+        std::fs::write(&path, text).expect("write the export");
+        let opts = slean_olean::ndjson::ReadOptions {
+            cold_proofs: true,
+            ..Default::default()
+        };
+        let cold = slean_olean::ndjson::read_file_with(&path, 1, opts).expect("read the export");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(cold.slab.is_some(), "proofs in a file");
+        assert_eq!(
+            cold.names_only_earlier, early,
+            "the reader's answer, proofs in a file"
+        );
         for threads in [1, 4] {
             let r = verdict(text, threads);
             assert_eq!(r.is_ok(), early, "-j {threads}: {r:?}");
         }
+    }
+}
+
+/// spec 014 FR57: a check its export's reader told that the declarations name only earlier
+/// constants (`CheckOptions::names_only_earlier`) keeps no table of every expression's
+/// constants: the orders it walks term by term are the table's, and it accepts the export at one
+/// thread and at four.
+#[test]
+fn a_check_told_its_declarations_name_only_earlier_constants_keeps_no_table() {
+    let text = include_str!("data/closed-values.ndjson");
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+    let (table, walked) = (ConstOrders::new(&ex.store), ConstOrders::sparse(&ex.store));
+    table.fill(&ex.store, &env);
+    for i in 0..ex.store.expr_capacity() {
+        let e = slean_term::ExprId(i);
+        if ex.store.expr_table().get(e).is_hole() {
+            continue;
+        }
+        assert_eq!(
+            walked.of(&ex.store, &env, e),
+            table.of(&ex.store, &env, e),
+            "expression {i}"
+        );
+    }
+    for threads in [1, 4] {
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let ex =
+                    slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+                let opts = CheckOptions {
+                    threads,
+                    names_only_earlier: true,
+                    ..CheckOptions::default()
+                };
+                tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+                    .ok();
+            })
+            .expect("spawn");
+        let r = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the check terminates");
+        assert!(r.is_ok(), "-j {threads}: {r:?}");
     }
 }
 

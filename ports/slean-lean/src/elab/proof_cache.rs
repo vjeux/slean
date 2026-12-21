@@ -7,7 +7,12 @@
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
 //! under (section variables, then its binders), the syntax of its whole declaration (positions
-//! left out) and the elaboration scope (options, namespace, open declarations). An entry holds
+//! left out), the elaboration scope (options, namespace, open declarations), the imports (each
+//! imported module's file by its size and modification time) and the `lean` binary. Under
+//! slean-record (a run that saves or loads a snapshot) an entry holds the command's recorded reads
+//! with what each saw, which a hit must see the same (an instance or a `@[simp]` lemma the file
+//! added since picks another proof); a run that records no command keys its entries by the file's
+//! text before the declaration instead. An entry holds
 //! the elaborated proof abstracted over that telescope and what its elaboration added that a
 //! hit must replay: the reserved names it realized, its auxiliary theorems and its
 //! `extraModUses` entries (in the branch's own state and in the `checked` environment, which
@@ -244,7 +249,117 @@ const T_FOREIGN: u8 = 21;
 
 /// The entry format and the Lean release in every key and entry file: a cache directory shared
 /// with another release's slean never serves its entries.
-const MAGIC: &[u8] = b"slean-fr6-v6-lean-4.35.0\n";
+const MAGIC: &[u8] = b"slean-fr6-v7-lean-4.35.0\n";
+
+/// spec 017 FR48: the imports, which a cached body may have read anything of: each imported
+/// module's file by its path, size, modification time and inode as this process read it (the
+/// cache is the machine's, DEC-8: a build and the language server read the same files), once a
+/// session. `None` when a file has no identity.
+fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u128> {
+    static MEMO: lean_obj::session::SessionLocal<std::sync::Mutex<Option<u128>>> =
+        lean_obj::session::SessionLocal::new();
+    if let Some(v) = *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) {
+        return Some(v);
+    }
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    #[allow(unused_imports)]
+    use lean_types::prelude::*;
+    let header = crate::env::environment::header(env);
+    let regions = header.regions();
+    let ids = crate::elab::import::module_files(env);
+    let mut h = blake3::Hasher::new();
+    for (r, id) in regions.iter().zip(&ids) {
+        let id = id.as_ref()?;
+        h.update(r.file_path().to_string().as_str().as_bytes());
+        h.update(&[0]);
+        for x in [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino] {
+            h.update(&x.to_le_bytes());
+        }
+    }
+    let v = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().ok()?);
+    *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(v);
+    Some(v)
+}
+
+/// spec 017 FR48: this `lean` binary, by its size and modification time: its tactics make the
+/// proofs it caches.
+fn binary_fp() -> u128 {
+    static FP: OnceLock<u128> = OnceLock::new();
+    *FP.get_or_init(|| {
+        let Some(md) = std::env::current_exe()
+            .ok()
+            .and_then(|p| std::fs::metadata(p).ok())
+        else {
+            return 0;
+        };
+        let t = md
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos());
+        let mut b = md.len().to_le_bytes().to_vec();
+        b.extend_from_slice(&t.to_le_bytes());
+        u128::from_le_bytes(
+            blake3::hash(&b).as_bytes()[..16]
+                .try_into()
+                .unwrap_or([0; 16]),
+        )
+    })
+}
+
+/// spec 017 FR48: whether an entry may depend on a read of this kind. The scope and the
+/// declaration's text are in the key (options, source, positions); a fresh-name base and the
+/// type class cache decide no proof (a hit is kernel-checked against the current type); the
+/// extensions and the file's constants are validated by their fingerprints
+/// ([`slean_record::current_fp`]); anything else (a file, the process environment, a set of
+/// constants, an index) keeps the body out of the cache.
+fn read_kept(r: &slean_record::Read) -> Option<bool> {
+    use slean_record::Read;
+    match r {
+        Read::Option { .. }
+        | Read::Source
+        | Read::Position
+        | Read::FreshIdBase
+        | Read::TcCache { .. } => Some(false),
+        Read::Ext { .. } | Read::ExtKey { .. } | Read::Const { .. } => Some(true),
+        _ => None,
+    }
+}
+
+/// The reads an entry depends on ([`read_kept`]), encoded: their count, then each read's key and
+/// fingerprint. `Err` with the first read of a kind no entry may depend on.
+fn encode_reads(reads: &[(slean_record::Read, slean_record::Fp)]) -> Result<Vec<u8>, String> {
+    let kept: Vec<&(slean_record::Read, slean_record::Fp)> = reads
+        .iter()
+        .filter_map(|x| match read_kept(&x.0) {
+            Some(true) => Some(Ok(x)),
+            Some(false) => None,
+            None => Some(Err(format!("{:?}", x.0))),
+        })
+        .collect::<Result<_, _>>()?;
+    let mut out = Vec::with_capacity(8 + kept.len() * 50);
+    out.extend_from_slice(&(kept.len() as u64).to_le_bytes());
+    for (r, fp) in kept {
+        r.key_bytes(&mut out);
+        out.extend_from_slice(&fp.to_le_bytes());
+    }
+    Ok(out)
+}
+
+fn decode_reads(mut b: &[u8]) -> Option<Vec<(slean_record::Read, slean_record::Fp)>> {
+    let (n, rest) = b.split_at_checked(8)?;
+    let n = u64::from_le_bytes(n.try_into().ok()?);
+    b = rest;
+    let mut out = Vec::with_capacity(n.min(1 << 20) as usize);
+    for _ in 0..n {
+        let r = slean_record::Read::from_key_bytes(&mut b)?;
+        let (fp, rest) = b.split_at_checked(16)?;
+        b = rest;
+        out.push((r, u128::from_le_bytes(fp.try_into().ok()?)));
+    }
+    b.is_empty().then_some(out)
+}
 const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
@@ -1115,6 +1230,9 @@ struct Entry {
     sources: Vec<Source>,
     /// The foreign records of a decoded entry, in placeholder order.
     foreign: Vec<Foreign>,
+    /// spec 017 FR48: what the elaboration depended on ([`read_kept`]), with the fingerprint
+    /// each read saw: a hit needs each to see the same now.
+    reads: Vec<(slean_record::Read, slean_record::Fp)>,
 }
 
 /// `entry`'s encoding: the records, then the trailer naming the auxiliary declarations' parts,
@@ -1259,6 +1377,7 @@ fn decode_entry(bytes: &[u8]) -> Option<Entry> {
         checked_uses: Vec::new(),
         sources,
         foreign: d.foreign,
+        reads: Vec::new(),
     })
 }
 
@@ -1586,22 +1705,28 @@ fn entry_of_file(bytes: &[u8], key: &Key) -> Option<Entry> {
     let r = usize::try_from(d.var()?).ok()?;
     let refs = enc.get(d.at..)?.get(..r)?;
     d.at += r;
-    let uses = enc.get(d.at..)?;
+    let u = usize::try_from(d.var()?).ok()?;
+    let uses = enc.get(d.at..)?.get(..u)?;
+    d.at += u;
+    let reads = enc.get(d.at..)?;
     let mut e = decode_entry(main)?;
     e.refs = refs.to_vec();
     e.checked_uses = decode_uses(uses)?;
+    e.reads = decode_reads(reads)?;
     Some(e)
 }
 
-/// What an entry file holds after its checksum: the entry's encoding, its references' and its
-/// `checked` module uses' (the first two after their lengths).
-fn entry_payload(entry: &[u8], refs: &[u8], uses: &[u8]) -> Vec<u8> {
+/// What an entry file holds after its checksum: the entry's encoding, its references', its
+/// `checked` module uses' (each after its length) and its reads' (spec 017 FR48).
+fn entry_payload(entry: &[u8], refs: &[u8], uses: &[u8], reads: &[u8]) -> Vec<u8> {
     let mut enc = Enc::new();
     enc.var(entry.len() as u64);
     enc.out.extend_from_slice(entry);
     enc.var(refs.len() as u64);
     enc.out.extend_from_slice(refs);
+    enc.var(uses.len() as u64);
     enc.out.extend_from_slice(uses);
+    enc.out.extend_from_slice(reads);
     enc.out
 }
 
@@ -1870,6 +1995,8 @@ pub struct Probe {
     // body's references are recorded and pushed again with.
     origin: Option<Origin>,
     body_key: Option<StxKey>,
+    /// spec 017 FR48: the command is recorded: the entry holds its reads.
+    recorded: bool,
 }
 
 /// The last kernel pre-check's scratch-environment and check times (microseconds), for the log's
@@ -2033,6 +2160,20 @@ fn probe_or_miss(
             return None;
         }
     }
+    // spec 017 FR48: an entry holds what its elaboration read (the command's recording, spec 031
+    // FR88), which a hit must see the same; a run that records no command (no snapshot saved or
+    // loaded) keys its entries by the file's text before the declaration instead.
+    let recorded = slean_record::active();
+    // The imports, which a cached body may have read anything of.
+    let imports = {
+        use crate::core::rt::CoreOps as _;
+        let env = m.inner_mut().inner_mut().env();
+        let Some(v) = imports_fp(&env) else {
+            log("skip-no-imports", decl, 0);
+            return None;
+        };
+        v
+    };
     let fvars = telescope(vars, xs);
     let closed_ty = or_miss(m.inner_mut(), uncaught, |m| {
         crate::meta::binding::mk_forall_fvars(
@@ -2080,6 +2221,15 @@ fn probe_or_miss(
         let mut scope = scope;
         scope.extend_from_slice(&(text.len() as u64).to_le_bytes());
         scope.extend_from_slice(text);
+        scope.extend_from_slice(&imports.to_le_bytes());
+        scope.extend_from_slice(&binary_fp().to_le_bytes());
+        if recorded {
+            scope.push(1);
+        } else {
+            scope.push(0);
+            let before = src.get(..usize::try_from(s).ok()?)?;
+            scope.extend_from_slice(blake3::hash(before).as_bytes());
+        }
         scope
     };
     // The whole declaration (its header, attributes and doc comment with the body): the
@@ -2102,6 +2252,7 @@ fn probe_or_miss(
         decl_stx: decl_stx.clone(),
         origin,
         body_key: stx_key(stx),
+        recorded,
     })
 }
 
@@ -2132,6 +2283,30 @@ impl Probe {
             return None;
         };
         let t_lookup = start.elapsed().as_micros();
+        // spec 017 FR48: everything the stored elaboration read must read the same now (an
+        // instance or a `@[simp]` lemma the file added since, say), else its proof is not the
+        // one an uncached build makes.
+        if let Some((r, _)) = entry
+            .reads
+            .iter()
+            .find(|(r, fp)| slean_record::current_fp(r) != Some(*fp))
+        {
+            if log_enabled() {
+                log(
+                    &format!(
+                        "miss-read({})",
+                        slean_record::hint_of(r).unwrap_or_else(|| format!("{r:?}"))
+                    ),
+                    &self.decl,
+                    start.elapsed().as_micros(),
+                );
+            }
+            return None;
+        }
+        // The hit depends on them as the elaboration did (spec 031 FR88).
+        for &(r, fp) in &entry.reads {
+            slean_record::record(r, fp);
+        }
         if entry.body.loose_bvar_range() as usize > self.fvars.len() {
             log("reject-shape", &self.decl, start.elapsed().as_micros());
             return None;
@@ -2276,7 +2451,7 @@ impl Probe {
             // A theorem whose type is not a proposition (only `addDecl` makes one; elaboration
             // refuses it) is not proof-irrelevant: the kernel may unfold it, so its proof is
             // read too.
-            if slean_record::active() {
+            if slean_record::wants_reads() {
                 for n in &names {
                     if own.contains(&name_string(n)) {
                         continue;
@@ -2577,6 +2752,23 @@ impl Probe {
                 return;
             }
         }
+        // spec 017 FR48: what the elaboration read (the command's recording so far; none for a
+        // run that records no command, whose key holds the text before the declaration).
+        let reads = match if self.recorded {
+            slean_record::frame_dependencies().ok_or_else(|| "no recording".to_string())
+        } else {
+            Ok(Vec::new())
+        }
+        .and_then(|r| encode_reads(&r))
+        {
+            Ok(r) => r,
+            Err(why) => {
+                if log_enabled() {
+                    log(&format!("skip-reads({why})"), &self.decl, us);
+                }
+                return;
+            }
+        };
         let env_after = {
             use crate::core::rt::CoreOps as _;
             m.inner_mut().inner_mut().env()
@@ -2692,6 +2884,7 @@ impl Probe {
                 checked_uses: Vec::new(),
                 sources,
                 foreign: Vec::new(),
+                reads: Vec::new(),
             },
             foreign,
         );
@@ -2710,6 +2903,7 @@ impl Probe {
                 key: self.key.0,
                 path,
                 data: enc,
+                reads,
                 decl: name_string(&self.decl),
                 origin,
                 body_key,
@@ -3798,6 +3992,8 @@ enum PendingKind {
         key: [u8; 32],
         path: PathBuf,
         data: Vec<u8>,
+        /// spec 017 FR48: the elaboration's reads ([`encode_reads`]).
+        reads: Vec<u8>,
         decl: String,
         origin: Origin,
         body_key: StxKey,
@@ -3952,6 +4148,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
             key,
             path,
             data,
+            reads,
             decl,
             origin,
             body_key,
@@ -3985,7 +4182,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
                 unstored("unstored-moduses");
                 continue;
             };
-            let enc = entry_payload(data, &refs, &encode_uses(&uses));
+            let enc = entry_payload(data, &refs, &encode_uses(&uses), reads);
             write_entry(path, &Key(*key), &enc);
             unstored("stored");
             // The second tier: the module's `.slean` ships the entry (written with it), when

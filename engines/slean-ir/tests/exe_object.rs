@@ -1,0 +1,650 @@
+//! spec 017 DEC-10: an executable's modules compiled from their IR to native objects by the
+//! Cranelift AOT compiler (`slean_ir::exe_object::module_object`), linked into a program that
+//! behaves as the one Lean's C backend and cc build: a package of four modules (two of the module
+//! system, whose initializers have phases, one importing the other) built by the reference Lake,
+//! its executables rebuilt from the objects alone and linked by the toolchain's `leanc`.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// Runs `cmd`, failing the test with its output unless it succeeds; returns its stdout.
+fn run(cmd: &mut Command) -> String {
+    let out = cmd.output().unwrap_or_else(|e| panic!("{cmd:?}: {e}"));
+    assert!(
+        out.status.success(),
+        "{cmd:?} failed:\n{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// The exit code, stdout and stderr of the program `exe` run with `args`.
+fn outcome(exe: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let Output {
+        status,
+        stdout,
+        stderr,
+    } = Command::new(exe)
+        .args(args)
+        .output()
+        .unwrap_or_else(|e| panic!("{}: {e}", exe.display()));
+    (
+        status.code(),
+        String::from_utf8_lossy(&stdout).into_owned(),
+        String::from_utf8_lossy(&stderr).into_owned(),
+    )
+}
+
+/// spec 017 DEC-10: `lean_exe`'s objects made from the modules' IR, no C file and no C compiler:
+/// the program runs as the reference build's, its command line's arguments passed to `main`, its
+/// `UInt32` the exit code, and an uncaught error reported with exit code 1 (Lean's C backend's
+/// `main`).
+#[test]
+fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-object-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"tmain\", \"terr\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n\n[[lean_exe]]\nname = \"tmain\"\nroot = \"Main\"\n\n[[lean_exe]]\nname = \"terr\"\nroot = \"Err\"\n",
+    );
+    // A module-system file importing another of the package: its initializer calls the
+    // import's, which the linker binds.
+    write(
+        "Tpkg/Base.lean",
+        "module\n\npublic def Tpkg.base : Nat := 1\n",
+    );
+    write(
+        "Tpkg/A.lean",
+        "module\n\npublic import Tpkg.Base\n@[noinline] public def Tpkg.f (n : Nat) : Nat := n + Tpkg.base\npublic def Tpkg.c : String := String.join (List.replicate 3 \"ab\")\n",
+    );
+    write(
+        "Tpkg/B.lean",
+        "import Tpkg.A\n@[noinline] def Tpkg.g (n : Nat) : String := s!\"{Tpkg.f n} {Tpkg.c}\"\n",
+    );
+    write(
+        "Main.lean",
+        "import Tpkg.B\ndef main (args : List String) : IO UInt32 := do\n  IO.println s!\"{Tpkg.g args.length} {args}\"\n  return 7\n",
+    );
+    write(
+        "Err.lean",
+        "import Tpkg.B\ndef main : IO Unit := do\n  IO.println (Tpkg.g 0)\n  throw (IO.userError \"boom\")\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib.clone(), sysroot.join("lib").join("lean")];
+    // The runtime the compiler asks which externs are C functions.
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let objects = dir.join("o");
+    std::fs::create_dir_all(&objects).unwrap();
+    let object = |m: &str| -> PathBuf {
+        let out = objects.join(format!("{m}.o"));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &out)
+            .unwrap_or_else(|e| panic!("{m}: {e}"));
+        out
+    };
+    let shared = [object("Tpkg.Base"), object("Tpkg.A"), object("Tpkg.B")];
+    let link = |root: &str, exe: &str| -> PathBuf {
+        let out = dir.join(exe);
+        run(Command::new(sysroot.join("bin").join("leanc"))
+            .arg("-o")
+            .arg(&out)
+            .arg(object(root))
+            .args(&shared)
+            .env("PATH", &path));
+        out
+    };
+    let bin = dir.join(".lake").join("build").join("bin");
+    let (tmain, terr) = (link("Main", "tmain"), link("Err", "terr"));
+    // The reference build's programs (C files compiled by cc), and the IR objects' programs.
+    let want = outcome(&bin.join("tmain"), &["x", "yz"]);
+    assert_eq!(want.0, Some(7), "the reference program: {want:?}");
+    assert_eq!(want.1, "3 ababab [x, yz]\n");
+    assert_eq!(outcome(&tmain, &["x", "yz"]), want);
+    assert_eq!(outcome(&tmain, &[]), outcome(&bin.join("tmain"), &[]));
+    let want = outcome(&bin.join("terr"), &[]);
+    assert_eq!(want.0, Some(1), "the reference program: {want:?}");
+    assert_eq!(outcome(&terr, &[]), want);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 046 FR3: functions returning a constructor (an `Option`, an `Except` whose error is a
+/// constant; recursive, so never inlined) return its tag and fields in registers from internal
+/// entries, which their callers in the module call when they only take the result apart; `tick`,
+/// whose caller reuses its pair's cell, and `rot`, which reuses its argument's, keep their objects:
+/// the program prints what the reference build's (C files compiled by cc) prints, and the object
+/// defines the internal entries.
+#[test]
+fn results_returned_in_registers_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-mv-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"mvpkg\"\ndefaultTargets = [\"tmv\"]\n\n[[lean_exe]]\nname = \"tmv\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "def next (x : Nat) : Nat → Option Nat\n  \
+           | 0 => none\n  \
+           | k + 1 => if x % (k + 2) == 0 then some (x / (k + 2)) else next x k\n\
+         def check (x : Nat) : Nat → Except String Nat\n  \
+           | 0 => .ok (x * 2 + 1)\n  \
+           | k + 1 => if x % 1000 == 999 then .error \"bad\" else check (x + 1) k\n\
+         @[noinline] def tick (k : Nat) : StateM (Nat × Nat) Nat := do\n  \
+           let (a, b) ← get\n  set (b, (a + b + k) % 1000003)\n  return a\n\
+         @[noinline] def rot (p : Nat × String × Nat) : String × Nat × Nat := (p.2.1, p.2.2, p.1)\n\
+         def run (n : Nat) : Nat × Nat × Nat × String := Id.run do\n  \
+           let mut acc := 0\n  let mut errs := 0\n  let mut st : Nat × Nat := (1, 1)\n  \
+           for i in [0:n] do\n    \
+             match next i 5 with\n    | some y => acc := acc + y % 1000\n    | none => acc := acc + 1\n    \
+             match check i 3 with\n    | .ok y => acc := acc + y % 997\n    | .error e => errs := errs + e.length\n    \
+             let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n  \
+           let (s, b, c) := rot (n, toString errs, acc)\n  \
+           return (acc, errs, b + c + st.1 + st.2, s)\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 5000\n  IO.println s!\"{run n}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    #[cfg(target_arch = "x86_64")]
+    for f in ["lp_mvpkg_next", "lp_mvpkg_check"] {
+        assert!(
+            names_symbol(&object, &format!("{f}$mv")),
+            "{f}'s internal entry returning in registers"
+        );
+    }
+    let exe = dir.join("tmv");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tmv");
+    for args in [&[][..], &["2999"][..], &["0"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
+/// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
+/// through the boxed wrapper its module defines (a partial application).
+#[test]
+fn an_extern_libs_c_function_is_called_from_ir_objects() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-extern-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"ffipkg\"\ndefaultTargets = [\"Ffi\", \"Main\"]\n\n[[lean_lib]]\nname = \"Ffi\"\n\n[[lean_lib]]\nname = \"Main\"\n",
+    );
+    write(
+        "Ffi.lean",
+        "@[extern \"slean_test_my_add\"] opaque myAdd : UInt32 → UInt32 → UInt32\ndef Ffi.twice (n : UInt32) : UInt32 := myAdd n n\n",
+    );
+    write(
+        "Main.lean",
+        "import Ffi\ndef main : IO Unit := IO.println s!\"{Ffi.twice 21} {myAdd 1 2} {[1, 2, 3].map (myAdd 10)}\"\n",
+    );
+    write(
+        "ffi.c",
+        "#include <stdint.h>\nuint32_t slean_test_my_add(uint32_t a, uint32_t b) { return a + b + 1000; }\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    run(Command::new(sysroot.join("bin").join("clang"))
+        .args(["-c", "-fPIC", "-o"])
+        .arg(dir.join("ffi.o"))
+        .arg(dir.join("ffi.c")));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = |m: &str| -> PathBuf {
+        let out = dir.join(format!("{m}.o"));
+        slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted(m), &search, &out)
+            .unwrap_or_else(|e| panic!("{m}: {e}"));
+        out
+    };
+    let exe = dir.join("tffi");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(object("Main"))
+        .arg(object("Ffi"))
+        .arg(dir.join("ffi.o"))
+        .env("PATH", &path));
+    assert_eq!(
+        outcome(&exe, &[]),
+        (
+            Some(0),
+            "1042 1003 [1011, 1012, 1013]\n".to_string(),
+            String::new()
+        )
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 DEC-10: an executable's link as the toolchain's `ld.lld` runs it itself
+/// (`exe_link::lld_link`) is the one its clang runs for the same driver arguments (the command
+/// `clang -###` prints): the same start files, runtime, search directories and inputs, in order.
+#[test]
+fn ld_lld_runs_the_link_clang_would_run() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let cc = sysroot.join("bin").join("clang");
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    // Inputs the driver finds (it leaves out those it does not).
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-lld-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (main_o, a_o) = (dir.join("Main.o"), dir.join("A.o"));
+    std::fs::write(&main_o, b"").unwrap();
+    std::fs::write(&a_o, b"").unwrap();
+    let args: Vec<String> = [
+        "-o",
+        "/nonexistent/prog",
+        &s(&main_o),
+        &s(&a_o),
+        "-L",
+        &s(&sysroot.join("lib").join("lean")),
+        "--sysroot",
+        &s(&sysroot),
+        "-L",
+        &s(&sysroot.join("lib").join("glibc")),
+        "-lc",
+        "-Wl,--as-needed",
+        "-l:ld.so",
+        "-Wl,--no-as-needed",
+        "-fuse-ld=lld",
+        "-lStd",
+        "-Wl,--start-group",
+        "-lInit",
+        "-lleanrt",
+        "-Wl,--end-group",
+        "-Wl,-rpath,/nonexistent/rpath",
+        "-rdynamic",
+        "-lm",
+        "-pthread",
+    ]
+    .iter()
+    .map(|a| a.to_string())
+    .collect();
+    let ours = slean_ir::exe_link::lld_link(&cc, &args).expect("a link ld.lld runs");
+    let out = Command::new(&cc)
+        .arg("-###")
+        .args(&args)
+        .output()
+        .unwrap_or_else(|e| panic!("{}: {e}", cc.display()));
+    // The commands, one a line, each argument quoted; the link is the last.
+    let text = String::from_utf8_lossy(&out.stderr);
+    let line = text
+        .lines()
+        .last()
+        .expect("clang printed its commands")
+        .trim();
+    let theirs: Vec<String> = line
+        .trim_matches('"')
+        .split("\" \"")
+        .map(str::to_string)
+        .collect();
+    assert_eq!(ours, theirs);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Whether the object file at `path` names the symbol `name` (defined or not).
+fn names_symbol(path: &Path, name: &str) -> bool {
+    use object::{Object, ObjectSymbol};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    file.symbols().any(|s| s.name() == Ok(name))
+}
+
+/// spec 015 FR2, spec 017 DEC-10: an executable's object charges none of the heartbeats of the
+/// reference interpreter's boxing at its calls into native code (its reference is the program
+/// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
+/// the reference interprets the package, charges them: of one module calling native code on
+/// `UInt64`s, the library's object charges them (spec 015 FR2: each straight-line run's sum in one
+/// call of its helper, which calls the runtime's `lean_add_heartbeats`) and the executable's names
+/// no heartbeat entry, nor for
+/// the allocations its code removes (`Tpkg.twice`'s two pairs, on its stack frame: spec 015 FR25,
+/// which a library charges): an executable links no slean-ir entry (a program of the core's
+/// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). And the
+/// executable's object calls the runtime directly, the library's through the GOT.
+#[test]
+fn an_executables_object_charges_no_interpreter_boxing() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-boxing-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write(
+        "Tpkg/H.lean",
+        "@[noinline] def Tpkg.h (n : Nat) : UInt64 := n.toUInt64 * 3\n@[noinline] def Tpkg.k (x : UInt64) : Nat := (x + 1).toNat\n\
+         @[noinline] def Tpkg.sum (p : Nat × Nat) : Nat := p.1 + p.2\n\
+         @[noinline] def Tpkg.twice (n : Nat) : Nat := Tpkg.sum (n, n + 1) + Tpkg.sum (n + 2, n)\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib.clone(), sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let name = slean_ir::name::Name::from_dotted("Tpkg.H");
+    let exe = dir.join("H.exe.o");
+    slean_ir::exe_object::module_object(&name, &search, &exe).unwrap();
+    let env =
+        slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env.module_infos().unwrap().pop().unwrap();
+    let library = dir.join("H.lib.o");
+    slean_ir::jit::aot::compile_module(
+        std::sync::Arc::new(env),
+        std::sync::Arc::new(info),
+        &library,
+    )
+    .unwrap();
+    assert!(
+        names_symbol(&library, "lean_add_heartbeats")
+            && !names_symbol(&library, "slean_ir_add_heartbeats"),
+        "the library's object charges the interpreter's boxing, naming no slean-ir entry"
+    );
+    assert!(
+        !names_symbol(&exe, "lean_inc_heartbeat") && !names_symbol(&exe, "slean_ir_add_heartbeats"),
+        "the executable's object charges no heartbeat"
+    );
+    // spec 017 DEC-10: the executable's object calls the runtime directly, where the library's
+    // loads each function's address from the GOT (x86-64 ELF).
+    if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
+        let (exe_kinds, lib_kinds) = (
+            runtime_call_relocations(&exe),
+            runtime_call_relocations(&library),
+        );
+        assert!(!exe_kinds.is_empty() && !lib_kinds.is_empty());
+        assert!(
+            exe_kinds.iter().all(|&k| k == object::elf::R_X86_64_PLT32),
+            "the executable's runtime calls: {exe_kinds:?}"
+        );
+        assert!(
+            lib_kinds.contains(&object::elf::R_X86_64_GOTPCREL),
+            "the library's runtime calls: {lib_kinds:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The ELF relocation types of the object file at `path` against the runtime's functions
+/// (`lean_*` symbols it does not define).
+fn runtime_call_relocations(path: &Path) -> Vec<object::elf::RelocationType> {
+    use object::{Object, ObjectSection, ObjectSymbol};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let mut kinds = Vec::new();
+    for section in file.sections() {
+        for (_, r) in section.relocations() {
+            let object::RelocationTarget::Symbol(i) = r.target() else {
+                continue;
+            };
+            let Ok(sym) = file.symbol_by_index(i) else {
+                continue;
+            };
+            if sym.is_undefined()
+                && sym.name().is_ok_and(|n| n.starts_with("lean_"))
+                && let object::RelocationFlags::Elf { r_type } = r.flags()
+            {
+                kinds.push(r_type);
+            }
+        }
+    }
+    kinds
+}
+
+/// The executable object of the module `Tpkg.T` of a package built in a fresh directory named
+/// for `tag` with Lean's toolchain: `left` returns a field of the tree it owns, a complete case on
+/// two constructors, the node's constructor known in its alternative.
+fn tree_module_object(tag: &str) -> (PathBuf, PathBuf) {
+    module_object_of(
+        tag,
+        "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T) (n : Nat)\n\n@[noinline] def Tpkg.left : Tpkg.T → Tpkg.T\n  | .leaf => .leaf\n  | .node l _ _ => l\n",
+    )
+}
+
+/// The executable object of the module `Tpkg.T`, whose source is `src`, of a package built in a
+/// fresh directory named for `tag` with Lean's toolchain.
+fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write("Tpkg/T.lean", src);
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let exe = dir.join("T.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Tpkg.T"),
+        &search,
+        &exe,
+    )
+    .unwrap();
+    (dir, exe)
+}
+
+/// spec 015 FR46: versioning duplicates at most 400 instructions of a function. A function of
+/// twelve nested bounds checks, each on another position as a parser's are, compiles to an object
+/// of a few kilobytes: versioning every check doubled the code at each depth, 4096 copies of the
+/// innermost body (Std.Http's parser took minutes to compile).
+#[test]
+fn nested_versions_stay_within_their_budget() {
+    let depth = 12;
+    let mut body = String::from("a.size");
+    for i in (0..depth).rev() {
+        body = format!("if p{i} + 1 ≤ a.size then ({body}) + p{i} else {i}");
+    }
+    let params: String = (0..depth).map(|i| format!(" (p{i} : Nat)")).collect();
+    let src = format!("@[noinline] def Tpkg.nest (a : ByteArray){params} : Nat :=\n  {body}\n");
+    let (dir, exe) = module_object_of("nest", &src);
+    let size = std::fs::metadata(&exe).unwrap().len();
+    assert!(size < 64 * 1024, "the object is {size} bytes");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR49: a box of a small number made before a `case` unboxes to what it boxed in the
+/// case's alternatives too: `Tpkg.step`'s index `i.toNat`, boxed before its comparison and swapped
+/// in its alternative (qsort's `partitionAux`), is never shifted back from its box (`(i << 1 | 1)
+/// >> 1`, x86-64's `shl`, `or` and `shr` of one register). Read in the alternative, the variable
+/// was another value (the block's parameter until it is sealed), which the box's fact missed.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn a_box_made_before_a_case_unboxes_in_its_alternatives() {
+    use object::{Object, ObjectSection, ObjectSymbol};
+    let src = "@[noinline] def Tpkg.step (a : Array UInt32) (i j p : UInt32) : Array UInt32 :=\n  let k := i.toNat\n  if a[k]! < p then a.swapIfInBounds k j.toNat else a\n";
+    let (dir, exe) = module_object_of("unbox", src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let sym = file
+        .symbols()
+        .find(|s| s.name().is_ok_and(|n| n.ends_with("Tpkg_step")))
+        .expect("Tpkg.step's symbol");
+    let section = file.section_by_index(sym.section_index().unwrap()).unwrap();
+    let data = section.data().unwrap();
+    let code = &data[sym.address() as usize..(sym.address() + sym.size()) as usize];
+    // `shl $1, r; or $1, r; shr $1, r` of one 64-bit register `r`.
+    let round_trip = code.windows(10).any(|w| {
+        let r = w[2] & 7;
+        matches!(w[0], 0x48 | 0x49)
+            && w[1] == 0xd1
+            && w[2] & 0xf8 == 0xe0
+            && w[3] == w[0]
+            && w[4] == 0x83
+            && w[5] == 0xc8 | r
+            && w[6] == 1
+            && w[7] == w[0]
+            && w[8] == 0xd1
+            && w[9] == 0xe8 | r
+    });
+    assert!(!round_trip, "Tpkg.step shifts its index back from its box");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR54: a library's object with an error path (here an `unreachable`, `nomatch` on
+/// `Empty`) raises it through its own helper, which names `slean_ir_throw` weakly and falls back on
+/// the runtime's `lean_internal_panic`: an executable's shim, built as a library, links with
+/// slean's static runtime alone, which has no `slean_ir_throw` (the reference was strong, an
+/// undefined symbol there).
+#[test]
+fn a_librarys_object_raises_through_a_weak_reference() {
+    use object::{Object, ObjectSymbol};
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-throw-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write(
+        "Tpkg/U.lean",
+        "@[noinline] def Tpkg.absurd (e : Empty) : Nat := nomatch e\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let name = slean_ir::name::Name::from_dotted("Tpkg.U");
+    let env =
+        slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env.module_infos().unwrap().pop().unwrap();
+    let library = dir.join("U.lib.o");
+    slean_ir::jit::aot::compile_module(
+        std::sync::Arc::new(env),
+        std::sync::Arc::new(info),
+        &library,
+    )
+    .unwrap();
+    let bytes = std::fs::read(&library).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let throw: Vec<_> = file
+        .symbols()
+        .filter(|s| s.name() == Ok("slean_ir_throw"))
+        .collect();
+    assert!(
+        !throw.is_empty(),
+        "the object raises its unreachable's error"
+    );
+    assert!(
+        throw.iter().all(|s| s.is_undefined() && s.is_weak()),
+        "slean_ir_throw is named weakly"
+    );
+    assert!(
+        names_symbol(&library, "lean_internal_panic"),
+        "the object falls back on the runtime's panic"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
+/// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
+/// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
+#[test]
+fn a_complete_case_has_no_check_of_its_tag() {
+    let (dir, exe) = tree_module_object("case");
+    assert!(
+        !names_symbol(&exe, "lean_internal_panic_unreachable"),
+        "a complete case checks no tag"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR42: a `dec` of a variable whose constructor the code knows (here a `case`'s
+/// discriminant in its constructor's alternative: `left` returns a field of the tree it owns and
+/// frees the node) frees the object in place when it is exclusive, its fields decremented, as
+/// `lean.h`'s `lean_dec_ref_known` does: the object names `lean_free_object`, which the generic
+/// `lean_dec_ref_cold` path would leave to the runtime.
+#[test]
+fn a_known_constructors_dec_frees_it_in_place() {
+    let (dir, exe) = tree_module_object("known");
+    assert!(
+        names_symbol(&exe, "lean_free_object"),
+        "the known node is freed in place"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

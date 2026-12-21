@@ -63,7 +63,7 @@ pub fn set_up_shell() {
 /// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link; every path
 /// that runs Lean code calls this first, so it also installs what slean-ir asks of them (spec 004
 /// FR36: the environment factory's setup, the executable's symbol lookups).
-pub fn interpreter_entry_points() -> [*const (); 7] {
+pub fn interpreter_entry_points() -> [*const (); 10] {
     slean_ir_capi::install();
     slean_ir_capi::entry_points()
 }

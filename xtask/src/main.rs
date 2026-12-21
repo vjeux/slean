@@ -3,6 +3,7 @@
 mod abi;
 mod abi_gen;
 mod alloc_stress;
+mod aot_bench;
 mod batch_check;
 mod builtin_attrs;
 mod byname;
@@ -33,6 +34,7 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod ide_smoke;
 mod incr_check;
+mod incr_lake;
 mod ir;
 mod ir_skeleton;
 mod kbench;
@@ -42,6 +44,7 @@ mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_plan_check;
 mod lake_precompile_check;
+mod lake_ram_check;
 mod lake_slean_check;
 mod lake_smoke;
 mod lander;
@@ -158,6 +161,7 @@ fn usage() -> String {
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
         alloc_stress::USAGE,
@@ -182,6 +186,7 @@ fn usage() -> String {
         tactic_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
+        aot_bench::USAGE,
         rt::REGIONS_USAGE,
     ];
     format!(
@@ -247,6 +252,7 @@ fn main() {
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
+        Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("coverage") => coverage::run(args),
@@ -278,6 +284,7 @@ fn main() {
         Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
+        Some("aot-bench") => aot_bench::run(args),
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),

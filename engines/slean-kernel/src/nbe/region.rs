@@ -93,15 +93,12 @@ pub(super) enum Undo {
     /// The memo fields of an older value, before the write.
     Memo(u32, Memo),
     EvalMemo(MemoKey),
-    InferMemo(u8, MemoKey),
     DeqMemo((u32, u32)),
     DeqFail((u32, u32)),
     /// A slot of a direct-mapped cache.
     EvalOpen(u32),
     EvalClosed(u32),
     Inst(u32),
-    Infer(u32),
-    InferProj(u32),
     Trim(u32),
     PiTyped(u32),
     ConstTy(NameId, LevelsId),
@@ -406,9 +403,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 .eval_memo
                 .get(&k)
                 .is_some_and(|&v| k.1 >= be || fresh(v)),
-            Undo::InferMemo(i, k) => self.infer_memo[usize::from(i)]
-                .get(&k)
-                .is_some_and(|&(t, _)| k.1 >= be || fresh(t)),
             Undo::DeqMemo(k) => (k.0 >= bv || k.1 >= bv) && self.deq_memo.contains_key(&k),
             Undo::DeqFail(k) => (k.0 >= bv || k.1 >= bv) && self.deq_fail.contains_key(&k),
             Undo::EvalOpen(s) => {
@@ -422,14 +416,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Undo::Inst(s) => {
                 let c = self.inst_cache[s as usize];
                 c.0 != u32::MAX && (c.0 >= bv || c.1 >= bv || fresh(V::of_field(c.2)))
-            }
-            Undo::Infer(s) => {
-                let c = self.infer_cache[s as usize];
-                c.e != u32::MAX && (c.env >= be || fresh(c.t))
-            }
-            Undo::InferProj(s) => {
-                let c = self.infer_proj[s as usize];
-                c.e != u32::MAX && (c.env >= be || fresh(c.t))
             }
             Undo::Trim(s) => {
                 let c = self.trim_cache[s as usize];
@@ -468,6 +454,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                     if fresh(m.ty) {
                         m.ty = old.ty;
+                        m.checked = old.checked;
                     }
                     if fresh(m.unfold) {
                         m.unfold = old.unfold;
@@ -481,12 +468,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     .is_some_and(|&v| k.1 >= ne || fresh(v))
                 {
                     self.eval_memo.remove(&k);
-                }
-            }
-            Undo::InferMemo(i, k) => {
-                let m = &mut self.infer_memo[usize::from(i)];
-                if m.get(&k).is_some_and(|&(t, _)| k.1 >= ne || fresh(t)) {
-                    m.remove(&k);
                 }
             }
             Undo::DeqMemo(k) => {
@@ -515,18 +496,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let c = &mut self.inst_cache[s as usize];
                 if c.0 != u32::MAX && (c.0 >= nv || c.1 >= nv || fresh(V::of_field(c.2))) {
                     c.0 = u32::MAX;
-                }
-            }
-            Undo::Infer(s) => {
-                let c = &mut self.infer_cache[s as usize];
-                if c.e != u32::MAX && (c.env >= ne || fresh(c.t)) {
-                    c.e = u32::MAX;
-                }
-            }
-            Undo::InferProj(s) => {
-                let c = &mut self.infer_proj[s as usize];
-                if c.e != u32::MAX && (c.env >= ne || fresh(c.t)) {
-                    c.e = u32::MAX;
                 }
             }
             Undo::Trim(s) => {
@@ -598,10 +567,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     val(V::of_field(n.a), "an application's head");
                     assert!(n.b + n.c <= self.spine.len() as u32, "value {i}'s spine");
                 }
-                Tag::Lam | Tag::Pi | Tag::PiTyped => {
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let => {
                     env(n.b, "a closure");
                     sub(n.c, "a closure");
-                    if n.tag != Tag::Lam {
+                    if n.tag != Tag::Lam && n.tag != Tag::Let {
                         val(V::of_field(n.d), "a Pi's domain");
                     }
                 }
@@ -654,13 +623,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             sub(s, "the evaluation memo");
             val(v, "the evaluation memo");
         }
-        for m in &self.infer_memo {
-            for (&(_, e, s), &(t, _)) in m.entries() {
-                env(e, "the inference memo");
-                sub(s, "the inference memo");
-                val(t, "the inference memo");
-            }
-        }
         for (&(a, b), _) in self.deq_memo.entries() {
             val(V::of_field(a), "the definitional-equality memo");
             val(V::of_field(b), "the definitional-equality memo");
@@ -687,13 +649,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 val(V::of_field(c), "the instantiation cache");
                 val(V::of_field(x), "the instantiation cache");
                 val(V::of_field(r), "the instantiation cache");
-            }
-        }
-        for c in self.infer_cache.iter().chain(self.infer_proj.iter()) {
-            if c.e != u32::MAX {
-                env(c.env, "the inference cache");
-                sub(c.sub, "the inference cache");
-                val(c.t, "the inference cache");
             }
         }
         for &(e, _, out) in self.trim_cache.iter() {

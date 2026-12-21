@@ -415,8 +415,8 @@ pub fn update_document(
 ) -> Result<Obj, IoError> {
     let r = state_ref(st);
     let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
-    // spec 031 FR99: recording starts with the first change, before the processor elaborates it.
-    fast_report::begin();
+    // spec 043 FR12: the later commands taken from the kept version when they read no change.
+    fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::server::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
@@ -1110,6 +1110,13 @@ struct Rs {
     has_blocked: bool,
     all_info_trees: Vec<InfoTree>,
     new_info_trees: Vec<InfoTree>,
+    /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
+    /// sends none until its final ones.
+    refs_sent: bool,
+    /// Where each task the reporter has seen sits in the text, for the fast report's wait (spec
+    /// 031 FR99): its range's start, else its parent's (a task reported without a range, such as a
+    /// command's linters, is part of its command), by the task's address.
+    order: std::collections::HashMap<usize, Option<usize>>,
     has_fatal: bool,
     /// The version's fast report (spec 031 FR99), when its decision was started.
     fast: Option<fast_report::Reporting>,
@@ -1121,6 +1128,8 @@ impl Rs {
             has_blocked: s.has_blocked(),
             all_info_trees: s.all_info_trees().iter().cloned().collect(),
             new_info_trees: s.new_info_trees().iter().cloned().collect(),
+            refs_sent: false,
+            order: std::collections::HashMap::new(),
             has_fatal: s.has_fatal(),
             fast: None,
         }
@@ -1157,7 +1166,9 @@ fn report_handle_tasks(
 ) {
     let mut ts = ts;
     loop {
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
+            || slean_rt::session::interrupted()
+        {
             return;
         }
         let mut next = Vec::new();
@@ -1168,15 +1179,28 @@ fn report_handle_tasks(
         if let Some(f) = st.fast.as_mut() {
             let starts: Vec<Option<usize>> = ts
                 .iter()
-                .map(|t| match t.reporting_range().view() {
-                    ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
-                    _ => None,
+                .map(|t| {
+                    range_start(t).or_else(|| st.order.get(&t.as_obj().addr()).copied().flatten())
                 })
                 .collect();
-            f.poll(ctx, doc, cancel_tk, &starts);
+            if f.poll(ctx, doc, cancel_tk, &starts, &st.all_info_trees) {
+                st.refs_sent = true;
+                st.new_info_trees.clear();
+            }
         }
-        // All of `ts` are (likely) in progress: report them.
+        // All of `ts` are (likely) in progress: report them. When none of them has a range, the
+        // client takes the file for processed: the references of the commands reported so far go
+        // out first, so that a go-to request then is not bent to the last version's references
+        // by the watchdog (the reporter sends them only after it waited once, and a run whose
+        // commands were spliced, spec 043 FR12, may wait only for tasks without a range).
         if !st.quiet() {
+            if !st.refs_sent
+                && ts
+                    .iter()
+                    .all(|t| !matches!(t.reporting_range().view(), ReportingRangeView::Some { .. }))
+            {
+                report_flush_info_trees(ctx, doc, st);
+            }
             report_send_file_progress(ctx, doc, &ts);
         }
         // Check again before committing to waiting.
@@ -1203,6 +1227,14 @@ fn report_handle_tasks(
             tasks.push(t);
         }
         let _ = lean_types::externs::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
+    }
+}
+
+/// Where a task's reporting range starts, if it has one.
+fn range_start(t: &SnapshotTask<SnapshotTree>) -> Option<usize> {
+    match t.reporting_range().view() {
+        ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
+        _ => None,
     }
 }
 
@@ -1238,12 +1270,16 @@ fn report_handle_finished(
     ));
     report_handle_node(ctx, doc, &node, st);
     // Children's reported ranges limited to the parent's; `inherit` children take the parent's.
+    // `t` is reported: its place goes with it (a later task may take its address).
+    let at = range_start(t).or_else(|| st.order.remove(&t.as_obj().addr()).flatten());
     let children: Vec<SnapshotTask<SnapshotTree>> = node
         .children()
         .iter()
         .map(|c| {
             let range = merge_reporting_range(t.reporting_range(), c.reporting_range());
-            c.clone().with_reporting_range(range)
+            let c = c.clone().with_reporting_range(range);
+            st.order.insert(c.as_obj().addr(), range_start(&c).or(at));
+            c
         })
         .collect();
     let mut out = Vec::new();
@@ -1334,7 +1370,7 @@ fn report_handle_node(
     if let Some(itree) = element.info_tree_q().get() {
         let mut new_info_trees = st.new_info_trees.clone();
         new_info_trees.push(itree.clone());
-        if st.has_blocked {
+        if st.has_blocked && !st.refs_sent {
             let n = mk_ilean_info_update_notification(
                 doc.meta().clone(),
                 &lean_obj::LArray::from_vec(new_info_trees.clone()),
@@ -1352,6 +1388,26 @@ fn report_handle_node(
         st.new_info_trees = new_info_trees;
         st.all_info_trees.push(itree.clone());
     }
+}
+
+/// The references of the info trees reported since the last update, as an update to the
+/// watchdog's (`$/lean/ileanInfoUpdate`).
+fn report_flush_info_trees(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs) {
+    if st.new_info_trees.is_empty() {
+        return;
+    }
+    let n = mk_ilean_info_update_notification(
+        doc.meta().clone(),
+        &lean_obj::LArray::from_vec(std::mem::take(&mut st.new_info_trees)),
+    );
+    let msg = notification_msg(
+        &n,
+        crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    send_out(ctx, output_message_of_msg(msg));
 }
 
 fn report_send_file_progress(
@@ -1472,11 +1528,18 @@ pub(crate) fn report_snapshots_fast(
             has_blocked: false,
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
+            refs_sent: false,
+            order: std::collections::HashMap::new(),
             has_fatal: false,
             fast,
         };
         report_handle_tasks(ctx, doc, cancel_tk, vec![root], &mut st);
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
+        // spec 044 FR9: a session whose client went away was interrupted, its elaboration with
+        // it: its report would publish nothing anyone reads, and would keep for the next version
+        // (and check the fast report against) a run that stopped midway.
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
+            || slean_rt::session::interrupted()
+        {
             return Obj::boxed(0);
         }
         let (n, inst) = if st.has_fatal {
@@ -1513,13 +1576,20 @@ pub(crate) fn report_snapshots_fast(
             publish_diagnostics(ctx.clone(), doc.clone());
         }
         if !st.has_fatal {
-            fast_report::keep(doc.meta().text().source().as_str(), doc.init_snap());
+            fast_report::keep(
+                doc.meta().text(),
+                doc.init_snap(),
+                doc.meta().version().to_u64().unwrap_or(0),
+            );
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(
             doc.meta().clone(),
             &lean_obj::LArray::from_vec(st.all_info_trees),
         );
+        if !st.has_fatal {
+            fast_report::keep_refs(doc.init_snap(), n.param());
+        }
         let msg = notification_msg(
             &n,
             crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
@@ -2718,6 +2788,9 @@ pub fn initialize_worker(
 ) -> Result<Prod<WorkerContext, WorkerState>, IoError> {
     use lean_types::lean::server::file_worker::utils::{DiagnosticsState, EditableDocument};
     use slean_rt::containers::persistent_array::PersistentArrayExt;
+    // spec 031 FR99: recording starts when the worker opens its file, before the processor
+    // elaborates it, so that the version it opens with is kept for the first change.
+    fast_report::begin();
     let client_has_widgets = init_params
         .initialization_options_q()
         .get()

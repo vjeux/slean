@@ -245,6 +245,7 @@ fn a_structure_field_access_applies_its_projection() {
     with_host(|chk| {
         let s = chk.st.mk_name_from_dotted("s");
         let term = ElabTerm::LVals {
+            univ_checkpoint: false,
             base: Box::new(ElabTerm::Const {
                 name: s,
                 levels: None,
@@ -281,6 +282,7 @@ fn a_method_access_puts_the_value_at_its_first_parameter_of_the_type() {
             chk.st.mk_name_from_dotted("t"),
         );
         let term = ElabTerm::LVals {
+            univ_checkpoint: true,
             base: Box::new(ElabTerm::Const {
                 name: s,
                 levels: None,
@@ -312,6 +314,7 @@ fn an_access_that_does_not_resolve_declines() {
     with_host(|chk| {
         let s = chk.st.mk_name_from_dotted("s");
         let term = ElabTerm::LVals {
+            univ_checkpoint: false,
             base: Box::new(ElabTerm::Const {
                 name: s,
                 levels: None,

@@ -90,6 +90,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),
     e(
+        "SLEAN_INTERNAL_IMPORT_READS",
+        "A directory, which Lake gives a module's `lean` for the run to leave there what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13): Lake's cut-off across files.",
+    ),
+    e(
         "SLEAN_INTERNAL_NO_SESSION_SERVER",
         "Set for a `lean` that runs by itself what it would ask the session server for (spec 044 FR23): Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and a measurement of the path of a platform without the server.",
     ),
@@ -276,7 +280,10 @@ pub const LOG_AREAS: &[Entry] = &[
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
-pub const OFF_FEATURES: &[Entry] = &[];
+pub const OFF_FEATURES: &[Entry] = &[e(
+    "xfile-cutoff",
+    "Lake's cut-off across files (spec 043 FR16): every module whose imports changed is elaborated again, as Lake does.",
+)];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
@@ -361,16 +368,12 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before the next one's declaration is deferred (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
     ),
     e(
-        "kcheck-cold-proofs",
-        "`on`: `slean-kcheck` runs as with `--cold-proofs` (spec 014 FR26): the term store leaves out the expressions only theorems' values use, decoded for the checks that need them.",
-    ),
-    e(
         "check-order",
-        "`file`: `slean check` checks declarations in file order rather than by dependencies.",
+        "`file`: an export's check (`leanchecker --from-export`, slean-kcheck) checks declarations in file order rather than by dependencies.",
     ),
     e(
         "check-show",
-        "The failures `slean check --olean` lists (default 50).",
+        "The failures `slean-kcheck --olean` lists (default 50).",
     ),
     e(
         "lake-worker-rss-mib",

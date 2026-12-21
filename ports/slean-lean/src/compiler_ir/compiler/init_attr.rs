@@ -55,23 +55,55 @@ fn dotted(n: &Name) -> String {
 
 /// spec 015 FR21: whether `module` is one of the imports whose native code stock Lake loads into
 /// this process (a precompiled library's shared library, among its `--setup` plugins) and that
-/// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such modules,
-/// which slean's `lake` writes for each module it builds so.
-fn is_native_import(module: &Name) -> bool {
-    let s = NATIVE_IMPORTS.get_or_init(|| {
-        native_imports_of(std::env::var_os("SLEAN_INTERNAL_NATIVE_IMPORTS").map(Into::into))
-    });
-    !s.is_empty() && s.contains(&dotted(module))
+/// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such
+/// modules, which slean's `lake` writes for each module it builds so: the bound session's own
+/// variable (spec 044 FR8: Lake's in-process modules and its workers' sessions each have theirs),
+/// else the process's.
+pub(crate) fn is_native_import(module: &Name) -> bool {
+    native_import_in(native_imports().as_deref(), module)
 }
 
-/// The modules [`is_native_import`] answers for, read once a process.
-static NATIVE_IMPORTS: std::sync::OnceLock<std::collections::HashSet<String>> =
-    std::sync::OnceLock::new();
+/// Whether `module` is among `natives` ([`native_imports`]).
+fn native_import_in(natives: Option<&std::collections::HashSet<String>>, module: &Name) -> bool {
+    natives.is_some_and(|s| !s.is_empty() && s.contains(&dotted(module)))
+}
 
-fn native_imports_of(file: Option<std::path::PathBuf>) -> std::collections::HashSet<String> {
-    file.and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| parse_native_imports(&t))
-        .unwrap_or_default()
+/// The modules [`is_native_import`] answers for in this run, if it names any.
+fn native_imports() -> Option<std::sync::Arc<std::collections::HashSet<String>>> {
+    let file = match slean_rt::session::env_var(NATIVE_IMPORTS_VAR) {
+        Some(v) => v.map(std::path::PathBuf::from),
+        None => std::env::var_os(NATIVE_IMPORTS_VAR).map(Into::into),
+    }?;
+    Some(native_imports_of(file))
+}
+
+/// The variable naming a run's native imports ([`is_native_import`]).
+const NATIVE_IMPORTS_VAR: &str = "SLEAN_INTERNAL_NATIVE_IMPORTS";
+
+/// The modules each file [`is_native_import`] read names, read once a process: Lake names a file
+/// after its contents and never writes other contents to it (`write_native_imports`).
+static NATIVE_IMPORTS: std::sync::LazyLock<
+    std::sync::Mutex<
+        std::collections::HashMap<
+            std::path::PathBuf,
+            std::sync::Arc<std::collections::HashSet<String>>,
+        >,
+    >,
+> = std::sync::LazyLock::new(Default::default);
+
+fn native_imports_of(
+    file: std::path::PathBuf,
+) -> std::sync::Arc<std::collections::HashSet<String>> {
+    let mut m = NATIVE_IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
+    m.entry(file)
+        .or_insert_with_key(|f| {
+            std::sync::Arc::new(
+                std::fs::read_to_string(f)
+                    .map(|t| parse_native_imports(&t))
+                    .unwrap_or_default(),
+            )
+        })
+        .clone()
 }
 
 /// `Lean.getIOTypeArg` (private): `α` of `IO α`.
@@ -589,7 +621,7 @@ pub fn run_init_attr_for_mod(
     let module = m.to_import().module().clone();
     // spec 044 FR18: a module whose initializers this process found to do nothing is only recorded
     let init_runtime = runs_runtime_inits(opts, &m);
-    let idle = idle_key(&env, mod_idx, init_runtime);
+    let idle = idle_key(&env, mod_idx, init_runtime, is_native_import(&module));
     if let Some(key) = idle
         && IDLE.read().unwrap_or_else(|e| e.into_inner()).is_idle(key)
     {
@@ -641,7 +673,10 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
 /// spec 044 FR18: the modules whose initializers this process found to do nothing: no native
 /// module initializer for the phases it runs and no `[init]` or `[builtin_init]` entries in its
 /// data, by the address of its module data (a mapped region's, kept for the process), whether its
-/// runtime initializers run and whether the importer is a module; cleared once a library was
+/// runtime initializers run, whether the importer is a module and whether the module is a native
+/// import of the run (spec 015 FR21: its `[builtin_init]` entries run only then, and a module
+/// found to do nothing in one of Lake's in-process sessions that did not import it natively ran
+/// none of them in one that did); cleared once a library was
 /// loaded or a module initializer registered (`slean_base::natives`), or regions were unmapped
 /// (`Environment.freeRegions`: another module's data can then be mapped at the same address). A
 /// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
@@ -649,8 +684,12 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
 /// name mangled and looked up) and its entries took 9.6 of the 28 ms.
 #[derive(Default)]
 struct Idle {
-    modules: slean_base::natives::Generational<(usize, bool, bool)>,
+    modules: slean_base::natives::Generational<IdleKey>,
 }
+
+/// An [`Idle`] module: its module data's address, whether its runtime initializers run, whether
+/// the importer is a module, whether it is a native import of the run.
+type IdleKey = (usize, bool, bool, bool);
 
 impl Idle {
     /// What the facts kept hold for: the libraries and initializers loaded, the regions mapped.
@@ -661,11 +700,11 @@ impl Idle {
         )
     }
 
-    fn is_idle(&self, key: (usize, bool, bool)) -> bool {
+    fn is_idle(&self, key: IdleKey) -> bool {
         self.modules.contains(Idle::now(), &key)
     }
 
-    fn note(&mut self, key: (usize, bool, bool)) {
+    fn note(&mut self, key: IdleKey) {
         self.modules.insert(Idle::now(), key);
     }
 }
@@ -679,11 +718,13 @@ fn idle_key(
     env: &LeanEnvironment,
     mod_idx: &Nat,
     init_runtime: bool,
-) -> Option<(usize, bool, bool)> {
+    native: bool,
+) -> Option<IdleKey> {
     idle_key_in(
         &crate::env::environment::header(env),
         mod_idx.to_u64()? as usize,
         init_runtime,
+        native,
     )
 }
 
@@ -692,11 +733,12 @@ fn idle_key_in(
     header: &lean_types::lean::environment::EnvironmentHeader,
     i: usize,
     init_runtime: bool,
-) -> Option<(usize, bool, bool)> {
+    native: bool,
+) -> Option<IdleKey> {
     let data = header.module_data().get(i)?;
     // (a persistent object: count 0, not a scalar)
     let o = data.as_obj();
-    (!o.is_scalar() && o.rc() == 0).then(|| (o.addr(), init_runtime, header.is_module()))
+    (!o.is_scalar() && o.rc() == 0).then(|| (o.addr(), init_runtime, header.is_module(), native))
 }
 
 /// `[init]` declarations can have global side effects: each run at most once. A module imported
@@ -774,8 +816,14 @@ fn run_init_attr_for_mod_inits(
 ) -> Result<Ran, IoError> {
     use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
-    let init_runtime = runs_runtime_inits(opts, &m);
     let module = m.to_import().module().clone();
+    // spec 015 FR47: a precompiled module's native code is loaded as a plugin, whose initializer
+    // runs its runtime phase's initializers, `[builtin_init]` ones included (EmitC's runtime
+    // initializer with `builtin`), whatever the import's phases: so do its initializers here (an
+    // importer under the module system imports it for its runtime only, and loogle's
+    // `@[builtin_term_parser]`s were never registered for its own `⊢` quotations).
+    let native = is_native_import(&module);
+    let init_runtime = runs_runtime_inits(opts, &m) || native;
     let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
         &env, mod_idx,
     );
@@ -841,7 +889,7 @@ fn run_init_attr_for_mod_inits(
     };
     // spec 015 FR21: a module whose native code stock Lake would have loaded here, run natively
     // without it, runs its `[builtin_init]` initializers too, as its native initializer does.
-    let mut all = if is_native_import(&module) {
+    let mut all = if native {
         module_entries(crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get())
     } else {
         Vec::new()
@@ -1018,13 +1066,15 @@ pub fn run_init_attrs(
     // spec 044 FR18: the modules whose initializers this process found to do nothing are only
     // recorded, in one pass under one look at what was found (most of a Mathlib import's)
     let in_server = in_server(&opts);
+    let natives = native_imports();
     let mut work = Vec::new();
     {
         let idle = IDLE.read().unwrap_or_else(|e| e.into_inner());
         let generation = Idle::now();
         for (i, m) in mods.iter().enumerate() {
             let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
-            match idle_key_in(&header, i, init_runtime) {
+            let native = native_import_in(natives.as_deref(), m.to_import().module());
+            match idle_key_in(&header, i, init_runtime, native) {
                 Some(key) if idle.modules.contains(generation, &key) => {
                     note_module_inits(m.to_import().module(), init_runtime);
                 }

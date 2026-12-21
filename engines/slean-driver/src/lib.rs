@@ -9,13 +9,9 @@
 //! - When `SLEAN_INTERNAL_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
 //!
-//! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
-//! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
-//! 0 accepted, 1 rejected, 2 declined. `--only` checks just the named declarations (the
-//! environment still holds all of them); `--slowest N` prints the N slowest declarations.
-//!
-//! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
-//! (see `slean_kernel::kcheck::olean_check`).
+//! An export is checked by Lean's own command for it, `leanchecker --from-export FILE.ndjson`
+//! (slean-frontend's leanchecker, on slean-kernel), and an `.olean` closure by `leanchecker
+//! --fresh`.
 
 #![forbid(unsafe_code)]
 
@@ -42,10 +38,7 @@ pub use repl::{Input, get_lines_parts, parse};
 mod tools;
 mod verify_batch;
 
-use slean_term::Terms;
 use std::io::Write;
-use std::path::PathBuf;
-use std::time::Instant;
 
 fn unsupported(reason: &str) -> ! {
     eprintln!("slean: unsupported: {reason}");
@@ -53,11 +46,11 @@ fn unsupported(reason: &str) -> ! {
 }
 
 /// The toolchain's tools this binary also is (spec 004 FR26): `bin/lake`, `bin/leanc`,
-/// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/kcheck`, `bin/leantar` and `bin/leanmake`
-/// are links to `bin/lean`, and
+/// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/leantar` and `bin/leanmake` are links
+/// to `bin/lean`, and
 /// a process started through one runs that tool's `main`, with the compiled code of the packages
 /// its own executable did not link hidden ([`hide_packages`]).
-const TOOLS: [(&str, fn() -> !, &[&str]); 9] = [
+const TOOLS: [(&str, fn() -> !, &[&str]); 8] = [
     ("lake", tools::lake::main, &["LeanChecker"]),
     // Lean's `leanmake` script, ported: `make` with the toolchain's `lean.mk` (spec 035 FR4).
     ("leanmake", tools::leanmake::main, LEAN_HIDES),
@@ -70,7 +63,6 @@ const TOOLS: [(&str, fn() -> !, &[&str]); 9] = [
     ),
     ("leanchecker", tools::leanchecker::main, &["LakeMain"]),
     ("leanir", slean_frontend::leanir::main, LEAN_HIDES),
-    ("kcheck", slean_kernel::kcheck::main, LEAN_HIDES),
     ("leantar", tools::leantar::main, LEAN_HIDES),
 ];
 
@@ -187,8 +179,18 @@ pub fn main() {
         session_server::language_servers(&std::env::args_os().collect::<Vec<_>>());
     #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
     let language_server = false;
+    // The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
+    // as the standalone `slean-kcheck` does.
+    let checker = {
+        let args: Vec<_> = std::env::args_os().collect();
+        args.first()
+            .is_some_and(|p| slean_rt::io::tool_named(p, &["leanchecker"]).is_some())
+            && args.iter().skip(1).any(|a| a == "--from-export")
+    };
     slean_rt::alloc::tune_system_heap(if language_server {
         slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
+    } else if checker {
+        slean_rt::alloc::CHECKER_MMAP_THRESHOLD_KIB
     } else {
         slean_rt::alloc::MMAP_THRESHOLD_KIB
     });
@@ -284,16 +286,6 @@ pub fn main() {
                     1
                 }
             });
-        }
-        Some("check") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            if rest.iter().any(|a| a == "--olean") {
-                std::process::exit(slean_kernel::kcheck::olean_check::main(&rest));
-            }
-            std::process::exit(check(&rest));
         }
         Some("export") => {
             let rest: Vec<String> = args[2..]
@@ -407,170 +399,6 @@ pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S
     args.into_iter()
         .filter(|a| a.as_ref() != "--no-proof-cache")
         .collect()
-}
-
-struct CheckArgs {
-    file: PathBuf,
-    threads: usize,
-    stats: bool,
-    /// Check only these declarations (by name).
-    only: Vec<String>,
-    /// Print the times of this many slowest declarations.
-    slowest: usize,
-    /// Print the declarations in flight every this many seconds.
-    progress: Option<u64>,
-    /// Print a digest of the store's expressions after reading the export.
-    digest: bool,
-}
-
-fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
-    let mut file = None;
-    let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(4));
-    let mut stats = false;
-    let mut only = Vec::new();
-    let mut slowest = 0;
-    let mut progress = None;
-    let mut digest = false;
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match a.as_str() {
-            "-j" | "--threads" => {
-                let v = it.next().ok_or("-j needs a value")?;
-                threads = v.parse().map_err(|_| format!("bad thread count {v:?}"))?;
-            }
-            "--stats" => stats = true,
-            "--digest" => digest = true,
-            "--progress" => {
-                let v = it.next().ok_or("--progress needs a number of seconds")?;
-                progress = Some(v.parse().map_err(|_| format!("bad seconds {v:?}"))?);
-            }
-            "--only" => only.push(it.next().ok_or("--only needs a declaration name")?.clone()),
-            "--slowest" => {
-                let v = it.next().ok_or("--slowest needs a count")?;
-                slowest = v.parse().map_err(|_| format!("bad count {v:?}"))?;
-            }
-            s if s.starts_with('-') => return Err(format!("unknown option {s}")),
-            s => {
-                if file.replace(PathBuf::from(s)).is_some() {
-                    return Err("more than one input file".into());
-                }
-            }
-        }
-    }
-    Ok(CheckArgs {
-        file: file.ok_or("missing input file")?,
-        threads: threads.max(1),
-        stats,
-        only,
-        slowest,
-        progress,
-        digest,
-    })
-}
-
-/// `slean check`; returns the exit code.
-fn check(args: &[String]) -> i32 {
-    let a = match parse_check_args(args) {
-        Ok(a) => a,
-        Err(e) => {
-            eprintln!(
-                "usage: slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]"
-            );
-            unsupported(&e);
-        }
-    };
-    let t0 = Instant::now();
-    // The expression index is built while the kernel starts (see below).
-    let read_opts = slean_olean::ndjson::ReadOptions {
-        defer_index: true,
-        cold_proofs: false,
-        // A checker reads no binder name (spec 014 DEC-20).
-        skip_binder_names: true,
-    };
-    let export = match slean_olean::ndjson::read_file_with(&a.file, a.threads, read_opts) {
-        Ok(e) => e,
-        Err(e) => {
-            println!("rejected: malformed export: {e}");
-            return 1;
-        }
-    };
-    if a.stats {
-        eprintln!(
-            "read {} lines, {} declarations, {} expression ids in {:.2?}",
-            export.lines,
-            export.decls.len(),
-            export.store.expr_capacity(),
-            t0.elapsed()
-        );
-    }
-    if a.digest {
-        eprintln!(
-            "store digest {:016x}",
-            slean_kernel::kcheck::store_digest(&export.store)
-        );
-    }
-    let t1 = Instant::now();
-    let mut only = None;
-    if !a.only.is_empty() {
-        let mut v = Vec::new();
-        for n in &a.only {
-            match slean_kernel::find_decl(&export.store, &export.decls, n) {
-                Some(k) => v.push(k),
-                None => unsupported(&format!("no declaration named {n} in the export")),
-            }
-        }
-        only = Some(v);
-    }
-    let opts = slean_kernel::CheckOptions {
-        threads: a.threads,
-        only,
-        slowest: a.slowest,
-        progress: a.progress,
-        keep_going: false,
-        theorem_values: None,
-        session_budget: None,
-    };
-    // The workers' reference port (for inductive blocks) looks terms up in the store's expression
-    // index: it is built beside the workers, and a lookup before it is done waits for it.
-    let report = std::thread::scope(|s| {
-        s.spawn(|| export.store.build_deferred_index());
-        slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts)
-    });
-    let result = report.result;
-    if a.stats {
-        eprintln!("checked in {:.2?}", t1.elapsed());
-    }
-    if !report.slowest.is_empty() {
-        eprintln!("slowest declarations:");
-        for (secs, k) in &report.slowest {
-            let name = match &export.decls[*k] {
-                slean_olean::ndjson::ExportDecl::Constant(c) => {
-                    export.store.name_to_string(c.name())
-                }
-                slean_olean::ndjson::ExportDecl::Inductive { types, .. } => types
-                    .first()
-                    .map_or_else(String::new, |t| export.store.name_to_string(t.cval.name)),
-            };
-            eprintln!("  {secs:9.3} s  #{k} {name}");
-        }
-    }
-    match result {
-        Ok(()) => {
-            println!("accepted {} declarations", export.decls.len());
-            0
-        }
-        Err(e) => match e.error.failure {
-            slean_kernel::Failure::Reject => {
-                println!("rejected: declaration #{} {e}", e.decl);
-                1
-            }
-            slean_kernel::Failure::Decline => {
-                println!("declined: declaration #{} {e}", e.decl);
-                eprintln!("slean: unsupported: {}", e.error.msg);
-                2
-            }
-        },
-    }
 }
 
 /// Makes recording frames follow tasks (slean-record's hooks on slean-rt's task manager); with

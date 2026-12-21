@@ -900,6 +900,19 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         },
         (None, None) => Name::str(Name::anonymous(), LString::new("_stdin")),
     };
+    // spec 043 FR13: Lake's cut-off across files reads what the run reads of its imports from
+    // the header on (the import evaluates declarations).
+    crate::reuse::cross::begin(file_name.as_str());
+    // spec 043 FR16: the commands a loaded snapshot gives back are not elaborated, so their reads
+    // are not this run's: its reads cannot be relied on.
+    if opts.incr_load_file_name_q().get().is_some() {
+        slean_record::import_reads::poison("took commands from a snapshot");
+    }
+    let text_for_cross = crate::reuse::cross::sinking().then(|| {
+        lean_obj::LByteArray::cast_ref(bytes.as_obj())
+            .as_slice()
+            .to_vec()
+    });
     let env_q = crate::elab::frontend::run_frontend(
         contents,
         opts.lean_opts().clone(),
@@ -984,6 +997,13 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             )?;
         }
     }
+    // spec 043 FR13: the run's reads and exports, once every output is written.
+    crate::reuse::cross::finish(
+        env_q
+            .get()
+            .and(text_for_cross.as_deref())
+            .filter(|_| opts.olean_file_name_q().get().is_some()),
+    );
     lean_types::externs::lean::util::profile::display_cumulative_profiling_times();
     let code = if env_q.get().is_some() { 0 } else { 1 };
     if sh::has_address_sanitizer(unit()) || RETURNS.load(std::sync::atomic::Ordering::Relaxed) {

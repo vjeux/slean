@@ -12,6 +12,18 @@ const CHUNK: usize = CHUNK_LEN;
 const CHUNK_MASK: u32 = (CHUNK as u32) - 1;
 /// Number of chunk slots: enough for every id below 2^31.
 const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
+/// The system's page: what [`Chunked::move_to_file`] maps and [`Chunked::evict`] drops.
+fn page_size() -> usize {
+    #[cfg(unix)]
+    {
+        // SAFETY: a query without arguments or effects.
+        let p = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+        if p > 0 {
+            return p as usize;
+        }
+    }
+    4096
+}
 
 /// An array of `T` that grows in fixed-size chunks which never move, so that entries
 /// can be written by one thread while other threads read other entries.
@@ -33,6 +45,13 @@ pub(crate) struct Chunked<T: Copy> {
     flat: AtomicUsize,
     /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
     unmapped: std::sync::Mutex<Vec<usize>>,
+    /// The block's entries a file takes over once written ([`Chunked::attach_file`]): the first,
+    /// and one past the last, whole pages (`0..0`: none).
+    backed: (AtomicUsize, AtomicUsize),
+    /// The entries from `backed.0` below this are the file's ([`Chunked::move_to_file`]).
+    moved: AtomicUsize,
+    /// The file, its lock taken by each move.
+    file: std::sync::Mutex<Option<std::fs::File>>,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -183,7 +202,132 @@ impl<T: Copy> Chunked<T> {
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
             unmapped: std::sync::Mutex::new(Vec::new()),
+            backed: (AtomicUsize::new(0), AtomicUsize::new(0)),
+            moved: AtomicUsize::new(0),
+            file: std::sync::Mutex::new(None),
         }
+    }
+
+    /// spec 014 FR26: gives `file` the reserved block's entries from `from` (rounded down to a
+    /// page) up to `to`, which [`Chunked::move_to_file`] hands it once written. False, the block
+    /// as it was: no block holding `..to`, or no file of that length.
+    pub(crate) fn attach_file(&self, from: u32, to: u32, file: std::fs::File) -> bool {
+        let base = self.region.load(Ordering::Acquire);
+        let k = self.region_chunks.load(Ordering::Acquire);
+        let size = std::mem::size_of::<T>();
+        let per_page = (page_size() / size).max(1);
+        let first = (from as usize) / per_page * per_page;
+        let last = (to as usize).div_ceil(per_page) * per_page;
+        if base.is_null() || first >= last || last > k * CHUNK {
+            return false;
+        }
+        if file.set_len(((last - first) * size) as u64).is_err() {
+            return false;
+        }
+        *self.file.lock().unwrap_or_else(|p| p.into_inner()) = Some(file);
+        self.moved.store(first, Ordering::Release);
+        self.backed.0.store(first, Ordering::Release);
+        self.backed.1.store(last, Ordering::Release);
+        true
+    }
+
+    /// spec 014 FR26: hands the file ([`Chunked::attach_file`]) the whole pages of its entries
+    /// below `upto` (`u32::MAX`: all) it does not hold yet, which every writer is done with
+    /// (the caller's): their bytes are written into it, one copy into the system's page cache,
+    /// and its pages are mapped shared in place of the memory's, which is freed. Writing a
+    /// shared mapping entry by entry instead took a fault and the file system's work per page
+    /// (Mathlib at -j 64: a 5 s tail). False if the system refused a write or a mapping: those
+    /// entries stay in memory.
+    pub(crate) fn move_to_file(&self, upto: u32) -> bool {
+        let guard = self.file.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(file) = guard.as_ref() else {
+            return true;
+        };
+        let (first, last) = (
+            self.backed.0.load(Ordering::Acquire),
+            self.backed.1.load(Ordering::Acquire),
+        );
+        let size = std::mem::size_of::<T>();
+        let per_page = (page_size() / size).max(1);
+        let lo = self.moved.load(Ordering::Acquire);
+        let hi = if upto == u32::MAX {
+            last
+        } else {
+            ((upto as usize) / per_page * per_page).min(last)
+        };
+        if hi <= lo {
+            return true;
+        }
+        let base = self.region.load(Ordering::Acquire);
+        let offset = ((lo - first) * size) as u64;
+        // SAFETY: `lo..hi` is inside the block (`attach_file` checked `last` against its chunks),
+        // its entries written and no longer written (the caller's): reading their bytes races
+        // with no write.
+        let bytes =
+            unsafe { std::slice::from_raw_parts(base.add(lo).cast::<u8>(), (hi - lo) * size) };
+        #[cfg(unix)]
+        {
+            if std::os::unix::fs::FileExt::write_all_at(file, bytes, offset).is_err() {
+                return false;
+            }
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::fd::AsRawFd;
+            // SAFETY: `lo..hi` is a whole number of pages of the block (`lo` and `hi` multiples of
+            // a page's entries from its page-aligned base), whose bytes the file now holds at
+            // `offset`: its shared mapping replaces them in place, readable and writable, and a
+            // read racing the replacement finds the same bytes in either.
+            let p = unsafe {
+                libc::mmap(
+                    base.add(lo).cast(),
+                    bytes.len(),
+                    libc::PROT_READ | libc::PROT_WRITE,
+                    libc::MAP_SHARED | libc::MAP_FIXED,
+                    file.as_raw_fd(),
+                    offset as libc::off_t,
+                )
+            };
+            if p == libc::MAP_FAILED {
+                return false;
+            }
+            self.moved.store(hi, Ordering::Release);
+            true
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (bytes, offset);
+            false
+        }
+    }
+
+    /// spec 014 FR26: drops from memory the pages holding entries of `range` that the file holds
+    /// ([`Chunked::move_to_file`]), the pages it shares with the entries around it included
+    /// (a page left behind at each end of every checked proof kept a page per theorem); reading
+    /// an entry of them later reads its page again from the file. Other entries stay.
+    pub(crate) fn evict(&self, range: std::ops::Range<u32>) {
+        let (first, moved) = (
+            self.backed.0.load(Ordering::Acquire),
+            self.moved.load(Ordering::Acquire),
+        );
+        let size = std::mem::size_of::<T>();
+        let per_page = (page_size() / size).max(1);
+        let lo = (range.start as usize).max(first) / per_page * per_page;
+        // `moved` is a page boundary: so is `hi`, at most `moved`.
+        let hi = ((range.end as usize).min(moved)).div_ceil(per_page) * per_page;
+        if lo >= hi {
+            return;
+        }
+        let base = self.region.load(Ordering::Acquire);
+        #[cfg(target_os = "linux")]
+        // SAFETY: `lo..hi` is a whole number of pages inside what the file holds, mapped shared
+        // (`move_to_file`'s `first..moved`, `moved` a page boundary): dropping them loses nothing
+        // (they are the file's pages, read again from it), and the advice changes no mapping.
+        unsafe {
+            libc::madvise(base.add(lo).cast(), (hi - lo) * size, libc::MADV_DONTNEED);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = base;
     }
 
     /// The bytes of a chunk.
@@ -438,6 +582,44 @@ impl<T: Copy> Drop for Chunked<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR26: entries handed to a file read back what was written, also once their pages
+    /// left memory (read again from the file), and an eviction leaves the entries the file does
+    /// not hold yet.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_backed_part_reads_back_its_entries_once_evicted() {
+        use std::os::unix::fs::OpenOptionsExt;
+        let a: Chunked<u64> = Chunked::new();
+        let n = 3 * CHUNK as u32 + 5;
+        a.reserve_contiguous(n);
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_TMPFILE)
+            .mode(0o600)
+            .open(std::env::temp_dir())
+            .expect("an unnamed file");
+        let from = CHUNK as u32 + 7;
+        assert!(a.attach_file(from, n, file));
+        for i in 0..n {
+            a.write(i, u64::from(i) * 3 + 1);
+        }
+        let check = |what: &str| {
+            for i in 0..n {
+                assert_eq!(*a.get(i), u64::from(i) * 3 + 1, "entry {i} {what}");
+            }
+        };
+        // Nothing is the file's yet: the eviction drops nothing.
+        a.evict(0..n);
+        check("before any move");
+        assert!(a.move_to_file(2 * CHUNK as u32 + 3));
+        a.evict(0..n);
+        check("after a move of part");
+        assert!(a.move_to_file(u32::MAX));
+        a.evict(0..n);
+        check("after the whole move");
+    }
 
     #[test]
     fn region_all_inside() {

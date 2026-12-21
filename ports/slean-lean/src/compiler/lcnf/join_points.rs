@@ -506,14 +506,17 @@ impl Extend {
 
     /// `extendByIfNecessary`.
     fn extend_by_if_necessary(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<()> {
-        let Some(jp) = self.current_jp.clone() else {
+        let Some(jp) = &self.current_jp else {
             return Ok(());
         };
-        let translator = self.translator(&jp);
         let key = FKey(f.clone());
+        let jp_key = FKey(jp.clone());
         if !self.scope.contains(&key)
-            && translator.get(f).is_none()
             && self.candidates.contains(&key)
+            && self
+                .fvar_map
+                .get(&jp_key)
+                .is_none_or(|t| t.get(f).is_none())
         {
             let ty = crate::compiler::lcnf::compiler_m_ports::entries::get_type(m, f.clone())?;
             let p = crate::compiler::lcnf::compiler_m_ports::entries::mk_aux_param(
@@ -522,8 +525,13 @@ impl Extend {
                 ty,
                 false,
             )?;
-            let translator = translator.insert(f.clone(), p);
-            self.fvar_map.insert(FKey(jp), translator);
+            // (taken out, so the insert is in place)
+            let translator = self
+                .fvar_map
+                .remove(&jp_key)
+                .unwrap_or_else(HashMapExt::empty);
+            self.fvar_map
+                .insert(jp_key, translator.insert(f.clone(), p));
         }
         Ok(())
     }

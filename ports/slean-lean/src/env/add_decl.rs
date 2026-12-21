@@ -109,22 +109,6 @@ pub fn add_decl_aux(
         !skip_kernel_tc(opts),
     )
 }
-/// `recordOriginalConstKind env declName kind`: `privateConstKindsExt.insert env declName kind`.
-#[lean_obj::lean_export("Lean.recordOriginalConstKind", boxed, repr(x2 = u8))]
-pub fn record_original_const_kind(
-    env: LeanEnvironment,
-    decl_name: Name,
-    kind: lean_types::lean::environment::ConstantKind,
-) -> LeanEnvironment {
-    let ext = crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
-    crate::env::env_extension::map_insert(
-        lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj())
-            .clone(),
-        env,
-        decl_name,
-        Obj::boxed(kind as usize),
-    )
-}
 
 /// `addAndCompile decl logCompileErrors markMeta`: `addDecl decl`, its declarations marked `meta`
 /// when asked (each through `modifyEnv`, which empties the cache), then `compileDecl`.

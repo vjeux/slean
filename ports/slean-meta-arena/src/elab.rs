@@ -272,6 +272,10 @@ pub enum ElabTerm {
     /// Dot notation `base.f₁.….fₙ a₁ … aₘ` (`elabAppLValsAux`, [`crate::elab_lval`]): the
     /// accesses applied to the elaborated `base` one by one, the last one to `args`.
     LVals {
+        /// Whether its elaborator runs `universeConstraintsCheckpoint` ([`univ_checkpoint`]): an
+        /// application's (`x.f a`) or `elabPipeProj`'s (`e |>.f`), not `elabProj`'s (`e.f`) nor an
+        /// application head's (`elabAppFn`'s own).
+        univ_checkpoint: bool,
         /// The head: a local or constant (its `TermInfo` gets the expected type, as
         /// `elabAppFnResolutions` gives it), or a term elaborated without expected type.
         base: Box<ElabTerm>,
@@ -1026,9 +1030,40 @@ pub(crate) fn elab_term_go<C: ArenaCtx>(
         return decline("elab_term: expected type opens implicit lambda");
     }
     let scope = es.enter_info(compound_info_idx(term), expected_ty);
-    let res = elab_term_inner(chk, es, term, expected_ty);
+    let mut res = elab_term_inner(chk, es, term, expected_ty);
+    if res.is_ok() && runs_univ_checkpoint(term) {
+        res = univ_checkpoint(chk).and(res);
+    }
     es.leave_info(scope, &res);
     res
+}
+
+/// Whether Lean's elaborator of `term` runs [`univ_checkpoint`] at its end: an application
+/// (`elabApp`; `@f` alone is `elabExplicit`'s, a name alone `elabIdent`'s), dot notation applied to
+/// arguments (an application) or after `|>.` (`elabPipeProj`), `∀` and a dependent arrow
+/// (`elabBinders`). (`let` and `have` run one before their bodies: `elab_let`.)
+fn runs_univ_checkpoint(term: &ElabTerm) -> bool {
+    match term {
+        ElabTerm::App { args, .. } => !args.is_empty(),
+        ElabTerm::LVals {
+            univ_checkpoint, ..
+        } => *univ_checkpoint,
+        ElabTerm::AppNamed { .. } | ElabTerm::Forall { .. } => true,
+        _ => false,
+    }
+}
+
+/// `universeConstraintsCheckpoint` (Lean/Elab/Term/TermElabM.lean), at the end of `elabApp`,
+/// `elabPipeProj` and `elabBindersEx`: the universe constraints postponed so far solved before what
+/// follows is elaborated (`?u + 1 =?= imax (?a + 1) ?b` once `?b` is known and `?a` is not gives
+/// `max v ?a`, where solving it after `?a := u` gives `max u v`), the stuck ones kept postponed; one
+/// that fails is an error there (`exceptionOnFailure`).
+pub(crate) fn univ_checkpoint<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> R<()> {
+    if crate::level::process_postponed(chk, true)? {
+        Ok(())
+    } else {
+        decline("elab: a universe constraint fails at a checkpoint")
+    }
 }
 
 fn elab_term_inner<C: ArenaCtx>(
@@ -1419,6 +1454,7 @@ fn elab_term_inner<C: ArenaCtx>(
             lvals,
             args,
             info_idx,
+            ..
         } => {
             // `elabAppFnId`'s own node for the identifier's head, inside the term's
             // ([`compound_info_idx`]).
@@ -1510,12 +1546,18 @@ fn abstracted_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<ExprI
     (head != e && matches!(chk.st.expr_view(head), ExprView::MVar(_))).then_some(head)
 }
 
-/// Whether `t` is a `fun`, possibly parenthesized.
-fn is_fun_arg(t: &ElabTerm) -> bool {
-    match t {
-        ElabTerm::Fun { .. } => true,
-        ElabTerm::Paren { inner, .. } => is_fun_arg(inner),
-        _ => false,
+/// `elabAndAddNewArg`'s expected type for an argument: `fType`'s domain as it stands, taken
+/// before the application loop instantiates `fType` (`raw_dom`), its `optParam`/`autoParam`
+/// annotation peeled; `dom` (the normalized type's domain) when `fType` had to be normalized.
+fn arg_expected_type<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &ElabState,
+    raw_dom: Option<ExprId>,
+    dom: ExprId,
+) -> ExprId {
+    match raw_dom {
+        Some(d) => unwrap_opt_or_auto_param(chk, &es.names, d).0,
+        None => dom,
     }
 }
 
@@ -2163,6 +2205,11 @@ fn elab_app_args_refs<C: ArenaCtx>(
     let mut implicits = Vec::new();
 
     loop {
+        // The domain as it stands, metavariables in place (an argument's expected type).
+        let raw_dom = match chk.st.expr_view(f_type) {
+            ExprView::Pi(_, d, _, _) => Some(d),
+            _ => None,
+        };
         f_type = inst(chk, f_type);
         if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
             f_type = whnf_forall(chk, f_type)?;
@@ -2258,7 +2305,8 @@ fn elab_app_args_refs<C: ArenaCtx>(
                     }
                 }
                 let dom_inst = inst(chk, dom_unwrapped);
-                let arg_expr = elab_term_go(chk, es, args[arg_idx], Some(dom_inst))?;
+                let arg_et = arg_expected_type(chk, es, raw_dom, dom_unwrapped);
+                let arg_expr = elab_term_go(chk, es, args[arg_idx], Some(arg_et))?;
                 let arg_ty = infer::infer_type(chk, arg_expr)?;
                 if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
                     return decline("elab_struct_inst: field type mismatch or coercion");
@@ -2411,7 +2459,8 @@ fn elab_app_args_core<C: ArenaCtx>(
                 used_named |= 1u64 << nidx;
                 remaining_named -= 1;
                 let dom_inst = inst(chk, dom_unwrapped);
-                let arg_expr = elab_term_go(chk, es, named_val, Some(dom_inst))?;
+                let arg_et = arg_expected_type(chk, es, raw_dom, dom_unwrapped);
+                let arg_expr = elab_term_go(chk, es, named_val, Some(arg_et))?;
                 let arg_ty = infer::infer_type(chk, arg_expr)?;
                 if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
                     return decline("elab_app_args: named argument type mismatch or coercion");
@@ -2555,11 +2604,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 // stands. A `fun` unfolds it with its metavariables in place, so a function
                 // assigned to one is beta-reduced by `instantiateMVars` once applied
                 // (Lake's `recFetchMemoize`: `β (keyOf a)`, not `(fun a => β (keyOf a)) a`).
-                let arg_et = match (is_fun_arg(&args[arg_idx]), raw_dom) {
-                    (true, Some(d)) => unwrap_opt_or_auto_param(chk, &es.names, d).0,
-                    (true, None) => dom_unwrapped,
-                    (false, _) => dom_inst,
-                };
+                let arg_et = arg_expected_type(chk, es, raw_dom, dom_unwrapped);
                 let arg_expr = elab_term_go(chk, es, &args[arg_idx], Some(arg_et))?;
                 let arg_ty = infer::infer_type(chk, arg_expr)?;
                 if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {

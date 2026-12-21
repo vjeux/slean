@@ -1166,7 +1166,7 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
 }
 
 /// slean's own tools in the toolchain's `bin`: its six (spec 035 FR4) and the multi-call binary's
-/// other tools (slean's `kcheck`, its `cadical`: spec 028 DEC-3).
+/// other tools (slean's `repl`, its `cadical`: spec 028 DEC-3).
 fn slean_tools(toolchain: &Path) -> Result<Vec<String>, String> {
     let mut tools: BTreeSet<String> = SLEAN_BINARIES
         .iter()
@@ -1586,8 +1586,11 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// instance stays pending as Lean leaves it (the core's hygienic names, `FileMap.toPosition`'s
 /// matcher among them); 8 since the elaborator synthesizes an instance argument at the current
 /// `synthPendingDepth`, as Lean's `synthesizeInstMVarCore` does (an instance whose application
-/// resolves two levels of pending instances answers first).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 8;
+/// resolves two levels of pending instances answers first); 9 since the native elaborator solves
+/// the postponed universe constraints at each `universeConstraintsCheckpoint` Lean's elaborator
+/// runs (an application's end, `∀`, a `let` before its body), which orders some universes'
+/// `max` as Lean does (`max v u` where a core built before held `max u v`).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 9;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
@@ -3369,7 +3372,7 @@ pub struct RemoteAsset {
 }
 
 impl Remote {
-    fn release(&self, tag: &Tag) -> Option<&RemoteRelease> {
+    pub(crate) fn release(&self, tag: &Tag) -> Option<&RemoteRelease> {
         self.releases.iter().find(|r| r.tag == tag.name())
     }
 }
@@ -3827,7 +3830,7 @@ pub(crate) fn gh(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).to_string())
 }
 
-fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
+pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     let mut remote = Remote::default();
     let jq =
         ".[] | {tag_name, draft, target_commitish, body, assets: [.assets[] | {name, digest}]}";
@@ -4975,16 +4978,14 @@ mod tests {
         let tc = base.join("tc/bin");
         std::fs::create_dir_all(&tc).unwrap();
         for t in [
-            "lean", "lake", "cadical", "clang", "kcheck", "leantar", "leanmake", "extra",
+            "lean", "lake", "cadical", "clang", "repl", "leantar", "leanmake", "extra",
         ] {
             std::fs::write(tc.join(t), "x").unwrap();
         }
         let exe = std::env::consts::EXE_SUFFIX;
         let without = slean_tools(&base.join("tc")).unwrap();
         assert!(!without.contains(&"clang".to_string()) && !without.contains(&"extra".to_string()));
-        assert!(
-            without.contains(&format!("lean{exe}")) && without.contains(&format!("kcheck{exe}"))
-        );
+        assert!(without.contains(&format!("lean{exe}")) && without.contains(&format!("repl{exe}")));
         // No helper tool from elsewhere: leantar (slean-leantar) and leanmake are slean's own tools.
         for t in ["leantar", "leanmake"] {
             assert!(without.contains(&format!("{t}{exe}")), "{t}: {without:?}");

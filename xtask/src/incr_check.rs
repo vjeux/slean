@@ -12,7 +12,7 @@ use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] <file or dir>...
+pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or dir>...
       spec 043's cut-off against a run without a snapshot, over the scenario files given (each
       `.lean` file of a directory; default tests/incr-edits): their versions, between
       `-- incr-edits: next version` lines, each marked `(spliced)` or `(declined)`. Each version
@@ -22,6 +22,13 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] <file or dir>...
       second version is loaded again, all of them at once as sessions of one `lean
       --lake-worker` (spec 044), each compared with its run without a snapshot. --keep leaves
       the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
+      --lake: Lake's cut-off across files instead (spec 043 FR17), over the workspace scenarios
+      given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
+      edits after `-- incr-lake: edit <path> [cut=<module>,…] [rebuilt=<module>,…]` lines (the
+      other files an edit writes after `-- incr-lake: also <path>` lines). Each
+      edit is built with the toolchain's `lake` (BIN's sibling): the modules `cut=` lists must
+      keep their outputs without elaboration, those `rebuilt=` lists must be elaborated, and
+      every output must be byte for byte a clean build's in the same directory.
 ";
 
 /// What a version's marker asks of the cut-off.
@@ -62,12 +69,20 @@ pub fn versions(text: &str) -> Result<(String, Vec<(String, Expect)>), String> {
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["slean"])?;
-    args.check(&["slean", "keep"])?;
+    args.check(&["slean", "keep", "lake"])?;
     let root = repo_root();
     let bin = args
         .value("slean")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean-toolchain/bin/lean"));
+    if args.has("lake") {
+        let inputs: Vec<PathBuf> = if args.positional.is_empty() {
+            vec![root.join("tests/incr-lake")]
+        } else {
+            args.positional.iter().map(PathBuf::from).collect()
+        };
+        return crate::incr_lake::run(&bin.with_file_name("lake"), &inputs, args.has("keep"));
+    }
     let inputs: Vec<PathBuf> = if args.positional.is_empty() {
         vec![root.join("tests/incr-edits")]
     } else {

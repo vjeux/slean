@@ -40,7 +40,7 @@ fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -
 /// runs, which record nothing.
 #[inline]
 fn read_key<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>, decl: &Name) {
-    if slean_record::active() {
+    if slean_record::wants_reads() {
         slean_record::keyed::read(ext_fp(ext), decl);
     }
 }
@@ -80,15 +80,23 @@ fn get_state_unrecorded<A: Value, B: Value, S: Value>(
 }
 
 /// `ext.getModuleEntries env m level` (this crate's, called directly; `default` is the
-/// `Inhabited σ` value of the original's panic path).
+/// `Inhabited σ` value of the original's panic path), for a lookup of `decl` only: spec 043 FR13,
+/// sunk as a read of that key of the imports' state.
 fn module_entries<A: Value, B: Value, S: Value>(
     default: S,
     ext: &PersistentEnvExtension<A, B, S>,
     environment: &LeanEnvironment,
     m: &Nat,
     level: OLeanLevel,
+    decl: &Name,
 ) -> LArray<A> {
-    LArray::<A>::from_obj(
+    crate::env::environment::sink_ext_key(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            ext.to_env_extension().as_obj(),
+        ),
+        decl,
+    );
+    LArray::<A>::from_obj(slean_record::unrecorded(|| {
         crate::env::environment::get_module_entries(
             Inhabited::mk(default.into_obj()),
             PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()),
@@ -96,8 +104,8 @@ fn module_entries<A: Value, B: Value, S: Value>(
             m,
             level,
         )
-        .into_obj(),
-    )
+        .into_obj()
+    }))
 }
 
 /// `panic! msg` at `decl` (`line:col` of Lean/EnvExtension.lean) in a definition whose
@@ -364,8 +372,14 @@ pub fn is_tagged_ref(
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
         Some(m) => {
-            let entries =
-                module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
+            let entries = module_entries(
+                tag_default(),
+                pext,
+                environment,
+                &m,
+                OLeanLevel::Exported,
+                decl,
+            );
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -494,7 +508,7 @@ pub fn map_find_with<R>(
         }
         Some(m) => {
             let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries = module_entries(default, pext, environment, &m, level);
+            let entries = module_entries(default, pext, environment, &m, level, decl);
             f(find_imported(&entries, decl).map(|e| e.snd()))
         }
     }
@@ -536,7 +550,8 @@ pub fn map_contains_ref(
         }
         Some(m) => {
             let default = TreeMap::<Name, Obj>::empty().into_obj();
-            let entries = module_entries(default, pext, environment, &m, OLeanLevel::Exported);
+            let entries =
+                module_entries(default, pext, environment, &m, OLeanLevel::Exported, decl);
             find_imported(&entries, decl).is_some()
         }
     }
@@ -803,7 +818,14 @@ pub fn mk_tag_declaration_extension(
         async_mode,
         lean_types::Option::some(replay.into_obj()),
     );
-    register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)
+    let ext = register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)?;
+    // spec 043 FR13: its state is the file's own tags (`addImportedFn` keeps none).
+    crate::env::environment::mark_local_only(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            ext.to_env_extension().as_obj(),
+        ),
+    );
+    Ok(ext)
 }
 
 // ----- `mkMapDeclarationExtension` (Lean/EnvExtension.lean; closures paps of its exported lambdas) -----
@@ -927,6 +949,15 @@ pub fn mk_map_declaration_extension(
         &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
+    // spec 043 FR13: its state is the file's own entries (`addImportedFn` keeps none).
+    {
+        use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+        crate::env::environment::mark_local_only(
+            lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+                ext.to_env_extension().as_obj(),
+            ),
+        );
+    }
     Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
 }
 

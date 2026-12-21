@@ -34,6 +34,8 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-sat",
     "slean-cadical",
     "slean-olean-abi",
+    "slean-pack",
+    "slean-snapshot",
 ];
 
 /// spec 036 FR3, FR4, FR8: Lean-version-pinned port and bridge crates edited in place on each
@@ -49,6 +51,7 @@ pub const PORT_CRATES: &[&str] = &[
     "slean-leanexport",
     "slean-frontend",
     "slean-ir-capi",
+    "slean-meta-arena",
     "lean-glue",
 ];
 

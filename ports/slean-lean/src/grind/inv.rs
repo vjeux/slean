@@ -436,15 +436,6 @@ pub fn entry_check_proofs(g: &mut GoalM<'_>) -> Res<()> {
     check_proofs(g)
 }
 
-/// `checkCongrTable`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkCongrTable",
-    boxed
-)]
-pub fn entry_check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
-    check_congr_table(g)
-}
-
 /// `Goal.checkInvariants`' C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.checkInvariants", boxed)]
 pub fn entry_goal_check_invariants(

@@ -66,8 +66,10 @@ pub struct BulkExprs<'s> {
     bound: u64,
     /// One bit per id: claimed by a writer.
     claims: Box<[AtomicU64]>,
-    /// The ids below this are published.
+    /// The ids below this are published, and those of the file's part from its first
+    /// (spec 014 FR26, [`Store::reserve_exprs_backing_from`]) below the second.
     published: AtomicU32,
+    published_file: AtomicU32,
     /// The store keeps binder names and infos.
     binders: bool,
 }
@@ -99,6 +101,7 @@ impl Store {
             bound,
             claims: (0..bound.div_ceil(64)).map(|_| AtomicU64::new(0)).collect(),
             published: AtomicU32::new(0),
+            published_file: AtomicU32::new(self.data.bulk_written_file.load(Ordering::Relaxed)),
             binders,
         }
     }
@@ -116,12 +119,17 @@ impl<'s> BulkExprs<'s> {
         }
     }
 
-    /// Publishes the ids `held` holds, the next ones in id order (false, publishing nothing,
-    /// otherwise): nothing writes them any more, and the store's builders can read them (a
-    /// Release store, [`Store::bulk_build_exprs`]).
+    /// Publishes the ids `held` holds, the next ones in id order of their part (the held
+    /// expressions', or the file's, spec 014 FR26; false, publishing nothing, otherwise):
+    /// nothing writes them any more, and the store's builders can read them (a Release store,
+    /// [`Store::bulk_build_exprs`]).
     pub fn publish(&self, held: Held<'_>) -> bool {
-        if self
-            .published
+        let published = if held.lo >= self.store.data.file_from.load(Ordering::Relaxed) {
+            &self.published_file
+        } else {
+            &self.published
+        };
+        if published
             .compare_exchange(held.lo, held.hi, Ordering::AcqRel, Ordering::Relaxed)
             .is_err()
         {
@@ -197,13 +205,17 @@ impl<'b> BulkWriter<'b> {
         true
     }
 
-    /// Claims the ids `first..first + apps.len()` and writes applications there (each a
-    /// function and an argument, store ids): false if an id was claimed before or is past the
+    /// Claims the ids `first..first + run.len()` and writes the expressions `run` gives there:
+    /// each an application (a function and an argument, store ids) or, when the store keeps no
+    /// binder names ([`Store::bulk_exprs`]), a binder (`Lam` or `Pi`: its type and body, the
+    /// node [`Self::claim_write`] writes for it); false if an id was claimed before or is past the
     /// bound (some of the run's ids may then be claimed and written: the bulk load is given up,
-    /// as for any claim refused). For runs of application records, nine in ten of an export's
-    /// lines: their ids are claimed a word of the bitmap at a time.
-    pub fn claim_write_apps(&self, first: u64, apps: &[(u32, u32)]) -> bool {
-        let n = apps.len() as u64;
+    /// as for any claim refused). For runs of application and binder records, nineteen in twenty
+    /// of an export's lines: their ids are claimed a word of the bitmap at a time.
+    pub fn claim_write_run(&self, first: u64, run: &[(ExprKind, u32, u32)]) -> bool {
+        debug_assert!(run.iter().all(|&(k, _, _)| k == ExprKind::App
+            || (!self.bulk.binders && matches!(k, ExprKind::Lam | ExprKind::Pi))));
+        let n = run.len() as u64;
         if n == 0 {
             return true;
         }
@@ -232,8 +244,8 @@ impl<'b> BulkWriter<'b> {
         // Below the bound, so below the local bit.
         self.bulk.store.data.exprs.write_run(
             first as u32,
-            apps.iter()
-                .map(|&(f, a)| ExprNode::raw(ExprKind::App, false, f, a)),
+            run.iter()
+                .map(|&(kind, a, b)| ExprNode::raw(kind, false, a, b)),
         );
         // Below the bound, so below the local bit.
         let (first, end) = (first as u32, end as u32);
@@ -261,6 +273,7 @@ impl<'b> BulkWriter<'b> {
             lo,
             hi,
             colds,
+            at: std::cell::Cell::new(0),
         }))
     }
 }
@@ -274,6 +287,8 @@ pub struct Held<'b> {
     hi: u32,
     /// The cold fields of the expressions held (`let`s and projections), in id order.
     colds: Vec<(u32, Cold)>,
+    /// Where in `colds` the last lookup ended ([`Held::find`]).
+    at: std::cell::Cell<usize>,
 }
 
 impl Held<'_> {
@@ -282,10 +297,32 @@ impl Held<'_> {
         self.lo..self.hi
     }
 
+    /// `colds.binary_search_by_key(&id, ..)`, from where the last lookup ended when `id` is
+    /// there or just after (expressions are read and written again in id order: a fix-up pass).
+    #[inline]
+    fn find(&self, id: u32) -> Result<usize, usize> {
+        let k = self.at.get();
+        let key = |k: usize| self.colds.get(k).map(|&(i, _)| i);
+        let found = match key(k) {
+            Some(i) if i == id => Ok(k),
+            Some(i) if i < id => match key(k + 1) {
+                Some(j) if j == id => Ok(k + 1),
+                Some(j) if j > id => Err(k + 1),
+                None => Err(k + 1),
+                Some(_) => self.colds.binary_search_by_key(&id, |&(i, _)| i),
+            },
+            _ => self.colds.binary_search_by_key(&id, |&(i, _)| i),
+        };
+        if let Ok(k) | Err(k) = found {
+            self.at.set(k);
+        }
+        found
+    }
+
     /// The raw fields of expression `id` (held).
     pub fn read(&self, id: u32) -> RawExpr {
         assert!(self.range().contains(&id), "expression {id} is not held");
-        let cold = match self.colds.binary_search_by_key(&id, |&(i, _)| i) {
+        let cold = match self.find(id) {
             Ok(k) => self.colds[k].1,
             Err(_) => Cold::default(),
         };
@@ -298,7 +335,7 @@ impl Held<'_> {
         let (node, cold) = split_raw(&r);
         self.bulk.store.bulk_write_expr(id, node);
         let cold = self.bulk.kept(node.kind(), cold);
-        match self.colds.binary_search_by_key(&id, |&(i, _)| i) {
+        match self.find(id) {
             Ok(k) => self.colds[k].1 = cold,
             Err(k) if cold != Cold::default() => self.colds.insert(k, (id, cold)),
             Err(_) => {}
@@ -337,7 +374,12 @@ impl Store {
     /// after its last write to them (a Release store, which [`Store::bulk_build_exprs`]
     /// pairs with an Acquire load).
     pub(crate) fn bulk_publish_exprs(&self, hi: u32) {
-        self.data.bulk_written.fetch_max(hi, Ordering::Release);
+        // The held part's ids are at most the file's first (spec 014 FR26).
+        if hi > self.data.file_from.load(Ordering::Relaxed) {
+            self.data.bulk_written_file.fetch_max(hi, Ordering::Release);
+        } else {
+            self.data.bulk_written.fetch_max(hi, Ordering::Release);
+        }
     }
 
     /// Computes the cached data of the expressions `lo..hi` in id order, checking that
@@ -365,15 +407,27 @@ impl Store {
     pub fn bulk_build_exprs_ready(&self, lo: u32, hi: u32) -> Result<Vec<u32>, String> {
         self.bulk_build_check(lo, hi);
         let block = self.expr_block(hi);
+        // spec 014 FR26: a range of the file's part has children of both parts.
+        let from = self.data.file_from.load(Ordering::Relaxed);
+        let in_file = lo >= from;
         let mut left = Left {
             lo,
             pending: vec![0u64; (hi - lo).div_ceil(64) as usize],
             rest: Vec::new(),
+            from: if in_file { from } else { u32::MAX },
+            held: 0,
         };
         let mut at = lo;
         while at < hi {
-            let ready = self.data.bulk_built.load(Ordering::Acquire);
-            if ready >= lo {
+            let held = self.data.bulk_built.load(Ordering::Acquire);
+            left.held = held;
+            let (ready, before) = if in_file {
+                let file = self.data.bulk_built_file.load(Ordering::Acquire);
+                (file, file >= lo && held >= from)
+            } else {
+                (held, held >= lo)
+            };
+            if before {
                 // The ranges before are built: what is left of this one is built in id
                 // order, the expressions left so far first (they are all before `at`).
                 self.build_ids(left.rest.iter().copied(), hi, block)?;
@@ -394,17 +448,42 @@ impl Store {
     /// `lo` must be built (the built bound is `lo`: the caller waits for the ranges before).
     pub fn bulk_build_exprs_rest(&self, lo: u32, hi: u32, rest: &[u32]) -> Result<(), String> {
         let block = self.expr_block(hi);
-        let built = self.data.bulk_built.load(Ordering::Acquire);
+        // spec 014 FR26: a range of the file's part follows its part's ranges, and the caller
+        // waits for the held ranges its children are in too.
+        let bound = if lo >= self.data.file_from.load(Ordering::Relaxed) {
+            &self.data.bulk_built_file
+        } else {
+            &self.data.bulk_built
+        };
+        let built = bound.load(Ordering::Acquire);
         assert_eq!(lo, built, "the ranges before must be built");
         self.build_ids(rest.iter().copied(), hi, block)?;
-        self.data.bulk_built.store(hi, Ordering::Release);
+        bound.store(hi, Ordering::Release);
         Ok(())
     }
 
     /// The expressions below this bound are built (an Acquire load: their cached data can be
-    /// read).
+    /// read); with a file's part (spec 014 FR26), the held part's.
     pub fn bulk_built(&self) -> u32 {
         self.data.bulk_built.load(Ordering::Acquire)
+    }
+
+    /// spec 014 FR26: the expressions of the file's part from its first below this bound are
+    /// built ([`Store::bulk_built`] for the held part's).
+    pub fn bulk_built_file(&self) -> u32 {
+        self.data.bulk_built_file.load(Ordering::Acquire)
+    }
+
+    /// The expressions below this bound are built, both parts: the file's once the held part
+    /// is all built.
+    pub(crate) fn bulk_built_all(&self) -> u32 {
+        let held = self.data.bulk_built.load(Ordering::Acquire);
+        let from = self.data.file_from.load(Ordering::Relaxed);
+        if held < from {
+            held
+        } else {
+            self.data.bulk_built_file.load(Ordering::Acquire)
+        }
     }
 
     /// The expressions' contiguous block up to `hi` (`Store::reserve_exprs`), if they are in
@@ -421,7 +500,11 @@ impl Store {
         );
         // Acquire, pairing with the Release in `bulk_publish_exprs`: every write to an id
         // below `hi` happens before the reads of the build, and none follows them.
-        let written = self.data.bulk_written.load(Ordering::Acquire);
+        let written = if lo >= self.data.file_from.load(Ordering::Relaxed) {
+            self.data.bulk_written_file.load(Ordering::Acquire)
+        } else {
+            self.data.bulk_written.load(Ordering::Acquire)
+        };
         assert!(
             lo <= hi && hi <= written,
             "expressions {written}..{hi} are not published"
@@ -442,6 +525,8 @@ impl Store {
             lo: 0,
             pending: Vec::new(),
             rest: Vec::new(),
+            from: u32::MAX,
+            held: 0,
         };
         self.build_ids_with::<false>(ids, hi, block, 0, &mut none)
     }
@@ -487,7 +572,7 @@ impl Store {
                 // without a view in between.
                 let node = if kind == ExprKind::App || kind == ExprKind::Lam || kind == ExprKind::Pi
                 {
-                    if raw.a >= id || raw.b >= id {
+                    if raw.a.max(raw.b) >= id {
                         return Err(format!("expression {id} refers to a later expression"));
                     }
                     if READY && (left.waits_now(raw.a, ready) || left.waits_now(raw.b, ready)) {
@@ -500,20 +585,12 @@ impl Store {
                         ExprNode::build_binder(kind, ExprId(raw.a), ExprId(raw.b), &flat)
                     }
                 } else {
-                    let c = if raw.has_cold() {
-                        cold(id)
-                    } else {
-                        Cold::default()
-                    };
-                    let (kids, n) = kids_of(&raw, c, id)?;
-                    if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
-                        left.leave(id);
-                        continue;
+                    // Any other node (one in twenty) out of line, so that the loop's registers
+                    // stay the applications' and binders'.
+                    match build_other::<READY>(id, &cold, &flat, &mut leaves, left, ready)? {
+                        Some(node) => node,
+                        None => continue,
                     }
-                    if kind.is_leaf() {
-                        leaves.push(id);
-                    }
-                    ExprNode::build(raw.view(c), &flat).0
                 };
                 // SAFETY: as above.
                 unsafe { base.add(id as usize).write(node) };
@@ -540,6 +617,11 @@ impl Store {
                 self.data.exprs.write(id, node);
             }
         }
+        // spec 014 FR26: not those kept in a file.
+        let file_from = self.data.file_from.load(Ordering::Relaxed);
+        if leaves.last().is_some_and(|&id| id >= file_from) {
+            leaves.retain(|&id| id < file_from);
+        }
         if !leaves.is_empty() {
             self.data
                 .bulk_leaves
@@ -554,7 +636,7 @@ impl Store {
     /// without indexing them: the store must then be frozen with
     /// [`Store::freeze_deferring_expr_index`], which indexes their leaves later.
     pub fn bulk_publish_exprs_unindexed(&self, n: u32) {
-        let built = self.data.bulk_built.load(Ordering::Relaxed);
+        let built = self.bulk_built_all();
         assert_eq!(built, n, "expressions {built}..{n} are not built");
         self.data.next[K_EXPR].store(n, Ordering::Release);
     }
@@ -563,7 +645,7 @@ impl Store {
     /// builds the hash index on `threads` threads (failing if two expressions are
     /// identical; the store then must not be used) and makes the expressions visible.
     pub fn bulk_index_exprs_and_publish(&self, n: u32, threads: usize) -> Result<(), String> {
-        let built = self.data.bulk_built.load(Ordering::Relaxed);
+        let built = self.bulk_built_all();
         assert_eq!(built, n, "expressions {built}..{n} are not built");
         self.bulk_index_exprs(n, threads.max(1))?;
         self.data.next[K_EXPR].store(n, Ordering::Release);
@@ -1061,6 +1143,10 @@ struct Left {
     /// One bit for each expression of the range: left.
     pending: Vec<u64>,
     rest: Vec<u32>,
+    /// spec 014 FR26: for a range of the file's part, its first id (`u32::MAX` otherwise): a
+    /// child below it is the held part's, built below `held` rather than below `ready`.
+    from: u32,
+    held: u32,
 }
 
 impl Left {
@@ -1070,7 +1156,7 @@ impl Left {
     #[inline(always)]
     fn waits(&self, k: u32, ready: u32) -> bool {
         if k < self.lo {
-            return k >= ready;
+            return self.not_built(k, ready);
         }
         let i = (k - self.lo) as usize;
         self.pending
@@ -1082,10 +1168,18 @@ impl Left {
     #[inline(always)]
     fn waits_now(&self, k: u32, ready: u32) -> bool {
         if self.rest.is_empty() {
-            k < self.lo && k >= ready
+            k < self.lo && self.not_built(k, ready)
         } else {
             self.waits(k, ready)
         }
+    }
+
+    /// Whether `k`, before the range, is not built: not below `ready`, or, a child of the held
+    /// part in a range of the file's part, not below `held` (in a range of the held part, `held`
+    /// is `ready`).
+    #[inline(always)]
+    fn not_built(&self, k: u32, ready: u32) -> bool {
+        k >= if k < self.from { self.held } else { ready }
     }
 
     fn leave(&mut self, id: u32) {
@@ -1093,6 +1187,36 @@ impl Left {
         self.pending[i / 64] |= 1 << (i % 64);
         self.rest.push(id);
     }
+}
+
+/// The node of expression `id`, its raw node in the flat block `flat` neither an application nor
+/// a binder, its children there too ([`Store::build_ids_with`]); `None` when `READY` and a child
+/// is not built (the expression is left).
+#[inline(never)]
+fn build_other<const READY: bool>(
+    id: u32,
+    cold: &impl Fn(u32) -> Cold,
+    flat: &FlatEnv<'_>,
+    leaves: &mut Vec<u32>,
+    left: &mut Left,
+    ready: u32,
+) -> Result<Option<ExprNode>, String> {
+    // Read again here, so that the caller's loop keeps it in registers.
+    let raw = flat.e(ExprId(id));
+    let c = if raw.has_cold() {
+        cold(id)
+    } else {
+        Cold::default()
+    };
+    let (kids, n) = kids_of(&raw, c, id)?;
+    if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
+        left.leave(id);
+        return Ok(None);
+    }
+    if raw.kind().is_leaf() {
+        leaves.push(id);
+    }
+    Ok(Some(ExprNode::build(raw.view(c), flat).0))
 }
 
 /// The children of expression `id`'s raw node, and an error unless it is written and they are

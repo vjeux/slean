@@ -436,7 +436,7 @@ fn a_term_nested_past_the_stack_is_declined() {
 }
 
 /// spec 014 FR1: a worker that reads its store's expressions straight from their contiguous
-/// block (`Worker<_, true>`, as `slean check` does on an export read in one block) gives the
+/// block (`Worker<_, true>`, as an export's check does on an export read in one block) gives the
 /// verdicts of one that reads them through the table (`Worker<_, false>`, as on a store built
 /// term by term), on accepted declarations and on declined ones.
 #[test]

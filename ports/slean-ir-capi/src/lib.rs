@@ -802,6 +802,46 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 }
 
+impl<O: Objects> LeanEnv<O> {
+    /// The `ConstantInfo` of `f` in the kernel environment, as the compiler reads it: never
+    /// waiting ([`constant_without_wait`]).
+    fn kernel_constant(&self, f: &Name) -> Option<lean_types::lean::declaration::ConstantInfo> {
+        let n = name_obj(intern(f));
+        constant_without_wait(
+            self.imported_module(f).is_some(),
+            lean_types::externs::init::system::io::get_task_state(&self.env().checked()),
+            || slean_lean::env::environment::find_imported(self.env(), &n),
+            || {
+                let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
+                slean_lean::env::environment::kernel_find_q(kenv, n.clone())
+                    .get()
+                    .cloned()
+            },
+        )
+    }
+}
+
+/// spec 047 FR12: a constant the compiler reads without waiting for any task: an imported one from
+/// the imported environment (`imports`: `env.base`'s constants), one of the module being elaborated
+/// from its kernel-checked environment (`checked`, `Environment.toKernelEnv`, a `Task.get`) only
+/// once that task is done (`checked_state` 2), as [`slean_ir::jit::JitEnv::decl`] takes its code
+/// (spec 015 FR10). The running code may be what produces that environment (a tactic's code,
+/// compiled while it elaborates): waiting for it there deadlocks.
+fn constant_without_wait<C>(
+    imported: bool,
+    checked_state: u8,
+    imports: impl FnOnce() -> Option<C>,
+    checked: impl FnOnce() -> Option<C>,
+) -> Option<C> {
+    if imported {
+        imports()
+    } else if checked_state == 2 {
+        checked()
+    } else {
+        None
+    }
+}
+
 /// spec 003 FR21: only an environment of multi-threaded objects compiles code, which any thread
 /// runs and the JIT's threads keep.
 impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
@@ -817,6 +857,46 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         }
         self.find_decl(intern(f), false)
             .and_then(|d| decoded_decl(d.as_obj()))
+    }
+
+    fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {
+        // spec 047 FR1: from the type of `f`'s constant ([`LeanEnv::kernel_constant`]); FR10: its
+        // purity, from its code and its callees'.
+        let arity = slean_ir::jit::JitEnv::decl(self, f)?.params().len();
+        let kernel = (|| {
+            let ci = self.kernel_constant(f)?;
+            let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
+            let mut dec = Decoder::new();
+            slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
+                .ok()
+                .flatten()
+        })();
+        let pure = slean_ir::facts::is_pure(self, f, &mut Default::default());
+        let mut d = match (kernel, pure) {
+            (Some(d), _) => d,
+            (None, true) => slean_ir::facts::DeclFacts::none(arity),
+            (None, false) => return None,
+        };
+        d.pure = pure;
+        Some(Arc::new(d))
+    }
+}
+
+impl slean_ir::facts::Callees for LeanEnv<SharedObjs> {
+    fn ir(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        slean_ir::jit::JitEnv::decl(self, f)
+    }
+
+    fn safe_def(&self, f: &Name) -> bool {
+        self.kernel_constant(f)
+            .is_some_and(|ci| slean_ir::facts::is_safe_def(LiveObj(raw(&ci))).unwrap_or(false))
+    }
+
+    fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>> {
+        let ci = self.kernel_constant(f)?;
+        let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
+        let mut dec = Decoder::new();
+        slean_ir::facts::type_binders(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity).ok()
     }
 }
 
@@ -1053,7 +1133,12 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         let sp = sym as RawLean;
         let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
         let p = abi::lookup_symbol(&name);
-        if p.is_null() {
+        // spec 015 FR4, spec 044 OQ1: in a process running sessions, a package module's
+        // initializer in an ahead-of-time library would set its `[init]` values and its
+        // initialized flag in the library's variables, for every session: the module counts as
+        // having none, so each session runs its `[init]` declarations itself (`runInitAttrForMod`'s
+        // interpreted path, which keeps each session's values), calling the library's code for them.
+        if p.is_null() || (abi::session_hooks().is_some() && abi::in_aot_library(p as usize)) {
             return abi::lean_io_result_mk_ok(abi::lean_box(0));
         }
         let f =
@@ -1071,7 +1156,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 7] {
+pub fn entry_points() -> [*const (); 10] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -1081,7 +1166,29 @@ pub fn entry_points() -> [*const (); 7] {
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::jit::aot::slean_aot_resolve as *const (),
         slean_ir::interp::slean_ir_rt_stack_escape as *const (),
+        slean_ir::interp::slean_ir_add_heartbeats as *const (),
+        slean_ir::interp::slean_aot_session_const as *const (),
+        &raw const slean_ir::abi::slean_aot_sessions as *const (),
     ]
+}
+
+#[cfg(test)]
+mod facts_tests {
+    use super::constant_without_wait;
+
+    /// spec 047 FR12: the compiler reads an imported constant from the imports, and one of the
+    /// module being elaborated from its kernel-checked environment only once that task is done:
+    /// before, it waits for nothing (the read that would wait is never made) and finds nothing.
+    #[test]
+    fn facts_never_wait_for_the_checked_environment() {
+        let waits = || -> Option<u32> { panic!("waited for the kernel-checked environment") };
+        assert_eq!(constant_without_wait(true, 0, || Some(1), waits), Some(1));
+        assert_eq!(constant_without_wait(true, 1, || Some(1), waits), Some(1));
+        assert_eq!(constant_without_wait(false, 0, || Some(1), waits), None);
+        assert_eq!(constant_without_wait(false, 1, || Some(1), waits), None);
+        let unused = || -> Option<u32> { panic!("read the imports for a constant of the module") };
+        assert_eq!(constant_without_wait(false, 2, unused, || Some(2)), Some(2));
+    }
 }
 
 #[cfg(test)]

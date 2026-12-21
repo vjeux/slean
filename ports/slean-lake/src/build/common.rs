@@ -83,7 +83,7 @@ fn jarr(v: Vec<Json>) -> Json {
     json(Obj::new_ctor(4, [LArray::from_vec(v).into_obj()], 0).finish())
 }
 
-fn pretty(j: &Json) -> String {
+pub(crate) fn pretty(j: &Json) -> String {
     slean_lean::data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
@@ -2193,7 +2193,7 @@ pub(crate) fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption:
 }
 
 /// `compileO oFile srcFile args compiler` lifted into the port (its log only).
-fn compile_o_in(
+pub(crate) fn compile_o_in(
     m: &mut JobM<'_>,
     o_file: &FilePath,
     src: &FilePath,

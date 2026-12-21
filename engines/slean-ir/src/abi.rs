@@ -143,7 +143,16 @@ static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
 /// spec 044 FR5: sets [`SessionHooks`], once, before any session runs.
 pub fn set_session_hooks(hooks: SessionHooks) {
     let _ = SESSION_HOOKS.set(hooks);
+    slean_aot_sessions.store(1, std::sync::atomic::Ordering::Release);
 }
+
+/// spec 015 FR4, spec 044 OQ1: 1 in a process running sessions ([`set_session_hooks`]), where an
+/// ahead-of-time library's object code reads a package constant through
+/// `slean_aot_session_const` rather than its module's variable, which a session shares with
+/// every other; read by object code (a load and a branch), so exported by name (spec 015 FR15).
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static slean_aot_sessions: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// spec 044 FR5: the number of the session bound to the calling thread, 0 for none or in a process
 /// that runs no sessions.
@@ -369,6 +378,14 @@ pub fn is_loaded(name: &str) -> bool {
 pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
     let p = lookup_symbol(sym);
     if p.is_null() {
+        return None;
+    }
+    // spec 015 FR4, spec 044 OQ1: in a process running sessions, a package module's initializer
+    // in an ahead-of-time library would set its `[init]` values and its initialized flag in the
+    // library's variables, process-wide: every session runs the module's `[init]` declarations
+    // itself instead (the interpreter's path, which keeps each session's values), calling the
+    // library's code for them.
+    if session_hooks().is_some() && in_aot_library(p as usize) {
         return None;
     }
     // SAFETY: `p` is a module initializer, `lean_object *(uint8_t)` returning an owned `IO`
@@ -605,6 +622,23 @@ fn native_objects() -> &'static std::sync::RwLock<std::collections::HashSet<Path
 pub fn allow_native_object(path: &Path) {
     let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     native_objects().write().unwrap().insert(p);
+}
+
+/// spec 015 FR4, spec 044 OQ1: takes the loaded ahead-of-time library `path` out of the objects
+/// whose functions implement declarations, for good: a process running sessions found one of its
+/// modules changed since it was built (rebuilt while the process ran), so no later lookup
+/// ([`lookup_native`]) returns its code, which may call the module's old version. Returns whether
+/// it was among them. The code stays mapped: what found it before keeps it (an older
+/// environment's interpreter and compiled code, for whose imports it is current).
+pub fn retire_native_object(path: &Path) -> bool {
+    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    native_objects().write().unwrap().remove(&p)
+}
+
+/// The file (canonical path) of the object holding `addr`, from `/proc/self/maps` (`None`
+/// without it: macOS, Windows).
+pub fn object_file_of(addr: usize) -> Option<PathBuf> {
+    mapped_file(addr, false)
 }
 
 /// The math functions of the C library that Lean's own `@[extern]` declarations name (`Float` and
@@ -1230,12 +1264,20 @@ fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
 /// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`, `.slean.dylib` on
 /// macOS).
 pub fn in_aot_library(addr: usize) -> bool {
-    !in_executable(addr)
-        && object_of(addr as *const c_void).is_some_and(|(file, _)| {
-            file.as_os_str()
-                .as_encoded_bytes()
-                .ends_with(format!(".slean{}", std::env::consts::DLL_SUFFIX).as_bytes())
-        })
+    let is_library = |file: &Path| {
+        file.as_os_str()
+            .as_encoded_bytes()
+            .ends_with(format!(".slean{}", std::env::consts::DLL_SUFFIX).as_bytes())
+    };
+    if in_executable(addr) {
+        return false;
+    }
+    // The process's mappings, searched by address (`dladdr` scans the object's symbols: 14% of a
+    // session's work when sessions asked it of every constant they loaded, spec 044 OQ1).
+    if let Some(file) = mapped_file(addr, false) {
+        return is_library(&file);
+    }
+    object_of(addr as *const c_void).is_some_and(|(file, _)| is_library(&file))
 }
 
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
@@ -1468,10 +1510,12 @@ lean_h! {
         (*o).m_tag = tag
     }
 
+    /// `lean_ctor_release`, the field cleared before its value is released (spec 015 FR45).
     pub fn lean_ctor_release(o: Obj, i: usize) {
         let p = lean_ctor_obj_cptr(o).add(i);
-        lean_dec(*p);
+        let old = *p;
         *p = lean_box(0);
+        lean_dec(old);
     }
 
     pub fn lean_ctor_get_usize(o: Obj, i: usize) -> usize {

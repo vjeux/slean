@@ -840,11 +840,22 @@ pub fn process_parse_cmd(
     }
     // spec 043 FR1: the later commands of a run loading a snapshot, from the snapshot when none
     // of them reads what the edited commands changed.
+    // A run being cancelled (the language server moved past its version) splices nothing.
     if old_q.is_none()
-        && let Some(spliced) = crate::reuse::batch::try_splice(
-            parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
-            &cmd_state,
-        )
+        && !slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk)
+        && let Some(spliced) = {
+            let rev_cmds = cmds.iter().fold(lean_types::List::nil(), |acc, s| {
+                lean_types::List::cons(s.clone(), acc)
+            });
+            crate::reuse::batch::try_splice(
+                parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
+                &cmd_state,
+                ctx.to_processing_context()
+                    .to_input_context()
+                    .input_string(),
+                &rev_cmds,
+            )
+        }
     {
         resolve(&prom, spliced);
         return;

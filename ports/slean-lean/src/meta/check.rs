@@ -475,7 +475,11 @@ pub fn mk_unfold_axioms_note(
                             true,
                         )
                     },
-                    &|m| m.is_def_eq(g.clone(), e.clone()),
+                    &|m| {
+                        crate::meta::whnf_shadow::rerun_with_diagnostics(|| {
+                            m.is_def_eq(g.clone(), e.clone())
+                        })
+                    },
                 )
                 .map(drop)
             },

@@ -90,11 +90,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
-        let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
-        // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
+        // spec 014 DEC-21: the type's value is checked. `check_constant_val`'s `ensure_sort(sort,
+        // type)`: Lean's `typeExpected` names the type.
+        let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+        let s = self.check_v(tv)?;
         match self.ensure_sort(s) {
             Ok(l) => Ok(l),
-            Err(err) => self.type_expected(err, cv.ty, EnvId::EMPTY, Sub::ID),
+            Err(err) => self.type_expected_value(err, tv),
         }
     }
 
@@ -126,21 +128,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
-            let ok = super::dbg_scope!(
-                self,
-                "check-value",
-                self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
-            )?;
+        // spec 014 DEC-21: the value's value is checked against the type's.
+        let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+        let (ok, vt) = if self.tag(v) == Tag::Lam && self.tag(t) == Tag::Pi {
+            let ok = super::dbg_scope!(self, "check-value", self.check_against_v(v, t))?;
             (ok, None)
         } else {
-            let vt = super::dbg_scope!(
-                self,
-                "infer-value",
-                self.infer(value, EnvId::EMPTY, Sub::ID, false)
-            )?;
+            let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
             (
-                super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
+                vt == t || super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
                 Some(vt),
             )
         };
@@ -160,7 +156,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let given = (|| {
             let vt = match vt {
                 Some(vt) => vt,
-                None => self.infer(value, EnvId::EMPTY, Sub::ID, false)?,
+                None => {
+                    let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+                    self.check_v(v)?
+                }
             };
             let mut rb = super::terms::ReadBack::new(Default::default());
             let g = self.term_of(vt, &mut rb)?;
@@ -190,7 +189,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        let r = self.check_constant_inner(c);
+        let holed = std::mem::replace(&mut self.holed, false);
+        let mut r = self.check_constant_inner(c);
+        if self.holed && r.as_ref().is_err_and(|e| e.detail.is_some()) {
+            // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
+            // local context holds them all (one whose body does not read it still shadows another
+            // of its name: `x✝`). The check that built the exception is made again with a local
+            // for every binder ([`Vk::binder_var`]); a rejection is rare.
+            self.holes_off = true;
+            r = self.check_constant_inner(c);
+            self.holes_off = false;
+        }
+        self.holed |= holed;
         if own_rb {
             self.query_rb = None;
         }
@@ -229,6 +239,44 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
+    /// The constants `value` names, each once, in the order a depth-first walk meets them.
+    fn value_constants(&self, value: ExprId) -> Vec<NameId> {
+        let mut out = Vec::new();
+        if value == ExprId::NONE {
+            return out;
+        }
+        let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
+        let mut stack = vec![value];
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match self.ex(e).shape() {
+                Shape::Const(c, _) => {
+                    if !out.contains(&c) {
+                        out.push(c);
+                    }
+                }
+                Shape::App(f, a) => {
+                    stack.push(a);
+                    stack.push(f);
+                }
+                Shape::Lam(t, b) | Shape::Pi(t, b) => {
+                    stack.push(b);
+                    stack.push(t);
+                }
+                Shape::Let(t, v) => {
+                    stack.push(self.st.let_body(e));
+                    stack.push(v);
+                    stack.push(t);
+                }
+                Shape::MData(_, x) | Shape::Proj(_, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        out
+    }
+
     fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
@@ -253,6 +301,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.block_defs.push(d.cval.name);
                 for &n in &d.all {
                     if n != d.cval.name
+                        && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
+                        && m.safety == d.safety
+                        && m.cval.level_params == d.cval.level_params
+                        && m.all == d.all
+                    {
+                        self.block_defs.push(n);
+                    }
+                }
+                // Mathlib's `compile_inductive` gives the members of its blocks (`Foo.rec✝`,
+                // `Foo.rec_1✝`, calling each other) their inductive types' `all`, none of them
+                // in it: in an export, the definitions the value names that share `d`'s
+                // safety, universe parameters and `all` are of its block. (A declaration's
+                // members get the block itself for `all`: `nbe_bridge`.)
+                for n in self.value_constants(d.value) {
+                    if n != d.cval.name
+                        && !self.block_defs.contains(&n)
                         && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
                         && m.safety == d.safety
                         && m.cval.level_params == d.cval.level_params
@@ -334,7 +398,7 @@ pub struct Worker<
     pub(crate) vk: Vk<'a, OVERLAY, FLAT, L>,
     blk: Option<Box<Vk<'a, true, FLAT, L>>>,
     store: &'a Frozen,
-    env: &'a Env,
+    env: &'a Env<'a>,
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
     steps: Option<u64>,
@@ -952,7 +1016,11 @@ fn check_nbe_impl<
         Mutex::new(Default::default());
     let in_flight = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
-    let orders = super::ConstOrders::new(store);
+    let orders = if opts.names_only_earlier {
+        super::ConstOrders::sparse(store)
+    } else {
+        super::ConstOrders::new(store)
+    };
     // A theorem whose value is left out names only earlier constants when its source says so
     // (spec 014 FR20): then checking it after a later declaration keeps what was learnt.
     let values_name_only_earlier = opts
@@ -961,7 +1029,7 @@ fn check_nbe_impl<
         .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
     // Whether the declarations name only constants before them (spec 014 FR57).
-    let early = AtomicBool::new(false);
+    let early = AtomicBool::new(opts.names_only_earlier);
     let t0 = std::time::Instant::now();
     let mut workers = 0;
     std::thread::scope(|s| {
@@ -986,7 +1054,9 @@ fn check_nbe_impl<
                 orders.fill(store, env);
             }
         };
-        if (threads > 1 && !few) || most {
+        if opts.names_only_earlier {
+            // Known from the export's reader: no pass.
+        } else if (threads > 1 && !few) || most {
             s.spawn(fill);
         } else if opts.only.is_none() {
             fill();
@@ -1211,6 +1281,9 @@ fn check_nbe_impl<
                                 }
                             }
                             checked.fetch_add(1, Ordering::Relaxed);
+                            if let Some(h) = &opts.checked {
+                                (h.0)(k);
+                            }
                             // A session past its size is dropped now rather than at the next
                             // check, its grown room given back (spec 014 FR17): a worker that
                             // checked a heavy declaration may take no other for long (the last
@@ -1529,6 +1602,49 @@ mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};
 
+    /// spec 014 DEC-21: a binder whose body does not read its variable opens no local (an arrow's
+    /// codomain and an unused binder's body are checked under the placeholder, the same value for
+    /// every such binder): checking an axiom whose type is 64 arrows opens none, and one of a
+    /// dependent function type opens its one.
+    #[test]
+    fn a_binder_its_body_does_not_read_opens_no_local() {
+        let store = slean_term::Store::new();
+        let (arrows, dependent, a, d) = {
+            let mut b = store.builder();
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let a = b.mk_name_str(NameId::ANONYMOUS, "arrows");
+            let d = b.mk_name_str(NameId::ANONYMOUS, "dependent");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let mut arrows = prop;
+            for _ in 0..64 {
+                arrows = b.mk_pi(x, prop, arrows, BinderInfo::Default);
+            }
+            let v0 = b.mk_bvar(0);
+            let dependent = b.mk_pi(x, prop, v0, BinderInfo::Default);
+            (arrows, dependent, a, d)
+        };
+        let axiom = |name, ty| {
+            ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                },
+                is_unsafe: false,
+            }))
+        };
+        let decls = vec![axiom(a, arrows), axiom(d, dependent)];
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        w.check(&decls, 0).expect("the arrows are a type");
+        assert_eq!(w.vk.lctx.len(), 0, "no local for an arrow");
+        w.check(&decls, 1).expect("a dependent function type");
+        assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
+    }
+
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
     /// the evaluation-based kernel: a mutual block whose second type's parameter has the first's
     /// type written as a redex is accepted, one whose parameter has another type is rejected.
@@ -1807,9 +1923,11 @@ mod tests {
                 v => panic!("case {j}: {v:?}"),
             }
             let kinds = w.vk.value_kinds(64);
+            // spec 014 DEC-21: a value keeps the application (whnf's `cases_unfold` jumps), no
+            // recursor's spine is made.
             assert!(
-                !kinds.contains("E.casesOn") && !kinds.contains("E.rec"),
-                "case {j}: no spine of the application or of the recursor: {kinds}"
+                !kinds.contains("E.rec"),
+                "case {j}: no spine of the recursor: {kinds}"
             );
         }
         // On `d`, which reduces to `c5`: case 5's minor premise, without the recursor's spine.

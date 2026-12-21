@@ -71,6 +71,8 @@ pub struct SimpConfig {
     pub congr_consts: bool,
     /// `instances`
     pub instances: bool,
+    /// `warnExponents`
+    pub warn_exponents: bool,
 }
 
 /// A simp theorem the host gives (`SimpTheorem`), by its handle.
@@ -86,9 +88,255 @@ pub struct OriginRef(pub u32);
 /// The bit of an [`OriginRef`] the engine made: a local hypothesis's `.fvar` origin.
 pub const LOCAL_ORIGIN: u32 = 1 << 31;
 
+/// The `trace.Meta.Tactic.simp.*` classes a call traces (`isTracingEnabledFor`), whose events
+/// the engine records ([`SimpHost::simp_trace`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SimpTraces {
+    /// `Meta.Tactic.simp.rewrite`
+    pub rewrite: bool,
+    /// `Meta.Tactic.simp.unify`
+    pub unify: bool,
+    /// `Meta.Tactic.simp.discharge`
+    pub discharge: bool,
+    /// `Meta.Tactic.simp.congr`
+    pub congr: bool,
+    /// `Meta.Tactic.simp.backwardDefEq`
+    pub backward_defeq: bool,
+    /// `Meta.Tactic.simp.heads`
+    pub heads: bool,
+    /// `Meta.Tactic.simp.ground`
+    pub ground: bool,
+    /// `congr.thm` (`mkCongrSimp?`'s choice of a constant's `congr_simp` theorem)
+    pub congr_thm: bool,
+}
+
+/// A simp theorem as `ppSimpTheorem` prints it: its origin, priority and `:perm`.
+#[derive(Clone, Copy, Debug)]
+pub struct TracedThm {
+    /// `thm.origin`
+    pub origin: OriginRef,
+    /// `thm.priority`
+    pub priority: u64,
+    /// `thm.perm`
+    pub perm: bool,
+}
+
+impl TracedThm {
+    fn of(thm: &SimpThm) -> TracedThm {
+        TracedThm {
+            origin: thm.origin,
+            priority: thm.priority,
+            perm: thm.perm,
+        }
+    }
+}
+
+/// The origin `synthesizeArgs` traces its failures with (`ppOrigin thmId`): a simp theorem's, or a
+/// congruence theorem's `.decl c.theoremName`.
+#[derive(Clone, Copy, Debug)]
+pub enum TracedOrigin {
+    /// A simp theorem's origin.
+    Simp(OriginRef),
+    /// `.decl n`
+    Decl(NameId),
+}
+
+/// `mkCongrSimpForConst? n` ([`SimpHost::simp_congr_simp_const`]).
+pub enum CongrConst {
+    /// `n.congr_simp` on the current branch: its name and its recorded argument kinds
+    /// (`congrKindsExt`, as `CongrArgKind` constructor indices; none recorded, none).
+    Found(NameId, Vec<u8>),
+    /// Lean would make it now (an environment change): the run declines for it.
+    Realize,
+    /// `none`: its reserved name's action threw or did not make it (`mkCongrSimpCore?` answers).
+    Absent,
+}
+
+/// A Lean exception the engine throws where Lean's simp throws it ([`SimpHost::simp_throw`]).
+#[derive(Clone, Copy, Debug)]
+pub enum SimpThrow {
+    /// `withIncRecDepth`'s `maxRecDepth` (a runtime exception).
+    MaxRecDepth,
+    /// ``throwError "`simp` failed: maximum number of steps exceeded"``
+    MaxSteps,
+    /// `checkSystem place`'s `throwMaxHeartbeat` (a runtime exception): the elaboration's
+    /// `maxHeartbeats` reached at `place` (`simp`, `Lean.Meta.acLt`).
+    MaxHeartbeats(&'static str),
+}
+
+/// `discharge?'`'s outcome (`DischargeResult`), which its trace node's message prints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DischargeOutcome {
+    /// `.proved`
+    Proved,
+    /// `.notProved`
+    NotProved,
+    /// `.maxDepth`
+    MaxDepth,
+    /// `.failedAssign`
+    FailedAssign,
+}
+
+/// One trace message of the native simp, its terms instantiated when it was recorded (Lean's
+/// message keeps the metavariable context of that moment).
+#[derive(Clone, Copy, Debug)]
+pub enum SimpTrace {
+    /// `trace[Meta.Tactic.simp.rewrite] "{← ppSimpTheorem thm}:{indentExpr e}\n==>{indentExpr rhs}"`
+    Rewrite {
+        /// The theorem.
+        thm: TracedThm,
+        /// The term rewritten.
+        e: ExprId,
+        /// Its rewrite.
+        rhs: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.rewrite] "{← ppSimpTheorem thm}, perm rejected {e} ==> {rhs}"`
+    PermRejected {
+        /// The theorem.
+        thm: TracedThm,
+        /// The term.
+        e: ExprId,
+        /// The rewrite rejected.
+        rhs: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.rewrite] "{← ppSimpTheorem thm}, has unassigned metavariables after
+    /// unification"`
+    UnassignedProof {
+        /// The theorem.
+        thm: TracedThm,
+    },
+    /// `trace[Meta.Tactic.simp.rewrite] "{← ppSimpTheorem thm}, resulting expression has unassigned
+    /// metavariables"`
+    UnassignedResult {
+        /// The theorem.
+        thm: TracedThm,
+    },
+    /// `trace[Meta.Tactic.simp.rewrite] "unfold {.ofConst e.getAppFn}, {e} ==> {e'}"`
+    Unfold {
+        /// `e.getAppFn`, a constant.
+        f: ExprId,
+        /// The term unfolded.
+        e: ExprId,
+        /// Its unfolding.
+        e2: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.unify] "{← ppSimpTheorem thm}, failed to unify{indentExpr lhs}\nwith{indentExpr e}"`
+    Unify {
+        /// The theorem.
+        thm: TracedThm,
+        /// Its left-hand side.
+        lhs: ExprId,
+        /// The term.
+        e: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.discharge] "{← ppOrigin thmId}, failed to assign
+    /// instance{indentExpr type}\nsynthesized value{indentExpr val}\nis not definitionally equal
+    /// to{indentExpr x}"`
+    InstanceNotDefEq {
+        /// The theorem's origin.
+        origin: TracedOrigin,
+        /// The instance's type.
+        ty: ExprId,
+        /// The instance synthesized.
+        val: ExprId,
+        /// The argument.
+        x: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.discharge] "{← ppOrigin thmId}, failed to synthesize
+    /// instance{indentExpr type}"`
+    InstanceFailed {
+        /// The theorem's origin.
+        origin: TracedOrigin,
+        /// The instance's type.
+        ty: ExprId,
+    },
+    /// The start of `discharge?'`'s `withTraceNode `Meta.Tactic.simp.discharge`: the messages up to
+    /// the matching [`SimpTrace::DischargeExit`] are its children.
+    DischargeEnter,
+    /// The end of a `discharge?'` node: its message's origin, hypothesis type (as it is then) and
+    /// outcome.
+    DischargeExit {
+        /// The theorem's origin.
+        origin: TracedOrigin,
+        /// The hypothesis's type.
+        ty: ExprId,
+        /// The outcome.
+        outcome: DischargeOutcome,
+    },
+    /// `trace[Meta.Tactic.simp.discharge] "Discharging with rfl: {e}"`
+    DischargeRfl {
+        /// The equation, under the hypothesis's binders.
+        e: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.backwardDefEq] "used `[backward_defeq]` theorem
+    /// {← ppOrigin thm.origin} to rewrite{indentExpr e}"`
+    BackwardDefEq {
+        /// The theorem's origin.
+        origin: OriginRef,
+        /// The term rewritten.
+        e: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.ground] "unfolded, {e} => {result.expr}"`
+    GroundUnfolded {
+        /// The term.
+        e: ExprId,
+        /// Its rewrite by an equation theorem.
+        r: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.ground] "delta, {e} => {eNew}"`
+    GroundDelta {
+        /// The term.
+        e: ExprId,
+        /// Its unfolding.
+        e2: ExprId,
+    },
+    /// `trace[congr.thm] "used global `{thm.proof.getAppFn}`"`
+    CongrThmGlobal {
+        /// The theorem's constant, at the function's universe levels.
+        thm: ExprId,
+    },
+    /// `trace[congr.thm] "argKind mismatch while generating congr_simp theorem for `{declName}`"`
+    CongrThmArgKinds {
+        /// The function's constant.
+        decl: NameId,
+    },
+    /// `trace[Meta.Tactic.simp.heads] "{repr e.toHeadIndex}"`
+    Heads {
+        /// The term visited.
+        e: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.congr] "processCongrHypothesis {c.theoremName} failed {hType}"`
+    CongrHypothesisFailed {
+        /// The congruence theorem.
+        name: NameId,
+        /// The hypothesis's type.
+        h_ty: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.congr] "{c.theoremName} not modified"`
+    CongrNotModified {
+        /// The congruence theorem.
+        name: NameId,
+    },
+    /// `trace[Meta.Tactic.simp.congr] "{c.theoremName} synthesizeArgs failed"`
+    CongrSynthesizeArgsFailed {
+        /// The congruence theorem.
+        name: NameId,
+    },
+    /// `trace[Meta.Tactic.simp.congr] "{c.theoremName} has unassigned metavariables"`
+    CongrUnassigned {
+        /// The congruence theorem.
+        name: NameId,
+    },
+    /// `trace[Meta.Tactic.simp.congr] "failed to synthesize instance{indentExpr clsNew}"`
+    CongrInstanceFailed {
+        /// The instance's type.
+        cls: ExprId,
+    },
+}
+
 /// A candidate of a discrimination tree: the host's theorem, or a local hypothesis's theorem the
 /// engine added (its index among [`Simp`]'s).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimpCand {
     /// The host's theorem.
     Thm(ThmRef),
@@ -160,9 +408,14 @@ pub(crate) fn mk_forall_fvars<C: SimpHost>(
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
-    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget, once the step's `heartbeats`
-    /// are charged (the engine's steps allocate no Lean objects).
-    fn simp_check_system(chk: &mut Checker<'_, Self>, heartbeats: u64) -> R<()>;
+    /// `checkSystem place` (`simp`, `Lean.Meta.acLt`), once the step's `heartbeats` are charged
+    /// (the engine's steps allocate no Lean objects): past the elaboration's heartbeat budget,
+    /// Lean's exception ([`SimpThrow::MaxHeartbeats`]).
+    fn simp_check_system(
+        chk: &mut Checker<'_, Self>,
+        heartbeats: u64,
+        place: &'static str,
+    ) -> R<()>;
 
     /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -178,6 +431,20 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         e: ExprId,
         overlay: Option<&crate::discr::Overlay>,
     ) -> R<Vec<(SimpCand, u32)>>;
+
+    /// `getMatchLiberal` on tree `i`'s `post` (or `pre`) discrimination tree (`index := false`),
+    /// at the simp index configuration, with `overlay`'s paths: the candidates, in Lean's order,
+    /// and the number of `e`'s arguments.
+    fn simp_candidates_liberal(
+        chk: &mut Checker<'_, Self>,
+        i: usize,
+        post: bool,
+        e: ExprId,
+        overlay: Option<&crate::discr::Overlay>,
+    ) -> R<(Vec<SimpCand>, u32)>;
+
+    /// `recordTheoremWithBadKeys thm` of the host's theorem `t`, under `diagnostics`.
+    fn simp_record_bad_keys(chk: &mut Checker<'_, Self>, t: ThmRef);
 
     /// A candidate's data.
     fn simp_thm(chk: &mut Checker<'_, Self>, t: ThmRef) -> R<SimpThm>;
@@ -213,10 +480,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `(← getSimpCongrTheorems).get n`: the `@[congr]` theorems for `n`, in their order.
     fn simp_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> Vec<CongrThm>;
 
-    /// `mkCongrSimpForConst? n`'s theorem when the environment has it (`n.congr_simp` on the
-    /// current branch): its name and its recorded argument kinds (`congrKindsExt`, as
-    /// `CongrArgKind` constructor indices). `None`: Lean would make it (an environment change).
-    fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> Option<(NameId, Vec<u8>)>;
+    /// `mkCongrSimpForConst? n` ([`CongrConst`]).
+    fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> CongrConst;
 
     /// The number of `Simprocs` in the context's array, none when the `simprocs` option is off.
     fn simproc_array_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -236,6 +501,35 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `recordSimpTheorem o`
     fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
 
+    /// `recordTriedSimpTheorem o`, under `diagnostics` ([`Simp::diag`]).
+    fn simp_record_tried(chk: &mut Checker<'_, Self>, o: OriginRef);
+
+    /// The trace message `ev`, of a class [`Simp::traces`] turns on.
+    fn simp_trace(chk: &mut Checker<'_, Self>, ev: SimpTrace);
+
+    /// The binder name `n` of the telescope metavariable `m`, for the messages that print it.
+    fn simp_trace_mvar_name(chk: &mut Checker<'_, Self>, m: ExprId, n: NameId);
+
+    /// The Lean exception code of Lean's threw ([`crate::throw_lean`]) caught by a `try … catch`
+    /// of Lean's simp: the host forgets it.
+    fn simp_thrown_caught(chk: &mut Checker<'_, Self>);
+
+    /// The Lean exception `what`, made and kept by the host, as [`crate::throw_lean`]'s error.
+    fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<slean_kernel::KernelError>;
+
+    /// `simpGround e` (`ground := true`) run by Lean in the context `ctx`: its step (`seval`'s
+    /// `simp`, the engine's again), its effects left in Lean's state. `None`: the term cannot be
+    /// handed over (the call declines).
+    fn simp_ground(chk: &mut Checker<'_, Self>, e: ExprId, ctx: CallCtx) -> R<Option<Step>>;
+
+    /// `withDefault <| getEqnsFor? n`'s equation theorems as `sevalGround` tries them (`.decl
+    /// eqn`, the constant as its proof, `rfl` by `isRflTheorem`); a decline where Lean would make
+    /// them (the run is run again once they are).
+    fn simp_ground_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<Vec<SimpThm>>>;
+
+    /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
+    fn simp_record_congr(chk: &mut Checker<'_, Self>, n: NameId);
+
     /// `recordSimpTheorem (.fvar x)` for a `let` variable of the question's the call unfolds.
     fn simp_record_fvar(chk: &mut Checker<'_, Self>, x: ExprId);
 
@@ -249,11 +543,31 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
     fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
 
-    /// The state's `usedTheorems`, to be put back with [`SimpHost::simp_used_rollback`].
-    fn simp_used_mark(chk: &mut Checker<'_, Self>) -> usize;
+    /// What Lean's code the closures ran wrote into the call's `Simp.State` since the last call
+    /// ([`Imported`]), if anything.
+    fn simp_imported(chk: &mut Checker<'_, Self>) -> Option<Imported>;
 
-    /// `usedTheorems` as it was at `mark` (a discharger that failed records nothing).
-    fn simp_used_rollback(chk: &mut Checker<'_, Self>, mark: usize);
+    /// What [`SimpHost::simp_cache_mark`] saves.
+    type CacheMark;
+
+    /// The cache of the `Simp.State` Lean's code the closures run in shares with the engine, to
+    /// be put back with [`SimpHost::simp_cache_restore`].
+    fn simp_cache_mark(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
+
+    /// `withPreservedCache`'s restore: that cache as it was at `mark`, and what the closures
+    /// added there since dropped for the engine too.
+    fn simp_cache_restore(chk: &mut Checker<'_, Self>, mark: Self::CacheMark);
+
+    /// What [`SimpHost::simp_used_mark`] saves.
+    type UsedMark;
+
+    /// The state's `usedTheorems`: the engine's records and those Lean's code it ran made (a
+    /// closure's, a nested call's), to be put back with [`SimpHost::simp_used_rollback`].
+    fn simp_used_mark(chk: &mut Checker<'_, Self>) -> Self::UsedMark;
+
+    /// `usedTheorems` as it was at `mark` (a discharger that failed records nothing, the code of
+    /// Lean's it ran included: `discharge?'`'s `modify fun s => { s with usedTheorems }`).
+    fn simp_used_rollback(chk: &mut Checker<'_, Self>, mark: Self::UsedMark);
 
     /// The `simp` state's `congrCache` entry for `f`: `mkCongrSimp?` caches its `none`.
     fn simp_congr_cache_none(chk: &mut Checker<'_, Self>, f: ExprId);
@@ -329,8 +643,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         ctx: CallCtx,
     ) -> R<Option<Option<ExprId>>>;
 
-    /// The `maxRecDepth` option.
-    fn simp_max_rec_depth(chk: &mut Checker<'_, Self>) -> u64;
+    /// The caller's recursion depth and the context's limit (`currRecDepth`, `maxRecDepth`).
+    fn simp_rec_depth(chk: &mut Checker<'_, Self>) -> (u64, u64);
 
     /// `LocalDecl.isImplementationDetail` of the free variable `x`.
     fn is_implementation_detail_fvar(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
@@ -373,6 +687,19 @@ pub struct CallCtx {
     pub in_dsimp: bool,
     /// The proofs `withNewLemmas` added (`addTheorem (.fvar x) x`), outermost first.
     pub new_lemmas: std::rc::Rc<[ExprId]>,
+    /// The state's `numSteps`, which Lean's code the call runs counts on from.
+    pub num_steps: u64,
+}
+
+/// What Lean's code a closure ran wrote into the `Simp.State` the engine shares with it
+/// ([`SimpHost::simp_imported`]): the cache entries the calls answered there added, and
+/// `numSteps`.
+#[derive(Default)]
+pub struct Imported {
+    /// `(e, r)` entries (`Simp.State.cache`), in the order they were added.
+    pub cache: Vec<(ExprId, Res)>,
+    /// `numSteps` after the closure.
+    pub num_steps: Option<u64>,
 }
 
 /// `Simp.Step`: a pre or post step's answer (`.done` comes from simprocs and `simpUsingDecide`).
@@ -422,8 +749,8 @@ pub struct Simp {
     /// Those theorems' paths in the first tree's `post` side.
     overlay: crate::discr::Overlay,
     /// The index of each local origin's variable's name in Meta's generator (none for a variable
-    /// that takes none).
-    local_origins: Vec<Option<u64>>,
+    /// that takes none), and the variable.
+    local_origins: Vec<(Option<u64>, ExprId)>,
 
     /// The methods' discharger is `dischargeDefault?` (another one is Lean's to run,
     /// [`SimpHost::simp_methods_discharge`]).
@@ -433,6 +760,14 @@ pub struct Simp {
     /// The methods are not the default ones (`mkMethods`): their `pre`, `post`, `dpre` and
     /// `dpost` are Lean's to run ([`SimpHost::simp_methods_step`]).
     pub custom_methods: bool,
+    /// `diagnostics`: the theorems tried and the congruence theorems tried are recorded
+    /// (`recordTriedSimpTheorem`, `recordCongrTheorem`, [`SimpHost::simp_record_tried`]).
+    pub diag: bool,
+    /// The trace classes the call traces ([`SimpHost::simp_trace`]).
+    pub traces: SimpTraces,
+    /// The methods are `mkSEvalMethods`' (the ground evaluator `seval` runs): `pre` without
+    /// `simpUsingDecide`, `post` ending with `sevalGround`, `dischargeGround`.
+    pub seval: bool,
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
@@ -441,8 +776,14 @@ pub struct Simp {
     /// `parent?`: the term whose arguments (`simpAppUsingCongr`) or body (`simpLambda`) are
     /// being simplified (`withParent`), which `simpArith` reads.
     parent: Option<ExprId>,
+    /// `inDSimp` of the call's context (a call made where `withInDSimp` holds: Lean's simprocs
+    /// then see `dsimp` mode throughout).
+    in_dsimp_ctx: bool,
     /// `congrCache`'s theorems `mkCongrSimpCore?` made, per function.
     auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<congr_core::AutoCongr>>>,
+    /// The functions whose constant's `congr_simp` theorem `mkCongrSimp?` has considered, which
+    /// it traces once (`congrCache`).
+    congr_consts: rustc_hash::FxHashSet<ExprId>,
 }
 
 impl Simp {
@@ -452,16 +793,48 @@ impl Simp {
         CallCtx {
             parent: self.parent,
             discharge_depth: self.discharge_depth,
-            in_dsimp,
+            in_dsimp: in_dsimp || self.in_dsimp_ctx,
             new_lemmas: self.local_hyps.as_slice().into(),
+            num_steps: self.num_steps,
         }
+    }
+
+    /// Takes in what Lean's code a closure ran wrote into the shared `Simp.State` ([`Imported`]):
+    /// a later visit of a term a call answered there finds its entry, as in Lean's one state.
+    fn import<C: SimpHost>(&mut self, chk: &mut Checker<'_, C>, imp: Imported) {
+        if self.cfg.memoize {
+            for (e, r) in imp.cache {
+                let k = eqv_key(chk, e);
+                if self.cache.insert(k, r).is_none() {
+                    self.cache_order.push(e);
+                }
+            }
+        }
+        if let Some(n) = imp.num_steps {
+            self.num_steps = n;
+        }
+    }
+
+    /// The call's `Simp.Context` where its caller had moved it ([`CallCtx`]'s fields: a call
+    /// Lean's code makes inside another, a discharger's own `simp` under `withIncDischargeDepth`):
+    /// the run starts from its `dischargeDepth`, `parent?` and `inDSimp`.
+    pub fn enter(&mut self, discharge_depth: u32, parent: Option<ExprId>, in_dsimp: bool) {
+        self.discharge_depth = discharge_depth;
+        self.parent = parent;
+        self.in_dsimp_ctx = in_dsimp;
     }
 
     /// The index in Meta's name generator of the name of the variable whose theorem has the local
     /// origin `o` (`.fvar x`), when it has one.
     pub fn local_origin_name(&self, o: OriginRef) -> Option<u64> {
         let k = (o.0 & !LOCAL_ORIGIN) as usize;
-        self.local_origins.get(k).copied().flatten()
+        self.local_origins.get(k).and_then(|&(n, _)| n)
+    }
+
+    /// The variable whose theorem has the local origin `o` (`.fvar x`).
+    pub fn local_origin_fvar(&self, o: OriginRef) -> Option<ExprId> {
+        let k = (o.0 & !LOCAL_ORIGIN) as usize;
+        self.local_origins.get(k).map(|&(_, x)| x)
     }
 
     /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`.
@@ -488,24 +861,17 @@ impl Simp {
             default_discharge: true,
             well_behaved_discharge: true,
             custom_methods: false,
+            diag: false,
+            traces: SimpTraces::default(),
+            seval: false,
             depth: 0,
             max_depth: u64::MAX,
             discharge_depth: 0,
             parent: None,
+            in_dsimp_ctx: false,
             auto_congr: FxHashMap::default(),
+            congr_consts: rustc_hash::FxHashSet::default(),
         }
-    }
-
-    /// Whether the configuration is one the engine models.
-    pub fn supported(&self) -> Result<(), &'static str> {
-        let c = &self.cfg;
-        if c.ground {
-            return Err("simp: ground");
-        }
-        if !c.index {
-            return Err("simp: index := false");
-        }
-        Ok(())
     }
 }
 
@@ -513,17 +879,20 @@ fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
 }
 
-/// `withIncRecDepth`: the call's depth, declining past `maxRecDepth` (Meta's error).
+/// `withIncRecDepth`: the call's depth, from the caller's (`currRecDepth`), throwing Lean's
+/// exception at the context's `maxRecDepth` (`0`: no limit).
 fn with_inc_rec_depth<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
 ) -> R<T> {
     if s.max_depth == u64::MAX {
-        s.max_depth = C::simp_max_rec_depth(chk);
+        let (curr, max) = C::simp_rec_depth(chk);
+        s.depth = curr;
+        s.max_depth = if max == 0 { u64::MAX - 1 } else { max };
     }
-    if s.depth + 1 >= s.max_depth {
-        return decline("simp: maxRecDepth");
+    if s.depth == s.max_depth {
+        return Err(C::simp_throw(chk, SimpThrow::MaxRecDepth));
     }
     s.depth += 1;
     let r = f(chk, s);
@@ -1321,6 +1690,9 @@ pub fn simp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
         if is_proof(chk, e)? {
             return Ok(Res::of(e));
         }
+        if s.traces.heads {
+            C::simp_trace(chk, SimpTrace::Heads { e });
+        }
         simp_loop(chk, s, e)
     })
 }
@@ -1363,6 +1735,36 @@ fn dand_then<C: SimpHost>(
     }
 }
 
+/// `preDefault s e` (`postDefault s e` under `is_post`) as a call's entry point (a tactic's methods
+/// call it on a subterm): the default methods' step at `e` over the call's simprocs.
+pub fn default_step<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    is_post: bool,
+) -> R<Step> {
+    // The step itself is the default one; what it recurses into (a simproc's `simp`, a
+    // discharger) runs the call's methods, a tactic's own included (`getMethods`).
+    if is_post {
+        post_default(chk, s, e)
+    } else {
+        pre_default(chk, s, e)
+    }
+}
+
+/// `rewrite? e s erased tag rflOnly` as a call's entry point (a tactic's code rewriting with a
+/// theorem tree of its own): [`rewrite`] over the host's extra tree, whose index is
+/// [`SimpHost::simp_tree_count`] (past the call's theorem sets), both its sides that tree.
+pub fn rewrite_extra<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    rfl_only: bool,
+) -> R<Option<Res>> {
+    let i = C::simp_tree_count(chk);
+    rewrite(chk, s, e, i, false, rfl_only)
+}
+
 /// `Simp.dsimp e` as a call's entry point (`dsimpMainCore`'s `dsimp e`): [`dsimp`]'s term, with no
 /// proof.
 pub fn dsimp_main<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
@@ -1395,7 +1797,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = with_inc_rec_depth(chk, s, |chk, s| {
-        C::simp_check_system(chk, STEP_HEARTBEATS)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1622,6 +2024,17 @@ fn dsimp_dpre_post<C: SimpHost>(
             "simp: the methods' dpre or dpost",
         );
     }
+    dsimp_dpre_post_default(chk, s, e, post)
+}
+
+/// `dpreDefault s e` (`dpostDefault s e` under `post`): `drewritePre` (`drewritePost`), then the
+/// `dsimprocs`.
+fn dsimp_dpre_post_default<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    post: bool,
+) -> R<DStep> {
     let mut first = DStep::Continue(None);
     for i in 0..C::simp_tree_count(chk) {
         if let Some(r) = rewrite(chk, s, e, i, post, true)? {
@@ -1677,6 +2090,9 @@ pub fn eqv_key<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 /// `simpLoop e`
 fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     with_inc_rec_depth(chk, s, |chk, s| {
+        if let Some(imp) = C::simp_imported(chk) {
+            s.import(chk, imp);
+        }
         if s.cfg.memoize {
             let k = eqv_key(chk, e);
             if let Some(&r) = s.cache.get(&k) {
@@ -1684,9 +2100,9 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             }
         }
         if s.num_steps > s.cfg.max_steps {
-            return decline("simp: maximum number of steps exceeded");
+            return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
-        C::simp_check_system(chk, STEP_HEARTBEATS)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -1980,6 +2396,9 @@ fn try_simp_congr_theorem<C: SimpHost>(
     c: &CongrThm,
     e: ExprId,
 ) -> R<Option<Res>> {
+    if s.diag {
+        C::simp_record_congr(chk, c.name);
+    }
     let parent = s.parent.replace(e);
     let r = crate::with_new_mctx_depth(chk, |chk| {
         // `mkConstWithFreshMVarLevels c.theoremName`
@@ -1993,10 +2412,10 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let ls = chk.st.intern_levels(&us);
         let thm = chk.st.mk_const(c.name, ls);
         let thm_ty = crate::infer::infer_type(chk, thm)?;
-        if has_binder_name_hint(chk, thm_ty) {
-            return decline("simp: a @[congr] theorem's binder name hint");
-        }
-        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
+        // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
+        let hint = has_binder_name_hint(chk, thm_ty);
+        let traced = s.traces.congr || s.traces.discharge;
+        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty, traced)?;
         if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
             return Ok(None);
         }
@@ -2025,17 +2444,49 @@ fn try_simp_congr_theorem<C: SimpHost>(
             let h = xs[i as usize];
             let h_ty = crate::infer::infer_type(chk, h)?;
             let h_ty = inst(chk, h_ty);
-            match process_congr_hypothesis(chk, s, h, h_ty)? {
+            // `hType.resolveBinderNameHint`
+            let h_ty = if hint {
+                handed(
+                    C::simp_resolve_binder_name_hint(chk, h_ty)?,
+                    "simp: a @[congr] theorem's binder name hint",
+                )?
+            } else {
+                h_ty
+            };
+            // `try … catch _ => return none`: an exception the closures it ran threw too, but a
+            // runtime one.
+            let processed = match process_congr_hypothesis(chk, s, h, h_ty) {
+                Err(e) if crate::thrown(&e) == Some(false) => {
+                    C::simp_thrown_caught(chk);
+                    None
+                }
+                r => r?,
+            };
+            match processed {
                 Some(true) => modified = true,
                 Some(false) => {}
                 // `catch _ => return none`
-                None => return Ok(None),
+                None => {
+                    if s.traces.congr {
+                        let name = c.name;
+                        C::simp_trace(chk, SimpTrace::CongrHypothesisFailed { name, h_ty });
+                    }
+                    return Ok(None);
+                }
             }
         }
         if !modified {
+            if s.traces.congr {
+                let name = c.name;
+                C::simp_trace(chk, SimpTrace::CongrNotModified { name });
+            }
             return Ok(None);
         }
-        if !synthesize_args(chk, s, &xs, &bis)? {
+        if !synthesize_args(chk, s, TracedOrigin::Decl(c.name), &xs, &bis)? {
+            if s.traces.congr {
+                let name = c.name;
+                C::simp_trace(chk, SimpTrace::CongrSynthesizeArgsFailed { name });
+            }
             return Ok(None);
         }
         let e_new = inst(chk, rhs);
@@ -2045,6 +2496,10 @@ fn try_simp_congr_theorem<C: SimpHost>(
             proof = mk_app_m(chk, "propext", &[proof])?;
         }
         if has_assignable_mvar(chk, proof) || has_assignable_mvar(chk, e_new) {
+            if s.traces.congr {
+                let name = c.name;
+                C::simp_trace(chk, SimpTrace::CongrUnassigned { name });
+            }
             return Ok(None);
         }
         let r = Res {
@@ -2341,15 +2796,25 @@ fn try_auto_congr_theorem<C: SimpHost>(
     // `mkCongrSimpCore?`, cached per function (`congrCache`).
     let global = match chk.st.expr_view(f) {
         ExprView::Const(c, us) if s.cfg.congr_consts => match C::simp_congr_simp_const(chk, c) {
-            None => {
+            CongrConst::Realize => {
                 return decline("simp: an automatically generated congruence theorem to make");
             }
-            Some((thm_name, thm_kinds))
-                if thm_kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() =>
-            {
-                Some(chk.st.mk_const(thm_name, us))
+            CongrConst::Absent => None,
+            CongrConst::Found(thm_name, thm_kinds) => {
+                let first = s.congr_consts.insert(f);
+                if thm_kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
+                    let thm = chk.st.mk_const(thm_name, us);
+                    if first && s.traces.congr_thm {
+                        C::simp_trace(chk, SimpTrace::CongrThmGlobal { thm });
+                    }
+                    Some(thm)
+                } else {
+                    if first && s.traces.congr_thm {
+                        C::simp_trace(chk, SimpTrace::CongrThmArgKinds { decl: c });
+                    }
+                    None
+                }
             }
-            Some(_) => None,
         },
         _ => None,
     };
@@ -2441,7 +2906,13 @@ fn try_auto_congr_theorem<C: SimpHost>(
                 } else {
                     match C::simp_synth_instance(chk, cls_new)? {
                         Some(v) => v,
-                        None => return Ok(None),
+                        None => {
+                            if s.traces.congr {
+                                let cls = inst(chk, cls_new);
+                                C::simp_trace(chk, SimpTrace::CongrInstanceFailed { cls });
+                            }
+                            return Ok(None);
+                        }
                     }
                 };
                 proof = chk.st.mk_app(proof, inst_new);
@@ -2552,7 +3023,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::simp_check_system(chk, STEP_HEARTBEATS)?;
+    C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -2730,6 +3201,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     }
     let cfg = s.cfg;
     let meta_cfg = s.meta_cfg;
+    let trace_unfold = s.traces.rewrite;
     with_cfg(chk, meta_cfg, |chk| {
         if cfg.beta && matches!(chk.st.expr_view(f), ExprView::Lam(..)) {
             // `f.isHeadBetaTargetFn false`: a lambda (an `mdata` around one is not);
@@ -2765,7 +3237,14 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             }
         }
         match unfold(chk, &cfg, e)? {
-            Some(e2) => Ok(e2),
+            Some(e2) => {
+                if trace_unfold {
+                    let f = chk.st.app_head(e);
+                    let (e, e2) = (inst(chk, e), inst(chk, e2));
+                    C::simp_trace(chk, SimpTrace::Unfold { f, e, e2 });
+                }
+                Ok(e2)
+            }
             None => fold_raw_nat_lit(chk, e),
         }
     })
@@ -3030,8 +3509,17 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     {
         return Ok(Some(Step::Visit(r)));
     }
-    // `simpMatchCore`: each equation theorem by `withReducible <| tryTheorem? e thm` (extra
-    // arguments retried).
+    Ok(simp_match_core(chk, s, e, c)?.map(Step::Visit))
+}
+
+/// `simpMatchCore matcherName e`: each equation theorem of the matcher `c` by `withReducible <|
+/// tryTheorem? e thm` (extra arguments retried), the first that applies.
+pub fn simp_match_core<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    c: NameId,
+) -> R<Option<Res>> {
     let Some(eqns) = C::simp_match_eqns(chk, c) else {
         return decline("simp: simpMatch's equation theorems");
     };
@@ -3039,7 +3527,7 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     cfg.transparency = Transparency::Reducible;
     for thm in eqns {
         if let Some(r) = with_cfg(chk, cfg, |chk| try_theorem(chk, s, e, &thm))? {
-            return Ok(Some(Step::Visit(r)));
+            return Ok(Some(r));
         }
     }
     Ok(None)
@@ -3047,7 +3535,7 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
 
 /// `simpMatchDiscrs? info e`: the discriminants simplified (`simp` where no later argument
 /// depends on them or the function is an arrow there, else `dsimp`), if one changed.
-fn simp_match_discrs<C: SimpHost>(
+pub fn simp_match_discrs<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
@@ -3113,6 +3601,11 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
             "simp: the methods' pre",
         );
     }
+    pre_default(chk, s, e)
+}
+
+/// `preDefault s e` (`preSEval s e` under `seval`).
+fn pre_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     // `rewritePre`
     let n = C::simp_tree_count(chk);
     for i in 0..n {
@@ -3123,8 +3616,11 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
     if let Some(step) = simp_match(chk, s, e)? {
         return Ok(step);
     }
-    // `userPreSimprocs >> simpUsingDecide`
+    // `userPreSimprocs >> simpUsingDecide` (`preSEval`: `userPreSimprocs`).
     let step = simproc::user_simprocs(chk, s, e, false)?.unwrap_or(Step::Continue(None));
+    if s.seval {
+        return Ok(step);
+    }
     and_then(chk, s, e, step, |chk, s, e| {
         simproc::simp_using_decide(chk, s, e)
     })
@@ -3159,18 +3655,116 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
             "simp: the methods' post",
         );
     }
+    post_default(chk, s, e)
+}
+
+/// `postDefault s e` (`postSEval s e` under `seval`).
+fn post_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     let n = C::simp_tree_count(chk);
     for i in 0..n {
         if let Some(r) = rewrite(chk, s, e, i, true, false)? {
             return Ok(Step::Visit(r));
         }
     }
-    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`ground` is off).
+    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`postSEval`:
+    // `userPostSimprocs >> sevalGround`).
     let step = simproc::user_simprocs(chk, s, e, true)?.unwrap_or(Step::Continue(None));
+    if s.seval {
+        return and_then(chk, s, e, step, seval_ground);
+    }
+    let step = and_then(chk, s, e, step, simp_ground_step)?;
     let step = and_then(chk, s, e, step, simp_arith_step)?;
     and_then(chk, s, e, step, |chk, s, e| {
         simproc::simp_using_decide(chk, s, e)
     })
+}
+
+/// `simpGround e` as a step (`ground` off: `.continue`): Lean's, whose `seval` runs `simp` with
+/// the `seval` methods and theorems, the engine's again.
+fn simp_ground_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if !s.cfg.ground {
+        return Ok(Step::Continue(None));
+    }
+    let ctx = s.call_ctx(false);
+    handed(C::simp_ground(chk, e, ctx)?, "simp: simpGround")
+}
+
+/// `sevalGround e`: a ground application of a constant neither erased nor a matcher, rewritten
+/// by the first of its equation theorems that applies (`getEqnsFor?`), or, without any, unfolded
+/// (its value at its levels, beta reduced with `useZeta`).
+fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if chk.st.expr(e).has_expr_mvar() || chk.st.expr(e).has_fvar() {
+        return Ok(Step::Continue(None));
+    }
+    let (f, args) = spine(chk, e);
+    let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
+        return Ok(Step::Continue(None));
+    };
+    if C::simp_decl_erased(chk, c) || C::is_matcher(chk, c) {
+        return Ok(Step::Continue(None));
+    }
+    if let Some(eqns) = C::simp_ground_eqns(chk, c)? {
+        for thm in eqns {
+            if let Some(r) = try_theorem(chk, s, e, &thm)? {
+                if s.traces.ground {
+                    let (e, r) = (inst(chk, e), inst(chk, r.expr));
+                    C::simp_trace(chk, SimpTrace::GroundUnfolded { e, r });
+                }
+                return Ok(Step::Visit(r));
+            }
+        }
+        return Ok(Step::Continue(None));
+    }
+    // `e.isConst`: a constant that takes arguments is not unfolded.
+    if args.is_empty() {
+        let t = crate::infer::infer_type(chk, e)?;
+        let mut cfg = chk.ctx.config();
+        cfg.transparency = Transparency::Default;
+        let t = with_cfg(chk, cfg, |chk| chk.whnf(t))?;
+        if matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
+            return Ok(Step::Continue(None));
+        }
+    }
+    // `info.hasValue && info.levelParams.length == lvls.length`
+    let Some(info) = chk.find_or_load_const(c) else {
+        return Ok(Step::Continue(None));
+    };
+    let lps = info.cval().level_params.clone();
+    let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
+    let Some(value) = chk.constant_value(c) else {
+        return Ok(Step::Continue(None));
+    };
+    if lps.len() != us.len() {
+        return Ok(Step::Continue(None));
+    }
+    let body = crate::level::instantiate_level_params(chk, value, &lps, &us);
+    let e2 = crate::beta_rev(chk, body, &args, true);
+    if s.traces.ground {
+        let (ei, e2i) = (inst(chk, e), inst(chk, e2));
+        C::simp_trace(chk, SimpTrace::GroundDelta { e: ei, e2: e2i });
+    }
+    Ok(Step::Visit(Res::of(e2)))
+}
+
+/// `dischargeGround e`: `e` simplified (`seval`'s `simp`); at `True`, `mkOfEqTrue` of its proof.
+fn discharge_ground<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<Option<ExprId>> {
+    let r = simp(chk, s, e)?;
+    // `r.expr.isTrue`
+    let t = crate::simp_arith::cleanup_annotations(chk, r.expr);
+    let tru = name(chk, "True");
+    if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
+        return Ok(None);
+    }
+    let h = get_proof(chk, r)?;
+    // `mkOfEqTrue h`: `eq_true _ h` gives `h` back, else `mkAppM ``of_eq_true #[h]`.
+    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, "eq_true", 2) {
+        return Ok(Some(a[1]));
+    }
+    mk_app_m(chk, "of_eq_true", &[h]).map(Some)
 }
 
 /// `simpArith e` as a step (`arith` off: `.continue`).
@@ -3214,6 +3808,9 @@ fn rewrite<C: SimpHost>(
     post: bool,
     rfl_only: bool,
 ) -> R<Option<Res>> {
+    if !s.cfg.index {
+        return rewrite_no_index(chk, s, e, i, post, rfl_only);
+    }
     let index_cfg = s.index_cfg;
     // `withNewLemmas` added the local hypotheses' theorems to the first tree's `post` side.
     let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
@@ -3240,7 +3837,7 @@ fn rewrite<C: SimpHost>(
         }
     }
     for (thm, extra) in cands {
-        C::simp_check_system(chk, 0)?;
+        C::simp_check_system(chk, 0, "simp")?;
         // A local hypothesis's origin is a new variable, in no erased set.
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
@@ -3250,8 +3847,103 @@ fn rewrite<C: SimpHost>(
             continue;
         }
         if let Some(r) = try_theorem_with_extra_args(chk, s, e, &thm, extra as usize)? {
+            if s.traces.backward_defeq && rfl_only && !thm.rfl && thm.backward_rfl {
+                let e = inst(chk, e);
+                let origin = thm.origin;
+                C::simp_trace(chk, SimpTrace::BackwardDefEq { origin, e });
+            }
             return Ok(Some(r));
         }
+    }
+    Ok(None)
+}
+
+/// `rewrite?`'s `rewriteNoIndex?` (`index := false`): each theorem under `e`'s root key
+/// (`getMatchLiberal`), by priority, tried on `e` with the arguments it has past the theorem's
+/// left-hand side as extra arguments; under `diagnostics`, the theorem that rewrites recorded
+/// when the index would not have found it (`diagnoseWhenNoIndex`).
+fn rewrite_no_index<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    i: usize,
+    post: bool,
+    rfl_only: bool,
+) -> R<Option<Res>> {
+    let index_cfg = s.index_cfg;
+    let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
+    let (candidates, num_args) = with_cfg(chk, index_cfg, |chk| {
+        C::simp_candidates_liberal(chk, i, post, e, overlay.as_ref())
+    })?;
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    let mut cands: Vec<(SimpThm, SimpCand)> = Vec::with_capacity(candidates.len());
+    for c in candidates {
+        let thm = match c {
+            SimpCand::Thm(t) => C::simp_thm(chk, t)?,
+            SimpCand::Local(j) => s.local_thms[j as usize].1.clone(),
+        };
+        cands.push((thm, c));
+    }
+    // `insertionSort fun e₁ e₂ => e₁.priority > e₂.priority` (stable).
+    for j in 1..cands.len() {
+        let mut k = j;
+        while k > 0 && cands[k].0.priority > cands[k - 1].0.priority {
+            cands.swap(k, k - 1);
+            k -= 1;
+        }
+    }
+    let use_backward = C::simp_use_backward_defeq(chk);
+    for (thm, cand) in cands {
+        C::simp_check_system(chk, 0, "simp")?;
+        if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
+            continue;
+        }
+        if rfl_only && !(thm.rfl || (use_backward && thm.backward_rfl)) {
+            continue;
+        }
+        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
+        let r = crate::with_new_mctx_depth(chk, |chk| {
+            let val = thm_value(chk, &thm)?;
+            let ty = crate::infer::infer_type(chk, val)?;
+            let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
+            let ty = inst(chk, ty);
+            let ty = chk.whnf(ty)?;
+            let Some((_, lhs, _)) = eq_q(chk, ty) else {
+                return decline("simp: a simp theorem that is not an equation");
+            };
+            let lhs_args = spine(chk, lhs).1.len() as u32;
+            let extra = num_args.saturating_sub(lhs_args) as usize;
+            // `e.appArg!` past `e`'s arguments (its `reduceDT` form had more): Lean's panic.
+            if extra > spine(chk, e).1.len() {
+                return decline("simp: index := false: extra arguments past the term's");
+            }
+            try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, &thm, extra)
+        })?;
+        let Some(r) = r else {
+            continue;
+        };
+        if s.traces.backward_defeq && rfl_only && !thm.rfl && thm.backward_rfl {
+            let e = inst(chk, e);
+            let origin = thm.origin;
+            C::simp_trace(chk, SimpTrace::BackwardDefEq { origin, e });
+        }
+        // `diagnoseWhenNoIndex thm`
+        if s.diag {
+            let indexed = with_cfg(chk, index_cfg, |chk| {
+                C::simp_candidates(chk, i, post, e, overlay.as_ref())
+            })?;
+            if !indexed.iter().any(|&(c, _)| c == cand) {
+                match cand {
+                    SimpCand::Thm(t) => C::simp_record_bad_keys(chk, t),
+                    SimpCand::Local(_) => {
+                        return decline("simp: a local hypothesis's theorem the index misses");
+                    }
+                }
+            }
+        }
+        return Ok(Some(r));
     }
     Ok(None)
 }
@@ -3300,13 +3992,14 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
 fn forall_meta_telescope_reducing<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
+    named: bool,
 ) -> R<(Vec<ExprId>, Vec<slean_term::BinderInfo>, ExprId)> {
     let mut xs = Vec::new();
     let mut bis = Vec::new();
     let mut t = ty;
     let mut j = 0;
     loop {
-        if let ExprView::Pi(_, d, b, bi) = chk.st.expr_view(t) {
+        if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
             let d = chk.instantiate_rev(d, &xs[j..]);
             // `mkFreshExprMVar d k n`: an instance-implicit binder's is synthetic.
             let kind = if bi == slean_term::BinderInfo::InstImplicit {
@@ -3319,6 +4012,10 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 .ctx
                 .mctx_mut()
                 .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
+            // `mkFreshExprMVar d k n`: a traced message names it by its binder.
+            if named {
+                C::simp_trace_mvar_name(chk, m, n);
+            }
             xs.push(m);
             bis.push(bi);
             t = b;
@@ -3345,7 +4042,8 @@ fn try_theorem_with_extra_args<C: SimpHost>(
 ) -> R<Option<Res>> {
     // `withNewMCtxDepth` (`incDepth`: universe metavariables of the outer depths read-only too).
     crate::with_new_mctx_depth(chk, |chk| {
-        let t = instantiate_theorem(chk, thm)?;
+        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
+        let t = instantiate_theorem(chk, thm, named)?;
         try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, num_extra)
     })
 }
@@ -3353,14 +4051,15 @@ fn try_theorem_with_extra_args<C: SimpHost>(
 /// `tryTheorem? e thm` (Lean/Meta/Tactic/Simp/Rewrite.lean, for `simpMatchCore`):
 /// `tryTheoremCore` with no extra argument, then, failing, with the arguments `e` has past the
 /// left-hand side's, in the same deeper context (what the first attempt assigned stays).
-fn try_theorem<C: SimpHost>(
+pub fn try_theorem<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
     thm: &SimpThm,
 ) -> R<Option<Res>> {
     crate::with_new_mctx_depth(chk, |chk| {
-        let t = instantiate_theorem(chk, thm)?;
+        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
+        let t = instantiate_theorem(chk, thm, named)?;
         if let Some(r) = try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, 0)? {
             return Ok(Some(r));
         }
@@ -3395,11 +4094,16 @@ struct ThmInst {
     lhs: ExprId,
 }
 
-/// [`ThmInst`] of `thm`, at the current (new) depth.
-fn instantiate_theorem<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ThmInst> {
+/// [`ThmInst`] of `thm`, at the current (new) depth; under `named`, its metavariables named by
+/// their binders for the trace messages.
+fn instantiate_theorem<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    thm: &SimpThm,
+    named: bool,
+) -> R<ThmInst> {
     let val = thm_value(chk, thm)?;
     let ty = crate::infer::infer_type(chk, val)?;
-    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
+    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
     let ty = inst(chk, ty);
     let ty = chk.whnf(ty)?;
     let Some((_, lhs, _)) = eq_q(chk, ty) else {
@@ -3428,7 +4132,9 @@ fn try_theorem_core<C: SimpHost>(
     thm: &SimpThm,
     num_extra: usize,
 ) -> R<Option<Res>> {
-    // `recordTriedSimpTheorem` writes only diagnostics, which the engine never runs under.
+    if s.diag {
+        C::simp_record_tried(chk, thm.origin);
+    }
     let mut extra = Vec::with_capacity(num_extra);
     let mut e = e;
     for _ in 0..num_extra {
@@ -3441,9 +4147,14 @@ fn try_theorem_core<C: SimpHost>(
     extra.reverse();
     let unified = with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, lhs, e))?;
     if !unified {
+        if s.traces.unify && !matches!(chk.st.expr_view(lhs), ExprView::MVar(_)) {
+            let (lhs, e) = (inst(chk, lhs), inst(chk, e));
+            let thm = TracedThm::of(thm);
+            C::simp_trace(chk, SimpTrace::Unify { thm, lhs, e });
+        }
         return Ok(None);
     }
-    if !synthesize_args(chk, s, xs, bis)? {
+    if !synthesize_args(chk, s, TracedOrigin::Simp(thm.origin), xs, bis)? {
         return Ok(None);
     }
     // `useImplicitDefEqProof thm`
@@ -3455,6 +4166,10 @@ fn try_theorem_core<C: SimpHost>(
         let p = chk.st.mk_apps(val, xs);
         let p = inst(chk, p);
         if has_assignable_mvar(chk, p) {
+            if s.traces.rewrite {
+                let thm = TracedThm::of(thm);
+                C::simp_trace(chk, SimpTrace::UnassignedProof { thm });
+            }
             return Ok(None);
         }
         Some(p)
@@ -3469,7 +4184,29 @@ fn try_theorem_core<C: SimpHost>(
     }
     // `acLt rhs e .reduceSimpleOnly`: a permutation theorem rewrites only to a smaller term.
     if thm.perm && !aclt::ac_lt(chk, rhs, e)? {
+        if s.traces.rewrite {
+            let thm = TracedThm::of(thm);
+            C::simp_trace(
+                chk,
+                SimpTrace::PermRejected {
+                    thm,
+                    e: e_inst,
+                    rhs,
+                },
+            );
+        }
         return Ok(None);
+    }
+    if s.traces.rewrite {
+        let thm = TracedThm::of(thm);
+        C::simp_trace(
+            chk,
+            SimpTrace::Rewrite {
+                thm,
+                e: e_inst,
+                rhs,
+            },
+        );
     }
     // `rhs.resolveBinderNameHint` where the theorem has a hint.
     let rhs = if has_binder_name_hint(chk, ty) {
@@ -3488,6 +4225,10 @@ fn try_theorem_core<C: SimpHost>(
     };
     // "resulting expression has unassigned metavariables": none (the theorem stays recorded).
     if has_assignable_mvar(chk, r.expr) {
+        if s.traces.rewrite {
+            let thm = TracedThm::of(thm);
+            C::simp_trace(chk, SimpTrace::UnassignedResult { thm });
+        }
         return Ok(None);
     }
     add_extra_args(chk, r, &extra).map(Some)
@@ -3498,6 +4239,7 @@ fn try_theorem_core<C: SimpHost>(
 fn synthesize_args<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
+    origin: TracedOrigin,
     xs: &[ExprId],
     bis: &[slean_term::BinderInfo],
 ) -> R<bool> {
@@ -3505,7 +4247,7 @@ fn synthesize_args<C: SimpHost>(
     for (&x, &bi) in xs.iter().zip(bis) {
         let ty = crate::infer::infer_type(chk, x)?;
         if !skip_assigned && bi == slean_term::BinderInfo::InstImplicit {
-            if !synthesize_instance(chk, x, ty)? {
+            if !synthesize_instance(chk, s, origin, x, ty)? {
                 return Ok(false);
             }
         }
@@ -3513,10 +4255,12 @@ fn synthesize_args<C: SimpHost>(
         if let ExprView::MVar(_) = chk.st.expr_view(xv) {
             // A hypothesis can be both an instance and a proposition: synthesis, then the
             // discharger.
-            if crate::synth::is_class(chk, ty)?.is_some() && synthesize_instance(chk, x, ty)? {
+            if crate::synth::is_class(chk, ty)?.is_some()
+                && synthesize_instance(chk, s, origin, x, ty)?
+            {
                 continue;
             }
-            if crate::infer::is_prop(chk, ty)? && !discharge_prime(chk, s, x, ty)? {
+            if crate::infer::is_prop(chk, ty)? && !discharge_prime(chk, s, origin, x, ty)? {
                 return Ok(false);
             }
         }
@@ -3532,19 +4276,48 @@ fn synthesize_args<C: SimpHost>(
 fn discharge_prime<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
+    origin: TracedOrigin,
     x: ExprId,
     ty: ExprId,
 ) -> R<bool> {
+    if !s.traces.discharge {
+        return discharge_prime_core(chk, s, x, ty).map(|o| o == DischargeOutcome::Proved);
+    }
+    // `withTraceNode `Meta.Tactic.simp.discharge`, its message built after the discharger.
+    C::simp_trace(chk, SimpTrace::DischargeEnter);
+    let outcome = discharge_prime_core(chk, s, x, ty)?;
+    let ty = inst(chk, ty);
+    C::simp_trace(
+        chk,
+        SimpTrace::DischargeExit {
+            origin,
+            ty,
+            outcome,
+        },
+    );
+    Ok(outcome == DischargeOutcome::Proved)
+}
+
+/// [`discharge_prime`]'s body.
+fn discharge_prime_core<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    x: ExprId,
+    ty: ExprId,
+) -> R<DischargeOutcome> {
     // `UInt32.ofNatClamp config.maxDischargeDepth`
     let max = u32::try_from(s.cfg.max_discharge_depth).unwrap_or(u32::MAX);
     if s.discharge_depth >= max {
-        return Ok(false);
+        return Ok(DischargeOutcome::MaxDepth);
     }
     let used = C::simp_used_mark(chk);
+    let cache_mark = C::simp_cache_mark(chk);
     let mark = s.cache_order.len();
     s.discharge_depth += 1;
     // Another discharger (`simp (disch := tac)`, a tactic's own) is Lean's to run.
-    let r = if s.default_discharge {
+    let r = if s.seval {
+        discharge_ground(chk, s, ty)
+    } else if s.default_discharge {
         discharge_default(chk, s, ty)
     } else {
         let ctx = s.call_ctx(false);
@@ -3557,11 +4330,18 @@ fn discharge_prime<C: SimpHost>(
         let k = eqv_key(chk, e);
         s.cache.remove(&k);
     }
+    C::simp_cache_restore(chk, cache_mark);
     match r? {
-        Some(proof) if crate::defeq::is_def_eq(chk, x, proof)? => Ok(true),
-        _ => {
+        Some(proof) => {
+            if crate::defeq::is_def_eq(chk, x, proof)? {
+                return Ok(DischargeOutcome::Proved);
+            }
             C::simp_used_rollback(chk, used);
-            Ok(false)
+            Ok(DischargeOutcome::FailedAssign)
+        }
+        None => {
+            C::simp_used_rollback(chk, used);
+            Ok(DischargeOutcome::NotProved)
         }
     }
 }
@@ -3627,7 +4407,7 @@ fn discharge_default<C: SimpHost>(
 
 /// `dischargeRfl e`: under `e`'s `∀`s (`forallTelescope`), an equation with a metavariable at
 /// the head of a side that `isDefEq` proves, by `rfl` abstracted over them (`mkLambdaFVars`).
-fn discharge_rfl<C: SimpHost>(
+pub fn discharge_rfl<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
@@ -3635,6 +4415,7 @@ fn discharge_rfl<C: SimpHost>(
     let open = chk.ctx.mctx().open_locals.len();
     let insts = C::local_instances(chk).len();
     let meta_cfg = s.meta_cfg;
+    let trace_discharge = s.traces.discharge;
     let r = (|| {
         // `forallTelescope`: a variable for each `∀` (`withLocalDecl`).
         let mut xs = Vec::new();
@@ -3657,6 +4438,10 @@ fn discharge_rfl<C: SimpHost>(
         if !with_cfg(chk, meta_cfg, |chk| crate::defeq::is_def_eq(chk, a, b))? {
             return Ok(None);
         }
+        if trace_discharge {
+            let e = inst(chk, body);
+            C::simp_trace(chk, SimpTrace::DischargeRfl { e });
+        }
         let u = get_level(chk, t)?;
         let rfl = mk_const(chk, "rfl", &[u]);
         let p = chk.st.mk_apps(rfl, &[t, a]);
@@ -3669,13 +4454,28 @@ fn discharge_rfl<C: SimpHost>(
 
 /// `synthesizeArgs.synthesizeInstance x type`: `trySynthInstance type`, then
 /// `withReducibleAndInstances <| isDefEq x val`.
-fn synthesize_instance<C: SimpHost>(chk: &mut Checker<'_, C>, x: ExprId, ty: ExprId) -> R<bool> {
+fn synthesize_instance<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &Simp,
+    origin: TracedOrigin,
+    x: ExprId,
+    ty: ExprId,
+) -> R<bool> {
     let Some(val) = C::simp_synth_instance(chk, ty)? else {
+        if s.traces.discharge {
+            let ty = inst(chk, ty);
+            C::simp_trace(chk, SimpTrace::InstanceFailed { origin, ty });
+        }
         return Ok(false);
     };
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Instances;
-    with_cfg(chk, cfg, |chk| crate::defeq::is_def_eq(chk, x, val))
+    let ok = with_cfg(chk, cfg, |chk| crate::defeq::is_def_eq(chk, x, val))?;
+    if !ok && s.traces.discharge {
+        let (ty, val, x) = (inst(chk, ty), inst(chk, val), inst(chk, x));
+        C::simp_trace(chk, SimpTrace::InstanceNotDefEq { origin, ty, val, x });
+    }
+    Ok(ok)
 }
 
 /// `hasAssignableMVar e` (Lean/Meta/HasAssignableMVar.lean): a metavariable at the context's

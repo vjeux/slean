@@ -512,9 +512,18 @@ pub mod exports {
         Ok(x)
     }
 
-    /// `dsimpImpl e` (`@[export lean_dsimp]`).
+    /// `dsimpImpl e` (`@[export lean_dsimp]`). A call Lean's code makes (a simproc's or a
+    /// tactic's `Simp.dsimp` on a term, from a closure the native simp runs or not) is answered
+    /// by the native engine as `Simp.dsimpMain`'s are (spec 027 FR27); this port's loop answers
+    /// its own `dsimp`s and the calls the engine declines.
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl", symbol = "lean_dsimp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
     pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
-        super::dsimp_impl(m, e)
+        use crate::meta::whnf_shadow::simp_native;
+        if !crate::simp::main::in_obj_loop() && !simp_native::shadow_enabled() {
+            if let Some(p) = simp_native::promote_dsimp(m, &e)? {
+                return simp_native::apply_dsimp(m, p);
+            }
+        }
+        crate::simp::main::on_obj_loop(|| super::dsimp_impl(m, e))
     }
 }

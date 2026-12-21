@@ -625,6 +625,16 @@ pub fn rewrite_q(
     tag: &str,
     rfl_only: bool,
 ) -> R<Option<SimpResult>> {
+    // A tactic's code (`norm_cast`'s squash step, `Simp.rewrite?`'s callers) is answered by the
+    // native engine (spec 027 FR27); this port's loop takes its own steps.
+    let op = crate::meta::whnf_shadow::simp_native::Op::Rewrite {
+        tree: s.as_obj().clone(),
+        erased: erased.clone(),
+        rfl_only,
+    };
+    if let Some(r) = exports::native_step::<lean_types::Option<SimpResult>>(m, e, op)? {
+        return Ok(r.get().cloned());
+    }
     if m.simp_ctx().config().index() {
         rewrite_using_index_q(m, e, s, erased, tag, rfl_only)
     } else {
@@ -1682,7 +1692,7 @@ pub fn mk_methods(
     well_behaved_discharge: bool,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
     let methods = methods_of(s.clone(), discharge_q, well_behaved_discharge);
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &s, false);
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &s, false, false);
     methods
 }
 
@@ -1708,7 +1718,7 @@ pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
     let methods = methods_of(simprocs.clone(), discharge_default_pap().into_obj(), true);
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &simprocs, true);
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &simprocs, true, false);
     methods
 }
 
@@ -1736,14 +1746,16 @@ pub fn mk_seval_methods(
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let s = crate::simp::simproc::exports::get_seval_simprocs(m)?;
     let arr: SimprocsArray = LArray::new().push(s);
-    Ok(lean_types::lean::meta::tactic::simp::types::Methods::mk(
+    let methods = lean_types::lean::meta::tactic::simp::types::Methods::mk(
         pre_seval_pap(arr.clone()).into_obj(),
         post_seval_pap(arr.clone()).into_obj(),
         dpre_default_pap(arr.clone()).into_obj(),
-        dpost_default_pap(arr).into_obj(),
+        dpost_default_pap(arr.clone()).into_obj(),
         discharge_ground_pap().into_obj(),
         true,
-    ))
+    );
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &arr, false, true);
+    Ok(methods)
 }
 
 /// `mkSEvalContext`: the `seval` theorems and the congruence theorems, configuration
@@ -1989,12 +2001,17 @@ pub mod exports {
         ))
     }
 
+    /// `tryTheorem? e thm`: the native engine's step ([`native_step`]), else this port's.
     #[lean_obj::lean_export("Lean.Meta.Simp.tryTheorem?", monad = MetaSimpM, boxed)]
     pub fn try_theorem_q(
         m: &mut SimpM<'_>,
         e: Expr,
         thm: SimpTheorem,
     ) -> R<lean_types::Option<SimpResult>> {
+        let op = crate::meta::whnf_shadow::simp_native::Op::TryTheorem(thm.clone());
+        if let Some(r) = native_step(m, &e, op)? {
+            return Ok(r);
+        }
         Ok(lean_types::Option::from_option(super::try_theorem_q(
             m, &e, &thm,
         )?))
@@ -2048,28 +2065,82 @@ pub mod exports {
     pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
         super::dpost_default(m, s, &e)
     }
+    /// `preDefault s e`. A tactic's methods' call (from a closure the native simp runs or not) is
+    /// answered by the native engine (spec 027 FR27); this port's loop takes its own steps, and
+    /// the steps the engine declines.
     #[lean_obj::lean_export("Lean.Meta.Simp.preDefault", monad = MetaSimpM, boxed)]
     pub fn pre_default(m: &mut SimpM<'_>, s: SimprocsArray, e: Expr) -> St {
-        super::pre_default(m, &s, &e)
+        default_step(m, &s, &e, false)
     }
+    /// `postDefault s e`, as [`pre_default`].
     #[lean_obj::lean_export("Lean.Meta.Simp.postDefault", monad = MetaSimpM, boxed)]
     pub fn post_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
-        super::post_default(m, s, &e)
+        default_step(m, s, &e, true)
+    }
+    /// [`pre_default`]'s and [`post_default`]'s step: the native engine's, else this port's.
+    fn default_step(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr, post: bool) -> St {
+        let op = crate::meta::whnf_shadow::simp_native::Op::Default {
+            post,
+            simprocs: s.clone(),
+        };
+        if let Some(r) = native_step(m, e, op)? {
+            return Ok(r);
+        }
+        if post {
+            super::post_default(m, s, e)
+        } else {
+            super::pre_default(m, s, e)
+        }
+    }
+    /// The native engine's answer to the step `op` a tactic's code takes at `e` (spec 027 FR27),
+    /// unless this port's loop takes it (its own steps) or the engine declines it.
+    pub(super) fn native_step<T: Value>(
+        m: &mut SimpM<'_>,
+        e: &Expr,
+        op: crate::meta::whnf_shadow::simp_native::Op,
+    ) -> R<Option<T>> {
+        use crate::meta::whnf_shadow::simp_native;
+        if crate::simp::main::in_obj_loop() || simp_native::shadow_enabled() {
+            return Ok(None);
+        }
+        match simp_native::promote_op(m, e, op)? {
+            Some(p) => Ok(Some(simp_native::apply_op(m, p)?)),
+            None => Ok(None),
+        }
     }
     #[lean_obj::lean_export("Lean.Meta.Simp.simpMatch", monad = MetaSimpM, boxed)]
     pub fn simp_match(m: &mut SimpM<'_>, e: Expr) -> St {
         super::simp_match(m, &e)
     }
+    /// `simpMatchCore matcherName e`: the native engine's step ([`native_step`]), else this
+    /// port's.
     #[lean_obj::lean_export("Lean.Meta.Simp.simpMatchCore", monad = MetaSimpM, boxed)]
     pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: Name, e: Expr) -> St {
+        let op = crate::meta::whnf_shadow::simp_native::Op::SimpMatchCore(matcher_name.clone());
+        if let Some(r) = native_step(m, &e, op)? {
+            return Ok(r);
+        }
         super::simp_match_core(m, &matcher_name, &e)
     }
+    /// `simpMatchDiscrs? info e`: the native engine's step ([`native_step`]), else this port's.
     #[lean_obj::lean_export("Lean.Meta.Simp.simpMatchDiscrs?", monad = MetaSimpM, boxed)]
     pub fn simp_match_discrs_q(
         m: &mut SimpM<'_>,
         info: lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
         e: Expr,
     ) -> R<lean_types::Option<SimpResult>> {
+        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+        let sizes = (info.num_params().to_small(), info.num_discrs().to_small());
+        if let (Some(num_params), Some(ndiscrs)) = sizes {
+            let op = crate::meta::whnf_shadow::simp_native::Op::SimpMatchDiscrs {
+                prefix: num_params + 1,
+                ndiscrs,
+                arity: crate::meta_match::match_::matcher_info::arity(&info),
+            };
+            if let Some(r) = native_step(m, &e, op)? {
+                return Ok(r);
+            }
+        }
         Ok(lean_types::Option::from_option(super::simp_match_discrs_q(
             m, &info, &e,
         )?))
@@ -2116,8 +2187,13 @@ pub mod exports {
             e.borrow(),
         )?))
     }
+    /// `dischargeRfl e`: the native engine's step ([`native_step`]), else this port's.
     #[lean_obj::lean_export("Lean.Meta.Simp.dischargeRfl", monad = MetaSimpM, boxed)]
     pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
+        let op = crate::meta::whnf_shadow::simp_native::Op::DischargeRfl;
+        if let Some(r) = native_step(m, &e, op)? {
+            return Ok(r);
+        }
         Ok(lean_types::Option::from_option(super::discharge_rfl(
             m, &e,
         )?))
