@@ -703,6 +703,12 @@ pub(crate) fn try_elab_term(
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     }
+    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
+    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
+    if lowered.ctx.node_count < 12 && lowered.names_let_fvar(m)? {
+        restore_macro_scope(m, lowered.saved_macro_scope);
+        return Ok(None);
+    }
     let arena_res = crate::meta::whnf_shadow::run_arena_elab(
         m.inner_mut(),
         expected_type_q.get(),
@@ -835,6 +841,22 @@ impl Lowered {
     /// The free variables the term names, in slot order (decoded with the question).
     pub(crate) fn fvar_objs(&self) -> &[Expr] {
         &self.ctx.fvar_objs
+    }
+
+    /// Whether the term names a `let`-bound local variable.
+    fn names_let_fvar(&self, m: &mut TermM<'_>) -> TermResult<bool> {
+        for fv in &self.ctx.fvar_objs {
+            if let ExprView::Fvar { fvar_id } = fv.view() {
+                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                    m.inner_mut(),
+                    fvar_id.clone(),
+                )?;
+                if crate::data::vocab::local_context::is_let(&decl, true) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Whether the elaboration records `TermInfo`s.
@@ -1195,27 +1217,6 @@ pub(crate) fn lower_term(
     if lctx.hyg_after_skippable_hole || lctx.node_count < min_nodes {
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
-    }
-    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
-    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
-    if lctx.node_count < 12 && !lctx.fvar_objs.is_empty() {
-        let mut has_let_fvar = false;
-        for fv in &lctx.fvar_objs {
-            if let ExprView::Fvar { fvar_id } = fv.view() {
-                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
-                    m.inner_mut(),
-                    fvar_id.clone(),
-                )?;
-                if crate::data::vocab::local_context::is_let(&decl, true) {
-                    has_let_fvar = true;
-                    break;
-                }
-            }
-        }
-        if has_let_fvar {
-            restore_macro_scope(m, saved_macro_scope);
-            return Ok(None);
-        }
     }
     Ok(Some(Lowered {
         term: lowered,
