@@ -1074,6 +1074,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         self.meta_tiers.as_ref().is_some_and(|t| t.infer_follow)
     }
 
+    fn follows_lean_fun_info(&self) -> bool {
+        self.meta_tiers.is_some()
+    }
+
     fn cache_infer_type(&self) -> bool {
         self.cache_infer_type
     }
@@ -7048,7 +7052,7 @@ const SPARE_ROOM: usize = 1 << 16;
 /// the others parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier
 /// questions grew). Inside [`rerun_with_diagnostics`], an environment whose kernel environments
 /// read the same ([`same_kernel_reads`]) and options that differ only in `diagnostics` are the
-/// same.
+/// same; elsewhere under `diagnostics` only Meta's caches outlive a question (spec 027 FR43).
 fn take_kept_caches(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     kept: Option<KeptCaches>,
@@ -7058,8 +7062,9 @@ fn take_kept_caches(
     let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
     match kept {
         Some(k)
-            if (k.base.ptr_eq(chk.ctx.env.base().as_obj())
-                || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
+            if (rerun || !chk.ctx.diag_on)
+                && (k.base.ptr_eq(chk.ctx.env.base().as_obj())
+                    || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
                 && k.async_consts_map
                     .ptr_eq(chk.ctx.env.async_consts_map().as_obj())
                 && k.local_realization_ctx_map
@@ -7069,6 +7074,7 @@ fn take_kept_caches(
                 && (k.options.addr() == chk.ctx.options.addr()
                     || rerun && same_options_but_diagnostics(&k.options, &chk.ctx.options)) =>
         {
+            chk.repeats_run = rerun;
             for (k2, mut c) in k.sets {
                 if chk.ctx.diag_on {
                     c.retain_closed_whnf(&chk.st);

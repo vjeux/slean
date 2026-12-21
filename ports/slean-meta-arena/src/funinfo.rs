@@ -63,7 +63,7 @@ pub struct FullParamInfo {
 
 /// `getFunInfoNArgs f n`, `getFunInfo f` for `n` = `usize::MAX` (`checkFunInfoCache`): where
 /// the engine follows Meta's caches
-/// ([`ArenaCtx::follows_lean_caches`]), Meta computes `f`'s information in the question's context
+/// ([`ArenaCtx::follows_lean_fun_info`]), Meta computes `f`'s information in the question's context
 /// on a miss of its own cache, its telescopes taking the generator's names, unless `f` is a
 /// constant without universe metavariables, whose information `realizeValue` computes elsewhere:
 /// the engine computes it there in full, files it for Meta's cache, and takes the same names.
@@ -103,13 +103,10 @@ fn fun_info_here<C: ArenaCtx>(
     f: ExprId,
     n: usize,
 ) -> R<std::rc::Rc<[ParamInfo]>> {
-    if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
+    if !chk.ctx.follows_lean_fun_info() || chk.ctx.mctx().silent > 0 {
         // Worked out without names: the engine's memo keeps it from question to question, and
         // the names a question takes must not depend on what the memo kept (spec 001 DEC-9).
-        chk.ctx.mctx_mut().silent += 1;
-        let r = engine_fun_info(chk, f, n);
-        chk.ctx.mctx_mut().silent -= 1;
-        return r;
+        return silently(chk, |chk| engine_fun_info(chk, f, n));
     }
     let lkey = (chk.ctx.lean_config_key(), f, n as u32);
     if !realized(chk, f)
@@ -131,8 +128,19 @@ fn fun_info_here<C: ArenaCtx>(
         return Ok(infos);
     }
     // What Meta's cache (or `realizeValue`) holds: worked out without names.
+    silently(chk, |chk| engine_fun_info(chk, f, n))
+}
+
+/// Runs `k` for an answer Meta's caches (or `realizeValue`'s) already hold: it takes none of the
+/// generator's names and counts no unfolding under `diagnostics`.
+fn silently<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
     chk.ctx.mctx_mut().silent += 1;
-    let r = engine_fun_info(chk, f, n);
+    let unfolds = chk.unfolds.take();
+    let r = k(chk);
+    chk.unfolds = unfolds;
     chk.ctx.mctx_mut().silent -= 1;
     r
 }
@@ -166,7 +174,7 @@ fn full_fun_info_here<C: ArenaCtx>(
 ) -> R<std::rc::Rc<FullFunInfo>> {
     let mut cfg = chk.ctx.config();
     let key = (cfg.transparency, f, n as u32);
-    let names = chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && {
+    let names = chk.ctx.follows_lean_fun_info() && chk.ctx.mctx().silent == 0 && {
         let lkey = (chk.ctx.lean_config_key(), f, n as u32);
         !realized(chk, f)
             && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
@@ -194,9 +202,9 @@ fn full_fun_info_here<C: ArenaCtx>(
             .insert(key, full.clone());
         return Ok(full);
     }
-    chk.ctx.mctx_mut().silent += 1;
-    let full = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true));
-    chk.ctx.mctx_mut().silent -= 1;
+    let full = silently(chk, |chk| {
+        C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))
+    });
     let full = std::rc::Rc::new(full?);
     chk.ctx
         .mctx_mut()
