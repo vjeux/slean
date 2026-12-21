@@ -73,11 +73,279 @@ pub fn ensure_arg_type(m: &mut TermM<'_>, f: Expr, arg: Expr, expected_type: Exp
 
 /// `mkProjAndCheck structName idx e`: the projection, refused when it would project a
 /// non-proposition out of a proof.
+/// `Lean.Elab.Term.mkProjUsingRec` (Lean v4.38 `Lean/Elab/App.lean`): builds a projection from a
+/// propositional structure that does not support kernel `.proj` (`hasProjections == false`) via
+/// its recursor `Struct.rec`.
+fn mk_proj_using_rec(
+    m: &mut MetaM<'_>,
+    e_type: Expr,
+    idx: usize,
+    e: &Expr,
+) -> Result<Option<Expr>> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    let e_type = m.instantiate_mvars(e_type);
+    let e_type = m.whnf(e_type)?;
+    let fn_ = crate::data::vocab::expr::get_app_fn_prime(&e_type);
+    let Some((struct_val, struct_lvls, ctor_val)) =
+        crate::meta::imports::match_const_structure(m, &fn_)?
+    else {
+        return Ok(None);
+    };
+    if struct_val.has_projections() {
+        return Ok(None);
+    }
+    let struct_name = struct_val.to_constant_val().name().clone();
+    let rec_name = crate::data::vocab::declaration::mk_rec_name(struct_name);
+    let num_params = struct_val.num_params().to_small().unwrap_or(usize::MAX);
+    let ctor_name = ctor_val.to_constant_val().name().clone();
+
+    fn mk_type(
+        m: &mut MetaM<'_>,
+        e_type: &Expr,
+        prevs: &[Expr],
+        struct_lvls: &lean_types::List<lean_types::lean::level::Level>,
+        num_params: usize,
+        ctor_name: &Name,
+        idx: usize,
+        e: &Expr,
+    ) -> Result<Option<Expr>> {
+        use crate::meta::basic::MetaOps as _;
+        use lean_types::lean::expr::ExprView;
+        let struct_args = crate::data::vocab::expr::get_app_args(e_type.clone());
+        if struct_args.len() < num_params {
+            return Ok(None);
+        }
+        let param_args = LArray::from_vec(struct_args.iter().take(num_params).cloned().collect());
+        let ctor_const = Expr::r#const(ctor_name.clone(), struct_lvls.clone());
+        let mut ctor_type =
+            crate::meta::infer_type::exports::infer_app_type(m, ctor_const, &param_args)?;
+        for prev in prevs.iter().take(idx) {
+            ctor_type = m.whnf(ctor_type)?;
+            match ctor_type.view() {
+                ExprView::ForallE { body, .. } => {
+                    ctor_type = if crate::data::vocab::expr::has_loose_bvars(body) {
+                        slean_leanobj::instantiate::instantiate1(body, prev)
+                    } else {
+                        body.clone()
+                    };
+                }
+                _ => return Ok(None),
+            }
+        }
+        ctor_type = m.whnf(ctor_type)?;
+        match ctor_type.view() {
+            ExprView::ForallE { binder_type, .. } => {
+                let d = crate::data::vocab::expr2::consume_type_annotations(binder_type.clone());
+                let ka = crate::meta::kabstract::exports::kabstract(
+                    m,
+                    d,
+                    e.clone(),
+                    lean_types::init::meta_types::Occurrences::all(),
+                )?;
+                Ok(Some(ka))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn mk_proj(
+        m: &mut MetaM<'_>,
+        e_type: &Expr,
+        struct_lvls: &lean_types::List<lean_types::lean::level::Level>,
+        num_params: usize,
+        ctor_name: &Name,
+        rec_name: &Name,
+        idx: usize,
+        ty: Expr,
+        e: &Expr,
+    ) -> Result<Option<Expr>> {
+        let motive = Expr::lam(
+            name_of(&["e"]),
+            e_type.clone(),
+            ty,
+            lean_types::lean::expr::BinderInfo::Default,
+        );
+        let params: Vec<Expr> = crate::data::vocab::expr::get_app_args(e_type.clone())
+            .iter()
+            .cloned()
+            .collect();
+        let cinfo = crate::core::rt::monad_env::get_const_info(m, ctor_name.clone())?;
+        let ctor_ty = crate::env::environment::instantiate_type_level_params(&cinfo, struct_lvls);
+        let params_cl = params.clone();
+        let minor =
+            crate::meta::basic::MetaOps::forall_telescope(m, ctor_ty, false, |m, xs, _| {
+                if num_params + idx >= xs.len() {
+                    return Ok(None);
+                }
+                let tail = LArray::from_vec(xs[num_params..].to_vec());
+                let lam = crate::meta::binding::exports::mk_lambda_fvars(
+                    m,
+                    &tail,
+                    xs[num_params + idx].clone(),
+                    false,
+                    true,
+                    false,
+                    true,
+                    lean_types::lean::expr::BinderInfo::Default,
+                )?;
+                let replaced = crate::meta::basic_misc::replace_fvars_m(
+                    m,
+                    lam,
+                    &LArray::from_vec(xs[..num_params].to_vec()),
+                    &LArray::from_vec(params_cl.iter().take(num_params).cloned().collect()),
+                )?;
+                Ok(Some(replaced))
+            })?;
+        let Some(minor) = minor else {
+            return Ok(None);
+        };
+        let mut all_args = params;
+        all_args.push(motive);
+        all_args.push(minor);
+        all_args.push(e.clone());
+        Ok(Some(crate::data::vocab::expr::mk_app_n(
+            Expr::r#const(rec_name.clone(), struct_lvls.clone()),
+            &LArray::from_vec(all_args),
+        )))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn go(
+        m: &mut MetaM<'_>,
+        e_type: &Expr,
+        prevs: Vec<Expr>,
+        struct_lvls: &lean_types::List<lean_types::lean::level::Level>,
+        num_params: usize,
+        ctor_name: &Name,
+        rec_name: &Name,
+        i: usize,
+        idx: usize,
+        e: &Expr,
+    ) -> Result<Option<Expr>> {
+        let Some(ty) = mk_type(m, e_type, &prevs, struct_lvls, num_params, ctor_name, i, e)? else {
+            return Ok(None);
+        };
+        if i < idx {
+            let Some(prev) = mk_proj(
+                m,
+                e_type,
+                struct_lvls,
+                num_params,
+                ctor_name,
+                rec_name,
+                i,
+                ty,
+                e,
+            )?
+            else {
+                return Ok(None);
+            };
+            let prev_ty = crate::meta::infer_type::exports::infer_type_imp(m, prev.clone())?;
+            crate::meta::basic::MetaOps::with_let_decl(
+                m,
+                name_of(&["p"]),
+                prev_ty,
+                prev,
+                false,
+                0,
+                |m, p| {
+                    let mut next = prevs;
+                    next.push(p);
+                    go(
+                        m,
+                        e_type,
+                        next,
+                        struct_lvls,
+                        num_params,
+                        ctor_name,
+                        rec_name,
+                        i + 1,
+                        idx,
+                        e,
+                    )
+                },
+            )
+        } else {
+            let Some(proj) = mk_proj(
+                m,
+                e_type,
+                struct_lvls,
+                num_params,
+                ctor_name,
+                rec_name,
+                i,
+                ty.clone(),
+                e,
+            )?
+            else {
+                return Ok(None);
+            };
+            let r_type = slean_leanobj::instantiate::instantiate1(&ty, e);
+            if !crate::meta::infer_type::exports::is_prop(m, r_type.clone())? {
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            MessageData::compose(
+                                MessageData::compose(
+                                    text(
+                                        "Invalid projection: Cannot project a value of non-propositional type",
+                                    ),
+                                    crate::data::vocab::message_format::indent_expr_port(r_type),
+                                ),
+                                text("\nfrom the expression"),
+                            ),
+                            crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                        ),
+                        text("\nwhich has propositional type"),
+                    ),
+                    crate::data::vocab::message_format::indent_expr_port(e_type.clone()),
+                );
+                return crate::elab::app::throw_named_error_meta_spec(
+                    m,
+                    ::lean_obj::retype(PROJ_NON_PROP_FROM_PROP.get().clone()),
+                    ::lean_obj::retype(msg),
+                )
+                .map(|_| unreachable!("throwNamedError returns no value"));
+            }
+            let res = crate::meta::binding::exports::mk_let_fvars(
+                m,
+                &LArray::from_vec(prevs),
+                proj,
+                true,
+                true,
+                lean_types::lean::expr::BinderInfo::Default,
+            )?;
+            Ok(Some(res))
+        }
+    }
+
+    go(
+        m,
+        &e_type,
+        Vec::new(),
+        &struct_lvls,
+        num_params,
+        &ctor_name,
+        &rec_name,
+        0,
+        idx,
+        e,
+    )
+}
+
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mkProjAndCheck", boxed)]
 pub fn mk_proj_and_check(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr) -> Result<Expr> {
-    let r = crate::data::vocab::expr::mk_proj(struct_name, idx, e.clone());
     let e_type = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     if crate::meta::infer_type::exports::is_prop(m, e_type.clone())? {
+        if let Some(idx_u) = idx.to_small()
+            && let Some(fake_proj) = mk_proj_using_rec(m, e_type.clone(), idx_u, &e)?
+        {
+            return Ok(fake_proj);
+        }
+        let r = crate::data::vocab::expr::mk_proj(struct_name, idx, e.clone());
         let r_type = crate::meta::infer_type::exports::infer_type_imp(m, r.clone())?;
         if !crate::meta::infer_type::exports::is_prop(m, r_type.clone())? {
             let msg = MessageData::compose(
@@ -105,8 +373,9 @@ pub fn mk_proj_and_check(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr
             )
             .map(|_| unreachable!("throwNamedError returns no value"));
         }
+        return Ok(r);
     }
-    Ok(r)
+    Ok(crate::data::vocab::expr::mk_proj(struct_name, idx, e))
 }
 
 /// `synthesizeAppInstMVars instMVars app`: the instance arguments synthesized now, or registered
@@ -1910,6 +2179,18 @@ pub fn elab_elim_mk_motive(
             discr.clone(),
             Occurrences::all(),
         )?;
+        // Lean v4.38 (`Lean/Elab/App.lean`, lean4#16703): eta-reduce motive when possible.
+        if let lean_types::lean::expr::ExprView::App { r#fn, arg } = motive_body.view()
+            && matches!(
+                arg.view(),
+                lean_types::lean::expr::ExprView::Bvar { de_bruijn_index }
+                    if de_bruijn_index.to_small() == Some(0)
+            )
+            && !crate::data::vocab::expr::has_loose_bvars(r#fn)
+        {
+            motive = r#fn.clone();
+            continue;
+        }
         let t = crate::meta::infer_type::exports::infer_type_imp(m, discr)?;
         let t = ::lean_obj::retype(crate::elab::app::instantiate_mvars_meta_spec(m, t)?);
         // transform t (usedLetOnly := true) with the default callbacks

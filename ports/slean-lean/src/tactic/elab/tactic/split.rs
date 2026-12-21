@@ -86,14 +86,22 @@ pub fn trace_hint() -> lean_types::lean::message::MessageData {
     crate::meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), LArray::new())
 }
 
-/// `mkCasesHint type`: `.ofLazyM`, the hint to use `cases` on a conjunction, pair or structure.
-pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData {
+/// `mkDestructHint isGoal type` (Lean v4.38 `Lean/Elab/Tactic/Split.lean`, lean4#17170): suggests
+/// `constructor` on goals and `cases` on hypotheses.
+pub fn mk_destruct_hint(
+    is_goal: bool,
+    ty: &lean_types::lean::expr::Expr,
+) -> lean_types::lean::message::MessageData {
     let f = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
-        vec![ty.clone().into_obj()],
+        vec![
+            ty.clone().into_obj(),
+            lean_obj::Obj::boxed(usize::from(is_goal)),
+        ],
         0,
         |m, caps, _| {
             use lean_types::lean::expr::{Expr, ExprView};
             let ty = Expr::cast_ref(&caps[0]);
+            let is_goal = caps[1].unbox() != Some(0);
             let is_fn_structure_const = |t: &Expr| -> bool {
                 if let ExprView::Const { decl_name, .. } =
                     crate::data::vocab::expr::get_app_fn(t).view()
@@ -116,15 +124,24 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
                 None
             };
             let r = match kind {
-                Some(k) => crate::data::vocab::message::message_hint_prime(msg(&format!(
-                    "If you meant to destruct this {k}, use the `cases` tactic instead"
-                ))),
+                Some(k) => crate::data::vocab::message::message_hint_prime(msg(&if is_goal {
+                    format!(
+                        "If you meant to split this {k} into its components, use the `constructor` tactic instead"
+                    )
+                } else {
+                    format!("If you meant to destruct this {k}, use the `cases` tactic instead")
+                })),
                 None => nil(),
             };
             Ok(r.into_obj())
         },
     );
     crate::meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), LArray::new())
+}
+
+/// `mkCasesHint type` (compatibility wrapper).
+pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData {
+    mk_destruct_hint(false, ty)
 }
 
 /// `throwCouldNotSplitGoal mvarId`.
@@ -135,7 +152,7 @@ pub fn throw_could_not_split_goal(
     let ty = crate::tactic::meta::tactic::util::get_type(m, g)?;
     let text = cat(vec![
         msg("Could not split an `if` or `match` expression in the goal"),
-        mk_cases_hint(&ty),
+        mk_destruct_hint(true, &ty),
         trace_hint(),
     ]);
     crate::tactic::meta::tactic::util::throw_tactic_ex(m, &names::simple("split"), g, Some(&text))
