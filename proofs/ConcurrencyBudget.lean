@@ -936,27 +936,29 @@ theorem bug_32bit_div_truncation_and_hybrid_cgroup :
 def fairShare (cap sessions : Nat) : Nat :=
   max 1 (cap / max 1 sessions)
 
-/-- `run_spread` √-first-wave helper count (`concurrency.rs:522`):
-    `first = (helpers + 1).isqrt().max(1) - 1`. -/
-def firstWaveHelpers (helpers : Nat) : Nat :=
-  max 1 (Nat.sqrt (helpers + 1)) - 1
+/-- `run_spread` first-wave helper count (`concurrency.rs:526`, `7dc90643c`):
+    `if items <= 2 * (helpers + 1) { helpers } else { (helpers + 1).isqrt().max(1) - 1 }`. -/
+def firstWaveHelpers (items helpers : Nat) : Nat :=
+  if items ≤ 2 * (helpers + 1) then helpers else max 1 (Nat.sqrt (helpers + 1)) - 1
 
 /-- `Burst.share` minimum window length (`concurrency.rs:528`):
     `items.div_ceil(budget()).min(items.isqrt()).max(1)`. -/
 def windowShare (items budgetCap : Nat) : Nat :=
   max 1 (min ((items + budgetCap - 1) / max 1 budgetCap) (Nat.sqrt items))
 
-theorem firstWaveHelpers_le (helpers : Nat) : firstWaveHelpers helpers ≤ helpers := by
+theorem firstWaveHelpers_le (items helpers : Nat) : firstWaveHelpers items helpers ≤ helpers := by
   unfold firstWaveHelpers
-  have h1 : Nat.sqrt (helpers + 1) ≤ helpers + 1 := by
-    have hsq := Nat.sqrt_le (helpers + 1)
-    cases h : Nat.sqrt (helpers + 1) with
-    | zero => omega
-    | succ k =>
-      have hge : k + 1 ≤ (k + 1) * (k + 1) := Nat.le_mul_self (k + 1)
-      rw [h] at hsq
-      omega
-  omega
+  split
+  · exact Nat.le_refl helpers
+  · have h1 : Nat.sqrt (helpers + 1) ≤ helpers + 1 := by
+      have hsq := Nat.sqrt_le (helpers + 1)
+      cases h : Nat.sqrt (helpers + 1) with
+      | zero => omega
+      | succ k =>
+        have hge : k + 1 ≤ (k + 1) * (k + 1) := Nat.le_mul_self (k + 1)
+        rw [h] at hsq
+        omega
+    omega
 
 /-- **Theorem 5.4b (`fair_share_and_sessions_bounds`, `concurrency.rs:30, 62–64, 77, 134–146`,
     `spec.rs:798`, `prevalidate.rs:264`):**
@@ -1026,11 +1028,23 @@ structure WaveBurstState where
   finished   : Nat
   deriving Inhabited
 
-def initWaveBurst (helpers : Nat) : WaveBurstState :=
-  let first := firstWaveHelpers helpers
+def initWaveBurst (items helpers : Nat) : WaveBurstState :=
+  let first := firstWaveHelpers items helpers
   { left := helpers - first, workers := 1 + first, warming := 1 + first, waveId := 0,
     windowOpen := false, reported := 0, reportedIn := fun _ => none,
     openWave := decide (first < helpers), active := 1 + first, finished := 0 }
+
+/-- **Corollary (`few_items_starts_all_helpers_no_wave`, `7dc90643c`):**
+    When `items ≤ 2 * (helpers + 1)`, every lent helper starts in wave 0 (`workers = 1 + helpers`,
+    `left = 0`, `openWave = false`), so `Burst::done` returns immediately with zero window and zero
+    follow-on wave while still preserving `left + (workers - 1) = helpers`! -/
+theorem few_items_starts_all_helpers_no_wave (items helpers : Nat)
+    (hfew : items ≤ 2 * (helpers + 1)) :
+    let s := initWaveBurst items helpers
+    s.left = 0 ∧ s.workers = 1 + helpers ∧ s.openWave = false ∧ s.left + (s.workers - 1) = helpers := by
+  unfold initWaveBurst firstWaveHelpers
+  simp only [hfew, ↓reduceIte, Nat.sub_self, Nat.lt_irrefl, decide_false]
+  exact ⟨trivial, trivial, trivial, by omega⟩
 
 def reportedCount (s : WaveBurstState) : Nat :=
   sumRange (fun wid => if s.reportedIn wid == some s.waveId then 1 else 0) s.workers
@@ -1090,13 +1104,14 @@ inductive WaveBurstStep (helpers : Nat) : WaveBurstState → WaveBurstState → 
   | workerFinish {s} (hact : 0 < s.active) :
       WaveBurstStep helpers s { s with active := s.active - 1, finished := s.finished + 1 }
 
-inductive WaveBurstReach (helpers : Nat) : WaveBurstState → Prop where
-  | init : WaveBurstReach helpers (initWaveBurst helpers)
-  | step {s s'} : WaveBurstReach helpers s → WaveBurstStep helpers s s' → WaveBurstReach helpers s'
+inductive WaveBurstReach (items helpers : Nat) : WaveBurstState → Prop where
+  | init : WaveBurstReach items helpers (initWaveBurst items helpers)
+  | step {s s'} : WaveBurstReach items helpers s → WaveBurstStep helpers s s' → WaveBurstReach items helpers s'
 
-/-- **Theorem 5.5 (`wave_burst_safety_and_termination`, `concurrency.rs:304–557`, `711e69867`):**
-    For EVERY upfront permit grant `helpers : Nat` (starting with √-first-wave `1 + firstWaveHelpers helpers`
-    workers inside `std::thread::scope`) and EVERY reachable state `s` of `Burst`/`Wave`:
+/-- **Theorem 5.5 (`wave_burst_safety_and_termination`, `concurrency.rs:304–557`, `711e69867` + `7dc90643c`):**
+    For EVERY upfront permit grant `helpers : Nat` and work size `items : Nat` (starting all helpers
+    at once when `items ≤ 2 * (helpers + 1)` or √-first-wave `1 + isqrt(helpers + 1).max(1) - 1`
+    otherwise, inside `std::thread::scope`) and EVERY reachable state `s` of `Burst`/`Wave`:
     1. **Exact permit/worker conservation:** `s.left + (s.workers - 1) = helpers` and `1 ≤ s.workers`
        (so spawned helpers `s.workers - 1 ≤ helpers` NEVER exceed acquired `Permits`!);
     2. **Strict concurrency cap:** `s.workers = s.active + s.finished` and `s.active ≤ 1 + helpers`;
@@ -1108,8 +1123,8 @@ inductive WaveBurstReach (helpers : Nat) : WaveBurstState → Prop where
        and once `openWave = false`, NO step ever re-opens `openWave` or spawns another helper!
     5. **Clean `std::thread::scope` join:** when `s.active = 0`, `s.finished = s.workers` (every spawned
        scoped helper + caller joined cleanly even when work ran out before all workers reported!). -/
-theorem wave_burst_safety_and_termination {helpers : Nat} {s : WaveBurstState}
-    (hr : WaveBurstReach helpers s) :
+theorem wave_burst_safety_and_termination {items helpers : Nat} {s : WaveBurstState}
+    (hr : WaveBurstReach items helpers s) :
     s.left + (s.workers - 1) = helpers ∧
     1 ≤ s.workers ∧
     s.workers = s.active + s.finished ∧
@@ -1134,7 +1149,7 @@ theorem wave_burst_safety_and_termination {helpers : Nat} {s : WaveBurstState}
     induction hr with
     | init =>
       unfold initWaveBurst; dsimp only
-      have hfle := firstWaveHelpers_le helpers
+      have hfle := firstWaveHelpers_le items helpers
       refine ⟨by omega, by omega, by omega, Nat.le_refl _, by omega, Nat.zero_le _,
               fun _ _ h => (by cases h), fun _ _ _ h => (by cases h), fun _ h => (by cases h)⟩
     | @step s0 _ _ hst ih =>
@@ -1382,6 +1397,7 @@ theorem occupying_and_demand_worker_compose_exact {room M : Nat} (s : SignedBudg
 #print axioms acquire_worker_join_and_capacity_bounds
 #print axioms bug_32bit_div_truncation_and_hybrid_cgroup
 #print axioms fair_share_and_sessions_bounds
+#print axioms few_items_starts_all_helpers_no_wave
 #print axioms wave_burst_safety_and_termination
 #print axioms wave_failed_spawn_never_opens_window
 #print axioms spec_pool_wave_grow_starting_inv
