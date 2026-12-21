@@ -1475,7 +1475,32 @@ impl<'e> Loader<'e> {
 /// Lean's name for `n`, made from its components in `t`: the store's names (whose ids stay what
 /// they are for the life of the store) kept in `cache`, the overlay's made again each
 /// time (the checker may start a new session between two loads, which drops its overlay's ids).
+/// Whether `n` is the top-level [`ANONYMOUS_STAND_IN`] name (spec 014 FR20).
+fn is_stand_in<T: Terms>(n: NameId, t: &T) -> bool {
+    matches!(
+        t.name(n).view(),
+        NameView::Str(NameId::ANONYMOUS, s) if t.str(s) == ANONYMOUS_STAND_IN
+    )
+}
+
+/// `n` as a Lean `Name`, the store's ids (names that do not carry `LOCAL_BIT`: fixed for what
+/// they are for the life of the store) kept in `cache`, the overlay's made again each
+/// time (the checker may start a new session between two loads, which drops its overlay's ids).
+///
+/// Only the top-level stand-in id maps back to `Name.anonymous` (spec 014 FR20); parent
+/// components named `"\0anonymous"` are preserved verbatim and never aliased to `_root_`.
 fn lean_name<T: Terms>(
+    n: NameId,
+    t: &T,
+    cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
+) -> Name {
+    if is_stand_in(n, t) {
+        return Name::anonymous();
+    }
+    lean_name_raw(n, t, cache)
+}
+
+fn lean_name_raw<T: Terms>(
     n: NameId,
     t: &T,
     cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
@@ -1486,10 +1511,8 @@ fn lean_name<T: Terms>(
     }
     let o = match t.name(n).view() {
         NameView::Anonymous => Name::anonymous(),
-        // The fast kernel's name for the anonymous constant (spec 014 FR20).
-        NameView::Str(NameId::ANONYMOUS, s) if t.str(s) == ANONYMOUS_STAND_IN => Name::anonymous(),
-        NameView::Str(p, s) => Name::str(lean_name(p, t, cache), LString::new(t.str(s))),
-        NameView::Num(p, k) => Name::num(lean_name(p, t, cache), lean_obj::Nat::from_u64(k)),
+        NameView::Str(p, s) => Name::str(lean_name_raw(p, t, cache), LString::new(t.str(s))),
+        NameView::Num(p, k) => Name::num(lean_name_raw(p, t, cache), lean_obj::Nat::from_u64(k)),
     };
     if held {
         cache
@@ -1963,12 +1986,13 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         &known.kvt,
         &known.memo,
     ));
-    let buffers = known.buffers.take().unwrap_or_else(|| {
-        // spec 014 FR23: a closed constant's value one check computed, for the checks after it.
-        let mut b = slean_kernel::nbe::Buffers::small();
-        b.keep_closed_values();
-        b
-    });
+    let mut buffers = known
+        .buffers
+        .take()
+        .unwrap_or_else(slean_kernel::nbe::Buffers::small);
+    // spec 014 FR23, FR41: speculative checks run on an unchecked environment; never commit their
+    // reductions into the shared ClosedValues cache.
+    buffers.set_keep_closed_values(!crate::spec::recording());
     let quot = kind == DeclKind::Quot;
     // The deepest of the declaration's own terms, as the checker decodes them.
     let depth = std::cell::Cell::new(0usize);
@@ -2604,21 +2628,30 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 
     pub(crate) fn name(&mut self, n: NameId) -> Name {
+        // Only the top-level stand-in id maps back to `Name.anonymous` (spec 014 FR20);
+        // never rewrite a parent component whose literal name is `"\0anonymous"`, and never
+        // populate `self.names` with `Name::anonymous()` under the stand-in id.
+        if matches!(
+            self.t.name_view(n),
+            NameView::Str(NameId::ANONYMOUS, s) if self.t.str(s) == ANONYMOUS_STAND_IN
+        ) {
+            return Name::anonymous();
+        }
+        self.name_raw(n)
+    }
+
+    fn name_raw(&mut self, n: NameId) -> Name {
         if let Some(o) = self.names.get(&n) {
             return o.clone();
         }
         let o = match self.t.name_view(n) {
             NameView::Anonymous => Name::anonymous(),
-            // The fast kernel's name for the anonymous constant (spec 014 FR20).
-            NameView::Str(NameId::ANONYMOUS, s) if self.t.str(s) == ANONYMOUS_STAND_IN => {
-                Name::anonymous()
-            }
             NameView::Str(p, s) => {
-                let p = self.name(p);
+                let p = self.name_raw(p);
                 Name::str(p, LString::new(self.t.str(s)))
             }
             NameView::Num(p, k) => {
-                let p = self.name(p);
+                let p = self.name_raw(p);
                 Name::num(p, lean_obj::Nat::from_u64(k))
             }
         };
@@ -3241,11 +3274,11 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             &known.kvt,
             &known.memo,
         ));
-        let buffers = known.buffers.take().unwrap_or_else(|| {
-            let mut b = slean_kernel::nbe::Buffers::small();
-            b.keep_closed_values();
-            b
-        });
+        let mut buffers = known
+            .buffers
+            .take()
+            .unwrap_or_else(slean_kernel::nbe::Buffers::small);
+        buffers.set_keep_closed_values(!crate::spec::recording());
         let (outcome, buffers) = {
             // spec 014 FR9: the worker's block checker builds what the block generates, on the
             // evaluation-based kernel.
@@ -3481,11 +3514,11 @@ pub(crate) fn kernel_query(
         ));
         let theorems = known.theorems;
         let kvt = &known.kvt;
-        let buffers = known.buffers.take().unwrap_or_else(|| {
-            let mut b = slean_kernel::nbe::Buffers::small();
-            b.keep_closed_values();
-            b
-        });
+        let mut buffers = known
+            .buffers
+            .take()
+            .unwrap_or_else(slean_kernel::nbe::Buffers::small);
+        buffers.set_keep_closed_values(!crate::spec::recording());
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         let env_ref = &known.env;
@@ -3941,6 +3974,57 @@ mod tests {
         big.names.reserve(SCRATCH_ROOM + 1);
         big.give_back();
         assert!(Memo::scratch().names.capacity() <= SCRATCH_ROOM);
+    }
+
+    /// spec 014 FR20: only the top-level `ANONYMOUS_STAND_IN` constant name maps back to
+    /// `Name.anonymous`; a multi-component name whose prefix is `"\0anonymous"` (such as
+    /// `«\0anonymous».P`) must decode back to `«\0anonymous».P` in both `lean_name` and `Enc::name`
+    /// and never alias `_root_.P`.
+    #[test]
+    fn anonymous_stand_in_prefix_does_not_alias_root_constants() {
+        let store = slean_term::Store::new();
+        let (stand_in, root_p, prefixed_p) = {
+            let mut b = store.builder();
+            let s = b.mk_name_str(NameId::ANONYMOUS, ANONYMOUS_STAND_IN);
+            let rp = b.mk_name_str(NameId::ANONYMOUS, "P");
+            let pp = b.mk_name_str(s, "P");
+            b.give_back();
+            (s, rp, pp)
+        };
+        let frozen = store.freeze();
+        let cache = std::cell::RefCell::new(FxHashMap::default());
+        // Querying `stand_in` first must not poison `cache` for `prefixed_p` later.
+        assert!(is_anonymous(&lean_name(stand_in, &frozen, &cache)));
+        let decoded_root = lean_name(root_p, &frozen, &cache);
+        let decoded_prefixed = lean_name(prefixed_p, &frozen, &cache);
+        assert_ne!(
+            decoded_root.obj().addr(),
+            decoded_prefixed.obj().addr(),
+            "«\\0anonymous».P must not alias _root_.P"
+        );
+        // Verify exact parent structure of `decoded_prefixed`: Str(Str(Anonymous, "\0anonymous"), "P").
+        let parent_of = |nm: &Name| match nm.view() {
+            lean_types::init::prelude::NameView::Str { pre, str } => {
+                (pre.clone(), str.as_str().to_string())
+            }
+            _ => panic!("expected Name.str"),
+        };
+        let (p1, leaf) = parent_of(&decoded_prefixed);
+        assert_eq!(leaf, "P");
+        let (p0, root_seg) = parent_of(&p1);
+        assert_eq!(root_seg, ANONYMOUS_STAND_IN);
+        assert!(is_anonymous(&p0));
+
+        // Same check for `Enc::name`: stand-in maps to anonymous, prefixed name preserves prefix.
+        let mut local = slean_term::Local::new(&frozen);
+        let mut enc = Enc::new(&mut local);
+        assert!(is_anonymous(&enc.name(stand_in)));
+        let enc_prefixed = enc.name(prefixed_p);
+        let (ep1, eleaf) = parent_of(&enc_prefixed);
+        assert_eq!(eleaf, "P");
+        let (ep0, eroot_seg) = parent_of(&ep1);
+        assert_eq!(eroot_seg, ANONYMOUS_STAND_IN);
+        assert!(is_anonymous(&ep0));
     }
 
     /// spec 014 FR15: a store's memo forgets and releases the objects only it holds, a term's
