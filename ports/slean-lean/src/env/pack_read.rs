@@ -843,6 +843,7 @@ impl PackMat {
             tt: TermTables::of(&self.pack)?,
             pack: &self.pack,
             m: &mut memo,
+            scratch: Default::default(),
         };
         f(&mut b)
     }
@@ -1335,6 +1336,14 @@ struct Builder<'a> {
     tt: TermTables<'a>,
     pack: &'a Pack,
     m: &'a mut Memo,
+    /// [`Builder::expr`]'s steps and results, [`Builder::name`]'s chain: kept across rows.
+    scratch: ((Vec<ExprJob>, Vec<Expr>), Vec<(u32, slean_term::NameView)>),
+}
+
+/// A subterm to visit, or a node to build from its subterms' objects ([`Builder::expr`]).
+enum ExprJob {
+    Visit(u32),
+    Build(u32, slean_term::ExprView),
 }
 
 impl Builder<'_> {
@@ -1430,42 +1439,38 @@ impl Builder<'_> {
 
     /// Name `id`, its unbuilt prefixes first.
     fn name(&mut self, id: u32) -> Result<Name, Error> {
+        use slean_term::NameView as V;
         if let Some(n) = self.m.names.get(id as usize) {
             return Ok(n);
         }
-        let mut chain = vec![id];
-        loop {
-            let last = *chain.last().unwrap_or(&id);
-            let p = match self.tt.name(last)?.view() {
-                slean_term::NameView::Anonymous => break,
-                slean_term::NameView::Str(p, _) | slean_term::NameView::Num(p, _) => p.0,
-            };
-            if self.m.names.has(p as usize) {
-                break;
+        // The unbuilt rows up from `id`, each decoded once, to the first prefix built (or the
+        // anonymous name); then each built on the one before it.
+        let (mut chain, mut n) = (std::mem::take(&mut self.scratch.1), id);
+        let mut prefix = loop {
+            match self.tt.name(n)?.view() {
+                V::Anonymous => break self.m.names.set(n as usize, c::name_anonymous()),
+                v @ (V::Str(p, _) | V::Num(p, _)) => {
+                    chain.push((n, v));
+                    if let Some(b) = self.m.names.get(p.0 as usize) {
+                        break b;
+                    }
+                    n = p.0;
+                }
             }
-            chain.push(p);
-        }
-        for &n in chain.iter().rev() {
-            let built = match self.tt.name(n)?.view() {
-                slean_term::NameView::Anonymous => c::name_anonymous(),
-                slean_term::NameView::Str(p, s) => {
+        };
+        while let Some((n, v)) = chain.pop() {
+            let built = match v {
+                V::Str(_, s) => {
                     let s = self.str(s.0)?;
-                    c::name_str(self.built_name(p.0)?, s)
+                    c::name_str(prefix, s)
                 }
-                slean_term::NameView::Num(p, k) => {
-                    c::name_num(self.built_name(p.0)?, Nat::from_u64(k))
-                }
+                V::Num(_, k) => c::name_num(prefix, Nat::from_u64(k)),
+                V::Anonymous => unreachable!("a prefix chain holds no anonymous row"),
             };
-            self.m.names.set(n as usize, built);
+            prefix = self.m.names.set(n as usize, built);
         }
-        self.built_name(id)
-    }
-
-    fn built_name(&self, id: u32) -> Result<Name, Error> {
-        self.m
-            .names
-            .get(id as usize)
-            .ok_or_else(|| bad(format!("name {id} not built")))
+        self.scratch.1 = chain;
+        Ok(prefix)
     }
 
     /// Level `id`, its unbuilt children first.
@@ -1640,131 +1645,123 @@ impl Builder<'_> {
         Ok(m)
     }
 
-    fn built_expr(&self, id: slean_term::ExprId) -> Result<Expr, Error> {
-        self.m
-            .exprs
-            .get(id.0 as usize)
-            .ok_or_else(|| bad(format!("expression {} not built", id.0)))
-    }
-
-    /// Expression `id`, its unbuilt subterms first.
+    /// Expression `id`, its unbuilt subterms first: each node looked up once (built: its object)
+    /// or decoded once, its subterms visited, then built from their objects on a result stack.
     fn expr(&mut self, id: u32) -> Result<Expr, Error> {
         use slean_term::ExprView as V;
         if let Some(e) = self.m.exprs.get(id as usize) {
             return Ok(e);
         }
+        let (mut jobs, mut out) = std::mem::take(&mut self.scratch.0);
+        jobs.push(ExprJob::Visit(id));
+        while let Some(job) = jobs.pop() {
+            let (e, v) = match job {
+                ExprJob::Visit(e) => {
+                    if let Some(x) = self.m.exprs.get(e as usize) {
+                        out.push(x);
+                        continue;
+                    }
+                    let v = self.tt.expr(e)?;
+                    let kids = match &v {
+                        V::App(f, a) => [Some(*f), Some(*a), None],
+                        V::Lam(_, t, b, _) | V::Pi(_, t, b, _) => [Some(*t), Some(*b), None],
+                        V::Let(_, t, val, b, _) => [Some(*t), Some(*val), Some(*b)],
+                        V::MData(_, x) | V::Proj(_, _, x) => [Some(*x), None, None],
+                        _ => [None, None, None],
+                    };
+                    if kids[0].is_some() {
+                        jobs.push(ExprJob::Build(e, v));
+                        for k in kids.iter().rev().flatten() {
+                            jobs.push(ExprJob::Visit(k.0));
+                        }
+                        continue;
+                    }
+                    (e, v)
+                }
+                ExprJob::Build(e, v) => (e, v),
+            };
+            let x = self.build_expr_node(e, v, &mut out)?;
+            out.push(self.m.exprs.set(e as usize, x));
+        }
+        let r = out.pop();
+        self.scratch.0 = (jobs, out);
+        r.ok_or_else(|| bad(format!("expression {id} not built")))
+    }
+
+    /// Node `e` of view `v` built from its subterms' objects, the last ones on `out`.
+    fn build_expr_node(
+        &mut self,
+        e: u32,
+        v: slean_term::ExprView,
+        out: &mut Vec<Expr>,
+    ) -> Result<Expr, Error> {
+        use slean_term::ExprView as V;
         let bi = |b: slean_term::BinderInfo| match b {
             slean_term::BinderInfo::Default => BinderInfo::Default,
             slean_term::BinderInfo::Implicit => BinderInfo::Implicit,
             slean_term::BinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
             slean_term::BinderInfo::InstImplicit => BinderInfo::InstImplicit,
         };
-        // Each node decoded once: its view rides on the stack until its subterms are built.
-        let mut stack: Vec<(u32, Option<V>)> = vec![(id, None)];
-        while let Some((e, view)) = stack.pop() {
-            let v = match view {
-                Some(v) => v,
-                None => {
-                    if self.m.exprs.has(e as usize) {
-                        continue;
-                    }
-                    let v = self.tt.expr(e)?;
-                    let mut kids = [slean_term::ExprId(0); 3];
-                    let n = match &v {
-                        V::App(f, a) => {
-                            kids[..2].copy_from_slice(&[*f, *a]);
-                            2
-                        }
-                        V::Lam(_, t, b, _) | V::Pi(_, t, b, _) => {
-                            kids[..2].copy_from_slice(&[*t, *b]);
-                            2
-                        }
-                        V::Let(_, t, val, b, _) => {
-                            kids = [*t, *val, *b];
-                            3
-                        }
-                        V::MData(_, x) | V::Proj(_, _, x) => {
-                            kids[0] = *x;
-                            1
-                        }
-                        _ => 0,
-                    };
-                    let before = stack.len();
-                    stack.push((e, Some(v)));
-                    for k in &kids[..n] {
-                        if !self.m.exprs.has(k.0 as usize) {
-                            stack.push((k.0, None));
-                        }
-                    }
-                    if stack.len() > before + 1 {
-                        continue;
-                    }
-                    // Every subterm built: built now.
-                    stack.pop();
-                    v
-                }
-            };
-            if self.m.exprs.has(e as usize) {
-                continue;
+        let mut take = || {
+            out.pop()
+                .ok_or_else(|| bad(format!("expression {e}: a subterm not built")))
+        };
+        Ok(match v {
+            // A loose range past `Expr.mkData`'s 2^20 - 1 is its internal panic: a pack's row
+            // is refused instead.
+            V::BVar(i) if u64::from(i) >= MAX_LOOSE_BVAR_RANGE => {
+                return Err(bad(format!(
+                    "expression {e}: bound variable {i} past Lean's range"
+                )));
             }
-            let x = match v {
-                // A loose range past `Expr.mkData`'s 2^20 - 1 is its internal panic: a pack's row
-                // is refused instead.
-                V::BVar(i) if u64::from(i) >= MAX_LOOSE_BVAR_RANGE => {
-                    return Err(bad(format!(
-                        "expression {e}: bound variable {i} past Lean's range"
-                    )));
-                }
-                V::BVar(i) => c::expr_bvar(Nat::from_u64(i as u64)),
-                V::FVar(f) => c::expr_fvar(FVarId::mk(self.name(f.0)?)),
-                V::MVar(n) => c::expr_mvar(MVarId::mk(self.name(n.0)?)),
-                V::Sort(l) => c::expr_sort(self.level(l.0)?),
-                V::Const(n, ls) => {
-                    let ls = self.level_list(ls.0)?;
-                    c::expr_const(self.name(n.0)?, ls)
-                }
-                V::App(f, a) => c::expr_app(self.built_expr(f)?, self.built_expr(a)?),
-                V::Lam(n, t, b, i) => c::expr_lam(
-                    self.name(n.0)?,
-                    self.built_expr(t)?,
-                    self.built_expr(b)?,
-                    bi(i),
-                ),
-                V::Pi(n, t, b, i) => c::expr_forall_e(
-                    self.name(n.0)?,
-                    self.built_expr(t)?,
-                    self.built_expr(b)?,
-                    bi(i),
-                ),
-                V::Let(n, t, val, b, nondep) => c::expr_let_e(
-                    self.name(n.0)?,
-                    self.built_expr(t)?,
-                    self.built_expr(val)?,
-                    self.built_expr(b)?,
-                    nondep,
-                ),
-                V::NatSmall(n) => c::expr_lit(Literal::nat_val(Nat::from_u64(n))),
-                V::NatBig(n) => {
-                    let n = self.big_nat(n.0)?;
-                    c::expr_lit(Literal::nat_val(n))
-                }
-                V::Str(s) => {
-                    let s = self.str(s.0)?;
-                    c::expr_lit(Literal::str_val(s))
-                }
-                V::MData(m, x) => {
-                    let m = self.mdata(m.0)?;
-                    c::expr_mdata(m, self.built_expr(x)?)
-                }
-                V::Proj(n, i, x) => c::expr_proj(
-                    self.name(n.0)?,
-                    Nat::from_u64(i as u64),
-                    self.built_expr(x)?,
-                ),
-            };
-            self.m.exprs.set(e as usize, x);
-        }
-        self.built_expr(slean_term::ExprId(id))
+            V::BVar(i) => c::expr_bvar(Nat::from_u64(i as u64)),
+            V::FVar(f) => c::expr_fvar(FVarId::mk(self.name(f.0)?)),
+            V::MVar(n) => c::expr_mvar(MVarId::mk(self.name(n.0)?)),
+            V::Sort(l) => c::expr_sort(self.level(l.0)?),
+            V::Const(n, ls) => {
+                let ls = self.level_list(ls.0)?;
+                c::expr_const(self.name(n.0)?, ls)
+            }
+            V::App(..) => {
+                let a = take()?;
+                let f = take()?;
+                c::expr_app(f, a)
+            }
+            V::Lam(n, _, _, i) => {
+                let b = take()?;
+                let t = take()?;
+                c::expr_lam(self.name(n.0)?, t, b, bi(i))
+            }
+            V::Pi(n, _, _, i) => {
+                let b = take()?;
+                let t = take()?;
+                c::expr_forall_e(self.name(n.0)?, t, b, bi(i))
+            }
+            V::Let(n, _, _, _, nondep) => {
+                let b = take()?;
+                let val = take()?;
+                let t = take()?;
+                c::expr_let_e(self.name(n.0)?, t, val, b, nondep)
+            }
+            V::NatSmall(n) => c::expr_lit(Literal::nat_val(Nat::from_u64(n))),
+            V::NatBig(n) => {
+                let n = self.big_nat(n.0)?;
+                c::expr_lit(Literal::nat_val(n))
+            }
+            V::Str(s) => {
+                let s = self.str(s.0)?;
+                c::expr_lit(Literal::str_val(s))
+            }
+            V::MData(m, _) => {
+                let x = take()?;
+                let m = self.mdata(m.0)?;
+                c::expr_mdata(m, x)
+            }
+            V::Proj(n, i, _) => {
+                let x = take()?;
+                c::expr_proj(self.name(n.0)?, Nat::from_u64(i as u64), x)
+            }
+        })
     }
 
     /// The object of a reference (its row built first).
