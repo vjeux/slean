@@ -41,19 +41,32 @@ pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
     (dev, ino, meta.len(), meta.modified().ok())
 }
 
-/// The import a fact was checked in: the session (0 for none) and the session's (or the
-/// process's) count of imports begun.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct Epoch {
-    session: u64,
-    import: u64,
+/// Monotonic process-wide import clock bumped whenever any session begins an import
+/// ([`begin_import_in`]) or requests a recheck ([`recheck`]). A directory or dir-derived fact
+/// verified against the file system at clock `checked_at` satisfies every import whose
+/// `since <= checked_at` — so concurrent in-process sessions share one cached snapshot without
+/// invalidating each other or taking write locks.
+static IMPORT_CLOCK: AtomicU64 = AtomicU64::new(0);
+
+/// Number of `std::fs::metadata` calls performed by [`dir`], for concurrency/regression tests.
+static DIR_STATS: AtomicU64 = AtomicU64::new(0);
+
+/// Total directory `metadata` syscalls made by `fs_view::dir` in this process.
+pub fn dir_stat_count() -> u64 {
+    DIR_STATS.load(Ordering::Relaxed)
 }
 
-/// A session's (or the process's) imports: how many began, and the search-path directories of the
-/// last one (by its number).
+/// The import clock a session's current import started at (`since > 0`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Epoch {
+    since: u64,
+}
+
+/// A session's (or the process's) imports: the [`IMPORT_CLOCK`] value of its current import, and
+/// that import's search-path directories.
 #[derive(Default)]
 struct Imports {
-    begun: AtomicU64,
+    since: AtomicU64,
     roots: Mutex<(u64, Arc<Vec<PathBuf>>)>,
 }
 
@@ -64,9 +77,10 @@ static IMPORTS: lean_obj::session::SessionLocal<Imports> = lean_obj::session::Se
 pub fn begin_import_in(roots: Vec<PathBuf>) {
     static READER: std::sync::Once = std::sync::Once::new();
     READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
+    let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        let n = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+        i.since.store(n, Ordering::Release);
         *r = (n, Arc::new(roots));
     });
 }
@@ -77,11 +91,13 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
 /// pack renamed into place, then the module pack deleted). Nothing to do outside an import.
 pub fn recheck() {
     IMPORTS.with(|i| {
-        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        if i.begun.load(Ordering::Relaxed) == 0 {
+        if i.since.load(Ordering::Acquire) == 0 {
             return;
         }
-        r.0 = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
+        i.since.store(n, Ordering::Release);
+        r.0 = n;
     });
 }
 
@@ -93,18 +109,20 @@ pub fn begin_import() {
 
 /// The import the calling thread works for, `None` before its session's (or process's) first.
 fn epoch() -> Option<Epoch> {
-    let import = IMPORTS.with(|i| i.begun.load(Ordering::Relaxed));
-    (import != 0).then(|| Epoch {
-        session: lean_obj::session::bound_session_id(),
-        import,
-    })
+    let since = IMPORTS.with(|i| i.since.load(Ordering::Acquire));
+    (since != 0).then_some(Epoch { since })
+}
+
+/// The calling thread's current import clock, if inside an import.
+pub(crate) fn current_epoch() -> Option<u64> {
+    epoch().map(|e| e.since)
 }
 
 /// The search-path directories of import `e` (none once another began).
 fn roots(e: Epoch) -> Arc<Vec<PathBuf>> {
     IMPORTS.with(|i| {
         let r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        if r.0 == e.import {
+        if r.0 == e.since {
             r.1.clone()
         } else {
             Arc::default()
@@ -160,57 +178,95 @@ impl<V: Clone> Facts<V> {
     }
 }
 
-/// A directory as an import saw it: its identity and its names (`None`: no such directory).
-#[derive(Clone)]
+/// A directory as verified at [`IMPORT_CLOCK`] `checked_at`: its identity and its names
+/// (`None`: no such directory). Stored behind `Arc` with an atomic `checked_at` so concurrent
+/// sessions sharing an unchanged directory advance `checked_at` without taking a write lock.
 struct Dir {
-    checked: Epoch,
+    checked_at: AtomicU64,
     identity: Option<FileIdentity>,
     names: Option<Arc<FxHashSet<u128>>>,
 }
 
-static DIRS: Facts<Dir> = Facts::new();
+static DIRS: Facts<Arc<Dir>> = Facts::new();
 
-/// The directory `d` as import `e` sees it: listed again only when its identity changed.
-fn dir(d: &Path, e: Epoch) -> Dir {
+/// The directory `d` as import `e` sees it: listed again only when its identity changed, and
+/// verified against the file system at most once per [`IMPORT_CLOCK`] advance.
+fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
     let held = DIRS.get(d);
     if let Some(h) = &held
-        && h.checked == e
+        && h.checked_at.load(Ordering::Acquire) >= e.since
     {
         return h.clone();
     }
+    // Capture the clock BEFORE any file-system probe so an import started concurrently after a
+    // subsequent file write has `since > now` and will never observe a stale `checked_at`.
+    let now = IMPORT_CLOCK.load(Ordering::Acquire);
     // under a search-path directory, a directory its parent lacks is not there
     if let (Some(parent), Some(name)) = (d.parent(), d.file_name())
         && roots(e).iter().any(|r| parent.starts_with(r))
-        && !dir(parent, e)
-            .names
-            .is_some_and(|n| n.contains(&name_key(name)))
     {
-        let none = Dir {
-            checked: e,
-            identity: None,
-            names: None,
-        };
-        DIRS.put(d, none.clone());
-        return none;
+        let p = dir(parent, e);
+        if !p
+            .names
+            .as_ref()
+            .is_some_and(|n| n.contains(&name_key(name)))
+        {
+            let checked = p.checked_at.load(Ordering::Acquire);
+            if let Some(h) = &held
+                && h.identity.is_none()
+                && h.names.is_none()
+            {
+                h.checked_at.fetch_max(checked, Ordering::Release);
+                return h.clone();
+            }
+            let none = Arc::new(Dir {
+                checked_at: AtomicU64::new(checked),
+                identity: None,
+                names: None,
+            });
+            DIRS.put(d, none.clone());
+            return none;
+        }
     }
+    DIR_STATS.fetch_add(1, Ordering::Relaxed);
     let identity = std::fs::metadata(d)
         .ok()
         .filter(|m| m.is_dir())
         .map(|m| identity_of(&m));
-    let names = match (&held, identity) {
-        (_, None) => None,
-        (Some(h), Some(i)) if h.identity == Some(i) => h.names.clone(),
-        (_, Some(_)) => std::fs::read_dir(d)
+    if let Some(h) = &held
+        && h.identity == identity
+    {
+        h.checked_at.fetch_max(now, Ordering::Release);
+        return h.clone();
+    }
+    let names = identity.and_then(|_| {
+        std::fs::read_dir(d)
             .ok()
-            .map(|rd| Arc::new(rd.flatten().map(|e| name_key(&e.file_name())).collect())),
-    };
-    let seen = Dir {
-        checked: e,
+            .map(|rd| Arc::new(rd.flatten().map(|e| name_key(&e.file_name())).collect()))
+    });
+    let seen = Arc::new(Dir {
+        checked_at: AtomicU64::new(now),
         identity,
         names,
-    };
+    });
     DIRS.put(d, seen.clone());
     seen
+}
+
+/// Directory `d`'s cached `(checked_at, identity)` within the current import, or `None` outside an
+/// import.
+pub(crate) fn dir_identity(d: &Path) -> Option<(u64, Option<FileIdentity>)> {
+    let e = epoch()?;
+    let seen = dir(d, e);
+    Some((seen.checked_at.load(Ordering::Acquire), seen.identity))
+}
+
+/// Whether `path` is a directory (following symbolic links): from [`DIRS`] within an import.
+pub fn is_dir(path: &Path) -> bool {
+    let Some(e) = epoch() else {
+        return path.is_dir();
+    };
+    dir(path, e).identity.is_some()
 }
 
 /// Whether the file system (or the process-local in-memory build store, spec 017 DEC-13) has
@@ -223,7 +279,10 @@ pub fn exists(path: &Path) -> bool {
         return path.exists();
     };
     match (path.parent(), path.file_name()) {
-        (Some(d), Some(name)) => dir(d, e).names.is_some_and(|n| n.contains(&name_key(name))),
+        (Some(d), Some(name)) => dir(d, e)
+            .names
+            .as_ref()
+            .is_some_and(|n| n.contains(&name_key(name))),
         _ => path.exists(),
     }
 }
@@ -283,7 +342,11 @@ fn known<T: Clone>(
         return ask(path);
     };
     let seen = dir(d, e);
-    if !seen.names.is_some_and(|n| n.contains(&name_key(name))) {
+    if !seen
+        .names
+        .as_ref()
+        .is_some_and(|n| n.contains(&name_key(name)))
+    {
         return None;
     }
     let d_identity = seen.identity?;
@@ -380,13 +443,22 @@ fn read_header(path: &Path) -> Option<PackHeader> {
     })
 }
 
-/// The facts [`of_dir`] keeps: by directory, the import that checked it (`None`: a thread outside
-/// any import), its identity then, and the value.
-pub(crate) type DirFacts<V> = Facts<(Option<Epoch>, Option<FileIdentity>, V)>;
+/// A directory-derived fact cached by [`of_dir`], storing an atomic [`IMPORT_CLOCK`] watermark so
+/// concurrent sessions share unchanged directory facts with zero write-lock contention.
+pub(crate) struct DirFactEntry<V> {
+    checked_at: AtomicU64,
+    identity: Option<FileIdentity>,
+    value: V,
+}
+
+/// The facts [`of_dir`] keeps: by directory, the import clock it was last verified at, its
+/// identity then, and the value.
+pub(crate) type DirFacts<V> = Facts<Arc<DirFactEntry<V>>>;
 
 /// What `make` computes from the directory `d` (and whether to keep it: a passing failure is
-/// computed again next time), kept while the directory is unchanged: checked once an import, and
-/// kept for good by a thread outside any import (the listings a process kept before).
+/// computed again next time), kept while the directory is unchanged: checked once per
+/// [`IMPORT_CLOCK`] advance, and kept for good by a thread outside any import (the listings a
+/// process kept before).
 pub(crate) fn of_dir<V: Clone>(
     facts: &DirFacts<V>,
     d: &Path,
@@ -394,24 +466,39 @@ pub(crate) fn of_dir<V: Clone>(
 ) -> V {
     let e = epoch();
     let held = facts.get(d);
-    if let Some((checked, _, v)) = &held
-        && (e.is_none() || *checked == e)
+    if let Some(h) = &held
+        && match e {
+            None => true,
+            Some(e) => h.checked_at.load(Ordering::Acquire) >= e.since,
+        }
     {
-        return v.clone();
+        return h.value.clone();
     }
-    let identity = match e {
-        Some(e) => dir(d, e).identity,
-        None => std::fs::metadata(d).ok().map(|m| identity_of(&m)),
+    let (checked_at, identity) = match e {
+        Some(e) => {
+            let seen = dir(d, e);
+            (seen.checked_at.load(Ordering::Acquire), seen.identity)
+        }
+        None => (0, std::fs::metadata(d).ok().map(|m| identity_of(&m))),
     };
-    if let Some((_, held_identity, v)) = held
-        && held_identity == identity
+    if let Some(h) = &held
+        && h.identity == identity
     {
-        facts.put(d, (e, identity, v.clone()));
-        return v;
+        if e.is_some() {
+            h.checked_at.fetch_max(checked_at, Ordering::Release);
+        }
+        return h.value.clone();
     }
     let (v, keep) = make();
     if keep {
-        facts.put(d, (e, identity, v.clone()));
+        facts.put(
+            d,
+            Arc::new(DirFactEntry {
+                checked_at: AtomicU64::new(checked_at),
+                identity,
+                value: v.clone(),
+            }),
+        );
     }
     v
 }
