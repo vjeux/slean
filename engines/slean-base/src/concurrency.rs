@@ -516,10 +516,18 @@ fn run_spread(
     more: &(dyn Fn() -> bool + Sync),
     work: &(dyn for<'a, 'b> Fn(&Worker<'a, 'b>) + Sync),
 ) {
-    // The first wave: the square root of the threads lent and the asking one, at once (from the
-    // asking thread alone, a burst of a few heavy items, a closure's modules decoded, spent most
-    // of its time doubling up to the threads it gained from).
-    let first = (helpers + 1).isqrt().max(1) - 1;
+    // The first wave: every thread lent, when the work has at most two items for each (a wave
+    // takes each new worker's first item, then one more each to measure: the waves could not
+    // measure one before the work ran out, and only kept its items waiting: a pack's compact
+    // encoding decoded in 1.25 s on waves, 0.86 s at once, its encoding took 16.8 s, 7 s at once);
+    // else the square root of them and the asking thread, at once (from the asking thread alone,
+    // a burst of a few heavy items, a closure's modules decoded, spent most of its time doubling
+    // up to the threads it gained from).
+    let first = if items <= 2 * (helpers + 1) {
+        helpers
+    } else {
+        (helpers + 1).isqrt().max(1) - 1
+    };
     let burst = Burst {
         work,
         more,
@@ -887,6 +895,29 @@ mod tests {
         let me = std::thread::current().id();
         let alone = par_map_on(&b, 1, 0, None, |_| std::thread::current().id() == me);
         assert_eq!(alone, vec![true], "one item: the asking thread's");
+        assert_eq!(b.taken(), 0);
+    }
+
+    /// spec 010 FR58: a burst with at most two items for each thread lent starts them all at
+    /// once (no wave could be measured before its work ran out); one with more starts the square
+    /// root of them.
+    #[test]
+    fn a_burst_of_few_items_for_its_threads_starts_them_all() {
+        let b = Budget::new(16);
+        let high_water = |n: usize| {
+            let running = AtomicUsize::new(0);
+            let high = AtomicUsize::new(0);
+            par_map_on(&b, n, 0, None, |_| {
+                let r = running.fetch_add(1, Ordering::SeqCst) + 1;
+                high.fetch_max(r, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                running.fetch_sub(1, Ordering::SeqCst);
+            });
+            high.load(Ordering::SeqCst)
+        };
+        assert_eq!(high_water(16), 16, "an item for each thread: all at once");
+        assert_eq!(high_water(32), 16, "two items for each thread: all at once");
+        assert!(high_water(33) < 16, "more: the square root first");
         assert_eq!(b.taken(), 0);
     }
 }
