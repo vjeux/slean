@@ -85,7 +85,7 @@ pub fn eval_sep_tactics(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let xs = args(stx);
     for (i, a) in xs.iter().enumerate() {
         if i % 2 == 0 {
-            if !is_of_kind(a, GRIND_STEP.get()) || num_args(a) != 2 {
+            if !is_of_kind(a, GRIND_STEP.get()) {
                 return throw_unsupported_syntax();
             }
             let tac = arg(a, 0);
@@ -681,7 +681,7 @@ fn with_case_ref<R>(
     boxed
 )]
 pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, NEXT.get()) || num_args(&stx) != 4 {
+    if !is_of_kind(&stx, NEXT.get()) {
         return throw_unsupported_syntax();
     }
     let (next_tk, hs, arr, seq) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2), arg(&stx, 3));
@@ -719,7 +719,7 @@ pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     boxed
 )]
 pub fn eval_first(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, FIRST.get()) || num_args(&stx) != 2 {
+    if !is_of_kind(&stx, FIRST.get()) {
         return throw_unsupported_syntax();
     }
     let s: Vec<Syntax> = args(&arg(&stx, 1)).iter().map(|g| arg(g, 1)).collect();
@@ -817,7 +817,7 @@ pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         ),
         m!("\n\n"),
     );
-    if !is_of_kind(&stx, FAIL.get()) || num_args(&stx) != 2 {
+    if !is_of_kind(&stx, FAIL.get()) {
         return throw_unsupported_syntax();
     }
     let opt = arg(&stx, 1);
@@ -847,7 +847,7 @@ pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     boxed
 )]
 pub fn eval_rename_inaccessibles(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, RENAME_I.get()) || num_args(&stx) != 2 {
+    if !is_of_kind(&stx, RENAME_I.get()) {
         return throw_unsupported_syntax();
     }
     let hs = args(&arg(&stx, 1));
@@ -954,7 +954,7 @@ pub fn log_anchor(
 )]
 pub fn elab_set_config(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
-    if !is_of_kind(stx, K_SET_CONFIG.get()) || num_args(stx) != 4 {
+    if !is_of_kind(stx, K_SET_CONFIG.get()) {
         return throw_unsupported_syntax();
     }
     let items = args(&arg(stx, 1));
@@ -1052,7 +1052,7 @@ pub fn get_case_goal_not_found<A>(
     boxed
 )]
 pub fn eval_case(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, K_CASE.get()) || num_args(&stx) != 4 {
+    if !is_of_kind(&stx, K_CASE.get()) {
         return throw_unsupported_syntax();
     }
     let (case_tk, args_stx, arr, seq) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2), arg(&stx, 3));

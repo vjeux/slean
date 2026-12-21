@@ -98,9 +98,6 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
         // `have $[$id?:ident]? : $prop:term`
-        if num_args(stx) != 4 {
-            return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-        }
         let id_opt = arg(stx, 1);
         let prop_stx = arg(stx, 3);
         let id = if num_args(&id_opt) == 0 {

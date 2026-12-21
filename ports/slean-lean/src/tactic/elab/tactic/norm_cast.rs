@@ -652,7 +652,7 @@ pub fn eval_norm_cast0(
 ) -> crate::tactic::runtime::TacticResult<()> {
     use crate::tactic::syntax;
     use lean_types::lean::elab::tactic::location::LocationView;
-    if !syntax::is_of_kind(stx, K_NORM_CAST0.get()) || syntax::num_args(stx) != 3 {
+    if !syntax::is_of_kind(stx, K_NORM_CAST0.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let loc_opt = syntax::arg(stx, 2);

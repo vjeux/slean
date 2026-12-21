@@ -576,7 +576,7 @@ fn conv_local_decl(t: &mut TacticM<'_>, conv: &Syntax, h_user_name: &Name) -> Ta
 /// `conv (at h)? => pattern (occs)? p; (code)`; otherwise it runs `code` on the hypothesis or
 /// the target, under the ref `[conv, =>]` (the conv goal shown between them).
 pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_of_kind(stx, K_CONV.get()) || syntax::num_args(stx) != 5 {
+    if !syntax::is_of_kind(stx, K_CONV.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let tk = syntax::arg(stx, 0);

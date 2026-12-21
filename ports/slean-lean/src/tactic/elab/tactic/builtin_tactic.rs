@@ -353,7 +353,7 @@ pub fn eval_refl(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     selection = "359:31-359:41"
 )]
 pub fn eval_intros(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_of_kind(stx, KIND_INTROS.get()) || syntax::num_args(stx) != 2 {
+    if !syntax::is_of_kind(stx, KIND_INTROS.get()) {
         return throw_unsupported_syntax();
     }
     let ids: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
@@ -530,7 +530,7 @@ fn first_loop(t: &mut TacticM<'_>, tacs: &[Syntax], i: usize) -> TacticResult<()
 pub fn eval_fail(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let goals = t.get_goals();
     let goals_msg = crate::tactic::elab::tactic::basic::exports::goals_to_message_data(goals);
-    if !syntax::is_of_kind(stx, KIND_FAIL.get()) || syntax::num_args(stx) != 2 {
+    if !syntax::is_of_kind(stx, KIND_FAIL.get()) {
         return throw_unsupported_syntax();
     }
     let opt = syntax::arg(stx, 1);
