@@ -391,7 +391,7 @@ impl<T: lean_obj::Value> Default for Table<T> {
 }
 
 impl<T: lean_obj::Value> Table<T> {
-    #[inline]
+    #[inline(always)]
     fn get(&self, i: usize) -> Option<T> {
         match self {
             Table::Local(l) => l.get(i).and_then(|s| s.as_ref()).cloned(),
@@ -399,10 +399,11 @@ impl<T: lean_obj::Value> Table<T> {
         }
     }
 
+    #[inline(always)]
     fn has(&self, i: usize) -> bool {
         match self {
             Table::Local(l) => l.get(i).is_some_and(Option::is_some),
-            Table::Shared(s) => s.has(i),
+            Table::Shared(s) => s.0.get(i).is_some(),
         }
     }
 
@@ -423,7 +424,7 @@ impl<T: lean_obj::Value> Table<T> {
     fn len(&self) -> usize {
         match self {
             Table::Local(l) => l.len,
-            Table::Shared(s) => s.cells.len(),
+            Table::Shared(s) => s.0.len(),
         }
     }
 
@@ -431,7 +432,7 @@ impl<T: lean_obj::Value> Table<T> {
     fn for_each_built(&self, f: impl FnMut(usize, usize)) {
         match self {
             Table::Local(l) => l.for_each_built(f),
-            Table::Shared(s) => s.for_each_built(f),
+            Table::Shared(s) => s.built_in(0..s.0.pages(), f),
         }
     }
 
@@ -446,65 +447,28 @@ impl<T: lean_obj::Value> Table<T> {
 /// threads reach is built once (each thread's own memo built Mathlib's shared rows once a thread:
 /// its parts took 23.5 GB on 8 threads, 7.9 GB on one). Its objects are persistent, which threads
 /// share without counting references; a row two threads build at once keeps the first one's.
-/// Zeroed cells, one a row (spec 010 FR23: unstored rows' pages stay unresident; a lookup is a
-/// bounds check and a load), and a bit a [`CHUNK`] of rows once one is stored.
-struct Shared<T: lean_obj::Value> {
-    cells: Box<[lean_obj::PersistentCell<T>]>,
-    touched: Box<[std::sync::atomic::AtomicU64]>,
-}
+/// A cell a row ([`lean_obj::PersistentTable`]: a page of cells, a [`CHUNK`] of rows, read only
+/// once a row of it is stored).
+struct Shared<T: lean_obj::Value>(lean_obj::PersistentTable<T>);
 
 impl<T: lean_obj::Value> Shared<T> {
-    fn new(len: usize) -> Shared<T> {
-        let n = len.div_ceil(CHUNK * 64);
-        let touched = (0..n).map(|_| Default::default()).collect();
-        let cells = lean_obj::PersistentCell::empty_slice(len);
-        Shared { cells, touched }
-    }
-
+    #[inline(always)]
     fn get(&self, i: usize) -> Option<T> {
-        self.cells.get(i)?.get().map(|p| p.to_owned())
+        self.0.get(i).map(|p| p.to_owned())
     }
 
-    fn has(&self, i: usize) -> bool {
-        self.cells.get(i).is_some_and(|s| s.get().is_some())
-    }
-
-    /// `f(row, address)` for each row whose object it holds (spec 017 FR54).
-    fn for_each_built(&self, f: impl FnMut(usize, usize)) {
-        self.built_in(0..self.cells.len().div_ceil(CHUNK), f)
-    }
-
-    /// [`Shared::for_each_built`] of the rows of chunks `chunks`.
+    /// `f(row, address)` for each row of chunks `chunks` whose object it holds (spec 017 FR54).
     fn built_in(&self, chunks: std::ops::Range<usize>, mut f: impl FnMut(usize, usize)) {
-        use std::sync::atomic::Ordering::Acquire;
-        let touched = |c: usize| self.touched[c / 64].load(Acquire) & (1 << (c % 64)) != 0;
-        for c in chunks.filter(|&c| touched(c)) {
-            for (i, cell) in self.cells.iter().enumerate().skip(c * CHUNK).take(CHUNK) {
-                if let Some(p) = cell.get() {
-                    f(i, p.get().as_obj().addr());
-                }
-            }
-        }
+        self.0
+            .for_each_stored(chunks, |i, p| f(i, p.get().as_obj().addr()))
     }
 
+    /// Row `i`'s object `v` stored: `v` itself, unless another thread stored the row first.
     fn set(&self, i: usize, v: T) -> T {
-        use std::sync::atomic::Ordering::*;
-        let (Some(cell), Some(t)) = (self.cells.get(i), self.touched.get(i / CHUNK / 64)) else {
-            return v;
-        };
         v.as_obj().mark_persistent();
-        let Some(p) = lean_obj::Persistent::of(&v) else {
-            return v;
-        };
-        if t.load(Acquire) & (1 << (i / CHUNK % 64)) == 0 {
-            t.fetch_or(1 << (i / CHUNK % 64), Release);
-        }
-        // The object stored: `v` itself, unless another thread stored the row first.
-        let stored = cell.set(p);
-        if stored.get().as_obj().addr() == v.as_obj().addr() {
-            v
-        } else {
-            stored.to_owned()
+        match lean_obj::Persistent::of(&v).and_then(|p| self.0.set(i, p)) {
+            Some(s) if s.get().as_obj().addr() != v.as_obj().addr() => s.to_owned(),
+            _ => v,
         }
     }
 }
@@ -524,13 +488,13 @@ impl SharedMemo {
     /// Tables of the given row counts `[strs, nats, names, levels, exprs, values, consts]`.
     fn with_sizes(sizes: [usize; 7]) -> SharedMemo {
         SharedMemo {
-            strs: Arc::new(Shared::new(sizes[0])),
-            nats: Arc::new(Shared::new(sizes[1])),
-            names: Arc::new(Shared::new(sizes[2])),
-            levels: Arc::new(Shared::new(sizes[3])),
-            exprs: Arc::new(Shared::new(sizes[4])),
-            values: Arc::new(Shared::new(sizes[5])),
-            consts: Arc::new(Shared::new(sizes[6])),
+            strs: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[0]))),
+            nats: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[1]))),
+            names: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[2]))),
+            levels: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[3]))),
+            exprs: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[4]))),
+            values: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[5]))),
+            consts: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[6]))),
         }
     }
 
@@ -603,9 +567,9 @@ struct Lazy<T> {
     empty: Option<T>,
 }
 
-/// The slots of a [`Lazy`] / [`Shared`] chunk: 512 × 8 B = 4 KiB (one page) per touched
-/// [`Shared`] chunk, keeping sparse imports compact.
-const CHUNK: usize = 512;
+/// The slots of a [`Lazy`] / [`Shared`] chunk: a page of a shared table's cells, keeping sparse
+/// imports compact.
+const CHUNK: usize = lean_obj::CELLS_PER_PAGE;
 
 impl<T> Lazy<T> {
     fn new(len: usize) -> Lazy<T> {
@@ -2708,7 +2672,7 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
     const SPAN: usize = 2048;
     let mut jobs: Vec<Job<'_>> = Vec::new();
     fn add_jobs<'a, T: Value>(jobs: &mut Vec<Job<'a>>, t: &'a Shared<T>, dep: u16, table: u8) {
-        let n = t.cells.len().div_ceil(CHUNK);
+        let n = t.0.pages();
         let mut at = 0;
         while at < n {
             let end = (at + SPAN).min(n);
