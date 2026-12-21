@@ -496,6 +496,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "The fast kernel prints each declaration's type and value.",
     ),
     e(
+        "recheck",
+        "Each declaration the kernel decides on `addDecl` (its caches, its stores and its speculative checks all in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81).",
+    ),
+    e(
         "unfold",
         "The fast kernel counts unfoldings and derived rules, and prints the values it brings to whnf.",
     ),
