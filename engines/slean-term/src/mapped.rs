@@ -193,12 +193,6 @@ impl Frozen {
 /// One bit per id: whether the slot holds an object.
 struct Bits(Vec<u64>, u32);
 
-/// The parts a pass over a whole kind is cut into (the expressions are most of a store): one per
-/// thread of the process's budget, which lends as many as it has left (spec 010 FR58).
-fn threads() -> usize {
-    slean_base::concurrency::budget()
-}
-
 impl Bits {
     /// The ids `0..n` that `live` accepts.
     fn of(n: u32, live: impl Fn(u32) -> bool) -> Bits {
@@ -211,28 +205,22 @@ impl Bits {
         Bits(v, n)
     }
 
-    /// [`Bits::of`], decided a word of 64 ids at a time on a few threads.
+    /// [`Bits::of`], decided a word of 64 ids an item on the threads the process's budget lends as
+    /// the pass gains from them (spec 010 FR58; the expressions are most of a store).
     fn of_par(n: u32, live: impl Fn(u32) -> bool + Sync) -> Bits {
         let words = (n as usize).div_ceil(64);
-        let per = words.div_ceil(threads()).max(1);
-        let chunks = words.div_ceil(per);
-        let parts = slean_base::concurrency::par_map(chunks, |k| {
-            let len = per.min(words - k * per);
-            (0..len)
-                .map(|j| {
-                    let first = ((k * per + j) * 64) as u64;
-                    let mut w = 0u64;
-                    for b in 0..64u64 {
-                        let i = first + b;
-                        if i < u64::from(n) && live(i as u32) {
-                            w |= 1 << b;
-                        }
-                    }
-                    w
-                })
-                .collect::<Vec<u64>>()
+        let v = slean_base::concurrency::par_map(words, |k| {
+            let first = (k * 64) as u64;
+            let mut w = 0u64;
+            for b in 0..64u64 {
+                let i = first + b;
+                if i < u64::from(n) && live(i as u32) {
+                    w |= 1 << b;
+                }
+            }
+            w
         });
-        Bits(parts.concat(), n)
+        Bits(v, n)
     }
 
     #[inline]
@@ -250,15 +238,13 @@ fn boxed_bits<T>(t: &Chunked<BoxEntry<T>>, n: u32) -> Bits {
     Bits::of(n, |i| t.try_get(i).is_some_and(|b| !b.ptr.is_null()))
 }
 
-/// The first live id that `ok` refuses, checked on a few threads (the expressions are most
-/// of a store, and the names most of the rest).
+/// The first live id that `ok` refuses, a word of 64 ids an item on the threads the process's
+/// budget lends (the expressions are most of a store, and the names most of the rest).
 fn first_bad(live: &Bits, ok: impl Fn(u32) -> bool + Sync) -> Option<u32> {
     let n = live.1;
-    let threads = threads();
-    let per = n.div_ceil(threads as u32).max(1);
-    slean_base::concurrency::par_map(threads, |t| {
-        let start = (t as u64 * u64::from(per)).min(u64::from(n)) as u32;
-        let end = (u64::from(start) + u64::from(per)).min(u64::from(n)) as u32;
+    slean_base::concurrency::par_map(live.0.len(), |k| {
+        let start = (k as u64 * 64).min(u64::from(n)) as u32;
+        let end = (u64::from(start) + 64).min(u64::from(n)) as u32;
         (start..end).find(|&i| live.has(i) && !ok(i))
     })
     .into_iter()

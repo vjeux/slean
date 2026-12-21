@@ -146,20 +146,12 @@ pub(crate) fn inputs(dir: &Path) -> Result<Vec<Obs>, String> {
             }
         }
     }
-    // Their stamps, in parts of 256 files at least on the threads the process's budget lends
-    // (spec 010 FR58; Mathlib tracks ~9500 files).
-    let chunk = tracked
-        .len()
-        .div_ceil(slean_base::concurrency::budget())
-        .max(256);
-    let parts: Vec<_> = tracked.chunks(chunk).collect();
-    let stamped: Vec<Vec<Obs>> = slean_base::concurrency::par_map(parts.len(), |k| {
-        parts[k]
-            .iter()
-            .map(|p| obs(&dir.join(&*String::from_utf8_lossy(p)), false))
-            .collect::<Vec<Obs>>()
+    // Their stamps, a file an item on the threads the process's budget lends (spec 010 FR58;
+    // Mathlib tracks ~9500 files).
+    let stamped: Vec<Obs> = slean_base::concurrency::par_map(tracked.len(), |k| {
+        obs(&dir.join(&*String::from_utf8_lossy(&tracked[k])), false)
     });
-    out.extend(stamped.into_iter().flatten());
+    out.extend(stamped);
     for d in dirs {
         let at = if d.is_empty() {
             dir.to_path_buf()

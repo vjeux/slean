@@ -103,35 +103,29 @@ fn files_hold(plan: &Plan) -> Result<Vec<Vec<u8>>, String> {
         Default::default()
     };
     let changed: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
-    // spec 010 FR58: parts of 256 files at least, on the threads the process's budget lends.
-    let chunk = files
-        .len()
-        .div_ceil(slean_base::concurrency::budget())
-        .max(256);
-    let parts: Vec<_> = files.chunks(chunk).collect();
+    // spec 010 FR58: a file an item, on the threads the process's budget lends.
     {
         let (failed, why, sources, changed) = (&failed, &why, &sources, &changed);
-        slean_base::concurrency::par_for(parts.len(), |k| {
-            for f in parts[k] {
-                if failed.load(Ordering::Relaxed) {
+        slean_base::concurrency::par_for(files.len(), |k| {
+            let f = &files[k];
+            if failed.load(Ordering::Relaxed) {
+                return;
+            }
+            let path = plan.path(f);
+            if let Err(e) = file_holds(path, f, start) {
+                if sources.contains(path) {
+                    changed
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(path.to_vec());
                     return;
                 }
-                let path = plan.path(f);
-                if let Err(e) = file_holds(path, f, start) {
-                    if sources.contains(path) {
-                        changed
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .push(path.to_vec());
-                        continue;
-                    }
-                    failed.store(true, Ordering::Relaxed);
-                    let mut w = why.lock().unwrap_or_else(|e| e.into_inner());
-                    if w.is_none() {
-                        *w = Some(e);
-                    }
-                    return;
+                failed.store(true, Ordering::Relaxed);
+                let mut w = why.lock().unwrap_or_else(|e| e.into_inner());
+                if w.is_none() {
+                    *w = Some(e);
                 }
+                return;
             }
         });
     }

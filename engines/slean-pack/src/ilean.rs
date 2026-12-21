@@ -842,29 +842,20 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
     })
 }
 
-/// `f` over `items` on the process's pool (spec 010 FR58), the results in order (each item dropped
-/// on the thread that took it).
+/// `f` over `items`, an item each on the threads the process's budget lends (spec 010 FR58), the
+/// results in order (each item dropped on the thread that took it).
 fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let threads = slean_base::concurrency::budget();
-    let per = items.len().div_ceil(threads.max(1)).max(1);
-    let mut chunks: Vec<std::sync::Mutex<Option<Vec<T>>>> = Vec::new();
-    let mut items = items.into_iter().peekable();
-    while items.peek().is_some() {
-        chunks.push(std::sync::Mutex::new(Some(
-            items.by_ref().take(per).collect(),
-        )));
-    }
-    slean_base::concurrency::par_map(chunks.len(), |c| {
-        let chunk = chunks[c]
+    let items: Vec<std::sync::Mutex<Option<T>>> = items
+        .into_iter()
+        .map(|t| std::sync::Mutex::new(Some(t)))
+        .collect();
+    slean_base::concurrency::par_map(items.len(), |k| {
+        f(items[k]
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take()
-            .expect("each chunk taken once");
-        chunk.into_iter().map(&f).collect::<Vec<R>>()
+            .expect("each item taken once"))
     })
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 /// The section bytes holding `ileans` (key → the `.ilean`'s bytes): each parsed, its tree encoded
