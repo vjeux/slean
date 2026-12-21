@@ -30,6 +30,13 @@ pub const USAGE: &str = "  dead-code --crate NAME [--features LIST]... [--fix] [
       (by-name lookups), and it has no `@[export]` symbol of its own; the declarations FILE lists
       (one per line: references Mathlib's compiled code makes, say) are kept. With --drop, removes
       those attributes (then `dead-code --fix` deletes what only they kept alive).
+  dead-code --crate NAME --narrow-under DIR... [--features LIST]... [--fix]
+      Turns `pub` into `pub(crate)` on the functions, constants and statics (free, in inline
+      modules, and inherent methods) of crate NAME's files under each DIR whose name no other
+      crate, test, bench or build script mentions and no `pub use` of the crate re-exports:
+      rustc's dead_code lint then reports the ones nothing in the crate uses. With --fix,
+      deletes those as above, then turns the narrowed items still used back into `pub`: the
+      deletions are all that changes.
 ";
 
 pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -38,12 +45,14 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut fix = false;
     let mut rounds = 50usize;
     let mut exports_under: Vec<String> = Vec::new();
+    let mut narrow_under: Vec<String> = Vec::new();
     let mut keep: Option<String> = None;
     let mut drop = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--crate" => krate = args.next(),
             "--exports-under" => exports_under.push(args.next().ok_or("--exports-under: a dir")?),
+            "--narrow-under" => narrow_under.push(args.next().ok_or("--narrow-under: a dir")?),
             "--keep" => keep = Some(args.next().ok_or("--keep: a file")?),
             "--drop" => drop = true,
             "--features" => features.push(Some(args.next().ok_or("--features: a list")?)),
@@ -62,6 +71,15 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if !exports_under.is_empty() {
         return compiled_only_exports(&krate, &exports_under, keep.as_deref(), drop);
     }
+    let narrowed = if narrow_under.is_empty() {
+        None
+    } else {
+        let narrowed = narrow_pub(&krate, &narrow_under)?;
+        if !fix {
+            return Ok(());
+        }
+        Some(narrowed)
+    };
     if features.is_empty() {
         features.push(None);
     }
@@ -191,6 +209,10 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if fix {
         let modules = prune_empty_modules(&src)?;
         eprintln!("dead-code: {modules} module(s) left empty deleted");
+        if let Some(narrowed) = &narrowed {
+            let widened = widen_survivors(narrowed)?;
+            eprintln!("dead-code: {widened} narrowed item(s) still used are pub again");
+        }
         let st = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
             .args(["fmt", "-p", &krate])
             .current_dir(&root)
@@ -319,6 +341,234 @@ fn compiled_only_exports(
         eprintln!("dead-code: {count} attribute(s) removed");
     }
     Ok(())
+}
+
+/// `--narrow-under`: `pub` → `pub(crate)` on the functions, constants and statics of the crate's
+/// files under `dirs` (free ones, those of inline modules, and inherent methods) that nothing past
+/// the crate names: no other crate's sources, no test, bench or build script of this crate, no
+/// `pub use` of this crate (a re-export reaches past it). A `pub` item of a library is reachable
+/// from outside as far as rustc knows, so its `dead_code` lint never reports one; narrowed, an item
+/// nothing in the crate uses is reported, and `--fix` deletes it, then makes the narrowed items
+/// still used `pub` again ([`widen_survivors`], by the names this returns per file). Names are
+/// matched as words, so a common name stays `pub` wherever it appears; `extern` functions and
+/// items under an attribute macro other than `#[lean_export]` stay as they are (a builtin
+/// registrar is a symbol the module initializer table names, which rustc does not see), and
+/// `src/gen/` belongs to its generators.
+fn narrow_pub(krate: &str, dirs: &[String]) -> Result<BTreeMap<PathBuf, BTreeSet<String>>, String> {
+    let root = repo_root();
+    let src = crate::util::crate_dir(&root, krate).join("src");
+    let under: Vec<PathBuf> = dirs.iter().map(|d| src.join(d)).collect();
+    let words = |text: &str, out: &mut BTreeSet<String>| {
+        for w in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+            if !w.is_empty() {
+                out.insert(w.to_string());
+            }
+        }
+    };
+    let mut files = Vec::new();
+    crate::util::walk_crates(&root, &mut files);
+    let mut outside: BTreeSet<String> = BTreeSet::new();
+    let mut ours: Vec<(PathBuf, String, syn::File)> = Vec::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|x| x == "rs"))
+    {
+        let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        if !f.starts_with(&src) {
+            words(&text, &mut outside);
+            continue;
+        }
+        let Ok(file) = syn::parse_file(&text) else {
+            // A file syn cannot read is left alone, and what it names stays reachable.
+            words(&text, &mut outside);
+            continue;
+        };
+        reexported(&file.items, &mut outside);
+        if under.iter().any(|d| f.starts_with(d)) && !f.starts_with(src.join("gen")) {
+            ours.push((f.clone(), text, file));
+        }
+    }
+    let mut narrowed: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
+    let mut count = 0usize;
+    for (path, text, file) in &ours {
+        let at = narrowable(&file.items, &outside);
+        if at.is_empty() {
+            continue;
+        }
+        let starts = line_starts(text);
+        let mut offsets: Vec<usize> = at
+            .iter()
+            .map(|(lc, _)| offset(text, &starts, *lc))
+            .collect();
+        offsets.sort_unstable();
+        let mut out = String::with_capacity(text.len() + 8 * offsets.len());
+        let mut last = 0;
+        for o in offsets {
+            if text.get(o..o + 3) != Some("pub") {
+                return Err(format!("{}: no `pub` at byte {o}", path.display()));
+            }
+            out.push_str(&text[last..o]);
+            out.push_str("pub(crate)");
+            last = o + 3;
+            count += 1;
+        }
+        out.push_str(&text[last..]);
+        std::fs::write(path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+        narrowed.insert(path.clone(), at.into_iter().map(|(_, n)| n).collect());
+    }
+    eprintln!(
+        "dead-code: narrowed {count} item(s) in {} file(s) to pub(crate)",
+        narrowed.len()
+    );
+    Ok(narrowed)
+}
+
+/// The names `pub use` items among `items` re-export (inline modules included).
+fn reexported(items: &[syn::Item], out: &mut BTreeSet<String>) {
+    fn tree(t: &syn::UseTree, out: &mut BTreeSet<String>) {
+        match t {
+            syn::UseTree::Path(p) => tree(&p.tree, out),
+            syn::UseTree::Name(n) => {
+                out.insert(n.ident.to_string());
+            }
+            syn::UseTree::Rename(r) => {
+                out.insert(r.ident.to_string());
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| tree(t, out)),
+            // A glob re-exports each name at its own visibility: a narrowed one is not re-exported
+            // past the crate, which another crate's use of it (a word of its sources) prevents.
+            syn::UseTree::Glob(_) => {}
+        }
+    }
+    for item in items {
+        match item {
+            syn::Item::Use(u) if matches!(u.vis, syn::Visibility::Public(_)) => tree(&u.tree, out),
+            syn::Item::Mod(m) => {
+                if let Some((_, items)) = &m.content {
+                    reexported(items, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Each function, constant and static among `items` that narrowing considers (free ones, those
+/// of inline modules, inherent methods; not `extern` functions): `f(visibility, name, attributes)`.
+fn each_narrowable_kind<'a>(
+    items: &'a [syn::Item],
+    f: &mut impl FnMut(&'a syn::Visibility, &'a syn::Ident, &'a [syn::Attribute]),
+) {
+    for item in items {
+        match item {
+            syn::Item::Fn(x) if x.sig.abi.is_none() => f(&x.vis, &x.sig.ident, &x.attrs),
+            syn::Item::Const(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Static(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Mod(m) => {
+                if let Some((_, items)) = &m.content {
+                    each_narrowable_kind(items, f);
+                }
+            }
+            syn::Item::Impl(i) if i.trait_.is_none() => {
+                for ii in &i.items {
+                    if let syn::ImplItem::Fn(x) = ii
+                        && x.sig.abi.is_none()
+                    {
+                        f(&x.vis, &x.sig.ident, &x.attrs);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The narrowable items among `items` ([`narrow_pub`]): where each one's `pub` starts, and its
+/// name. A name the file also gives an item that is not plain `pub` is left alone, so that
+/// [`widen_survivors`] knows by name alone which items it narrowed.
+fn narrowable(items: &[syn::Item], outside: &BTreeSet<String>) -> Vec<(LineColumn, String)> {
+    // An attribute macro may make the item an entry its generated code names by symbol
+    // (`#[lean_obj::builtin_registrar]`'s module-initializer step): rustc does not see that use,
+    // so only items whose attributes are inert, or `#[lean_export]` (whose generated wrapper calls
+    // the item), narrow.
+    let inert = |a: &syn::Attribute| {
+        let segs: Vec<String> = a
+            .path()
+            .segments
+            .iter()
+            .map(|s| s.ident.to_string())
+            .collect();
+        matches!(
+            segs.iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .as_slice(),
+            ["doc" | "allow" | "expect" | "warn" | "deny" | "forbid" | "inline" | "cold"]
+                | ["must_use" | "cfg" | "cfg_attr" | "track_caller" | "deprecated"]
+                | ["rustfmt" | "clippy", _]
+                | ["lean_obj", "lean_export"]
+        )
+    };
+    let mut restricted: BTreeSet<String> = BTreeSet::new();
+    each_narrowable_kind(items, &mut |vis, ident, _| {
+        if !matches!(vis, syn::Visibility::Public(_)) {
+            restricted.insert(ident.to_string());
+        }
+    });
+    let mut at = Vec::new();
+    each_narrowable_kind(items, &mut |vis, ident, attrs| {
+        let name = ident.to_string();
+        if let syn::Visibility::Public(p) = vis
+            && !outside.contains(&name)
+            && !restricted.contains(&name)
+            && attrs.iter().all(inert)
+        {
+            at.push((p.span.start(), name));
+        }
+    });
+    at
+}
+
+/// `--narrow-under`'s undo for what `--fix` kept: each item [`narrow_pub`] narrowed that is still
+/// there is `pub` again, so that the deletions are all that changes. How many.
+fn widen_survivors(narrowed: &BTreeMap<PathBuf, BTreeSet<String>>) -> Result<usize, String> {
+    let mut widened = 0usize;
+    for (path, names) in narrowed {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut spans: Vec<(LineColumn, LineColumn)> = Vec::new();
+        each_narrowable_kind(&file.items, &mut |vis, ident, _| {
+            if let syn::Visibility::Restricted(r) = vis
+                && r.in_token.is_none()
+                && r.path.is_ident("crate")
+                && names.contains(&ident.to_string())
+            {
+                spans.push((r.pub_token.span.start(), r.paren_token.span.close().end()));
+            }
+        });
+        if spans.is_empty() {
+            continue;
+        }
+        let starts = line_starts(&text);
+        let mut ranges: Vec<(usize, usize)> = spans
+            .iter()
+            .map(|&(a, b)| (offset(&text, &starts, a), offset(&text, &starts, b)))
+            .collect();
+        ranges.sort_unstable();
+        let mut out = String::with_capacity(text.len());
+        let mut last = 0;
+        for (a, b) in ranges {
+            out.push_str(&text[last..a]);
+            out.push_str("pub");
+            last = b;
+            widened += 1;
+        }
+        out.push_str(&text[last..]);
+        std::fs::write(path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(widened)
 }
 
 /// The dead items every compilation of their file reports: file → (line, column) of each item's
