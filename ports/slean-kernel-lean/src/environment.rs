@@ -1,5 +1,5 @@
 //! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
-//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.37.0).
+//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
 
 use crate::exception::{KernelError, R, exception, other};
 use lean_obj::{Obj, Value as _};
@@ -13,12 +13,12 @@ use lean_types::prelude::*;
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
-    fn lean_environment_find(env: &Obj, n: &Obj) -> Obj = "lean_environment_find";
+    fn lean_environment_find(env: Obj, n: Obj) -> Obj = "lean_environment_find";
     fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
     fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
-    fn lean_kernel_get_diag(env: &Obj) -> Obj = "lean_kernel_get_diag";
+    fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
     fn lean_kernel_set_diag(env: Obj, d: Obj) -> Obj = "lean_kernel_set_diag";
-    fn lean_kernel_diag_is_enabled(d: &Obj) -> u8 = "lean_kernel_diag_is_enabled";
+    fn lean_kernel_diag_is_enabled(d: Obj) -> u8 = "lean_kernel_diag_is_enabled";
 }
 
 /// `diagnostics` (a `Kernel.Diagnostics` object).
@@ -32,7 +32,7 @@ impl Diagnostics {
     }
     /// `Kernel.Diagnostics.isEnabled`.
     pub(crate) fn is_enabled(&self) -> bool {
-        lean_kernel_diag_is_enabled(&self.0) != 0
+        lean_kernel_diag_is_enabled(self.0.clone()) != 0
     }
 }
 
@@ -54,7 +54,7 @@ impl Environment {
 
     /// `get_diag`.
     pub(crate) fn get_diag(&self) -> Diagnostics {
-        Diagnostics(lean_kernel_get_diag(&self.0))
+        Diagnostics(lean_kernel_get_diag(self.0.clone()))
     }
     /// `set_diag`.
     pub(crate) fn set_diag(&self, d: &Diagnostics) -> Environment {
@@ -66,17 +66,35 @@ impl Environment {
         self.get_diag().is_enabled()
     }
 
-    /// The environment's index of its imports' constants (`const2ModIdx`), made once by the
+    /// The environment's immutable imported-constants map (`constants.map₁`), made once by the
     /// `importModules` (or `mkEmptyEnvironment`) the environment comes from and shared by every
     /// environment made from it by adding declarations: an identity of its imported constants
-    /// (spec 014 FR15: the fast kernel keeps decoded imported constants only for one).
+    /// (spec 014 FR15, FR41).
     pub(crate) fn imports_identity(&self) -> Obj {
-        // spec 036 FR2: v4.37 removed `const2ModIdx` from `KernelEnvironment` (moved into
-        // `ConstMap.map₁`); `header` is equally immutable across `addDecl`s of one import closure.
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants()
+            .imported_obj()
+            .clone()
+    }
+
+    /// The environment's immutable header object (`header`), which distinguishes environments that
+    /// changed module metadata (e.g. `setMainModule`) even when sharing the same base imports.
+    pub(crate) fn header_identity(&self) -> Obj {
         KernelEnvironment::cast_ref(&self.0)
             .header()
             .as_obj()
             .clone()
+    }
+
+    /// Whether `ci` is literally the immutable imported constant for `n` in `constants.map₁`
+    /// (not a local `map₂` declaration, even if `Runtime.markPersistent` set `rc() == 0`).
+    pub(crate) fn is_imported_const(&self, n: &Name, ci: &ConstantInfo) -> bool {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants()
+            .imported_get(n)
+            .is_some_and(|imp| imp.obj().ptr_eq(ci.obj()))
     }
 
     /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
@@ -121,7 +139,7 @@ impl Environment {
     /// The constant `lean_environment_find` answers, copied, its `Option` cell released
     /// (`to_optional`).
     fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
-        let o = lean_environment_find(&self.0, n.obj());
+        let o = lean_environment_find(self.0.clone(), n.obj().clone());
         lean_types::Option::<ConstantInfo>::cast_ref(&o)
             .get()
             .cloned()

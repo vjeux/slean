@@ -425,112 +425,17 @@ fn with_unfolds(env: &Environment, counts: &[(Name, u64)]) -> crate::environment
 }
 
 /// spec 014 FR31: the fast kernel's rejection of `d`, with message `m`, as Lean's kernel exception:
-/// `lean`, the exception the check gave with its kind and terms, else `other` with the message; but
-/// for a declaration that involves an earlier error's stand-in (a synthetic sorry,
-/// [`synthetic_sorry`]), Lean's exception then prints it (its value's type, when a constant it names
-/// was added with a `sorry` type after its own rejection), and the elaborator leaves out an error
-/// that holds one (`Lean/Log.lean`); the report holds it too.
+/// `lean`, the exception the check gave with its kind and terms (which already carries any
+/// `sorryAx` term that actually appeared in the rejected mismatch, so `Lean/Log.lean` suppresses
+/// genuine sorry cascades without swallowing unrelated rejections such as unsafe-declaration uses),
+/// else `other` with the message.
 fn rejection(
     env: &Environment,
-    d: &LDecl,
+    _d: &LDecl,
     m: &str,
     lean: Option<Box<crate::exception::KernelError>>,
 ) -> Box<crate::exception::KernelError> {
-    use crate::exception::KernelError as K;
-    // Lean's `other` holds no term (its numeral refusals): the elaborator reports it beside an
-    // earlier error's sorry (Lean v4.37's tests/elab/bitvec_huge_width).
-    let lean = match lean {
-        Some(ex) if matches!(*ex, K::Other(_)) => return ex,
-        // Lean's kernel raises these before it checks a value's type (`check_name`,
-        // `check_no_metavar_no_fvar`), and their messages name the declaration alone: an earlier
-        // error's sorry in it hides none of them (Aesop's `SafeExtractionCopyIntroducedMVars`:
-        // "(kernel) declaration has metavariables '_example'" after the unsolved goals' errors).
-        Some(ex)
-            if matches!(
-                *ex,
-                K::AlreadyDeclared { .. } | K::DeclHasMVars { .. } | K::DeclHasFVars { .. }
-            ) =>
-        {
-            return ex;
-        }
-        lean => lean,
-    };
-    match synthetic_sorry(env, d) {
-        Some(s) if matches!(decl_kind(d), DeclKind::Definition | DeclKind::Theorem) => {
-            K::definition_type_mismatch(env, d.obj(), s.obj())
-        }
-        Some(s) => K::expr_type_mismatch(env, &crate::local_ctx::LocalCtx::new(), s.obj(), s.obj()),
-        None => lean.unwrap_or_else(|| crate::exception::other(env, m)),
-    }
-}
-
-/// A synthetic sorry (`sorryAx α true`) in `d`'s own terms or in the types of the constants they
-/// name, each node visited once.
-fn synthetic_sorry(env: &Environment, d: &LDecl) -> Option<Expr> {
-    let own: Vec<&Expr> = match d.view() {
-        LDeclView::AxiomDecl { val } => vec![val.to_constant_val().r#type()],
-        LDeclView::DefnDecl { val } => vec![val.to_constant_val().r#type(), val.value()],
-        LDeclView::ThmDecl { val } => vec![val.to_constant_val().r#type(), val.value()],
-        LDeclView::OpaqueDecl { val } => vec![val.to_constant_val().r#type(), val.value()],
-        LDeclView::MutualDefnDecl { defns } => defns
-            .iter()
-            .flat_map(|v| [v.to_constant_val().r#type(), v.value()])
-            .collect(),
-        _ => Vec::new(),
-    };
-    let sorry_ax = mk_name(&["sorryAx"]);
-    let bool_true = mk_name(&["Bool", "true"]);
-    let is_const = |e: &Expr, n: &Name| matches!(e.view(), LExprView::Const { decl_name, .. } if decl_name == n);
-    let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut types: Vec<Expr> = Vec::new();
-    let mut scan = |roots: &[&Expr], types: Option<&mut Vec<Expr>>| -> Option<Expr> {
-        let mut types = types;
-        let mut stack: Vec<&Expr> = roots.to_vec();
-        while let Some(e) = stack.pop() {
-            if !seen.insert(e.obj().addr()) {
-                continue;
-            }
-            match e.view() {
-                LExprView::App { r#fn, arg } => {
-                    if is_const(arg, &bool_true)
-                        && let LExprView::App { r#fn: g, .. } = r#fn.view()
-                        && is_const(g, &sorry_ax)
-                    {
-                        return Some(e.clone());
-                    }
-                    stack.extend([r#fn, arg]);
-                }
-                LExprView::Const { decl_name, .. } => {
-                    if let Some(ts) = types.as_deref_mut()
-                        && let Some(c) = env.find(decl_name)
-                    {
-                        ts.push(info_cval(&c).r#type().clone());
-                    }
-                }
-                LExprView::Lam {
-                    binder_type, body, ..
-                }
-                | LExprView::ForallE {
-                    binder_type, body, ..
-                } => stack.extend([binder_type, body]),
-                LExprView::LetE {
-                    r#type,
-                    value,
-                    body,
-                    ..
-                } => stack.extend([r#type, value, body]),
-                LExprView::Mdata { expr, .. } => stack.push(expr),
-                LExprView::Proj { r#struct, .. } => stack.push(r#struct),
-                _ => {}
-            }
-        }
-        None
-    };
-    if let Some(s) = scan(&own, Some(&mut types)) {
-        return Some(s);
-    }
-    let named: Vec<&Expr> = types.iter().collect();
-    scan(&named, None)
+    lean.unwrap_or_else(|| crate::exception::other(env, m))
 }
 
 /// The name `parts` (`name{"A", "B"}`).
@@ -538,21 +443,6 @@ fn mk_name(parts: &[&str]) -> Name {
     parts
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
-
-/// A constant info's `ConstantVal`.
-fn info_cval(c: &LInfo) -> &LConstantVal {
-    match c.view() {
-        LInfoView::AxiomInfo { val } => val.to_constant_val(),
-        LInfoView::DefnInfo { val } => val.to_constant_val(),
-        LInfoView::ThmInfo { val } => val.to_constant_val(),
-        LInfoView::OpaqueInfo { val } => val.to_constant_val(),
-        LInfoView::QuotInfo { val } => val.to_constant_val(),
-        LInfoView::InductInfo { val } => val.to_constant_val(),
-        LInfoView::CtorInfo { val } => val.to_constant_val(),
-        LInfoView::RecInfo { val } => val.to_constant_val(),
-        _ => unreachable!("a constant info"),
-    }
 }
 
 /// slean-kernel could not decide `d` (`why`): an error, which no declaration of Lean's tests or
@@ -701,24 +591,9 @@ struct Dec<'s, B: TermsMut> {
     mdatas: Option<(Vec<Obj>, FxHashMap<usize, u64>)>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]): their terms' metadata
     /// gets markers there, for the terms the fast kernel gives back.
-<<<<<<< HEAD
     kvt: Option<&'s std::cell::RefCell<KvTable>>,
-    /// [`ANONYMOUS_STAND_IN`]'s id, once asked for ([`Dec::stand_in`]).
-    stand_in: Option<NameId>,
-=======
-    kvt: Option<&'s SharedKvTable>,
     /// [`ANON_CONST_MARKER`]'s id, once asked for ([`Dec::anon_const`]).
     anon_const: Option<NameId>,
-    /// The memo of the store a scratch decoding's overlay is over ([`Known::memo`], read only):
-    /// a name or level it holds an id for has that id in the overlay too (the overlay interns
-    /// over the store, `slean_term::Local`), so it is not decoded again (spec 014 FR15).
-    base: Option<&'s Memo>,
-    /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
-    /// ([`Dec::kvt`], a loaded constant's terms), whose terms the store's ids are then; not for a
-    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]) and whose nesting is
-    /// measured ([`Dec::max_depth`]).
-    base_exprs: bool,
->>>>>>> 547cf263e (slean-kernel-lean, slean-lean (spec 014 FR15, FR20, FR23, FR41): compile-time speculative cache isolation and collision-free NUL-escaping Name bijection)
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -1220,10 +1095,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
         match env.find(n) {
             Some(ci) => {
+                let is_imported = env.is_imported_const(n, &ci);
                 if known
                     .objs
                     .get(&id)
-                    .is_some_and(|o| o.get().ptr_eq(ci.obj()))
+                    .is_some_and(|(o, imp)| *imp == is_imported && o.get().ptr_eq(ci.obj()))
                 {
                     return;
                 }
@@ -1233,12 +1109,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 } else {
                     known.env.add(c, 0);
                 }
-                if ci.obj().rc() != 0 {
+                if !is_imported {
                     known.locals.push(id);
                 }
                 known
                     .objs
-                    .insert(id, lean_obj::Shared::new(ci.obj().clone()));
+                    .insert(id, (lean_obj::Shared::new(ci.obj().clone()), is_imported));
             }
             None => {
                 if known.objs.remove(&id).is_some() {
@@ -1264,7 +1140,7 @@ struct Loader<'e> {
     /// Their serials ([`Known::serials`]), and the objects of the constants the store's environment
     /// holds ([`Known::objs`]).
     serials: &'e FxHashMap<NameId, u64>,
-    objs: &'e FxHashMap<NameId, SharedObj>,
+    objs: &'e FxHashMap<NameId, (SharedObj, bool)>,
     /// The serials of the constants this check loaded that the loader vouches for
     /// ([`slean_kernel::EnvLoader::serial`]).
     vouched: std::cell::RefCell<FxHashMap<NameId, u64>>,
@@ -1303,7 +1179,7 @@ impl<'e> Loader<'e> {
         skip: &'e FxHashSet<NameId>,
         held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
         serials: &'e FxHashMap<NameId, u64>,
-        objs: &'e FxHashMap<NameId, SharedObj>,
+        objs: &'e FxHashMap<NameId, (SharedObj, bool)>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
         kvt: &'e std::cell::RefCell<KvTable>,
     ) -> Loader<'e> {
@@ -1440,9 +1316,11 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(ci) = self.find(&n) else {
             return Ok(None);
         };
-        // One of this file's constants decoded by an earlier check, from the object the
-        // environment holds now (another branch's constant of the same name is another object).
-        let local_const = ci.obj().rc() != 0;
+        // Only a constant literally present in `constants.map₁` (`env.is_imported_const`) is an
+        // immutable imported constant; any other constant (including a local declaration marked
+        // persistent via `Runtime.markPersistent` with `rc() == 0`) is treated as local so it is
+        // never permanently cached in `Known::env` without `spec::record_find`.
+        let local_const = !self.env.is_imported_const(&n, &ci);
         if local_const
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(ci.obj())
@@ -1484,7 +1362,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         self.objs
             .get(&name)
-            .filter(|o| o.get().rc() == 0)
+            .filter(|(_, is_imported)| *is_imported)
             .map(|_| 0)
     }
 
@@ -1689,8 +1567,9 @@ struct Known {
     theorems: bool,
     memo: Memo,
     env: slean_kernel::Env,
-    /// The object each constant was decoded from (kept alive), by name.
-    objs: FxHashMap<NameId, SharedObj>,
+    /// The object each constant was decoded from (kept alive), paired with whether it came from
+    /// the immutable imported constants map (`constants.map₁`), by name.
+    objs: FxHashMap<NameId, (SharedObj, bool)>,
     /// The last worker's large allocations, encapsulated behind [`cache_access::SharedBuffers`].
     buffers: cache_access::SharedBuffers,
     /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
@@ -2479,7 +2358,10 @@ fn bring_base<B: TermsMut>(
         if skip.contains(&id) {
             continue;
         }
-        let imported = known.objs.get(&id).is_some_and(|h| h.get().ptr_eq(o.get()));
+        let imported = known
+            .objs
+            .get(&id)
+            .is_some_and(|(h, is_imp)| *is_imp && h.get().ptr_eq(o.get()));
         let local = known
             .locals_held
             .get(&id)
@@ -3800,6 +3682,21 @@ mod tests {
         );
         assert_eq!(known.locals_next.len(), 1);
         assert_eq!(known.values_next.len(), 1);
+    }
+    /// spec 014 FR31: `rejection` preserves the kernel's actual `Other` rejection (such as using
+    /// an unsafe declaration) instead of fabricating a `definition_type_mismatch` holding a
+    /// synthetic `sorryAx` found in a referenced constant's type.
+    #[test]
+    fn rejection_does_not_overwrite_kernel_error_with_synthetic_sorry() {
+        let env = Environment::from_obj(Obj::boxed(0));
+        let decl = LDecl::from_obj(Obj::boxed(0));
+        let ex = rejection(
+            &env,
+            &decl,
+            "invalid declaration, it uses unsafe declaration 'ax'",
+            None,
+        );
+        assert!(matches!(*ex, crate::exception::KernelError::Other(_)));
     }
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
     /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep

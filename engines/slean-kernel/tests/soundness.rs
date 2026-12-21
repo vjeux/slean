@@ -1050,7 +1050,11 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        is_impredicative: false,
+        is_k: false,
+        has_projections: true,
+        has_eta: true,
+        has_large_elim: true,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1147,7 +1151,11 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        is_impredicative: true,
+        is_k: true,
+        has_projections: false,
+        has_eta: false,
+        has_large_elim: true,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1611,7 +1619,11 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        is_impredicative: true,
+        is_k: true,
+        has_projections: false,
+        has_eta: false,
+        has_large_elim: true,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1675,7 +1687,11 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        is_impredicative: true,
+        is_k: false,
+        has_projections: false,
+        has_eta: false,
+        has_large_elim: true,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1733,7 +1749,11 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        is_impredicative: true,
+        is_k: false,
+        has_projections: false,
+        has_eta: false,
+        has_large_elim: false,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1769,7 +1789,11 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 1,
         is_rec: true,
         is_unsafe: false,
-        is_reflexive: false,
+        is_impredicative: true,
+        is_k: false,
+        has_projections: false,
+        has_eta: false,
+        has_large_elim: false,
     }));
     // Bad.rec_1.{u} (m2 : S Bad.{u} → Prop) (h_mk : ∀ (x : Bool) (a : Bad.{u}), m2 (S.mk Bad.{u} x a)) (t : S Bad.{u}) : m2 t
     let s_mk_c = b.mk_const(n_s_mk, LevelsId::EMPTY);
@@ -1997,7 +2021,11 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: true,
+            is_k: true,
+            has_projections: false,
+            has_eta: false,
+            has_large_elim: true,
         }));
         decls.push(ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -2031,7 +2059,11 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: false,
+            is_k: false,
+            has_projections: false,
+            has_eta: false,
+            has_large_elim: true,
         }));
         for (cidx, cname) in [(0, n_bf), (1, n_bt)] {
             decls.push(ConstantInfo::Ctor(ConstructorVal {
@@ -2090,7 +2122,11 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: true,
+            is_k: false,
+            has_projections: false,
+            has_eta: false,
+            has_large_elim: true,
         }));
         decls.push(ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -2146,7 +2182,11 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: true,
+            is_k: false,
+            has_projections: false,
+            has_eta: false,
+            has_large_elim: false,
         }));
         decls.push(ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
