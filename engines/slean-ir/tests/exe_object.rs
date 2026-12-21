@@ -693,6 +693,44 @@ fn a_librarys_object_raises_through_a_weak_reference() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR56: a constant built from literals alone is static data, read as its address: the
+/// object lays out `Tpkg.small`'s tree (`_slean_ground_…`) and has no once cell for it, where a
+/// constant a function call computes (`Tpkg.computed`) keeps its own.
+#[test]
+fn a_ground_constant_is_static_data() {
+    use object::{Object, ObjectSymbol};
+    let src = "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T)\n\n\
+               def Tpkg.small : Tpkg.T := .node .leaf .leaf\n\n\
+               @[noinline] def Tpkg.f (n : Nat) : Nat := n + 1\n\n\
+               def Tpkg.computed : Nat := Tpkg.f 41\n\n\
+               @[noinline] def Tpkg.pick (b : Bool) : Tpkg.T := if b then Tpkg.small else .leaf\n";
+    let (dir, exe) = module_object_of("ground", src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let names: Vec<String> = file
+        .symbols()
+        .filter_map(|s| s.name().ok().map(str::to_string))
+        .collect();
+    let has = |prefix: &str, of: &str| {
+        names
+            .iter()
+            .any(|n| n.starts_with(prefix) && n.contains(of))
+    };
+    assert!(
+        has("_slean_ground_", "Tpkg_small"),
+        "Tpkg.small's tree is static data"
+    );
+    assert!(
+        !has("_slean_once_", "Tpkg_small"),
+        "no once cell for Tpkg.small"
+    );
+    assert!(
+        has("_slean_once_", "Tpkg_computed"),
+        "Tpkg.computed keeps its once cell"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
