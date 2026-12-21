@@ -807,6 +807,18 @@ fn name_rec(
     pre: u64,
     comp: Comp,
 ) {
+    // spec 014 FR71: kept as read, whatever its prefix (a prefix past what a raw record holds is
+    // interned at once, by the thread interning records in file order: its prefix may be a
+    // later chunk's parse).
+    if p.maps.raw.is_some() {
+        if u32::try_from(pre).is_err() {
+            chunk.recs.push(Rec::Name { id, pre, comp });
+        } else if !p.maps.define_name(b, id, pre, comp) {
+            // Defined twice: the slow path reads the file and reports it.
+            chunk.fallback = true;
+        }
+        return;
+    }
     match p.maps.names.get(pre).filter(|_| help) {
         Some(prefix) => {
             let n = match comp {
@@ -936,7 +948,12 @@ fn read_fast_with(
     // Names, levels and declarations are interned in file order on this thread while
     // the workers parse later chunks. The expression count is only known once every
     // chunk is parsed, so references to expressions are checked against it at the end.
-    let maps = Maps::new();
+    // spec 014 FR71: without binder names, a name is interned once something else names it.
+    let maps = if opts.skip_binder_names {
+        Maps::lazy()
+    } else {
+        Maps::new()
+    };
     let mut load = Load::new(&store, &maps, !opts.skip_binder_names);
     load.dense_exprs = Some((id_bound.min(u64::from(u32::MAX))) as u32);
     let mut consumed = 0usize;
@@ -1274,6 +1291,7 @@ fn read_fast_with(
     if bail.load(Ordering::Relaxed)
         || consumed != n_chunks
         || load.max_expr_ref.load(Ordering::Relaxed) >= n_all
+        || !maps.raw_prefixes_defined()
     {
         return None;
     }
@@ -1370,7 +1388,7 @@ fn fix_up(
     for &x in &c.binder_names {
         let slot = &mut checked[x as usize & 255];
         if *slot != x {
-            if maps.names.get(u64::from(x)).is_none() {
+            if !maps.is_name(u64::from(x)) {
                 return false;
             }
             *slot = x;
@@ -1380,6 +1398,7 @@ fn fix_up(
         return fix.is_empty();
     };
     let mut b = store.builder();
+    let mut nb = store.builder();
     let mut lv: Vec<LevelId> = Vec::new();
     // The level lists of the constants interned last (a few lists, constants' universe
     // parameters, stand for most), by their length and export ids: lists of up to four levels.
@@ -1389,7 +1408,7 @@ fn fix_up(
             return false;
         }
         let mut r = held.read(id);
-        let name = |x: u32| maps.names.get(u64::from(x));
+        let mut name = |x: u32| maps.name(&mut nb, u64::from(x)).map(|n| n.0);
         match r.kind {
             ExprKind::Sort => match maps.levels.get(u64::from(r.a)) {
                 Some(l) => r.a = l,
@@ -1570,6 +1589,24 @@ impl IdMap {
         }
     }
 
+    /// Each id defined and its value.
+    fn for_each(&self, mut f: impl FnMut(u64, u32)) {
+        for (k, c) in self.dense.iter().enumerate() {
+            if let Some(c) = c.get() {
+                for (i, v) in c.iter().enumerate() {
+                    let v = v.load(Ordering::Acquire);
+                    if v != NO_ID {
+                        f(((k as u64) << ID_CHUNK_BITS) | i as u64, v);
+                    }
+                }
+            }
+        }
+        let m = self.sparse.lock().unwrap_or_else(|p| p.into_inner());
+        for (&id, &v) in m.iter() {
+            f(id, v);
+        }
+    }
+
     /// Inserts; false if the id was already defined. The parsers insert the names they intern
     /// (each its own chunk's) while the thread that interns records in file order inserts the
     /// rest: an id is claimed once, and its value is published (Release) to the threads that
@@ -1598,6 +1635,60 @@ struct Maps {
     names: IdMap,
     levels: IdMap,
     exprs: IdMap,
+    /// spec 014 FR71: the name records not interned yet, when names are interned only once
+    /// something but a binder names them ([`Maps::lazy`]).
+    raw: Option<RawNames>,
+}
+
+/// spec 014 FR71: name records kept as read, by export id: the prefix's export id, and the
+/// component (a string's id in the store, or a number below 2^31 tagged with the top bit).
+struct RawNames {
+    pre: IdMap,
+    comp: IdMap,
+    /// The number components from [`RAW_BIG`] on (macro scopes'), by export id.
+    big: std::sync::Mutex<HashMap<u64, u64>>,
+}
+
+/// [`RawNames::comp`]: a number component.
+const RAW_NUM: u32 = 1 << 31;
+
+/// [`RawNames::comp`]: a number component held in [`RawNames::big`] (a number from 2^31 - 2).
+const RAW_BIG: u32 = u32::MAX - 1;
+
+impl RawNames {
+    /// Keeps the component of name `id` as [`RawNames::comp`] holds it: a string's id, or a number
+    /// tagged with [`RAW_NUM`] (below 2^31 - 2, else [`RAW_BIG`] and the number in
+    /// [`RawNames::big`]); `None` for a string not interned yet.
+    fn comp_of(&self, id: u64, comp: Comp) -> Option<u32> {
+        match comp {
+            Comp::Sid(s) if s & RAW_NUM == 0 => Some(s),
+            Comp::Num(v) if v < u64::from(RAW_BIG & !RAW_NUM) => Some(v as u32 | RAW_NUM),
+            Comp::Num(v) => {
+                self.big
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .insert(id, v);
+                Some(RAW_BIG)
+            }
+            _ => None,
+        }
+    }
+
+    /// The component of name `id` as [`RawNames::comp_of`] kept it (`c`).
+    fn view(&self, id: u64, base: NameId, c: u32) -> Option<NameView> {
+        Some(if c == RAW_BIG {
+            let v = *self
+                .big
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .get(&id)?;
+            NameView::Num(base, v)
+        } else if c & RAW_NUM != 0 {
+            NameView::Num(base, u64::from(c & !RAW_NUM))
+        } else {
+            NameView::Str(base, StrId(c))
+        })
+    }
 }
 
 impl Maps {
@@ -1610,7 +1701,105 @@ impl Maps {
             names,
             levels,
             exprs: IdMap::new(),
+            raw: None,
         }
+    }
+
+    /// spec 014 FR71: the maps of a read keeping no binder name: a name is interned only once
+    /// a constant, a declaration, a universe parameter or a projection names it (with its
+    /// prefixes). Mathlib's export defines 4.28 M names, 0.83 M of them so named (prefixes
+    /// included): the others named only binders, which a checker never reads (80 MB of names and
+    /// their index, kept for the run).
+    fn lazy() -> Self {
+        Maps {
+            raw: Some(RawNames {
+                pre: IdMap::new(),
+                comp: IdMap::new(),
+                big: Default::default(),
+            }),
+            ..Maps::new()
+        }
+    }
+
+    /// Records the name `id` (prefix `pre`, component `comp`, its string interned): interned at
+    /// once (`b`) without [`Maps::raw`] or when a raw record cannot hold it, else kept as read.
+    /// False if `id` is defined twice, or (interned at once) its prefix is not defined.
+    fn define_name(&self, b: &mut slean_term::Builder<'_>, id: u64, pre: u64, comp: Comp) -> bool {
+        if let Some(raw) = &self.raw
+            && let Ok(p) = u32::try_from(pre)
+            && !matches!(comp, Comp::Str(_))
+        {
+            if id == 0 || self.names.get(id).is_some() || raw.comp.get(id).is_some() {
+                return false;
+            }
+            let Some(c) = raw.comp_of(id, comp) else {
+                return false;
+            };
+            return raw.comp.insert(id, c) && raw.pre.insert(id, p);
+        }
+        // Interned at once: its prefix first.
+        let Some(prefix) = self.name(b, pre) else {
+            return false;
+        };
+        let n = match comp {
+            Comp::Sid(s) => b.intern_name(NameView::Str(prefix, StrId(s))),
+            Comp::Num(v) => b.intern_name(NameView::Num(prefix, v)),
+            Comp::Str(_) => unreachable!("a string component is interned first"),
+        };
+        if self.raw.as_ref().is_some_and(|r| r.comp.get(id).is_some()) {
+            return false;
+        }
+        self.names.insert(id, n.0)
+    }
+
+    /// spec 014 FR71: whether every name kept as read has a defined prefix, as interning it would
+    /// have checked (a name that names only binders is never interned): the slow path, which
+    /// interns every name, reports one that has not.
+    fn raw_prefixes_defined(&self) -> bool {
+        let Some(raw) = &self.raw else {
+            return true;
+        };
+        let mut ok = true;
+        raw.pre
+            .for_each(|_, pre| ok &= self.is_name(u64::from(pre)));
+        ok
+    }
+
+    /// Whether the name `id` is defined (interned or kept as read).
+    fn is_name(&self, id: u64) -> bool {
+        self.names.get(id).is_some() || self.raw.as_ref().is_some_and(|r| r.comp.get(id).is_some())
+    }
+
+    /// The store's name for the export's name `id`, interning it (prefixes first) when it was
+    /// kept as read; `None` if undefined.
+    fn name(&self, b: &mut slean_term::Builder<'_>, id: u64) -> Option<NameId> {
+        if let Some(n) = self.names.get(id) {
+            return Some(NameId(n));
+        }
+        let raw = self.raw.as_ref()?;
+        raw.comp.get(id)?;
+        // The prefixes not interned yet, innermost last.
+        let mut chain = vec![id];
+        let mut base = loop {
+            let at = *chain.last().expect("nonempty");
+            let pre = u64::from(raw.pre.get(at)?);
+            if let Some(n) = self.names.get(pre) {
+                break NameId(n);
+            }
+            raw.comp.get(pre)?;
+            if chain.len() > 1 << 20 {
+                return None;
+            }
+            chain.push(pre);
+        };
+        for &at in chain.iter().rev() {
+            let c = raw.comp.get(at)?;
+            let n = b.intern_name(raw.view(at, base, c)?);
+            // Another thread interning the same name found the same id.
+            self.names.insert(at, n.0);
+            base = n;
+        }
+        Some(base)
     }
 }
 
@@ -1641,10 +1830,22 @@ impl<'s, 'm> Load<'s, 'm> {
     /// spec 014 FR57: whether name `id` (export id) is `Nat` (`Some(true)`) or `String`
     /// (`Some(false)`), the types literals name.
     fn literal_type(&self, id: u64) -> Option<bool> {
-        let NameView::Str(p, s) = self.b.name_view(self.name(id).ok()?) else {
-            return None;
+        // A name kept as read (spec 014 FR71) is read from its record, not interned.
+        let (top, sid) = match self.maps.names.get(id) {
+            Some(n) => match self.b.name_view(NameId(n)) {
+                NameView::Str(p, s) => (p == NameId::ANONYMOUS, s),
+                _ => return None,
+            },
+            None => {
+                let raw = self.maps.raw.as_ref()?;
+                let c = raw.comp.get(id)?;
+                if c & RAW_NUM != 0 {
+                    return None;
+                }
+                (raw.pre.get(id)? == 0, StrId(c))
+            }
         };
-        match (p == NameId::ANONYMOUS).then(|| self.b.str(s))? {
+        match top.then(|| self.b.str(sid))? {
             "Nat" => Some(true),
             "String" => Some(false),
             _ => None,
@@ -1690,11 +1891,9 @@ impl<'s, 'm> Load<'s, 'm> {
     }
 
     #[inline]
-    fn name(&self, id: u64) -> Result<NameId, String> {
+    fn name(&mut self, id: u64) -> Result<NameId, String> {
         self.maps
-            .names
-            .get(id)
-            .map(NameId)
+            .name(&mut self.b, id)
             .ok_or_else(|| format!("reference to undefined name {id}"))
     }
 
@@ -1726,7 +1925,7 @@ impl<'s, 'm> Load<'s, 'm> {
             .ok_or_else(|| format!("reference to undefined expression {id}"))
     }
 
-    fn names(&self, ids: &[u64]) -> Result<Vec<NameId>, String> {
+    fn names(&mut self, ids: &[u64]) -> Result<Vec<NameId>, String> {
         ids.iter().map(|&i| self.name(i)).collect()
     }
 
@@ -1768,13 +1967,14 @@ impl<'s, 'm> Load<'s, 'm> {
     fn record(&mut self, r: Rec, ar: &Arenas) -> Result<(), String> {
         match r {
             Rec::Name { id, pre, comp } => {
-                let pre = self.name(pre)?;
-                let n = match comp {
-                    Comp::Str(s) => self.b.mk_name_str(pre, ar.str(s)),
-                    Comp::Sid(s) => self.b.intern_name(NameView::Str(pre, StrId(s))),
-                    Comp::Num(v) => self.b.mk_name_num(pre, v),
+                let comp = match comp {
+                    Comp::Str(s) => Comp::Sid(self.b.intern_str(ar.str(s)).0),
+                    c => c,
                 };
-                if !self.maps.names.insert(id, n.0) {
+                if !self.maps.is_name(pre) {
+                    return Err(format!("reference to undefined name {pre}"));
+                }
+                if !self.maps.define_name(&mut self.b, id, pre, comp) {
                     return Err(format!("name {id} is defined twice"));
                 }
             }

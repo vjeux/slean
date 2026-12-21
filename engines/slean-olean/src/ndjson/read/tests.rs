@@ -613,6 +613,98 @@ fn binder_names_are_kept_unless_a_checker_skips_them() {
     }
 }
 
+/// spec 014 FR71: a read without binder names interns a name only once something but a binder
+/// names it (a constant, a declaration, a universe parameter, with their prefixes): the names
+/// only binders give (`n`, `x.y`, and `x.3000000000`, a macro scope's number) are not in the
+/// store, which is otherwise the store of a read that interns every name (its digest); a
+/// binder-only name whose prefix is undefined is still refused (positive control: the same names
+/// when binders are kept).
+#[test]
+fn a_name_only_binders_give_is_not_interned() {
+    let text = |pre_of_y: u32| {
+        format!(
+            r#"{{"in":1,"str":{{"pre":0,"str":"Nat"}}}}
+{{"in":2,"str":{{"pre":1,"str":"zero"}}}}
+{{"in":3,"str":{{"pre":0,"str":"u"}}}}
+{{"const":{{"name":1,"us":[]}},"ie":0}}
+{{"in":4,"str":{{"pre":0,"str":"n"}}}}
+{{"in":5,"str":{{"pre":0,"str":"x"}}}}
+{{"in":6,"str":{{"pre":{pre_of_y},"str":"y"}}}}
+{{"in":7,"num":{{"pre":5,"i":3000000000}}}}
+{{"forallE":{{"binderInfo":"default","body":0,"name":4,"type":0}},"ie":1}}
+{{"forallE":{{"binderInfo":"default","body":1,"name":6,"type":0}},"ie":2}}
+{{"forallE":{{"binderInfo":"default","body":2,"name":7,"type":0}},"ie":3}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[3],"name":2,"type":3}}}}
+"#
+        )
+    };
+    let names = |e: &Export| {
+        let mut v = Vec::new();
+        e.store
+            .for_each_name(|n, _| v.push(e.store.name_to_string(n)));
+        v.sort();
+        v
+    };
+    let good = text(5);
+    let src = SliceSource(good.as_bytes());
+    let size = good.len() as u64;
+    let skip = ReadOptions {
+        skip_binder_names: true,
+        ..ReadOptions::default()
+    };
+    let lazy = read_fast(&src, size, 2, skip).expect("fast path");
+    let every = read_slow(&src, size, 2, false).expect("slow path");
+    let kept = read_fast(&src, size, 2, ReadOptions::default()).expect("fast path");
+    let (ln, en, kn) = (names(&lazy), names(&every), names(&kept));
+    for n in ["Nat", "Nat.zero", "u"] {
+        assert!(ln.iter().any(|m| m == n), "{n} is interned: {ln:?}");
+    }
+    for n in ["n", "x", "x.y"] {
+        assert!(
+            !ln.iter().any(|m| m == n),
+            "{n} names only a binder: {ln:?}"
+        );
+        assert!(
+            en.iter().any(|m| m == n),
+            "{n} is interned by a read of every name: {en:?}"
+        );
+        assert!(
+            kn.iter().any(|m| m == n),
+            "{n} is kept with the binders: {kn:?}"
+        );
+    }
+    assert!(ln.len() < en.len());
+    // The stores agree on everything else: names, levels and literals by their content hashes
+    // (what `slean-kcheck --digest` compares), the binders anonymous in both.
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        (
+            n.kind(),
+            s.expr_leaf_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+        )
+    };
+    for id in 0..4 {
+        assert_eq!(
+            shape(&lazy.store, id),
+            shape(&every.store, id),
+            "expression {id}"
+        );
+    }
+    let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &lazy.decls[0] else {
+        panic!("expected an axiom");
+    };
+    assert_eq!(lazy.store.name_to_string(ax.cval.name), "Nat.zero");
+    assert_eq!(lazy.store.name_to_string(ax.cval.level_params[0]), "u");
+    let bad = text(9);
+    let src = SliceSource(bad.as_bytes());
+    let err = read_source(&src, bad.len() as u64, 2, skip)
+        .err()
+        .expect("a binder-only name whose prefix is undefined is refused");
+    assert!(err.msg.contains("undefined name"), "{}", err.msg);
+}
+
 /// spec 014 FR11, FR21: runs of application and binder lines longer than a batch, with every
 /// binder info, between names (ASCII and not, numeric ones), levels, constants (level lists
 /// shared, and longer than the fix-up's table of lists keeps) and the records no batch takes
