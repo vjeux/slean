@@ -9,17 +9,6 @@ use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::{Boxed, BoxedApi, Option as LOption, OptionApi};
 
-/// `Lean.Compiler.InlineAttributeKind.toAttrString` (private).
-pub fn inline_attribute_kind_to_attr_string(k: InlineAttributeKind) -> &'static str {
-    match k {
-        InlineAttributeKind::Inline => "inline",
-        InlineAttributeKind::Noinline => "noinline",
-        InlineAttributeKind::MacroInline => "macro_inline",
-        InlineAttributeKind::InlineIfReduce => "inline_if_reduce",
-        InlineAttributeKind::AlwaysInline => "always_inline",
-    }
-}
-
 /// `Lean.Compiler.setInlineAttribute`: `inlineAttrs.setValue env declName kind`.
 #[lean_obj::lean_export("Lean.Compiler.setInlineAttribute", boxed, repr(x2 = u8))]
 pub fn set_inline_attribute(
