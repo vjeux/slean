@@ -676,19 +676,3 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
         ))
     })
 }
-
-/// The `elab_rules : term | `(term| html%{$h:content}) => elabContent h` elaborator.
-pub fn elab_html(
-    m: &mut TermM<'_>,
-    stx: Syntax,
-    _expected_type: &lean_types::Option<Expr>,
-) -> CoreResult<Expr> {
-    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &html_kind("html%")) {
-        return Err(unsupported());
-    }
-    let h = arg(&stx, 2);
-    if !slean_init::core_data::init::prelude::syntax_is_of_kind(h.clone(), &html_kind("content")) {
-        return Err(unsupported());
-    }
-    elab_content(m, &ts(&h))
-}
