@@ -33,7 +33,7 @@ type IoError = lean_types::init::system::io_error::Error;
 struct Base {
     key: u64,
     env: lean_obj::Shared<LeanEnvironment>,
-    files: Vec<Option<slean_olean::archive::FileId>>,
+    files: std::sync::Arc<Vec<Option<slean_olean::archive::FileId>>>,
     registry: u64,
     /// The cells its slots held when it was made, and those of the bases it extends ([`facts`]).
     cells: Vec<usize>,
@@ -174,21 +174,44 @@ pub(crate) fn start_for(
     if !lean_obj::session::bound() {
         return None;
     }
-    let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-    expire_pins(&mut bases);
-    let mut order: Vec<&Base> = bases.iter().collect();
-    order.sort_by_key(|b| !b.stubbed);
-    order.into_iter().find_map(|b| {
-        let start = b.start.as_ref()?;
-        let header = start.header.get();
-        let begins = start.level == level
-            && header.len() <= imports.len()
-            && header
-                .iter()
-                .zip(imports.iter())
-                .all(|(a, b)| same_import(a, b));
-        let fresh = || crate::elab::import::stale_file(b.env.get(), &b.files).is_none();
-        (begins && fresh()).then(|| start.clone())
+    // Snapshot matching candidates under `BASES`, then run `stale_file` disk/fs_view checks
+    // outside the global mutex so concurrent sessions never serialize behind one import's scan.
+    let candidates: Vec<(
+        bool,
+        LeanEnvironment,
+        std::sync::Arc<Vec<Option<slean_olean::archive::FileId>>>,
+        Start,
+    )> = {
+        let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
+        expire_pins(&mut bases);
+        let mut matched: Vec<_> = bases
+            .iter()
+            .filter_map(|b| {
+                let start = b.start.as_ref()?;
+                let header = start.header.get();
+                let begins = start.level == level
+                    && header.len() <= imports.len()
+                    && header
+                        .iter()
+                        .zip(imports.iter())
+                        .all(|(a, b)| same_import(a, b));
+                begins.then(|| {
+                    (
+                        b.stubbed,
+                        b.env.get().clone(),
+                        b.files.clone(),
+                        start.clone(),
+                    )
+                })
+            })
+            .collect();
+        matched.sort_by_key(|(stubbed, _, _, _)| !*stubbed);
+        matched
+    };
+    candidates.into_iter().find_map(|(_, env, files, start)| {
+        crate::elab::import::stale_file(&env, &files)
+            .is_none()
+            .then_some(start)
     })
 }
 
@@ -726,7 +749,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
     bases.push(Base {
         key,
         env: lean_obj::Shared::new(env.clone()),
-        files,
+        files: std::sync::Arc::new(files),
         registry,
         cells,
         lazy: lazy.clone(),
@@ -785,13 +808,24 @@ pub fn take(
     key: u64,
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<Option<LeanEnvironment>, IoError> {
-    let (env, refresh, registry_then) = {
+    let (env, files, refresh, registry_then) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
             return Ok(None);
         };
-        let stale = crate::elab::import::stale_file(bases[k].env.get(), &bases[k].files);
+        let b = &bases[k];
+        (
+            b.env.get().clone(),
+            b.files.clone(),
+            b.lazy.clone(),
+            b.registry,
+        )
+    };
+    // Check `stale_file` outside `BASES` so concurrent sessions never serialize on file checks.
+    let stale = crate::elab::import::stale_file(&env, &files);
+    {
+        let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((p, had_id)) = stale {
             slean_base::logln!(
                 "env-loader",
@@ -800,18 +834,26 @@ pub fn take(
             );
             // The process keeps its objects (persistent); a later import of the new files can
             // be a base again.
-            bases.remove(k);
+            if let Some(k) = bases.iter().position(|b| {
+                b.key == key && !b.stubbed && std::sync::Arc::ptr_eq(&b.files, &files)
+            }) {
+                bases.remove(k);
+            }
             return Ok(None);
         }
+        let Some(k) = bases
+            .iter()
+            .position(|b| b.key == key && !b.stubbed && std::sync::Arc::ptr_eq(&b.files, &files))
+        else {
+            // Another thread already consumed this pinned base or evicted it while we checked.
+            return Ok(None);
+        };
         bases[k].used = tick();
-        let b = &bases[k];
-        let taken = (b.env.get().clone(), b.lazy.clone(), b.registry);
         // spec 044 FR26: a pinned base is the one session's it was made for
-        if b.pinned.is_some() {
+        if bases[k].pinned.is_some() {
             bases.remove(k);
         }
-        taken
-    };
+    }
     let Ok(refresh) = walked(key, &env, &refresh) else {
         return Ok(None);
     };
