@@ -93,14 +93,6 @@ pub(crate) use dbg_scope;
 /// Room kept free below the recursion limit.
 const STACK_MARGIN: usize = 32 << 20;
 
-/// Universe levels the overlay keeps from session to session before it is cleared whole
-/// ([`Vk::reset_session`]).
-const LEVEL_KEEP: usize = 1 << 20;
-
-/// The store terms' support masks and the constants' argument masks a worker keeps across
-/// sessions ([`Vk::give_back`]): past this many entries each, a session starts without them.
-const KEPT_MASKS: usize = 1 << 20;
-
 /// Sessions started so far, by every worker ([`Vk::session_key`]).
 static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -1303,12 +1295,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.sessions);
         self.epoch += 1;
         // A session's terms go; its universe levels (and their substitution caches) are mostly
-        // the next session's, and stay until the overlay holds `LEVEL_KEEP` of them. An overlay
-        // a session grew past four normal sessions' terms gives its room back (spec 014 FR17).
+        // the next session's, and stay until the overlay holds a session's count of them (its
+        // values'). An overlay a session grew past four normal sessions' terms gives its room
+        // back (spec 014 FR17).
         let values = self.session;
         if self.st.num_local_exprs() > 4 * values {
             self.st.clear_and_shrink(values);
-        } else if self.st.num_local_levels() < LEVEL_KEEP {
+        } else if self.st.num_local_levels() < values {
             self.st.clear_terms();
             self.keep_levels = true;
         } else {
@@ -1487,14 +1480,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.related_done.capacity() > 4 * entries {
             self.related_done.shrink_to(entries);
         }
-        // Kept across sessions: dropped past a bound, as an evaluation recomputes them.
-        if self.support_memo.len() > KEPT_MASKS {
+        // Kept across sessions: dropped past a session's count of entries (its values'), as an
+        // evaluation recomputes them. With 2^20 entries each, the masks and the universe caches
+        // held 0.45 GB of the arena Mathlib export's peak at -j 64 (Dec 20), for no less time.
+        if self.support_memo.len() > values {
             self.support_memo = FxHashMap::default();
         }
-        if self.arg_masks.len() > KEPT_MASKS {
+        if self.arg_masks.len() > values {
             self.arg_masks = FxHashMap::default();
         }
-        if self.sub_level.len() + self.sub_levels.len() + self.level_eq.len() > LEVEL_KEEP {
+        if self.sub_level.len() + self.sub_levels.len() + self.level_eq.len() > values {
             self.sub_level = FxHashMap::default();
             self.sub_levels = FxHashMap::default();
             self.level_eq = FxHashMap::default();
@@ -3703,7 +3698,7 @@ mod buffers_tests {
         w.envs.reserve(16 * values);
         w.const_ty.reserve(16 * w.session);
         w.support_memo
-            .extend((0..=KEPT_MASKS as u32).map(|i| (i, u64::from(i))));
+            .extend((0..=w.session as u32).map(|i| (i, u64::from(i))));
         w.arg_masks.insert((0, 0), 1);
         w.reset_session();
         assert!(w.vals.capacity() <= 4 * values, "{}", w.vals.capacity());
