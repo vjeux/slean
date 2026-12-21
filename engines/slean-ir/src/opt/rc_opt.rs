@@ -1508,7 +1508,10 @@ pub fn specialize_unique_module(
     // call sites!
     let rc_param_mask = compute_rc_param_masks(funcs);
 
-    for _iter in 0..16 {
+    // Runs until nothing changes, never a fixed number of rounds: the facts start at the optimistic
+    // top, so a state short of the fixpoint claims shared values unique (spec 015 FR68). It ends:
+    // each round only `meet`s a fact with another, which descends a finite lattice.
+    loop {
         let mut call_obs: HashMap<Name, Vec<(bool, Vec<UniqFact>)>> = candidate_params
             .keys()
             .map(|n| (n.clone(), Vec::new()))
@@ -1997,7 +2000,9 @@ fn compute_ret_facts_for(
         .iter()
         .map(|d| (d.name().clone(), UniqFact::SCALAR))
         .collect();
-    for _ in 0..8 {
+    // Until nothing changes, as in `specialize_unique_module`: after 8 rounds, the caller of a chain
+    // of 12 functions returning a shared argument still had it unique, and updated it in place.
+    loop {
         let mut changed = false;
         let mut dummy_obs = HashMap::new();
         for d in funcs {

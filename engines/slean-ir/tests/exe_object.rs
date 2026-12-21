@@ -648,3 +648,90 @@ fn a_known_constructors_dec_frees_it_in_place() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The outcomes of the program whose only module is `src`, built by the reference (its C file,
+/// compiled by cc) and from its IR by the AOT compiler.
+fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, String); 2] {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("lakefile.toml"),
+        "name = \"tpkg\"\ndefaultTargets = [\"tmain\"]\n\n[[lean_exe]]\nname = \"tmain\"\nroot = \"Main\"\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("Main.lean"), src).unwrap();
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let build = dir.join(".lake").join("build");
+    let search = vec![
+        build.join("lib").join("lean"),
+        sysroot.join("lib").join("lean"),
+    ];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let (obj, exe) = (dir.join("Main.o"), dir.join("tmain"));
+    slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted("Main"), &search, &obj)
+        .unwrap();
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&obj)
+        .env("PATH", &path));
+    let outcomes = [
+        outcome(&build.join("bin").join("tmain"), &[]),
+        outcome(&exe, &[]),
+    ];
+    let _ = std::fs::remove_dir_all(&dir);
+    outcomes
+}
+
+/// Ten branches, so that a function holding them is not inlined away.
+fn branches(result: &dyn Fn(usize) -> String) -> String {
+    (1..=10)
+        .map(|b| format!("  if k == {} then {} else\n", 100 * b, result(b)))
+        .collect()
+}
+
+/// spec 015 FR68: a value still used is never updated in place because the analysis of who owns
+/// it stopped early: `a01`, …, `a12` pass their argument on, so what `a01` returns is `p` itself,
+/// which `run` still holds when it updates the result. With the analysis cut after 8 rounds,
+/// `a01`'s result was still taken as unshared, and the program printed `(999, 999)`.
+#[test]
+fn a_shared_value_returned_through_a_long_chain_is_not_updated_in_place() {
+    let mut src = String::from(
+        "inductive P where\n  | empty\n  | mk (a b : Nat)\n\
+         @[noinline] def mkP (n : Nat) : P := .mk n (n + 10)\nmutual\n",
+    );
+    for i in 1..=12 {
+        src += &format!("def a{i:02} (k : Nat) (p : P) : P :=\n");
+        src += &branches(&|b| format!(".mk (k + {b}) {i}"));
+        src += &if i == 12 {
+            "  p\n".to_string()
+        } else {
+            format!("  a{:02} k p\n", i + 1)
+        };
+    }
+    src += "end\n\
+            @[noinline] def run (n : Nat) : P × P :=\n\
+            \x20 let p := mkP n\n\
+            \x20 let q := match a01 0 p with\n\
+            \x20   | .empty => P.empty\n\
+            \x20   | .mk _ b => P.mk 999 b\n\
+            \x20 (p, q)\n\
+            def fst : P → Nat | .mk a _ => a | .empty => 0\n\
+            def main (args : List String) : IO Unit := do\n\
+            \x20 let (p, q) := run (42 + args.length)\n\
+            \x20 IO.println s!\"{(fst p, fst q)}\"\n";
+    let [want, got] = reference_and_ir_outcomes("chain", &src);
+    assert_eq!(want.1, "(42, 999)\n", "the reference program: {want:?}");
+    assert_eq!(got, want);
+}
