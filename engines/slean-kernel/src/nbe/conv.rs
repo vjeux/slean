@@ -17,12 +17,6 @@ enum Status {
     Diff,
 }
 
-/// The order two applications' `n` arguments are compared in (spec 014 FR35): last to first
-/// when `last_first` (Lean's `is_def_eq_args`; a list cell's tail), else first to last.
-fn arg_order(n: usize, last_first: bool) -> impl Iterator<Item = usize> {
-    (0..n).map(move |j| if last_first { n - 1 - j } else { j })
-}
-
 /// Lean's `compare` on reducibility hints: negative unfolds the left side.
 fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
     use ReducibilityHints::*;
@@ -749,20 +743,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Lean's `is_def_eq_args`: the arguments of two applications, as many on each side, pairwise,
     /// last to first.
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
-        let ta = self.args(t);
-        let sa = self.args(s);
+        let (ta, sa) = (self.args(t), self.args(s));
         if ta.len() != sa.len() {
             return Ok(false);
         }
-        let mask = match self.const_head(t) {
-            Some((c, _, k)) => self.relevant_args(c, k),
-            None => u64::MAX,
-        };
-        for i in arg_order(ta.len(), true) {
-            if i < 64 && mask >> i & 1 == 0 {
-                continue;
-            }
-            let (a, b) = (ta[i], sa[i]);
+        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate().rev() {
             if !self.def_eq(a, b)? {
                 if crate::trace_delta() {
                     eprintln!(
@@ -777,142 +762,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(true)
     }
 
-    /// The arguments (of the first 64) that two applications of constant `c` to `k`
-    /// arguments must agree on to be equal, as a mask (nano-lean's `relevant`). An
-    /// argument the definition's body does not mention is not one: both sides unfold to
-    /// the same term whatever it is. Nor is a proof whose proposition mentions only
-    /// arguments that are compared: equal propositions have equal proofs. Comparing only
-    /// these arguments decides equality when they agree and decides nothing when they
-    /// do not.
-    pub(super) fn relevant_args(&mut self, c: NameId, k: u32) -> u64 {
-        let stable = self.stable_const(c);
-        let cached = match stable {
-            Some(sc) => self.arg_masks.get(&(sc, k)).copied(),
-            None => self.arg_masks_local.get(&(c.0, k)).copied(),
-        };
-        if let Some(m) = cached {
-            return m;
-        }
-        let k64 = k.min(64);
-        let all = if k64 == 64 {
-            u64::MAX
-        } else {
-            (1u64 << k64) - 1
-        };
-        let mut mask = all;
-        let Some(d) = self.decl(c) else {
-            return mask;
-        };
-        // Only skip proof-irrelevant arguments whose `Prop` domain mentions exclusively compared
-        // arguments (matching stock Lean's `is_def_eq_proof_irrel`). Never skip unused non-proof
-        // arguments: stock Lean's `is_def_eq_args` still compares them and enforces `Nat`
-        // evaluation limits at arbitrary nesting depth, independent of lazy value loading
-        // (spec 014 FR42).
-        let mut ty = d.cval().ty;
-        let mut doms: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
-        for i in 0..k64 {
-            let Shape::Pi(dom, b) = self.ex(ty).shape() else {
-                break;
-            };
-            if mask >> i & 1 == 1 && self.is_prop_type(dom, &mut doms) {
-                // The proposition's variables: arguments `i - 1 - j`, all compared.
-                let s = self.support(dom);
-                let compared = s != u64::MAX && {
-                    let mut ok = true;
-                    let mut m = s;
-                    while m != 0 {
-                        let j = m.trailing_zeros();
-                        m &= m - 1;
-                        if j >= i || mask >> (i - 1 - j) & 1 == 0 {
-                            ok = false;
-                            break;
-                        }
-                    }
-                    ok
-                };
-                if compared {
-                    mask &= !(1 << i);
-                }
-            }
-            doms.push(dom);
-            ty = b;
-        }
-        match stable {
-            Some(sc) => {
-                self.arg_masks.insert((sc, k), mask);
-            }
-            None => {
-                self.arg_masks_local.insert((c.0, k), mask);
-            }
-        }
-        mask
-    }
-
-    /// Whether term `e` (under binders whose types are `doms`, innermost last) is a
-    /// proposition, judging by its head's declared type (nano-lean's `prop_type`).
-    #[allow(clippy::indexing_slicing)] // a position found in the list it indexes
-    fn is_prop_type(&self, e: ExprId, doms: &mut smallvec::SmallVec<[ExprId; 16]>) -> bool {
-        if let Shape::Pi(d, b) = self.ex(e).shape() {
-            doms.push(d);
-            let r = self.is_prop_type(b, doms);
-            doms.pop();
-            return r;
-        }
-        let mut h = e;
-        let mut nargs = 0u32;
-        while let Shape::App(f, _) = self.ex(h).shape() {
-            h = f;
-            nargs += 1;
-        }
-        let ty = match self.ex(h).shape() {
-            Shape::Const(n, _) => match self.decl(n) {
-                Some(d) => d.cval().ty,
-                None => return false,
-            },
-            Shape::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
-                Some(i) => doms[i],
-                None => return false,
-            },
-            _ => return false,
-        };
-        self.strip_pis(ty, nargs).is_some_and(|s| {
-            matches!(self.ex(s).shape(), Shape::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
-        })
-    }
-
-    /// `is_def_eq_app`: same head and pairwise equal arguments.
-    #[allow(clippy::indexing_slicing)] // `i` runs below both spines' lengths, checked equal
+    /// Lean's `is_def_eq_app`: equal heads and pairwise equal arguments, first to last.
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
         let (nt, ns) = (self.node(t), self.node(s));
         if nt.tag != Tag::App || ns.tag != Tag::App || nt.c != ns.c {
             return Ok(false);
         }
-        let (ht, hs) = (V::of_field(nt.a), V::of_field(ns.a));
-        if !self.def_eq(ht, hs)? {
+        if !self.def_eq(V::of_field(nt.a), V::of_field(ns.a))? {
             return Ok(false);
         }
-        let ta = self.args(t);
-        let sa = self.args(s);
-        let head = self.const_head(t);
-        let mask = match head {
-            Some((c, _, k)) => self.relevant_args(c, k),
-            None => u64::MAX,
-        };
-        // A recursive type's constructor application (a list cell) compares its arguments last to
-        // first (spec 014 FR35): its last ones (the tail) tell it apart cheaply where its first
-        // ones may cost a computation. Other applications, structures' included, first to last as
-        // Lean's `is_def_eq_app` (all last to first costs Mathlib 4%, every constructor 1.5%).
-        let ctor = head.is_some_and(|(c, _, _)| match self.decl(c) {
-            Some(ConstantInfo::Ctor(cv)) => {
-                matches!(self.decl(cv.induct), Some(ConstantInfo::Induct(iv)) if iv.is_rec)
-            }
-            _ => false,
-        });
-        for i in arg_order(ta.len().min(sa.len()), ctor) {
-            if i < 64 && mask >> i & 1 == 0 {
-                continue;
-            }
-            if !self.def_eq(ta[i], sa[i])? {
+        let (ta, sa) = (self.args(t), self.args(s));
+        for (&a, &b) in ta.iter().zip(&sa) {
+            if !self.def_eq(a, b)? {
                 return Ok(false);
             }
         }
@@ -1077,15 +938,6 @@ mod tests {
         assert_eq!(w.def_eq_offset(five, sort).expect("no failure"), None);
         assert_eq!(w.def_eq_offset(sort, succ).expect("no failure"), None);
         assert_eq!(w.vals.len(), made, "no value made");
-    }
-
-    /// spec 014 FR35: same-head arguments compare last to first (Lean's `is_def_eq_args`), and a
-    /// recursive type's constructor cell its tail first; others first to last.
-    #[test]
-    fn arguments_compare_last_to_first_where_the_tail_tells_them_apart() {
-        assert_eq!(super::arg_order(3, true).collect::<Vec<_>>(), [2, 1, 0]);
-        assert_eq!(super::arg_order(3, false).collect::<Vec<_>>(), [0, 1, 2]);
-        assert_eq!(super::arg_order(0, true).count(), 0);
     }
 
     /// spec 014 FR83: `f (fun y => x)` with `x := c` and `f (fun y => c)` are one term to Lean's

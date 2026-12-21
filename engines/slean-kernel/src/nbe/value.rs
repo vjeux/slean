@@ -300,21 +300,3 @@ impl BaseExprId {
         self.0
     }
 }
-
-/// A base-store constant [`NameId`] additionally proven not to be shadowed by this session's
-/// `own_consts`, so its cross-session caches (such as `arg_masks`) cannot alias a session-local
-/// declaration (spec 014 FR17, FR20).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct StableConstId(BaseNameId);
-
-impl StableConstId {
-    /// Returns `Some` iff `id` is a base-store name and `is_own` (`own_consts.contains_key`) is false.
-    #[inline(always)]
-    pub(crate) fn new(id: NameId, is_own: bool) -> Option<Self> {
-        if is_own {
-            return None;
-        }
-        BaseNameId::new(id).map(Self)
-    }
-}
