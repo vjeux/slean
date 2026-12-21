@@ -194,6 +194,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             exclude: scoped(&a.exclude, name),
             busy_ok: true,
             selection: None,
+            shard: None,
         };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();

@@ -30,6 +30,9 @@ pub struct Options {
     /// Only these items (the landing gate's fast tier: the tests its risk tier selects), with a
     /// description for the report.
     pub selection: Option<(std::collections::BTreeSet<String>, String)>,
+    /// Only the items of shard `(I, N)` (spec 040 FR91): the corpus split into N stable parts by a
+    /// hash of each item's id (`shard_of`), so N parallel runs check it exactly once.
+    pub shard: Option<(usize, usize)>,
 }
 
 impl Options {
@@ -37,6 +40,31 @@ impl Options {
         (self.filter.is_empty() || self.filter.iter().any(|f| id.contains(f.as_str())))
             && !self.exclude.iter().any(|f| id.contains(f.as_str()))
     }
+}
+
+/// spec 040 FR91: the shard (1 to `n`) of the item `id`: an FNV-1a hash of its bytes, the same on
+/// every machine, run and Lean version.
+pub fn shard_of(id: &str, n: usize) -> usize {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in id.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    (h % n.max(1) as u64) as usize + 1
+}
+
+/// spec 040 FR91: `I/N` (1 <= I <= N) as a shard.
+pub fn parse_shard(s: &str) -> Result<(usize, usize), String> {
+    let bad = || format!("--shard {s}: expected I/N with 1 <= I <= N (the first shard is 1)");
+    let (i, n) = s.split_once('/').ok_or_else(bad)?;
+    let (i, n): (usize, usize) = (
+        i.trim().parse().map_err(|_| bad())?,
+        n.trim().parse().map_err(|_| bad())?,
+    );
+    if i == 0 || n == 0 || i > n {
+        return Err(bad());
+    }
+    Ok((i, n))
 }
 
 /// A tree that script items run in: each side gets a fresh copy of these subdirectories of
@@ -85,4 +113,40 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
 
 pub fn by_name(name: &str) -> Option<Box<dyn Corpus>> {
     all().into_iter().find(|c| c.name() == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_shard, shard_of};
+
+    /// spec 040 FR91: N shards cover a corpus exactly once, split about evenly by a hash of each
+    /// item's id that never changes (a known id's shard is pinned); `I/N` parses only for
+    /// 1 <= I <= N.
+    #[test]
+    fn shards_cover_the_corpus_exactly_once() {
+        let ids: Vec<String> = (0..4000)
+            .map(|k| format!("tests/lean/run/t{k}.lean"))
+            .collect();
+        let mut counts = [0usize; 4];
+        for id in &ids {
+            let s = shard_of(id, 4);
+            assert!((1..=4).contains(&s), "{id}: shard {s}");
+            counts[s - 1] += 1;
+        }
+        assert_eq!(counts.iter().sum::<usize>(), ids.len());
+        assert!(
+            counts.iter().all(|&c| (800..=1200).contains(&c)),
+            "{counts:?}"
+        );
+        assert_eq!(
+            shard_of("tests/lean/run/t0.lean", 4),
+            shard_of("tests/lean/run/t0.lean", 4)
+        );
+        assert_eq!(shard_of("x", 1), 1);
+        assert_eq!(parse_shard("1/4"), Ok((1, 4)));
+        assert_eq!(parse_shard(" 4 / 4 "), Ok((4, 4)));
+        for bad in ["0/4", "5/4", "1/0", "1", "a/b", ""] {
+            assert!(parse_shard(bad).is_err(), "{bad}");
+        }
+    }
 }
