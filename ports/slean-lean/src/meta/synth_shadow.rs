@@ -169,6 +169,10 @@ pub(crate) struct SynthMemo {
     /// command's, which starts empty, an elaboration task's, which has its own copy, or one
     /// `Meta.modifyEnv` emptied), not the one these nested answers were kept with.
     pub(super) marker: Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
+    /// The question ([`SynthSeed::id`]) whose resolutions last used these nested answers: its Meta
+    /// state is the one they were kept with while it lasts, as Meta's cache keeps its answers
+    /// across the question's resolutions (simp's discharges, each a resolution of its own).
+    pub(super) question: Option<u64>,
 }
 
 impl SynthMemo {
@@ -1533,6 +1537,16 @@ pub(crate) struct SynthSeed {
     pub(crate) lean: Option<Box<LeanTiers>>,
     /// Deferred [`LeanTiers`] seed materialized only if `resolution_in` is actually entered.
     pub(crate) lazy_lean: Option<LazyLeanTiers>,
+    /// The question's identity ([`SynthSeed::next_id`]): [`SynthMemo::question`].
+    pub(crate) id: u64,
+}
+
+impl SynthSeed {
+    /// A new question's identity.
+    pub(crate) fn next_id() -> u64 {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    }
 }
 
 impl LeanTiers {
@@ -1663,8 +1677,11 @@ pub(super) fn with_base_synth<R>(
     };
     let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
     let stamp = nested_stamp(chk, seed.opts.canon);
-    let same_meta = false;
+    // The nested answers this question's earlier resolutions kept hold (Meta's cache keeps
+    // them for the question).
+    let same_meta = memo.question == Some(seed.id);
     memo.refresh(&erased, stamp, same_meta);
+    memo.question = Some(seed.id);
     let exporting = env.is_exporting();
     chk.ctx.synth = Some(Box::new(SynthState {
         local_insts,
@@ -1945,8 +1962,11 @@ fn resolution_in<T>(
         let stamp = nested_stamp(chk, seed.opts.canon);
         // The kept nested answers hold while the question's Meta cache is the one they were kept
         // with ([`SynthMemo::marker`]).
-        let same_meta = false;
+        // The nested answers this question's earlier resolutions kept hold (Meta's cache keeps
+        // them for the question).
+        let same_meta = memo.question == Some(seed.id);
         memo.refresh(&erased, stamp, same_meta);
+        memo.question = Some(seed.id);
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {
             local_insts,
