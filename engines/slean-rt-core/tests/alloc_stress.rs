@@ -120,7 +120,7 @@ unsafe fn check_tag(b: Block) {
 fn alloc_block(r: &mut u64) -> Block {
     let x = next(r);
     let b = if x % 4 == 0 {
-        let size = 16 + (x as usize >> 8) % 512 * 8;
+        let size = 16 + (x as usize >> 8) % 511 * 8;
         // SAFETY: a Lean object of at most 4096 bytes, a multiple of 8.
         let p = unsafe { alloc_small(size) } as usize;
         Block { p, size, align: 0 }
