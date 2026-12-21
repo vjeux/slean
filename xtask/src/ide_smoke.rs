@@ -1422,7 +1422,10 @@ fn with_test_driver(lakefile: &str, exe: &str) -> String {
 }
 
 /// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed).
-fn output_within(mut cmd: Command, timeout: Duration) -> Result<std::process::Output, String> {
+pub(crate) fn output_within(
+    mut cmd: Command,
+    timeout: Duration,
+) -> Result<std::process::Output, String> {
     let mut child = cmd
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
