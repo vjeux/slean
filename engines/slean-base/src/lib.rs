@@ -22,6 +22,8 @@ pub mod observe;
 pub mod panic;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.
 pub mod plan_file;
+/// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
+pub mod printed;
 pub mod replace;
 pub mod scoped;
 pub mod session_cache;
