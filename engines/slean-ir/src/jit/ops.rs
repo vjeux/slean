@@ -35,6 +35,8 @@ pub(super) fn has_inline(name: &str) -> bool {
 const INTS: &[&str] = &[
     "lean_int_add",
     "lean_int_sub",
+    "lean_int_mul",
+    "lean_int_neg",
     "lean_int_dec_eq",
     "lean_int_dec_lt",
     "lean_int_dec_le",
@@ -175,6 +177,14 @@ fn uint_op(name: &str) -> Option<(ir::Type, UOp)> {
     Some((ty, op))
 }
 
+/// spec 015 FR27: a small-integer operation of two operands compiled inline.
+#[derive(Clone, Copy)]
+enum IntOp {
+    Add,
+    Sub,
+    Mul,
+}
+
 /// `a[i]!`'s default value: a value, or a variable bound to a constant computed once (spec 015
 /// FR48), read only when the index is out of bounds.
 pub(super) enum ArrayDefault {
@@ -248,8 +258,10 @@ impl Translator<'_, '_> {
                 "lean_nat_big_le",
                 k(0).scalar() && k(1).scalar(),
             ),
-            "lean_int_add" => self.int_add_sub(args[0], args[1], true),
-            "lean_int_sub" => self.int_add_sub(args[0], args[1], false),
+            "lean_int_add" => self.int_arith(args[0], args[1], IntOp::Add),
+            "lean_int_sub" => self.int_arith(args[0], args[1], IntOp::Sub),
+            "lean_int_mul" => self.int_arith(args[0], args[1], IntOp::Mul),
+            "lean_int_neg" => self.int_neg(args[0]),
             "lean_int_dec_eq" => self.int_cmp(args[0], args[1], IntCC::Equal, "lean_int_big_eq"),
             "lean_int_dec_lt" => {
                 self.int_cmp(args[0], args[1], IntCC::SignedLessThan, "lean_int_big_lt")
@@ -864,50 +876,81 @@ impl Translator<'_, '_> {
         self.b.ins().sextend(types::I64, x)
     }
 
-    /// spec 015 FR27: `lean_int_add` / `lean_int_sub` as `lean.h` inlines them: two small integers
-    /// give a small result when it fits `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`
-    /// (`lean_int64_to_int`), else a big one; any big operand takes `lean_int_big_*`.
-    fn int_add_sub(&mut self, a: ir::Value, b: ir::Value, add: bool) -> ir::Value {
-        let slow = if add {
-            "lean_int_big_add"
-        } else {
-            "lean_int_big_sub"
+    /// spec 015 FR27: `lean_int_add` / `lean_int_sub` / `lean_int_mul` as `lean.h` inlines them:
+    /// two small integers give a small result when it fits `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`
+    /// (`lean_int64_to_int`), else a big one; any big operand takes `lean_int_big_*`. The values
+    /// are 32-bit, so their product fits 64 bits as their sum does.
+    fn int_arith(&mut self, a: ir::Value, b: ir::Value, op: IntOp) -> ir::Value {
+        let slow = match op {
+            IntOp::Add => "lean_int_big_add",
+            IntOp::Sub => "lean_int_big_sub",
+            IntOp::Mul => "lean_int_big_mul",
         };
         self.nat_binop(a, b, types::I64, slow, |t, a, b| {
             let x = t.int_unbox(a);
             let y = t.int_unbox(b);
-            let v = if add {
-                t.b.ins().iadd(x, y)
-            } else {
-                t.b.ins().isub(x, y)
+            let v = match op {
+                IntOp::Add => t.b.ins().iadd(x, y),
+                IntOp::Sub => t.b.ins().isub(x, y),
+                IntOp::Mul => t.b.ins().imul(x, y),
             };
-            let lo =
-                t.b.ins()
-                    .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, v, i32::MIN as i64);
-            let hi =
-                t.b.ins()
-                    .icmp_imm_s(IntCC::SignedLessThanOrEqual, v, i32::MAX as i64);
-            let small = t.b.ins().band(lo, hi);
-            let fast = t.b.create_block();
-            let big = t.b.create_block();
-            let join = t.b.create_block();
-            let r = t.b.append_block_param(join, types::I64);
-            t.b.set_cold_block(big);
-            t.b.ins().brif(small, fast, &[], big, &[]);
-            t.b.switch_to_block(fast);
-            // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
-            // of a small integer (C compares two such boxes as words, `lean_int_eq`).
-            let w = t.b.ins().ireduce(types::I32, v);
-            let z = t.b.ins().uextend(types::I64, w);
-            let s = t.b.ins().ishl_imm_u(z, 1);
-            let boxed = t.b.ins().bor_imm_u(s, 1);
-            t.b.ins().jump(join, &[boxed.into()]);
-            t.b.switch_to_block(big);
-            let o = t.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
-            t.b.ins().jump(join, &[o.into()]);
-            t.b.switch_to_block(join);
-            r
+            t.int64_to_int(v)
         })
+    }
+
+    /// spec 015 FR27: `lean_int_neg` as `lean.h` inlines it: a small integer's negation
+    /// (`lean_int64_to_int`), a big one's `lean_int_big_neg`.
+    fn int_neg(&mut self, a: ir::Value) -> ir::Value {
+        let scalar = self.b.ins().band_imm_u(a, 1);
+        let fast = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(scalar, fast, &[], slow, &[]);
+        self.b.switch_to_block(fast);
+        let x = self.int_unbox(a);
+        let v = self.b.ins().ineg(x);
+        let v = self.int64_to_int(v);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let v = self.call_c("lean_int_big_neg", &[a], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_int64_to_int`: `v` small (`LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`) boxed, else a big
+    /// integer (cold).
+    fn int64_to_int(&mut self, v: ir::Value) -> ir::Value {
+        let lo = self
+            .b
+            .ins()
+            .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, v, i32::MIN as i64);
+        let hi = self
+            .b
+            .ins()
+            .icmp_imm_s(IntCC::SignedLessThanOrEqual, v, i32::MAX as i64);
+        let small = self.b.ins().band(lo, hi);
+        let fast = self.b.create_block();
+        let big = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(big);
+        self.b.ins().brif(small, fast, &[], big, &[]);
+        self.b.switch_to_block(fast);
+        // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
+        // of a small integer (C compares two such boxes as words, `lean_int_eq`).
+        let w = self.b.ins().ireduce(types::I32, v);
+        let z = self.b.ins().uextend(types::I64, w);
+        let s = self.b.ins().ishl_imm_u(z, 1);
+        let boxed = self.b.ins().bor_imm_u(s, 1);
+        self.b.ins().jump(join, &[boxed.into()]);
+        self.b.switch_to_block(big);
+        let o = self.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[o.into()]);
+        self.b.switch_to_block(join);
+        r
     }
 
     /// spec 015 FR27: `lean_int_dec_eq` / `_lt` / `_le` on two small integers compare their values.

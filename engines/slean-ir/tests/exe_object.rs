@@ -1507,6 +1507,30 @@ fn an_array_reads_panic_path_is_cold() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR27: `Int` products and negations of small integers are compiled inline: their
+/// functions call neither `lean_int_mul` nor `lean_int_neg`, only the big-integer fallbacks
+/// (`lean_int_big_mul`, `lean_int_big_neg`) on their cold paths.
+#[test]
+fn small_integer_products_and_negations_are_inline() {
+    let src = "@[noinline] def Tpkg.mul (a b : Int) : Int := a * b\n\
+               @[noinline] def Tpkg.neg (a : Int) : Int := -a\n";
+    let (dir, exe) = module_object_of("intmul", src);
+    for (f, call, fallback) in [
+        ("lp_tpkg_Tpkg_mul", "lean_int_mul", "lean_int_big_mul"),
+        ("lp_tpkg_Tpkg_neg", "lean_int_neg", "lean_int_big_neg"),
+    ] {
+        assert!(
+            relocation_offsets(&exe, f, call).is_empty(),
+            "{f}: no call of {call}"
+        );
+        assert!(
+            !relocation_offsets(&exe, f, fallback).is_empty(),
+            "{f}: {fallback}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
