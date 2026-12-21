@@ -391,7 +391,7 @@ impl<T: lean_obj::Value> Table<T> {
     fn len(&self) -> usize {
         match self {
             Table::Local(l) => l.len,
-            Table::Shared(s) => s.len,
+            Table::Shared(s) => s.cells.len(),
         }
     }
 
@@ -414,59 +414,60 @@ impl<T: lean_obj::Value> Table<T> {
 /// threads reach is built once (each thread's own memo built Mathlib's shared rows once a thread:
 /// its parts took 23.5 GB on 8 threads, 7.9 GB on one). Its objects are persistent, which threads
 /// share without counting references; a row two threads build at once keeps the first one's.
+/// Zeroed cells, one a row (spec 010 FR23: unstored rows' pages stay unresident; a lookup is a
+/// bounds check and a load), and a bit a [`CHUNK`] of rows once one is stored.
 struct Shared<T: lean_obj::Value> {
-    len: usize,
-    chunks: Box<[std::sync::OnceLock<Box<[lean_obj::PersistentCell<T>]>>]>,
+    cells: Box<[lean_obj::PersistentCell<T>]>,
+    touched: Box<[std::sync::atomic::AtomicU64]>,
 }
 
 impl<T: lean_obj::Value> Shared<T> {
     fn new(len: usize) -> Shared<T> {
-        Shared {
-            len,
-            chunks: std::iter::repeat_with(std::sync::OnceLock::new)
-                .take(len.div_ceil(CHUNK))
-                .collect(),
-        }
-    }
-
-    fn slot(&self, i: usize) -> Option<&lean_obj::PersistentCell<T>> {
-        self.chunks.get(i / CHUNK)?.get()?.get(i % CHUNK)
+        let n = len.div_ceil(CHUNK * 64);
+        let touched = (0..n).map(|_| Default::default()).collect();
+        let cells = lean_obj::PersistentCell::empty_slice(len);
+        Shared { cells, touched }
     }
 
     fn get(&self, i: usize) -> Option<T> {
-        self.slot(i)?.get().map(|p| p.to_owned())
+        self.cells.get(i)?.get().map(|p| p.to_owned())
     }
 
     fn has(&self, i: usize) -> bool {
-        self.slot(i).is_some_and(|s| s.get().is_some())
+        self.cells.get(i).is_some_and(|s| s.get().is_some())
     }
 
     /// `f(row, address)` for each row whose object it holds (spec 017 FR54).
-    fn for_each_built(&self, mut f: impl FnMut(usize, usize)) {
-        for (ci, c) in self.chunks.iter().enumerate() {
-            let Some(c) = c.get() else { continue };
-            for (j, cell) in c.iter().enumerate() {
+    fn for_each_built(&self, f: impl FnMut(usize, usize)) {
+        self.built_in(0..self.cells.len().div_ceil(CHUNK), f)
+    }
+
+    /// [`Shared::for_each_built`] of the rows of chunks `chunks`.
+    fn built_in(&self, chunks: std::ops::Range<usize>, mut f: impl FnMut(usize, usize)) {
+        use std::sync::atomic::Ordering::Acquire;
+        let touched = |c: usize| self.touched[c / 64].load(Acquire) & (1 << (c % 64)) != 0;
+        for c in chunks.filter(|&c| touched(c)) {
+            for (i, cell) in self.cells.iter().enumerate().skip(c * CHUNK).take(CHUNK) {
                 if let Some(p) = cell.get() {
-                    f(ci * CHUNK + j, p.get().as_obj().addr());
+                    f(i, p.get().as_obj().addr());
                 }
             }
         }
     }
 
     fn set(&self, i: usize, v: T) -> T {
-        let Some(chunk) = self.chunks.get(i / CHUNK) else {
+        use std::sync::atomic::Ordering::*;
+        let (Some(cell), Some(t)) = (self.cells.get(i), self.touched.get(i / CHUNK / 64)) else {
             return v;
         };
-        let chunk = chunk.get_or_init(|| {
-            std::iter::repeat_with(lean_obj::PersistentCell::default)
-                .take(CHUNK)
-                .collect()
-        });
         v.as_obj().mark_persistent();
         let Some(p) = lean_obj::Persistent::of(&v) else {
             return v;
         };
-        chunk[i % CHUNK].set(p).to_owned()
+        if t.load(Acquire) & (1 << (i / CHUNK % 64)) == 0 {
+            t.fetch_or(1 << (i / CHUNK % 64), Release);
+        }
+        cell.set(p).to_owned()
     }
 }
 
@@ -2687,22 +2688,13 @@ fn shared_refs<T: Value>(
     table: u8,
 ) -> Vec<Vec<(usize, u64)>> {
     let mut out: Vec<Vec<(usize, u64)>> = (0..REF_SHARDS).map(|_| Vec::new()).collect();
-    for ci in chunks {
-        let Some(c) = t.chunks.get(ci).and_then(|c| c.get()) else {
-            continue;
-        };
-        for (j, cell) in c.iter().enumerate() {
-            if let Some(p) = cell.get() {
-                let addr = p.get().as_obj().addr();
-                if addr & 1 == 0
-                    && let Ok(row) = u32::try_from(ci * CHUNK + j)
-                {
-                    out[ref_shard(addr)]
-                        .push((addr, slean_olean_abi::live::pack_ref(dep, table, row)));
-                }
-            }
+    t.built_in(chunks, |row, addr| {
+        if addr & 1 == 0
+            && let Ok(row) = u32::try_from(row)
+        {
+            out[ref_shard(addr)].push((addr, slean_olean_abi::live::pack_ref(dep, table, row)));
         }
-    }
+    });
     out
 }
 
@@ -2726,7 +2718,7 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
     const SPAN: usize = 2048;
     let mut jobs: Vec<Job<'_>> = Vec::new();
     fn add_jobs<'a, T: Value>(jobs: &mut Vec<Job<'a>>, t: &'a Shared<T>, dep: u16, table: u8) {
-        let n = t.chunks.len();
+        let n = t.cells.len().div_ceil(CHUNK);
         let mut at = 0;
         while at < n {
             let end = (at + SPAN).min(n);

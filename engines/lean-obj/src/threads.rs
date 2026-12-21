@@ -166,6 +166,15 @@ impl<T: Value> Default for PersistentCell<T> {
 }
 
 impl<T: Value> PersistentCell<T> {
+    /// `n` empty cells, allocated zeroed: a large table's pages stay out of the resident set
+    /// until a cell on them is stored (spec 010 FR23), where cells made one by one are each
+    /// written.
+    pub fn empty_slice(n: usize) -> Box<[PersistentCell<T>]> {
+        // SAFETY: an empty cell is its null pointer, all zero bits (the `PhantomData` has none),
+        // so zeroed memory is `n` initialized empty cells.
+        unsafe { Box::new_zeroed_slice(n).assume_init() }
+    }
+
     /// The value stored, if any.
     pub fn get(&self) -> Option<Persistent<T>> {
         // A scalar or an object pointer is never null: null is the empty slot.
