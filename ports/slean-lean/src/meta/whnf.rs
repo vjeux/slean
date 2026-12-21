@@ -21,7 +21,6 @@ use crate::core::rt::views::*;
 crate::static_name! {
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
-    N_DITE = "dite";
     N_SUNFOLD_MATCH = "sunfoldMatch";
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     C_WHNF = "Meta.whnf";
@@ -327,11 +326,7 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
     }) {
         Some(v) => v,
         None => {
-            return crate::meta::whnf::exports::to_ctor_when_structure_e(
-                m,
-                induct_name.clone(),
-                major,
-            );
+            return to_ctor_when_structure(m, induct_name, major);
         }
     };
     let args = major_type.get_app_args();
@@ -758,143 +753,20 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     })
 }
 
-/// The compiled entries (signatures as the IR has them).
-// spec 027 FR11: `unfoldNestedDIte` of a term without a `dite` application is the term, and
-// `reduceMatcher?` asks it of the same matcher value (the object `instantiateValueLevelParams`
-// caches) at every step under reducible or instances transparency: simp's, ring's and
-// aesop's reductions searched the whole value again each time (27% of Lean-workbook 29433). A
-// search that found none is memoized by object, and a hit charges the heartbeats the search
-// charged.
-
-/// The terms a `dite` search found none in: each kept alive (its address stays its own), with
-/// the heartbeats its search charged.
-struct NoDiteMemo {
-    map: slean_leanobj::fx::FxHashMap<usize, (Expr, u64)>,
-}
-
-/// At most this many terms per thread: the memo is emptied when it is full.
-const NO_DITE_MEMO_MAX: usize = 1 << 14;
-
-/// This thread's memo, in its session. A [`Kept`](slean_rt::containers::regions::Kept): its terms may
-/// lie in the imports' regions, which `freeRegions` unmaps (spec 003 FR17).
-const NO_DITE_MEMO: crate::session::Field<
-    std::cell::RefCell<slean_rt::containers::regions::Kept<NoDiteMemo>>,
-> = crate::session::Field(|s| &s.whnf.no_dite);
-
 /// `whnf`'s part of this thread's elaboration session ([`crate::session::ElabSession`]).
 #[derive(Default)]
 pub(crate) struct Session {
     aux_def: std::cell::RefCell<AuxDefMemo>,
-    no_dite: std::cell::RefCell<slean_rt::containers::regions::Kept<NoDiteMemo>>,
 }
 
 impl Session {
     pub(crate) fn reset(&self) {
         crate::session::clear(&self.aux_def);
-        crate::session::clear(&self.no_dite);
     }
 }
 
-/// Records that the term at `addr` (`e`) holds no `dite` application, found by a search that
-/// charged `hb` heartbeats.
-fn no_dite_memo_insert(addr: usize, e: Expr, hb: u64) {
-    let entry = (e, hb);
-    let old = NO_DITE_MEMO.with(|c| {
-        let mut kept = c.borrow_mut();
-        match kept.get_mut() {
-            Some(memo) if memo.map.len() < NO_DITE_MEMO_MAX => {
-                memo.map.insert(addr, entry);
-                None
-            }
-            _ => {
-                let mut map = slean_leanobj::fx::FxHashMap::default();
-                map.insert(addr, entry);
-                Some(kept.replace(NoDiteMemo { map }))
-            }
-        }
-    });
-    // The replaced memo is released (or forgotten, regions freed) outside the borrow.
-    drop(old);
-}
-
+/// The compiled entries (signatures as the IR has them).
 pub mod exports {
-    /// `cleanupNatOffsetMajor e` (private, WHNF.lean:219): an offset `e + k` as `e` (k = 0),
-    /// `Nat.succ e` (k = 1) or `Nat.succ (e + (k - 1))` (`toExpr` of the literal); anything else
-    /// unchanged.
-    pub fn cleanup_nat_offset_major(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        let Some((b, k)) = crate::meta::offset::is_offset_q(m, &e)? else {
-            return Ok(e);
-        };
-        if k == lean_obj::Nat::small(0) {
-            Ok(b)
-        } else if k == lean_obj::Nat::small(1) {
-            Ok(crate::data::vocab::expr3::mk_nat_succ(b))
-        } else {
-            let k1 = k.sub(&lean_obj::Nat::small(1));
-            Ok(crate::data::vocab::expr3::mk_nat_succ(
-                crate::data::vocab::expr3::mk_nat_add(b, crate::data::vocab::expr::mk_nat_lit(k1)),
-            ))
-        }
-    }
-
-    /// `unfoldNestedDIte e` (private, CoreM, WHNF.lean:483): with a `dite` application inside
-    /// (`e.find? (·.isAppOf ``dite)`), each `dite` constant replaced by its value at its
-    /// universe levels (`Core.transform`'s pre-order: a replaced constant is not entered); else
-    /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are `Expr.find?` and
-    /// `Expr.replace`'s ports (slean-leanobj's `for_each` and `replace`).
-    pub fn unfold_nested_d_ite(
-        m: &mut lean_types::monad::CoreM<'_>,
-        e: Expr,
-    ) -> Result<Expr, lean_types::lean::exception::Exception> {
-        use lean_obj::Value as _;
-        use lean_obj::closure::Closure;
-        let addr = e.as_obj().addr();
-        let hit = super::NO_DITE_MEMO.with(|c| {
-            c.borrow_mut()
-                .get()
-                .and_then(|memo| memo.map.get(&addr))
-                .map(|(_, hb)| *hb)
-        });
-        if let Some(hb) = hit {
-            if hb > 0 {
-                slean_leanobj::abi::add_heartbeats(hb);
-            }
-            return Ok(e);
-        }
-        let hb0 = slean_leanobj::abi::heartbeats();
-        let is_dite = Closure::from_fn_with(vec![], 1, |_, args| {
-            let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
-            lean_obj::Obj::boxed(crate::data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
-        });
-        if slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(is_dite.as_obj()), &e)
-            .get()
-            .is_none()
-        {
-            let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
-            super::no_dite_memo_insert(addr, e.clone(), hb);
-            return Ok(e);
-        }
-        let info = crate::core::rt::monad_env::get_const_info(m, N_DITE.get().clone())?;
-        let f = Closure::from_fn_with(vec![info.into_obj()], 1, |caps, args| {
-            let sub = Expr::from_obj(args.into_iter().next().expect("the replacement's argument"));
-            match sub.view() {
-                ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
-                    let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
-                    let v = crate::env::environment::instantiate_value_level_params_bang(
-                        info,
-                        us.clone(),
-                        true,
-                    );
-                    lean_types::Option::some(v).into_obj()
-                }
-                _ => lean_types::Option::<Expr>::none().into_obj(),
-            }
-        });
-        Ok(slean_leanobj::replace::replace_expr(
-            ::lean_obj::retype_ref(f.as_obj()),
-            &e,
-        ))
-    }
 
     /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.
     #[lean_obj::lean_export("Lean.Meta.whnfEasyCases", boxed)]
@@ -908,14 +780,6 @@ pub mod exports {
     }
 
     // The helpers' own entries (the module's sweep).
-
-    pub fn to_ctor_when_structure_e(
-        m: &mut MetaM<'_>,
-        induct_name: Name,
-        major: Expr,
-    ) -> MetaResult<Expr> {
-        super::to_ctor_when_structure(m, &induct_name, major)
-    }
 
     use lean_obj::closure::Closure;
 

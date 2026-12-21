@@ -299,17 +299,22 @@ pub fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId
 
 /// `inferForallType e`
 fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    // `forallTelescope`: a fresh free variable (a name of the generator) per binder.
+    // `forallTelescope`: a fresh free variable (a name of the generator) per binder. As Lean's
+    // `forallTelescopeReducingAux` does, each binder's type is instantiated with the variables
+    // so far (`instantiateRevRange`), and the body once, at the end: instantiating the body
+    // per binder cost the rest of the term at each one (spec 027 FR41).
     let mut xs = Vec::new();
     let mut t = e;
     while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
         if chk.ctx.follows_lean_caches() {
             chk.ctx.mctx_mut().skip_name();
         }
+        let d = chk.instantiate_rev(d, &xs);
         let x = chk.mk_local_decl(n, d, bi);
         xs.push(x);
-        t = chk.instantiate_body(b, x);
+        t = b;
     }
+    let t = chk.instantiate_rev(t, &xs);
     // `withNewLocalInstancesImp xs 0`: the class-typed binders' `isClass?`, which take names.
     let insts = C::local_instances(chk).len();
     let r = (|| {
@@ -331,7 +336,9 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
 
 /// `inferLambdaType e`: `lambdaLetTelescope e fun xs b => mkForallFVars xs (← inferType b)`.
 fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    // The telescope: a fresh free variable per `fun` and `let`, a `have` keeping its flag.
+    // The telescope: a fresh free variable per `fun` and `let`, a `have` keeping its flag; each
+    // binder's type and value instantiated with the variables so far, the body once, at the
+    // end (`lambdaLetTelescope`'s `instantiateRevRange`, see [`infer_forall_type`]).
     let mut xs: Vec<ExprId> = Vec::new();
     let mut nondep: Vec<bool> = Vec::new();
     let mut t = e;
@@ -341,23 +348,27 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
                 if chk.ctx.follows_lean_caches() {
                     chk.ctx.mctx_mut().skip_name();
                 }
+                let d = chk.instantiate_rev(d, &xs);
                 let x = chk.mk_local_decl(n, d, bi);
                 xs.push(x);
                 nondep.push(false);
-                t = chk.instantiate_body(b, x);
+                t = b;
             }
             ExprView::Let(n, ty, v, b, nd) => {
                 if chk.ctx.follows_lean_caches() {
                     chk.ctx.mctx_mut().skip_name();
                 }
+                let ty = chk.instantiate_rev(ty, &xs);
+                let v = chk.instantiate_rev(v, &xs);
                 let x = chk.mk_let_decl(n, ty, v);
                 xs.push(x);
                 nondep.push(nd);
-                t = chk.instantiate_body(b, x);
+                t = b;
             }
             _ => break,
         }
     }
+    let t = chk.instantiate_rev(t, &xs);
     // `lambdaTelescope`'s `finish`: `withNewLocalInstancesImp xs 0`.
     let insts = C::local_instances(chk).len();
     let r = (|| {
@@ -582,9 +593,6 @@ fn takes_names<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
     )
 }
 
-/// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
-/// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
-/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches.
 /// `forallBoundedTelescope (← inferType aux) numAlts`'s variables (`reduceMatcher?`'s
 /// alternatives, named by the generator): the telescope's own, outside any local context.
 pub fn matcher_alternatives<C: ArenaCtx>(
@@ -596,6 +604,9 @@ pub fn matcher_alternatives<C: ArenaCtx>(
     crate::assign::forall_bounded_telescope(chk, ty, num_alts)
 }
 
+/// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
+/// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
+/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches.
 pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alts: usize) -> R<()> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
         return Ok(());
@@ -680,7 +691,7 @@ fn is_prop_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 }
 
 /// `isPropQuick e`
-pub fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => LB::Undef,
         ExprView::NatSmall(_)
@@ -826,7 +837,7 @@ fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize
 }
 
 /// `isProofQuick e`
-pub fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
         ExprView::NatSmall(_)

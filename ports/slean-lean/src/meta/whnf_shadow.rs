@@ -67,14 +67,12 @@ enum Class {
     IsType = 8,
     IsTypeFormer = 9,
     TypeFormerTypeLevel = 10,
-    IsPropQuick = 11,
-    IsProofQuick = 12,
-    UnfoldDefinition = 13,
-    ReduceRecMatcher = 14,
-    ReduceMatcher = 15,
-    ReduceProj = 16,
-    UnfoldProjInst = 17,
-    CheckedAssign = 18,
+    UnfoldDefinition = 11,
+    ReduceRecMatcher = 12,
+    ReduceMatcher = 13,
+    ReduceProj = 14,
+    UnfoldProjInst = 15,
+    CheckedAssign = 16,
 }
 
 impl Class {
@@ -90,8 +88,6 @@ impl Class {
                 | Class::IsType
                 | Class::IsTypeFormer
                 | Class::TypeFormerTypeLevel
-                | Class::IsPropQuick
-                | Class::IsProofQuick
         )
     }
 }
@@ -323,7 +319,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 19]> = std::sync::Mutex::new([
+static STATS: std::sync::Mutex<[Stats; 17]> = std::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -335,8 +331,6 @@ static STATS: std::sync::Mutex<[Stats; 19]> = std::sync::Mutex::new([
     Stats::new("isType"),
     Stats::new("isTypeFormer"),
     Stats::new("typeFormerTypeLevel"),
-    Stats::new("isPropQuick"),
-    Stats::new("isProofQuick"),
     Stats::new("unfoldDefinition?"),
     Stats::new("reduceRecMatcher?"),
     Stats::new("reduceMatcher?"),
@@ -345,7 +339,7 @@ static STATS: std::sync::Mutex<[Stats; 19]> = std::sync::Mutex::new([
     Stats::new("checkedAssign"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 19]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 17]) -> T) -> T {
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -4497,33 +4491,6 @@ pub fn reduce_matcher_native(
     )
 }
 
-/// Which quick approximation [`quick_native`] answers.
-pub(crate) enum QuickClass {
-    /// `isPropQuick`
-    Prop,
-    /// `isProofQuick`
-    Proof,
-}
-
-/// spec 027 FR41: Meta's `isPropQuick` or `isProofQuick` answered natively.
-pub(crate) fn quick_native(
-    m: &mut MetaM<'_>,
-    class: QuickClass,
-    e: &Expr,
-) -> crate::meta::imports::MetaResult<lean_types::lean::data::l_bool::LBool> {
-    use lean_types::lean::data::l_bool::LBool;
-    let class = match class {
-        QuickClass::Prop => Class::IsPropQuick,
-        QuickClass::Proof => Class::IsProofQuick,
-    };
-    match native_question(m, class, e, NativeArg::None)? {
-        Err(0) => Ok(LBool::False),
-        Err(1) => Ok(LBool::True),
-        Err(_) => Ok(LBool::Undef),
-        Ok(_) => declined(m, class, "an answer that is a term"),
-    }
-}
-
 /// Why a native question was never asked: its input could not be decoded onto the arena.
 const UNASKED: &str = "its input is not a term the arena decodes";
 
@@ -4543,8 +4510,6 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::IsType => "isType",
         Class::IsTypeFormer => "isTypeFormer",
         Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
-        Class::IsPropQuick => "isPropQuick",
-        Class::IsProofQuick => "isProofQuick",
         Class::UnfoldDefinition => "unfoldDefinition?",
         Class::ReduceRecMatcher => "reduceRecMatcher?",
         Class::ReduceMatcher => "reduceMatcher?",
@@ -7861,11 +7826,6 @@ fn shadow_question_on(
         };
         // A term (a reduction, a type, `getLevel`'s universe as its sort), or a predicate's answer.
         use slean_meta_arena::infer as inf;
-        let lb = |b: slean_meta_arena::defeq::LB| match b {
-            slean_meta_arena::defeq::LB::False => Err(0),
-            slean_meta_arena::defeq::LB::True => Err(1),
-            slean_meta_arena::defeq::LB::Undef => Err(2),
-        };
         let some = |r: Option<ExprId>| r.map(|r| (0, r)).ok_or(0);
         let res: Result<Result<(u8, ExprId), u8>, _> = match class {
             Class::Level => inf::get_level(chk, id).map(|l| Ok((0, chk.st.mk_sort(l)))),
@@ -7876,8 +7836,6 @@ fn shadow_question_on(
             Class::TypeFormerTypeLevel => {
                 inf::type_former_type_level(chk, id).map(|l| some(l.map(|l| chk.st.mk_sort(l))))
             }
-            Class::IsPropQuick => inf::is_prop_quick(chk, id).map(lb),
-            Class::IsProofQuick => inf::is_proof_quick(chk, id).map(lb),
             Class::UnfoldDefinition => {
                 // `unfoldDefinition? (ignoreTransparency := flag)`
                 chk.ctx.ignore_transparency = matches!(arg, NativeArg::Flag(true));
