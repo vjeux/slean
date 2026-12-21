@@ -257,6 +257,35 @@ fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     )
 }
 
+/// spec 015 FR60: the declaration `decl_name` with its body, as module `module`'s IR (its `.ir`,
+/// read now) has it: a module file's import loads its imports' `.olean` alone, whose IR entries
+/// are each declaration's signature (`exportIREntries`: a `def` is `.extern … [.opaque]` there,
+/// whose native code stock's binary has for every `Init`, `Std` and `Lean` declaration and
+/// slean's for some). `None` when that IR holds no body of it (a C function's `@[extern]`) or
+/// cannot be read.
+pub fn module_ir_body(module: Name, decl_name: &Name) -> Option<Decl> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let parts = crate::env::module_data::read_ir_parts_of_mod(module).ok()?;
+    // the `.ir` last (after the `.ir.sig`)
+    let parts: Vec<_> = parts.iter().collect();
+    parts.into_iter().rev().find_map(|p| {
+        let entries = p.fst().entries().iter().find(|e| {
+            lean_types::externs::init::prelude::name_beq(e.fst(), LEAN_IR_DECL_MAP_EXT.get())
+        })?;
+        let entries = LArray::<Obj>::from_obj(entries.snd().as_obj().clone());
+        // a pack-held module's entries are built when looked up (spec 017 FR59)
+        let found =
+            match crate::env::pack_read::deferred_entry(&entries, |n| quick_cmp(n, decl_name)) {
+                Some(found) => found.map(Decl::from_obj),
+                None => {
+                    find_ir_entry(&LArray::<Decl>::from_obj(entries.into_obj()), decl_name).cloned()
+                }
+            };
+        found.filter(|d| !crate::compiler_ir::compiler::ir::basic::decl_is_extern(d))
+    })
+}
+
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).
 fn decl_map(env: LeanEnvironment) -> PersistentHashMap<Name, Decl> {
     let ext = crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get();

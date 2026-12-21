@@ -283,6 +283,15 @@ pub trait Env {
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
         self.code(intern(&name_of(f).str("_boxed")))
     }
+    /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
+    /// this process has no native code for: a module file's import loads its imports' `.olean`
+    /// alone, whose IR entries are each declaration's signature (Lean's `exportIREntries`: a
+    /// `def` is an `extern` there), and stock runs such a declaration's native code, which
+    /// slean's binary has for some only. `None` when the IR holds no body (a C function's
+    /// `@[extern]`).
+    fn ir_body(&self, _f: FnId) -> Option<Arc<Code>> {
+        None
+    }
     /// `getSymbolStem`: the C symbol of `f` without the boxed suffix.
     fn symbol_stem(&self, f: &Name) -> String;
     /// The symbol stem of `f` and, when `boxed`, its boxed version (`get_symbol_stem` then
@@ -1716,6 +1725,11 @@ impl Interp {
         let native = self
             .resolve_native(&code, self.st().frames.last().copied())
             .or_else(|| jit_native(&code));
+        // spec 015 FR60: a signature without native code runs its module's body.
+        let code = match native {
+            None if code.is_extern => self.env.ir_body(f).unwrap_or(code),
+            _ => code,
+        };
         let ptr = Arc::as_ptr(&code);
         self.st().slots.insert(
             f,
@@ -3033,6 +3047,106 @@ mod native_lookup_tests {
                 ("fr34NativeLookup.unary".to_string(), true),
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod ir_body_tests {
+    use super::*;
+    use crate::types::{Arg, Decl, DeclInfo, ExternEntry, FnBody, IrType, Param, Terminal};
+
+    /// An environment whose `M.f` is a signature, an `extern` with Lean's `opaque` entry (as a
+    /// module file's import has an imported `def`), and whose IR holds `M.f`'s body (returning
+    /// its argument) when `body`.
+    struct Signature {
+        body: bool,
+    }
+
+    fn param() -> Vec<Param> {
+        vec![Param {
+            x: 1,
+            borrow: false,
+            ty: IrType::Object,
+        }]
+    }
+
+    impl Env for Signature {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            let name = name_of(f);
+            (name == Name::from_dotted("M.f")).then(|| {
+                let d = Decl::Extern {
+                    name,
+                    params: param(),
+                    ty: IrType::Object,
+                    ext: vec![ExternEntry::Opaque],
+                };
+                Arc::new(crate::code::compile(&d).unwrap())
+            })
+        }
+        fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
+            let name = name_of(f);
+            (self.body && name == Name::from_dotted("M.f")).then(|| {
+                let d = Decl::Fdecl {
+                    name,
+                    params: param(),
+                    ty: IrType::Object,
+                    body: FnBody {
+                        instrs: Vec::new(),
+                        term: Terminal::Ret(Arg::Var(1)),
+                    },
+                    info: DeclInfo {
+                        sorry_dep: None,
+                        max_jp: 0,
+                        max_var: 1,
+                    },
+                };
+                Arc::new(crate::code::compile(&d).unwrap())
+            })
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            f.mangle("l_")
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (abi::lean_box(32) as usize, abi::lean_box(0) as usize)
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            let (a, b) = self.identity();
+            (a as Obj, b as Obj)
+        }
+    }
+
+    /// spec 015 FR60: a declaration the environment finds as its signature (an `extern`), which
+    /// this process has no native code for, runs its module's body: a module file's `#eval` of a
+    /// `def` calling `Std.Net.IPv4Addr.ofParts` aborted on "Could not find native implementation of
+    /// external declaration" (slean's binary lacks Std.Net's compiled code; stock's has it). An
+    /// `extern` whose IR holds no body stays one.
+    #[test]
+    fn a_signature_without_native_code_runs_its_modules_body() {
+        let f = intern(&Name::from_dotted("M.f"));
+        let i = Interp::new(Arc::new(Signature { body: true }));
+        let (code, native) = i.slot(f).expect("M.f");
+        assert!(native.is_none(), "no native code");
+        assert!(!code.is_extern, "its body");
+        let x = abi::lean_box(41) as u64;
+        assert_eq!(i.call_values(f, &[x]), x, "the body ran");
+        let i = Interp::new(Arc::new(Signature { body: false }));
+        let (code, _) = i.slot(f).expect("M.f");
+        assert!(code.is_extern, "no body: still an extern");
     }
 }
 
