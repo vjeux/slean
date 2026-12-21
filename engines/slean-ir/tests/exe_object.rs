@@ -958,6 +958,42 @@ fn a_ground_constant_is_static_data() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR57: a function refers to each symbol once, so that the reads of one address are one
+/// value: compile_bench deriv's `Expr.mul` (a loop, its tail calls jumps) reads the closed term
+/// `Expr.pown._closed_0` (`Int.ofNat 0`) in four places, and its code loads the address of that
+/// term's once cell (through the GOT) twice, once in each of the two branches that read it, where a
+/// reference per read loaded it at each of the four (each address hoisted out of the loop on its
+/// own and kept, spilled, across it in the linked program: 18 at `Expr.mul`'s entry; deriv took 7%
+/// more instructions).
+#[test]
+fn a_function_refers_to_each_symbol_once() {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    let src = "inductive Expr\n| Val : Int → Expr\n| Var : String → Expr\n| Add : Expr → Expr → Expr\n| Mul : Expr → Expr → Expr\n| Pow : Expr → Expr → Expr\n| Ln  : Expr → Expr\n\nnamespace Expr\n\npartial def pown : Int → Int → Int\n| a, 0 => 1\n| a, 1 => a\n| a, n =>\n  let b := pown a (n / 2);\n  b * b * (if n % 2 = 0 then 1 else a)\n\npartial def add : Expr → Expr → Expr\n| Val n,     Val m           => Val (n + m)\n| Val 0,     f               => f\n| f,         Val 0           => f\n| f,         Val n           => add (Val n) f\n| Val n,     Add (Val m) f   => add (Val (n+m)) f\n| f,         Add (Val n) g   => add (Val n) (add f g)\n| Add f g,   h               => add f (add g h)\n| f,         g               => Add f g\n\npartial def mul : Expr → Expr → Expr\n| Val n,     Val m           => Val (n*m)\n| Val 0,     _               => Val 0\n| _,         Val 0           => Val 0\n| Val 1,     f               => f\n| f,         Val 1           => f\n| f,         Val n           => mul (Val n) f\n| Val n,     Mul (Val m) f   => mul (Val (n*m)) f\n| f,         Mul (Val n) g   => mul (Val n) (mul f g)\n| Mul f g,   h               => mul f (mul g h)\n| f,         g               => Mul f g\n";
+    let (dir, exe) = module_object_of("onceref", src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let f = file
+        .symbols()
+        .find(|s| s.name() == Ok("lp_tpkg_Expr_mul"))
+        .expect("Expr.mul");
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let (start, end) = (f.address(), f.address() + f.size());
+    let loads = section
+        .relocations()
+        .filter(|(off, r)| {
+            (start..end).contains(off)
+                && matches!(r.target(), RelocationTarget::Symbol(i)
+                    if file.symbol_by_index(i).ok().and_then(|s| s.name().ok())
+                        == Some("_slean_once_lp_tpkg_Expr_pown___closed__0"))
+        })
+        .count();
+    assert!(
+        (1..=2).contains(&loads),
+        "{loads} loads of the address of Expr.pown._closed_0's once cell in Expr.mul"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.

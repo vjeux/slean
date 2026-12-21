@@ -1979,6 +1979,8 @@ impl Jit {
                 versioned: 0,
                 virt,
                 multi: HashMap::new(),
+                gvs: HashMap::new(),
+                frefs: HashMap::new(),
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -2290,6 +2292,12 @@ struct Translator<'a, 'b> {
     /// spec 046 FR3: the values held in registers rather than as objects: those constructors, and
     /// the results of calls of internal entries that are only taken apart; their tag and fields.
     multi: HashMap<VarId, (ir::Value, Vec<ir::Value>)>,
+    /// spec 015 FR57: each data object's and function's reference in the function being built,
+    /// declared once ([`Translator::data_addr`], [`Translator::func_ref`]), so that every read of
+    /// one symbol's address is one value: a reference declared per read made each read's address a
+    /// value of its own, which the optimizer hoisted out of the function's loop one by one.
+    gvs: HashMap<cranelift_module::DataId, ir::GlobalValue>,
+    frefs: HashMap<FuncId, ir::FuncRef>,
 }
 
 /// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
@@ -2644,10 +2652,14 @@ impl Translator<'_, '_> {
     /// every function the code names (the program's modules, its static runtime, spec 035 FR10, and
     /// the C library's through the PLT), where a call through the GOT loads its address first.
     pub(super) fn func_ref(&mut self, id: FuncId) -> ir::FuncRef {
+        if let Some(&r) = self.frefs.get(&id) {
+            return r;
+        }
         let r = self.jit.m().declare_func_in_func(id, self.b.func);
         if self.jit.executable() {
             self.b.func.dfg.ext_funcs[r].colocated = true;
         }
+        self.frefs.insert(id, r);
         r
     }
 

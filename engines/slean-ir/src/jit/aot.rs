@@ -577,9 +577,16 @@ impl Translator<'_, '_> {
         self.hb += n as u64;
         Ok(())
     }
-    /// The address of data object `id`.
+    /// The address of data object `id`: one reference to it per function (spec 015 FR57).
     pub(super) fn data_addr(&mut self, id: DataId) -> ir::Value {
-        let gv = self.jit.m().declare_data_in_func(id, self.b.func);
+        let gv = match self.gvs.get(&id) {
+            Some(&gv) => gv,
+            None => {
+                let gv = self.jit.m().declare_data_in_func(id, self.b.func);
+                self.gvs.insert(id, gv);
+                gv
+            }
+        };
         self.b.ins().symbol_value(types::I64, gv)
     }
 
@@ -1904,6 +1911,8 @@ pub(super) fn define_with(
             versioned: 0,
             virt: Default::default(),
             multi: HashMap::new(),
+            gvs: HashMap::new(),
+            frefs: HashMap::new(),
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -2158,6 +2167,8 @@ fn init_fn(
             versioned: 0,
             virt: Default::default(),
             multi: HashMap::new(),
+            gvs: HashMap::new(),
+            frefs: HashMap::new(),
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -2342,6 +2353,8 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             versioned: 0,
             virt: Default::default(),
             multi: HashMap::new(),
+            gvs: HashMap::new(),
+            frefs: HashMap::new(),
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -2416,6 +2429,8 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             versioned: 0,
             virt: Default::default(),
             multi: HashMap::new(),
+            gvs: HashMap::new(),
+            frefs: HashMap::new(),
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.
