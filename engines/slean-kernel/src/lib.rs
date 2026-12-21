@@ -67,12 +67,20 @@ pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
 
 /// The environment of an export: every constant, with the index of its declaration as
 /// its order.
-pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError> {
-    let mut env = Env::new();
+pub fn build_env<'d>(store: &Frozen, decls: &'d [ExportDecl]) -> Result<Env<'d>, CheckError> {
+    let mut env = Env::of_decls(decls);
     for (k, d) in decls.iter().enumerate() {
-        let mut add = |info: ConstantInfo| -> Result<(), CheckError> {
-            let n = info.name();
-            if !env.add(info, k as u32) {
+        let mut add = |info: Option<ConstantInfo>| -> Result<(), CheckError> {
+            let (n, added) = match info {
+                // An inductive block's constants: the environment's own.
+                Some(info) => (info.name(), env.add(info, k as u32)),
+                // A constant: read in place from its declaration.
+                None => (
+                    crate::decl_name(d).unwrap_or(NameId::ANONYMOUS),
+                    env.add_decl(k, k as u32),
+                ),
+            };
+            if !added {
                 return Err(CheckError {
                     decl: k,
                     name: store.name_to_string(n),
@@ -89,16 +97,16 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
             Ok(())
         };
         match d {
-            ExportDecl::Constant(c) => add(c.clone())?,
+            ExportDecl::Constant(_) => add(None)?,
             ExportDecl::Inductive { types, ctors, recs } => {
                 for t in types {
-                    add(ConstantInfo::Induct(t.clone()))?;
+                    add(Some(ConstantInfo::Induct(t.clone())))?;
                 }
                 for c in ctors {
-                    add(ConstantInfo::Ctor(c.clone()))?;
+                    add(Some(ConstantInfo::Ctor(c.clone())))?;
                 }
                 for r in recs {
-                    add(ConstantInfo::Rec(r.clone()))?;
+                    add(Some(ConstantInfo::Rec(r.clone())))?;
                 }
             }
         }
@@ -113,7 +121,7 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
 /// else beside the package was declared before it (which then cannot be added) or after it
 /// (declared twice). Without the package (a `prelude` file that never initializes it) the
 /// names are free, as in Lean.
-fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
+fn check_quot_names(store: &Frozen, env: &Env<'_>) -> Result<(), CheckError> {
     if !env.iter().any(|e| matches!(e.info, ConstantInfo::Quot(_))) {
         return Ok(());
     }
@@ -124,7 +132,7 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
             continue;
         };
         let want = builtins::quot_kind_of(&names, n);
-        if !matches!(&e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
+        if !matches!(e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
             return Err(CheckError {
                 decl: e.order as usize,
                 name: store.name_to_string(n),

@@ -398,7 +398,7 @@ pub struct Worker<
     pub(crate) vk: Vk<'a, OVERLAY, FLAT, L>,
     blk: Option<Box<Vk<'a, true, FLAT, L>>>,
     store: &'a Frozen,
-    env: &'a Env,
+    env: &'a Env<'a>,
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
     steps: Option<u64>,

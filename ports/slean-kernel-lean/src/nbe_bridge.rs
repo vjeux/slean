@@ -1669,7 +1669,7 @@ struct Known {
     /// Theorems are decoded with their values.
     theorems: bool,
     memo: Memo,
-    env: slean_kernel::Env,
+    env: slean_kernel::Env<'static>,
     /// The object each constant was decoded from (kept alive), by name.
     objs: FxHashMap<NameId, SharedObj>,
     /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).

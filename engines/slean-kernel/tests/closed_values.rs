@@ -20,7 +20,7 @@ const EXPORT: &str = include_str!("data/closed-values.ndjson");
 /// shares), each vouched for by `serial`, as the kernel's loader vouches for an imported
 /// constant.
 struct Serving<'e> {
-    env: &'e Env,
+    env: &'e Env<'e>,
     serial: Cell<u64>,
 }
 

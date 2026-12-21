@@ -264,7 +264,7 @@ pub struct Checker<'a, C = Kernel> {
     /// The term store.
     pub st: Local<'a>,
     /// The shared environment.
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     /// Well-known names.
     pub names: Names,
     /// Constants of order `< limit` are visible.
@@ -678,7 +678,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         {
             return (*order < self.limit).then(|| CRef::Over(c.clone()));
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         match env.get(n) {
             Some(e) if e.order < self.limit => Some(CRef::Env(&e.info)),
             Some(_) => None,
@@ -715,7 +715,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.loader.is_none() || self.ensured.contains(n) {
             return Ok(());
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         let held = match self
             .overlay
             .get(&n)

@@ -693,7 +693,7 @@ pub(crate) struct Vk<
     flat: FlatExprTable<'a>,
     /// Levels, level lists and big numerals made by the checker.
     st: Local<'a>,
-    env: &'a Env,
+    env: &'a Env<'a>,
     /// Constants of order `< limit` are visible.
     limit: u32,
     /// The inductive types of the declaration of this order are visible too (`u32::MAX`:
@@ -1924,14 +1924,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 || self.block_defs.contains(&n))
             .then_some(c);
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         match env.get(n) {
-            Some(e) if e.order < self.limit => Some(&e.info),
+            Some(e) if e.order < self.limit => Some(e.info),
             Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
-                Some(&e.info)
+                Some(e.info)
             }
             // An unsafe or partial definition's block, while its value is checked.
-            Some(e) => self.block_defs.contains(&n).then_some(&e.info),
+            Some(e) => self.block_defs.contains(&n).then_some(e.info),
             None if L::LOADS => self.loaded_decl(n),
             None => None,
         }
@@ -1967,9 +1967,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Some(c);
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         if let Some(e) = env.get(n) {
-            return Some(&e.info);
+            return Some(e.info);
         }
         if L::LOADS {
             return self.loaded_consts.get(&n).copied().flatten();
@@ -2053,10 +2053,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[cold]
     #[inline(never)]
     fn ensure_slow(&mut self, n: NameId) -> R<()> {
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         let held = match self.own_consts.get(&n) {
             Some(&(c, _)) => Some(c),
-            None => env.get(n).map(|e| &e.info),
+            None => env.get(n).map(|e| e.info),
         };
         if let Some(c) = held {
             self.related_done.insert(n);

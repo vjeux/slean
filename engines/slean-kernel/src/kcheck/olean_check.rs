@@ -155,10 +155,13 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     values: Option<crate::TheoremSource>,
     make: Option<&F>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+    // The environment reads its constants from the declarations it is built from: those with
+    // the opaque theorems' values blanked, when there are some.
+    let blanked: Vec<ExportDecl>;
     let env = if opaque.is_empty() {
         crate::build_env(store, decls)?
     } else {
-        let blanked: Vec<ExportDecl> = decls
+        blanked = decls
             .iter()
             .map(|d| match d {
                 ExportDecl::Constant(slean_term::decl::ConstantInfo::Thm(t))
