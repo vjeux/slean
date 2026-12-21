@@ -1202,6 +1202,12 @@ struct Core<'a> {
     /// spec 044 FR26: the module taken as a stub, and its own imports
     /// ([`crate::env::session_base::set_prepare_stub`]).
     stub: Option<(Name, LArray<Import>)>,
+    /// spec 015 FR52: the modules walked as reached by a native import's code (their IR read, and
+    /// their imports walked so), each walked so once.
+    ir_closure: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
+    /// spec 015 FR52: the modules in the closure only because a native import's code reaches them
+    /// (their IR only): an import that reaches one gives it its flags as to a new module.
+    closure_only: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
 }
 
 /// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
@@ -1355,8 +1361,12 @@ impl Core<'_> {
         self.st.get().module_name_map().get(m).cloned()
     }
     /// `goRec mod`: the module's imports, with the flags `goRec` was defined with.
-    fn go_rec(&self, m: &ImportedModule, flags: (bool, bool, bool, bool)) -> Result<(), IoError> {
-        let (import_all, is_exported, needs_data, needs_ir_trans) = flags;
+    fn go_rec(
+        &self,
+        m: &ImportedModule,
+        flags: (bool, bool, bool, bool, bool),
+    ) -> Result<(), IoError> {
+        let (import_all, is_exported, needs_data, needs_ir_trans, ir_closure) = flags;
         if let Some(imports) = self.summary_imports(m) {
             return self.go(
                 &imports,
@@ -1364,6 +1374,7 @@ impl Core<'_> {
                 is_exported,
                 needs_data,
                 needs_ir_trans,
+                ir_closure,
             );
         }
         if let Some(d) = main_module(m) {
@@ -1373,8 +1384,61 @@ impl Core<'_> {
                 is_exported,
                 needs_data,
                 needs_ir_trans,
+                ir_closure,
             )?;
         }
+        Ok(())
+    }
+    /// spec 015 FR52: the module `i` names reached by a native import's code only: its IR read (a
+    /// module not imported yet enters the closure with its IR only, its flags unset), and its
+    /// imports walked so, each module once; its import is otherwise as it was.
+    fn walk_closure_only(&self, i: &Import) -> Result<(), IoError> {
+        let key = i.module().clone();
+        if !self.ir_closure.borrow_mut().insert(NameKey(key.clone())) {
+            return Ok(());
+        }
+        let flags = (false, false, false, false, true);
+        if let Some(m) = self.lookup(&key) {
+            let m = if m.ir_parts().is_empty() {
+                let ir_parts = self.timed(1, || self.load_ir(i))?;
+                let read = ImportedModule::mk(
+                    m.to_effective_import().clone(),
+                    m.parts().clone(),
+                    ir_parts,
+                    m.needs_ir_trans(),
+                );
+                let stored = read.clone();
+                self.st.modify(|s| {
+                    let names = s.module_names().clone();
+                    let map = s.module_name_map().clone();
+                    drop(s);
+                    ImportState::mk(map.insert(key, stored), names)
+                });
+                read
+            } else {
+                m
+            };
+            return self.go_rec(&m, flags);
+        }
+        let ir_parts = self.timed(1, || self.load_ir(i))?;
+        let m = ImportedModule::mk(
+            EffectiveImport::mk(
+                Import::mk(key.clone(), false, false, i.is_meta()),
+                IRPhases::Runtime,
+                false,
+            ),
+            LArray::new(),
+            ir_parts,
+            false,
+        );
+        self.closure_only.borrow_mut().insert(NameKey(key.clone()));
+        self.go_rec(&m, flags)?;
+        self.st.modify(|s| {
+            let names = s.module_names().clone();
+            let map = s.module_name_map().clone();
+            drop(s);
+            ImportState::mk(map.insert(key.clone(), m), names.push(key))
+        });
         Ok(())
     }
     /// spec 017 FR28: the chains of region files of the module `i` names (its `.olean` parts, its
@@ -1426,7 +1490,8 @@ impl Core<'_> {
         };
         chains.into_iter().filter(|c| !c.is_empty()).collect()
     }
-    /// `importModulesCore.go imports importAll isExported needsData needsIRTrans`.
+    /// `importModulesCore.go imports importAll isExported needsData needsIRTrans`; `ir_closure`:
+    /// the imports are reached by a native import's code (spec 015 FR52).
     fn go(
         &self,
         imports: &LArray<Import>,
@@ -1434,6 +1499,7 @@ impl Core<'_> {
         is_exported: bool,
         needs_data: bool,
         needs_ir_trans: bool,
+        ir_closure: bool,
     ) -> Result<(), IoError> {
         let level = self.global_level as u8;
         // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
@@ -1467,9 +1533,19 @@ impl Core<'_> {
                 || native
                 || level > OLeanLevel::Exported as u8
                 || (self.load_ir_sig && needs_data);
+            // spec 015 FR52: and its imports' IR, transitively: the code its initializers run
+            // reaches what its native code would have linked, which the importer may not import
+            // itself (Batteries' linters, registered over `withSetOptionIn` in a meta section,
+            // reach `Lean.Linter.Basic` through Batteries' `public meta import` only). The IR is
+            // read for the interpreter: no import's flags or phases change for it.
+            let ir_closure = ir_closure || native;
             if !needs_data && !needs_ir {
+                if ir_closure {
+                    self.walk_closure_only(i)?;
+                }
                 continue;
             }
+            let needs_ir = needs_ir || ir_closure;
             let ir_phases = if import_all {
                 IRPhases::All
             } else if needs_ir_trans {
@@ -1477,17 +1553,35 @@ impl Core<'_> {
             } else {
                 IRPhases::Runtime
             };
-            let flags = (import_all, is_exported, needs_data, needs_ir_trans);
+            let flags = (
+                import_all,
+                is_exported,
+                needs_data,
+                needs_ir_trans,
+                ir_closure,
+            );
+            // The first walk of this module from a native import's code (FR52).
+            let closure_walk = ir_closure
+                && self
+                    .ir_closure
+                    .borrow_mut()
+                    .insert(NameKey(i.module().clone()));
             if let Some(m) = self.lookup(i.module()) {
                 // Already imported: bump the flags.
                 let mi = m.to_effective_import();
+                // A module only a native import's code reached (its flags all unset) takes this
+                // import's phases as a new module would (FR52).
+                let fresh = self
+                    .closure_only
+                    .borrow_mut()
+                    .remove(&NameKey(i.module().clone()));
                 let import_all = import_all || mi.to_import().import_all();
                 let is_exported = is_exported || mi.to_import().is_exported();
                 let needs_data = needs_data || mi.has_data();
                 let needs_ir_trans = needs_ir_trans || m.needs_ir_trans();
                 let needs_ir =
-                    needs_ir_trans || import_all || native || (self.load_ir_sig && needs_data);
-                let ir_phases = if ir_phases == mi.ir_phases() {
+                    needs_ir_trans || import_all || ir_closure || (self.load_ir_sig && needs_data);
+                let ir_phases = if fresh || ir_phases == mi.ir_phases() {
                     ir_phases
                 } else {
                     IRPhases::All
@@ -1500,17 +1594,18 @@ impl Core<'_> {
                 } else {
                     m.parts().clone()
                 };
-                let ir_parts = if needs_ir && m.ir_parts().is_empty() {
+                let ir_read = needs_ir && m.ir_parts().is_empty();
+                let ir_parts = if ir_read {
                     self.timed(1, || self.load_ir(i))?
                 } else {
                     m.ir_parts().clone()
                 };
-                if import_all != mi.to_import().import_all()
+                let bumped_flags = import_all != mi.to_import().import_all()
                     || is_exported != mi.to_import().is_exported()
                     || needs_ir_trans != m.needs_ir_trans()
                     || needs_data != mi.has_data()
-                    || ir_phases != mi.ir_phases()
-                {
+                    || ir_phases != mi.ir_phases();
+                if bumped_flags || ir_read || closure_walk {
                     let imp = mi.to_import();
                     let bumped = ImportedModule::mk(
                         EffectiveImport::mk(
@@ -1551,6 +1646,7 @@ impl Core<'_> {
                     is_exported,
                     needs_data,
                     needs_ir_trans,
+                    ir_closure,
                 )?;
                 continue;
             }
@@ -1617,8 +1713,10 @@ pub fn import_modules_core(
         imports: Default::default(),
         loads: Default::default(),
         stub: crate::env::session_base::prepare_stub(),
+        ir_closure: Default::default(),
+        closure_only: Default::default(),
     };
-    core.go(imports, true, is_exported, true, false)?;
+    core.go(imports, true, is_exported, true, false, false)?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();

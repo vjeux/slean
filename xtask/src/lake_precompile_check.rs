@@ -20,8 +20,10 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       initialized references), running its modules in its process as sessions (spec 044 FR8: none
       declined for its native imports), and build no shared library where Lean's build makes them;
       and once stock Lake (LAKE) built the workspace, slean's `lake build` must build nothing again.
-      First, a package of its own: a module-system library precompiling a `@[builtin_term_parser]`
-      and a module whose quotations use its syntax must build with both lakes. BIN is a slean toolchain's lake (default
+      First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
+      and a module whose quotations use its syntax, and a precompiled library importing a
+      dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
+      Aesop), must build with both lakes. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -137,20 +139,61 @@ const MODULE_PARSER: &[(&str, &str)] = &[
     ),
 ];
 
-/// [`MODULE_PARSER`]'s package built by `lake` in `dir` (`env` its environment): its output when
-/// the build fails.
-fn build_module_parser(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    for (name, text) in MODULE_PARSER {
-        std::fs::write(dir.join(name), text).map_err(|e| format!("{name}: {e}"))?;
+/// spec 015 FR52: a precompiled library (`root`) whose module imports a dependency's (`dep`, not
+/// precompiled) module-system module whose meta section registers a linter over
+/// `withSetOptionIn` (Batteries' `unnecessarySeqFocusLinter` under Aesop). Lean's build runs that
+/// initializer natively in every importer of the precompiled module; slean runs it in the
+/// interpreter, which needs the IR of `Lean.Linter.Basic`, the dependency's meta import, which no
+/// importer imports itself (`(interpreter) unknown declaration 'Lean.withSetOptionIn._boxed'`).
+const META_LINTER: &[(&str, &str)] = &[
+    (
+        "dep/lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage dep\n\n@[default_target]\nlean_lib Dep\n",
+    ),
+    ("dep/Dep.lean", "import Dep.L\n"),
+    (
+        "dep/Dep/L.lean",
+        "module\n\npublic meta import Lean.Linter.Basic\npublic meta import Lean.Elab.Command\n\npublic meta section\n\nopen Lean Elab Command\n\ndef myLinter : Linter where run := withSetOptionIn fun _ => pure ()\n\ninitialize addLinter myLinter\n\nend\n",
+    ),
+    (
+        "root/lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage root\n\nrequire dep from \"..\" / \"dep\"\n\n@[default_target]\nlean_lib Root where\n  precompileModules := true\n",
+    ),
+    ("root/Root.lean", "module\n\npublic import Root.B\n"),
+    (
+        "root/Root/A.lean",
+        "module\n\nimport Dep.L\n\npublic def a : Nat := 1\n",
+    ),
+    (
+        "root/Root/B.lean",
+        "module\n\npublic import Root.A\n\npublic def b : Nat := a + 1\n",
+    ),
+];
+
+/// `files` written under `dir` and the package at `dir/build` built by `lake` (`env` its
+/// environment), with caches of its own: its output when the build fails.
+fn build_package(
+    dir: &Path,
+    files: &[(&str, &str)],
+    build: &str,
+    lake: &Path,
+    env: &[(&str, &Path)],
+) -> Result<(), String> {
+    for (name, text) in files {
+        let p = dir.join(name);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&p, text).map_err(|e| format!("{name}: {e}"))?;
+        if name.ends_with("lakefile.lean") {
+            let toolchain = p.with_file_name("lean-toolchain");
+            std::fs::write(&toolchain, "leanprover/lean4:v4.36.0\n").map_err(|e| e.to_string())?;
+        }
     }
-    std::fs::write(dir.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")
-        .map_err(|e| e.to_string())?;
-    // Caches of its own: a module another toolchain built here would be shared, not built.
     let cache = dir.join(".cache");
     let mut env = env.to_vec();
     env.push(("XDG_CACHE_HOME", &cache));
-    let o = run_in(dir, lake, &["build"], &env)?;
+    let o = run_in(&dir.join(build), lake, &["build"], &env)?;
     if o.code == 0 {
         Ok(())
     } else {
@@ -181,12 +224,20 @@ pub fn run(args: &Args) -> Result<(), String> {
     let scratch = repo_root().join("target/lake-precompile-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let mut failures = Vec::new();
-    let mine = build_module_parser(
+    let mine = build_package(
         &scratch.join("modparser-slean"),
+        MODULE_PARSER,
+        ".",
         &lake,
         &[("LEAN_SYSROOT", &sysroot)],
     );
-    let lean = build_module_parser(&scratch.join("modparser-lean"), &reference, &[]);
+    let lean = build_package(
+        &scratch.join("modparser-lean"),
+        MODULE_PARSER,
+        ".",
+        &reference,
+        &[],
+    );
     println!(
         " 0. module builtin parser  {}",
         match (&mine, &lean) {
@@ -200,6 +251,37 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     if let Err(e) = lean {
         failures.push(format!("module builtin parser package, Lean's lake: {e}"));
+    }
+    // spec 015 FR52: the precompiled importer of a dependency's meta-section linter, with each lake.
+    let mine = build_package(
+        &scratch.join("metalinter-slean"),
+        META_LINTER,
+        "root",
+        &lake,
+        &[("LEAN_SYSROOT", &sysroot)],
+    );
+    let lean = build_package(
+        &scratch.join("metalinter-lean"),
+        META_LINTER,
+        "root",
+        &reference,
+        &[],
+    );
+    println!(
+        " 0. dependency meta linter {}",
+        match (&mine, &lean) {
+            (Ok(()), Ok(())) => "built, as Lean's".to_string(),
+            (Err(_), Ok(())) => "FAILED (Lean's built)".to_string(),
+            (_, Err(_)) => "Lean's build FAILED".to_string(),
+        }
+    );
+    if let Err(e) = mine {
+        failures.push(format!(
+            "dependency meta linter packages, slean's lake: {e}"
+        ));
+    }
+    if let Err(e) = lean {
+        failures.push(format!("dependency meta linter packages, Lean's lake: {e}"));
     }
     let lean_src = args
         .value("lean-src")
