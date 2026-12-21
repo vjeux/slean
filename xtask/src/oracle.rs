@@ -118,11 +118,6 @@ struct OracleArgs {
     /// Do not run the reference kernel on kernel items.
     #[arg(long)]
     no_reference_kernel: bool,
-    /// Olean-check items (the `lean-core` and `mathlib` corpora): slean's side runs its own
-    /// `leanchecker --fresh <root>`, compared with the reference's by exit code and output (spec
-    /// 040 FR51), instead of `slean check --olean`.
-    #[arg(long)]
-    olean_leanchecker: bool,
     /// Ignore cached results (and replace them).
     #[arg(long)]
     rerun: bool,
@@ -152,6 +147,9 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
+    /// Fixed PRNG seed for `soundness-fuzz` (default deterministic seed; printed on failure).
+    #[arg(long)]
+    seed: Option<u64>,
     /// How many failures of each kind to explain.
     #[arg(long, default_value_t = 20)]
     details: usize,
@@ -338,6 +336,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.allow_other_reference,
             a.jobs,
             a.repeat,
+            a.seed,
         );
     }
     if a.corpus == "diff" {
@@ -506,7 +505,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             c.lake_workers = a.lake_workers;
             c.failed_first = a.failed_first;
             c.fail_fast = a.fail_fast;
-            c.olean_leanchecker = a.olean_leanchecker;
             c
         })
     };

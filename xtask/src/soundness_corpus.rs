@@ -602,6 +602,7 @@ pub fn run_fuzz(
     allow_other_reference: bool,
     jobs: Option<usize>,
     repeat: Option<usize>,
+    seed: Option<u64>,
 ) -> Result<(), String> {
     let t0 = Instant::now();
     let (slean, stock, stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
@@ -611,7 +612,8 @@ pub fn run_fuzz(
     let _ = std::fs::remove_dir_all(&tmp_root);
     std::fs::create_dir_all(&tmp_root).map_err(|e| e.to_string())?;
 
-    let mut rng = Rng(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
+    let active_seed = seed.unwrap_or(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
+    let mut rng = Rng(active_seed);
     let mut generated: Vec<(String, PathBuf, Vec<(String, String)>, usize)> = Vec::new();
 
     // 1. Speculation rollback stress across worker counts 1, 2, 8
@@ -778,18 +780,21 @@ pub fn run_fuzz(
     let elapsed = t0.elapsed().as_secs_f64();
     if failures.is_empty() {
         println!(
-            "soundness-fuzz: OK — {total}/{total} generated adversarial cases matched stock (+ official leanchecker) in {elapsed:.1}s"
+            "soundness-fuzz: OK (seed={active_seed}) — {total}/{total} generated adversarial cases matched stock (+ official leanchecker) in {elapsed:.1}s"
         );
         Ok(())
     } else {
         eprintln!(
-            "soundness-fuzz: FAILED — {}/{total} failures in {elapsed:.1}s",
+            "soundness-fuzz: FAILED (seed={active_seed}) — {}/{total} failures in {elapsed:.1}s",
             failures.len()
         );
         for f in &failures {
             eprintln!("  FAIL [{}]: {}", f.name, f.reason);
         }
-        Err(format!("soundness-fuzz: {} failure(s)", failures.len()))
+        Err(format!(
+            "soundness-fuzz (seed={active_seed}): {} failure(s)",
+            failures.len()
+        ))
     }
 }
 
