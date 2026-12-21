@@ -2666,6 +2666,7 @@ slean-rt-core	object	BACKTRACE_DEMANGLER	once	immutable	registered once at start
 slean-rt-core	object	EXIT_ON_PANIC	atomic	process	the shell's exit on panic, the process's (`-e` is declined by the session server: FR12)
 slean-rt-core	object	PANIC_MESSAGES	atomic	process	panic messages on or off, set by a compiled program's own main (never in a session)
 slean-rt-core	object	SHELL_CATCHES	atomic	immutable	set once when the process sets up Lean's shell (set_up_shell)
+slean-rt-core	object	TAKEN	thread-local	thread	the references this thread took the value out of (spec 010 FR61: `modify`'s take), each removed by the put that follows on the same thread: the addresses of cells the call in progress holds, no Lean object kept
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	NEXT_TMP	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-rt-core	observe	STATE	once	process	the workspace observation (spec 031 FR105) of a build without slean's runtime, whose process runs no session

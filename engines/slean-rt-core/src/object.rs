@@ -1307,6 +1307,13 @@ pub(crate) unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
 
+thread_local! {
+    /// spec 010 FR61: the shared references whose value this thread took out (`ST.Ref.take`, the
+    /// first half of `modify`), innermost last: only this thread fills their slots again, at once
+    /// (`st_ref_put_raw`), where any other thread's write waits for the value to be back.
+    static TAKEN: core::cell::RefCell<Vec<usize>> = const { core::cell::RefCell::new(Vec::new()) };
+}
+
 /// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
 /// another thread has it out. The waiting threads only read the slot until it is filled again
 /// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between
@@ -1367,12 +1374,15 @@ unsafe fn st_ref_get_raw(r: b_lean_obj_arg) -> lean_obj_res {
             // replace the value and free it in between
             let v = mt_take(a);
             lean_inc(v);
-            // A value another thread stored meanwhile (only v4.33/v4.34's `lean_st_ref_set`
-            // stores into a taken slot) is dropped, as their runtime does: this read's put-back
-            // wins.
-            let displaced = a.swap(v, Ordering::SeqCst);
-            if !displaced.is_null() {
-                lean_dec(displaced);
+            // spec 010 FR61: `v` goes back only into the slot this read emptied. A value another
+            // thread stored meanwhile (`lean_st_ref_put`, v4.33's and v4.34's `ST.Ref.set`, stores
+            // into a taken slot) stays: the read comes before that write, and the slot's
+            // reference to `v`, which the read took, is released. Lean's runtime puts `v` back
+            // over the newer value, and that write is lost.
+            if a.compare_exchange(core::ptr::null_mut(), v, Ordering::SeqCst, Ordering::SeqCst)
+                .is_err()
+            {
+                lean_dec(v);
             }
             v
         } else {
@@ -1393,6 +1403,8 @@ unsafe fn st_ref_take_raw(r: b_lean_obj_arg) -> lean_obj_res {
         crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             let v = mt_take(mt_ref_val(r));
+            // spec 010 FR61: this thread fills the slot again (`modify`'s put)
+            TAKEN.with(|t| t.borrow_mut().push(r as usize));
             crate::init_watch::note_write(r);
             v
         } else {
@@ -1414,7 +1426,37 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
         crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
-            let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
+            let slot = mt_ref_val(r);
+            // spec 010 FR61: the slot this thread emptied (`modify`'s take) takes `a` at once;
+            // another thread's put (`ST.Ref.set` in v4.33 and v4.34, Rust callers that set a
+            // cell) waits while a thread has the value out, as `swap` does, and replaces the
+            // value: stored into a slot that a read had emptied, it was lost when the read put
+            // its value back.
+            let own = TAKEN.with(|t| {
+                let mut t = t.borrow_mut();
+                match t.iter().rposition(|&c| c == r as usize) {
+                    Some(i) => {
+                        t.swap_remove(i);
+                        true
+                    }
+                    None => false,
+                }
+            });
+            let old = if own {
+                slot.swap(a, Ordering::SeqCst)
+            } else {
+                loop {
+                    let old = slot.load(Ordering::SeqCst);
+                    if old.is_null() {
+                        mt_wait(slot);
+                    } else if slot
+                        .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
+                        .is_ok()
+                    {
+                        break old;
+                    }
+                }
+            };
             crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
