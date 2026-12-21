@@ -55,6 +55,7 @@ mod lean_scan;
 mod lean_src;
 mod lean_types_check;
 mod library_src;
+mod lossy_check;
 mod lsp_replay;
 mod mbe;
 mod merge_lines;
@@ -241,6 +242,7 @@ fn main() {
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
+        Some("lossy-check") => lossy_check::run(args),
         Some("global-state") => global_state::run(args),
         Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),
