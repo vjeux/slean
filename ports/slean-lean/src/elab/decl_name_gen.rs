@@ -568,6 +568,26 @@ pub fn mk_instance_name(
     r
 }
 
+/// `hasNameCollision env declName additionalConstants` (`Lean/Elab/Util.lean`, Lean v4.38.0-rc2):
+/// `declName`, its private version or its user name is declared (in the private scope) or in
+/// `additional`.
+pub fn has_name_collision(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+    additional: &dyn Fn(&Name) -> bool,
+) -> bool {
+    let env = crate::env::environment::set_exporting(env.clone(), false);
+    let p = |n: &Name| crate::env::environment::contains_name(&env, n, false) || additional(n);
+    p(decl_name)
+        || p(&crate::core::modifiers::mk_private_name(
+            &env,
+            decl_name.clone(),
+        ))
+        || crate::core::private_name::private_to_user_name_q(decl_name.clone())
+            .get()
+            .is_some_and(p)
+}
+
 /// `findUnusedName name avoid` (`Lean/Elab/Util.lean`): `name`, else the first `name_i` (`i ≥ 1`,
 /// `appendIndexAfter`) that `avoid` accepts; unlike `mkUnusedBaseName`, without the current
 /// namespace.
@@ -604,11 +624,7 @@ pub fn mk_instance_name_of_type(
     let base = mk_base_name_with_suffix(m.inner_mut(), LString::new("inst"), ty.clone())?;
     let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
     let env = crate::meta::basic::MetaOps::env(m.inner_mut());
-    let name = find_unused_name(
-        &env,
-        slean_init::core_data::init::prelude::name_append(ns, base),
-        avoid,
-    );
+    let name = slean_init::core_data::init::prelude::name_append(ns, base);
     let refers_private = {
         let p = lean_obj::closure::Closure::from_fn_local(1, |a| {
             let e = <Expr as lean_obj::Value>::from_obj(a[0].clone());
@@ -620,11 +636,13 @@ pub fn mk_instance_name_of_type(
             .get()
             .is_some()
     };
-    Ok(if refers_private {
+    // Lean v4.38.0-rc2: the name is made private before an unused one is looked for.
+    let name = if refers_private {
         crate::core::modifiers::mk_private_name(&env, name)
     } else {
         name
-    })
+    };
+    Ok(find_unused_name(&env, name, avoid))
 }
 
 /// `mkInstanceNameOfType type avoid` for a compiled `avoid : Environment → Name → Bool`.

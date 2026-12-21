@@ -736,7 +736,7 @@ pub(crate) mod cmd {
     }
 
     /// `· matches `(Parser.Term.attrInstance| expose)`.
-    fn is_expose_attr(a: &Syntax) -> bool {
+    pub(crate) fn is_expose_attr(a: &Syntax) -> bool {
         use crate::tactic::syntax;
         use lean_types::init::prelude::SyntaxView;
         let kinds = super::expose_kinds();
@@ -838,32 +838,6 @@ pub(crate) mod cmd {
         let r = cont(c);
         c.state()
             .update(|s| s.with_scopes(lean_types::List::cons(h, t)));
-        r
-    }
-
-    /// `withExporting x isExporting` at `CommandElabM` (Lean/Environment.lean): `x` with the
-    /// environment's exporting flag set, restored afterwards; nothing changes outside a module
-    /// or when the flag already has that value.
-    pub fn with_exporting<R>(
-        c: &mut lean_types::monad::CommandM<'_>,
-        is_exporting: bool,
-        x: impl FnOnce(&mut CommandM<'_>) -> MetaResult<R>,
-    ) -> MetaResult<R> {
-        use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
-        let e = env(c);
-        let old = e.is_exporting();
-        if !crate::env::environment::header(&e).is_module() || old == is_exporting {
-            return x(c);
-        }
-        let set = |c: &mut CommandM<'_>, b: bool| {
-            c.state().update(|s| {
-                let e = s.env().clone();
-                s.with_env(crate::env::environment::set_exporting(e, b))
-            })
-        };
-        set(c, is_exporting);
-        let r = x(c);
-        set(c, old);
         r
     }
 

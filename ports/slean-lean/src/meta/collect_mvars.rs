@@ -58,7 +58,7 @@ pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: &Expr) -> R<Vec<MVarId>> {
         .collect())
 }
 
-type MVarSet = lean_types::lean_std::data::hash_set::basic::HashSet<MVarId>;
+pub type MVarSet = lean_types::lean_std::data::hash_set::basic::HashSet<MVarId>;
 
 /// `addMVars e includeDelayed` (private): the metavariables of `e` (delayed-assigned ones only
 /// with `includeDelayed`) inserted, then `go` on each of them.
@@ -129,6 +129,19 @@ pub fn get_mvar_dependencies(
     use slean_rt::containers::HashSetExt as _;
     let mut s = MVarSet::empty();
     mvar_dependencies_go(m, mvar_id, include_delayed, &mut s)?;
+    Ok(s)
+}
+
+/// `e.getMVarDependencies includeDelayed`: the metavariables of `e` and those they depend on,
+/// transitively (`addMVars` from an empty set).
+pub fn expr_get_mvar_dependencies(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    include_delayed: bool,
+) -> R<MVarSet> {
+    use slean_rt::containers::HashSetExt as _;
+    let mut s = MVarSet::empty();
+    add_mvars(m, e, include_delayed, &mut s)?;
     Ok(s)
 }
 

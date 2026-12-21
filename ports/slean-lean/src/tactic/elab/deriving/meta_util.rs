@@ -1,5 +1,8 @@
-//! Startup options and trace classes for Lean v4.38.0-rc2's `Lean.Elab.Deriving.Meta.Util`
-//! (`src/Lean/Elab/Deriving/Meta/Util.lean`, Copyright Robin Arnez, Apache 2.0).
+//! Lean v4.38.0-rc2's `Lean.Elab.Deriving.Meta.Util` (`src/Lean/Elab/Deriving/Meta/Util.lean`,
+//! Copyright Robin Arnez, Apache 2.0): its startup options and trace classes, and, as Rust, the
+//! `Lean.Meta.Deriving` framework the builtin `Hashable` and `ToExpr` handlers run on (instance
+//! synthesis with canonical instance reduction, instance binders, mutual blocks of helpers,
+//! constructor-built instances and the inductive deriving handler with its level shapes).
 
 use crate::core::rt::names::hygienic_private_name;
 use crate::core::rt::trace::register_trace_classes;
@@ -942,4 +945,3050 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.prop", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_levelshape_prop "Lean.Meta.Deriving.LevelShape.prop" = {
         ctor(0, [obj(p_match_level_boxed_1(boxed(0))), obj(p_levelshape_prop_lam_0()), obj(p_levelshape_prop_lam_1())], 0).finish()
     } }
+}
+
+// ===== The `Lean.Meta.Deriving` framework (Lean v4.38.0-rc2's
+// `src/Lean/Elab/Deriving/Meta/Util.lean`): the parts the builtin `Hashable` and `ToExpr`
+// handlers use, as Rust (`DerivingM` is a term elaboration with a Rust context and state).
+
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal, InductiveValApi as _};
+use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi as _};
+use lean_types::lean::expr::{BinderInfo, ExprView, MVarId};
+use lean_types::lean::local_context::LocalContext;
+use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
+use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
+use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _, MetavarContext};
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+use slean_rt::containers::PersistentHashMapExt as _;
+
+/// A `deriving.*` Boolean option of the framework.
+fn deriving_opt(m: &MetaM<'_>, name: &[&str], default: bool) -> bool {
+    use crate::meta::basic::MetaOps as _;
+    crate::core::rt::options::get_bool(m.options(), &super::dotted(name), default)
+}
+
+/// `deriving.bindersVerbatim`.
+fn binders_verbatim(m: &MetaM<'_>) -> bool {
+    deriving_opt(m, &["deriving", "bindersVerbatim"], false)
+}
+
+/// `deriving.reduceInstances`.
+fn reduce_instances(m: &MetaM<'_>) -> bool {
+    deriving_opt(m, &["deriving", "reduceInstances"], true)
+}
+
+/// `Lean.Meta.forceProcessDelayedAssignments`: every delayed assignment whose pending
+/// metavariable is assigned turned into a plain assignment (a lambda over the delayed variables,
+/// `mkLambda`), until nothing changes, so that `mkLambdaFVars`/`mkForallFVars` abstract over the
+/// framework's synthetic opaque instance metavariables.
+pub fn force_process_delayed_assignments(m: &mut MetaM<'_>) -> MetaResult<()> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::metavar_context::{
+        DelayedMetavarAssignmentApi as _, MetavarContextApi as _,
+    };
+    let mut progress = true;
+    while progress {
+        m.check_system("forceProcessDelayedAssignments")?;
+        progress = false;
+        let mctx = m.mctx();
+        let entries: Vec<_> = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            MVarId,
+            lean_types::lean::metavar_context::DelayedMetavarAssignment,
+        >::cast_ref(mctx.d_assignment().as_obj())
+        .foldl(Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+        for (mvar, dassignment) in entries {
+            if crate::meta::tactic_util::is_assigned(m, &mvar) {
+                erase_delayed(m, &mvar);
+                continue;
+            }
+            let pending = dassignment.mvar_id_pending().clone();
+            if let Some(eassignment) = m.get_expr_mvar_assignment(&pending) {
+                let fvars: Vec<Expr> = dassignment.fvars().iter().cloned().collect();
+                m.with_mvar_context(&pending, |m| {
+                    let v = mk_lambda_delayed(m, &fvars, eassignment)?;
+                    crate::meta::imports::mvar_id_assign(m, mvar.clone(), v)
+                })?;
+                erase_delayed(m, &mvar);
+                progress = true;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `modifyMCtx fun mctx => { mctx with dAssignment := mctx.dAssignment.erase mvar }`.
+fn erase_delayed(m: &mut MetaM<'_>, mvar: &MVarId) {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    m.modify_mctx(|mctx| {
+        let d = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            MVarId,
+            lean_types::lean::metavar_context::DelayedMetavarAssignment,
+        >::cast_ref(mctx.d_assignment().as_obj())
+        .clone();
+        let d = d.erase(mvar);
+        mctx.with_d_assignment(d)
+    });
+}
+
+/// `forceProcessDelayedAssignments.mkLambda xs e`: `MkBinding.mkBinding` always making lambdas
+/// (a let-variable becomes a lambda too, type correct after beta reduction).
+fn mk_lambda_delayed(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Expr> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::local_context::LocalDeclView;
+    let lctx = m.lctx().clone();
+    let xs_arr = LArray::from_vec(xs.to_vec());
+    let mut e = crate::meta::binding::abstract_range_m(m, e, &Nat::small(xs.len()), &xs_arr)?;
+    for i in (0..xs.len()).rev() {
+        let id = crate::data::vocab::expr::fvar_id_bang(&xs[i]);
+        let decl = crate::meta::meta_basic::lctx_find(&lctx, &id)
+            .cloned()
+            .expect("`getFVar!`: a delayed assignment's variable is in its context");
+        let (n, ty, bi) = match decl.view() {
+            LocalDeclView::Cdecl {
+                user_name,
+                r#type,
+                bi,
+                ..
+            } => (user_name.clone(), r#type.clone(), bi),
+            LocalDeclView::Ldecl {
+                user_name, r#type, ..
+            } => (user_name.clone(), r#type.clone(), BinderInfo::Default),
+            _ => unreachable!("a local declaration"),
+        };
+        let ty = crate::meta::binding::abstract_range_m(m, ty, &Nat::small(i), &xs_arr)?;
+        e = Expr::lam(n, ty, e, bi);
+    }
+    Ok(e)
+}
+
+/// `mapError x f` at `MetaM` (`mapErrorImp`): an error's message replaced by `f msg` (given the
+/// message context); other exceptions pass through.
+fn map_error_m<T>(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(MessageData) -> MessageData,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    use lean_types::lean::exception::{Exception, ExceptionApi as _, ExceptionView};
+    lean_obj::except::try_catch(m, x, |m, ex: Exception| match ex.view() {
+        ExceptionView::Error { r#ref, msg } => {
+            let msg2 = f(msg.clone());
+            let msg2 = crate::core::rt::trace::TraceM::add_message_context(m, msg2)?;
+            Err(Exception::error(r#ref.clone(), msg2))
+        }
+        _ => Err(ex.clone()),
+    })
+}
+
+/// `prependError msg x` at `MetaM`: `msg` and the indented error.
+fn prepend_error_m<T>(
+    m: &mut MetaM<'_>,
+    msg: MessageData,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    map_error_m(
+        m,
+        |e| crate::m!(msg, crate::core::rt::message::indent_d(e)),
+        x,
+    )
+}
+
+/// `Lean.mkInstance name levelParams type value isMeta` (with `compile := true`, a global
+/// attribute and the default priority): the declaration (a theorem for a proposition) added,
+/// exposed when it type checks in the public scope, then made an instance.
+pub fn mk_instance(
+    t: &mut TermM<'_>,
+    name: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    value: Expr,
+    is_meta: bool,
+) -> MetaResult<()> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::declaration::{Declaration, ReducibilityHints, TheoremVal};
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let m = t.inner_mut();
+    let is_prop = crate::meta::infer_type::exports::is_prop(m, ty.clone())?;
+    let decl = if is_prop {
+        let thm = TheoremVal::mk(
+            lean_types::lean::declaration::ConstantVal::mk(
+                name.clone(),
+                level_params.clone(),
+                ty.clone(),
+            ),
+            value.clone(),
+            List::cons(name.clone(), List::nil()),
+        );
+        crate::meta::eqns::mk_thm_or_unsafe_def(&m.env(), thm)
+    } else {
+        let height = crate::env::environment::get_max_height(m.env(), value.clone());
+        let hints = ReducibilityHints::regular(height + 1);
+        Declaration::defn_decl(
+            crate::meta_match::constructions::mk_definition_val_inferring_unsafe(
+                m,
+                name.clone(),
+                level_params.clone(),
+                ty.clone(),
+                value.clone(),
+                hints,
+            ),
+        )
+    };
+    let should_export = if is_prop {
+        false
+    } else if m.env().is_exporting() {
+        let header = crate::m!(
+            "Instance `",
+            crate::core::rt::message::of_name(&name),
+            "` failed to type check"
+        );
+        prepend_error_m(m, header, |m| {
+            crate::meta::check::check(
+                m,
+                &value,
+                lean_types::init::meta_types::TransparencyMode::All,
+            )?;
+            let inferred = m.infer_type(value.clone())?;
+            if !m.is_def_eq(inferred.clone(), ty.clone())? {
+                let h = crate::m!(
+                    "Declaration type mismatch",
+                    crate::core::rt::message::indent_expr(&value),
+                    "\n"
+                );
+                crate::elab::term::term_elab_m::throw_type_mismatch_error(
+                    m,
+                    &lean_types::Option::some(h),
+                    ty.clone(),
+                    inferred,
+                    value.clone(),
+                    lean_types::Option::none(),
+                    &lean_types::Option::none(),
+                )?;
+            }
+            Ok(())
+        })?;
+        true
+    } else if crate::core::private_name::is_private_name(&name) {
+        false
+    } else {
+        crate::meta::imports::with_exporting(m, true, |m| {
+            Ok(crate::meta::check::is_type_correct(m, &value)? && {
+                let inferred = m.infer_type(value.clone())?;
+                m.is_def_eq(inferred, ty.clone())?
+            })
+        })?
+    };
+    crate::meta::imports::with_exporting(m, should_export, |m| {
+        crate::meta_match::constructions::add_decl(m, decl.clone())
+    })?;
+    if !is_prop {
+        crate::meta_match::constructions::set_reducibility_status(
+            m,
+            &name,
+            lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible as u8,
+        );
+    }
+    crate::meta::instances::add_instance(m, &name, 0, &Nat::small(1000))?;
+    if is_meta && !is_prop {
+        let n = name.clone();
+        crate::meta_match::constructions::modify_env(m, |env| {
+            crate::compiler_ir::compiler::meta_attr::mark_meta(env, n)
+        });
+    }
+    if !is_prop {
+        crate::elab::pre_definition::basic::compile_decl(t, decl)?;
+    }
+    let m = t.inner_mut();
+    crate::meta_match::constructions::enable_realizations_for_const(m, &name)?;
+    let r = crate::core::rt::core_m::CoreOps::ref_(m.inner()).clone();
+    crate::meta::declaration_range::add_declaration_ranges_from_syntax_meta(
+        m,
+        name,
+        &r,
+        Syntax::missing(),
+    )?;
+    Ok(())
+}
+
+/// `isIgnoredConstant nm env`: `Eq` or a type class projection.
+fn is_ignored_constant(nm: &Name, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    nm == &super::dotted(&["Eq"])
+        || crate::core::proj_fns::get_projection_fn_info_q(env.clone(), nm.clone())
+            .get()
+            .is_some_and(|i| i.from_class())
+}
+
+/// `goodKeys keys env`: an instance's keys `ClassName … TypeName …` where `…` is only stars,
+/// ignored constants or the same special fragment again.
+fn good_keys(keys: &[Key], env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+    if !matches!(keys.first().map(|k| k.view()), Some(KeyView::Const { .. })) {
+        return false;
+    }
+    let mut special: Option<&Key> = None;
+    for key in &keys[1..] {
+        match key.view() {
+            KeyView::Const { a0: nm, .. } => {
+                if is_ignored_constant(nm, env) {
+                    continue;
+                }
+                if special.is_some_and(|s| s != key) {
+                    return false;
+                }
+                special = Some(key);
+            }
+            KeyView::Arrow => {
+                if special.is_some_and(|s| s != key) {
+                    return false;
+                }
+                special = Some(key);
+            }
+            KeyView::Star => continue,
+            _ => return false,
+        }
+    }
+    special.is_some()
+}
+
+/// `goodHypothesisKeys keys outerLCtx env`: an instance hypothesis' keys mention only stars,
+/// parameters of `outerLCtx` (applied to anything), projections of good terms and ignored
+/// constants.
+fn good_hypothesis_keys(
+    keys: &[Key],
+    outer_lctx: &LocalContext,
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> bool {
+    fn skip(keys: &[Key], mut i: usize, mut nskip: usize) -> Option<usize> {
+        while nskip > 0 {
+            let key = keys.get(i)?;
+            i += 1;
+            nskip = nskip - 1 + crate::meta::discr_tree::main::key_arity(key);
+        }
+        Some(i)
+    }
+    fn go(
+        keys: &[Key],
+        i: usize,
+        nrelevant: usize,
+        outer: &LocalContext,
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> Option<usize> {
+        if nrelevant == 0 {
+            return Some(i);
+        }
+        let key = keys.get(i)?;
+        let (i, nrelevant) = (i + 1, nrelevant - 1);
+        match key.view() {
+            KeyView::Star => go(keys, i, nrelevant, outer, env),
+            KeyView::Proj { a2: nargs, .. } => {
+                let i = skip(keys, i, nargs.to_small()?)?;
+                let i = go(keys, i, 1, outer, env)?;
+                go(keys, i, nrelevant, outer, env)
+            }
+            KeyView::Fvar {
+                a0: fvar,
+                a1: nargs,
+            } => {
+                if !crate::data::vocab::local_context::contains(outer, fvar) {
+                    return None;
+                }
+                let i = skip(keys, i, nargs.to_small()?)?;
+                go(keys, i, nrelevant, outer, env)
+            }
+            KeyView::Const { a0: nm, a1: nargs } => {
+                if !is_ignored_constant(nm, env) {
+                    return None;
+                }
+                go(keys, i, nrelevant + nargs.to_small()?, outer, env)
+            }
+            _ => None,
+        }
+    }
+    let Some(KeyView::Const { a1: nargs, .. }) = keys.first().map(|k| k.view()) else {
+        return false;
+    };
+    let Some(nargs) = nargs.to_small() else {
+        return false;
+    };
+    go(keys, 1, nargs, outer_lctx, env) == Some(keys.len())
+}
+
+/// `hasAnyMVar e fun m => !(mctx.getDecl m).kind.isSyntheticOpaque`: `e` has a metavariable the
+/// framework did not make (its instance metavariables are synthetic opaque).
+fn has_foreign_mvar(mctx: &MetavarContext, e: &Expr) -> bool {
+    use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
+    crate::data::vocab::expr2::any_mvar(e, &|id| {
+        crate::data::vocab::metavar_context::find_decl_q(mctx, id)
+            .get()
+            .is_none_or(|d| d.kind() != MetavarKind::SyntheticOpaque)
+    })
+}
+
+/// `CanonicalInstanceFailure`: why `tryApplyCanonicalInstance` applied no instance.
+#[derive(Clone)]
+pub enum CanonicalInstanceFailure {
+    /// No suitable instance, or at least two that apply (the matching ones, and those with
+    /// good keys).
+    NonUnique(Vec<InstanceEntry>, Vec<InstanceEntry>),
+    /// Unifying the goal with the instance's conclusion failed.
+    UnifyFailed(InstanceEntry),
+    /// After unification an argument (`true`) or the instance application still had
+    /// metavariables.
+    HasMVars(MetavarContext, InstanceEntry, Expr, bool),
+    /// Every instance tried failed.
+    Multi(Vec<CanonicalInstanceFailure>),
+}
+
+impl CanonicalInstanceFailure {
+    /// `isNoMatch`: no suitable matching instance.
+    fn is_no_match(&self) -> bool {
+        matches!(self, Self::NonUnique(_, filtered) if filtered.is_empty())
+    }
+
+    /// `isMultiMatch`: several successes.
+    fn is_multi_match(&self) -> bool {
+        matches!(self, Self::NonUnique(_, filtered) if filtered.len() > 1)
+    }
+
+    /// `toMessageData`.
+    fn to_message_data(&self, m: &mut MetaM<'_>) -> MetaResult<MessageData> {
+        use crate::core::rt::message::{indent_d, indent_expr, of_expr};
+        let vals = |xs: &[InstanceEntry]| {
+            crate::data::vocab::message::message_and_list(List::from_vec(
+                xs.iter().map(|e| of_expr(e.val())).collect(),
+            ))
+        };
+        match self {
+            Self::NonUnique(matching, filtered) => Ok(if matching.is_empty() {
+                crate::m!("No matching instances")
+            } else if filtered.is_empty() {
+                if let [single] = matching.as_slice() {
+                    crate::m!(
+                        "The instance ",
+                        of_expr(single.val()),
+                        " matched but did not have the right shape to be considered"
+                    )
+                } else {
+                    crate::m!(
+                        "The instances ",
+                        vals(matching),
+                        " matched but none of them had the right shape to be considered"
+                    )
+                }
+            } else {
+                crate::m!("There were multiple instance candidates: ", vals(filtered))
+            }),
+            Self::UnifyFailed(entry) => Ok(crate::m!(
+                "Failed to unify with the conclusion of ",
+                of_expr(entry.val())
+            )),
+            Self::HasMVars(mctx, entry, e, is_arg) => {
+                use crate::meta::basic::MetaOps as _;
+                m.with_mctx(mctx.clone(), |m| {
+                    let what = if *is_arg {
+                        "argument"
+                    } else {
+                        "instance application"
+                    };
+                    let lvl = if crate::data::vocab::expr::has_level_mvar(e) {
+                        "level "
+                    } else {
+                        ""
+                    };
+                    let msg = crate::m!(
+                        "After unifying with the conclusion of ",
+                        of_expr(entry.val()),
+                        ", the ",
+                        what,
+                        indent_expr(e),
+                        "\nstill contained unexpected ",
+                        lvl,
+                        "metavariables"
+                    );
+                    crate::core::rt::trace::TraceM::add_message_context(m, msg)
+                })
+            }
+            Self::Multi(errors) => {
+                let mut msgs = Vec::with_capacity(errors.len());
+                for e in errors {
+                    msgs.push(e.to_message_data(m)?);
+                }
+                let joined = crate::data::vocab::message::message_join_sep(
+                    List::from_vec(msgs),
+                    crate::m!("\n"),
+                );
+                Ok(crate::m!(
+                    "Every applicable instance failed to match:",
+                    indent_d(joined)
+                ))
+            }
+        }
+    }
+}
+
+/// `filterActiveInstances possible`: the global instances not erased (and declared, when
+/// exporting).
+fn filter_active_instances(
+    m: &mut MetaM<'_>,
+    possible: Vec<InstanceEntry>,
+) -> MetaResult<Vec<InstanceEntry>> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::from_obj(
+        crate::meta::imports::get_erased_instances(m.inner_mut())?,
+    );
+    let env = m.env();
+    Ok(possible
+        .into_iter()
+        .filter(|entry| {
+            entry.global_name_q().get().is_some_and(|c| {
+                !slean_rt::containers::PersistentHashSetExt::contains(&erased, c)
+                    && (!env.is_exporting()
+                        || crate::env::environment::contains_name(&env, c, false))
+            })
+        })
+        .collect())
+}
+
+/// `chooseInstance possible`: the only one, else (with `deriving.chooseArbitraryInstance`) the
+/// last of the highest priority.
+fn choose_instance(m: &MetaM<'_>, possible: &[&InstanceEntry]) -> Option<usize> {
+    match possible.len() {
+        0 => None,
+        1 => Some(0),
+        _ => {
+            if !deriving_opt(m, &["deriving", "chooseArbitraryInstance"], false) {
+                return None;
+            }
+            let mut best = 0;
+            for i in 1..possible.len() {
+                if possible[best].priority() <= possible[i].priority() {
+                    best = i;
+                }
+            }
+            Some(best)
+        }
+    }
+}
+
+/// The instance hypotheses an instance application leaves: each with whether
+/// `synthInstanceDerivingAux` may reduce it further.
+type Subgoals = Vec<(MVarId, bool)>;
+
+/// `Elab.Deriving.reduceInstances`.
+fn cls_reduce_instances() -> Name {
+    super::dotted(&["Elab", "Deriving", "reduceInstances"])
+}
+
+/// `tryApplyCanonicalInstance instType`: the only instance with good keys (`goodKeys`) whose
+/// conclusion unifies with `instType` applied, its instance arguments left as new synthetic
+/// opaque hypotheses (reverted over `instType`'s binders).
+fn try_apply_canonical_instance(
+    m: &mut MetaM<'_>,
+    inst_type: &Expr,
+) -> MetaResult<Result<(Expr, Subgoals), CanonicalInstanceFailure>> {
+    use crate::meta::basic::MetaOps as _;
+    let lctx = m.lctx().clone();
+    let linsts = m.local_instances().clone();
+    let state = m.save_state()?;
+    m.forall_telescope_reducing(inst_type.clone(), false, true, |m, vars, body| {
+        let instances = crate::meta::imports::get_global_instances_index(m.inner_mut())?;
+        let matching = crate::meta::discr_tree::main::get_unify_vec(m, &instances, body.clone())?;
+        let env = m.env();
+        let matching = filter_active_instances(m, matching)?;
+        let filtered: Vec<InstanceEntry> = matching
+            .iter()
+            .filter(|i| good_keys(&i.keys().iter().cloned().collect::<Vec<_>>(), &env))
+            .cloned()
+            .collect();
+        let mut successes = Vec::new();
+        let mut failures = Vec::new();
+        for entry in &filtered {
+            m.restore(&state)?;
+            match try_instance(m, entry, &body)? {
+                Ok((inst, subgoals)) => {
+                    successes.push((entry.clone(), m.save_state()?, inst, subgoals))
+                }
+                Err(f) => failures.push(f),
+            }
+        }
+        if successes.is_empty() && !failures.is_empty() {
+            return Ok(Err(if failures.len() == 1 {
+                failures.pop().expect("one failure")
+            } else {
+                CanonicalInstanceFailure::Multi(failures)
+            }));
+        }
+        let entries: Vec<&InstanceEntry> = successes.iter().map(|s| &s.0).collect();
+        let Some(idx) = choose_instance(m, &entries) else {
+            return Ok(Err(CanonicalInstanceFailure::NonUnique(matching, filtered)));
+        };
+        let (entry, st, res, mut out_vars) =
+            successes.into_iter().nth(idx).expect("a chosen success");
+        m.restore(&st)?;
+        // the variables of `forallTelescopeReducing` are reverted
+        if !vars.is_empty() {
+            for (var, _) in out_vars.iter_mut() {
+                let ty = crate::meta::tactic_util::get_type(m, var)?;
+                let app = crate::meta::collect_fvars::mk_fresh_reverted_mvar_at(
+                    m,
+                    &lctx,
+                    &linsts,
+                    ty,
+                    2,
+                    Name::anonymous(),
+                )?;
+                crate::meta::imports::mvar_id_assign(m, var.clone(), app.clone())?;
+                *var = crate::data::vocab::expr::mvar_id_bang(
+                    &crate::data::vocab::expr::get_app_fn(&app),
+                );
+            }
+        }
+        let cls = cls_reduce_instances();
+        if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
+            use crate::core::rt::message::{indent_d, indent_expr, of_expr};
+            let mut msg = crate::m!(
+                "Applied `",
+                of_const_name_port(
+                    entry
+                        .global_name_q()
+                        .get()
+                        .cloned()
+                        .expect("a global instance"),
+                    false
+                ),
+                "` to",
+                indent_expr(inst_type)
+            );
+            if out_vars.is_empty() {
+                msg = crate::m!(msg, "\nwith no subgoals");
+            } else {
+                let mut infos = Vec::with_capacity(out_vars.len());
+                for (var, allow) in &out_vars {
+                    let ty = crate::meta::tactic_util::get_type(m, var)?;
+                    infos.push(if *allow {
+                        of_expr(&ty)
+                    } else {
+                        crate::m!(of_expr(&ty), " (no more reduction)")
+                    });
+                }
+                let joined = crate::data::vocab::message::message_join_sep(
+                    List::from_vec(infos),
+                    crate::m!("\n"),
+                );
+                msg = crate::m!(msg, "\nwith subgoal(s):", indent_d(joined));
+            }
+            crate::core::rt::trace::add_trace(m, &cls, msg)?;
+        }
+        let r = crate::meta::binding::mk_lambda_fvars(
+            m,
+            &LArray::from_vec(vars.to_vec()),
+            res,
+            false,
+            true,
+            false,
+            true,
+            BinderInfo::Implicit,
+        )?;
+        Ok(Ok((r, out_vars)))
+    })
+}
+
+/// `tryApplyCanonicalInstance.tryInstance instEntry body`: the instance applied to fresh
+/// metavariables unified with `body` (at instances transparency), its instance arguments that
+/// its conclusion does not determine made synthetic opaque subgoals.
+fn try_instance(
+    m: &mut MetaM<'_>,
+    entry: &InstanceEntry,
+    body: &Expr,
+) -> MetaResult<Result<(Expr, Subgoals), CanonicalInstanceFailure>> {
+    use crate::meta::basic::MetaOps as _;
+    let name = entry
+        .global_name_q()
+        .get()
+        .cloned()
+        .expect("`unreachable!`: a global instance");
+    let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &name)?;
+    let cty = m.infer_type(c.clone())?;
+    let (args, bis, inst_body) =
+        crate::meta::meta_tactic::calls::forall_meta_telescope_reducing(m, cty, None)?;
+    let env = m.env();
+    let mut out_vars = Vec::new();
+    for (arg, bi) in args.iter().zip(bis) {
+        if bi != BinderInfo::InstImplicit {
+            continue;
+        }
+        let id = crate::data::vocab::expr::mvar_id_bang(arg);
+        if crate::data::vocab::expr2::any_mvar(&inst_body, &|i| i == &id) {
+            continue;
+        }
+        let arg_type = m.infer_type(arg.clone())?;
+        let saved = m.mctx();
+        let keys = (|| -> MetaResult<Vec<Key>> {
+            let (_, _, b) =
+                crate::meta::meta_tactic::calls::forall_meta_telescope_reducing(m, arg_type, None)?;
+            Ok(crate::meta::discr_tree::main::mk_path(m, b, false)?
+                .iter()
+                .cloned()
+                .collect())
+        })();
+        m.set_mctx(saved);
+        let keys = keys?;
+        m.modify_mctx(|mctx| {
+            crate::data::vocab::metavar_context::set_mvar_kind(
+                mctx,
+                id.clone(),
+                lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+            )
+        });
+        let lctx = m.lctx().clone();
+        out_vars.push((id, good_hypothesis_keys(&keys, &lctx, &env)));
+    }
+    let unified = m.with_transparency(
+        lean_types::init::meta_types::TransparencyMode::Instances,
+        |m| m.is_def_eq(inst_body.clone(), body.clone()),
+    )?;
+    if !unified {
+        return Ok(Err(CanonicalInstanceFailure::UnifyFailed(entry.clone())));
+    }
+    let c = m.instantiate_mvars(c);
+    if crate::data::vocab::expr::has_level_mvar(&c) {
+        return Ok(Err(CanonicalInstanceFailure::HasMVars(
+            m.mctx(),
+            entry.clone(),
+            c,
+            false,
+        )));
+    }
+    let mctx = m.mctx();
+    let mut res = c;
+    for arg in args {
+        let arg = m.instantiate_mvars(arg);
+        if crate::data::vocab::expr::has_level_mvar(&arg) || has_foreign_mvar(&mctx, &arg) {
+            return Ok(Err(CanonicalInstanceFailure::HasMVars(
+                mctx,
+                entry.clone(),
+                arg,
+                true,
+            )));
+        }
+        res = Expr::app(res, arg);
+    }
+    Ok(Ok((res, out_vars)))
+}
+
+/// `Deriving.Context`: what is being derived.
+pub struct DCtx {
+    /// The type class being derived.
+    pub class_name: Name,
+    /// The instances' level parameters.
+    pub level_params: List<Name>,
+    /// The instances' parameters (free variables of `param_lctx`).
+    pub params: Vec<Expr>,
+    /// The local context holding `params`.
+    pub param_lctx: LocalContext,
+    /// Its local instances.
+    pub param_linsts: LArray<LocalInstance>,
+    /// One inductive of the mutual block.
+    pub ind_info: InductiveVal,
+    /// The inductive's level arguments.
+    pub ind_lparams: List<Level>,
+    /// The inductive's parameters.
+    pub ind_params: Vec<Expr>,
+    /// The level the mutual block lives in (matching the class' level shape).
+    pub ind_level: Level,
+    /// The inductives of `ind_info.all` to make instances for.
+    pub names: Vec<Name>,
+    /// Whether the instances are `meta`.
+    pub is_meta: bool,
+}
+
+/// `Deriving.State`: the potential instance binders `synthInstanceDeriving` made.
+#[derive(Default)]
+pub struct DState {
+    /// Their metavariables.
+    instance_mvars: Vec<MVarId>,
+    /// Their local instances (`fvar := .mvar` of the matching metavariable).
+    new_linsts: Vec<LocalInstance>,
+    /// Why `tryApplyCanonicalInstance` could not split some of them.
+    split_failures: Vec<(MVarId, CanonicalInstanceFailure)>,
+}
+
+/// `pushInstanceHypothesis type className allLInsts`: a new instance binder for `type` (a
+/// metavariable of the parameters' context), also a local instance.
+fn push_instance_hypothesis(
+    m: &mut MetaM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    ty: Expr,
+    class_name: Name,
+    mut all_linsts: Vec<LocalInstance>,
+) -> MetaResult<(Expr, Vec<LocalInstance>)> {
+    let app = crate::meta::collect_fvars::mk_fresh_reverted_mvar_at(
+        m,
+        &d.param_lctx,
+        &d.param_linsts,
+        ty,
+        2,
+        Name::anonymous(),
+    )?;
+    let goal = crate::data::vocab::expr::mvar_id_bang(&crate::data::vocab::expr::get_app_fn(&app));
+    let linst = LocalInstance::mk(class_name, Expr::mvar(goal.clone()));
+    s.instance_mvars.push(goal);
+    s.new_linsts.push(linst.clone());
+    all_linsts.push(linst);
+    Ok((app, all_linsts))
+}
+
+/// `e.find? fun | .const nm _ => nm ∈ names | _ => false`: `e` mentions one of `names`.
+fn mentions_any(e: &Expr, names: &[Name]) -> bool {
+    fn go(e: &Expr, all: &[Name]) -> bool {
+        match e.view() {
+            ExprView::Const { decl_name, .. } => all.contains(decl_name),
+            ExprView::App { r#fn, arg } => go(r#fn, all) || go(arg, all),
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => go(binder_type, all) || go(body, all),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => go(r#type, all) || go(value, all) || go(body, all),
+            ExprView::Mdata { expr, .. } => go(expr, all),
+            ExprView::Proj { r#struct, .. } => go(r#struct, all),
+            _ => false,
+        }
+    }
+    go(e, names)
+}
+
+/// `containsRecursiveDecl e`: `e` mentions an inductive of the mutual block.
+fn contains_recursive_decl(d: &DCtx, e: &Expr) -> bool {
+    let all: Vec<Name> = d.ind_info.all().iter().cloned().collect();
+    mentions_any(e, &all)
+}
+
+/// `throwError "type class instance expected{indentExpr type}"`.
+fn throw_class_expected<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<T> {
+    crate::meta::synth_instance::throw_error(
+        m,
+        crate::m!(
+            "type class instance expected",
+            crate::core::rt::message::indent_expr(ty)
+        ),
+    )
+}
+
+/// `trySynthesize type allLInsts`: `type` synthesized with `allLInsts` as the local instances,
+/// or (with `deriving.bindersVerbatim`) one of them applied as is.
+fn try_synthesize(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    all_linsts: &[LocalInstance],
+) -> MetaResult<Option<Expr>> {
+    use crate::meta::basic::MetaOps as _;
+    let lctx = m.lctx().clone();
+    let linsts = LArray::from_vec(all_linsts.to_vec());
+    if !binders_verbatim(m) {
+        let r = m.with_local_context(lctx, linsts, |m| {
+            crate::meta::synth_instance::try_synth_instance(m, ty.clone(), None)
+        })?;
+        let crate::meta::basic::LOption::Some(inst) = r else {
+            return Ok(None);
+        };
+        if crate::data::vocab::expr::has_level_mvar(&inst) {
+            return Ok(None);
+        }
+        return Ok(Some(inst));
+    }
+    let Some(class_name) = m.is_class(ty.clone())? else {
+        return throw_class_expected(m, ty);
+    };
+    m.forall_telescope(ty.clone(), false, |m, vars, body| {
+        for inst in all_linsts {
+            if inst.class_name() != &class_name {
+                continue;
+            }
+            let state = m.save_state()?;
+            let ity = m.infer_type(inst.fvar().clone())?;
+            let (inst_args, _, res) = crate::tactic::calls::forall_meta_telescope(m, ity)?;
+            let ok = m.with_transparency(
+                lean_types::init::meta_types::TransparencyMode::Instances,
+                |m| m.is_def_eq(res, body.clone()),
+            )?;
+            if ok {
+                let inst_args: Vec<Expr> = inst_args
+                    .into_iter()
+                    .map(|a| m.instantiate_mvars(a))
+                    .collect();
+                let mctx = m.mctx();
+                if inst_args.iter().any(|a| has_foreign_mvar(&mctx, a)) {
+                    m.restore(&state)?;
+                    continue;
+                }
+                let app = inst_args.into_iter().fold(inst.fvar().clone(), Expr::app);
+                let r = crate::meta::binding::mk_lambda_fvars(
+                    m,
+                    &LArray::from_vec(vars.to_vec()),
+                    app,
+                    false,
+                    true,
+                    true,
+                    true,
+                    BinderInfo::Implicit,
+                )?;
+                return Ok(Some(r));
+            }
+            m.restore(&state)?;
+        }
+        Ok(None)
+    })
+}
+
+/// `synthInstanceDerivingAux type allLInsts allowCanonicalInstanceReduction`: `type` synthesized,
+/// else reduced by a canonical instance (`BEq (List α)` to `BEq α`), else an instance binder;
+/// with the local instances later calls see.
+fn synth_instance_deriving_aux(
+    m: &mut MetaM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    ty: Expr,
+    all_linsts: Vec<LocalInstance>,
+    allow: bool,
+) -> MetaResult<(Expr, Vec<LocalInstance>)> {
+    use crate::meta::basic::MetaOps as _;
+    m.with_inc_rec_depth(|m| {
+        let Some(class_name) = m.is_class(ty.clone())? else {
+            return throw_class_expected(m, &ty);
+        };
+        if let Some(res) = try_synthesize(m, &ty, &all_linsts)? {
+            return Ok((res, all_linsts));
+        }
+        let should_try = allow && reduce_instances(m) && !binders_verbatim(m);
+        if !should_try {
+            // a requirement mentioning the mutual block must be reduced, else the instance
+            // would be useless (`instance [BEq (List Thing)] : BEq Thing`)
+            if !contains_recursive_decl(d, &ty) {
+                return push_instance_hypothesis(m, d, s, ty, class_name, all_linsts);
+            }
+            let lctx = m.lctx().clone();
+            let linsts = LArray::from_vec(all_linsts.clone());
+            let r = m.with_local_context(lctx, linsts, |m| {
+                crate::meta::synth_instance::try_synth_instance(m, ty.clone(), None)
+            })?;
+            if let crate::meta::basic::LOption::Some(res) = r {
+                return Ok((res, all_linsts));
+            }
+        }
+        match try_apply_canonical_instance(m, &ty)? {
+            Ok((assignment, out_vars)) => {
+                let mut all_linsts = all_linsts;
+                for (var, allow) in out_vars {
+                    let vty = crate::meta::tactic_util::get_type(m, &var)?;
+                    let (res, next) = synth_instance_deriving_aux(m, d, s, vty, all_linsts, allow)?;
+                    crate::meta::imports::mvar_id_assign(m, var, res)?;
+                    all_linsts = next;
+                }
+                Ok((m.instantiate_mvars(assignment), all_linsts))
+            }
+            Err(e) => {
+                if contains_recursive_decl(d, &ty) {
+                    let reason = e.to_message_data(m)?;
+                    let msg = crate::m!(
+                        "Got stuck at instance requirement for nested type while deriving an instance for ",
+                        of_const_name_port(d.class_name.clone(), false),
+                        ":",
+                        crate::core::rt::message::indent_expr(&ty),
+                        "\nReason: ",
+                        reason
+                    );
+                    return crate::meta::synth_instance::throw_error(m, msg);
+                }
+                let res = push_instance_hypothesis(m, d, s, ty, class_name, all_linsts)?;
+                let mvar = crate::data::vocab::expr::mvar_id_bang(
+                    &crate::data::vocab::expr::get_app_fn(&res.0),
+                );
+                s.split_failures.push((mvar, e));
+                Ok(res)
+            }
+        }
+    })
+}
+
+/// `synthInstanceDeriving e`: an instance of `e`, made of instance binders where it cannot be
+/// synthesized; `e` has no metavariables but the framework's.
+pub fn synth_instance_deriving(
+    m: &mut MetaM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    e: Expr,
+) -> MetaResult<Expr> {
+    use crate::meta::basic::MetaOps as _;
+    let mctx = m.mctx();
+    let e = m.instantiate_mvars(e);
+    if has_foreign_mvar(&mctx, &e) {
+        let msg = crate::m!(
+            "Invalid input to `",
+            of_const_name_port(
+                super::dotted(&["Lean", "Meta", "Deriving", "synthInstanceDeriving"]),
+                false
+            ),
+            "`, the input expression contains metavariables that were not generated by this function"
+        );
+        return crate::meta::synth_instance::throw_error(m, msg);
+    }
+    let mut all_linsts: Vec<LocalInstance> = m.local_instances().iter().cloned().collect();
+    all_linsts.extend(s.new_linsts.iter().cloned());
+    let (r, _) = synth_instance_deriving_aux(m, d, s, e, all_linsts, true)?;
+    Ok(m.instantiate_mvars(r))
+}
+
+/// `DepGraph n (inclusive := true)`: for each node, those depending on it transitively (and
+/// itself), and those it depends on directly.
+struct DepGraph {
+    transitive_fwd_deps: Vec<Vec<usize>>,
+    direct_back_deps: Vec<Vec<usize>>,
+}
+
+impl DepGraph {
+    fn new(n: usize) -> Self {
+        DepGraph {
+            transitive_fwd_deps: (0..n).map(|i| vec![i]).collect(),
+            direct_back_deps: vec![Vec::new(); n],
+        }
+    }
+
+    /// `recordDep.insert xs i`: `i` inserted into the sorted `xs` (kept unique).
+    fn insert(xs: &mut Vec<usize>, i: usize) {
+        if let Err(pos) = xs.binary_search(&i) {
+            xs.insert(pos, i);
+        }
+    }
+
+    /// `recordDep i j`: `i` depends on `j`.
+    fn record_dep(&mut self, i: usize, j: usize) {
+        Self::insert(&mut self.direct_back_deps[i], j);
+        self.go_fwd(i, j);
+    }
+
+    /// `recordDep.goFwd j`: `i` (transitively) depends on `j` and what `j` depends on.
+    fn go_fwd(&mut self, i: usize, j: usize) {
+        let prev = self.transitive_fwd_deps[j].len();
+        Self::insert(&mut self.transitive_fwd_deps[j], i);
+        if self.transitive_fwd_deps[j].len() == prev {
+            return;
+        }
+        for j2 in self.direct_back_deps[j].clone() {
+            self.go_fwd(i, j2);
+        }
+    }
+
+    /// `topoSort`: the nodes, each after those it depends on.
+    fn topo_sort(&self) -> Vec<usize> {
+        fn visit(d: &DepGraph, visited: &mut [bool], acc: &mut Vec<usize>, i: usize) {
+            if visited[i] {
+                return;
+            }
+            visited[i] = true;
+            for &dep in &d.direct_back_deps[i] {
+                visit(d, visited, acc, dep);
+            }
+            acc.push(i);
+        }
+        let n = self.direct_back_deps.len();
+        let mut visited = vec![false; n];
+        let mut acc = Vec::with_capacity(n);
+        for i in 0..n {
+            visit(self, &mut visited, &mut acc, i);
+        }
+        acc
+    }
+}
+
+/// `blankLInst`: a local instance nothing matches.
+fn blank_linst() -> LocalInstance {
+    LocalInstance::mk(Name::anonymous(), Expr::sort(Level::zero()))
+}
+
+/// `filterInstanceObligations state`: the instance metavariables that cannot be synthesized
+/// from the others (each tried without itself and those depending on it), in dependency order,
+/// their types instantiated. In the parameters' context.
+fn filter_instance_obligations(m: &mut MetaM<'_>, s: &DState) -> MetaResult<Vec<MVarId>> {
+    use crate::meta::basic::MetaOps as _;
+    use slean_rt::containers::HashSetExt as _;
+    if binders_verbatim(m) {
+        return Ok(s.instance_mvars.clone());
+    }
+    let n = s.instance_mvars.len();
+    let idx_of = |id: &MVarId| s.instance_mvars.iter().position(|x| x == id);
+    let mut graph = DepGraph::new(n);
+    for i in 0..n {
+        let deps = crate::meta::collect_mvars::get_mvar_dependencies(
+            m,
+            s.instance_mvars[i].clone(),
+            false,
+        )?;
+        for dep in deps.fold(Vec::new(), |mut acc, k| {
+            acc.push(k.clone());
+            acc
+        }) {
+            if let Some(j) = idx_of(&dep) {
+                graph.record_dep(i, j);
+            }
+        }
+    }
+    let lctx = m.lctx().clone();
+    let mut all: Vec<LocalInstance> = m.local_instances().iter().cloned().collect();
+    all.extend(s.new_linsts.iter().cloned());
+    let total = all.len();
+    let old = all.clone();
+    let mut cur = all;
+    for i in 0..n {
+        for &dep in &graph.transitive_fwd_deps[i] {
+            cur[dep + total - n] = blank_linst();
+        }
+        let mvar = s.instance_mvars[i].clone();
+        let ty = crate::meta::tactic_util::get_type(m, &mvar)?;
+        let r = m.with_local_context(lctx.clone(), LArray::from_vec(cur.clone()), |m| {
+            crate::meta::synth_instance::try_synth_instance(m, ty, None)
+        })?;
+        if let crate::meta::basic::LOption::Some(res) = r {
+            crate::meta::imports::mvar_id_assign(m, mvar, res.clone())?;
+            let deps = crate::meta::collect_mvars::expr_get_mvar_dependencies(m, &res, false)?;
+            for dep in deps.fold(Vec::new(), |mut acc, k| {
+                acc.push(k.clone());
+                acc
+            }) {
+                if let Some(j) = idx_of(&dep) {
+                    graph.record_dep(i, j);
+                }
+            }
+        }
+        for &dep in &graph.transitive_fwd_deps[i] {
+            cur[dep + total - n] = old[dep + total - n].clone();
+        }
+    }
+    let mut out = Vec::new();
+    for i in graph.topo_sort() {
+        let mvar = s.instance_mvars[i].clone();
+        if crate::meta::tactic_util::is_assigned(m, &mvar) {
+            continue;
+        }
+        let ty = crate::meta::tactic_util::get_type(m, &mvar)?;
+        let ty = m.instantiate_mvars(ty);
+        m.modify_mctx(|mctx| {
+            crate::data::vocab::metavar_context::set_mvar_type(mctx, mvar.clone(), ty)
+        });
+        out.push(mvar);
+    }
+    Ok(out)
+}
+
+/// `checkInstanceHypotheses instanceHyps`: an error for instance hypotheses that are not simple
+/// (`goodHypothesisKeys`), with why they could not be reduced.
+fn check_instance_hypotheses(
+    m: &mut MetaM<'_>,
+    d: &DCtx,
+    s: &DState,
+    hyps: &[MVarId],
+) -> MetaResult<()> {
+    use crate::core::rt::message::{indent_d, indent_expr, of_expr};
+    use crate::meta::basic::MetaOps as _;
+    let cls = super::dotted(&["Elab", "Deriving", "checkInstanceHypotheses"]);
+    let mut complex: Vec<(Expr, Option<CanonicalInstanceFailure>)> = Vec::new();
+    for mvar in hyps {
+        let ty = crate::meta::tactic_util::get_type(m, mvar)?;
+        let good = m.with_reducible(|m| {
+            m.forall_telescope_reducing(ty.clone(), false, true, |m, _, body| {
+                let path: Vec<Key> =
+                    crate::meta::discr_tree::main::mk_path(m, body.clone(), false)?
+                        .iter()
+                        .cloned()
+                        .collect();
+                if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
+                    let pat =
+                        crate::meta::discr_tree::basic::keys_as_pattern(m.inner_mut(), &path)?;
+                    let msg =
+                        crate::m!("Checking", indent_expr(&body), "\nwith path", indent_d(pat));
+                    crate::core::rt::trace::add_trace(m, &cls, msg)?;
+                }
+                Ok(good_hypothesis_keys(&path, &d.param_lctx, &m.env()))
+            })
+        })?;
+        if !good {
+            let reason = s
+                .split_failures
+                .iter()
+                .find(|(v, _)| v == mvar)
+                .map(|(_, f)| f.clone());
+            complex.push((ty, reason));
+        }
+    }
+    if complex.is_empty() {
+        return Ok(());
+    }
+    let mut msg = crate::m!(
+        "While deriving an instance for ",
+        of_const_name_port(d.class_name.clone(), false),
+        ", the following complex instance requirements were encountered that could not be synthesized:"
+    );
+    for (ty, reason) in &complex {
+        msg = match reason {
+            Some(r) => {
+                let rm = r.to_message_data(m)?;
+                crate::m!(
+                    msg,
+                    indent_d(crate::m!(of_expr(ty), ", reason:", indent_d(rm)))
+                )
+            }
+            None => crate::m!(msg, indent_d(of_expr(ty))),
+        };
+    }
+    let hint = crate::data::vocab::message::message_hint_prime;
+    if complex
+        .iter()
+        .any(|(_, r)| r.as_ref().is_some_and(|r| r.is_no_match()))
+    {
+        msg = crate::m!(
+            msg,
+            hint(crate::m!(
+                "You may be able to derive the missing instance using the syntax `deriving instance ClassName for TypeName`."
+            ))
+        );
+    }
+    if complex
+        .iter()
+        .any(|(_, r)| r.as_ref().is_some_and(|r| r.is_multi_match()))
+    {
+        msg = crate::m!(
+            msg,
+            hint(crate::m!(
+                "Having multiple instance candidates usually indicates that one of the mentioned instances is redundant. If this is intentional though, you can make the deriving handler choose an instance using `set_option deriving.chooseArbitraryInstance true`."
+            ))
+        );
+    }
+    msg = crate::m!(
+        msg,
+        hint(crate::m!(
+            "If you want to keep these hypotheses as-is, you can disable this error using `set_option deriving.strict false`"
+        ))
+    );
+    crate::meta::synth_instance::throw_error(m, msg)
+}
+
+/// `produceInstanceHyps`: the instance binders (`filterInstanceObligations`, checked by
+/// `checkInstanceHypotheses` under `deriving.strict`).
+pub fn produce_instance_hyps(m: &mut MetaM<'_>, d: &DCtx, s: &DState) -> MetaResult<Vec<Expr>> {
+    use crate::meta::basic::MetaOps as _;
+    let filtered = m.with_local_context(d.param_lctx.clone(), d.param_linsts.clone(), |m| {
+        filter_instance_obligations(m, s)
+    })?;
+    if deriving_opt(m, &["deriving", "strict"], true) && !binders_verbatim(m) && reduce_instances(m)
+    {
+        check_instance_hypotheses(m, d, s, &filtered)?;
+    }
+    Ok(filtered.into_iter().map(Expr::mvar).collect())
+}
+
+/// `withLocalDecl n bi type k` at `TermElabM` (the declaration a local instance when its type
+/// is a class).
+fn t_with_local_decl<R>(
+    t: &mut TermM<'_>,
+    n: Name,
+    bi: BinderInfo,
+    ty: Expr,
+    k: impl FnOnce(&mut TermM<'_>, Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = t.ctx().clone();
+    let r = t.state_ref();
+    t.inner_mut().with_local_decl(n, bi, ty, |mm, x| {
+        lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), |t| k(t, x))
+    })
+}
+
+/// `withLocalDeclsDND infos k` at `TermElabM`.
+fn t_with_local_decls_dnd<R>(
+    t: &mut TermM<'_>,
+    infos: &[(Name, Expr)],
+    k: impl FnOnce(&mut TermM<'_>, Vec<Expr>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    fn go<R>(
+        t: &mut TermM<'_>,
+        infos: &[(Name, Expr)],
+        mut acc: Vec<Expr>,
+        k: &mut dyn FnMut(&mut TermM<'_>, Vec<Expr>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
+        match infos.split_first() {
+            None => k(t, acc),
+            Some(((n, ty), rest)) => {
+                t_with_local_decl(t, n.clone(), BinderInfo::Default, ty.clone(), |t, x| {
+                    acc.push(x);
+                    go(t, rest, acc, k)
+                })
+            }
+        }
+    }
+    let mut k = Some(k);
+    go(t, infos, Vec::new(), &mut |t, xs| {
+        (k.take().expect("the continuation runs once"))(t, xs)
+    })
+}
+
+/// A function of the framework producing an expression from the recursive instances (or the
+/// helpers' metavariables).
+pub type MkValue<'f> =
+    Box<dyn FnMut(&mut TermM<'_>, &DCtx, &mut DState, &[Expr]) -> MetaResult<Expr> + 'f>;
+
+/// `HelperInfo Unit`: a helper of an instance.
+pub struct HelperInfo<'f> {
+    /// The suffix of its name (after the instance's).
+    suffix: Name,
+    /// Its type (without parameters).
+    ty: Expr,
+    /// Its value, from the recursive instances.
+    mk_value: MkValue<'f>,
+    /// `postprocess`: applied to its pre-definition.
+    postprocess: Box<dyn Fn(&mut MetaM<'_>, PreDefinition) -> MetaResult<PreDefinition> + 'f>,
+}
+
+/// `InstanceInfo Unit`: an instance to make.
+pub struct InstanceInfo<'f> {
+    /// The inductive it is for.
+    induct: Name,
+    /// Its type (without parameters).
+    ty: Expr,
+    /// Its helpers.
+    helpers: Vec<HelperInfo<'f>>,
+    /// Its value, from the helpers' metavariables.
+    mk_value: MkValue<'f>,
+}
+
+/// `Elab.Deriving`.
+fn cls_deriving() -> Name {
+    super::dotted(&["Elab", "Deriving"])
+}
+
+/// `makeInstancesUsingMutualBlock infos` (recursive, without `preHelpers`): the helpers of all
+/// instances made one `partial` mutual block (each with the recursive instances as local
+/// declarations, then replaced by the instance values), then the instances.
+pub fn make_instances_using_mutual_block(
+    t: &mut TermM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    mut infos: Vec<InstanceInfo<'_>>,
+) -> MetaResult<()> {
+    use crate::core::rt::message::indent_expr;
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let mut new_names: Vec<Name> = Vec::new();
+    // 1. the helpers' metavariables and the instances' values
+    let mut helper_mvars: Vec<Vec<Expr>> = Vec::with_capacity(infos.len());
+    let mut values: Vec<Expr> = Vec::with_capacity(infos.len());
+    for info in infos.iter_mut() {
+        let mut mvars = Vec::with_capacity(info.helpers.len());
+        for helper in &info.helpers {
+            mvars.push(
+                crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                    t.inner_mut(),
+                    helper.ty.clone(),
+                    Name::anonymous(),
+                )?,
+            );
+        }
+        values.push((info.mk_value)(t, d, s, &mvars)?);
+        helper_mvars.push(mvars);
+    }
+    let var_infos: Vec<(Name, Expr)> = infos
+        .iter()
+        .enumerate()
+        .map(|(i, info)| {
+            (
+                slean_init::core_data::init::meta::defs::name_append_index_after(
+                    super::dotted(&["recinst"]),
+                    Nat::small(i + 1),
+                ),
+                info.ty.clone(),
+            )
+        })
+        .collect();
+    let values_arr = LArray::from_vec(values.clone());
+    t_with_local_decls_dnd(t, &var_infos, |t, rec_insts| {
+        let rec_arr = LArray::from_vec(rec_insts);
+        // 3. the helpers' values, the recursive instances replaced by the instances' values
+        let mut helper_values: Vec<Vec<Expr>> = Vec::with_capacity(infos.len());
+        for info in infos.iter_mut() {
+            let mut vs = Vec::with_capacity(info.helpers.len());
+            for helper in info.helpers.iter_mut() {
+                let m = t.inner_mut();
+                let should_export = m.env().is_exporting()
+                    && !crate::meta::infer_type::exports::is_prop(m, helper.ty.clone())?;
+                let mk = &mut helper.mk_value;
+                let rec_insts: Vec<Expr> = rec_arr.iter().cloned().collect();
+                let value = crate::elab::mutual_def::with_exporting_term(t, should_export, |t| {
+                    mk(t, d, s, &rec_insts)
+                })?;
+                let value = crate::meta::binding::abstract_range_m(
+                    t.inner_mut(),
+                    value,
+                    &Nat::small(rec_arr.len()),
+                    &rec_arr,
+                )?;
+                vs.push(crate::meta::infer_type::instantiate_beta_rev_range(
+                    &value,
+                    0,
+                    values_arr.len(),
+                    &values_arr,
+                ));
+            }
+            helper_values.push(vs);
+        }
+        let inst_hyps = produce_instance_hyps(t.inner_mut(), d, s)?;
+        force_process_delayed_assignments(t.inner_mut())?;
+        // 4. the instances' types and names
+        let mut all_params = d.params.clone();
+        all_params.extend(inst_hyps.iter().cloned());
+        let all_arr = LArray::from_vec(all_params.clone());
+        let implicit = deriving_opt(t.inner(), &["deriving", "implicitBinders"], true);
+        let mut full_types = Vec::with_capacity(infos.len());
+        let mut inst_names = Vec::with_capacity(infos.len());
+        for info in &infos {
+            let m = t.inner_mut();
+            let ty = m.instantiate_mvars(info.ty.clone());
+            let mut ty = crate::meta::binding::mk_forall_fvars(
+                m,
+                &all_arr,
+                ty,
+                false,
+                true,
+                true,
+                BinderInfo::InstImplicit,
+            )?;
+            if implicit {
+                ty = crate::data::vocab::expr2::explicit_to_implicit(ty);
+            }
+            let avoid_names = new_names.clone();
+            let name = crate::elab::decl_name_gen::mk_instance_name_of_type(t, &ty, &|env, n| {
+                crate::elab::decl_name_gen::has_name_collision(env, n, &|x| avoid_names.contains(x))
+            })?;
+            new_names.push(name.clone());
+            full_types.push(ty);
+            inst_names.push(name);
+        }
+        // 5. the helpers' names, their metavariables assigned
+        let lparams: Vec<Level> = d
+            .level_params
+            .iter()
+            .map(|n| Level::param(n.clone()))
+            .collect();
+        let mut helper_names: Vec<Vec<Name>> = Vec::with_capacity(infos.len());
+        for (i, info) in infos.iter().enumerate() {
+            let mut names = Vec::with_capacity(info.helpers.len());
+            for (j, helper) in info.helpers.iter().enumerate() {
+                let env = t.inner().env();
+                let avoid_names = new_names.clone();
+                let base = slean_init::core_data::init::prelude::name_append(
+                    inst_names[i].clone(),
+                    helper.suffix.clone(),
+                );
+                let name = crate::elab::decl_name_gen::find_unused_name(&env, base, &|env, n| {
+                    crate::elab::decl_name_gen::has_name_collision(env, n, &|x| {
+                        avoid_names.contains(x)
+                    })
+                });
+                new_names.push(name.clone());
+                let helper_ref = all_params.iter().cloned().fold(
+                    Expr::r#const(name.clone(), List::from_vec(lparams.clone())),
+                    Expr::app,
+                );
+                let mvar = crate::data::vocab::expr::mvar_id_bang(&helper_mvars[i][j]);
+                crate::meta::imports::mvar_id_assign(t.inner_mut(), mvar, helper_ref)?;
+                names.push(name);
+            }
+            helper_names.push(names);
+        }
+        // 6. the helpers' types and values and the instances' values abstracted
+        let cls = cls_deriving();
+        let mut helper_types: Vec<Vec<Expr>> = Vec::with_capacity(infos.len());
+        let mut inst_values = Vec::with_capacity(infos.len());
+        for (i, info) in infos.iter().enumerate() {
+            let m = t.inner_mut();
+            let mut tys = Vec::with_capacity(info.helpers.len());
+            for (j, helper) in info.helpers.iter().enumerate() {
+                let ty = m.instantiate_mvars(helper.ty.clone());
+                tys.push(crate::meta::binding::mk_forall_fvars(
+                    m,
+                    &all_arr,
+                    ty,
+                    false,
+                    true,
+                    true,
+                    BinderInfo::InstImplicit,
+                )?);
+                let v = m.instantiate_mvars(helper_values[i][j].clone());
+                helper_values[i][j] = crate::meta::binding::mk_lambda_fvars(
+                    m,
+                    &all_arr,
+                    v,
+                    false,
+                    true,
+                    false,
+                    true,
+                    BinderInfo::InstImplicit,
+                )?;
+            }
+            helper_types.push(tys);
+            let v = m.instantiate_mvars(values[i].clone());
+            let v = crate::meta::binding::mk_lambda_fvars(
+                m,
+                &all_arr,
+                v,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::InstImplicit,
+            )?;
+            if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
+                let msg = crate::m!(
+                    "Instance declaration `",
+                    of_const_name_port(inst_names[i].clone(), false),
+                    "` of type",
+                    indent_expr(&full_types[i]),
+                    "\nand value",
+                    indent_expr(&v)
+                );
+                crate::core::rt::trace::add_trace(m, &cls, msg)?;
+            }
+            inst_values.push(v);
+        }
+        // 7. the helpers' pre-definitions
+        let env = t.inner().env();
+        let is_unsafe = (0..infos.len()).any(|i| {
+            crate::env::environment::has_unsafe(env.clone(), &full_types[i])
+                || crate::env::environment::has_unsafe(env.clone(), &inst_values[i])
+                || (0..infos[i].helpers.len()).any(|j| {
+                    crate::env::environment::has_unsafe(env.clone(), &helper_types[i][j])
+                        || crate::env::environment::has_unsafe(env.clone(), &helper_values[i][j])
+                })
+        });
+        use lean_types::lean::elab::decl_modifiers::{ComputeKind, Modifiers, RecKind, Visibility};
+        use lean_types::lean::elab::def_view::DefKind;
+        let compute_kind = if d.is_meta {
+            ComputeKind::Meta
+        } else {
+            ComputeKind::Regular
+        };
+        let mut predefs: Vec<PreDefinition> = Vec::new();
+        for (i, info) in infos.iter().enumerate() {
+            for (j, helper) in info.helpers.iter().enumerate() {
+                let m = t.inner_mut();
+                let kind =
+                    if crate::meta::infer_type::exports::is_prop(m, helper_types[i][j].clone())? {
+                        DefKind::Theorem
+                    } else {
+                        DefKind::Def
+                    };
+                let modifiers = Modifiers::mk(
+                    lean_types::init::prelude::TSyntax::from_obj(Syntax::missing().into_obj()),
+                    lean_types::Option::none(),
+                    Visibility::Regular,
+                    false,
+                    compute_kind,
+                    RecKind::Partial,
+                    is_unsafe,
+                    LArray::new(),
+                );
+                let predef = PreDefinition::mk(
+                    Syntax::missing(),
+                    kind,
+                    d.level_params.clone(),
+                    modifiers,
+                    helper_names[i][j].clone(),
+                    Syntax::missing(),
+                    Nat::small(0),
+                    helper_types[i][j].clone(),
+                    helper_values[i][j].clone(),
+                    crate::elab::pre_definition::termination_hint::termination_hints_none(),
+                );
+                let predef = (helper.postprocess)(m, predef)?;
+                if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
+                    let msg = crate::m!(
+                        "Helper declaration `",
+                        of_const_name_port(predef.decl_name().clone(), false),
+                        "` of type",
+                        indent_expr(predef.r#type()),
+                        "\nand value",
+                        indent_expr(predef.value())
+                    );
+                    crate::core::rt::trace::add_trace(m, &cls, msg)?;
+                }
+                predefs.push(predef);
+            }
+        }
+        // 8. the helpers added
+        let empty_doc = lean_types::Prod::new(
+            crate::data::vocab::local_context::mk_empty(Obj::boxed(0)),
+            LArray::new(),
+        );
+        crate::elab::pre_definition::main::add_pre_definitions(
+            t,
+            empty_doc,
+            LArray::from_vec(predefs.clone()),
+        )?;
+        for p in &predefs {
+            let m = t.inner_mut();
+            let r = crate::core::rt::core_m::CoreOps::ref_(m.inner()).clone();
+            crate::meta::declaration_range::add_declaration_ranges_from_syntax_meta(
+                m,
+                p.decl_name().clone(),
+                &r,
+                Syntax::missing(),
+            )?;
+        }
+        // 9. the instances added
+        for (i, info) in infos.iter().enumerate() {
+            if !d.names.contains(&info.induct) {
+                continue;
+            }
+            mk_instance(
+                t,
+                inst_names[i].clone(),
+                d.level_params.clone(),
+                full_types[i].clone(),
+                inst_values[i].clone(),
+                d.is_meta,
+            )?;
+        }
+        Ok(())
+    })
+}
+
+/// `getConstInfoInduct n` at `MetaM`.
+fn const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
+    use crate::meta::basic::MetaOps as _;
+    match crate::meta::imports::environment_find_q(&m.env(), n)
+        .as_ref()
+        .map(|c| c.view())
+    {
+        Some(ConstantInfoView::InductInfo { val }) => Ok(val.clone()),
+        _ => crate::meta::synth_instance::throw_error(
+            m,
+            crate::m!(
+                "`",
+                of_const_name_port(n.clone(), false),
+                "` is not an inductive type"
+            ),
+        ),
+    }
+}
+
+/// `getConstInfoCtor n` at `MetaM`.
+fn const_info_ctor(
+    m: &mut MetaM<'_>,
+    n: &Name,
+) -> MetaResult<lean_types::lean::declaration::ConstructorVal> {
+    use crate::meta::basic::MetaOps as _;
+    match crate::meta::imports::environment_find_q(&m.env(), n)
+        .as_ref()
+        .map(|c| c.view())
+    {
+        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
+        _ => crate::meta::synth_instance::throw_error(
+            m,
+            crate::m!(
+                "`",
+                of_const_name_port(n.clone(), false),
+                "` is not a constructor"
+            ),
+        ),
+    }
+}
+
+/// `FieldHelperInfo Unit`: how a field of the class is filled.
+pub enum FieldHelperInfo<'f> {
+    /// The value, inline in the instance.
+    Inline(Expr),
+    /// A helper computes it, from the recursive instances.
+    UsingHelper(MkValue<'f>),
+}
+
+/// `FieldProviderInput`: a field of the class being derived.
+pub struct FieldProviderInput {
+    /// The application of the inductive the instance is for.
+    pub type_app: Expr,
+    /// The field's projection function.
+    pub field_name: Name,
+    /// The field's expected type.
+    pub expected_type: Expr,
+}
+
+/// The constructor alternative of `FieldHelperProvider.cases`: the inductive, the constructor,
+/// its fields and its application.
+pub type PerCtor<'f> = dyn FnMut(
+        &mut TermM<'_>,
+        &DCtx,
+        &mut DState,
+        &InductiveVal,
+        &lean_types::lean::declaration::ConstructorVal,
+        &[Expr],
+        &Expr,
+    ) -> MetaResult<Expr>
+    + 'f;
+
+/// `mkDepCases discr resultType alt` (Lean v4.38.0-rc2's `src/Lean/Meta/AppBuilder.lean`,
+/// `mkCasesOnAppAux`) at `TermElabM`: a `casesOn` application on the free variable `discr` of
+/// type `resultType`, each alternative `alt` of the constructor's fields.
+fn mk_dep_cases_t(
+    t: &mut TermM<'_>,
+    discr: &Expr,
+    result_type: &Expr,
+    alt: &mut dyn FnMut(
+        &mut TermM<'_>,
+        &InductiveVal,
+        &lean_types::lean::declaration::ConstructorVal,
+        &[Expr],
+        &Expr,
+    ) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    // (`mkDepCases`'s alternatives also get the new result type, which no caller here uses)
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+    let m = t.inner_mut();
+    let dty = m.infer_type(discr.clone())?;
+    let discr_type = m.whnf_d(dty)?;
+    let f = crate::data::vocab::expr::get_app_fn(&discr_type);
+    let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(discr_type.clone())
+        .iter()
+        .cloned()
+        .collect();
+    let ind = match f.view() {
+        ExprView::Const { decl_name, us } => {
+            match crate::meta::imports::environment_find_q(&m.env(), decl_name)
+                .as_ref()
+                .map(|c| c.view())
+            {
+                Some(ConstantInfoView::InductInfo { val }) => Some((val.clone(), us.clone())),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let Some((ind_info, us)) = ind else {
+        let msg = crate::m!(
+            "AppBuilder for `",
+            of_const_name_port(super::dotted(&["casesOn"]), false),
+            "`, inductive type expected",
+            crate::core::rt::message::indent_expr(&discr_type)
+        );
+        return crate::meta::synth_instance::throw_error(m, msg);
+    };
+    let induct = ind_info.to_constant_val().name().clone();
+    let np = ind_info
+        .num_params()
+        .to_small()
+        .unwrap_or(usize::MAX)
+        .min(args.len());
+    let (params, indices) = args.split_at(np);
+    let result_sort = crate::meta::infer_type::get_level(m, result_type)?;
+    let cases_on = crate::core::aux_recursor::mk_cases_on_name(induct.clone());
+    let cases_on_val = crate::meta::imports::get_const_val(m, cases_on.clone())?;
+    let mut levels: Vec<Level> = us.iter().cloned().collect();
+    if cases_on_val.level_params().len() == ind_info.to_constant_val().level_params().len() + 1 {
+        levels.insert(0, result_sort);
+    } else if !crate::data::vocab::level::is_always_zero(&result_sort) {
+        let msg = crate::m!(
+            "Error in `",
+            of_const_name_port(super::dotted(&["Lean", "Meta", "mkCasesOnAppAux"]), false),
+            "`: The inductive `",
+            of_const_name_port(induct.clone(), false),
+            "` does not have large elimination"
+        );
+        return crate::meta::synth_instance::throw_error(m, msg);
+    }
+    let mut app = params
+        .iter()
+        .cloned()
+        .fold(Expr::r#const(cases_on, List::from_vec(levels)), Expr::app);
+    let cases_on_type = m.infer_type(app.clone())?;
+    let ExprView::ForallE { body, .. } = cases_on_type.view() else {
+        unreachable!("`casesOn` takes a motive");
+    };
+    let mut vars: Vec<Expr> = indices.to_vec();
+    vars.push(discr.clone());
+    let vars_arr = LArray::from_vec(vars.clone());
+    let motive = crate::meta::binding::mk_lambda_fvars(
+        m,
+        &vars_arr,
+        result_type.clone(),
+        false,
+        true,
+        false,
+        true,
+        BinderInfo::Implicit,
+    )?;
+    let body = crate::meta::meta_tactic::calls::instantiate1(body, &motive);
+    let mut body = crate::meta::basic_misc::exports::instantiate_forall(m, body, &vars_arr)?;
+    app = vars.into_iter().fold(Expr::app(app, motive), Expr::app);
+    for ctor in ind_info.ctors().iter() {
+        let ExprView::ForallE {
+            binder_type: alt_type,
+            body: rest,
+            ..
+        } = body.view()
+        else {
+            unreachable!("`casesOn` takes an alternative per constructor");
+        };
+        let (alt_type, rest) = (alt_type.clone(), rest.clone());
+        let ctor_info = const_info_ctor(t.inner_mut(), ctor)?;
+        let nfields = ctor_info.num_fields().to_small().unwrap_or(usize::MAX);
+        let us2 = us.clone();
+        let ind2 = ind_info.clone();
+        let minor = crate::elab::binders::term_forall_bounded_telescope(
+            t,
+            alt_type,
+            Some(nfields),
+            false,
+            false,
+            |t, fields, _tgt| {
+                let ctor_app = fields.iter().cloned().fold(
+                    params
+                        .iter()
+                        .cloned()
+                        .fold(Expr::r#const(ctor.clone(), us2.clone()), Expr::app),
+                    Expr::app,
+                );
+                let fields_v: Vec<Expr> = fields.iter().cloned().collect();
+                let v = alt(t, &ind2, &ctor_info, &fields_v, &ctor_app)?;
+                crate::meta::binding::mk_lambda_fvars(
+                    t.inner_mut(),
+                    &fields,
+                    v,
+                    false,
+                    true,
+                    false,
+                    true,
+                    BinderInfo::Implicit,
+                )
+            },
+        )?;
+        app = Expr::app(app, minor);
+        body = rest;
+    }
+    Ok(app)
+}
+
+/// `FieldHelperProvider.cases perCtor`: a helper matching on its argument (of the inductive),
+/// `perCtor` giving each constructor's value.
+pub fn field_cases<'f>(
+    input: &FieldProviderInput,
+    per_ctor: std::rc::Rc<std::cell::RefCell<Box<PerCtor<'f>>>>,
+) -> FieldHelperInfo<'f> {
+    let expected = input.expected_type.clone();
+    let type_app = input.type_app.clone();
+    let field_name = input.field_name.clone();
+    FieldHelperInfo::UsingHelper(Box::new(move |t, d, s, _instances| {
+        let ExprView::ForallE {
+            binder_type: arg,
+            body: tgt,
+            ..
+        } = expected.view()
+        else {
+            let msg = crate::m!(
+                "Invalid use of `",
+                of_const_name_port(
+                    super::dotted(&["Lean", "Meta", "Deriving", "FieldHelperProvider", "cases"]),
+                    false
+                ),
+                "`, expected field `",
+                of_const_name_port(field_name.clone(), false),
+                "` to have the shape `α → β` where `α` is the type parameter"
+            );
+            return crate::meta::synth_instance::throw_error(t.inner_mut(), msg);
+        };
+        if !crate::meta::meta_tactic::calls::expr_eqv(arg, &type_app) {
+            let msg = crate::m!(
+                "Invalid use of `",
+                of_const_name_port(
+                    super::dotted(&["Lean", "Meta", "Deriving", "FieldHelperProvider", "cases"]),
+                    false
+                ),
+                "`, the argument to `",
+                of_const_name_port(field_name.clone(), false),
+                "` is not the type parameter"
+            );
+            return crate::meta::synth_instance::throw_error(t.inner_mut(), msg);
+        }
+        let tgt = tgt.clone();
+        t_with_local_decl(
+            t,
+            super::dotted(&["t"]),
+            BinderInfo::Default,
+            type_app.clone(),
+            |t, discr| {
+                let tgt = crate::meta::meta_tactic::calls::instantiate1(&tgt, &discr);
+                let cases =
+                    mk_dep_cases_t(t, &discr, &tgt, &mut |t, ival, cval, fields, ctor_app| {
+                        use lean_types::lean::declaration::{
+                            ConstantValApi as _, ConstructorValApi as _,
+                        };
+                        let header = crate::m!(
+                            "Error while processing constructor ",
+                            of_const_name_port(cval.to_constant_val().name().clone(), false),
+                            ":"
+                        );
+                        t_prepend_error(t, header, |t| {
+                            (per_ctor.borrow_mut())(t, d, s, ival, cval, fields, ctor_app)
+                        })
+                    })?;
+                crate::meta::binding::mk_lambda_fvars(
+                    t.inner_mut(),
+                    &LArray::from_vec(vec![discr]),
+                    cases,
+                    false,
+                    true,
+                    false,
+                    true,
+                    BinderInfo::Implicit,
+                )
+            },
+        )
+    }))
+}
+
+/// `prependError msg x` at `TermElabM`.
+fn t_prepend_error<T>(
+    t: &mut TermM<'_>,
+    msg: MessageData,
+    x: impl FnOnce(&mut TermM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    use lean_types::lean::exception::{Exception, ExceptionApi as _, ExceptionView};
+    lean_obj::except::try_catch(t, x, |t, ex: Exception| match ex.view() {
+        ExceptionView::Error { r#ref, msg: e } => {
+            let msg2 = crate::m!(msg, crate::core::rt::message::indent_d(e.clone()));
+            let msg2 = crate::core::rt::trace::TraceM::add_message_context(t.inner_mut(), msg2)?;
+            Err(Exception::error(r#ref.clone(), msg2))
+        }
+        _ => Err(ex.clone()),
+    })
+}
+
+/// `withTransparency mode x` at `TermElabM`.
+fn t_with_transparency<R>(
+    t: &mut TermM<'_>,
+    mode: lean_types::init::meta_types::TransparencyMode,
+    k: impl FnOnce(&mut TermM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = t.ctx().clone();
+    let r = t.state_ref();
+    t.inner_mut().with_transparency(mode, |mm| {
+        lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), k)
+    })
+}
+
+/// `forallTelescopeReducing type k (whnfType := whnf)` at `TermElabM`.
+fn t_forall_telescope_reducing<R>(
+    t: &mut TermM<'_>,
+    ty: Expr,
+    whnf_type: bool,
+    k: impl FnOnce(&mut TermM<'_>, Vec<Expr>, Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = t.ctx().clone();
+    let r = t.state_ref();
+    t.inner_mut()
+        .forall_telescope_reducing(ty, false, whnf_type, |mm, xs, body| {
+            let xs = xs.to_vec();
+            lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), |t| k(t, xs, body))
+        })
+}
+
+/// `withExistingLocalDecls decls k` at `TermElabM`.
+fn t_with_existing_local_decls<R>(
+    t: &mut TermM<'_>,
+    decls: &[lean_types::lean::local_context::LocalDecl],
+    k: impl FnOnce(&mut TermM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = t.ctx().clone();
+    let r = t.state_ref();
+    t.inner_mut().with_existing_local_decls(decls, |mm| {
+        lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), k)
+    })
+}
+
+/// `reduceInstanceProjsOnCtor e`: class projections of constructor applications reduced.
+fn reduce_instance_projs_on_ctor(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    use crate::meta::basic::MetaOps as _;
+    use crate::meta::transform::Step;
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Step> {
+        let f = crate::data::vocab::expr::get_app_fn(e);
+        let ExprView::Const {
+            decl_name: proj_fn, ..
+        } = f.view()
+        else {
+            return Ok(Step::Continue(None));
+        };
+        let Some(info) = crate::core::proj_fns::get_projection_fn_info_q(m.env(), proj_fn.clone())
+            .get()
+            .cloned()
+        else {
+            return Ok(Step::Continue(None));
+        };
+        if !info.from_class() {
+            return Ok(Step::Continue(None));
+        }
+        let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(e.clone())
+            .iter()
+            .cloned()
+            .collect();
+        let np = info.num_params().to_small().unwrap_or(usize::MAX);
+        if args.len() <= np {
+            return Ok(Step::Continue(None));
+        }
+        let over = args.len() - np - 1;
+        let major = &args[np];
+        let mf = crate::data::vocab::expr::get_app_fn(major);
+        let ExprView::Const { decl_name: c, .. } = mf.view() else {
+            return Ok(Step::Continue(None));
+        };
+        if c != info.ctor_name() {
+            return Ok(Step::Continue(None));
+        }
+        let major_args: Vec<Expr> = crate::data::vocab::expr::get_app_args(major.clone())
+            .iter()
+            .cloned()
+            .collect();
+        let idx = np + info.i().to_small().unwrap_or(usize::MAX);
+        if major_args.len() <= idx {
+            return Ok(Step::Continue(None));
+        }
+        let r = args[args.len() - over..]
+            .iter()
+            .cloned()
+            .fold(major_args[idx].clone(), Expr::app);
+        Ok(Step::Visit(r))
+    };
+    crate::meta::transform::transform(
+        m,
+        e,
+        &mut pre,
+        &mut crate::meta::transform::meta_done,
+        false,
+        true,
+    )
+}
+
+/// `postprocessUsingCtor usePartial predef`: class projections of constructors reduced in the
+/// value, `partial` only when needed.
+fn postprocess_using_ctor(
+    m: &mut MetaM<'_>,
+    use_partial: bool,
+    predef: PreDefinition,
+) -> MetaResult<PreDefinition> {
+    use lean_types::lean::elab::decl_modifiers::{ModifiersApi as _, RecKind};
+    let value = reduce_instance_projs_on_ctor(m, predef.value())?;
+    let modifiers = predef.modifiers().clone().with_rec_kind(if use_partial {
+        RecKind::Partial
+    } else {
+        RecKind::Default
+    });
+    Ok(predef.with_value(value).with_modifiers(modifiers))
+}
+
+/// `throwError "Invalid use of `{.ofConstName fn}`, {rest}"`.
+fn throw_invalid_use<T>(m: &mut MetaM<'_>, fn_name: &[&str], rest: MessageData) -> MetaResult<T> {
+    let msg = crate::m!(
+        "Invalid use of `",
+        of_const_name_port(super::dotted(fn_name), false),
+        "`",
+        rest
+    );
+    crate::meta::synth_instance::throw_error(m, msg)
+}
+
+/// `computeClassApp typeApp`: the class applied to `typeApp` (at the matching level) and its
+/// instance arguments (canonical instances applied, the rest synthesized as for deriving).
+fn compute_class_app(
+    m: &mut MetaM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    type_app: &Expr,
+) -> MetaResult<Expr> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::declaration::ConstantValApi as _;
+    const FN: &[&str] = &["Lean", "Meta", "Deriving", "computeClassApp"];
+    let class_name = d.class_name.clone();
+    let val = crate::meta::imports::get_const_val(m, class_name.clone())?;
+    let level_params: Vec<Name> = val.level_params().iter().cloned().collect();
+    if level_params.len() > 1 {
+        return throw_invalid_use(
+            m,
+            FN,
+            crate::m!(
+                ", expected `",
+                of_const_name_port(class_name, false),
+                "` to have at most one level parameter"
+            ),
+        );
+    }
+    let univ = match val.r#type().view() {
+        ExprView::ForallE { binder_type, .. } => match binder_type.view() {
+            ExprView::Sort { u } => Some(u.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(univ) = univ else {
+        return throw_invalid_use(
+            m,
+            FN,
+            crate::m!(
+                ", expected `",
+                of_const_name_port(class_name, false),
+                "`'s first parameter to be a type parameter"
+            ),
+        );
+    };
+    let class_lparams: Vec<Level> = if let [u] = level_params.as_slice() {
+        let pu = Level::param(u.clone());
+        if univ == pu {
+            vec![d.ind_level.clone()]
+        } else if univ == Level::succ(pu) {
+            vec![crate::meta::dec_level::dec_level(m, &d.ind_level)?]
+        } else {
+            return throw_invalid_use(
+                m,
+                FN,
+                crate::m!(
+                    ", expected type parameter to be either fully universe polymorphic or `Type u`-polymorphic"
+                ),
+            );
+        }
+    } else {
+        if !crate::data::vocab::level::is_equiv(&univ, &d.ind_level) {
+            return throw_invalid_use(m, FN, crate::m!(", incorrect level for inductive"));
+        }
+        Vec::new()
+    };
+    let mut res = Expr::app(
+        Expr::r#const(class_name.clone(), List::from_vec(class_lparams)),
+        type_app.clone(),
+    );
+    let mut more = m.infer_type(res.clone())?;
+    loop {
+        more = m.whnf(more)?;
+        if matches!(more.view(), ExprView::Sort { .. }) {
+            break;
+        }
+        let ExprView::ForallE {
+            binder_type: t,
+            body,
+            binder_info,
+            ..
+        } = more.view()
+        else {
+            return throw_invalid_use(
+                m,
+                FN,
+                crate::m!(
+                    ", unexpected result type for inductive:",
+                    crate::core::rt::message::indent_expr(&more)
+                ),
+            );
+        };
+        if binder_info != BinderInfo::InstImplicit {
+            return throw_invalid_use(
+                m,
+                FN,
+                crate::m!(
+                    ", expected type class to only have instance implicit parameters except for the type parameter"
+                ),
+            );
+        }
+        let (t, body) = (t.clone(), body.clone());
+        match try_apply_canonical_instance(m, &t)? {
+            Ok((v, subgoals)) => {
+                let mut all: Vec<LocalInstance> = m.local_instances().iter().cloned().collect();
+                all.extend(s.new_linsts.iter().cloned());
+                for (subgoal, allow) in subgoals {
+                    let sty = crate::meta::tactic_util::get_type(m, &subgoal)?;
+                    let (v2, next) = synth_instance_deriving_aux(m, d, s, sty, all, allow)?;
+                    crate::meta::imports::mvar_id_assign(m, subgoal, v2)?;
+                    all = next;
+                }
+                let v = m.instantiate_mvars(v);
+                more = crate::meta::meta_tactic::calls::instantiate1(&body, &v);
+                res = Expr::app(res, v);
+            }
+            Err(err) => {
+                let required = m.with_reducible(|m| {
+                    m.forall_telescope_reducing(t.clone(), false, true, |_, _, b| {
+                        Ok(match crate::data::vocab::expr::get_app_fn(&b).view() {
+                            ExprView::Const { decl_name, .. } => decl_name.clone(),
+                            _ => super::dotted(&["missing"]),
+                        })
+                    })
+                })?;
+                let type_fn = crate::data::vocab::expr::get_app_fn(type_app);
+                let type_name = crate::data::vocab::expr::const_name_bang(&type_fn);
+                let mut note = crate::m!("");
+                if !d.names.contains(&type_name) {
+                    let mut how = crate::m!("");
+                    if crate::elab::term::term_elab_m::has_deriving_handler(&required)
+                        .unwrap_or(false)
+                    {
+                        let all = crate::data::vocab::message::message_join_sep(
+                            List::from_vec(
+                                d.ind_info
+                                    .all()
+                                    .iter()
+                                    .map(|n| of_const_name_port(n.clone(), false))
+                                    .collect(),
+                            ),
+                            crate::m!(", "),
+                        );
+                        how = crate::m!(
+                            "You can add a `deriving ",
+                            of_const_name_port(required.clone(), false),
+                            "` clause to all inductives in the mutual group or use",
+                            crate::core::rt::message::indent_d(crate::m!(
+                                "deriving instance ",
+                                of_const_name_port(required.clone(), false),
+                                " for ",
+                                all
+                            )),
+                            "\nto derive the missing instances"
+                        );
+                    }
+                    note = crate::data::vocab::message::message_note(crate::m!(
+                        "This deriving handler operates on the entire mutual block, so even if you don't need an instance for `",
+                        crate::pp::pretty_printer::of_const(type_fn.clone()),
+                        "`, all of its instance binders will still need to be synthesizeable.",
+                        how
+                    ));
+                }
+                let reason = err.to_message_data(m)?;
+                let msg = crate::m!(
+                    "Failed to derive `",
+                    of_const_name_port(class_name, false),
+                    "` for `",
+                    crate::pp::pretty_printer::of_const(type_fn),
+                    "`: Could not find a suitable instance for the instance parameter of type",
+                    crate::core::rt::message::indent_expr(&t),
+                    "\nReason:",
+                    crate::core::rt::message::indent_d(reason),
+                    note
+                );
+                return crate::meta::synth_instance::throw_error(m, msg);
+            }
+        }
+    }
+    Ok(res)
+}
+
+/// `identifyRecurrence inducts complexOnly`: some constructor field mentioning the block that is
+/// a reflexive (function), nested or (unless `complexOnly`) plain recurrence.
+fn has_recurrence(m: &mut MetaM<'_>, inducts: &[Name], complex_only: bool) -> MetaResult<bool> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+    for ind in inducts {
+        let info = const_info_induct(m, ind)?;
+        for ctor in info.ctors().iter() {
+            let cinfo = const_info_ctor(m, ctor)?;
+            let np = cinfo.num_params().to_small().unwrap_or(usize::MAX);
+            let found = m.forall_telescope(
+                cinfo.to_constant_val().r#type().clone(),
+                false,
+                |m, vars, _| {
+                    for field in vars.iter().skip(np) {
+                        let ty = m.infer_type(field.clone())?;
+                        if !mentions_any(&ty, inducts) {
+                            continue;
+                        }
+                        let f = m.whnf_r(crate::data::vocab::expr::get_app_fn(&ty))?;
+                        if matches!(f.view(), ExprView::ForallE { .. }) {
+                            return Ok(true);
+                        }
+                        if let ExprView::Const { decl_name, .. } = f.view()
+                            && inducts.contains(decl_name)
+                        {
+                            if complex_only {
+                                continue;
+                            }
+                            return Ok(true);
+                        }
+                        return Ok(true);
+                    }
+                    Ok(false)
+                },
+            )?;
+            if found {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// `hasComplexRecurrence`: the block recurs other than through plain applications of its
+/// inductives (nested, or reflexive).
+fn has_complex_recurrence(m: &mut MetaM<'_>, d: &DCtx) -> MetaResult<bool> {
+    if !d.ind_info.is_rec() {
+        return Ok(false);
+    }
+    if d.ind_info.num_nested() > &Nat::small(0) {
+        return Ok(true);
+    }
+    let all: Vec<Name> = d.ind_info.all().iter().cloned().collect();
+    has_recurrence(m, &all, true)
+}
+
+/// `identifySourceBinderBVar e`: the binder of `e` whose type first refers to a bound variable
+/// outside `e`.
+fn identify_source_binder_bvar(e: &Expr) -> Option<usize> {
+    let mut e = e;
+    let mut idx = 0usize;
+    while let ExprView::ForallE {
+        binder_type, body, ..
+    } = e.view()
+    {
+        if idx < binder_type.loose_bvar_range() as usize {
+            return Some(idx);
+        }
+        e = body;
+        idx += 1;
+    }
+    None
+}
+
+/// The fields' providers of `makeInstancesUsingCtor`.
+pub type PerField<'f> = dyn FnMut(
+        &mut TermM<'_>,
+        &DCtx,
+        &mut DState,
+        &FieldProviderInput,
+    ) -> MetaResult<FieldHelperInfo<'f>>
+    + 'f;
+
+/// `InstanceInfo.usingCtorCore perField induct typeApp classApp additionalVars` (recursive
+/// helpers supported, nested ones as `partial`): the class built with its constructor, each
+/// field from `perField`.
+fn using_ctor_core<'f>(
+    t: &mut TermM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    per_field: &mut PerField<'f>,
+    induct: &Name,
+    type_app: &Expr,
+    class_app: &Expr,
+    additional_vars: &[Expr],
+) -> MetaResult<InstanceInfo<'f>> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::init::meta_types::TransparencyMode;
+    use lean_types::lean::structure::StructureInfoApi as _;
+    const FN: &[&str] = &["Lean", "Meta", "Deriving", "InstanceInfo", "usingCtorCore"];
+    let use_partial = if d.ind_info.is_rec() {
+        has_complex_recurrence(t.inner_mut(), d)?
+    } else {
+        false
+    };
+    t_with_transparency(t, TransparencyMode::Reducible, |t| {
+        t_forall_telescope_reducing(t, class_app.clone(), true, |t, class_vars, body| {
+            t_with_transparency(t, TransparencyMode::Default, |t| {
+                let f = crate::data::vocab::expr::get_app_fn(&body);
+                let class_params: Vec<Expr> = crate::data::vocab::expr::get_app_args(body.clone())
+                    .iter()
+                    .cloned()
+                    .collect();
+                let ExprView::Const {
+                    decl_name: class_name,
+                    us: class_lparams,
+                } = f.view()
+                else {
+                    return throw_invalid_use(
+                        t.inner_mut(),
+                        FN,
+                        crate::m!(
+                            ",",
+                            crate::core::rt::message::indent_expr(&body),
+                            "\nis not a constant application"
+                        ),
+                    );
+                };
+                let (class_name, class_lparams) = (class_name.clone(), class_lparams.clone());
+                let env = t.inner().env();
+                let Some(struct_info) =
+                    crate::env::structure::get_structure_info_q(env, class_name.clone())
+                        .get()
+                        .cloned()
+                else {
+                    return throw_invalid_use(
+                        t.inner_mut(),
+                        FN,
+                        crate::m!(
+                            ", expected `",
+                            of_const_name_port(class_name, false),
+                            "` to be a structure"
+                        ),
+                    );
+                };
+                let class_info = const_info_induct(t.inner_mut(), &class_name)?;
+                let ctor = class_info
+                    .ctors()
+                    .iter()
+                    .next()
+                    .cloned()
+                    .expect("`unreachable!`: a structure has one constructor");
+                let m = t.inner_mut();
+                let ty = crate::meta::binding::mk_forall_fvars(
+                    m,
+                    &LArray::from_vec(additional_vars.to_vec()),
+                    class_app.clone(),
+                    false,
+                    true,
+                    true,
+                    BinderInfo::Implicit,
+                )?;
+                let mut vars: Vec<Expr> = additional_vars.to_vec();
+                vars.extend(class_vars.iter().cloned());
+                let vars_arr = LArray::from_vec(vars.clone());
+                let mut decls = Vec::with_capacity(vars.len());
+                for v in &vars {
+                    decls.push(m.get_fvar_local_decl(v)?);
+                }
+                let ctor_head = class_params.iter().cloned().fold(
+                    Expr::r#const(ctor.clone(), class_lparams.clone()),
+                    Expr::app,
+                );
+                let mut ctor_type = m.infer_type(ctor_head.clone())?;
+                let field_names: Vec<Name> = struct_info.field_names().iter().cloned().collect();
+                let mut shape: Vec<Option<Expr>> = Vec::with_capacity(field_names.len());
+                let mut helpers: Vec<HelperInfo<'f>> = Vec::new();
+                for (i, field) in field_names.iter().enumerate() {
+                    let ExprView::ForallE {
+                        binder_type: expected,
+                        body: ctor_body,
+                        ..
+                    } = ctor_type.view()
+                    else {
+                        let msg = crate::m!(
+                            "Malformed structure info: Constructor only has ",
+                            crate::m!(i.to_string()),
+                            " field(s) but structure info claims that there are ",
+                            crate::m!(field_names.len().to_string())
+                        );
+                        return crate::meta::synth_instance::throw_error(t.inner_mut(), msg);
+                    };
+                    let (expected, ctor_body) = (expected.clone(), ctor_body.clone());
+                    let proj_fn =
+                        crate::env::structure::get_proj_fn_q(&struct_info, &Nat::small(i))
+                            .get()
+                            .cloned()
+                            .expect("`unreachable!`: a field's projection");
+                    let input = FieldProviderInput {
+                        type_app: type_app.clone(),
+                        field_name: proj_fn.clone(),
+                        expected_type: expected.clone(),
+                    };
+                    match per_field(t, d, s, &input)? {
+                        FieldHelperInfo::UsingHelper(mut mk) => {
+                            if ctor_body.loose_bvar_range() > 0 {
+                                let off = identify_source_binder_bvar(&ctor_body)
+                                    .expect("`unreachable!`: no indices");
+                                let other = crate::env::structure::get_proj_fn_q(
+                                    &struct_info,
+                                    &Nat::small(i + off + 1),
+                                )
+                                .get()
+                                .cloned()
+                                .expect("`unreachable!`: a field's projection");
+                                return throw_invalid_use(
+                                    t.inner_mut(),
+                                    FN,
+                                    crate::m!(
+                                        ": The field `",
+                                        of_const_name_port(other, false),
+                                        "` depends on the field `",
+                                        of_const_name_port(proj_fn, false),
+                                        "` which is not given inline; dependent helpers are not supported"
+                                    ),
+                                );
+                            }
+                            ctor_type = ctor_body;
+                            let hty = crate::meta::binding::mk_forall_fvars(
+                                t.inner_mut(),
+                                &vars_arr,
+                                expected,
+                                false,
+                                true,
+                                true,
+                                BinderInfo::Implicit,
+                            )?;
+                            let (decls2, vars2) = (decls.clone(), vars_arr.clone());
+                            helpers.push(HelperInfo {
+                                suffix: field.clone(),
+                                ty: hty,
+                                mk_value: Box::new(move |t, d, s, instances| {
+                                    t_with_existing_local_decls(t, &decls2, |t| {
+                                        let v = mk(t, d, s, instances)?;
+                                        crate::meta::binding::mk_lambda_fvars(
+                                            t.inner_mut(),
+                                            &vars2,
+                                            v,
+                                            false,
+                                            true,
+                                            false,
+                                            true,
+                                            BinderInfo::Implicit,
+                                        )
+                                    })
+                                }),
+                                postprocess: Box::new(move |m, p| {
+                                    postprocess_using_ctor(m, use_partial, p)
+                                }),
+                            });
+                            shape.push(None);
+                        }
+                        FieldHelperInfo::Inline(e) => {
+                            ctor_type =
+                                crate::meta::meta_tactic::calls::instantiate1(&ctor_body, &e);
+                            shape.push(Some(e));
+                        }
+                    }
+                }
+                let (decls2, vars2) = (decls, vars_arr);
+                Ok(InstanceInfo {
+                    induct: induct.clone(),
+                    ty,
+                    helpers,
+                    mk_value: Box::new(move |t, _d, _s, helpers| {
+                        t_with_existing_local_decls(t, &decls2, |t| {
+                            let mut app = ctor_head.clone();
+                            let mut idx = 0;
+                            for e in &shape {
+                                app = match e {
+                                    Some(e) => Expr::app(app, e.clone()),
+                                    None => {
+                                        let h = vars2
+                                            .iter()
+                                            .cloned()
+                                            .fold(helpers[idx].clone(), Expr::app);
+                                        idx += 1;
+                                        Expr::app(app, h)
+                                    }
+                                };
+                            }
+                            crate::meta::binding::mk_lambda_fvars(
+                                t.inner_mut(),
+                                &vars2,
+                                app,
+                                false,
+                                true,
+                                false,
+                                true,
+                                BinderInfo::Implicit,
+                            )
+                        })
+                    }),
+                })
+            })
+        })
+    })
+}
+
+/// `InstanceInfo.usingCtor perField induct`: `usingCtorCore` on the inductive applied to its
+/// parameters and indices.
+fn using_ctor<'f>(
+    t: &mut TermM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    per_field: &mut PerField<'f>,
+    induct: &Name,
+) -> MetaResult<InstanceInfo<'f>> {
+    use crate::meta::basic::MetaOps as _;
+    let type_app = d.ind_params.iter().cloned().fold(
+        Expr::r#const(induct.clone(), d.ind_lparams.clone()),
+        Expr::app,
+    );
+    let ind_info = const_info_induct(t.inner_mut(), induct)?;
+    let ty = t.inner_mut().infer_type(type_app.clone())?;
+    let ni = ind_info.num_indices().to_small().unwrap_or(usize::MAX);
+    crate::elab::binders::term_forall_bounded_telescope(
+        t,
+        ty.clone(),
+        Some(ni),
+        false,
+        false,
+        |t, indices, body| {
+            if !matches!(body.view(), ExprView::Sort { .. }) {
+                let msg = crate::m!(
+                    "Unexpected inductive type type",
+                    crate::core::rt::message::indent_expr(&ty)
+                );
+                return crate::meta::synth_instance::throw_error(t.inner_mut(), msg);
+            }
+            let indices: Vec<Expr> = indices.iter().cloned().collect();
+            let type_app = indices.iter().cloned().fold(type_app.clone(), Expr::app);
+            let class_app = compute_class_app(t.inner_mut(), d, s, &type_app)?;
+            using_ctor_core(t, d, s, per_field, induct, &type_app, &class_app, &indices)
+        },
+    )
+}
+
+/// `makeInstancesUsingCtor perField` (recursive, without `preHelpers`): an instance per inductive
+/// of the block, built with the class' constructor.
+pub fn make_instances_using_ctor(
+    t: &mut TermM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    per_field: &mut PerField<'_>,
+) -> MetaResult<()> {
+    let mut infos = Vec::new();
+    for induct in d.ind_info.all().iter() {
+        infos.push(using_ctor(t, d, s, per_field, induct)?);
+    }
+    make_instances_using_mutual_block(t, d, s, infos)
+}
+
+/// `deriveTransformationInstPerConstructor perCtor`: a class of one field, a function matching on
+/// the inductive, `perCtor` giving each constructor's value.
+pub fn derive_transformation_inst_per_constructor<'f>(
+    t: &mut TermM<'_>,
+    d: &DCtx,
+    s: &mut DState,
+    per_ctor: Box<PerCtor<'f>>,
+) -> MetaResult<bool> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::structure::StructureInfoApi as _;
+    let env = t.inner().env();
+    if let Some(info) = crate::env::structure::get_structure_info_q(env, d.class_name.clone()).get()
+    {
+        let n = info.field_names().len();
+        if n != 1 {
+            let msg = crate::m!(
+                ", expected `",
+                of_const_name_port(d.class_name.clone(), false),
+                "` to have exactly one field but it has ",
+                crate::m!(n.to_string()),
+                " fields"
+            );
+            return throw_invalid_use(
+                t.inner_mut(),
+                &[
+                    "Lean",
+                    "Meta",
+                    "Deriving",
+                    "deriveTransformationInstPerConstructor",
+                ],
+                msg,
+            );
+        }
+    }
+    let per_ctor = std::rc::Rc::new(std::cell::RefCell::new(per_ctor));
+    make_instances_using_ctor(t, d, s, &mut |_, _, _, input| {
+        Ok(field_cases(input, per_ctor.clone()))
+    })?;
+    Ok(true)
+}
+
+/// `LevelShape`: the shapes `inferLevelShape` picks.
+#[derive(Clone, Copy)]
+enum LevelShape {
+    SortU,
+    TypeU,
+    Type,
+    Prop,
+}
+
+impl LevelShape {
+    /// `createLParams lvl levelParams limit`.
+    fn create_lparams(
+        self,
+        lvl: &Level,
+        level_params: &List<Name>,
+        limit: usize,
+    ) -> Vec<(List<Level>, List<Name>)> {
+        let k = match self {
+            LevelShape::SortU => {
+                let ps = List::from_vec(
+                    level_params
+                        .iter()
+                        .map(|n| Level::param(n.clone()))
+                        .collect(),
+                );
+                return vec![(ps, level_params.clone())];
+            }
+            LevelShape::TypeU => LevelConstraint::Succ,
+            LevelShape::Type => LevelConstraint::One,
+            LevelShape::Prop => LevelConstraint::Zero,
+        };
+        match_level(k, lvl.clone(), level_params.clone(), Nat::small(limit))
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().clone()))
+            .collect()
+    }
+
+    /// `ensureShape l indName`.
+    fn ensure_shape(self, m: &mut MetaM<'_>, l: Level, ind_name: Name) -> MetaResult<Level> {
+        match self {
+            LevelShape::SortU => sort_u_ensure_shape(m, l, &ind_name),
+            LevelShape::TypeU => type_u_ensure_shape(m, &l, ind_name),
+            LevelShape::Type => type_ensure_shape(m, &l, ind_name),
+            LevelShape::Prop => prop_ensure_shape(m, &l, ind_name),
+        }
+    }
+}
+
+/// `inferLevelShape className`: from the sort of the class' first parameter.
+fn infer_level_shape(m: &mut MetaM<'_>, class_name: &Name) -> MetaResult<LevelShape> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let val = crate::meta::imports::get_const_val(m, class_name.clone())?;
+    let shape = match val.r#type().view() {
+        ExprView::ForallE { binder_type, .. } => match binder_type.view() {
+            ExprView::Sort { u } => match u.view() {
+                LevelView::Zero => Some(LevelShape::Prop),
+                LevelView::Succ { a0 } if matches!(a0.view(), LevelView::Zero) => {
+                    Some(LevelShape::Type)
+                }
+                LevelView::Param { .. } => Some(LevelShape::SortU),
+                LevelView::Succ { a0 } if matches!(a0.view(), LevelView::Param { .. }) => {
+                    Some(LevelShape::TypeU)
+                }
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    };
+    match shape {
+        Some(s) => Ok(s),
+        None => {
+            let msg = crate::m!(
+                "Internal error in deriving handler for `",
+                of_const_name_port(class_name.clone(), false),
+                "`:\nCould not figure out level shape, unexpected type class type",
+                crate::core::rt::message::indent_expr(val.r#type())
+            );
+            crate::meta::synth_instance::throw_error(m, msg)
+        }
+    }
+}
+
+/// `mapError x f` at `TermElabM`.
+fn t_map_error<T>(
+    t: &mut TermM<'_>,
+    f: impl FnOnce(MessageData) -> MessageData,
+    x: impl FnOnce(&mut TermM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    use lean_types::lean::exception::{Exception, ExceptionApi as _, ExceptionView};
+    lean_obj::except::try_catch(t, x, |t, ex: Exception| match ex.view() {
+        ExceptionView::Error { r#ref, msg } => {
+            let msg2 =
+                crate::core::rt::trace::TraceM::add_message_context(t.inner_mut(), f(msg.clone()))?;
+            Err(Exception::error(r#ref.clone(), msg2))
+        }
+        _ => Err(ex.clone()),
+    })
+}
+
+/// A mutual block's step of `mkInductiveDerivingHandler`.
+pub type PerMutualBlock = fn(&mut TermM<'_>, &DCtx, &mut DState) -> MetaResult<bool>;
+
+/// `mkInductiveDerivingHandler className perMutualBlock names`: `perMutualBlock` on each mutual
+/// block of `names` (in the user's order), once per instantiation of level parameters matching
+/// the class' level shape (`deriving.univPoly`); `false` (and nothing changed) unless every
+/// block succeeds.
+pub fn mk_inductive_deriving_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    class_name: &Name,
+    per_mutual_block: PerMutualBlock,
+    names: &[Name],
+) -> MetaResult<bool> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    if !super::util::cmd::all_inductive(c, names) {
+        return Ok(false);
+    }
+    let env = c.with_state(|s| s.env().clone());
+    let induct = |n: &Name| match crate::meta::imports::environment_find_q(&env, n)
+        .as_ref()
+        .map(|c| c.view())
+    {
+        Some(ConstantInfoView::InductInfo { val }) => Some(val.clone()),
+        _ => None,
+    };
+    let mut blocks: Vec<Vec<Name>> = Vec::new();
+    let mut heads: Vec<Name> = Vec::new();
+    let mut seen: Vec<Name> = Vec::new();
+    for name in names {
+        if seen.contains(name) {
+            let msg = crate::m!(
+                "Duplicate name `",
+                of_const_name_port(name.clone(), false),
+                "` for deriving"
+            );
+            return crate::elab::command::throw_error(c, msg);
+        }
+        seen.push(name.clone());
+        let info = induct(name).expect("checked inductive");
+        let head = info
+            .all()
+            .iter()
+            .next()
+            .cloned()
+            .expect("`all` is not empty");
+        match heads.iter().position(|h| h == &head) {
+            Some(i) => blocks[i].push(name.clone()),
+            None => {
+                heads.push(head);
+                blocks.push(vec![name.clone()]);
+            }
+        }
+    }
+    let state = c.with_state(|s| s.clone());
+    let in_expose = c
+        .with_state(|s| s.scopes().clone())
+        .iter()
+        .next()
+        .is_some_and(|sc| {
+            sc.attrs()
+                .iter()
+                .any(|a| super::util::cmd::is_expose_attr(&Syntax::from_obj(a.clone().into_obj())))
+        });
+    for block in blocks {
+        let fst = induct(&block[0]).expect("checked inductive");
+        let mut has_private = crate::core::private_name::is_private_name(class_name);
+        for name in fst.all().iter() {
+            if crate::core::private_name::is_private_name(name) {
+                has_private = true;
+                continue;
+            }
+            let has_private_ctor = induct(name).is_some_and(|i| {
+                i.ctors()
+                    .iter()
+                    .any(crate::core::private_name::is_private_name)
+            });
+            if in_expose && has_private_ctor {
+                let note = if block.contains(name) {
+                    crate::m!("")
+                } else {
+                    crate::m!(
+                        "(which is part of the same mutual block as `",
+                        of_const_name_port(fst.to_constant_val().name().clone(), false),
+                        "`) "
+                    )
+                };
+                let msg = crate::m!(
+                    "Cannot use `deriving ... @[expose]` with `",
+                    of_const_name_port(name.clone(), false),
+                    "` ",
+                    note,
+                    "as it has one or more private constructors"
+                );
+                return crate::elab::command::throw_error(c, msg);
+            }
+            has_private = has_private || has_private_ctor;
+        }
+        let class_name2 = class_name.clone();
+        let fst2 = fst.clone();
+        let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+            0,
+            move |t, _| {
+                run_block(
+                    t,
+                    &class_name2,
+                    per_mutual_block,
+                    &fst2,
+                    &block,
+                    in_expose && !has_private,
+                )
+                .map(|b| Obj::boxed(b as usize))
+                .map_err(|e| e.into_obj())
+            },
+        );
+        let res = crate::elab::command::lift_term_elab_m(c, k.into_obj())?;
+        if res.unbox() != Some(1) {
+            c.state().set(state);
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `mkInductiveDerivingHandler`'s term elaboration of one mutual block.
+fn run_block(
+    t: &mut TermM<'_>,
+    class_name: &Name,
+    per_mutual_block: PerMutualBlock,
+    fst: &InductiveVal,
+    names: &[Name],
+    exporting: bool,
+) -> MetaResult<bool> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let cval = fst.to_constant_val().clone();
+    let ind_level = t.inner_mut().forall_telescope_reducing(
+        cval.r#type().clone(),
+        false,
+        true,
+        |m, _, body| match body.view() {
+            ExprView::Sort { u } => Ok(crate::data::vocab::level::normalize(u)),
+            _ => {
+                let msg = crate::m!(
+                    "Unexpected inductive type type",
+                    crate::core::rt::message::indent_expr(cval.r#type())
+                );
+                crate::meta::synth_instance::throw_error(m, msg)
+            }
+        },
+    )?;
+    let shape = infer_level_shape(t.inner_mut(), class_name)?;
+    let univ_poly = deriving_opt(t.inner(), &["deriving", "univPoly"], true);
+    let poly_limit = crate::core::rt::options::get_nat(
+        t.inner().options(),
+        &super::dotted(&["deriving", "univPoly", "limit"]),
+        8,
+    );
+    let limit = if univ_poly {
+        if poly_limit == 0 { 0 } else { poly_limit + 1 }
+    } else {
+        1
+    };
+    let mut options = shape.create_lparams(&ind_level, cval.level_params(), limit);
+    if univ_poly && 0 < poly_limit && poly_limit < options.len() {
+        let list = crate::data::vocab::message::message_join_sep(
+            List::from_vec(
+                options
+                    .iter()
+                    .map(|(levels, _)| {
+                        crate::core::rt::message::of_expr(
+                            &crate::data::vocab::expr3::set_pp_universes(
+                                Expr::r#const(cval.name().clone(), levels.clone()),
+                                true,
+                            ),
+                        )
+                    })
+                    .collect(),
+            ),
+            crate::m!("\n"),
+        );
+        let msg = crate::m!(
+            "Limit set by `deriving.univPoly.limit` exceeded: Deriving an instance of `",
+            of_const_name_port(class_name.clone(), false),
+            "` for `",
+            of_const_name_port(cval.name().clone(), false),
+            "` would require more than ",
+            crate::m!(poly_limit.to_string()),
+            " different instantiations of level parameters to be exhaustive, including:",
+            crate::core::rt::message::indent_d(list),
+            "\nIf you just want to generate one instance for the first option, use `set_option deriving.univPoly false`. If you want to generate instances for all instantiations, use `set_option deriving.univPoly.limit 0` (note however that this may be quite expensive)."
+        );
+        return crate::meta::synth_instance::throw_error(t.inner_mut(), msg);
+    }
+    if options.is_empty() {
+        let ps = List::from_vec(
+            cval.level_params()
+                .iter()
+                .map(|n| Level::param(n.clone()))
+                .collect(),
+        );
+        options.push((ps, cval.level_params().clone()));
+    }
+    let multi = options.len() > 1;
+    let np = fst.num_params().to_small().unwrap_or(usize::MAX);
+    for (lparams, new_level_params) in options {
+        let header = if multi {
+            Some(crate::core::rt::message::of_expr(
+                &crate::data::vocab::expr3::set_pp_universes(
+                    Expr::r#const(cval.name().clone(), lparams.clone()),
+                    true,
+                ),
+            ))
+        } else {
+            None
+        };
+        let res = t_map_error(
+            t,
+            |msg| match header {
+                Some(h) => crate::m!(
+                    "For the instantiation `",
+                    h,
+                    "` of level parameters (see option `deriving.univPoly`):",
+                    crate::core::rt::message::indent_d(msg)
+                ),
+                None => msg,
+            },
+            |t| {
+                let lvl = crate::data::vocab::level::instantiate_params(
+                    ind_level.clone(),
+                    cval.level_params().clone(),
+                    lparams.clone(),
+                );
+                let lvl = shape.ensure_shape(t.inner_mut(), lvl, cval.name().clone())?;
+                let ind_type_type = crate::env::core_m_ops::instantiate_type_level_params(
+                    t.inner_mut().inner_mut(),
+                    cval.clone(),
+                    lparams.clone(),
+                )?;
+                crate::elab::binders::term_forall_bounded_telescope(
+                    t,
+                    ind_type_type,
+                    Some(np),
+                    false,
+                    false,
+                    |t, params, _| {
+                        let m = t.inner_mut();
+                        let params: Vec<Expr> = params.iter().cloned().collect();
+                        let env = m.env();
+                        let is_meta = t.ctx().is_meta_section()
+                            || names.iter().all(|n| {
+                                crate::compiler_ir::compiler::meta_attr::is_marked_meta(
+                                    env.clone(),
+                                    n.clone(),
+                                )
+                            });
+                        let m = t.inner_mut();
+                        let d = DCtx {
+                            class_name: class_name.clone(),
+                            level_params: new_level_params.clone(),
+                            params: params.clone(),
+                            param_lctx: m.lctx().clone(),
+                            param_linsts: m.local_instances().clone(),
+                            ind_info: fst.clone(),
+                            ind_lparams: lparams.clone(),
+                            ind_params: params,
+                            ind_level: lvl.clone(),
+                            names: names.to_vec(),
+                            is_meta,
+                        };
+                        crate::elab::mutual_def::with_exporting_term(t, exporting, |t| {
+                            per_mutual_block(t, &d, &mut DState::default())
+                        })
+                    },
+                )
+            },
+        )?;
+        if !res {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
