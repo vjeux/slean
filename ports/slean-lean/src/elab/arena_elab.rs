@@ -1366,10 +1366,9 @@ fn lower_op_operand(
     let mut macro_outer_slots: Vec<u32> = Vec::new();
     let mut is_leaf = false;
     for _ in 0..MAX_MACRO_STEPS {
-        if cur_kind == *KIND_BINOP.get()
-            || cur_kind == *KIND_BINREL.get()
-            || cur_kind == *KIND_UNOP.get()
-        {
+        // `Op.toTree.go`'s own cases: `binop%` and `unop%` (`binrel%` is none of them, so a
+        // relation inside a tree is a leaf, `elabTerm`'s macro scope and all).
+        if cur_kind == *KIND_BINOP.get() || cur_kind == *KIND_UNOP.get() {
             break;
         }
         // Match Lean's `Op.toTree.go` (`extra.rs:908`): unwrap `(e)` directly when it has no `·`,
