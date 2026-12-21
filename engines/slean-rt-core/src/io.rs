@@ -490,6 +490,7 @@ unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg)
 ///
 /// # Safety
 /// `f` is an open C stream that nothing else closes.
+#[cfg(unix)]
 pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
     // SAFETY: the handle takes `f` (the caller's contract), the stream the handle.
     unsafe { lean_stream_of_handle(io_wrap_handle(f)) }

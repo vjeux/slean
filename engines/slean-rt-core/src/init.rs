@@ -133,7 +133,7 @@ pub fn thread_stack_size() -> usize {
 /// stackinfo.cpp), `GetCurrentThreadStackLimits` on Windows (spec 035 FR11). The kernel's stack
 /// check (slean-kernel-lean) stops a recursion this far above it.
 pub fn current_thread_stack_low() -> Option<usize> {
-    #[cfg_attr(target_vendor = "apple", allow(unused_assignments))]
+    #[cfg_attr(any(target_vendor = "apple", windows), allow(unused_assignments))]
     let mut low = None;
     // SAFETY: queries of the calling thread's own attributes, into locals.
     unsafe {
@@ -172,6 +172,7 @@ thread_local! {
 
 /// Whether the current thread runs on Lean's stack ([`spawn_lean_thread`]'s): a shell it runs needs
 /// no thread of its own (`startup::shell_run`).
+#[cfg(any(feature = "lean-lib", test))]
 pub(crate) fn on_lean_stack() -> bool {
     LEAN_STACK.with(|c| c.get())
 }

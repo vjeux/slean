@@ -1323,6 +1323,9 @@ pub fn trim_system_heap() {
 /// 4.47 GB at peak, 3.96 GB with two arenas, the CPU time the same; the driver's fixed 32 MiB
 /// threshold 4.23 GB; a fixed trim threshold 3.73 GB, for 10% more CPU in unmappings).
 pub fn tune_system_heap(mmap_threshold_kib: u32) {
+    // other C libraries' heaps keep their own settings
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    let _ = mmap_threshold_kib;
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
         let set = |k: &str| std::env::var_os(k).is_some();

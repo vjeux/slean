@@ -135,6 +135,9 @@ mod tests {
     use super::*;
     use std::ffi::CString;
 
+    /// Held by each test's parse: the C library's parse state is the process's.
+    static PARSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     /// Parses `args` (the program's name first) as `lean` does, stopping at `--run`: the options
     /// seen and the arguments left.
     fn parse(args: &[&str]) -> (Vec<(char, Option<String>)>, Vec<String>) {
@@ -142,8 +145,9 @@ mod tests {
         let mut argv: Vec<*mut c_char> = owned.iter().map(|s| s.as_ptr() as *mut c_char).collect();
         argv.push(std::ptr::null_mut());
         let mut seen = vec![];
-        // SAFETY: `argv` holds the strings of `owned`, alive until after the reads below; this test
-        // is the only one in this binary that parses a command line.
+        let _parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: `argv` holds the strings of `owned`, alive until after the reads below; no other
+        // parse runs meanwhile (`PARSING`).
         let rest = unsafe {
             let first = each_option(args.len() as c_int, argv.as_mut_ptr(), |c, arg| {
                 seen.push((
@@ -162,6 +166,31 @@ mod tests {
                 .collect()
         };
         (seen, rest)
+    }
+
+    /// spec 010 FR33: an option whose handler ends the process (as `--version` does) ends the parse
+    /// with the handler's exit code.
+    #[test]
+    fn an_option_that_exits_ends_the_parse() {
+        let owned: Vec<CString> = ["lean", "--version", "a.lean"]
+            .iter()
+            .map(|a| CString::new(*a).unwrap())
+            .collect();
+        let mut argv: Vec<*mut c_char> = owned.iter().map(|s| s.as_ptr() as *mut c_char).collect();
+        argv.push(std::ptr::null_mut());
+        let _parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: `argv` holds the strings of `owned`, alive for the parse; no other parse runs
+        // meanwhile (`PARSING`).
+        let r = unsafe {
+            each_option(3, argv.as_mut_ptr(), |c, _| {
+                if c == b'v' as c_int {
+                    Next::Exit(3)
+                } else {
+                    Next::Continue
+                }
+            })
+        };
+        assert_eq!(r, Err(3));
     }
 
     /// spec 010 FR33: a second parse in the same process reads its command line from its first

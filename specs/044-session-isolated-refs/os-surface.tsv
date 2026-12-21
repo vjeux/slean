@@ -55,7 +55,7 @@ engines/slean-rt-core/src/io.rs	-	extern "C" static stdin	session	stdin: the pro
 engines/slean-rt-core/src/io.rs	-	extern "C" static stdout	session	stdout: the process's, written by a run with no session bound (a session's own is captured, FR7)
 engines/slean-rt-core/src/io.rs	c_path	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/io.rs	crt_to_uv_err	libc::*	process	error numbers: constants
-engines/slean-rt-core/src/io.rs	decode_uv_error_impl	libc::*	process	error numbers: constants
+engines/slean-rt-core/src/io.rs	decode	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	exit_impl	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/io.rs	exit_impl	libc::fflush	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/io.rs	exit_impl	std::io::stderr	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
@@ -135,7 +135,6 @@ engines/slean-rt-core/src/process.rs	child_fail	libc::write	subprocess-only	the 
 engines/slean-rt-core/src/process.rs	exit_code	libc::WEXITSTATUS	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WTERMSIG	subprocess-only	a child's wait status
-engines/slean-rt-core/src/process.rs	lean_io_process_spawn	libc::fflush	process	every C stream flushed before a child starts, so that none is written twice: every session's, by design
 engines/slean-rt-core/src/process.rs	redirect	libc::close	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::open	subprocess-only	the child, between `fork` and `exec`
@@ -145,6 +144,7 @@ engines/slean-rt-core/src/process.rs	spawn	libc::chdir	subprocess-only	the child
 engines/slean-rt-core/src/process.rs	spawn	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::execvp	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	spawn	libc::fflush	process	every C stream flushed before a child starts, so that none is written twice: every session's, by design
 engines/slean-rt-core/src/process.rs	spawn	libc::fork	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::setenv	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::setsid	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
