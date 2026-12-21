@@ -1363,6 +1363,34 @@ fn a_constructor_up_to_four_kib_is_a_small_object() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR61: a constructor's header is written in two stores of immediates, `m_rc` 1 and
+/// then `m_cs_sz` its size, `m_other` its fields and `m_tag` its tag as one 32-bit immediate: a
+/// pair's, 24 bytes with two fields of tag 0, is `0x0002_0018` in the function's code. Three stores
+/// wrote it (`m_rc`, `m_other`, `m_tag`).
+#[test]
+fn a_constructors_header_takes_two_stores() {
+    use object::{Object, ObjectSection, ObjectSymbol};
+    let src = "@[noinline] def Tpkg.pair (a b : Nat) : Nat × Nat := (a + 1, b + 1)\n";
+    let (dir, exe) = module_object_of("hdr", src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let f = file
+        .symbols()
+        .find(|s| s.name() == Ok("lp_tpkg_Tpkg_pair"))
+        .expect("Tpkg.pair");
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let data = section.data().unwrap();
+    let start = (f.address() - section.address()) as usize;
+    let code = &data[start..start + f.size() as usize];
+    let rest = 0x0002_0018u32.to_le_bytes();
+    let n = code.windows(4).filter(|w| *w == rest).count();
+    assert_eq!(
+        n, 1,
+        "the pair's header's size, fields and tag, one immediate"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.

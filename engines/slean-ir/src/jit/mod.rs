@@ -990,6 +990,12 @@ unsafe impl Send for Jit {}
 // reads only its immutable handle).
 unsafe impl Send for Backend {}
 
+/// spec 015 FR61: the second half of a constructor object's header (`lean_object`'s bytes 4-7,
+/// little-endian): `m_cs_sz` `size`, `m_other` `objs`, `m_tag` `tag`.
+pub(crate) fn constructor_header_rest(tag: u32, objs: u32, size: usize) -> u32 {
+    (size as u32 & 0xffff) | ((objs & 0xff) << 16) | ((tag & 0xff) << 24)
+}
+
 /// Whether Cranelift's IR verifier checks each function compiled: in debug builds (so `cargo
 /// test` checks every function the tests compile) and with `SLEAN_DEBUG=cranelift-verify`. It checks
 /// the code without changing it, so object files do not depend on it.
@@ -3653,12 +3659,8 @@ impl Translator<'_, '_> {
             // `lean_alloc_small_object` past the small allocator's sizes.
             self.hb += 1;
             let szv = self.b.ins().iconst(types::I64, sz1 as i64);
-            let o = self
-                .c_call("lean_alloc_object", &[types::I64], types::I64, &[szv])
-                .unwrap();
-            let cs = self.b.ins().iconst(types::I16, sz1 as i64);
-            self.b.ins().store(NOTRAP, cs, o, 4);
-            o
+            self.c_call("lean_alloc_object", &[types::I64], types::I64, &[szv])
+                .unwrap()
         } else {
             let szv = self.b.ins().iconst(types::I32, sz1 as i64);
             self.c_call(
@@ -3673,12 +3675,18 @@ impl Translator<'_, '_> {
             let zero = self.b.ins().iconst(types::I64, 0);
             self.b.ins().store(NOTRAP, zero, o, (sz1 - 8) as i32);
         }
+        // spec 015 FR61: the header in two 32-bit stores of immediates (`lean_set_st_header`):
+        // `m_rc` 1, then `m_cs_sz` the object's size (which the small allocator wrote already, and
+        // `lean_alloc_object` leaves to its caller), `m_other` the fields and `m_tag` the tag.
+        // One 64-bit store needs its immediate in a register first (binarytrees: 0.76% more
+        // instructions than the three stores).
         let one = self.b.ins().iconst(types::I32, 1);
         self.b.ins().store(NOTRAP, one, o, 0);
-        let other = self.b.ins().iconst(types::I8, objs as i64);
-        self.b.ins().store(NOTRAP, other, o, 6);
-        let t = self.b.ins().iconst(types::I8, tag as i64);
-        self.b.ins().store(NOTRAP, t, o, 7);
+        let rest = self.b.ins().iconst(
+            types::I32,
+            constructor_header_rest(tag, objs, sz1) as i32 as i64,
+        );
+        self.b.ins().store(NOTRAP, rest, o, 4);
         o
     }
 
