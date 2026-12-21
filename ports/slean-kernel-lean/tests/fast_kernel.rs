@@ -621,7 +621,10 @@ const LEAN_TEST_ARGS: &[&str] = &[
     "-Dcompiler.postponeCompile=false",
 ];
 
-/// [`run_path`] with `args` before the file.
+/// [`run_path`] with `args` before the file. The proof-term cache is off (spec 017 FR48) unless
+/// `env` turns it on: a hit is kernel-checked again on a scratch environment, so a test that counts
+/// what the kernel's checks load (`a_check_loads_only_the_constants_it_needs`) saw more from its
+/// second run on a machine on, the first run's entries having made hits.
 fn run_path_with(
     lean: &PathBuf,
     path: &std::path::Path,
@@ -629,6 +632,7 @@ fn run_path_with(
     env: &[(&str, String)],
 ) -> String {
     let mut c = Command::new(lean);
+    c.env("SLEAN_PROOF_CACHE", "0");
     c.args(args);
     if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
         c.current_dir(dir).arg(name);
