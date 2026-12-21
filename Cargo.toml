@@ -1,8 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["engines/*", "ports/*", "crates/lean-glue", "xtask"]
-# Third-party crates slean builds with a change of its own (`[patch.crates-io]` below).
-exclude = ["vendor"]
 
 [workspace.package]
 version = "0.0.0"
@@ -18,12 +16,12 @@ repository = "https://github.com/vjeux/slean"
 blake3 = "1"
 clap = "4"
 cpp_demangle = "0.4"
-cranelift-codegen = "0.138"
-cranelift-frontend = "0.138"
-cranelift-jit = "0.138"
-cranelift-module = "0.138"
-cranelift-native = "0.138"
-cranelift-object = "0.138"
+cranelift-codegen = "0.139"
+cranelift-frontend = "0.139"
+cranelift-jit = "0.139"
+cranelift-module = "0.139"
+cranelift-native = "0.139"
+cranelift-object = "0.139"
 hashbrown = "0.17"
 libc = "0.2"
 memchr = "2"
@@ -118,7 +116,3 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 
-# spec 015 FR62: cranelift-codegen 0.138.1 as published, with one function added: the register
-# allocator is told which blocks are cold (vendor/cranelift-codegen/src/machinst/vcode.rs).
-[patch.crates-io]
-cranelift-codegen = { path = "vendor/cranelift-codegen" }

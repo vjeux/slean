@@ -5384,7 +5384,7 @@ mod acquire_tests {
 #[cfg(test)]
 mod cold_block_tests {
     /// spec 015 FR62: the register allocator is told which blocks are cold (regalloc2's
-    /// `is_block_cold`, which Cranelift 0.138.1 left unset): ten values live across a call made
+    /// `is_block_cold`, which Cranelift passes since 0.139.0): ten values live across a call made
     /// only in a cold block, more than x86-64 has callee-saved registers, are saved around the call
     /// in the cold block rather than spilled where they are made and reloaded on the hot path.
     #[test]
