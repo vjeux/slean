@@ -255,7 +255,7 @@ fn elab_let_go<C: ArenaCtx>(
     let body_e = close_binders(chk, es, &[x], body_e)?;
     // `mkLetFVars #[x] body (usedLetOnly := false) (generalizeNondepLet := false)`.
     let ty_i = inst(chk, ty);
-    let ty_final = crate::assign::head_beta(chk, ty_i);
+    let ty_final = crate::head_beta(chk, ty_i);
     let val_final = inst(chk, val);
     let body_abs = chk.abstract_fvars(body_e, &[x]);
     Ok(chk.st.mk_let(name, ty_final, val_final, body_abs, nondep))

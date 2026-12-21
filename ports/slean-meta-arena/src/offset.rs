@@ -4,25 +4,13 @@
 
 use crate::Checker;
 use crate::defeq::{LB, is_expr_def_eq_aux};
-use crate::{ArenaCtx, Transparency, inst};
+use crate::{ArenaCtx, Transparency, consume_mdata, inst};
 use num_bigint::BigUint;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
 
 fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
-}
-
-/// `e` without metadata at its head (reads 16-byte `ExprNode` directly, zero cold-table access).
-#[inline]
-fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    loop {
-        let n = chk.st.expr(e);
-        if n.kind() != slean_term::ExprKind::MData {
-            return e;
-        }
-        e = ExprId(n.raw_b());
-    }
 }
 
 /// The head and arguments of `e` as `match_expr` sees them: `Expr.cleanupAnnotations` of the
@@ -67,7 +55,7 @@ fn clean_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
 /// is an assigned metavariable (the arguments are, when matched in turn).
 #[inline]
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let e = strip_mdata(chk, e);
+    let e = consume_mdata(chk, e);
     if !chk.st.expr(e).has_expr_mvar() {
         return e;
     }
@@ -76,7 +64,7 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
         crate::ensure_mvar(chk, h);
         if chk.ctx.mctx().value(h).is_some() {
             let e = inst(chk, e);
-            return strip_mdata(chk, e);
+            return consume_mdata(chk, e);
         }
     }
     e
