@@ -15,6 +15,29 @@ pub fn available() -> Option<u64> {
     }
 }
 
+/// spec 044 FR35: a process's anonymous memory, resident or swapped out, in KiB: `RssAnon` plus
+/// `VmSwap` of its `/proc/<pid>/status` text `status`; `None` without `RssAnon`. Swapped pages
+/// are still the process's: a budget reading `RssAnon` alone let a Lake process whose cold pages
+/// the kernel had swapped out take sessions on, past twice its budget.
+pub fn anon_kib(status: &str) -> Option<u64> {
+    let field = |name: &str| {
+        status
+            .lines()
+            .find_map(|l| l.strip_prefix(name)?.strip_prefix(':'))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+    };
+    Some(field("RssAnon")? + field("VmSwap").unwrap_or(0))
+}
+
+/// [`anon_kib`] of the process `pid` (`None`: this one), in MiB.
+pub fn process_anon_mib(pid: Option<u32>) -> Option<u64> {
+    let path = pid.map_or_else(
+        || "/proc/self/status".to_string(),
+        |p| format!("/proc/{p}/status"),
+    );
+    anon_kib(&std::fs::read_to_string(path).ok()?).map(|k| k >> 10)
+}
+
 /// The machine's memory in bytes (`MemTotal`), or, when less, the tightest `memory.max` of the
 /// process's cgroup and its ancestors; `None` when neither is known.
 pub fn total() -> Option<u64> {
@@ -104,6 +127,16 @@ mod tests {
         assert_eq!(cgroup_room("0::/a/b\n", &files), Some(600));
         assert_eq!(cgroup_room("0::/\n", &files), Some(9000));
         assert_eq!(cgroup_room("1:memory:/x\n", &files), None);
+    }
+
+    /// spec 044 FR35: a process's anonymous memory counts its swapped-out pages.
+    #[test]
+    fn a_processs_anonymous_memory_counts_what_is_swapped_out() {
+        let status = "Name:\tlake\nVmRSS:\t 9000 kB\nRssAnon:\t 5000 kB\nVmSwap:\t 3000 kB\n";
+        assert_eq!(anon_kib(status), Some(8000));
+        assert_eq!(anon_kib("RssAnon:\t 5000 kB\n"), Some(5000));
+        assert_eq!(anon_kib("VmSwap:\t 3000 kB\n"), None);
+        assert!(process_anon_mib(None).is_some());
     }
 
     /// spec 031 FR104: a cgroup's limit is the least `memory.max` over it and its ancestors.

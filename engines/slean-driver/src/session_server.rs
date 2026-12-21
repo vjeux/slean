@@ -578,36 +578,16 @@ fn usage() -> (i64, i64, i64) {
     }
 }
 
-/// The anonymous memory the server holds, in MiB (`RssAnon` of /proc/self/status).
+/// The anonymous memory the server holds, resident or swapped out, in MiB (spec 044 FR35).
 fn anon_rss_mib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let kib: u64 = status
-        .lines()
-        .find_map(|l| l.strip_prefix("RssAnon:"))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()?;
-    Some(kib / 1024)
+    slean_base::mem::process_anon_mib(None)
 }
 
 /// The anonymous memory (MiB) past which the server takes no more runs: a quarter of the
-/// machine's memory, at least 4 GiB.
+/// machine's memory (its cgroup's limit when less, spec 044 FR35), at least 4 GiB.
 fn budget_mib() -> u64 {
-    let total = std::fs::read_to_string("/proc/meminfo")
-        .ok()
-        .and_then(|m| {
-            m.lines()
-                .find_map(|l| l.strip_prefix("MemTotal:"))?
-                .trim()
-                .trim_end_matches("kB")
-                .trim()
-                .parse::<u64>()
-                .ok()
-        })
-        .unwrap_or(16 << 20);
-    (total / 1024 / 4).max(4096)
+    let total = slean_base::mem::total().map_or(16 << 10, |b| b >> 20);
+    (total / 4).max(4096)
 }
 
 // ----- the clients -----
