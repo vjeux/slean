@@ -389,7 +389,6 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
     use lean_types::lean::data::position::FileMapApi;
     use lean_types::lean::doc_string::view::{ArgViewView, InlineViewView, RoleViewApi};
     use lean_types::lean::elab::doc_string::builtin::{ModuleName, ModuleNameApi};
-    use lean_types::lean::environment::EnvironmentHeaderApi;
     use lean_types::lean::meta::hint::SuggestionApi as _;
     names! {
         CHECKED = "checked";
@@ -3589,14 +3588,7 @@ pub fn lean(
         let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
-            let scope: lean_types::lean::elab::command::scope::Scope = lean_obj::retype(
-                slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-                    lean_obj::retype_ref(
-                        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-                    ),
-                    lean_obj::retype_ref(cmd_state.scopes()),
-                ),
-            );
+            let scope = crate::elab::language::lean::main::scope_head(&cmd_state);
             let pmctx = ParserModuleContext::mk(
                 cmd_state.env().clone(),
                 scope.opts().clone(),

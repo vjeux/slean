@@ -490,7 +490,7 @@ mod record_imports {
 }
 
 /// `scopes.head!` of a command state.
-fn scope_head(
+pub(crate) fn scope_head(
     cmd_state: &lean_types::lean::elab::command::State,
 ) -> lean_types::lean::elab::command::scope::Scope {
     ::lean_obj::retype(
@@ -893,42 +893,8 @@ pub fn process_parse_cmd(
     }
     let ictx = ctx.to_processing_context().to_input_context().clone();
     let begin_pos = parser_state.pos().clone();
-    let scope = scope_head(&cmd_state);
-    let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
-        cmd_state.env().clone(),
-        scope.opts().clone(),
-        scope.curr_namespace().clone(),
-        scope.open_decls().clone(),
-    );
-    let parse = Closure::from_fn_with(
-        vec![
-            ictx.clone().into_obj(),
-            pmctx.into_obj(),
-            parser_state.into_obj(),
-        ],
-        1,
-        |caps, _| {
-            crate::parser::safe::entries2::parse_command(
-                Value::from_obj(caps[0].clone()),
-                Value::from_obj(caps[1].clone()),
-                Value::from_obj(caps[2].clone()),
-                crate::lean_globals::lean::message::EMPTY.get().clone(),
-            )
-            .into_obj()
-        },
-    );
-    let r: Prod<
-        Syntax,
-        Prod<
-            lean_types::lean::parser::module::ModuleParserState,
-            lean_types::lean::message::MessageLog,
-        >,
-    > = lean_types::externs::lean::util::profile::profileit(
-        &LString::new("parsing"),
-        scope.opts(),
-        parse.into_obj(),
-        Name::anonymous(),
-    );
+    // spec 045 FR12: the parse made while the command before elaborated, when it holds
+    let r = crate::parser::ahead::take(&ictx, &parser_state, &cmd_state);
     let stx = r.fst().clone();
     let parser_state = r.snd().fst().clone();
     let msg_log = r.snd().snd().clone();
@@ -1104,7 +1070,6 @@ fn info_message(
 /// tree and report tasks as promises), the command elaborated, the promises resolved as their
 /// data arrives, and the next command parsed.
 fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
-    use lean_types::lean::parser::module::ModuleParserState;
     let ictx = ctx.to_processing_context().to_input_context().clone();
     // definitely resolved in `doElab` task
     let elab_promise = new_promise::<lean_types::lean::language::basic::DynamicSnapshot>();
@@ -1203,6 +1168,10 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         )),
         None => LOption::none(),
     };
+    // spec 045 FR12: the next command parsed while this one elaborates
+    let ahead = (next_q.is_some() && a.old_q.is_none())
+        .then(|| crate::parser::ahead::start(&ictx, &a.parser_state, &a.cmd_state))
+        .flatten();
     let cmd_state = process_do_elab(
         a.stx.clone(),
         a.rev_cmds.clone(),
@@ -1392,6 +1361,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         ),
     );
     if let Some(next) = next_q {
+        crate::parser::ahead::NEXT.set(ahead);
         // We're definitely off the fast-forwarding path now
         process_parse_cmd(
             LOption::none(),
@@ -1403,8 +1373,8 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             List::cons(a.stx.clone(), a.rev_cmds.clone()),
             ctx,
         );
+        crate::parser::ahead::NEXT.set(None);
     }
-    let _: Option<ModuleParserState> = None;
 }
 
 /// `{ ctx with options := opts : Core.Context }`: the file name and map of the input context,

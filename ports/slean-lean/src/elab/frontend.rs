@@ -1134,16 +1134,9 @@ pub fn run_frontend(
         return Ok(LOption::none());
     };
     let mut env = cmd_state.env().clone();
-    let final_opts = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
-        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-            ),
-            ::lean_obj::retype_ref(cmd_state.scopes()),
-        ),
-    )
-    .opts()
-    .clone();
+    let final_opts = crate::elab::language::lean::main::scope_head(&cmd_state)
+        .opts()
+        .clone();
     let tasks: LArray<Obj> = {
         // the accumulator taken by value, so that each push extends it in place
         let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
@@ -1599,51 +1592,12 @@ pub fn frontend_get_input_context(m: &mut FrontendM<'_>) -> Result<InputContext,
 #[lean_obj::lean_export("Lean.Elab.Frontend.processCommand", boxed)]
 pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> {
     use lean_types::lean::elab::command::StateApi as _;
-    use lean_types::lean::elab::command::scope::ScopeApi as _;
-    use lean_types::lean::parser::types::ParserModuleContextApi as _;
     frontend_update_cmd_pos(m)?;
     let cmd_state = frontend_get_command_state(m)?;
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
-    let scope = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
-        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-            ),
-            ::lean_obj::retype_ref(cmd_state.scopes()),
-        ),
-    );
-    let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
-        cmd_state.env().clone(),
-        scope.opts().clone(),
-        scope.curr_namespace().clone(),
-        scope.open_decls().clone(),
-    );
-    let parse = lean_obj::closure::Closure::from_fn_with(
-        vec![
-            ictx.into_obj(),
-            pmctx.into_obj(),
-            pstate.into_obj(),
-            cmd_state.messages().clone().into_obj(),
-        ],
-        1,
-        |caps, _| {
-            crate::parser::safe::entries2::parse_command(
-                Value::from_obj(caps[0].clone()),
-                Value::from_obj(caps[1].clone()),
-                Value::from_obj(caps[2].clone()),
-                Value::from_obj(caps[3].clone()),
-            )
-            .into_obj()
-        },
-    );
-    let r: Prod<Syntax, Prod<ModuleParserState, MessageLog>> =
-        lean_types::externs::lean::util::profile::profileit(
-            &LString::new("parsing"),
-            scope.opts(),
-            parse.into_obj(),
-            Name::anonymous(),
-        );
+    let log = cmd_state.messages().clone();
+    let r = crate::parser::ahead::parse(&ictx, &pstate, &cmd_state, log);
     let (cmd, ps, messages) = (
         r.fst().clone(),
         r.snd().fst().clone(),

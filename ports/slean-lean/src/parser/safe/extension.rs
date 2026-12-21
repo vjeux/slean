@@ -328,7 +328,7 @@ pub fn leading_ident_behavior(
 use lean_types::lean::environment::LeanEnvironment;
 
 /// `parserExtension.getState env` without the scoped TLS cache.
-fn ext_state_uncached(env: &LeanEnvironment) -> State {
+pub(crate) fn ext_state_uncached(env: &LeanEnvironment) -> State {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
     let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
@@ -908,6 +908,7 @@ fn unexpected(s: ParserState, msg: &str) -> ParserState {
 /// `parserOfStackFn offset`: the parser named by the identifier `offset` entries down the stack.
 pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) -> ParserState {
     use lean_types::lean::parser::extension::{AliasValueView, ParserResolutionView};
+    crate::parser::ahead::READ_CONSTANTS.set(true);
     let size = super::types::state_stack_size(&s);
     if size < offset + 1 {
         return unexpected(
@@ -2847,6 +2848,7 @@ pub fn eval_parser_const_unsafe_rs(
 ) -> ParserState {
     use lean_types::lean::environment::{Context as ImportCtx, ContextApi as _};
     use lean_types::lean::parser::types::ParserContextCoreApi as _;
+    crate::parser::ahead::READ_CONSTANTS.set(true);
     let core = c.to_parser_context_core();
     let env = core.to_parser_module_context().env().clone();
     let opts = core.to_parser_module_context().options().clone();
@@ -3097,7 +3099,10 @@ pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
             PARSE_QUOT_WITH_CURRENT_STAGE.get(),
             false,
         )
-        && crate::env::environment::contains(mctx.env().clone(), decl_name.clone(), true);
+        && {
+            crate::parser::ahead::READ_CONSTANTS.set(true);
+            crate::env::environment::contains(mctx.env().clone(), decl_name.clone(), true)
+        };
     if !go {
         return super::types::run_owned(f, c, s).into_obj();
     }

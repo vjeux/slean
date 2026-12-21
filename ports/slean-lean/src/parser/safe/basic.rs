@@ -1379,7 +1379,7 @@ pub fn char_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> P
 /// `strLitFnAux startPos includeWhitespace c s`.
 pub fn str_lit_fn_aux(
     start_pos: usize,
-    mut include_whitespace: bool,
+    include_whitespace: bool,
     c: &ParserContext,
     mut s: ParserState,
 ) -> ParserState {
@@ -2987,25 +2987,21 @@ pub fn indexed(
     }
 }
 
-/// `categoryParserFn catName ctx s`: the function registered in `categoryParserFnExtension`.
-pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) -> ParserState {
+/// The function registered in `categoryParserFnExtension` in `env`.
+pub(crate) fn category_parser_fn_of(env: lean_types::lean::environment::LeanEnvironment) -> Obj {
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = crate::lean_globals::lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION.get();
-    let env = c
-        .to_parser_context_core()
-        .to_parser_module_context()
-        .env()
-        .clone();
     let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let f: Obj = crate::env::environment::get_state_unsafe(
-        &inhabited,
-        ext,
-        env,
-        ext.async_mode(),
-        Name::anonymous(),
-        false,
-    );
-    let f = Closure::from_obj(f);
+    let mode = ext.async_mode();
+    crate::env::environment::get_state_unsafe(&inhabited, ext, env, mode, Name::anonymous(), false)
+}
+
+/// `categoryParserFn catName ctx s`: the function registered in `categoryParserFnExtension`.
+pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) -> ParserState {
+    let core = c.to_parser_context_core();
+    let f = Closure::from_obj(category_parser_fn_of(
+        core.to_parser_module_context().env().clone(),
+    ));
     ParserState::from_obj(f.into_apply3(
         cat_name.clone().into_obj(),
         c.clone().into_obj(),
