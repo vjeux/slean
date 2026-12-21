@@ -1075,28 +1075,6 @@ unsafe fn mk_closure_3_2(f: *mut c_void, a1: lean_obj_arg, a2: lean_obj_arg) -> 
     }
 }
 
-#[inline(always)]
-unsafe fn task_spawn_core_raw(c: lean_obj_arg, prio: u32, keep_alive: bool) -> lean_obj_res {
-    crate::refs::note_spawn();
-    // SAFETY: O2: the owned closure runs now (no manager) or moves into a fresh queued task.
-    unsafe {
-        match tm() {
-            None => lean_task_pure(lean_apply_1(c, lean_box(0))),
-            Some(m) => {
-                let t = alloc_task(c, prio, keep_alive);
-                m.enqueue(t);
-                t as lean_obj_res
-            }
-        }
-    }
-}
-
-#[inline(always)]
-unsafe fn task_pure_raw(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the owned value moves into a fresh finished task.
-    unsafe { alloc_task_value(a) as lean_obj_res }
-}
-
 unsafe extern "C-unwind" fn task_map_fn(
     f: lean_obj_arg,
     t: lean_obj_arg,
@@ -1133,33 +1111,6 @@ unsafe fn task_map_core_raw(
             }
             _ => lean_task_pure(lean_apply_1(f, lean_task_get_own(t))),
         }
-    }
-}
-
-#[inline(always)]
-unsafe fn task_get_raw(t: b_lean_obj_arg) -> b_lean_obj_res {
-    // SAFETY: T3: the borrowed task's value is read atomically, after waiting for it when there
-    // is a manager; it lives as long as the task.
-    unsafe {
-        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
-        if !v.is_null() {
-            return v;
-        }
-        match tm() {
-            Some(m)
-                if crate::time_task::PROFILING
-                    .with(|p| p.report_blocked.load(Ordering::Relaxed)) =>
-            {
-                let start = std::time::Instant::now();
-                m.wait_for(lean_to_task(t));
-                crate::time_task::report_task_get_blocked_time(start.elapsed());
-            }
-            Some(m) => m.wait_for(lean_to_task(t)),
-            None => crate::object::internal_panic(
-                b"Task.get on an unfinished task without a task manager",
-            ),
-        }
-        (*lean_to_task(t)).m_value.load(Ordering::Acquire)
     }
 }
 
@@ -1250,33 +1201,6 @@ pub fn lean_io_cancel_core(t: Borrowed<'_>) {
     t.io_cancel_core()
 }
 
-#[inline(always)]
-unsafe fn io_get_task_state_core_raw(t: b_lean_obj_arg) -> u8 {
-    // SAFETY: T3: the borrowed task's value is read atomically; `get_task_state` takes the lock.
-    unsafe {
-        let o = lean_to_task(t);
-        // the value, not `m_imp`: the resolution clears `m_imp` before it stores the value
-        if !(*o).m_value.load(Ordering::Acquire).is_null() {
-            return LEAN_TASK_STATE_FINISHED;
-        }
-        match tm() {
-            Some(m) => m.get_task_state(o),
-            None => LEAN_TASK_STATE_FINISHED,
-        }
-    }
-}
-
-#[inline(always)]
-unsafe fn io_wait_any_core_raw(task_list: b_lean_obj_arg) -> b_lean_obj_res {
-    // SAFETY: the borrowed task list passes on borrowed.
-    unsafe {
-        match tm() {
-            Some(m) => m.wait_any(task_list),
-            None => TaskManager::wait_any_check(task_list),
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Promises
 
@@ -1312,28 +1236,6 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
     }
 }
 
-#[inline(always)]
-unsafe fn io_promise_resolve_raw(value: lean_obj_arg, promise: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, T3: the borrowed promise's task resolves with `some value` (owned), once.
-    unsafe {
-        let m = tm().unwrap_or_else(|| {
-            crate::object::internal_panic(b"promise resolved without a task manager")
-        });
-        m.resolve((*lean_to_promise(promise)).m_result, mk_option_some(value));
-    }
-    lean_box(0)
-}
-
-#[inline(always)]
-unsafe fn io_promise_result_opt_raw(promise: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1: the borrowed promise's task gets a new reference for the caller.
-    unsafe {
-        let t = (*lean_to_promise(promise)).m_result as lean_obj_res;
-        lean_inc_ref(t);
-        t
-    }
-}
-
 pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) {
     // SAFETY: O4, T4: the dead promise resolves its task with `none` (a no-op when resolved
     // already), releases its reference to it and is freed once.
@@ -1343,28 +1245,6 @@ pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) {
         }
         lean_dec_ref((*p).m_result as lean_obj_res);
         lean_free_small_object(p as *mut lean_object);
-    }
-}
-
-#[inline(always)]
-unsafe fn option_get_or_block_raw(o: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, O2: the owned `Option`'s payload gets its own reference before `o` is released;
-    // `none` panics (a C string literal) and blocks forever.
-    unsafe {
-        if !lean_is_scalar(o) {
-            let v = lean_ctor_get(o, 0);
-            lean_inc(v);
-            lean_dec(o);
-            return v;
-        }
-        crate::object::lean_panic(
-            c"PANIC: Promise.result!: promise has been dropped without ever being resolved"
-                .as_ptr(),
-            true,
-        );
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(u64::MAX));
-        }
     }
 }
 
@@ -1379,18 +1259,6 @@ unsafe extern "C-unwind" fn io_as_task_fn(act: lean_obj_arg, _w: lean_obj_arg) -
 unsafe extern "C-unwind" fn io_bind_task_fn(f: lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O2: the owned `f` is applied once to the owned `a` and the world token.
     unsafe { lean_apply_2(f, a, lean_io_mk_world()) }
-}
-
-/// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
-#[inline(always)]
-unsafe fn io_as_task_raw(act: lean_obj_arg, prio: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: a fresh closure of arity 2 holding the owned action, passed on owned; `prio` is
-    // a small `Nat`.
-    unsafe {
-        let c = lean_alloc_closure(io_as_task_fn as *mut c_void, 2, 1);
-        lean_closure_set(c, 0, act);
-        lean_task_spawn_core(c, lean_task_prio_of_nat(prio), true)
-    }
 }
 
 /// `mapTask (f : α → BaseIO β) (t : Task α) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
@@ -1428,12 +1296,6 @@ unsafe fn io_bind_task_raw(
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
     lean_io_check_canceled_core() as u8
-}
-
-#[inline(always)]
-unsafe fn io_get_task_state_raw(t: b_lean_obj_arg) -> u8 {
-    // SAFETY: the borrowed task passes on borrowed.
-    unsafe { lean_io_get_task_state_core(t) }
 }
 
 /// spec 010 FR47: runs `f`, which waits outside the task manager (for a child process, a pipe, a
@@ -1482,23 +1344,6 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
-#[inline(always)]
-unsafe fn io_wait_raw(t: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the owned task passes on owned.
-    unsafe { lean_task_get_own(t) }
-}
-
-#[inline(always)]
-unsafe fn io_wait_any_raw(task_list: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the borrowed list's finished task's value gets a reference for the caller.
-    unsafe {
-        let t = lean_io_wait_any_core(task_list);
-        let v = lean_task_get(t);
-        lean_inc(v);
-        v
-    }
-}
-
 /// spec 010 FR24: functions that release what the calling thread keeps for itself (per-thread
 /// memos of lookups in environments, the last realization context): run on a task manager worker
 /// as it goes idle, before it collects its heap, and by `collect_all`. A long-lived process (the
@@ -1545,17 +1390,28 @@ impl Owned {
     /// [`lean_task_spawn_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_spawn_core(self, prio: u32, keep_alive: bool) -> Owned {
-        // SAFETY: the objects as `lean_task_spawn_core`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(task_spawn_core_raw(self.into_raw(), prio, keep_alive)) }
+        crate::refs::note_spawn();
+        let Some(m) = tm() else {
+            // no manager: the closure runs now
+            return self.apply_unit().task_pure();
+        };
+        let c = self.into_raw();
+        // SAFETY: the objects as `lean_task_spawn_core`'s Lean signature declares them (the
+        // frame's contract); O2: the owned closure moves into a fresh queued task.
+        unsafe {
+            let t = alloc_task(c, prio, keep_alive);
+            m.enqueue(t);
+            Owned::from_raw(t as lean_obj_res)
+        }
     }
 
     /// [`lean_task_pure`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_pure(self) -> Owned {
-        // SAFETY: the objects as `lean_task_pure`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(task_pure_raw(self.into_raw())) }
+        let a = self.into_raw();
+        // SAFETY: the objects as `lean_task_pure`'s Lean signature declares them (the frame's
+        // contract); O2: the owned value moves into a fresh finished task.
+        unsafe { Owned::from_raw(alloc_task_value(a) as lean_obj_res) }
     }
 
     /// [`lean_task_map_core`] (spec 003 FR19).
@@ -1593,25 +1449,61 @@ impl Owned {
     /// [`lean_io_promise_resolve`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_promise_resolve(self, promise: Borrowed<'_>) -> Owned {
-        // SAFETY: the objects as `lean_io_promise_resolve`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_promise_resolve_raw(self.into_raw(), promise.obj())) }
+        let m = tm().unwrap_or_else(|| {
+            crate::object::internal_panic(b"promise resolved without a task manager")
+        });
+        let (value, promise) = (self.into_raw(), promise.obj());
+        // SAFETY: the objects as `lean_io_promise_resolve`'s Lean signature declares them (the
+        // frame's contract); O1, T3: the borrowed promise's task resolves with `some value`
+        // (owned), once.
+        unsafe { m.resolve((*lean_to_promise(promise)).m_result, mk_option_some(value)) };
+        Owned::boxed(0)
     }
 
     /// [`lean_option_get_or_block`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn option_get_or_block(self) -> Owned {
-        // SAFETY: the objects as `lean_option_get_or_block`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(option_get_or_block_raw(self.into_raw())) }
+        let o = self.into_raw();
+        // SAFETY: the objects as `lean_option_get_or_block`'s Lean signature declares them (the
+        // frame's contract); O1, O2: the owned `Option`'s payload gets its own reference before `o`
+        // is released; `none` panics (a C string literal) and blocks forever.
+        unsafe {
+            Owned::from_raw('raw: {
+                if !lean_is_scalar(o) {
+                    let v = lean_ctor_get(o, 0);
+                    lean_inc(v);
+                    lean_dec(o);
+                    break 'raw v;
+                }
+                crate::object::lean_panic(
+                    c"PANIC: Promise.result!: promise has been dropped without ever being resolved"
+                        .as_ptr(),
+                    true,
+                );
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(u64::MAX));
+                }
+            })
+        }
     }
 
     /// [`lean_io_as_task`] (spec 003 FR19).
+    ///
+    /// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
     #[inline(always)]
     pub(crate) fn io_as_task(self, prio: Owned) -> Owned {
-        // SAFETY: the objects as `lean_io_as_task`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_as_task_raw(self.into_raw(), prio.into_raw())) }
+        let act = self.into_raw();
+        let prio = prio.into_raw();
+        // SAFETY: the objects as `lean_io_as_task`'s Lean signature declares them (the frame's
+        // contract); O2: a fresh closure of arity 2 holding the owned action, passed on owned;
+        // `prio` is a small `Nat`.
+        unsafe {
+            Owned::from_raw({
+                let c = lean_alloc_closure(io_as_task_fn as *mut c_void, 2, 1);
+                lean_closure_set(c, 0, act);
+                lean_task_spawn_core(c, lean_task_prio_of_nat(prio), true)
+            })
+        }
     }
 
     /// [`lean_io_map_task`] (spec 003 FR19).
@@ -1647,9 +1539,8 @@ impl Owned {
     /// [`lean_io_wait`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_wait(self) -> Owned {
-        // SAFETY: the objects as `lean_io_wait`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_wait_raw(self.into_raw())) }
+        // the task's value with its own reference; the task released after
+        self.borrow().task_get().to_owned()
     }
 }
 
@@ -1657,33 +1548,86 @@ impl<'a> Borrowed<'a> {
     /// [`lean_task_get`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_get(self) -> Borrowed<'a> {
-        // SAFETY: the objects as `lean_task_get`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { <Borrowed<'a> as crate::frame::FromC>::from_c(task_get_raw(self.obj())) }
+        let t = self.obj();
+        // SAFETY: the objects as `lean_task_get`'s Lean signature declares them (the frame's
+        // contract); T3: the borrowed task's value is read atomically, after waiting for it when
+        // there is a manager; it lives as long as the task.
+        unsafe {
+            <Borrowed<'a> as crate::frame::FromC>::from_c('raw: {
+                let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+                if !v.is_null() {
+                    break 'raw v;
+                }
+                match tm() {
+                    Some(m)
+                        if crate::time_task::PROFILING
+                            .with(|p| p.report_blocked.load(Ordering::Relaxed)) =>
+                    {
+                        let start = std::time::Instant::now();
+                        m.wait_for(lean_to_task(t));
+                        crate::time_task::report_task_get_blocked_time(start.elapsed());
+                    }
+                    Some(m) => m.wait_for(lean_to_task(t)),
+                    None => crate::object::internal_panic(
+                        b"Task.get on an unfinished task without a task manager",
+                    ),
+                }
+                (*lean_to_task(t)).m_value.load(Ordering::Acquire)
+            })
+        }
     }
 
     /// [`lean_io_get_task_state_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_get_task_state_core(self) -> u8 {
-        // SAFETY: the objects as `lean_io_get_task_state_core`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { io_get_task_state_core_raw(self.obj()) }
+        let t = self.obj();
+        // SAFETY: the objects as `lean_io_get_task_state_core`'s Lean signature declares them (the
+        // frame's contract); T3: the borrowed task's value is read atomically; `get_task_state`
+        // takes the lock.
+        unsafe {
+            'raw: {
+                let o = lean_to_task(t);
+                // the value, not `m_imp`: the resolution clears `m_imp` before it stores the value
+                if !(*o).m_value.load(Ordering::Acquire).is_null() {
+                    break 'raw LEAN_TASK_STATE_FINISHED;
+                }
+                match tm() {
+                    Some(m) => m.get_task_state(o),
+                    None => LEAN_TASK_STATE_FINISHED,
+                }
+            }
+        }
     }
 
     /// [`lean_io_wait_any_core`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_wait_any_core(self) -> Borrowed<'a> {
-        // SAFETY: the objects as `lean_io_wait_any_core`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { <Borrowed<'a> as crate::frame::FromC>::from_c(io_wait_any_core_raw(self.obj())) }
+        let task_list = self.obj();
+        // SAFETY: the objects as `lean_io_wait_any_core`'s Lean signature declares them (the
+        // frame's contract); the borrowed task list passes on borrowed.
+        unsafe {
+            <Borrowed<'a> as crate::frame::FromC>::from_c({
+                match tm() {
+                    Some(m) => m.wait_any(task_list),
+                    None => TaskManager::wait_any_check(task_list),
+                }
+            })
+        }
     }
 
     /// [`lean_io_promise_result_opt`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_promise_result_opt(self) -> Owned {
-        // SAFETY: the objects as `lean_io_promise_result_opt`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_promise_result_opt_raw(self.obj())) }
+        let promise = self.obj();
+        // SAFETY: the objects as `lean_io_promise_result_opt`'s Lean signature declares them (the
+        // frame's contract); O1: the borrowed promise's task gets a new reference for the caller.
+        unsafe {
+            Owned::from_raw({
+                let t = (*lean_to_promise(promise)).m_result as lean_obj_res;
+                lean_inc_ref(t);
+                t
+            })
+        }
     }
 
     /// [`lean_io_cancel`] (spec 003 FR19).
@@ -1712,17 +1656,14 @@ impl<'a> Borrowed<'a> {
     /// [`lean_io_get_task_state`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_get_task_state(self) -> u8 {
-        // SAFETY: the objects as `lean_io_get_task_state`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { io_get_task_state_raw(self.obj()) }
+        self.io_get_task_state_core()
     }
 
     /// [`lean_io_wait_any`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_wait_any(self) -> Owned {
-        // SAFETY: the objects as `lean_io_wait_any`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_wait_any_raw(self.obj())) }
+        // the finished task's value, with a reference for the caller
+        self.io_wait_any_core().task_get().to_owned()
     }
 }
 

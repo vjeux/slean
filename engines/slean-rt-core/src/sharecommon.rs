@@ -21,28 +21,6 @@ unsafe fn bytes<'a>(o: *mut lean_object, from: usize, to: usize) -> &'a [u8] {
     unsafe { core::slice::from_raw_parts((o as *const u8).add(from), to - from) }
 }
 
-/// # Safety
-/// `o1` and `o2` are live heap objects (borrowed).
-#[inline(always)]
-unsafe fn sharecommon_eq_raw(o1: b_lean_obj_arg, o2: b_lean_obj_arg) -> u8 {
-    unsafe {
-        let sz1 = crate::object::lean_object_data_byte_size(o1);
-        let sz2 = crate::object::lean_object_data_byte_size(o2);
-        if sz1 != sz2 {
-            return 0;
-        }
-        // compare relevant parts of the header
-        let tag = lean_ptr_tag(o1);
-        if tag != lean_ptr_tag(o2) || lean_ptr_other(o1) != lean_ptr_other(o2) {
-            return 0;
-        }
-        if tag == LeanMPZ {
-            return (mpz_is_neg(o1) == mpz_is_neg(o2) && mpz_limbs(o1) == mpz_limbs(o2)) as u8;
-        }
-        (bytes(o1, HEADER, sz1) == bytes(o2, HEADER, sz2)) as u8
-    }
-}
-
 /// GMP's `mpz_get_si`, truncated to `unsigned` as `mpz::hash` does.
 ///
 /// # Safety
@@ -56,22 +34,6 @@ unsafe fn mpz_hash(o: *mut lean_object) -> u32 {
             (lo & i64::MAX as u64) as i64
         };
         si as u32
-    }
-}
-
-/// # Safety
-/// `o` is a live heap object (borrowed).
-#[inline(always)]
-unsafe fn sharecommon_hash_raw(o: b_lean_obj_arg) -> u64 {
-    unsafe {
-        let tag = lean_ptr_tag(o);
-        if tag == LeanMPZ {
-            return hash(tag as u64, mpz_hash(o) as u64);
-        }
-        let sz = crate::object::lean_object_data_byte_size(o);
-        // hash relevant parts of the header (as a C++ `unsigned`)
-        let init = hash(tag as u64, lean_ptr_other(o) as u64) as u32;
-        hash_str(bytes(o, HEADER, sz), init as u64)
     }
 }
 
@@ -735,30 +697,53 @@ impl ShareCommonQuick {
     }
 }
 
-/// `def ShareCommon.shareCommon' (a : @& α) : α := a`
-///
-/// # Safety
-/// Lean's `ShareCommon.shareCommon'` ABI: `a` is a scalar or a live object (borrowed).
-#[inline(always)]
-unsafe fn sharecommon_quick_raw(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe { ShareCommonQuick::default().visit(a) }
-}
-
 impl Borrowed<'_> {
     /// [`lean_sharecommon_eq`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn sharecommon_eq(self, o2: Borrowed<'_>) -> u8 {
-        // SAFETY: the objects as `lean_sharecommon_eq`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, the result owned.
-        unsafe { sharecommon_eq_raw(self.obj(), o2.obj()) }
+        let o1 = self.obj();
+        let o2 = o2.obj();
+        // SAFETY: the objects as `lean_sharecommon_eq`'s Lean signature declares them (the frame's
+        // contract); owned ones passed on, the result owned.
+        unsafe {
+            'raw: {
+                let sz1 = crate::object::lean_object_data_byte_size(o1);
+                let sz2 = crate::object::lean_object_data_byte_size(o2);
+                if sz1 != sz2 {
+                    break 'raw 0;
+                }
+                // compare relevant parts of the header
+                let tag = lean_ptr_tag(o1);
+                if tag != lean_ptr_tag(o2) || lean_ptr_other(o1) != lean_ptr_other(o2) {
+                    break 'raw 0;
+                }
+                if tag == LeanMPZ {
+                    break 'raw (mpz_is_neg(o1) == mpz_is_neg(o2) && mpz_limbs(o1) == mpz_limbs(o2))
+                        as u8;
+                }
+                (bytes(o1, HEADER, sz1) == bytes(o2, HEADER, sz2)) as u8
+            }
+        }
     }
 
     /// [`lean_sharecommon_hash`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn sharecommon_hash(self) -> u64 {
-        // SAFETY: the objects as `lean_sharecommon_hash`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, the result owned.
-        unsafe { sharecommon_hash_raw(self.obj()) }
+        let o = self.obj();
+        // SAFETY: the objects as `lean_sharecommon_hash`'s Lean signature declares them (the
+        // frame's contract); owned ones passed on, the result owned.
+        unsafe {
+            'raw: {
+                let tag = lean_ptr_tag(o);
+                if tag == LeanMPZ {
+                    break 'raw hash(tag as u64, mpz_hash(o) as u64);
+                }
+                let sz = crate::object::lean_object_data_byte_size(o);
+                // hash relevant parts of the header (as a C++ `unsigned`)
+                let init = hash(tag as u64, lean_ptr_other(o) as u64) as u32;
+                hash_str(bytes(o, HEADER, sz), init as u64)
+            }
+        }
     }
 
     /// [`lean_state_sharecommon`] (spec 003 FR19).
@@ -776,11 +761,14 @@ impl Borrowed<'_> {
     }
 
     /// [`lean_sharecommon_quick`] (spec 003 FR19).
+    ///
+    /// `def ShareCommon.shareCommon' (a : @& α) : α := a`
     #[inline(always)]
     pub(crate) fn sharecommon_quick(self) -> Owned {
-        // SAFETY: the objects as `lean_sharecommon_quick`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, the result owned.
-        unsafe { Owned::from_raw(sharecommon_quick_raw(self.obj())) }
+        let a = self.obj();
+        // SAFETY: the objects as `lean_sharecommon_quick`'s Lean signature declares them (the
+        // frame's contract); owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(ShareCommonQuick::default().visit(a)) }
     }
 }
 
