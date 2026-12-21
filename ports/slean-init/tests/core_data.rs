@@ -961,6 +961,54 @@ fn hash_maps_and_sets_iterate_as_leans_do() {
     assert_eq!(h, 2932294326218974263);
 }
 
+/// spec 002 FR34: an update of an exclusive `Std.HashMap` or `Std.HashSet` changes its buckets in
+/// place, as Lean's compiled `Raw₀.insert` and `insertIfNew` reuse them: the map's array of
+/// buckets is the same object after `insert` (a new key, then a replaced value) and the set's
+/// after `insert` (new, then present), and an update of a shared map leaves that map as it was.
+/// (A copy of the buckets per update made filling a map quadratic in its size:
+/// `Lean.ShareCommon.shareCommon` on a large proof term.)
+#[test]
+fn exclusive_hash_maps_and_sets_update_their_buckets_in_place() {
+    let beq = nat_beq();
+    let hash = nat_hashable();
+    let small = |n: u64| Nat::from_u64(n).into_obj();
+    let buckets = |m: &lean_obj::Obj| m.ctor().expect("a map").field(1).addr();
+    let get =
+        |m: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>,
+         k: u64| {
+            hm::hash_map_get_q(beq.clone(), hash.clone(), m, small(k))
+                .get()
+                .map(nat_of)
+        };
+    let m = hm::hash_map_empty_with_capacity(&beq, &hash, &Nat::from_u64(64));
+    let b0 = buckets(m.as_obj());
+    let m = hm::hash_map_insert(beq.clone(), hash.clone(), m, small(1), small(10));
+    assert_eq!(buckets(m.as_obj()), b0, "a new key, in place");
+    let m = hm::hash_map_insert(beq.clone(), hash.clone(), m, small(1), small(11));
+    assert_eq!(buckets(m.as_obj()), b0, "a replaced value, in place");
+    let kept = m.clone();
+    let m2 = hm::hash_map_insert(beq.clone(), hash.clone(), m, small(2), small(20));
+    assert_ne!(
+        buckets(m2.as_obj()),
+        buckets(kept.as_obj()),
+        "a shared map's buckets, copied"
+    );
+    assert_eq!((get(&kept, 1), get(&kept, 2)), (Some(11), None));
+    assert_eq!((get(&m2, 1), get(&m2, 2)), (Some(11), Some(20)));
+    let s = hs::hash_set_empty_with_capacity(&beq, &hash, &Nat::from_u64(64));
+    let b0 = buckets(s.as_obj());
+    let s = hs::hash_set_insert(beq.clone(), hash.clone(), s, small(5));
+    assert_eq!(buckets(s.as_obj()), b0, "a new element, in place");
+    let s = hs::hash_set_insert(beq.clone(), hash.clone(), s, small(5));
+    assert_eq!(buckets(s.as_obj()), b0, "an element already there");
+    assert!(hs::hash_set_contains(
+        beq.clone(),
+        hash.clone(),
+        &s,
+        small(5)
+    ));
+}
+
 /// spec 002 FR29: `Array.append`, `Array.eraseIdxIfInBounds` and `Array.repr` (its fill group
 /// wrapping at the default width) give Lean v4.36.0's results.
 #[test]
