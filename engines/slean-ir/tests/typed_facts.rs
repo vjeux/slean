@@ -222,7 +222,6 @@ fn typed_bounds_drop_the_tests_of_small_numbers() {
     let fin256 = Arc::new(DeclFacts {
         params: vec![below(256), below(256)],
         ret: ValFact::Any,
-        elems: vec![],
         lens: vec![],
         insts: vec![],
     });
@@ -274,7 +273,6 @@ fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
             }),
         ],
         ret: ValFact::Any,
-        elems: vec![],
         lens: vec![],
         insts: vec![],
     });
@@ -331,7 +329,6 @@ fn literal_divisors_drop_the_zero_test() {
     let fin = Arc::new(DeclFacts {
         params: vec![below(65536), ValFact::Any],
         ret: ValFact::Any,
-        elems: vec![],
         lens: vec![],
         insts: vec![],
     });
@@ -369,7 +366,6 @@ fn object_code_depends_on_the_facts_it_read() {
     let fin = |n: u128| DeclFacts {
         params: vec![below(n), below(n)],
         ret: ValFact::Any,
-        elems: vec![],
         lens: vec![],
         insts: vec![],
     };

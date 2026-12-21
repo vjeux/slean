@@ -2277,3 +2277,52 @@ fn an_array_of_nested_structures_from_another_module_has_leans_layout() {
     }
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+/// spec 015 FR69: an array inside a value that another module made, a pair or a structure's first
+/// or third field, has Lean's layout when it goes to a function that also takes an array made
+/// here. (A pass that stored an array's structures in place took both for its own: the first three
+/// programs printed `false`.) An array the other module returns itself, or its closure does, too.
+#[test]
+fn an_array_inside_another_modules_value_has_leans_layout() {
+    let pick = |result: &str| branches(&|_| result.to_owned());
+    let other = format!(
+        "structure V where\n  x : UInt64\n  y : UInt64\n\
+         def mkGo : Nat → Array V → Array V\n  | 0, a => a\n  | i+1, a => mkGo i (a.push ⟨7, 8⟩)\n\
+         @[noinline] def mkVs (k : Nat) : Array V := mkGo k #[]\n\
+         structure First where\n  vs : Array V\n  n : Nat\n\
+         structure Third where\n  a : Nat\n  b : Nat\n  vs : Array V\n\
+         @[noinline] def mkPair (k : Nat) : Array V × Nat :=\n{}  (mkVs k, k)\n\
+         @[noinline] def mkFirst (k : Nat) : First :=\n{}  ⟨mkVs k, k⟩\n\
+         @[noinline] def mkThird (k : Nat) : Third :=\n{}  ⟨k, k, mkVs k⟩\n\
+         @[noinline] def mkFun (k : Nat) : Nat → Array V :=\n{}  mkVs\n",
+        pick("(mkVs (k + 1), 1)"),
+        pick("⟨mkVs (k + 1), 1⟩"),
+        pick("⟨1, 2, mkVs (k + 1)⟩"),
+        pick("fun n => mkVs (n + k)"),
+    );
+    let mut wrong = Vec::new();
+    for (tag, theirs) in [
+        ("pair", "(mkPair k).1"),
+        ("first", "(mkFirst k).vs"),
+        ("third", "(mkThird k).vs"),
+        ("itself", "(mkVs k)"),
+        ("closure", "(mkFun k k)"),
+    ] {
+        let main = format!(
+            "import Other\ninstance : Inhabited V := ⟨⟨7, 8⟩⟩\n\
+             def own : Nat → Array V → Array V\n  | 0, a => a\n  | i+1, a => own i (a.push ⟨7, 8⟩)\n\
+             def all (a : Array V) (n : Nat) (acc : Bool) : Bool :=\n  match n with\n  | 0 => acc\n\
+             \x20 | n+1 => all a n (acc && (a[n]!).x == 7 && (a[n]!).y == 8)\n\
+             def main (args : List String) : IO Unit := do\n  let k := args.length + 3\n\
+             \x20 let mine := all (own k #[]) 3 true\n  let theirs := all {theirs} 3 true\n\
+             \x20 (← IO.getStdout).putStrLn s!\"{{mine}} {{theirs}}\"\n"
+        );
+        let [reference, got] = two_module_outcomes(tag, &other, &main);
+        let want = Some((Some(0), "true true\n".to_owned(), String::new()));
+        assert_eq!(reference, want, "the reference: {tag}");
+        if got != want {
+            wrong.push((tag, got));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

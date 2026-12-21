@@ -1099,7 +1099,6 @@ fn compile_module_with(
         alloc_charges: Default::default(),
         single_threaded,
         rc_ann: Default::default(),
-        flat_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: crate::code::FxSet<&Name> = info
@@ -1471,37 +1470,6 @@ fn compile_module_with(
         });
     }
 
-    // `opt::flat_layout::flatten_monomorphic_arrays`: specialize closed-world
-    // monomorphic `Array Struct` onto contiguous `lean_sarray_object` right before lowering!
-    let flat_arr_plan = if executable {
-        let post_rc_funcs: Vec<Arc<Decl>> = prepared.iter().map(|p| p.decl.clone()).collect();
-        let const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
-        let fp = crate::opt::flat_layout::flatten_monomorphic_arrays(
-            &post_rc_funcs,
-            &const_decls,
-            &|f: &Name| env.facts(f),
-        );
-        if !fp.clones.is_empty() {
-            for clone in &fp.clones {
-                clone_map.insert(clone.name().clone(), clone.clone());
-            }
-            jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
-            for clone in &fp.clones {
-                jit.declare_defined(clone, Linkage::Local)?;
-            }
-        }
-        Some(fp)
-    } else {
-        None
-    };
-
-    if let Some(fp) = &flat_arr_plan {
-        for pf in &mut prepared {
-            if let Some(rw) = fp.rewritten.get(pf.decl.name()) {
-                pf.decl = Arc::new(rw.clone());
-            }
-        }
-    }
     // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
     if executable {
         let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
@@ -1515,18 +1483,12 @@ fn compile_module_with(
     // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
     // call, inlined as loops (after the reference-count passes, none of which takes a join point
     // jumping to itself). A loop with a second copy for its numbers in range (spec 047 FR7) stays a
-    // call, its join point would have none, and so does one whose arrays are laid out flat (their
-    // accesses need the function's layout annotations).
+    // call: its join point would have none.
     if executable {
         let at: FxMap<Name, Arc<Decl>> = prepared
             .iter()
             .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
             .collect();
-        let flat = |f: &Name| {
-            flat_arr_plan
-                .as_ref()
-                .is_some_and(|fp| fp.annotations.contains_key(f))
-        };
         let inline = |g: &Name| {
             matches!(jit.env.decl(g).as_deref(), Some(Decl::Extern { ext, .. })
                 if matches!(c_extern_entry(ext), Some(ExternEntry::Standard(_, sym))
@@ -1534,7 +1496,7 @@ fn compile_module_with(
         };
         let versioned = std::cell::RefCell::new(FxMap::<Name, bool>::default());
         let callee = |f: &Name| {
-            let d = at.get(f).filter(|_| !flat(f))?;
+            let d = at.get(f)?;
             let Decl::Fdecl { params, body, .. } = &**d else {
                 return None;
             };
@@ -1568,11 +1530,6 @@ fn compile_module_with(
         jit.declare_mv(plans)?;
     }
     for pf in prepared {
-        if let Some(fp) = &flat_arr_plan
-            && let Some(fann) = fp.annotations.get(pf.decl.name())
-        {
-            jit.flat_ann = fann.clone();
-        }
         jit.alloc_charges = pf.alloc_charges;
         jit.stack_ctors = pf.stack_ctors;
         jit.stack_checks = pf.stack_checks;
@@ -1582,35 +1539,11 @@ fn compile_module_with(
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
         jit.rc_ann = Default::default();
-        jit.flat_ann = Default::default();
         r?;
         stats.functions += 1;
     }
-    if let Some(fp) = &flat_arr_plan {
-        for clone in &fp.clones {
-            if let Some(fann) = fp.annotations.get(clone.name()) {
-                jit.flat_ann = fann.clone();
-            }
-            let r = jit.define(clone);
-            jit.flat_ann = Default::default();
-            r?;
-            stats.functions += 1;
-        }
-    }
     for (d, init, sig) in &consts {
-        let d_eff = flat_arr_plan
-            .as_ref()
-            .and_then(|fp| fp.rewritten.get(d.name()))
-            .map(|rw| Arc::new(rw.clone()))
-            .unwrap_or_else(|| d.clone());
-        if let Some(fp) = &flat_arr_plan
-            && let Some(fann) = fp.annotations.get(d.name())
-        {
-            jit.flat_ann = fann.clone();
-        }
-        let r = jit.define_as(&d_eff, *init, sig.clone());
-        jit.flat_ann = Default::default();
-        r?;
+        jit.define_as(d, *init, sig.clone())?;
     }
     for (n, value, once, ty, sig) in colds {
         define_with(&mut jit, once.cold, sig, &n, |t, _| {

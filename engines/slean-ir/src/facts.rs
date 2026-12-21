@@ -159,9 +159,6 @@ impl ValFact {
 pub struct DeclFacts {
     pub params: Vec<ValFact>,
     pub ret: ValFact,
-    /// The element type `S` of an `Array S` (its head constant), for each parameter and then the
-    /// result; empty when none is an array whose element type is a constant application.
-    pub elems: Vec<Option<Name>>,
     /// The length `n` of a `Vector α n` (a literal), for each parameter and then the result; empty
     /// when none is such a vector.
     pub lens: Vec<Option<u128>>,
@@ -176,20 +173,9 @@ impl DeclFacts {
         DeclFacts {
             params: vec![ValFact::Any; arity],
             ret: ValFact::Any,
-            elems: Vec::new(),
             lens: Vec::new(),
             insts: Vec::new(),
         }
-    }
-
-    /// The element type of parameter `i`, an `Array S`.
-    pub fn param_elem(&self, i: usize) -> Option<&Name> {
-        self.elems.get(i).and_then(Option::as_ref)
-    }
-
-    /// The element type of the result, an `Array S`.
-    pub fn ret_elem(&self) -> Option<&Name> {
-        self.elems.get(self.params.len()).and_then(Option::as_ref)
     }
 
     /// The length of parameter `i`, a `Vector α n`.
@@ -230,7 +216,6 @@ impl DeclFacts {
     pub fn is_informative(&self) -> bool {
         self.ret != ValFact::Any
             || self.params.iter().any(|f| *f != ValFact::Any)
-            || self.elems.iter().any(Option::is_some)
             || self.lens.iter().any(Option::is_some)
             || self.insts.iter().any(|i| *i)
     }
@@ -496,7 +481,6 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
 /// binders (the IR's parameters then do not match them one by one) or says nothing.
 pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<DeclFacts>> {
     let mut params = Vec::with_capacity(arity);
-    let mut elems = Vec::with_capacity(arity + 1);
     let mut lens = Vec::with_capacity(arity + 1);
     let mut insts = Vec::with_capacity(arity);
     let mut t = ty;
@@ -505,17 +489,12 @@ pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<
             return Ok(None);
         };
         params.push(type_fact(x, dom, i)?);
-        elems.push(array_elem(x, dom)?);
         lens.push(vector_len(x, dom)?);
         insts.push(inst);
         t = body;
     }
     let ret = type_fact(x, t, arity)?;
-    elems.push(array_elem(x, t)?);
     lens.push(vector_len(x, t)?);
-    if elems.iter().all(Option::is_none) {
-        elems.clear();
-    }
     if lens.iter().all(Option::is_none) {
         lens.clear();
     }
@@ -525,7 +504,6 @@ pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<
     let f = DeclFacts {
         params,
         ret,
-        elems,
         lens,
         insts,
     };
@@ -538,17 +516,6 @@ fn vector_len<X: Exprs>(x: &mut X, ty: X::E) -> Result<Option<u128>> {
         Some((h, args)) if h == "Vector" && args.len() == 2 => nat_lit(x, args[1]),
         _ => Ok(None),
     }
-}
-
-/// The element type's head constant of `Array S`.
-fn array_elem<X: Exprs>(x: &mut X, ty: X::E) -> Result<Option<Name>> {
-    let Some((h, args)) = head_const(x, ty)? else {
-        return Ok(None);
-    };
-    if h != "Array" || args.len() != 1 {
-        return Ok(None);
-    }
-    Ok(head_const(x, args[0])?.map(|(s, _)| Name::from_dotted(&s)))
 }
 
 /// The kernel type of a `ConstantInfo` object (`ConstantInfo.*Info val`, `val.toConstantVal`,
@@ -1474,29 +1441,10 @@ mod kernel_type_tests {
             vec![Range::bounded(0, 255), Range::bounded(0, 65535)]
         );
         assert_eq!(f.ret, ValFact::Any);
-        assert_eq!(f.param_elem(0), None);
         // More parameters than the type has binders: the IR's parameters do not match them.
         assert_eq!(facts(&lits, 3), None);
         // Nothing to say.
         assert_eq!(facts(&arrow(vec![cnst("Nat")], cnst("Nat")), 1), None);
-    }
-
-    /// spec 047 FR8: an `Array S` parameter or result names its elements' type, for layouts that
-    /// depend on it (multi-version's flat arrays of structures).
-    #[test]
-    fn array_element_types_are_read() {
-        let arrays = arrow(
-            vec![app(cnst("Array"), vec![cnst("Point")]), cnst("Nat")],
-            app(
-                cnst("Array"),
-                vec![app(cnst("Prod"), vec![cnst("Nat"), cnst("Nat")])],
-            ),
-        );
-        let f = facts(&arrays, 2).expect("element facts");
-        assert_eq!(f.param_elem(0), Some(&Name::from_dotted("Point")));
-        assert_eq!(f.param_elem(1), None);
-        assert_eq!(f.ret_elem(), Some(&Name::from_dotted("Prod")));
-        assert_eq!(f.params, vec![ValFact::Any, ValFact::Any]);
     }
 
     /// spec 047 FR9: a `Vector α n` parameter or result has the literal length `n`, and an
@@ -1993,7 +1941,6 @@ mod tests {
         let facts = DeclFacts {
             params: vec![ValFact::Any, ValFact::BelowParam(0), ValFact::BelowParam(0)],
             ret: ValFact::BelowParam(0),
-            elems: vec![],
             lens: vec![],
             insts: vec![],
         };

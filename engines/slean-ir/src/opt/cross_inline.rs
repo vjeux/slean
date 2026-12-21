@@ -1,6 +1,6 @@
 //! Whole-module & cross-module small-callee inlining and constant-argument monomorphic cloning.
 //!
-//! Runs BEFORE `opt::rc_opt` (and before `opt::flat_layout`) on executable AOT modules so that
+//! Runs BEFORE `opt::rc_opt` on executable AOT modules so that
 //! inlined callees and folded `ForInStep`/`Option` cases receive full RC
 //! elimination and branchless reuse optimization.
 
@@ -287,7 +287,7 @@ fn is_small_inlinable_callee(
         return None;
     }
     // Never inline `._boxed` wrappers, `_closed_*` globals, `main`, `Array.*` primitives
-    // (which Cranelift & `opt::flat_layout` lower directly), or self-recursive callees.
+    // (which Cranelift lowers directly), or self-recursive callees.
     if should_skip_caller(name)
         || name.last_str() == Some("main")
         || matches!(
@@ -978,7 +978,7 @@ fn apply_dead_ctor_decs(b: FnBody, to_drop: &FxMap<VarId, Vec<VarId>>) -> FnBody
 /// Beta-reduces single-use `let pv := Pap(g, cap_args); ...; let r := Ap(pv, call_args)` in the
 /// same straight-line block into direct `let r := Fap(g, cap_args ++ call_args)` (eliminating
 /// closure allocation and indirect `lean_apply_N` dispatch, and exposing direct calls to
-/// downstream `flat_layout` and `rc_opt` passes!).
+/// downstream `rc_opt` pass!).
 ///
 /// Ownership parity: `Pap` and `Ap` consume all arguments owned; for any `g` parameter marked
 /// `borrow` (or `IrType::Erased`), an explicit `Dec` is emitted immediately after `Fap` so
@@ -1136,7 +1136,7 @@ fn is_unboxed_scalar_ty(t: &IrType) -> bool {
 /// directly whenever the base function exists with matching parameter count, object return, and
 /// object / erased / unboxed-scalar parameters (e.g. `benchInsertHit._lam_0._boxed` ->
 /// `benchInsertHit._lam_0`, unboxing scalar args at the call site just like `._boxed` does!), so
-/// downstream passes like `rc_opt` and `flat_layout` see straight into the body instead of
+/// downstream passes like `rc_opt` see straight into the body instead of
 /// stopping at the `._boxed` trampoline!
 fn resolve_unboxed_pap_target(
     g: &Name,
