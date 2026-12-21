@@ -1157,6 +1157,48 @@ fn a_natural_addition_has_one_slow_call() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR59: a constructor up to slean-rt's small-object bound (4 KiB) is allocated by the
+/// small-object allocator (`lean_alloc_small_object_core`, which counts its heartbeat), as `lean.h`
+/// allocates small objects: a 200-field structure (1,608 bytes) went through `lean_alloc_object`, a
+/// call, a heartbeat counted apart and its size stored, past mimalloc's 1 KiB.
+#[test]
+fn a_constructor_up_to_four_kib_is_a_small_object() {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    let fields: Vec<String> = (0..200).map(|i| format!("f{i}")).collect();
+    let src = format!(
+        "structure Tpkg.Big where\n  ({} : Nat)\n\n\
+         @[noinline] def Tpkg.big (n : Nat) : Tpkg.Big := ⟨{}⟩\n",
+        fields.join(" "),
+        vec!["n"; 200].join(", ")
+    );
+    let (dir, exe) = module_object_of("small4k", &src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let f = file
+        .symbols()
+        .find(|s| s.name() == Ok("lp_tpkg_Tpkg_big"))
+        .expect("Tpkg.big");
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let (start, end) = (f.address(), f.address() + f.size());
+    let calls = |sym: &str| {
+        section
+            .relocations()
+            .filter(|(off, r)| {
+                (start..end).contains(off)
+                    && matches!(r.target(), RelocationTarget::Symbol(i)
+                        if file.symbol_by_index(i).ok().and_then(|s| s.name().ok()) == Some(sym))
+            })
+            .count()
+    };
+    assert_eq!(
+        calls("lean_alloc_small_object_core"),
+        1,
+        "the small-object allocator"
+    );
+    assert_eq!(calls("lean_alloc_object"), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.

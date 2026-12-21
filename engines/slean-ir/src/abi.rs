@@ -40,8 +40,11 @@ pub const LEAN_EXTERNAL: u8 = 254;
 
 pub const LEAN_CLOSURE_MAX_ARGS: usize = 16;
 pub const LEAN_OBJECT_SIZE_DELTA: usize = 8;
-/// `MI_SMALL_SIZE_MAX` of the bundled mimalloc.
-const MI_SMALL_SIZE_MAX: usize = 128 * 8;
+/// spec 015 FR59: `LEAN_MAX_SMALL_OBJECT_SIZE`, the largest object slean-rt's small-object
+/// allocator (`lean_alloc_small_object_core`) takes, which counts the allocation's heartbeat and
+/// records its size; past it, `lean_alloc_object` (stock's mimalloc build split at mimalloc's
+/// `MI_SMALL_SIZE_MAX`, 1 KiB).
+pub const LEAN_MAX_SMALL_OBJECT_SIZE: usize = 4096;
 pub const LEAN_MAX_SMALL_NAT: usize = usize::MAX >> 1;
 pub const LEAN_RC_STICKY: i32 = i32::MIN + 0x1000_0000;
 const LEAN_RC_INC_MAX: usize = 0x10000;
@@ -1458,7 +1461,7 @@ lean_h! {
 
     pub fn lean_alloc_small_object(sz: usize) -> Obj {
         let sz = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
-        if sz <= MI_SMALL_SIZE_MAX {
+        if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
             return lean_alloc_small_object_core(sz as u32);
         }
         lean_inc_heartbeat();

@@ -3581,12 +3581,13 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(done);
     }
 
-    /// `lean_alloc_ctor` (mimalloc configuration of `lean.h`).
+    /// `lean_alloc_ctor`: slean-rt's small-object allocator up to its bound
+    /// ([`abi::LEAN_MAX_SMALL_OBJECT_SIZE`], spec 015 FR59), as `lean.h`'s small allocator.
     fn alloc_ctor(&mut self, tag: u32, objs: u32, scalar_sz: u32) -> ir::Value {
         let sz = 8 + 8 * objs as usize + scalar_sz as usize;
         let sz1 = sz.div_ceil(8) * 8;
-        let o = if sz1 > 128 * 8 {
-            // `lean_alloc_small_object` past mimalloc's small sizes.
+        let o = if sz1 > abi::LEAN_MAX_SMALL_OBJECT_SIZE {
+            // `lean_alloc_small_object` past the small allocator's sizes.
             self.hb += 1;
             let szv = self.b.ins().iconst(types::I64, sz1 as i64);
             let o = self
