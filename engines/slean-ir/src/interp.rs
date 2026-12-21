@@ -863,6 +863,8 @@ pub fn forget_session(session: u64) {
         // released once the map is not locked any more (the environment's objects are freed then)
         let env = session_envs().write().unwrap().remove(&session);
         drop(env);
+        let imports = session_import_envs().write().unwrap().remove(&session);
+        drop(imports);
     }
 }
 
@@ -930,6 +932,37 @@ pub fn any_session_env() -> Option<Arc<SharedEnv>> {
     last_session_env().read().unwrap().clone()
 }
 
+/// spec 044 FR34: the environments each session's imports made ([`note_bound_session_env`]), which
+/// its interpreter's later runs at top level never replace, unlike its environment
+/// ([`session_envs`], the one it last ran on): compiled code calling back for a declaration of the
+/// session's imports finds it there ([`holder_of`]). A session extending an import base had its
+/// environment replaced by the base's, which lacks the modules the extension read, after its import
+/// recorded the extension: a cold in-process Lake build of Mathlib v4.37 aborted on `unknown
+/// declaration 'Mathlib.Linter.declTypeLinter._lam_0._boxed'` (the session's environment base
+/// 678's, 678 modules, the extension 2,360).
+fn session_import_envs() -> &'static RwLock<FxMap<u64, Vec<Arc<SharedEnv>>>> {
+    static C: OnceLock<RwLock<FxMap<u64, Vec<Arc<SharedEnv>>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// spec 044 FR34: the most import environments a session keeps ([`session_import_envs`]): its
+/// imports are one per session but for a `prepare` request's, and the newest are kept.
+const SESSION_IMPORT_ENVS: usize = 4;
+
+/// The bound session's import environments ([`session_import_envs`]), newest first.
+pub fn session_import_env_list() -> Vec<Arc<SharedEnv>> {
+    let s = abi::session_id();
+    if s == 0 {
+        return Vec::new();
+    }
+    session_import_envs()
+        .read()
+        .unwrap()
+        .get(&s)
+        .map(|es| es.iter().rev().cloned().collect())
+        .unwrap_or_default()
+}
+
 /// spec 044 FR27: records `env` as the bound session's environment ([`session_envs`]), as its
 /// interpreter's first run at top level would: a session's import, which a session taking an import
 /// base makes without evaluating anything (spec 044 FR17), so that compiled code its imports hold
@@ -939,6 +972,21 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
     let s = abi::session_id();
     if s != 0 {
         note_session_env(s, env);
+        // FR34: and among its import environments, which nothing replaces
+        let id = env.identity();
+        let mut m = session_import_envs().write().unwrap();
+        let es = m.entry(s).or_default();
+        if !es.iter().any(|e| e.identity() == id)
+            && let Some(shared) = env.shared()
+        {
+            es.push(shared);
+            if es.len() > SESSION_IMPORT_ENVS {
+                // released once the map is not locked any more
+                let gone = es.remove(0);
+                drop(m);
+                drop(gone);
+            }
+        }
     }
 }
 
@@ -975,6 +1023,7 @@ pub fn holder_of(f: FnId) -> Option<Arc<SharedEnv>> {
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
     session_env()
         .into_iter()
+        .chain(session_import_env_list())
         .chain(recorded_session_envs())
         .chain(registered)
         .find(|e| holds(&**e, f))
@@ -1002,11 +1051,13 @@ pub fn log_no_holder(site: &str, f: FnId) {
         None => "none".to_string(),
     };
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
+    let (i, ih) = count(&session_import_env_list());
     let (r, rh) = count(&recorded_session_envs());
     let (g, gh) = count(&registered);
     t.write(&format!(
         "{site}: no environment holds {} (session {}): active interpreter {active}; session's \
-         environment {session}; recorded {r} ({rh} hold it); registered {g} ({gh})\n",
+         environment {session}; its imports' {i} ({ih} hold it); recorded {r} ({rh}); \
+         registered {g} ({gh})\n",
         name_of(f).display_cpp(),
         abi::session_id(),
     ));
