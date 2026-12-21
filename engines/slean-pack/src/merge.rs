@@ -80,8 +80,10 @@ pub struct MergeOptions<'a> {
     /// Additional `LakeTraces` records (already keyed as `"{pkg}/{rel}"`) overlaid last on top of
     /// any records read from the input packs.
     pub extra_traces: &'a crate::lake_traces::Records,
-    /// When `true`, preserves per-module `PartHashes` (when every surviving module carries one)
-    /// and merges `ProofCache` entries across surviving packs.
+    /// When `true`, preserves per-module `PartHashes` (when every surviving module carries one).
+    /// A package pack holds no `ProofCache` section (spec 017 FR61): the proof-term cache's
+    /// entries are the machine's, its local cache's (FR48), and a cold build of Mathlib merged
+    /// 1.3 GB of them into its package pack (3.70 GB against 2.40 without).
     pub preserve_records: bool,
 }
 
@@ -199,7 +201,6 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     let mut parts: Vec<PartInfo> = Vec::new();
     let mut part_hashes_buf: Vec<u8> = Vec::new();
     let mut all_have_part_hashes = opts.preserve_records;
-    let mut proof_entries: FxHashMap<[u8; 32], Vec<u8>> = FxHashMap::default();
     let mut merged_traces: crate::lake_traces::Records = crate::lake_traces::Records::new();
     let mut merged_ileans: std::collections::BTreeMap<String, Vec<u8>> =
         std::collections::BTreeMap::new();
@@ -308,13 +309,6 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
             }
         }
 
-        if opts.preserve_records
-            && let Some(pc) = adapter::proof_cache(p)
-        {
-            for (k, blob) in crate::records::proof_cache_entries(pc) {
-                proof_entries.insert(k, blob.to_vec());
-            }
-        }
         if let Some(pkg) = opts.pkg_name
             && let Ok((ib, _)) = p.section(SectionKind::Ilean)
             && let Some(sec) = crate::ilean::open(ib)
@@ -431,12 +425,6 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     });
     if all_have_part_hashes && !part_hashes_buf.is_empty() {
         sections.push(adapter::part_hashes_section(part_hashes_buf));
-    }
-    if opts.preserve_records && !proof_entries.is_empty() {
-        let entries: Vec<([u8; 32], Vec<u8>)> = proof_entries.into_iter().collect();
-        sections.push(adapter::proof_cache_section(
-            crate::records::proof_cache_record(entries),
-        ));
     }
     // spec 017 FR62 / DEC-10 / DEC-13: trailing sections outside `content_id` in exact
     // `[Ilean, LakeTraces]` order (`LakeTraces` is always the last section when present).

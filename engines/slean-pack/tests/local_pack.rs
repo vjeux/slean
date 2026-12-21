@@ -1,5 +1,5 @@
 //! spec 017 DEC-13: local package pack compaction, module-override deduplication, record
-//! preservation (`PartHashes`, `ProofCache`, `LakeTraces`), auto-compaction past 64 overlays,
+//! preservation (`PartHashes`, `LakeTraces`; no `ProofCache`), auto-compaction past 64 overlays,
 //! incremental tiny-overlay flushing, and memory-budget spilling.
 
 use slean_olean::image::{Image, Part};
@@ -94,7 +94,7 @@ fn make_module_pack(
 }
 
 /// spec 017 DEC-13: cold merge produces one `<Pkg>.package.slean` holding all modules, their
-/// `PartHashes`, merged `ProofCache`, and `LakeTraces`; a subsequent overlay compaction replaces
+/// `PartHashes` and `LakeTraces` (no `ProofCache`); a subsequent overlay compaction replaces
 /// the shadowed module without duplicating it and prunes loose overlays + empty subdirectories.
 #[test]
 fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
@@ -171,10 +171,12 @@ fn local_pack_compacts_overlays_with_override_dedup_and_preserves_records() {
         adapter::part_hashes_of(&pkg2, row_c).unwrap(),
         vec![(".olean", c_hash)]
     );
-    // Verify proof cache merged with newer entry winning on duplicate key `k2`.
-    let pc = adapter::proof_cache(&pkg2).unwrap();
-    assert_eq!(records::proof_cache_find(pc, &k1), Some(&b"p1"[..]));
-    assert_eq!(records::proof_cache_find(pc, &k2), Some(&b"new"[..]));
+    // spec 017 FR61: no proof-term cache entry, which the modules' packs held, in the package
+    // pack (the cache's entries are the machine's local cache's).
+    assert!(adapter::proof_cache(&pkg2).is_none());
+    assert!(
+        adapter::proof_cache(&p_a).is_some_and(|pc| records::proof_cache_find(pc, &k1).is_some())
+    );
     // Verify LakeTraces updated cleanly.
     let traces2 = lake_traces::read_pack(&stats2.pack_path).unwrap();
     assert_eq!(traces2["Pkg/lib/lean/Pkg/A.trace"].data, b"ta");
