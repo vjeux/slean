@@ -1443,15 +1443,20 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
 /// `.hash` file beside it).
 pub fn held_part_identity(path: &std::path::Path) -> Option<String> {
     let (pack, row, _) = part_holder(path)?;
+    Some(identity(&pack, row))
+}
+
+/// [`held_part_identity`] of module row `row` of `pack`.
+fn identity(pack: &Pack, row: u32) -> String {
     let id: String = pack.content_id[..16]
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    Some(if pack.profile == Profile::Module as u8 {
+    if pack.profile == Profile::Module as u8 {
         id
     } else {
         format!("{id}:{row}")
-    })
+    }
 }
 
 /// spec 015 FR4, spec 017 FR50: Lake's hash of the module part file at `path` when a pack holds
@@ -1468,6 +1473,32 @@ pub fn held_part_hash(path: &std::path::Path) -> Option<u64> {
         .find_map(|(s, h)| (s == suffix).then_some(h))
 }
 
+/// spec 015 FR4, spec 017 FR50: slean-ir's IR hash of the module part file at `path` when a pack
+/// holds it and the file system does not: [`held_part_hash`] of the module's `.ir` part (the module
+/// system's IR) when `path`'s extension replaced by `ir` names a part of the same module, else of
+/// the part `path` names, else, in a pack without Lake's records, `pk` and its
+/// [`held_part_identity`]. The pack is looked up once: the three lookups walked the directories
+/// above the module three times, for each module of an ahead-of-time library an import reads (1.5%
+/// of a cold `import Mathlib`'s instructions).
+pub fn held_ir_hash(path: &std::path::Path) -> Option<String> {
+    let (pack, row, level) = part_holder(path)?;
+    let hashes = part_hashes_of(&pack, row);
+    let hash = |suffix: &str| {
+        let hashes = hashes.as_ref()?;
+        hashes.iter().find_map(|&(s, h)| (s == suffix).then_some(h))
+    };
+    let stem = |p: &std::path::Path| {
+        p.to_str()
+            .and_then(part_stem)
+            .map(|(stem, _)| stem.to_owned())
+    };
+    let ir = (stem(&path.with_extension("ir")) == stem(path)).then(|| hash(".ir"));
+    let found = ir
+        .flatten()
+        .or_else(|| hash(PART_FILE_SUFFIXES[usize::from(level)]));
+    Some(found.map_or_else(|| format!("pk{}", identity(&pack, row)), |h| h.to_string()))
+}
+
 /// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
 const PART_FILE_SUFFIXES: [&str; 5] = [
     ".olean",
@@ -1477,19 +1508,23 @@ const PART_FILE_SUFFIXES: [&str; 5] = [
     ".ir",
 ];
 
+/// The module's path without its part's suffix, and the part's level, of the module part file `s`
+/// (a module pack `X.slean` stands for level 0).
+fn part_stem(s: &str) -> Option<(&str, u8)> {
+    if let Some(stem) = s.strip_suffix(".slean") {
+        return Some((stem, 0));
+    }
+    PART_FILE_SUFFIXES
+        .iter()
+        .zip(0u8..)
+        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))
+}
+
 /// The pack holding the module part file at `path`, the module's row there and the part's level
 /// ([`held_part_file`]'s lookup, nothing decoded): the module's own module pack `X.slean`, else a
 /// package pack of a directory above it holding the module by its name there.
 fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)> {
-    let s = path.to_str()?;
-    let (stem, level) = if let Some(stem) = s.strip_suffix(".slean") {
-        (stem, 0u8)
-    } else {
-        PART_FILE_SUFFIXES
-            .iter()
-            .zip(0u8..)
-            .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
-    };
+    let (stem, level) = part_stem(path.to_str()?)?;
     let own = std::path::PathBuf::from(format!("{stem}.slean"));
     if let Some(pack) = open_mapped(&own)
         && pack.profile == Profile::Module as u8

@@ -792,6 +792,7 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
 /// same in the module's own pack and once that pack is compacted into its package pack. The
 /// package pack's identity (`held_part_identity`, the key before) changes with the compaction, so
 /// every module of a compacted package (Mathlib's) was stale in its library and it never loaded.
+/// slean-ir's IR hash of a held module (`held_ir_hash`, its pack looked up once) is that hash.
 #[test]
 fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     let lib = tmp_dir("held-hash");
@@ -807,6 +808,7 @@ fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     // A part the module has no record of (no `.ir` in this pack).
     assert_eq!(adapter::held_part_hash(&lib.join("Pkg/A.ir")), None);
     let loose = adapter::held_part_identity(&a).unwrap();
+    assert_eq!(adapter::held_ir_hash(&a), Some(a_hash.to_string()));
 
     let stats = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
     assert_eq!(stats.overlays_compacted, 2);
@@ -814,6 +816,7 @@ fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
     assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
     assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
+    assert_eq!(adapter::held_ir_hash(&b), Some(b_hash.to_string()));
     let _ = std::fs::remove_dir_all(&lib);
 }
 
