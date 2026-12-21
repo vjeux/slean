@@ -1,0 +1,13 @@
+# The session server keeps the code of `X.h` it compiled for `Warm.lean`, which calls `M.g`; `after/`
+# then changes `M.g` alone. What runs next must call the new `M.g`.
+name = "stale"
+defaultTargets = ["X"]
+
+[[lean_lib]]
+name = "M"
+
+[[lean_lib]]
+name = "X"
+
+[[lean_lib]]
+name = "Check"
