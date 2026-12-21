@@ -14,7 +14,8 @@ use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, infer, inst, level};
 use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
 use slean_term::{
-    BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, StrId, Terms as _, TermsMut as _,
+    BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, StrId, Terms as _,
+    TermsMut as _,
 };
 
 #[inline]
@@ -934,6 +935,18 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
     }
 }
 
+/// `isPrivateName n` (Lean/PrivateName.lean): `_private` at the root of `n`.
+fn is_private_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut n: NameId) -> bool {
+    let header = C::static_name(chk, "_private");
+    while n != header {
+        n = match chk.st.name_view(n) {
+            NameView::Str(p, _) | NameView::Num(p, _) => p,
+            NameView::Anonymous => return false,
+        };
+    }
+    true
+}
+
 /// Whether `term` blocks implicit lambda introduction (`Lean.Elab.Term.blockImplicitLambda`,
 /// `src/Lean/Elab/Term/TermElabM.lean`).
 #[inline]
@@ -1227,6 +1240,11 @@ fn elab_term_inner<C: ArenaCtx>(
                     }
                 }
             };
+            // `isInaccessiblePrivateName ctor`, an error in a public scope or from another module:
+            // Lean's elaborator decides.
+            if is_private_name(chk, ctor_name) {
+                return decline("elab_anonymous_ctor: a private constructor");
+            }
             let ctor = elab_const_head(chk, ctor_name, None)?;
             // `withMacroExpansion stx (Ctor args) (elabTerm (Ctor args))`: the application's node
             // around the constructor's own.
