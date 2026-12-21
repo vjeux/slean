@@ -1935,6 +1935,14 @@ impl MCtx {
         self.ngen.idx += 1;
     }
 
+    /// Forgets the entries the question filed in Meta's caches (spec 027 FR45): once Lean's code
+    /// the question ran has seen them written there, or emptied them (Meta's `modifyEnv`), its
+    /// later inferences and `getFunInfo`s follow the caches as that code left them.
+    pub fn forget_lean_caches(&mut self) {
+        self.lean_infer_seen.clear();
+        self.lean_fun_info_seen.clear();
+    }
+
     /// `mkAuxMVar lctx ty numScopeArgs`: a natural metavariable at the current depth.
     pub(crate) fn mk_fresh_aux_mvar(
         &mut self,

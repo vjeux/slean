@@ -19,7 +19,7 @@ slean_base::session_cache! {
 
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
-    static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
+    pub(super) static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
     /// The constant the run declined for, to realize before running the call again ([`want`]).
     static WANTED: std::cell::RefCell<Option<Realize>> = const { std::cell::RefCell::new(None) };
     /// An interrupt Lean's code met inside the run, which the engine cannot pass on
@@ -717,7 +717,7 @@ fn call<T>(
 }
 
 /// [`call`] with `run` in place of a Lean closure: Rust code of Lean's (a port), given the term.
-fn call_with<T>(
+pub(super) fn call_with<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ctx: Option<slean_meta_arena::simp::CallCtx>,
@@ -1212,7 +1212,7 @@ fn dstep_to_step(s: slean_meta_arena::simp::DStep) -> slean_meta_arena::simp::St
 /// `x` instantiated in `mctx`, decoded by the lent decoder, the engine's variables (by their
 /// names, `names`) given back, and the metavariables the closure made that it names declared to
 /// the engine ([`import_mvars`]): `None` where it cannot be.
-fn decode_term(
+pub(super) fn decode_term(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     names: &FxHashMap<NameId, ExprId>,

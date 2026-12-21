@@ -14,6 +14,8 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
+#[path = "../grind/preprocess_host.rs"]
+pub(crate) mod preprocess_host;
 
 use slean_base::session_cache::Fresh as _;
 slean_base::session_cache! {
@@ -2287,9 +2289,7 @@ fn run(
                     s.cache_order.push(k);
                 }
                 let res = match entry {
-                    Entry::Simp => {
-                        slean_meta_arena::simp::simp(chk, &mut s, id).map(Answer::Result)
-                    }
+                    Entry::Simp => preprocess_host::simp(chk, &mut s, id).map(Answer::Result),
                     Entry::Dsimp => {
                         slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
                     }

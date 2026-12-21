@@ -282,12 +282,3 @@ pub fn entry_goal_get_active_match_eq_theorems(
 ) -> Res<LArray<EMatchTheorem>> {
     goal_get_active_match_eq_theorems(m, &goal)
 }
-
-/// `abstractNestedProofs e` (`Types.lean`): `Meta.abstractNestedProofs e` (cached).
-pub fn grind_abstract_nested_proofs(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
-    crate::meta::abstract_nested_proofs::abstract_nested_proofs(
-        m.inner_mut().inner_mut().inner_mut(),
-        &e,
-        true,
-    )
-}

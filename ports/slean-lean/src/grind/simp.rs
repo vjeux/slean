@@ -10,6 +10,7 @@
 use crate::grind::goal_types::push_new_fact_core;
 use crate::grind::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
 use crate::m;
+use crate::meta::arena::simp_native::preprocess_host::{self, Pass};
 use crate::name;
 use lean_obj::Nat;
 use lean_types::List;
@@ -63,35 +64,16 @@ pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `preprocessImpl e` (`lean_grind_preprocess`): `e` normalized, its auxiliary markers and
-/// annotations erased or folded, canonicalized and shared, with the proof of the rewrite.
+/// annotations erased or folded, canonicalized and shared, with the proof of the rewrite. Its
+/// definitional passes, `Sym.unfoldReducible` to `Sym.normalizeLevels`, are native (spec 027
+/// FR45): in the native question of the legacy normalizer's `simp` call, else (the `Sym`
+/// normalizer's; a trace option or the profiler, which see the order of their effects) in one of
+/// their own.
 #[lean_obj::lean_export("Lean.Meta.Grind.preprocessImpl", symbol = "lean_grind_preprocess", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e = instantiate_mvars(meta(g), e);
-    let r = simp_core(grind(g), e.clone())?;
-    let e2 = instantiate_mvars(meta(g), r.expr().clone());
-    let e2 = crate::sym::sym_m::entry_unfold_reducible(meta(g), e2)?;
-    let e2 = crate::grind::types_misc2::grind_abstract_nested_proofs(grind(g), e2)?;
-    let e2 = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
-    let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e2);
-    use slean_meta_arena::grind::preprocess::{
-        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PRE_MATCH_COND, FLAG_PROJ, FLAG_SIMP_MATCH_DISCRS,
-        FLAG_UNNORM_LEVEL,
-    };
-    let e2 = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
-        crate::grind::util::erase_irrelevant_mdata(core(g), e2)?
-    } else {
-        e2
-    };
-    let e2 = if flags & FLAG_PROJ != 0 {
-        crate::grind::util::fold_projs(meta(g), e2)?
-    } else {
-        e2
-    };
-    let e2 = if flags & (FLAG_UNNORM_LEVEL | FLAG_PROJ) != 0 {
-        crate::sym::util::entry_normalize_levels(core(g), e2)?
-    } else {
-        e2
-    };
+    let (r, e2, flags) = native_passes(g, &e)?;
+    use slean_meta_arena::grind::preprocess::{FLAG_PRE_MATCH_COND, FLAG_SIMP_MATCH_DISCRS};
     let (e2, r) = if flags & FLAG_SIMP_MATCH_DISCRS != 0 {
         let r2 = crate::grind::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
         let r = crate::simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
@@ -115,6 +97,61 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
         })?;
     }
     Ok(r.with_expr(e2))
+}
+
+/// `preprocessImpl`'s `simpCore e` and its definitional passes (spec 027 FR45): the result, the
+/// term the passes leave, and the match gadgets that term holds.
+fn native_passes(g: &mut GoalM<'_>, e: &Expr) -> Res<(SimpResult, Expr, u8)> {
+    let in_question = is_legacy_normalizer(core(g))? && !observed(core(g));
+    let (r, flags) = if in_question {
+        let cfg = crate::meta::basic::MetaOps::config_ref(meta(g)).clone();
+        preprocess_host::with_post_simp(cfg, || simp_core(grind(g), e.clone()))
+    } else {
+        (simp_core(grind(g), e.clone()), None)
+    };
+    let r = r?;
+    if let Some(flags) = flags {
+        let e2 = r.expr().clone();
+        return Ok((r, e2, flags));
+    }
+    let e2 = instantiate_mvars(meta(g), r.expr().clone());
+    let (e2, flags) = native_preprocess_marked(grind(g), e2, Pass::PostSimp)?;
+    Ok((r, e2, flags))
+}
+
+/// Whether a trace option or the profiler is on: each sees the order of what grind's passes and
+/// the `simp` call before them do, which one native question for both would change.
+fn observed(m: &mut CoreM<'_>) -> bool {
+    use lean_types::lean::data::options::OptionsApi as _;
+    let opts = crate::core::rt::core_m::CoreOps::options(m);
+    let (name, default) = crate::core::rt::imports::bool_option(
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    );
+    opts.has_trace() || crate::core::rt::options::get_bool(&opts, &name, default)
+}
+
+/// One of grind's native preprocessing questions on `e` (spec 027 FR45), in a `SimpM` over the
+/// grind context's `simp` context and methods and an empty state: the term, and for
+/// [`Pass::PostSimp`] the match gadgets it holds.
+pub(crate) fn native_preprocess(m: &mut GrindM<'_>, e: Expr, pass: Pass) -> Res<(Expr, u8)> {
+    use lean_types::lean::meta::tactic::grind::types::ContextApi;
+    let ctx = m.inner().ctx().clone();
+    let (sctx, methods) = (ctx.simp().clone(), ctx.simp_methods().clone());
+    let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
+    preprocess_host::preprocess(meta_m, sctx, empty_simp_state(), methods, &e, pass)
+}
+
+/// [`native_preprocess`] under the profiler's "grind mark subsingleton", which Lean's
+/// `markNestedSubsingletons` runs under.
+pub(crate) fn native_preprocess_marked(m: &mut GrindM<'_>, e: Expr, pass: Pass) -> Res<(Expr, u8)> {
+    let flags = std::rc::Rc::new(std::cell::Cell::new(0));
+    let out = flags.clone();
+    let e = crate::grind::handles::profileit_grind(m, "grind mark subsingleton", move |m| {
+        let (e, f) = native_preprocess(m, e.clone(), pass)?;
+        out.set(f);
+        Ok(e)
+    })?;
+    Ok((e, flags.get()))
 }
 
 /// `pushNewFact' prop proof generation`: the fact preprocessed (its proof cast along the
@@ -152,31 +189,12 @@ pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()>
     push_new_fact_prime(g, prop, proof, generation)
 }
 
-/// `preprocessLight e`: the light pipeline (no normalizer).
+/// `preprocessLight e`: the light pipeline (no normalizer), its definitional passes native (spec
+/// 027 FR45).
 #[lean_obj::lean_export("Lean.Meta.Grind.preprocessLight", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
-    let e = crate::sym::sym_m::entry_unfold_reducible(meta(g), e)?;
-    let e = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
-    let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e);
-    use slean_meta_arena::grind::preprocess::{
-        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PROJ, FLAG_UNNORM_LEVEL,
-    };
-    let e = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
-        crate::grind::util::erase_irrelevant_mdata(core(g), e)?
-    } else {
-        e
-    };
-    let e = if flags & FLAG_PROJ != 0 {
-        crate::grind::util::fold_projs(meta(g), e)?
-    } else {
-        e
-    };
-    let e = if flags & (FLAG_UNNORM_LEVEL | FLAG_PROJ) != 0 {
-        crate::sym::util::entry_normalize_levels(core(g), e)?
-    } else {
-        e
-    };
+    let (e, _) = native_preprocess_marked(grind(g), e, Pass::Light)?;
     let e = crate::sym::canon::sym_canon(sym(g), e)?;
     crate::sym::sym_m::share_common(sym(g), e)
 }
