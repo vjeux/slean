@@ -1211,10 +1211,7 @@ pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         if is_trivially_whnf_after_easy(m, &e, true) {
             return Ok(e);
         }
-        match crate::meta::whnf_shadow::whnf_native(m, &e, true)? {
-            Some(r) => Ok(r),
-            None => Ok(e),
-        }
+        crate::meta::whnf_shadow::whnf_native(m, &e, true)
     })
 }
 
@@ -1910,10 +1907,7 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
             let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
                 m.check_system("whnf")?;
-                let r = match crate::meta::whnf_shadow::whnf_native(m, &e, false)? {
-                    Some(r) => r,
-                    None => e.clone(),
-                };
+                let r = crate::meta::whnf_shadow::whnf_native(m, &e, false)?;
                 cache(m, use_cache, &e, r)
             };
             if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
