@@ -126,14 +126,8 @@ pub fn repo_root() -> PathBuf {
 /// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
 /// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
 /// also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`), unstable on stable rustc
-/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed; and
-/// (spec 035 FR12) thread-local accesses through TLS descriptors, which only x86-64 Linux's
-/// shared library changes.
-pub const CONFIG_RUSTFLAGS: &[&str] = &[
-    "-Zthreads=8",
-    "-Zallow-features=",
-    "-Cllvm-args=-enable-tlsdesc",
-];
+/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed.
+pub const CONFIG_RUSTFLAGS: &[&str] = &["-Zthreads=8", "-Zallow-features="];
 
 /// spec 004 FR35: the flags a build that sets `RUSTFLAGS` starts from, which replace the
 /// configuration's (cargo reads one or the other): `RUSTFLAGS` when set (`env`), else the
@@ -485,9 +479,9 @@ mod build_stamp_tests {
 
     /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
     /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
-    /// allowed) and (spec 035 FR12) the TLS descriptors, and a build that sets `RUSTFLAGS` starts
-    /// from those flags unless `RUSTFLAGS` is set already (positive control: a set `RUSTFLAGS` is
-    /// kept as it is).
+    /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
+    /// set already (positive control: a set `RUSTFLAGS` is kept as it is). spec 035 FR12: neither
+    /// the configuration nor the release's Linux step turns on TLS descriptors.
     #[test]
     fn every_build_gets_the_parallel_front_end() {
         let config = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
@@ -507,10 +501,16 @@ mod build_stamp_tests {
                 .lines()
                 .any(|l| l.trim() == "RUSTC_BOOTSTRAP = \"1\"")
         );
-        assert_eq!(
-            base_rustflags_from(None),
-            "-Zthreads=8 -Zallow-features= -Cllvm-args=-enable-tlsdesc"
-        );
+        assert_eq!(base_rustflags_from(None), "-Zthreads=8 -Zallow-features=");
+        // spec 035 FR12: no TLS descriptors, for the builds here or the release's own flags
+        let release =
+            std::fs::read_to_string(repo_root().join(".github/workflows/release.yml")).unwrap();
+        for (file, text) in [(".cargo/config.toml", &config), ("release.yml", &release)] {
+            assert!(
+                !text.contains("enable-tlsdesc"),
+                "{file} turns on TLS descriptors"
+            );
+        }
         assert_eq!(base_rustflags_from(Some("-Cfoo".into())), "-Cfoo");
     }
 }

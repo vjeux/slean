@@ -151,6 +151,26 @@ pub fn wrapper_main() -> ! {
         eprintln!("{WRAPPER_NAME}: linking {} failed", out.display());
         std::process::exit(code);
     }
+    if cfg!(target_os = "linux") {
+        match uses_tls_descriptors(&tmp) {
+            Ok(false) => {}
+            Ok(true) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!(
+                    "{WRAPPER_NAME}: {} reaches its thread-locals through TLS descriptors \
+                     (R_X86_64_TLSDESC: code compiled with -enable-tlsdesc), which clobber vector \
+                     registers in a process that loads it late under glibc before 2.40 (spec 035 FR12)",
+                    out.display()
+                );
+                std::process::exit(1);
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     // spec 035 FR12: a library that needs static TLS is refused by `dlopen` in a process whose
     // static TLS surplus is smaller than its thread-local block (every process that loads it after
     // start-up: Python, a test harness, a plugin host).
@@ -417,6 +437,24 @@ fn static_tls_in<'a, R: object::ReadRef<'a>>(data: R) -> object::read::Result<bo
     Ok(false)
 }
 
+/// spec 035 FR12: whether the x86-64 ELF shared library `path` reaches a thread-local through a TLS
+/// descriptor (an `R_X86_64_TLSDESC` relocation: code compiled with `-enable-tlsdesc`). Loaded
+/// after start-up, its descriptors resolve to glibc's `_dl_tlsdesc_dynamic`, which before glibc
+/// 2.40 (BZ #31372) does not preserve the vector registers the compiler keeps live across the
+/// access: a thread's first access can change its caller's values.
+pub fn uses_tls_descriptors(path: &Path) -> Result<bool, String> {
+    use object::read::Object;
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let cache = object::read::ReadCache::new(file);
+    let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(f.architecture() == object::Architecture::X86_64
+        && f.dynamic_relocations().is_some_and(|mut relocs| {
+            relocs.any(|(_, r)| {
+                matches!(r.flags(), object::RelocationFlags::Elf { r_type } if r_type == object::elf::R_X86_64_TLSDESC)
+            })
+        }))
+}
+
 /// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),
 /// not stock Lean's.
 pub fn is_sleans(path: &Path) -> Result<bool, String> {
@@ -531,10 +569,18 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     }
     if !is_sleans(&lib.join(SONAME))? {
         bad.push(format!("lib/lean/{SONAME} is not slean's"));
-    } else if cfg!(target_os = "linux") && needs_static_tls(&lib.join(SONAME))? {
-        bad.push(format!(
-            "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
-        ));
+    } else if cfg!(target_os = "linux") {
+        if needs_static_tls(&lib.join(SONAME))? {
+            bad.push(format!(
+                "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
+            ));
+        }
+        if uses_tls_descriptors(&lib.join(SONAME))? {
+            bad.push(format!(
+                "lib/lean/{SONAME} uses TLS descriptors, unsafe when loaded late under glibc \
+                 before 2.40 (spec 035 FR12)"
+            ));
+        }
     }
     for alias in ALIASES {
         if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
@@ -606,6 +652,36 @@ mod tests {
         assert!(super::static_tls_in(&elf_with_dt_flags(0x18)[..]).unwrap());
         assert!(!super::static_tls_in(&elf_with_dt_flags(0x08)[..]).unwrap());
         assert!(super::static_tls_in(&b"not an ELF file at all, long enough"[..]).is_err());
+    }
+
+    /// spec 035 FR12: a library whose thread-locals go through TLS descriptors is told from one
+    /// whose accesses call `__tls_get_addr` (the C compiler's `gnu2` and `gnu` TLS dialects of the
+    /// same source).
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn tls_descriptors_are_read_from_the_dynamic_relocations() {
+        let dir = std::env::temp_dir().join(format!("slean-tlsdesc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("t.c");
+        std::fs::write(&src, "__thread int x; int *get(void) { return &x; }\n").unwrap();
+        for (dialect, want) in [("gnu2", true), ("gnu", false)] {
+            let lib = dir.join(format!("{dialect}.so"));
+            let status = std::process::Command::new("cc")
+                .args([
+                    "-shared",
+                    "-fPIC",
+                    "-O1",
+                    &format!("-mtls-dialect={dialect}"),
+                ])
+                .arg(&src)
+                .arg("-o")
+                .arg(&lib)
+                .status()
+                .unwrap();
+            assert!(status.success(), "{dialect}: cc failed");
+            assert_eq!(super::uses_tls_descriptors(&lib), Ok(want), "{dialect}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into
