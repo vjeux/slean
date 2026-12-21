@@ -43,8 +43,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
         let t = self.check_node(v)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
-        // for that declaration alone: it is not kept (spec 014 FR15).
-        if self.mode_uses == mode_mark {
+        // for that declaration alone, and a query skips universe-parameter scope checks
+        // (`check_level` returns early when `self.query` is true), so neither may write
+        // `Memo::checked` (spec 014 FR15, FR20).
+        if !self.query && self.mode_uses == mode_mark {
             let tag = if self.scoped == mark {
                 LevelsId::EMPTY.0
             } else {
@@ -273,7 +275,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.close(x);
         }
         let ok = r?;
-        if ok && self.mode_uses == mode_mark {
+        if ok && !self.query && self.mode_uses == mode_mark {
             // The lambda is well-typed. Only a value's own type is kept for it, never a type it was
             // checked against (the context gave that one, its universe parameters and locals, and a
             // later comparison with another context's expected type need not find the two equal);
