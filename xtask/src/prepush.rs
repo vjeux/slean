@@ -347,25 +347,40 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for f in files {
         let mut parts = f.split('/');
-        let pkg = match (parts.next(), parts.next()) {
-            (Some("crates" | "engines" | "ports"), Some(name)) => name.to_string(),
+        // A package's directory: `xtask`, or `crates/<name>`, `engines/<name>` or `ports/<name>`
+        // (its manifest is where the path says, not always under crates/).
+        let dir = match (parts.next(), parts.next()) {
+            (Some(top @ ("crates" | "engines" | "ports")), Some(name)) => format!("{top}/{name}"),
             (Some("xtask"), _) => "xtask".to_string(),
             _ => continue,
         };
-        if repo_root()
-            .join(if pkg == "xtask" {
-                "xtask".to_string()
-            } else {
-                format!("crates/{pkg}")
-            })
-            .join("Cargo.toml")
-            .is_file()
-            && !out.contains(&pkg)
-        {
+        let pkg = dir.rsplit('/').next().unwrap_or(&dir).to_string();
+        if repo_root().join(&dir).join("Cargo.toml").is_file() && !out.contains(&pkg) {
             out.push(pkg);
         }
     }
     out
+}
+
+/// spec 004 FR66 (DEC-7's one exception): the trusted kernel's directories. A push that touches
+/// one runs the kernel's tests before it lands.
+const TCB_DIRS: &[&str] = &["engines/slean-kernel/", "ports/slean-kernel-lean/"];
+
+/// Whether the pushed files touch the trusted kernel.
+fn touches_tcb(files: &[&str]) -> bool {
+    files
+        .iter()
+        .any(|f| TCB_DIRS.iter().any(|d| f.starts_with(d)))
+}
+
+/// spec 004 FR66: the kernel's tests, its adversarial soundness suites among them (`builtins`,
+/// `soundness`, `bad_prelude`, … and slean-kernel-lean's `spec` and `nbe_bridge`: a superset of
+/// fast-gate's `SOUNDNESS_SUITES`), seconds once built.
+fn tcb_tests() -> Result<(), String> {
+    eprintln!(
+        "pre-push: the push touches the trusted kernel: cargo test -p slean-kernel -p slean-kernel-lean (spec 004 FR66)"
+    );
+    cargo(&["test", "-p", "slean-kernel", "-p", "slean-kernel-lean"])
 }
 
 /// The seconds each pre-push phase took, written to `target/prepush-timings.txt` when the run
@@ -712,6 +727,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         crate::elab_smoke::pre_push(&repo_root(), &files)?;
         crate::proof_check::pre_push(&repo_root(), &files)?;
     }
+    // spec 004 FR66 (DEC-7's one exception): a push touching the trusted kernel runs the kernel's
+    // tests before it lands, the lander's union included; every other push runs none.
+    phases.start("tcb");
+    if incoming.is_none() && sides.is_none() {
+        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
+        let files: Vec<&str> = changed.lines().collect();
+        if touches_tcb(&files) {
+            tcb_tests()?;
+        }
+    }
     phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
@@ -929,8 +954,34 @@ fn resurrected_files<'a>(
 mod tests {
     use super::{
         Phases, check_args, check_unique_swaps, clean_index, declares_thread_locals,
-        resurrected_files, retry_build_reason, untracked_sources,
+        resurrected_files, retry_build_reason, touched_packages, touches_tcb, untracked_sources,
     };
+
+    /// spec 004 FR66: a push touching the trusted kernel (slean-kernel, slean-kernel-lean) runs its
+    /// tests; a push elsewhere (even next to it) does not. And `--tests` finds the packages under
+    /// engines/ and ports/, not only under crates/ (it ran nothing for them before).
+    #[test]
+    fn a_push_touching_the_kernel_runs_its_tests() {
+        assert!(touches_tcb(&["engines/slean-kernel/src/lib.rs"]));
+        assert!(touches_tcb(&[
+            "README.md",
+            "ports/slean-kernel-lean/src/nbe.rs"
+        ]));
+        assert!(!touches_tcb(&["engines/slean-kernel-extra/src/lib.rs"]));
+        assert!(!touches_tcb(&[
+            "ports/slean-lean/src/meta/whnf.rs",
+            "specs/014-kernel/spec.md"
+        ]));
+        assert_eq!(
+            touched_packages(&[
+                "engines/slean-kernel/src/lib.rs",
+                "ports/slean-lean/src/lib.rs",
+                "xtask/src/main.rs",
+                "README.md"
+            ]),
+            vec!["slean-kernel", "slean-lean", "xtask"]
+        );
+    }
 
     /// spec 003 FR22: pre-push runs the thread-locals' gate when a changed Rust file declares a
     /// thread-local, as an entry of `thread_local!` or `session_cache!` (or a macro writing one),

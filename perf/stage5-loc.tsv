@@ -1,7 +1,8 @@
 # spec 004 FR65: Stage 4–5's one-way line ratchet. The lines of the .rs files under each path
 # never rise above its ceiling here; pre-push refuses a push that grows a path against main (a
 # directory grows only by code moved from another, on a `Stage5-move:` line of a commit message;
-# the total never) or raises a ceiling. A deletion lowers them: `cargo xtask stage5-ratchet --write`.
+# the total never, but for a correctness fix: a `Soundness-Fix:` or `Correctness-Fix:` line) or
+# raises a ceiling. A deletion lowers them: `cargo xtask stage5-ratchet --write`.
 path	ceiling
 ports/slean-lean/src	953368
 ports/slean-lean/src/elab	146968

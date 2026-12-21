@@ -21,7 +21,8 @@ pub const USAGE: &str = "  stage5-ratchet [--write]
       is over its ceiling there. --write lowers each ceiling to its count (never raises one).
       Pre-push refuses a push that grows a count against origin/main, or raises or drops a
       ceiling; a directory grows (and its ceiling rises) only by code moved from another (a
-      `Stage5-move:` line in a commit message), the total never.
+      `Stage5-move:` line in a commit message), the total never; a correctness fix (a
+      `Soundness-Fix:` or `Correctness-Fix:` line, spec 006 FR16) may grow any count.
 ";
 
 /// The ceilings' table.
@@ -30,6 +31,22 @@ pub const TSV: &str = "perf/stage5-loc.tsv";
 /// A commit message's line that declares a move of code between the table's directories: the
 /// only growth a directory may have (the total still may not grow).
 const MOVE_LINE: &str = "Stage5-move:";
+
+/// A commit message's lines that declare a correctness fix (spec 006 FR16: correctness first): a
+/// push carrying one may grow any count and raise any ceiling, so that a soundness fix never has to
+/// delete unrelated code to land.
+const CORRECTNESS_LINES: &[&str] = &["Soundness-Fix:", "Correctness-Fix:"];
+
+/// What a push may loosen.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Allow {
+    /// No growth and no raised ceiling.
+    Nothing,
+    /// A declared move: a directory may grow and its ceiling rise, a total may not.
+    Moves,
+    /// A declared correctness fix: any count may grow and any ceiling rise.
+    Everything,
+}
 
 /// The table's rows: each path and its ceiling, in the table's order.
 fn parse(text: &str) -> Result<Vec<(String, u64)>, String> {
@@ -163,19 +180,23 @@ fn growth(numstat: &str, rows: &[(String, u64)]) -> Vec<i64> {
     g
 }
 
-/// The growth a push may not have (spec 004 FR65): a total's, ever; a directory's, unless the
-/// push declares a move between directories (`moved`).
-fn refused_growth(rows: &[(String, u64)], g: &[i64], moved: bool) -> Vec<String> {
+/// The growth a push may not have (spec 004 FR65): a total's, unless the push declares a
+/// correctness fix; a directory's, unless it declares a move between directories or a correctness
+/// fix.
+fn refused_growth(rows: &[(String, u64)], g: &[i64], allow: Allow) -> Vec<String> {
     let mut out = Vec::new();
+    if allow == Allow::Everything {
+        return out;
+    }
     for ((p, _), &grew) in rows.iter().zip(g) {
         if grew <= 0 {
             continue;
         }
         if is_total(rows, p) {
             out.push(format!(
-                "{p}: {grew} more lines than its base (Stage 4–5's total never grows)"
+                "{p}: {grew} more lines than its base (Stage 4–5's total never grows, but for a correctness fix: a `Soundness-Fix:` or `Correctness-Fix:` line in its commit message)"
             ));
-        } else if !moved {
+        } else if allow == Allow::Nothing {
             out.push(format!(
                 "{p}: {grew} more lines than its base (code moved here from another directory says so on a `{MOVE_LINE}` line of its commit message)"
             ));
@@ -184,14 +205,19 @@ fn refused_growth(rows: &[(String, u64)], g: &[i64], moved: bool) -> Vec<String>
     out
 }
 
-/// The table's loosenings from `base` to `head`: a ceiling dropped, or raised: a total's ever, a
-/// directory's unless the push declares a move between directories (`moved`), whose destination's
-/// ceiling may rise by what it receives.
-fn raised(base: &[(String, u64)], head: &[(String, u64)], moved: bool) -> Vec<String> {
+/// The table's loosenings from `base` to `head`: a ceiling dropped, ever; or raised: a total's
+/// unless the push declares a correctness fix, a directory's unless it declares a move between
+/// directories (whose destination's ceiling may rise by what it receives) or a correctness fix.
+fn raised(base: &[(String, u64)], head: &[(String, u64)], allow: Allow) -> Vec<String> {
     let mut out = Vec::new();
     for (p, b) in base {
+        let refused_raise = match allow {
+            Allow::Nothing => true,
+            Allow::Moves => is_total(head, p),
+            Allow::Everything => false,
+        };
         match head.iter().find(|(q, _)| q == p) {
-            Some((_, c)) if c > b && (is_total(head, p) || !moved) => {
+            Some((_, c)) if c > b && refused_raise => {
                 out.push(format!("{TSV}: {p}'s ceiling raised from {b} to {c}"))
             }
             None => out.push(format!("{TSV}: {p}'s ceiling ({b}) dropped")),
@@ -264,20 +290,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// Pre-push's part (spec 004 FR65): no growth against `base` but a declared move, and no ceiling
-/// raised or dropped against it. A count over its ceiling that the push did not grow is main's
-/// own (a table written while main moved, or a move's destination): reported, not refused.
+/// Pre-push's part (spec 004 FR65): no growth against `base` but a declared move or correctness
+/// fix, and no ceiling raised or dropped against it. A count over its ceiling that the push did
+/// not grow is main's own (a table written while main moved, or a move's destination): reported,
+/// not refused.
 pub fn pre_push(base: &str) -> Result<(), String> {
     let root = repo_root();
     let text = std::fs::read_to_string(root.join(TSV)).map_err(|e| format!("{TSV}: {e}"))?;
     let rows = parse(&text)?;
     let n = measure(&root, &rows)?;
     let log = git(&root, &["log", "--format=%B", &format!("{base}..HEAD")])?;
-    let moved = log.lines().any(|l| l.trim_start().starts_with(MOVE_LINE));
+    let declares = |marks: &[&str]| {
+        log.lines()
+            .any(|l| marks.iter().any(|m| l.trim_start().starts_with(m)))
+    };
+    let allow = if declares(CORRECTNESS_LINES) {
+        Allow::Everything
+    } else if declares(&[MOVE_LINE]) {
+        Allow::Moves
+    } else {
+        Allow::Nothing
+    };
     let mut bad = Vec::new();
     // The commit that adds the table has no base table to compare with.
     if let Ok(base_text) = git(&root, &["show", &format!("{base}:{TSV}")]) {
-        bad.extend(raised(&parse(&base_text)?, &rows, moved));
+        bad.extend(raised(&parse(&base_text)?, &rows, allow));
     }
     let mut diff = vec!["diff", "--numstat", "--no-renames", base, "HEAD", "--"];
     diff.extend(
@@ -286,12 +323,17 @@ pub fn pre_push(base: &str) -> Result<(), String> {
             .map(|(p, _)| p.as_str()),
     );
     let g = growth(&git(&root, &diff)?, &rows);
-    bad.extend(refused_growth(&rows, &g, moved));
+    bad.extend(refused_growth(&rows, &g, allow));
     if !bad.is_empty() {
         return Err(format!(
             "pre-push: Stage 4–5's line ratchet (spec 004 FR65) refuses this push:\n{}\n(a deletion lowers the ceilings with `cargo xtask stage5-ratchet --write`)",
             bad.join("\n")
         ));
+    }
+    if allow == Allow::Everything && g.iter().any(|&grew| grew > 0) {
+        eprintln!(
+            "pre-push: stage5-ratchet: a correctness fix (a `Soundness-Fix:` or `Correctness-Fix:` line) may grow the counts (spec 006 FR16)"
+        );
     }
     for line in over(&rows, &n) {
         eprintln!("pre-push: stage5-ratchet: {line} on main already (not this push's growth)");
@@ -342,26 +384,28 @@ mod tests {
     }
 
     /// spec 004 FR65: a push that grows the total or a directory against its base fails; a
-    /// directory grows only by a declared move, the total never; a deletion passes.
+    /// directory grows by a declared move, and anything by a declared correctness fix (spec 006
+    /// FR16); a deletion passes.
     #[test]
     fn a_push_that_grows_slean_lean_fails() {
         let r = rows();
         let deletion = growth("0\t12\tports/slean-lean/src/elab/a.rs\n", &r);
         assert_eq!(deletion, vec![-12, -12, 0]);
-        assert!(refused_growth(&r, &deletion, false).is_empty());
+        assert!(refused_growth(&r, &deletion, Allow::Nothing).is_empty());
         let grows = growth("5\t0\tports/slean-lean/src/meta/b.rs\n", &r);
-        assert_eq!(refused_growth(&r, &grows, false).len(), 2);
-        assert_eq!(refused_growth(&r, &grows, true).len(), 1);
+        assert_eq!(refused_growth(&r, &grows, Allow::Nothing).len(), 2);
+        assert_eq!(refused_growth(&r, &grows, Allow::Moves).len(), 1);
+        assert!(refused_growth(&r, &grows, Allow::Everything).is_empty());
         let moves = "0\t5\tports/slean-lean/src/elab/a.rs\n5\t0\tports/slean-lean/src/meta/b.rs\n";
         let g = growth(moves, &r);
-        assert!(refused_growth(&r, &g, true).is_empty());
-        let undeclared = refused_growth(&r, &g, false);
+        assert!(refused_growth(&r, &g, Allow::Moves).is_empty());
+        let undeclared = refused_growth(&r, &g, Allow::Nothing);
         assert_eq!(undeclared.len(), 1);
         assert!(undeclared[0].starts_with("ports/slean-lean/src/meta: 5 more lines"));
         let moves_and_grows =
             "0\t5\tports/slean-lean/src/elab/a.rs\n9\t0\tports/slean-lean/src/meta/b.rs\n";
         let g = growth(moves_and_grows, &r);
-        let refused = refused_growth(&r, &g, true);
+        let refused = refused_growth(&r, &g, Allow::Moves);
         assert_eq!(refused.len(), 1);
         assert!(refused[0].starts_with("ports/slean-lean/src: 4 more lines"));
         let not_rust = "-\t-\tports/slean-lean/src/x.bin\n7\t0\tports/slean-lean/src/README.md\n";
@@ -383,7 +427,7 @@ mod tests {
                 ("ports/slean-lean/src/meta".to_string(), 10),
             ]
         );
-        assert!(raised(&r, &low, false).is_empty());
+        assert!(raised(&r, &low, Allow::Nothing).is_empty());
         let text = "# a comment\npath\tceiling\nports/slean-lean/src\t100\nports/slean-lean/src/elab\t40\nports/slean-lean/src/meta\t30\n";
         let written = rewrite(text, &low);
         assert!(
@@ -393,11 +437,12 @@ mod tests {
         assert_eq!(parse(&written).unwrap(), low);
         let mut up = r.clone();
         up[1].1 = 41;
-        assert_eq!(raised(&r, &up, false).len(), 1);
-        assert!(raised(&r, &up, true).is_empty());
+        assert_eq!(raised(&r, &up, Allow::Nothing).len(), 1);
+        assert!(raised(&r, &up, Allow::Moves).is_empty());
         let mut total_up = r.clone();
         total_up[0].1 = 101;
-        assert_eq!(raised(&r, &total_up, true).len(), 1);
-        assert_eq!(raised(&r, &r[..2], true).len(), 1);
+        assert_eq!(raised(&r, &total_up, Allow::Moves).len(), 1);
+        assert!(raised(&r, &total_up, Allow::Everything).is_empty());
+        assert_eq!(raised(&r, &r[..2], Allow::Everything).len(), 1);
     }
 }
