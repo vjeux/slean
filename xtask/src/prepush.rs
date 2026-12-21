@@ -780,10 +780,14 @@ fn fmt_changed(base: &str) -> Result<(), String> {
         "--diff-filter=AMRC",
         &format!("{base}..HEAD"),
     ])?;
+    // `vendor/` holds third-party crates as published plus a change of slean's (spec 015 FR62),
+    // outside the workspace: their formatting is upstream's.
     let files: Vec<&str> = names
         .lines()
         .map(str::trim)
-        .filter(|f| f.ends_with(".rs") && std::path::Path::new(f).is_file())
+        .filter(|f| {
+            f.ends_with(".rs") && !f.starts_with("vendor/") && std::path::Path::new(f).is_file()
+        })
         .collect();
     if files.is_empty() {
         eprintln!("pre-push: no Rust file changed: nothing to format");

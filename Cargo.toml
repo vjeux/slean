@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["engines/*", "ports/*", "crates/lean-glue", "xtask"]
+# Third-party crates slean builds with a change of its own (`[patch.crates-io]` below).
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.0.0"
@@ -115,3 +117,8 @@ panic = "unwind"
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+# spec 015 FR62: cranelift-codegen 0.138.1 as published, with one function added: the register
+# allocator is told which blocks are cold (vendor/cranelift-codegen/src/machinst/vcode.rs).
+[patch.crates-io]
+cranelift-codegen = { path = "vendor/cranelift-codegen" }

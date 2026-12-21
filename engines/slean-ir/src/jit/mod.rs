@@ -1111,7 +1111,9 @@ fn emit_inc(
     }
     let slow = b.create_block();
     let atomic = b.create_block();
-    b.set_cold_block(slow);
+    // spec 015 FR62: only the thread-shared count is cold. A persistent object's (`m_rc` 0, a
+    // constant's value, what a module's initializer built) takes `slow` at every increment in a
+    // program reading its constants, and the register allocator places its moves in cold blocks.
     b.set_cold_block(atomic);
     b.ins().brif(st, fast, &[], slow, &[]);
     b.switch_to_block(fast);
@@ -5325,6 +5327,91 @@ mod acquire_tests {
             assert!(!opcodes.contains(&Opcode::Load), "{opcodes:?}");
             module.define_function(id, &mut ctx).unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod cold_block_tests {
+    /// spec 015 FR62: the register allocator is told which blocks are cold (regalloc2's
+    /// `is_block_cold`, which Cranelift 0.138.1 left unset): ten values live across a call made
+    /// only in a cold block, more than x86-64 has callee-saved registers, are saved around the call
+    /// in the cold block rather than spilled where they are made and reloaded on the hot path.
+    #[test]
+    fn values_live_across_a_cold_call_are_saved_in_the_cold_block() {
+        use cranelift_codegen::ir::{AbiParam, InstBuilder, UserFuncName, types};
+        use cranelift_codegen::isa::CallConv;
+        use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+        if !cfg!(target_arch = "x86_64") {
+            return;
+        }
+        let isa = super::host_isa(true).unwrap();
+        let mut func = cranelift_codegen::ir::Function::with_name_signature(
+            UserFuncName::user(0, 0),
+            cranelift_codegen::ir::Signature::new(CallConv::SystemV),
+        );
+        func.signature.params.push(AbiParam::new(types::I64));
+        func.signature.params.push(AbiParam::new(types::I64));
+        func.signature.returns.push(AbiParam::new(types::I64));
+        let mut callee_sig = cranelift_codegen::ir::Signature::new(CallConv::SystemV);
+        callee_sig.params.push(AbiParam::new(types::I64));
+        let user =
+            func.declare_imported_user_function(cranelift_codegen::ir::UserExternalName::new(0, 1));
+        let signature = func.import_signature(callee_sig);
+        let callee = func.import_function(cranelift_codegen::ir::ExtFuncData {
+            name: cranelift_codegen::ir::ExternalName::user(user),
+            signature,
+            colocated: false,
+            patchable: false,
+        });
+        let mut fctx = FunctionBuilderContext::new();
+        let mut b = FunctionBuilder::new(&mut func, &mut fctx);
+        let (entry, cold, hot) = (b.create_block(), b.create_block(), b.create_block());
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let (flag, base) = (b.block_params(entry)[0], b.block_params(entry)[1]);
+        let vals: Vec<_> = (0..10)
+            .map(|i| b.ins().load(types::I64, super::NOTRAP, base, 8 * i))
+            .collect();
+        b.ins().brif(flag, cold, &[], hot, &[]);
+        b.switch_to_block(cold);
+        b.set_cold_block(cold);
+        b.ins().call(callee, &[flag]);
+        b.ins().jump(hot, &[]);
+        b.switch_to_block(hot);
+        let mut acc = vals[0];
+        for (i, &v) in vals.iter().enumerate().skip(1) {
+            acc = if i % 2 == 0 {
+                b.ins().iadd(acc, v)
+            } else {
+                b.ins().bxor(acc, v)
+            };
+        }
+        b.ins().return_(&[acc]);
+        b.seal_all_blocks();
+        b.finalize(isa.frontend_config());
+        let mut ctx = cranelift_codegen::Context::for_function(func);
+        ctx.set_disasm(true);
+        let code = ctx
+            .compile(&*isa, &mut Default::default())
+            .map_err(|e| format!("{e:?}"))
+            .unwrap();
+        let text = code.vcode.clone().unwrap_or_default();
+        // Spill slots (`<offset:1>+…(%rsp)`, not the prologue's saves) accessed outside the block
+        // that calls.
+        let mut blocks: Vec<Vec<&str>> = vec![Vec::new()];
+        for l in text.lines() {
+            if l.starts_with("block") && l.ends_with(':') {
+                blocks.push(Vec::new());
+            }
+            blocks.last_mut().unwrap().push(l);
+        }
+        let hot_spills = blocks
+            .iter()
+            .filter(|b| !b.iter().any(|l| l.contains("call")))
+            .flatten()
+            .filter(|l| l.contains("<offset:"))
+            .count();
+        assert_eq!(hot_spills, 0, "spill slots on the hot path:\n{text}");
     }
 }
 

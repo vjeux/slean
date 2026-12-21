@@ -1026,8 +1026,9 @@ fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
 
 /// spec 015 FR46: versioning duplicates at most 400 instructions of a function. A function of
 /// twelve nested bounds checks, each on another position as a parser's are, compiles to an object
-/// of a few kilobytes: versioning every check doubled the code at each depth, 4096 copies of the
-/// innermost body (Std.Http's parser took minutes to compile).
+/// of tens of kilobytes (37 KB, 73 KB since its cold additions' slow calls save the values live
+/// across them in their own blocks, spec 015 FR62): versioning every check doubled the code at
+/// each depth, 4096 copies of the innermost body (Std.Http's parser took minutes to compile).
 #[test]
 fn nested_versions_stay_within_their_budget() {
     let depth = 12;
@@ -1039,7 +1040,7 @@ fn nested_versions_stay_within_their_budget() {
     let src = format!("@[noinline] def Tpkg.nest (a : ByteArray){params} : Nat :=\n  {body}\n");
     let (dir, exe) = module_object_of("nest", &src);
     let size = std::fs::metadata(&exe).unwrap().len();
-    assert!(size < 64 * 1024, "the object is {size} bytes");
+    assert!(size < 128 * 1024, "the object is {size} bytes");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
