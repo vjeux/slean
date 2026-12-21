@@ -13,7 +13,18 @@ use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
-use crate::{ArenaCtx, beta_rev, decline};
+use crate::{ArenaCtx, InferFailure, beta_rev, decline};
+
+/// Meta's `inferType` failing at `failure`: the question declines with `why`, what Meta throws
+/// there recorded ([`crate::MCtx::infer_failure`]).
+fn fail<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    failure: InferFailure,
+    why: &'static str,
+) -> R<T> {
+    chk.ctx.mctx_mut().infer_failure = Some((failure, why));
+    decline(why)
+}
 
 /// `inferType e` (`inferTypeImp` under `withInferTypeConfig`: at least `default` transparency,
 /// `all` staying `all`, with every reduction and structure eta on).
@@ -34,24 +45,65 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
             check_cache(chk, e, |chk| infer_lambda_type(chk, e))
         }
         ExprView::Proj(sn, i, x) => check_cache(chk, e, |chk| infer_proj_type(chk, sn, i, x)),
-        ExprView::Const(c, ls) if !chk.st.levels(ls).is_empty() => check_cache(chk, e, |chk| {
-            // `inferConstType c us`: `instantiateTypeLevelParams`, Meta's (its `max` and `imax`
-            // simplified, `Level.instantiateParams`).
-            let Some(info) = chk.find_or_load_const(c) else {
-                return decline("inferType: an unknown constant");
-            };
-            let (ps, ty) = (info.cval().level_params.clone(), info.cval().ty);
-            let us = chk.st.levels(ls).to_vec();
-            if ps.len() != us.len() {
-                return decline("inferType: incorrect number of universe levels");
-            }
-            Ok(crate::level::instantiate_level_params(chk, ty, &ps, &us))
-        }),
-        ExprView::BVar(_) => decline("inferType: a loose bound variable"),
-        // Constants, free variables, metavariables, sorts and literals: the checker's rules are
-        // Meta's.
+        // `inferConstType c us`, Meta's cache asked only with levels.
+        ExprView::Const(c, ls) if chk.st.levels(ls).is_empty() => infer_const_type(chk, e, c, ls),
+        ExprView::Const(c, ls) => check_cache(chk, e, |chk| infer_const_type(chk, e, c, ls)),
+        ExprView::BVar(_) => fail(
+            chk,
+            InferFailure::LooseBVar(e),
+            "inferType: a loose bound variable",
+        ),
+        // `inferFVarType`, `inferMVarType`: the declaration's type.
+        ExprView::FVar(_) => match chk.local_decl(e) {
+            Some(d) => Ok(d.ty),
+            None => fail(
+                chk,
+                InferFailure::UnknownFVar(e),
+                "inferType: an unknown free variable",
+            ),
+        },
+        ExprView::MVar(_) => match chk.ctx.mvar_type(&mut chk.st, e) {
+            Some(t) => Ok(t),
+            None => fail(
+                chk,
+                InferFailure::UnknownMVar(e),
+                "inferType: an unknown metavariable",
+            ),
+        },
+        // Sorts and literals: the checker's rules are Meta's.
         _ => chk.infer(e),
     }
+}
+
+/// `inferConstType c us`: `instantiateTypeLevelParams`, Meta's (its `max` and `imax` simplified,
+/// `Level.instantiateParams`); `getConstInfo`'s unknown constant and the levels' count are Meta's
+/// errors.
+fn infer_const_type<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    c: NameId,
+    ls: slean_term::LevelsId,
+) -> R<ExprId> {
+    let Some(info) = chk.find_or_load_const(c) else {
+        return fail(
+            chk,
+            InferFailure::UnknownConstant(c),
+            "inferType: an unknown constant",
+        );
+    };
+    let (ps, ty) = (info.cval().level_params.clone(), info.cval().ty);
+    let us = chk.st.levels(ls).to_vec();
+    if ps.len() != us.len() {
+        return fail(
+            chk,
+            InferFailure::IncorrectLevels(e),
+            "inferType: incorrect number of universe levels",
+        );
+    }
+    if us.is_empty() {
+        return Ok(ty);
+    }
+    Ok(crate::level::instantiate_level_params(chk, ty, &ps, &us))
 }
 
 /// `inferAppType f args`
@@ -70,7 +122,14 @@ fn infer_app_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[Expr
                 j = i;
                 ft = b;
             }
-            _ => return decline("inferType: function expected"),
+            _ => {
+                let app = chk.st.mk_apps(f, &args[..=i]);
+                return fail(
+                    chk,
+                    InferFailure::FunctionExpected(app),
+                    "inferType: function expected",
+                );
+            }
         }
     }
     Ok(instantiate_beta_rev_range(chk, ft, j, args.len(), args))
@@ -219,7 +278,7 @@ impl Ibrr<'_> {
 /// configuration: at least `default` transparency), then `whnfD`, whatever the caller's
 /// transparency (`simpMatchCore`'s `withReducible` would leave a definition such as `TypeVec n`
 /// folded).
-pub(crate) fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
+pub fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
     let tt = infer_type(chk, ty)?;
     let tt = crate::funinfo::default_whnf(chk, tt)?;
     match chk.st.expr_view(tt) {
@@ -230,7 +289,11 @@ pub(crate) fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<
             chk.ctx.mctx_mut().assign(tt, sort_u);
             Ok(u)
         }
-        _ => decline("getLevel: type expected"),
+        _ => fail(
+            chk,
+            InferFailure::TypeExpected(ty),
+            "getLevel: type expected",
+        ),
     }
 }
 
@@ -357,22 +420,41 @@ fn infer_proj_type<C: ArenaCtx>(
 ) -> R<ExprId> {
     let st = infer(chk, e)?;
     let st = chk.whnf(st)?;
+    // "invalid projection", with the projection and the structure's type.
+    let invalid = |chk: &mut Checker<'_, C>| {
+        let p = chk.st.mk_proj(sn, idx, e);
+        fail(
+            chk,
+            InferFailure::InvalidProjection(p, st),
+            "inferType: invalid projection",
+        )
+    };
     let (sf, sargs) = crate::app_spine_small(&chk.st, st);
     let ExprView::Const(c, ls) = chk.st.expr_view(sf) else {
-        return decline("inferType: invalid projection");
+        return invalid(chk);
     };
+    // `matchConstStruct`: an inductive type with one constructor; its name the projection's.
     let Some(info) = chk.find_or_load_const(c) else {
-        return decline("inferType: invalid projection");
+        return invalid(chk);
     };
     let ConstantInfo::Induct(ind) = &*info else {
-        return decline("inferType: invalid projection");
+        return invalid(chk);
     };
     let (num_params, num_indices) = (ind.num_params as usize, ind.num_indices as usize);
     let [ctor] = ind.ctors[..] else {
-        return decline("inferType: invalid projection");
+        return invalid(chk);
     };
+    if c != sn {
+        return invalid(chk);
+    }
+    if !matches!(
+        chk.find_or_load_const(ctor).as_deref(),
+        Some(ConstantInfo::Ctor(_))
+    ) {
+        return invalid(chk);
+    }
     if num_params + num_indices != sargs.len() {
-        return decline("inferType: invalid projection");
+        return invalid(chk);
     }
     let ctor_e = chk.st.mk_const(ctor, ls);
     let mut ct = infer_app_type(chk, ctor_e, &sargs[..num_params])?;
@@ -388,7 +470,7 @@ fn infer_proj_type<C: ArenaCtx>(
             ct = chk.whnf(ct)?;
         }
         let ExprView::Pi(_, _, b, _) = chk.st.expr_view(ct) else {
-            return decline("inferType: invalid projection");
+            return invalid(chk);
         };
         projs.push(chk.st.mk_proj(sn, i, e));
         ct = b;
@@ -399,7 +481,7 @@ fn infer_proj_type<C: ArenaCtx>(
         ct = chk.whnf(ct)?;
     }
     let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ct) else {
-        return decline("inferType: invalid projection");
+        return invalid(chk);
     };
     let d = chk.instantiate_rev(d, &projs);
     Ok(consume_type_annotations(chk, d))
@@ -574,7 +656,7 @@ fn is_arrow_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> 
 fn is_prop_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<LB> {
     Ok(match chk.st.expr_view(f) {
         ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
-            let t = chk.infer(f)?;
+            let t = infer(chk, f)?;
             is_arrow_prop(chk, t, n)
         }
         ExprView::App(g, _) => return is_prop_quick_app(chk, g, n + 1),
@@ -587,7 +669,7 @@ fn is_prop_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 }
 
 /// `isPropQuick e`
-pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+pub fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => LB::Undef,
         ExprView::NatSmall(_)
@@ -599,7 +681,7 @@ pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
             return is_prop_quick(chk, b);
         }
         ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
-            let t = chk.infer(e)?;
+            let t = infer(chk, e)?;
             is_arrow_prop(chk, t, 0)
         }
         ExprView::App(..) => {
@@ -610,7 +692,7 @@ pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
 }
 
 /// `isProp e`: `isPropQuick`, then the sort of `e`'s type.
-pub(crate) fn is_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+pub fn is_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     match is_prop_quick(chk, e)? {
         LB::True => Ok(true),
         LB::False => Ok(false),
@@ -720,7 +802,7 @@ fn is_arrow_proposition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usi
 fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<LB> {
     match chk.st.expr_view(f) {
         ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
-            let t = chk.infer(f)?;
+            let t = infer(chk, f)?;
             is_arrow_proposition(chk, t, n)
         }
         ExprView::App(g, _) => is_proof_quick_app(chk, g, n + 1),
@@ -733,7 +815,7 @@ fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize
 }
 
 /// `isProofQuick e`
-pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+pub fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
         ExprView::NatSmall(_)
@@ -745,7 +827,7 @@ pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -
             is_proof_quick(chk, b)
         }
         ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
-            let t = chk.infer(e)?;
+            let t = infer(chk, e)?;
             is_arrow_proposition(chk, t, 0)
         }
         ExprView::App(..) => {
@@ -754,4 +836,124 @@ pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -
             is_proof_quick_app(chk, f, n)
         }
     }
+}
+
+/// `isProof e`: `isProofQuick`, then whether `e`'s type is a proposition (`isProp`).
+pub fn is_proof<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    match is_proof_quick(chk, e)? {
+        LB::True => Ok(true),
+        LB::False => Ok(false),
+        LB::Undef => {
+            let t = infer_type(chk, e)?;
+            is_prop(chk, t)
+        }
+    }
+}
+
+/// `isArrowType type n`
+fn is_arrow_type<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, n: usize) -> LB {
+    match chk.st.expr_view(e) {
+        ExprView::Sort(_) if n == 0 => LB::True,
+        ExprView::Pi(..) if n == 0 => LB::False,
+        ExprView::Pi(_, _, b, _) => is_arrow_type(chk, b, n - 1),
+        ExprView::Let(_, _, _, b, _) => is_arrow_type(chk, b, n),
+        ExprView::MData(_, x) => is_arrow_type(chk, x, n),
+        _ => LB::Undef,
+    }
+}
+
+/// `isTypeQuickApp f n`
+fn is_type_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<LB> {
+    match chk.st.expr_view(f) {
+        ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
+            let t = infer(chk, f)?;
+            Ok(is_arrow_type(chk, t, n))
+        }
+        ExprView::App(g, _) => is_type_quick_app(chk, g, n + 1),
+        ExprView::MData(_, x) => is_type_quick_app(chk, x, n),
+        ExprView::Let(_, _, _, b, _) => is_type_quick_app(chk, b, n),
+        ExprView::Lam(..) if n == 0 => Ok(LB::False),
+        ExprView::Lam(_, _, b, _) => is_type_quick_app(chk, b, n - 1),
+        _ => Ok(LB::Undef),
+    }
+}
+
+/// `isTypeQuick e`
+pub fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+    match chk.st.expr_view(e) {
+        ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
+        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) | ExprView::Lam(..) => {
+            Ok(LB::False)
+        }
+        ExprView::Sort(_) | ExprView::Pi(..) => Ok(LB::True),
+        ExprView::Let(_, _, _, b, _) | ExprView::MData(_, b) => is_type_quick(chk, b),
+        ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
+            let t = infer(chk, e)?;
+            Ok(is_arrow_type(chk, t, 0))
+        }
+        ExprView::App(..) => {
+            let (f, n) = crate::app_head_arity(&chk.st, e);
+            is_type_quick_app(chk, f, n)
+        }
+    }
+}
+
+/// `isType e`: `isTypeQuick`, then whether `e`'s type reduces to a sort (`whnfD`).
+pub fn is_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    match is_type_quick(chk, e)? {
+        LB::True => Ok(true),
+        LB::False => Ok(false),
+        LB::Undef => {
+            let t = infer_type(chk, e)?;
+            let t = crate::funinfo::default_whnf(chk, t)?;
+            Ok(matches!(chk.st.expr_view(t), ExprView::Sort(_)))
+        }
+    }
+}
+
+/// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or reduces (`whnfD`) to `∀ xs, Sort u`,
+/// a fresh free variable (a name of the generator) per binder opened.
+pub fn type_former_type_level<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+) -> R<Option<LevelId>> {
+    // `typeFormerTypeLevelQuick`
+    let mut t = ty;
+    loop {
+        match chk.st.expr_view(t) {
+            ExprView::Pi(_, _, b, _) => t = b,
+            ExprView::Sort(u) => return Ok(Some(u)),
+            _ => break,
+        }
+    }
+    let (mut t, mut xs) = (ty, Vec::new());
+    loop {
+        match chk.st.expr_view(t) {
+            ExprView::Sort(u) => return Ok(Some(u)),
+            ExprView::Pi(n, d, b, bi) => {
+                let d = chk.instantiate_rev(d, &xs);
+                let x = crate::fresh_local(chk, n, d, bi, None);
+                xs.push(x);
+                t = b;
+            }
+            _ => {
+                let w = chk.instantiate_rev(t, &xs);
+                let w = crate::funinfo::default_whnf(chk, w)?;
+                match chk.st.expr_view(w) {
+                    ExprView::Sort(u) => return Ok(Some(u)),
+                    ExprView::Pi(..) => {
+                        t = w;
+                        xs.clear();
+                    }
+                    _ => return Ok(None),
+                }
+            }
+        }
+    }
+}
+
+/// `isTypeFormer e`: whether `e`'s type is a type former's (`isTypeFormerType`).
+pub fn is_type_former<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    let t = infer_type(chk, e)?;
+    Ok(type_former_type_level(chk, t)?.is_some())
 }

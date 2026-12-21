@@ -60,6 +60,36 @@ enum Class {
     WhnfCore = 1,
     DefEq = 2,
     DefEqMVars = 3,
+    Infer = 4,
+    Level = 5,
+    IsProp = 6,
+    IsProof = 7,
+    IsType = 8,
+    IsTypeFormer = 9,
+    TypeFormerTypeLevel = 10,
+    IsPropQuick = 11,
+    IsProofQuick = 12,
+    IsTypeQuick = 13,
+}
+
+impl Class {
+    /// Meta's `inferType` and what is asked of it (`getLevel`, `isProp`, `isProof`, `isType`,
+    /// `isTypeFormer`): Meta's inference cache followed (spec 027 FR41).
+    fn infer_family(self) -> bool {
+        matches!(
+            self,
+            Class::Infer
+                | Class::Level
+                | Class::IsProp
+                | Class::IsProof
+                | Class::IsType
+                | Class::IsTypeFormer
+                | Class::TypeFormerTypeLevel
+                | Class::IsPropQuick
+                | Class::IsProofQuick
+                | Class::IsTypeQuick
+        )
+    }
 }
 
 /// What a native question asks.
@@ -100,6 +130,88 @@ enum Promotion {
     /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
     /// abstracted term.
     Abstracted(Box<(WriteBack, Expr)>),
+    /// A native `inferType` that failed where Meta's throws ([`InferThrow`]).
+    InferFailed(Box<InferThrow>),
+    /// A native predicate's answer (`false`, `true`, or `LBool.undef` as 2) and what it writes
+    /// into Meta's state.
+    Truth(u8, Option<WriteBack>),
+}
+
+/// What Meta's `inferType` throws where a native one declined (spec 027 FR41), as Lean's terms
+/// ([`slean_meta_arena::InferFailure`]).
+enum InferThrow {
+    FunctionExpected(Expr),
+    IncorrectLevels(Expr),
+    InvalidProjection(Expr, Expr),
+    TypeExpected(Expr),
+    LooseBVar(Expr),
+    UnknownConstant(Name),
+    UnknownFVar(Expr),
+    UnknownMVar(Expr),
+}
+
+/// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
+/// `throwFunctionExpected`, `throwIncorrectNumberOfLevels`, `inferProjType`'s, `throwTypeExpected`,
+/// `inferTypeImp.infer`'s bound variable, `getConstInfo`'s unknown constant).
+fn throw_infer(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::MetaResult<Expr> {
+    use crate::core::rt::message::indent_expr;
+    let msg = match t {
+        InferThrow::FunctionExpected(f) => crate::m!("function expected", indent_expr(&f)),
+        InferThrow::IncorrectLevels(c) => crate::m!("incorrect number of universe levels ", c),
+        InferThrow::InvalidProjection(p, st) => crate::m!(
+            "invalid projection",
+            indent_expr(&p),
+            "\nfrom type",
+            indent_expr(&st)
+        ),
+        InferThrow::TypeExpected(ty) => crate::m!("type expected", indent_expr(&ty)),
+        InferThrow::LooseBVar(b) => crate::m!("unexpected bound variable ", b),
+        InferThrow::UnknownConstant(n) => {
+            return crate::core::rt::monad_env::throw_unknown_constant(m, n);
+        }
+        InferThrow::UnknownFVar(x) => match x.view() {
+            ExprView::Fvar { fvar_id } => {
+                return crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone());
+            }
+            _ => unreachable!("a free variable"),
+        },
+        InferThrow::UnknownMVar(x) => match x.view() {
+            ExprView::Mvar { mvar_id } => {
+                crate::m!("unknown metavariable '?", mvar_id.name().clone(), "'")
+            }
+            _ => unreachable!("a metavariable"),
+        },
+    };
+    crate::meta::imports::throw_error_meta(m, msg)
+}
+
+/// The failure a native `inferType` question declined at, as Lean's terms: the engine's last
+/// recorded one when the question's decline is its own.
+fn infer_throw(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: &slean_kernel::KernelError,
+) -> Option<InferThrow> {
+    use slean_meta_arena::{ArenaCtx as _, InferFailure as F};
+    let (f, why) = chk.ctx.mctx().infer_failure?;
+    if e.msg != why {
+        return None;
+    }
+    let mut memo = FxHashMap::default();
+    let mut enc =
+        |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x| encode(chk, x, &mut memo);
+    Some(match f {
+        F::FunctionExpected(x) => InferThrow::FunctionExpected(enc(chk, x)?),
+        F::IncorrectLevels(x) => InferThrow::IncorrectLevels(enc(chk, x)?),
+        F::InvalidProjection(p, st) => {
+            let p = enc(chk, p)?;
+            InferThrow::InvalidProjection(p, enc(chk, st)?)
+        }
+        F::TypeExpected(x) => InferThrow::TypeExpected(enc(chk, x)?),
+        F::LooseBVar(x) => InferThrow::LooseBVar(enc(chk, x)?),
+        F::UnknownConstant(n) => InferThrow::UnknownConstant(chk.ctx.name_obj(&chk.st, n)),
+        F::UnknownFVar(x) => InferThrow::UnknownFVar(enc(chk, x)?),
+        F::UnknownMVar(x) => InferThrow::UnknownMVar(enc(chk, x)?),
+    })
 }
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
@@ -197,14 +309,24 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 4]> = std::sync::Mutex::new([
+static STATS: std::sync::Mutex<[Stats; 14]> = std::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
     Stats::new("isDefEq(mvars)"),
+    Stats::new("inferType"),
+    Stats::new("getLevel"),
+    Stats::new("isProp"),
+    Stats::new("isProof"),
+    Stats::new("isType"),
+    Stats::new("isTypeFormer"),
+    Stats::new("typeFormerTypeLevel"),
+    Stats::new("isPropQuick"),
+    Stats::new("isProofQuick"),
+    Stats::new("isTypeQuick"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 4]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 14]) -> T) -> T {
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -3940,7 +4062,128 @@ pub fn whnf_native(
     e: &Expr,
     core: bool,
 ) -> crate::meta::imports::MetaResult<Expr> {
-    let class = if core { Class::WhnfCore } else { Class::Whnf };
+    native_term(m, if core { Class::WhnfCore } else { Class::Whnf }, e)
+}
+
+/// spec 027 FR41: Meta's `inferType` (`inferTypeImp`'s body under its `withIncRecDepth`) answered
+/// by the native engine (`slean_meta_arena::infer::infer_type`, Meta's `inferType` under
+/// `withInferTypeConfig`, its caches followed as Meta's are): the type, the question's effects
+/// written into Meta's state; a question the engine declines throws (FR20's rule).
+pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<Expr> {
+    use lean_types::lean::meta::basic::{CacheApi as _, ContextApi as _, StateApi as _};
+    let mut x = e;
+    while let ExprView::Mdata { expr, .. } = x.view() {
+        x = expr;
+    }
+    // `inferTypeImp.infer`'s cases that ask nothing of the engine, Meta's objects answered:
+    // a free variable's or a metavariable's declared type, a constant's type at its levels
+    // (`inferConstType`, its instantiation cached by the environment), a sort's and a literal's.
+    match x.view() {
+        ExprView::Fvar { fvar_id } => {
+            return match crate::meta::meta_basic::lctx_find(m.lctx(), fvar_id) {
+                Some(d) => {
+                    use crate::meta::basic::LocalDeclExt as _;
+                    Ok(d.type_().clone())
+                }
+                None => crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone()),
+            };
+        }
+        ExprView::Mvar { mvar_id } => {
+            return match crate::meta::imports::metavar_context_find_decl_q(&m.mctx(), mvar_id) {
+                Some(d) => Ok(d.r#type().clone()),
+                None => throw_infer(m, InferThrow::UnknownMVar(x.clone())),
+            };
+        }
+        ExprView::Sort { u } => return Ok(Expr::sort(Level::succ(u.clone()))),
+        ExprView::Lit { a0 } => return Ok(crate::data::vocab::expr::literal_type(a0)),
+        ExprView::Bvar { .. } => return throw_infer(m, InferThrow::LooseBVar(x.clone())),
+        ExprView::Const { decl_name, us } if us.is_nil() => {
+            return crate::meta::infer_type::infer_const_type(m, decl_name, us);
+        }
+        _ => {}
+    }
+    // `checkInferTypeCache`, which `inferTypeImp.infer` asks for an application, a constant with
+    // levels, a projection, a `∀`, a `fun` or a `let` (under metadata): for a term without
+    // metavariables Meta's cache is keyed by it and the configuration `withInferTypeConfig` sets,
+    // and a hit is the very type Meta filed.
+    let cached = match x.view() {
+        ExprView::App { .. }
+        | ExprView::Proj { .. }
+        | ExprView::ForallE { .. }
+        | ExprView::Lam { .. }
+        | ExprView::LetE { .. } => true,
+        ExprView::Const { us, .. } => !us.is_nil(),
+        _ => false,
+    };
+    let key = if cached && m.context().cache_infer_type() && !x.has_mvar() {
+        let k = crate::meta::infer_type::with_infer_type_config(m, |m| {
+            Ok(m.context().keyed_config().key())
+        })?;
+        Some(lean_types::lean::meta::basic::ExprConfigCacheKey::mk(
+            x.clone(),
+            k,
+        ))
+    } else {
+        None
+    };
+    if let Some(k) = &key {
+        if let Some(t) = m.with_state(|s| s.cache().infer_type().find(k).cloned()) {
+            return Ok(t);
+        }
+    }
+    let ty = match x.view() {
+        ExprView::Const { decl_name, us } => {
+            crate::meta::infer_type::infer_const_type(m, decl_name, us)?
+        }
+        _ => native_term(m, Class::Infer, e)?,
+    };
+    if let Some(k) = key
+        && !ty.has_mvar()
+    {
+        let t = ty.clone();
+        crate::meta::imports::modify_meta_cache_field(
+            m,
+            crate::meta::imports::CACHE_INFER_TYPE,
+            |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+                lean_types::lean::meta::basic::ExprConfigCacheKey,
+                Expr,
+            >| c.insert(k, t),
+        );
+    }
+    Ok(ty)
+}
+
+/// A native question that answers a term (`whnf`, `whnfCore`, `inferType`, `getLevel`'s sort),
+/// its effects written back.
+fn native_term(
+    m: &mut MetaM<'_>,
+    class: Class,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Expr> {
+    match native_question(m, class, e)? {
+        Ok(t) => Ok(t),
+        Err(_) => declined(m, class, "an answer that is not a term"),
+    }
+}
+
+/// A native predicate (`isProp`, `isProof`, `isType`, `isTypeFormer`), its effects written back.
+fn native_answer(
+    m: &mut MetaM<'_>,
+    class: Class,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<bool> {
+    match native_question(m, class, e)? {
+        Err(b) => Ok(b == 1),
+        Ok(_) => declined(m, class, "an answer that is a term"),
+    }
+}
+
+/// A native question on the term `e` ([`Want::NativeTerm`]): a term, or a predicate's answer.
+fn native_question(
+    m: &mut MetaM<'_>,
+    class: Class,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Result<Expr, u8>> {
     let prev_eff = NATIVE_EFFECTS.with(|c| c.borrow_mut().take());
     let prev_reads = NATIVE_READS.with(|r| r.replace(0));
     let out = shadow_at(
@@ -3968,7 +4211,17 @@ pub fn whnf_native(
                 Some(wb) => apply_write_back(m, None, wb),
                 None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
             }
-            Ok(term.unwrap_or_else(|| e.clone()))
+            Ok(Ok(term.unwrap_or_else(|| e.clone())))
+        }
+        Some(Promotion::Truth(b, wb)) => {
+            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+            meta_tiers::MetaTiers::flush_kept(m);
+            flush_native_effects(m, eff)?;
+            match wb {
+                Some(wb) => apply_write_back(m, None, wb),
+                None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
+            }
+            Ok(Err(b))
         }
         Some(Promotion::Stuck) => {
             synth_shadow::record_search_deps(m.inner_mut(), reads)?;
@@ -3978,6 +4231,15 @@ pub fn whnf_native(
             advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
             crate::meta::basic_misc::throw_is_def_eq_stuck()
         }
+        Some(Promotion::InferFailed(t)) => {
+            // Meta's `inferType` throws there, past the names its telescopes took and with the
+            // entries its cache got.
+            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+            meta_tiers::MetaTiers::flush_kept(m);
+            flush_native_effects(m, eff)?;
+            advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+            throw_infer(m, *t).map(Ok)
+        }
         Some(Promotion::Fallback(why)) => {
             flush_native_effects(m, eff)?;
             declined(m, class, &why)
@@ -3986,6 +4248,88 @@ pub fn whnf_native(
             flush_native_effects(m, eff)?;
             declined(m, class, UNASKED)
         }
+    }
+}
+
+/// spec 027 FR41: Meta's `getLevel type` answered natively: the universe of `type`'s sort (a
+/// metavariable type assigned a fresh `Sort ?u`).
+pub fn get_level_native(m: &mut MetaM<'_>, ty: &Expr) -> crate::meta::imports::MetaResult<Level> {
+    let s = native_term(m, Class::Level, ty)?;
+    match s.view() {
+        ExprView::Sort { u } => Ok(u.clone()),
+        _ => declined(m, Class::Level, "an answer that is not a sort"),
+    }
+}
+
+/// spec 027 FR41: Meta's `isProp e` answered natively.
+pub fn is_prop_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
+    native_answer(m, Class::IsProp, e)
+}
+
+/// spec 027 FR41: Meta's `isProof e` answered natively.
+pub fn is_proof_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
+    native_answer(m, Class::IsProof, e)
+}
+
+/// spec 027 FR41: Meta's `isType e` answered natively.
+pub fn is_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
+    native_answer(m, Class::IsType, e)
+}
+
+/// spec 027 FR41: Meta's `isTypeFormer e` answered natively.
+pub fn is_type_former_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<bool> {
+    native_answer(m, Class::IsTypeFormer, e)
+}
+
+/// spec 027 FR41: Meta's `typeFormerTypeLevel type` answered natively: `u` when `type` is
+/// `Sort u` or reduces to `∀ xs, Sort u`.
+pub fn type_former_type_level_native(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+) -> crate::meta::imports::MetaResult<Option<Level>> {
+    match native_question(m, Class::TypeFormerTypeLevel, ty)? {
+        Ok(s) => match s.view() {
+            ExprView::Sort { u } => Ok(Some(u.clone())),
+            _ => declined(
+                m,
+                Class::TypeFormerTypeLevel,
+                "an answer that is not a sort",
+            ),
+        },
+        Err(_) => Ok(None),
+    }
+}
+
+/// Which quick approximation [`quick_native`] answers.
+pub(crate) enum QuickClass {
+    /// `isPropQuick`
+    Prop,
+    /// `isProofQuick`
+    Proof,
+    /// `isTypeQuick`
+    Type,
+}
+
+/// spec 027 FR41: Meta's `isPropQuick`, `isProofQuick` or `isTypeQuick` answered natively.
+pub(crate) fn quick_native(
+    m: &mut MetaM<'_>,
+    class: QuickClass,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<lean_types::lean::data::l_bool::LBool> {
+    use lean_types::lean::data::l_bool::LBool;
+    let class = match class {
+        QuickClass::Prop => Class::IsPropQuick,
+        QuickClass::Proof => Class::IsProofQuick,
+        QuickClass::Type => Class::IsTypeQuick,
+    };
+    match native_question(m, class, e)? {
+        Err(0) => Ok(LBool::False),
+        Err(1) => Ok(LBool::True),
+        Err(_) => Ok(LBool::Undef),
+        Ok(_) => declined(m, class, "an answer that is a term"),
     }
 }
 
@@ -4001,6 +4345,16 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::Whnf => "whnf",
         Class::WhnfCore => "whnfCore",
         Class::DefEq | Class::DefEqMVars => "isDefEq",
+        Class::Infer => "inferType",
+        Class::Level => "getLevel",
+        Class::IsProp => "isProp",
+        Class::IsProof => "isProof",
+        Class::IsType => "isType",
+        Class::IsTypeFormer => "isTypeFormer",
+        Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
+        Class::IsPropQuick => "isPropQuick",
+        Class::IsProofQuick => "isProofQuick",
+        Class::IsTypeQuick => "isTypeQuick",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -4107,6 +4461,8 @@ pub fn is_def_eq_native(
         Some(Promotion::Rewritten(_))
         | Some(Promotion::Term(_))
         | Some(Promotion::Abstracted(_))
+        | Some(Promotion::InferFailed(_))
+        | Some(Promotion::Truth(..))
         | None => {
             flush_native_effects(m, eff)?;
             declined(m, class, UNASKED)
@@ -6264,6 +6620,11 @@ fn shadow_at(
             spare_mctx,
         } = &mut *persist;
         let mut ctx = new_meta_ctx(m, dec, spare_mctx);
+        if class.infer_family() {
+            // Meta's `inferType` takes its telescopes' names on a miss of its own cache: the
+            // question follows that cache, and files what Meta would have (spec 027 FR41).
+            ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m));
+        }
         if matches!(
             want,
             Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
@@ -6398,7 +6759,9 @@ fn shadow_at(
                 promotion: Promotion::Answer(..)
                     | Promotion::Stuck
                     | Promotion::Rewritten(_)
-                    | Promotion::Term(_),
+                    | Promotion::Term(_)
+                    | Promotion::InferFailed(_)
+                    | Promotion::Truth(..),
                 ..
             }
         )
@@ -6419,7 +6782,9 @@ fn shadow_at(
                 Promotion::Answer(..)
                 | Promotion::Rewritten(_)
                 | Promotion::Term(_)
-                | Promotion::Abstracted(_) => 0,
+                | Promotion::Abstracted(_)
+                | Promotion::InferFailed(_)
+                | Promotion::Truth(..) => 0,
                 Promotion::Stuck => 1,
                 Promotion::Fallback(why) => {
                     with_stats(|all| {
@@ -7301,15 +7666,34 @@ fn shadow_question_on(
         } else {
             None
         };
-        let res = match class {
+        // A term (a reduction, a type, `getLevel`'s universe as its sort), or a predicate's answer.
+        use slean_meta_arena::infer as inf;
+        let lb = |b: slean_meta_arena::defeq::LB| match b {
+            slean_meta_arena::defeq::LB::False => Err(0),
+            slean_meta_arena::defeq::LB::True => Err(1),
+            slean_meta_arena::defeq::LB::Undef => Err(2),
+        };
+        let res: Result<Result<ExprId, u8>, _> = match class {
+            Class::Level => inf::get_level(chk, id).map(|l| Ok(chk.st.mk_sort(l))),
+            Class::IsProp => inf::is_prop(chk, id).map(|b| Err(b as u8)),
+            Class::IsProof => inf::is_proof(chk, id).map(|b| Err(b as u8)),
+            Class::IsType => inf::is_type(chk, id).map(|b| Err(b as u8)),
+            Class::IsTypeFormer => inf::is_type_former(chk, id).map(|b| Err(b as u8)),
+            Class::TypeFormerTypeLevel => {
+                inf::type_former_type_level(chk, id).map(|l| l.map(|l| chk.st.mk_sort(l)).ok_or(0))
+            }
+            Class::IsPropQuick => inf::is_prop_quick(chk, id).map(lb),
+            Class::IsProofQuick => inf::is_proof_quick(chk, id).map(lb),
+            Class::IsTypeQuick => inf::is_type_quick(chk, id).map(lb),
             Class::Whnf => {
                 // `whnfImp`'s own `withIncRecDepth` ran before the question, so the engine's
                 // outermost `whnf` is that frame: it may go one frame deeper than a `whnf` made
                 // inside another question, whose own frame is still to count.
                 chk.ctx.whnf_rec_budget = chk.ctx.whnf_rec_budget.saturating_add(1);
-                chk.whnf(id)
+                chk.whnf(id).map(Ok)
             }
-            _ => chk.whnf_core(id, false, false),
+            Class::Infer => slean_meta_arena::infer::infer_type(chk, id).map(Ok),
+            _ => chk.whnf_core(id, false, false).map(Ok),
         };
         if let Err(e) = &res {
             note_unknown_constant(chk, e);
@@ -7328,7 +7712,7 @@ fn shadow_question_on(
         }
         stash_native_effects(chk, unfolds_map);
         let promotion = match res {
-            Ok(out_id) => {
+            Ok(Err(b)) => {
                 let a = &chk.ctx.arena;
                 let clean = a.engine_assigned().is_empty()
                     && a.engine_assigned_levels().is_empty()
@@ -7336,7 +7720,26 @@ fn shadow_question_on(
                     && a.created_mvars().next().is_none()
                     && a.created_lmvars().next().is_none()
                     && a.engine_instance_typed().next().is_none();
-                if out_id == id && clean {
+                if clean {
+                    Promotion::Truth(b, None)
+                } else {
+                    match write_back(chk, Some(&[])) {
+                        Ok(wb) => Promotion::Truth(b, Some(wb)),
+                        Err(why) => Promotion::Fallback(why.to_string()),
+                    }
+                }
+            }
+            Ok(Ok(out_id)) => {
+                let a = &chk.ctx.arena;
+                let clean = a.engine_assigned().is_empty()
+                    && a.engine_assigned_levels().is_empty()
+                    && a.num_postponed() == 0
+                    && a.created_mvars().next().is_none()
+                    && a.created_lmvars().next().is_none()
+                    && a.engine_instance_typed().next().is_none();
+                // A type is never its term's `None` ("unchanged").
+                let unchanged = out_id == id && !class.infer_family();
+                if unchanged && clean {
                     Promotion::Term(Box::new((None, None)))
                 } else {
                     let wb = if clean {
@@ -7346,7 +7749,7 @@ fn shadow_question_on(
                     };
                     match wb {
                         Ok(wb) => {
-                            if out_id == id {
+                            if unchanged {
                                 Promotion::Term(Box::new((wb, None)))
                             } else {
                                 let mut memo = FxHashMap::default();
@@ -7364,8 +7767,14 @@ fn shadow_question_on(
             }
             // not a Lean exception: the native engine's.
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            // not a Lean exception: the native engine's.
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => match class.infer_family() {
+                true => match infer_throw(chk, &e) {
+                    Some(t) => Promotion::InferFailed(Box::new(t)),
+                    None => Promotion::Fallback(e.msg.clone()),
+                },
+                // not a Lean exception: the native engine's.
+                false => Promotion::Fallback(e.msg.clone()),
+            },
         };
         return Outcome::Native {
             decode_ns,

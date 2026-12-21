@@ -968,6 +968,31 @@ pub struct MCtx {
     /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
     /// prefix with it.
     pub fvar_ngen: FxHashMap<u32, u64>,
+    /// The last of Meta's `inferType` failures the question met, with the decline it made
+    /// (spec 027 FR41): what Meta throws there.
+    pub infer_failure: Option<(InferFailure, &'static str)>,
+}
+
+/// One of Meta's `inferType` failures (Lean v4.36.0 `src/Lean/Meta/InferType.lean`), its terms on
+/// the arena: what Meta throws when a native `inferType` declines there.
+#[derive(Clone, Copy, Debug)]
+pub enum InferFailure {
+    /// `throwFunctionExpected (mkAppRange f 0 (i+1) args)`.
+    FunctionExpected(ExprId),
+    /// `throwIncorrectNumberOfLevels c us`: the constant at the levels.
+    IncorrectLevels(ExprId),
+    /// `inferProjType`'s "invalid projection": the projection and its structure's type.
+    InvalidProjection(ExprId, ExprId),
+    /// `throwTypeExpected type`.
+    TypeExpected(ExprId),
+    /// "unexpected bound variable".
+    LooseBVar(ExprId),
+    /// `throwUnknownConstant c`.
+    UnknownConstant(NameId),
+    /// `FVarId.throwUnknown`: the free variable.
+    UnknownFVar(ExprId),
+    /// `throwUnknownMVar`: the metavariable.
+    UnknownMVar(ExprId),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -1249,6 +1274,7 @@ impl MCtx {
         clear_map!(self.fun_info_done);
         clear_map!(self.full_fun_info_done);
         clear_map!(self.infer_done);
+        self.infer_failure = None;
         clear_map!(self.def_eq_perm);
         clear_map!(self.def_eq_trans);
         self.base_lctx = base_lctx;
