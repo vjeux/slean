@@ -36,7 +36,7 @@ thread_local! {
     static GROUND_EQNS: std::cell::RefCell<Vec<(Name, Option<Vec<(Name, bool, bool)>>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// The exception a closure the run called threw, which unwinds the engine
-    /// (`slean_meta_arena::throw_lean`) to the run's caller, who throws it ([`take_thrown`]),
+    /// (`slean_meta_arena::lean_exception`) to the run's caller, who throws it ([`take_thrown`]),
     /// unless a `try … catch` of Lean's simp catches it ([`forget_thrown`]).
     static THROWN: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
         const { std::cell::RefCell::new(None) };
@@ -90,7 +90,7 @@ pub(super) fn forget_call_state() {
 }
 
 /// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
-/// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::throw_lean`'s error.
+/// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::lean_exception`'s error.
 pub(super) fn throw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     what: slean_meta_arena::simp::SimpThrow,
@@ -123,10 +123,7 @@ pub(super) fn throw(
         ),
     };
     THROWN.with(|t| *t.borrow_mut() = Some(ex));
-    match slean_meta_arena::throw_lean::<()>(runtime) {
-        Err(e) => e,
-        Ok(()) => unreachable!("an error"),
-    }
+    slean_meta_arena::lean_exception(runtime)
 }
 
 /// Keeps `ex`, an exception of Lean's code the engine ran (a custom `canUnfold` predicate's), for
@@ -903,7 +900,7 @@ fn call_with<T>(
                     use lean_obj::except::LeanException as _;
                     let runtime = ex.is_runtime();
                     THROWN.with(|t| *t.borrow_mut() = Some(ex));
-                    slean_meta_arena::throw_lean(runtime)
+                    Err(slean_meta_arena::lean_exception(runtime))
                 }
                 None => Ok(None),
             }
