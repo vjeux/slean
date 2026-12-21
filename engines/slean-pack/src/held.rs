@@ -24,15 +24,13 @@ impl Held {
     }
 }
 
-/// The module `name` (dotted, components unescaped) of the search-path directory `dir`, as `lean`
+/// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
 /// reads it: its own `.slean` when its `.olean` does not exist, else a package pack of `dir`
 /// holding it (spec 017 DEC-12: a module's own pack overrides the package pack of its directory,
 /// an installed package's module edited in place; spec 031 FR106: what a recorded `lake build`
 /// looked for observed, absent ones included).
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    let mut olean = dir.to_path_buf();
-    olean.extend(name.split('.'));
-    let olean = olean.with_extension("olean");
+    let olean = slean_base::modname::path(dir, name, "olean");
     if !slean_base::observe::exists(&olean)
         && let Some(own) = find_own(&olean)
     {

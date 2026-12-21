@@ -277,9 +277,7 @@ fn write_module_slean(
     if slean_pack::mem_store::is_enabled()
         && let Some((lib_dir, pkg_name)) = slean_pack::local_pack::package_of_slean(target)
     {
-        let dotted = crate::env::native_slean::components(&main_name)
-            .map(|c| c.join("."))
-            .unwrap_or_else(|| main.clone());
+        let dotted = crate::env::native_slean::dotted(&main_name).unwrap_or_else(|| main.clone());
         slean_pack::mem_store::global()
             .put_module(&lib_dir, &pkg_name, &dotted, bytes)
             .map_err(|e| at(&e))?;
@@ -298,11 +296,9 @@ fn pack_bytes(
     at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
 ) -> Result<Vec<u8>, IoError> {
     // spec 017 DEC-9: the parts as one module pack (slean-pack's stock adapter), under the name's
-    // components unescaped, as readers look modules up (`native_slean::dotted`: `Foo.«3d»` is
-    // `Foo.3d`).
-    let name = crate::env::native_slean::components(main_name)
-        .map(|c| c.join("."))
-        .unwrap_or_else(|| main.to_owned());
+    // key, as readers look modules up (`native_slean::dotted`: `Foo.«3d»` is `Foo.3d`,
+    // `Fc.Arxiv.«2607.27197»` stays so).
+    let name = crate::env::native_slean::dotted(main_name).unwrap_or_else(|| main.to_owned());
     let image = |suffixes: &[&str]| -> Result<Option<slean_olean::image::Image>, IoError> {
         let mut ps = Vec::new();
         for s in suffixes {

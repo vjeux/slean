@@ -682,7 +682,14 @@ pub fn module_pack(
         decls: DeclTables::default(),
         parts: Vec::new(),
     };
-    let mname = b.mk_name_from_dotted(name).0;
+    // spec 017 FR45: the module's name from its key's components, each a string (a module name
+    // has no number component: `ErdosProblems.«103»` was stored as `ErdosProblems.103`, which no
+    // reader asking for the string `103` found).
+    let mut mname = slean_term::NameId::ANONYMOUS;
+    for c in slean_base::modname::split(name) {
+        mname = b.mk_name_str(mname, &c);
+    }
+    let mname = mname.0;
     let data = encode_chain(img, &mut b, &mut enc, 0, Level::Exported as u8)?;
     let mut row = ModuleRow {
         name: mname,
@@ -1160,7 +1167,8 @@ pub fn part_suffix(level: u8) -> Option<&'static str> {
     })
 }
 
-/// The names of every module of `pack` (components unescaped, joined by dots), in row order.
+/// The keys of every module of `pack` ([`slean_base::modname::join`] of its components), in row
+/// order.
 pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
     let modules = pack.modules()?;
     let tt = TermTables::of(pack)?;
@@ -1169,7 +1177,7 @@ pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
         .collect()
 }
 
-/// Name `id` of `tt`, its components unescaped and joined by dots.
+/// Name `id` of `tt` as a module key ([`slean_base::modname::join`] of its components).
 pub fn name_string(tt: &TermTables<'_>, id: u32) -> Result<String> {
     dotted_name(tt, id)
 }
@@ -1198,11 +1206,11 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
         }
     }
     comps.reverse();
-    Ok(comps.join("."))
+    Ok(slean_base::modname::join(&comps))
 }
 
-/// A module pack's module: its name (components unescaped, joined by dots) and its content id
-/// (the pack's, first 16 bytes).
+/// A module pack's module: its key ([`slean_base::modname::join`] of its components) and its
+/// content id (the pack's, first 16 bytes).
 pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     let m = pack.modules()?.get(0)?;
     let tt = TermTables::of(pack)?;
@@ -1231,7 +1239,7 @@ pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     comps.reverse();
     let mut id = [0u8; 16];
     id.copy_from_slice(&pack.content_id[..16]);
-    Ok((comps.join("."), id))
+    Ok((slean_base::modname::join(&comps), id))
 }
 
 /// The proof-term cache section of a pack, if it has one (spec 017 FR48 tier 2: entries sorted by
@@ -1325,13 +1333,14 @@ pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     Pack::open(std::sync::Arc::new(Mapped(map))).ok()
 }
 
-/// Whether module row `row` of `pack` is named `dotted` (its components joined by dots).
+/// Whether module row `row` of `pack` is the module with key `dotted`
+/// ([`slean_base::modname::split`]'s components).
 fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> bool {
     let Ok(r) = pack.modules().and_then(|m| m.get(row)) else {
         return false;
     };
     let mut id = r.name;
-    for comp in dotted.rsplit('.') {
+    for comp in slean_base::modname::split(dotted).iter().rev() {
         let Ok(n) = tt.name(id) else {
             return false;
         };
@@ -1450,11 +1459,9 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
         let Ok(rel) = stem.strip_prefix(dir) else {
             continue;
         };
-        let dotted: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
-        if dotted.is_empty() {
+        let Some(dotted) = slean_base::modname::of_path(rel) else {
             continue;
-        }
-        let dotted = dotted.join(".");
+        };
         for (_, pack) in dir_packs(dir) {
             if let Some(row) = module_row_in(&pack, &dotted) {
                 return Some((pack, row, level));
@@ -1464,11 +1471,13 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
     None
 }
 
-/// The row of the module named `dotted` in the package pack `pack`, through its INDEX.
+/// The row of the module with key `dotted` in the package pack `pack`, through its INDEX.
 pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
-    let hash = dotted.split('.').fold(1723u64, |h, c| {
-        slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
-    });
+    let hash = slean_base::modname::split(dotted)
+        .iter()
+        .fold(1723u64, |h, c| {
+            slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
+        });
     let tt = TermTables::of(pack).ok()?;
     let index = crate::index::Index::of(pack).ok()?;
     index

@@ -480,14 +480,33 @@ pub(crate) fn split_if(path: &Path, accept: fn(&str) -> bool) -> Option<(PathBuf
     Some((PathBuf::from(&s[..at + MARKER.len() - 1]), pkg, rel))
 }
 
-/// The module a record belongs to (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`).
+/// The kinds of a module's files, each `.`-part of what follows its name (`.olean.server.hash`,
+/// `.c.o.export`, `.setup.json`).
+const FILE_KINDS: &[&str] = &[
+    "olean", "server", "private", "ilean", "ir", "sig", "c", "o", "bc", "export", "noexport",
+    "trace", "hash", "setup", "json", "slean", "ltar", "log",
+];
+
+/// The module a record belongs to (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`): its file's name
+/// up to the first `.` after which every `.`-part is a kind of module file ([`FILE_KINDS`]), so
+/// that a last component with a `.` of its own stays whole (`lib/lean/Fc/Arxiv/2607.27197.trace`
+/// is module `Fc/Arxiv/2607.27197`'s, whose own `.slean` holds it; its first `.` named module
+/// `Fc/Arxiv/2607`, which no pack held, so the record stayed a file of its own).
 pub(crate) fn module_of(rel: &str) -> Option<&str> {
     let m = rel
         .strip_prefix("lib/lean/")
         .or_else(|| rel.strip_prefix("ir/"))?;
     let name_at = m.rfind('/').map_or(0, |i| i + 1);
-    let dot = m[name_at..].find('.')? + name_at;
-    Some(&m[..dot])
+    let file = &m[name_at..];
+    let mut at = 0;
+    while let Some(d) = file[at..].find('.') {
+        let dot = at + d;
+        if dot > 0 && file[dot + 1..].split('.').all(|w| FILE_KINDS.contains(&w)) {
+            return Some(&m[..name_at + dot]);
+        }
+        at = dot + 1;
+    }
+    None
 }
 
 /// spec 017 DEC-10 / DEC-13: the packs that may hold the files of module `module` (`A/B`) of the
@@ -842,6 +861,26 @@ mod tests {
         assert_eq!(module_of("ir/A/B.c.hash"), Some("A/B"));
         assert_eq!(module_of("lib/lean/Top.trace"), Some("Top"));
         assert_eq!(module_of("lib/libFoo.a.trace"), None, "no module's");
+    }
+
+    /// spec 017 FR45: the record of a module whose last component has a `.` of its own is that
+    /// module's (its own `.slean` holds it), whatever kind of file it is.
+    #[test]
+    fn a_record_s_module_keeps_a_last_component_with_a_dot() {
+        for (rel, module) in [
+            ("lib/lean/Fc/Arxiv/2607.27197.trace", "Fc/Arxiv/2607.27197"),
+            (
+                "lib/lean/Fc/Arxiv/2607.27197.olean.server.hash",
+                "Fc/Arxiv/2607.27197",
+            ),
+            ("ir/Fc/Arxiv/2607.27197.c.o.export", "Fc/Arxiv/2607.27197"),
+            (
+                "lib/lean/Fc/ErdosProblems/103.ilean.hash",
+                "Fc/ErdosProblems/103",
+            ),
+        ] {
+            assert_eq!(module_of(rel), Some(module), "{rel}");
+        }
     }
 
     /// A module pack as `lean -o` writes it: one table, then the slot.

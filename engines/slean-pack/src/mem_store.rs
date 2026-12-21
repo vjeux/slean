@@ -42,14 +42,10 @@ pub enum FlushOutcome {
     },
 }
 
-/// Canonical module `.slean` path for `dotted` inside `lib_dir`: `<lib_dir>/<A>/<B>.slean`.
+/// Canonical module `.slean` path for the module key `dotted` inside `lib_dir`:
+/// `<lib_dir>/<A>/<B>.slean` ([`slean_base::modname::path`]: `Fc/Arxiv/2607.27197.slean`).
 pub fn module_slean_path(lib_dir: &Path, dotted: &str) -> PathBuf {
-    let mut p = lib_dir.to_path_buf();
-    for part in dotted.split('.') {
-        p.push(part);
-    }
-    p.set_extension("slean");
-    p
+    slean_base::modname::path(lib_dir, dotted, "slean")
 }
 
 struct MemModule {
@@ -376,9 +372,7 @@ fn flush_taken_package(pkg: MemPackage, threshold: usize) -> Result<FlushOutcome
         let mut total = 0usize;
         let count = pkg.modules.len();
         for (dotted, m) in pkg.modules {
-            let mut dst = pkg.lib_dir.clone();
-            dst.extend(dotted.split('.'));
-            let dst = dst.with_extension("slean");
+            let dst = module_slean_path(&pkg.lib_dir, &dotted);
             local_pack::atomic_write_then(&dst, m.pack.bytes(), |tmp| {
                 if m.traces.is_empty() {
                     Ok(())

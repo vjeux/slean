@@ -2682,7 +2682,7 @@ pub const LIBRARY_FILE: &str = "library";
 pub struct LibraryIndex {
     pub lib: PathBuf,
     pub compiler: String,
-    /// Module (dotted) → the IR hash its object was compiled from.
+    /// Module key ([`slean_base::modname`]) → the IR hash its object was compiled from.
     pub members: std::collections::HashMap<String, String>,
 }
 
@@ -2704,10 +2704,15 @@ impl LibraryIndex {
         let mut lines = s.lines();
         let lib = PathBuf::from(lines.next()?);
         let compiler = lines.next()?.to_string();
+        // (spec 017 FR45: each module by its key, [`slean_base::modname`]: the driver writes Lean's
+        // escaped names, `ErdosProblems.«103»`, which the imports' keys spell `ErdosProblems.103`)
         let members = lines
             .filter_map(|l| {
                 let (m, h) = l.split_once(' ')?;
-                Some((m.to_string(), h.to_string()))
+                Some((
+                    slean_base::modname::join(&slean_base::modname::split(m)),
+                    h.to_string(),
+                ))
             })
             .collect();
         Some(LibraryIndex {
@@ -2971,12 +2976,9 @@ pub fn note_import(olean: &Path) {
         return;
     };
     let dir = &mut lazy.dirs[i];
-    let module: Vec<String> = rel
-        .with_extension("")
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-        .collect();
-    let module = module.join(".");
+    let Some(module) = slean_base::modname::of_path(&rel.with_extension("")) else {
+        return;
+    };
     let index = dir
         .index
         .get_or_insert_with(|| LibraryIndex::read(&dir.slean_dir.join(LIBRARY_FILE)));

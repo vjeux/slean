@@ -814,3 +814,68 @@ fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
     let _ = std::fs::remove_dir_all(&lib);
 }
+
+/// spec 017 FR45: modules whose names have a component with a `.` (`Fc.Arxiv.«2607.27197»`) or
+/// of digits only (`Fc.ErdosProblems.«103»`) keep their names through module packs, their
+/// overlays' paths, sequential subset builds' flushes and the compaction that merges them: the
+/// package pack holds every module built, each found by its key in either spelling (a key split
+/// at every `.` wrote `Fc/Arxiv/2607.slean` and found no `Fc.Arxiv.«2607.27197»`; a module pack
+/// stored `103` as a number, which no reader asking for the string found).
+#[test]
+fn modules_with_dots_and_digits_in_their_names_survive_packs_and_compaction() {
+    use slean_base::modname;
+    let lib = tmp_dir("guillemets");
+    let store = MemPackStore::with_budget(64 * 1024 * 1024);
+    let dotted = modname::join(&["Fc", "Arxiv", "2607.27197"]);
+    let digits = modname::join(&["Fc", "ErdosProblems", "103"]);
+    assert_eq!(dotted, "Fc.Arxiv.«2607.27197»");
+    // A first subset build: `Fc.Base` and the module of digits, flushed as the package pack.
+    for (key, tag) in [("Fc.Base", 1u8), (digits.as_str(), 2)] {
+        let (raw, _) = make_module_pack(key, tag, None, None);
+        store.put_module(&lib, "fc", key, raw).unwrap();
+    }
+    store.flush_all().unwrap();
+    let pkg = local_pack::package_pack_path(&lib, "fc");
+    assert!(pkg.is_file());
+    // A second subset build of the dotted module alone: a small edit, an overlay at its path.
+    let (raw, _) = make_module_pack(&dotted, 3, None, None);
+    store.put_module(&lib, "fc", &dotted, raw).unwrap();
+    store.flush_all().unwrap();
+    let overlay = lib.join("Fc").join("Arxiv").join("2607.27197.slean");
+    assert!(overlay.is_file(), "the overlay at the module's own path");
+    assert_eq!(
+        slean_pack::mem_store::module_slean_path(&lib, &dotted),
+        overlay
+    );
+    assert!(matches!(
+        slean_pack::held::find(&lib, &dotted),
+        Some(slean_pack::held::Held::Own(p)) if p == overlay
+    ));
+    // Compacted: every module of both builds, by its key and by Lean's spelling of its name.
+    local_pack::compact_package(&lib, "fc", &[], &Records::new()).unwrap();
+    assert!(!overlay.exists(), "merged and removed");
+    let pack = adapter::open_mapped(&pkg).unwrap();
+    let mut names = adapter::module_names(&pack).unwrap();
+    names.sort();
+    assert_eq!(
+        names,
+        ["Fc.Arxiv.«2607.27197»", "Fc.Base", "Fc.ErdosProblems.103"]
+    );
+    for key in [
+        dotted.as_str(),
+        digits.as_str(),
+        "Fc.ErdosProblems.«103»",
+        "Fc.Base",
+    ] {
+        assert!(adapter::module_row_in(&pack, key).is_some(), "{key}");
+        assert!(
+            matches!(
+                slean_pack::held::find(&lib, key),
+                Some(slean_pack::held::Held::Package(p)) if p == pkg
+            ),
+            "{key}"
+        );
+    }
+    assert!(adapter::module_row_in(&pack, "Fc.Arxiv.2607.27197").is_none());
+    let _ = std::fs::remove_dir_all(&lib);
+}
