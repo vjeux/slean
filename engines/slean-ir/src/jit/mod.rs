@@ -4601,7 +4601,14 @@ impl Translator<'_, '_> {
                 self.b.switch_to_block(join);
                 r
             }
-            Expr::Proj(i, x) if self.multi.contains_key(x) => self.multi[x].1[*i as usize],
+            // (No constructor the callee returns has a field past its leaves: such a read is on a path
+            // never taken, for another value of what the result's type depends on.)
+            Expr::Proj(i, x) if self.multi.contains_key(x) => {
+                match self.multi[x].1.get(*i as usize) {
+                    Some(v) => *v,
+                    None => self.b.ins().iconst(types::I64, 1),
+                }
+            }
             Expr::Proj(i, x) | Expr::UProj(i, x) => {
                 let o = self.get(*x);
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
