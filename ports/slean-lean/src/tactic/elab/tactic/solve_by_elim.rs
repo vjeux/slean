@@ -32,6 +32,10 @@ static KIND_SOLVE_BY_ELIM: LeanStatic<Name> = LeanStatic::new();
 static KIND_APPLY_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();
 static KIND_APPLY_RULES: LeanStatic<Name> = LeanStatic::new();
 
+crate::name! {
+    KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
+}
+
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
         lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
@@ -61,15 +65,10 @@ pub fn init() {
     KIND_APPLY_RULES.set(dotted(&["Lean", "Parser", "Tactic", "applyRules"]));
 }
 
-/// The elements of a `sepBy` node (separators skipped).
-fn sep_elems(node: &Syntax) -> Vec<Syntax> {
-    syntax::args(node).iter().step_by(2).cloned().collect()
-}
-
 /// `parseArgs s`: whether `*` occurs, the added terms and the removed ones.
 pub fn parse_args(s: Option<&Syntax>) -> (bool, Vec<Syntax>, Vec<Syntax>) {
     let args: Vec<Syntax> = match s {
-        Some(s) if syntax::is_node_of(s, KIND_ARGS.get(), 3) => sep_elems(&syntax::arg(s, 1)),
+        Some(s) if syntax::is_of_kind(s, KIND_ARGS.get()) => syntax::sep_args(&syntax::arg(s, 1)),
         _ => Vec::new(),
     };
     let mut star = false;
@@ -92,7 +91,7 @@ pub fn parse_args(s: Option<&Syntax>) -> (bool, Vec<Syntax>, Vec<Syntax>) {
 /// `parseUsing s`: the identifiers of `using …`.
 pub fn parse_using(s: Option<&Syntax>) -> Vec<Syntax> {
     match s {
-        Some(s) if syntax::is_node_of(s, KIND_USING.get(), 2) => sep_elems(&syntax::arg(s, 1)),
+        Some(s) if syntax::is_of_kind(s, KIND_USING.get()) => syntax::sep_args(&syntax::arg(s, 1)),
         _ => Vec::new(),
     }
 }
@@ -133,8 +132,20 @@ pub fn process_syntax(
     crate::tactic::meta::tactic::solve_by_elim::solve_by_elim(m, cfg, lemmas, ctx, goals)
 }
 
-fn opt(stx: &Syntax, i: usize) -> Option<Syntax> {
-    syntax::get_optional(&syntax::arg(stx, i))
+/// `$cfg:optConfig $[only%$o]? $[$t:args]? $[$use:using_]?`, the pattern the three tactics end
+/// with, from the argument `i` on: the configuration, whether `only` is there, `parseArgs t` and
+/// `parseUsing use`; `None` when it fails.
+#[allow(clippy::type_complexity)]
+fn match_rest(
+    stx: &Syntax,
+    i: usize,
+) -> Option<(Syntax, bool, (bool, Vec<Syntax>, Vec<Syntax>), Vec<Syntax>)> {
+    let cfg = syntax::arg(stx, i);
+    let only = syntax::match_optional(&syntax::arg(stx, i + 1), 1)?;
+    let args = syntax::match_optional_kind(&syntax::arg(stx, i + 2), KIND_ARGS.get())?;
+    let using = syntax::match_optional_kind(&syntax::arg(stx, i + 3), KIND_USING.get())?;
+    let (args, using) = (parse_args(args.as_ref()), parse_using(using.as_ref()));
+    syntax::is_of_kind(&cfg, KIND_OPT_CONFIG.get()).then(|| (cfg, only.is_some(), args, using))
 }
 
 /// A `declare_config_elab elab struct where omit proc, suspend, discharge` elaborator
@@ -194,14 +205,15 @@ pub fn elab_apply_rules_config(
 
 /// `evalApplyAssumption`.
 pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_APPLY_ASSUMPTION.get(), 5) {
+    let (true, Some((cfg, only, (star, add, remove), use_))) = (
+        syntax::is_of_kind(stx, KIND_APPLY_ASSUMPTION.get()),
+        match_rest(stx, 1),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
-    let use_ = parse_using(opt(stx, 4).as_ref());
+    };
     let cfg: SolveByElimConfig = crate::tactic::elab::tactic::solve_by_elim::exports::elab_config(
         t,
-        syntax::arg(stx, 1),
+        cfg,
         crate::tactic::meta::tactic::solve_by_elim::default_config(),
         true,
     )?;
@@ -214,7 +226,6 @@ pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
     let cfg = cfg
         .with_backtracking(false)
         .with_to_apply_rules_config(arc.with_to_backtrack_config(bt));
-    let only = opt(stx, 2).is_some();
     let g = get_main_goal(t)?;
     let gs = process_syntax(
         t.inner_mut().inner_mut(),
@@ -231,22 +242,22 @@ pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
 
 /// `evalApplyRules`.
 pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_APPLY_RULES.get(), 5) {
+    let (true, Some((cfg, only, (star, add, remove), use_))) = (
+        syntax::is_of_kind(stx, KIND_APPLY_RULES.get()),
+        match_rest(stx, 1),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
-    let use_ = parse_using(opt(stx, 4).as_ref());
+    };
     let arc: ApplyRulesConfig =
         crate::tactic::elab::tactic::solve_by_elim::exports::elab_apply_rules_config(
             t,
-            syntax::arg(stx, 1),
+            cfg,
             crate::tactic::meta::tactic::solve_by_elim::default_apply_rules_config(),
             true,
         )?;
     // `{ cfg with backtracking := false }`: the `SolveByElimConfig` defaults around it.
     // (`intro`, `constructor` and `suggestions` at their defaults.)
     let cfg = SolveByElimConfig::mk(arc, false, true, true, false);
-    let only = opt(stx, 2).is_some();
     lift_meta_tactic(t, |m, g| {
         process_syntax(
             m,
@@ -263,20 +274,21 @@ pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 /// `evalSolveByElim`.
 pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_SOLVE_BY_ELIM.get(), 6) {
+    let (true, Some(all_goals), Some((cfg, only, (star, add, remove), use_))) = (
+        syntax::is_of_kind(stx, KIND_SOLVE_BY_ELIM.get()),
+        syntax::match_optional(&syntax::arg(stx, 1), 1),
+        match_rest(stx, 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let all_goals = opt(stx, 1).is_some();
-    let (star, add, remove) = parse_args(opt(stx, 4).as_ref());
-    let use_ = parse_using(opt(stx, 5).as_ref());
-    let goals = if all_goals {
+    };
+    let goals = if all_goals.is_some() {
         t.get_goals()
     } else {
         List::cons(get_main_goal(t)?, List::nil())
     };
     let cfg: SolveByElimConfig = crate::tactic::elab::tactic::solve_by_elim::exports::elab_config(
         t,
-        syntax::arg(stx, 2),
+        cfg,
         crate::tactic::meta::tactic::solve_by_elim::default_config(),
         true,
     )?;
@@ -287,7 +299,6 @@ pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
     } else {
         add
     };
-    let only = opt(stx, 3).is_some();
     let rest = process_syntax(
         t.inner_mut().inner_mut(),
         cfg,

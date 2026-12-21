@@ -32,7 +32,7 @@ pub fn name_ends_with_suffix(name: &Name, suff: Name) -> bool {
 }
 
 use crate::m;
-use crate::tactic::syntax::{arg, args, get_id};
+use crate::tactic::syntax::{arg, args, get_id, is_of_kind, match_optional};
 use lean_obj::{LArray, LString, Obj};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::environment::LeanEnvironment;
@@ -705,21 +705,19 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     lift_term(c, vec![stx.into_obj()], |m, caps| {
         let stx = Syntax::from_obj(caps[0].clone());
         without_heartbeats(m, move |m| {
-            if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&stx, K_LINT_CHECK.get()) {
-                return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-            }
             let items = args(&arg(&stx, 2));
             // `$[in $[module%$m?]? $ids?:ident*]?`
             let in_clause = arg(&stx, 3);
-            let (prefixes, in_module) =
-                if crate::tactic_meta::grind_elab::runtime::stx_is_none(&in_clause) {
-                    (None, false)
-                } else {
-                    let in_module =
-                        !crate::tactic_meta::grind_elab::runtime::stx_is_none(&arg(&in_clause, 1));
-                    let ids: Vec<Name> = args(&arg(&in_clause, 2)).iter().map(get_id).collect();
-                    (Some(ids), in_module)
-                };
+            let (true, Some(prefixes), Some(in_module)) = (
+                is_of_kind(&stx, K_LINT_CHECK.get()),
+                match_optional(&in_clause, 3),
+                match_optional(&arg(&in_clause, 1), 1),
+            ) else {
+                return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+            };
+            let in_module = in_module.is_some();
+            let prefixes: Option<Vec<Name>> =
+                prefixes.map(|g| args(&arg(&g, 2)).iter().map(get_id).collect());
             let config = mk_config(m, &items)?;
             let params = mk_params(m.inner_mut(), config)?;
             let decls = get_theorems(m.inner_mut().inner_mut(), prefixes, in_module)?;

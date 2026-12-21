@@ -13,7 +13,7 @@ use crate::core::rt::message::{indent_d, of_name, of_syntax};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use crate::tactic::syntax::{arg, args, num_args};
+use crate::tactic::syntax::{arg, args, match_optional, matches_null, num_args};
 use crate::tactic_meta::grind_elab::basic::{
     close_using_or_admit, done, eval_grind_tactic, focus, get_goals, get_main_goal,
     get_unsolved_goal_mvar_ids, get_unsolved_goals, lift_action_core, lift_goal_m, lift_grind_m,
@@ -86,21 +86,19 @@ pub fn eval_sep_tactics(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
             }
             let tac = arg(a, 0);
             let opt = arg(a, 1);
-            match num_args(&opt) {
+            if matches_null(&opt, 0) {
                 // `$tac:grind`
-                0 => eval_grind_tactic(t, tac)?,
+                eval_grind_tactic(t, tac)?;
+            } else {
                 // `$tac:grind | $[$filter?]?`
-                2 => {
-                    let f = arg(&opt, 1);
-                    let filter = match num_args(&f) {
-                        0 => lean_types::Option::none(),
-                        _ => lean_types::Option::some(arg(&f, 0)),
-                    };
-                    show_state_at_stx(t, a, filter.clone())?;
-                    eval_grind_tactic(t, tac)?;
-                    show_state_at_stx(t, &arg(a, 1), filter)?;
-                }
-                _ => return throw_unsupported_syntax(),
+                let filter = matches_null(&opt, 2).then(|| match_optional(&arg(&opt, 1), 1));
+                let Some(Some(filter)) = filter else {
+                    return throw_unsupported_syntax();
+                };
+                let filter = lean_types::Option::from_option(filter.map(|f| arg(&f, 0)));
+                show_state_at_stx(t, a, filter.clone())?;
+                eval_grind_tactic(t, tac)?;
+                show_state_at_stx(t, &opt, filter)?;
             }
         } else {
             save_tactic_info_for_token(t, a)?;

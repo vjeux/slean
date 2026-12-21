@@ -323,20 +323,24 @@ pub fn resume_compilation(
             let f = lean_obj::closure::Closure::from_obj(st_ref_get_c(
                 crate::lean_globals::lean::core_m::COMPILE_DECLS_REF.get(),
             ));
-            match f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()]) {
-                Ok(_) => Ok(()),
-                Err(e) => {
-                    let e = Exception::from_obj(e);
-                    if let ExceptionView::Error { r#ref, msg } = e.view() {
-                        let prefix = crate::m!("Failed to compile `", decl_name, "`");
-                        let msg =
-                            crate::m!(prefix, crate::core::rt::message::indent_d(msg.clone()));
-                        let msg = m.add_message_context(msg)?;
-                        return Err(Exception::error(r#ref.clone(), msg));
-                    }
-                    Err(e)
-                }
-            }
+            // `prependError`'s `catch` (`Core.tryCatch`): a limit's exception passes as it is.
+            lean_obj::except::try_catch(
+                m,
+                |m| {
+                    f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()])
+                        .map(|_| ())
+                        .map_err(Exception::from_obj)
+                },
+                |m, e| {
+                    let ExceptionView::Error { r#ref, msg } = e.view() else {
+                        return Err(e);
+                    };
+                    let prefix = crate::m!("Failed to compile `", decl_name, "`");
+                    let msg = crate::m!(prefix, crate::core::rt::message::indent_d(msg.clone()));
+                    let msg = m.add_message_context(msg)?;
+                    Err(Exception::error(r#ref.clone(), msg))
+                },
+            )
         },
     )
 }

@@ -1478,10 +1478,8 @@ fn match_syntax_cmd(stx: &Syntax) -> Option<SyntaxCmd> {
         opt_node(&arg(stx, 4), &name(&["Lean", "Parser", "precedence"]))?.map(|p| arg(&p, 1));
     let nm = opt_node(&arg(stx, 5), &cmd_k("namedName"))?.map(|n| arg(&n, 3));
     let prio = opt_node(&arg(stx, 6), &cmd_k("namedPrio"))?.map(|n| arg(&n, 3));
+    // `$catStx`, whose kind the pattern does not name: any syntax, `missing` included.
     let cat = arg(stx, 9);
-    if !is_of_kind(&cat, &name(&["ident"])) {
-        return None;
-    }
     Some(SyntaxCmd {
         doc,
         attrs,

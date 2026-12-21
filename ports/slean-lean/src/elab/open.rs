@@ -678,9 +678,10 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
     let mut st = State::of(m);
     let is =
         |k: &str| slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind(k));
-    let a = args(stx);
-    if is("openSimple") && a.len() == 1 {
-        for ns in args(&a[0]) {
+    // A quotation pattern checks the kind alone; an absent argument is `missing` (spec 023 FR93).
+    let a = |i: usize| crate::tactic::syntax::arg(stx, i);
+    if is("openSimple") {
+        for ns in args(&a(0)) {
             let resolved = resolve_namespace(m, &st, &ns)?;
             check_ambiguous_open(m, &st, &ns, &resolved)?;
             for ns in resolved.iter() {
@@ -688,19 +689,19 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
                 activate_scoped(m, ns)?;
             }
         }
-    } else if is("openScoped") && a.len() == 2 {
-        for ns in args(&a[1]) {
+    } else if is("openScoped") {
+        for ns in args(&a(1)) {
             let resolved = resolve_namespace(m, &st, &ns)?;
             check_ambiguous_open(m, &st, &ns, &resolved)?;
             for ns in resolved.iter() {
                 activate_scoped(m, ns)?;
             }
         }
-    } else if is("openOnly") && a.len() == 4 {
-        let ns = &a[0];
+    } else if is("openOnly") {
+        let ns = &a(0);
         let nss = resolve_namespace(m, &st, ns)?;
         check_ambiguous_open(m, &st, ns, &nss)?;
-        for id_stx in args(&a[2]) {
+        for id_stx in args(&a(2)) {
             let decl_name = resolve_name_using_namespaces_core(m, &st, &nss, &id_stx)?;
             if m.get_info_state().enabled() {
                 add_const_info(m, &id_stx, &decl_name)?;
@@ -708,12 +709,12 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             let id = slean_init::core_data::init::prelude::syntax_get_id(&id_stx);
             add_open_decl(&mut st, OpenDecl::explicit(id, decl_name));
         }
-    } else if is("openHiding") && a.len() == 3 {
-        let ns_stx = &a[0];
+    } else if is("openHiding") {
+        let ns_stx = &a(0);
         let ns = resolve_unique_namespace(m, &st, ns_stx)?;
         check_ambiguous_open(m, &st, ns_stx, &List::from_vec(vec![ns.clone()]))?;
         activate_scoped(m, &ns)?;
-        let ids = args(&a[2]);
+        let ids = args(&a(2));
         for id in &ids {
             let decl_name = resolve_id(m, &st, &ns, id)?;
             if m.get_info_state().enabled() {
@@ -725,18 +726,22 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             .map(slean_init::core_data::init::prelude::syntax_get_id)
             .collect();
         add_open_decl(&mut st, OpenDecl::simple(ns, List::from_vec(ids)));
-    } else if is("openRenaming") && a.len() == 3 {
-        let ns_stx = &a[0];
+    } else if is("openRenaming") {
+        // `$[$froms -> $tos],*`: the items, every other argument of the separated list.
+        let items: Vec<Syntax> = args(&a(2)).into_iter().step_by(2).collect();
+        let item_kind = kind("openRenamingItem");
+        if !items
+            .iter()
+            .all(|i| crate::tactic::syntax::is_of_kind(i, &item_kind))
+        {
+            return Err(crate::elab::exception::unsupported_syntax_exception());
+        }
+        let ns_stx = &a(0);
         let ns = resolve_unique_namespace(m, &st, ns_stx)?;
         check_ambiguous_open(m, &st, ns_stx, &List::from_vec(vec![ns.clone()]))?;
-        // `$[$froms -> $tos],*`: the items, every other argument of the separated list.
-        let items: Vec<Syntax> = args(&a[2]).into_iter().step_by(2).collect();
         for item in items {
-            let it = args(&item);
-            if it.len() != 3 {
-                return Err(crate::elab::exception::unsupported_syntax_exception());
-            }
-            let (from, to) = (&it[0], &it[2]);
+            let part = |i: usize| crate::tactic::syntax::arg(&item, i);
+            let (from, to) = (&part(0), &part(2));
             let decl_name = resolve_id(m, &st, &ns, from)?;
             if m.get_info_state().enabled() {
                 add_const_info(m, from, &decl_name)?;

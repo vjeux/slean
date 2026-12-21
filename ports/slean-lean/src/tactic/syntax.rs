@@ -102,7 +102,20 @@ pub fn match_optional(stx: &Syntax, n: usize) -> Option<Option<Syntax>> {
     if is_none(stx) {
         return Some(None);
     }
-    is_node_of(stx, NULL_KIND.get(), n).then(|| Some(stx.clone()))
+    matches_null(stx, n).then(|| Some(stx.clone()))
+}
+
+/// `$[$x:k]?`, as [`match_optional`]: the one part is a node of kind `k`.
+pub fn match_optional_kind(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
+    match match_optional(stx, 1)? {
+        Some(g) => is_of_kind(&arg(&g, 0), k).then(|| Some(arg(&g, 0))),
+        None => Some(None),
+    }
+}
+
+/// `stx.matchesNull n`: a null node of `n` arguments, which `missing` is not.
+pub fn matches_null(stx: &Syntax, n: usize) -> bool {
+    is_node_of(stx, NULL_KIND.get(), n)
 }
 
 /// `stx.getOptional?`: the one argument of a null node with one argument.
