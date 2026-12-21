@@ -14,6 +14,9 @@ const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.
 {"strVal":"h\u00e9llo","ie":4}
 "#;
 
+/// An export's first line.
+const META: &str = "{\"meta\":{}}\n";
+
 #[test]
 fn reads_a_small_export() {
     for threads in [1, 3] {
@@ -45,7 +48,7 @@ fn accepts_sparse_and_out_of_order_ids() {
 {"ie":4,"sort":1}
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":4}}
 "#;
-    let e = read_bytes(text.as_bytes(), 1).expect("read");
+    let e = read_bytes(format!("{META}{text}").as_bytes(), 1).expect("read");
     let ExportDecl::Constant(c) = &e.decls[0] else {
         panic!()
     };
@@ -75,7 +78,7 @@ fn rejects_undefined_and_duplicate_ids() {
 #[test]
 fn chunk_boundaries_do_not_matter() {
     // Many lines and several threads: the result must not depend on chunking.
-    let mut text = String::new();
+    let mut text = String::from(META);
     text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
     text.push_str("{\"ie\":0,\"sort\":0}\n");
     for i in 1..200_000u64 {
@@ -99,8 +102,8 @@ fn chunk_boundaries_do_not_matter() {
         _ => panic!(),
     };
     assert_eq!(ha, hb);
-    assert_eq!(a.lines, 200_002);
-    assert_eq!(b.lines, 200_002);
+    assert_eq!(a.lines, 200_003);
+    assert_eq!(b.lines, 200_003);
 }
 
 /// spec 014 FR5: names, levels and literals defined all through the file, with many
@@ -495,6 +498,286 @@ fn a_reference_to_a_later_line_is_refused() {
     assert_eq!(e.decls.len(), 1);
 }
 
+/// An export with every kind of record but `mdata` (which only the general parser reads), its ids
+/// consecutive in file order; the last lines define one more name, level and expression.
+const EVERY_KIND: &str = r#"{"meta":{}}
+{"in":1,"str":{"pre":0,"str":"T"}}
+{"in":2,"str":{"pre":1,"str":"mk"}}
+{"in":3,"num":{"i":7,"pre":2}}
+{"in":4,"str":{"pre":0,"str":"u"}}
+{"il":1,"succ":0}
+{"il":2,"param":4}
+{"il":3,"max":[1,2]}
+{"il":4,"imax":[3,2]}
+{"ie":0,"sort":4}
+{"const":{"name":1,"us":[1,2]},"ie":1}
+{"ie":2,"proj":{"idx":0,"struct":1,"typeName":1}}
+{"app":{"arg":1,"fn":2},"ie":3}
+{"ie":4,"lam":{"binderInfo":"default","body":3,"name":4,"type":0}}
+{"forallE":{"binderInfo":"implicit","body":4,"name":3,"type":1},"ie":5}
+{"ie":6,"letE":{"body":5,"name":2,"nondep":false,"type":4,"value":3}}
+{"bvar":3,"ie":7}
+{"ie":8,"natVal":"12"}
+{"ie":9,"natVal":"123456789012345678901234567890"}
+{"ie":10,"strVal":"h\u00e9 \"fn\":9"}
+{"axiom":{"isUnsafe":false,"levelParams":[4],"name":1,"type":0}}
+{"def":{"all":[2,3],"hints":{"regular":1},"levelParams":[4],"name":2,"safety":"safe","type":0,"value":6}}
+{"thm":{"all":[3],"levelParams":[4],"name":3,"type":0,"value":7}}
+{"opaque":{"all":[1],"isUnsafe":false,"levelParams":[2,4],"name":4,"type":0,"value":8}}
+{"quot":{"kind":"lift","levelParams":[4],"name":1,"type":9}}
+{"inductive":{"ctors":[{"cidx":0,"induct":1,"isUnsafe":false,"levelParams":[4],"name":2,"numFields":0,"numParams":0,"type":1}],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[4],"name":3,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":2,"nfields":0,"rhs":4}],"type":5}],"types":[{"all":[1],"ctors":[2],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[4],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
+{"in":5,"str":{"pre":0,"str":"later"}}
+{"il":5,"succ":4}
+{"ie":11,"sort":5}
+"#;
+
+/// Each place where a line of `text` refers to a name, a level or an expression: the line, what it
+/// refers to, the bytes of the id in the line, and the id the line's next such record would have
+/// (one of a later line, or its own).
+fn references(text: &str) -> Vec<(usize, &'static str, std::ops::Range<usize>, usize)> {
+    let mut defined = [
+        ("name", "\"in\":", 1),
+        ("level", "\"il\":", 1),
+        ("expression", "\"ie\":", 0),
+    ];
+    let mut out = Vec::new();
+    for (l, line) in text.lines().enumerate() {
+        let (b, mut key, mut i) = (line.as_bytes(), "", 0);
+        while i < b.len() {
+            let at = i;
+            if b[i] == b'"' {
+                i += 1;
+                while b[i] != b'"' {
+                    i += 1 + usize::from(b[i] == b'\\');
+                }
+                if b.get(i + 1) == Some(&b':') {
+                    key = &line[at + 1..i];
+                }
+            } else if b[i].is_ascii_digit() {
+                while b[i + 1].is_ascii_digit() {
+                    i += 1;
+                }
+                let what = match key {
+                    "pre" | "param" | "name" | "typeName" | "levelParams" | "all" | "ctors"
+                    | "ctor" | "induct" => 0,
+                    "succ" | "max" | "imax" | "sort" | "us" => 1,
+                    "type" | "value" | "body" | "fn" | "arg" | "struct" | "rhs" | "expr" => 2,
+                    _ => 3,
+                };
+                if let Some(&(what, _, next)) = defined.get(what) {
+                    out.push((l, what, at..i + 1, next));
+                }
+            }
+            i += 1;
+        }
+        for (_, id, n) in &mut defined {
+            *n += usize::from(line.contains(*id));
+        }
+    }
+    out
+}
+
+/// spec 014 FR21: a line may refer only to what an earlier line defines, whatever refers (a name's
+/// prefix, a level, an expression, a declaration of any kind) and whatever it refers to: an id of
+/// a later line, a line's own id and an id no line defines are refused at every such place, by
+/// the fast path (which leaves the file to the general parser) and by the general parser, keeping
+/// binder names or not, as Lean's reader refuses them (`LeanExport/Parse.lean`).
+#[test]
+fn each_reference_is_to_an_earlier_line() {
+    // `mdata` too, by the general parser alone.
+    let mdata = EVERY_KIND.replace(
+        "{\"ie\":11,\"sort\":5}\n",
+        "{\"ie\":11,\"mdata\":{\"data\":{},\"expr\":10}}\n{\"ie\":12,\"sort\":5}\n",
+    );
+    for (text, has_mdata) in [(EVERY_KIND, false), (&mdata, true)] {
+        let sites = references(text);
+        for what in ["name", "level", "expression"] {
+            assert!(sites.iter().filter(|s| s.1 == what).count() >= 8, "{what}");
+        }
+        for skip_binder_names in [false, true] {
+            let opts = ReadOptions {
+                skip_binder_names,
+                ..ReadOptions::default()
+            };
+            let src = SliceSource(text.as_bytes());
+            let fast = read_fast(&src, text.len() as u64, 2, opts);
+            assert_eq!(fast.is_none(), has_mdata, "the file itself");
+            assert!(read_source(&src, text.len() as u64, 2, opts).is_ok());
+            for (line, what, at, next) in &sites {
+                for id in [*next, 999] {
+                    let bad: String = text
+                        .lines()
+                        .enumerate()
+                        .map(|(l, s)| match l == *line {
+                            true => format!("{}{id}{}\n", &s[..at.start], &s[at.end..]),
+                            false => format!("{s}\n"),
+                        })
+                        .collect();
+                    let src = SliceSource(bad.as_bytes());
+                    let size = bad.len() as u64;
+                    let place = format!("line {}, {what} {id}, at byte {}", line + 1, at.start);
+                    assert!(read_fast(&src, size, 2, opts).is_none(), "{place}");
+                    let e = read_source(&src, size, 2, opts).err().expect(&place);
+                    assert_eq!(e.line, Some(*line as u64 + 1), "{place}: {}", e.msg);
+                    assert_eq!(
+                        e.msg,
+                        format!("reference to undefined {what} {id}"),
+                        "{place}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// spec 014 FR21: a reference to a name or a level that only a later chunk defines is refused on any
+/// number of threads, however far ahead the parsers of the later chunks are.
+#[test]
+fn a_reference_to_a_later_chunk_is_refused() {
+    let mut text = String::from(META);
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n{\"ie\":0,\"sort\":0}\n");
+    text.push_str("REFERENCE\n");
+    for i in 2..60_000u64 {
+        text.push_str(&format!(
+            "{{\"app\":{{\"arg\":0,\"fn\":{}}},\"ie\":{i}}}\n",
+            i - 1
+        ));
+    }
+    text.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"y\"}}\n{\"il\":1,\"succ\":0}\n");
+    let lam = |name| {
+        format!(r#"{{"ie":1,"lam":{{"binderInfo":"default","body":0,"name":{name},"type":0}}}}"#)
+    };
+    let cnst = |name, us| format!(r#"{{"const":{{"name":{name},"us":[{us}]}},"ie":1}}"#);
+    for (reference, what) in [
+        (lam(1), None),
+        (cnst(1, 0), None),
+        (lam(2), Some("undefined name 2")),
+        (cnst(2, 0), Some("undefined name 2")),
+        (cnst(1, 1), Some("undefined level 1")),
+        (
+            r#"{"ie":1,"sort":1}"#.to_string(),
+            Some("undefined level 1"),
+        ),
+    ] {
+        let text = text.replacen("REFERENCE", &reference, 1);
+        let (src, size) = (SliceSource(text.as_bytes()), text.len() as u64);
+        for threads in [1, 3, 8] {
+            assert!(chunking(size, threads).1 > 1, "several chunks");
+            for skip_binder_names in [false, true] {
+                let opts = ReadOptions {
+                    skip_binder_names,
+                    ..ReadOptions::default()
+                };
+                let fast = read_fast(&src, size, threads, opts);
+                assert_eq!(fast.is_some(), what.is_none(), "{reference}");
+                let r = read_source(&src, size, threads, opts);
+                match (r, what) {
+                    (Ok(_), None) => {}
+                    (Err(e), Some(what)) => {
+                        assert!(e.msg.contains(what), "{}", e.msg);
+                        assert_eq!(e.line, Some(4), "{reference}");
+                    }
+                    (r, _) => panic!("{reference}: {:?}", r.err()),
+                }
+            }
+        }
+    }
+}
+
+/// spec 014 FR21: what Lean's reader refuses besides (`LeanExport/Parse.lean` and its JSON parser)
+/// is refused: a file whose first line is not the metadata, metadata on another line, a blank
+/// line, a key repeated in an object, a field left out or of another type. What it accepts is
+/// accepted: keys in any order, white space, CRLF line ends, no final newline, an empty file.
+#[test]
+fn a_file_lean_s_reader_refuses_is_refused() {
+    let read = |text: &str| {
+        let opts = ReadOptions {
+            skip_binder_names: true,
+            ..ReadOptions::default()
+        };
+        [1, 3].map(|threads| {
+            read_source(
+                &SliceSource(text.as_bytes()),
+                text.len() as u64,
+                threads,
+                opts,
+            )
+            .err()
+            .map(|e| e.to_string())
+        })
+    };
+    let with = |from: &str, to: &str| {
+        assert_eq!(EVERY_KIND.matches(from).count(), 1, "{from}");
+        EVERY_KIND.replace(from, to)
+    };
+    let after = EVERY_KIND.strip_prefix(META).expect("the metadata first");
+    let last = "{\"ie\":11,\"sort\":5}\n";
+    let mdata = |body: &str| with(last, &format!("{{\"ie\":11,\"mdata\":{body}}}\n"));
+    for (what, text) in [
+        ("no metadata", after.to_string()),
+        (
+            "metadata second",
+            with(
+                "{\"il\":1,\"succ\":0}\n",
+                &format!("{{\"il\":1,\"succ\":0}}\n{META}"),
+            ),
+        ),
+        ("metadata twice", format!("{META}{EVERY_KIND}")),
+        ("a blank first line", format!("\n{EVERY_KIND}")),
+        ("a blank line", with(last, &format!("\n{last}"))),
+        ("a blank last line", format!("{EVERY_KIND}\n")),
+        ("a last line of spaces", format!("{EVERY_KIND}  \n")),
+        ("a key twice", with("\"fn\":2", "\"fn\":2,\"fn\":2")),
+        (
+            "a record's id twice",
+            with("{\"bvar\":3,", "{\"ie\":7,\"bvar\":3,"),
+        ),
+        (
+            "a key twice in an inductive type",
+            with("\"isRec\":false", "\"isRec\":false,\"isRec\":false"),
+        ),
+        ("no nondep", with("\"nondep\":false,", "")),
+        ("nondep misspelled", with("nondep", "nonDep")),
+        (
+            "natVal a number",
+            with("\"natVal\":\"12\"", "\"natVal\":12"),
+        ),
+        ("mdata without data", mdata("{\"expr\":10}")),
+        ("mdata's data no object", mdata("{\"data\":[],\"expr\":10}")),
+        (
+            "a key twice in mdata's data",
+            mdata("{\"data\":{\"a\":1,\"a\":2},\"expr\":10}"),
+        ),
+        (
+            "a malformed number in mdata's data",
+            mdata("{\"data\":{\"a\":1.2.3},\"expr\":10}"),
+        ),
+    ] {
+        for r in read(&text) {
+            assert!(r.is_some(), "accepted: {what}");
+        }
+    }
+    let spaced = EVERY_KIND.replace(':', ": ").replace("{\"", "{ \"");
+    for (what, text) in [
+        ("the file itself", EVERY_KIND.to_string()),
+        ("spaces", spaced),
+        ("CRLF", EVERY_KIND.replace('\n', "\r\n")),
+        ("no final newline", EVERY_KIND.trim_end().to_string()),
+        (
+            "keys in another order",
+            with("\"arg\":1,\"fn\":2", "\"fn\":2,\"arg\":1"),
+        ),
+        (
+            "mdata",
+            mdata("{\"expr\":10,\"data\":{\"a\":[-1.5e+3,null,\"x\"]}}"),
+        ),
+        ("the metadata alone", META.to_string()),
+        ("an empty file", String::new()),
+    ] {
+        assert_eq!(read(&text), [None, None], "{what}");
+    }
+}
+
 /// spec 014 FR22: the store drops `mdata`, and the export says which constants' types had one,
 /// directly or deeper in the type, on any number of threads; a file without one names none.
 #[test]
@@ -510,7 +793,7 @@ fn constants_whose_types_had_mdata_are_named() {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}
 "#;
     for threads in [1, 3] {
-        let e = read_bytes(text.as_bytes(), threads).expect("read");
+        let e = read_bytes(format!("{META}{text}").as_bytes(), threads).expect("read");
         let names: Vec<String> = e
             .mdata_types
             .iter()
@@ -575,13 +858,13 @@ fn binder_names_are_kept_unless_a_checker_skips_them() {
             r#"{{"in":1,"str":{{"pre":0,"str":"Nat"}}}}
 {{"in":2,"str":{{"pre":1,"str":"zero"}}}}
 {{"const":{{"name":1,"us":[]}},"ie":0}}
-{{"in":4,"str":{{"pre":0,"str":"n"}}}}
+{{"in":3,"str":{{"pre":0,"str":"n"}}}}
 {{"forallE":{{"binderInfo":"implicit","body":0,"name":{name},"type":0}},"ie":1}}
 {{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}}}
 "#
         )
     };
-    let good = text(4);
+    let good = text(3);
     let src = SliceSource(good.as_bytes());
     let size = good.len() as u64;
     for skip in [false, true] {
@@ -874,7 +1157,7 @@ fn the_reader_finds_whether_terms_name_only_earlier_constants() {
         (format!("{names}{nat}{names_b}"), false),
     ] {
         for threads in [1, 3] {
-            let e = read_bytes(text.as_bytes(), threads).expect("read");
+            let e = read_bytes(format!("{META}{text}").as_bytes(), threads).expect("read");
             assert_eq!(e.names_only_earlier, earlier, "{text}");
         }
     }

@@ -384,7 +384,8 @@ fn leanchecker_checks_an_export_on_the_fast_kernel() {
     // (of type `Prop`: rejected).
     let export = |value: u32| {
         format!(
-            r#"{{"in":1,"str":{{"pre":0,"str":"T"}}}}
+            r#"{{"meta":{{}}}}
+{{"in":1,"str":{{"pre":0,"str":"T"}}}}
 {{"in":2,"str":{{"pre":0,"str":"t"}}}}
 {{"in":3,"str":{{"pre":0,"str":"th"}}}}
 {{"ie":0,"sort":0}}
