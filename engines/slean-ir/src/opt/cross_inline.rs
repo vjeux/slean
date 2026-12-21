@@ -768,10 +768,70 @@ fn body_contains_jp_jmp(b: &FnBody, target: JoinPointId) -> bool {
     }
 }
 
+type JpEntry = Arc<(Vec<Param>, FnBody)>;
+
+/// Lexically-scoped undo guard over a `HashMap<JoinPointId, JpEntry>` so `fold_kc_go` preserves
+/// exact `Jdecl` / `Case`-arm shadowing isolation (`R6-4a`) in O(1) time and zero `FnBody` clones
+/// (preventing exponential `Vec<Instr>::to_vec` blowups on deep macro-generated `Init`/`Std` match
+/// trees such as `Init.Simproc` / `Init.CbvSimproc` / `Init.Grind.Propagator`).
+struct ScopedJpMap<'a> {
+    map: &'a mut HashMap<JoinPointId, JpEntry>,
+    undo: Vec<(JoinPointId, Option<JpEntry>)>,
+}
+
+impl<'a> ScopedJpMap<'a> {
+    fn new(map: &'a mut HashMap<JoinPointId, JpEntry>) -> Self {
+        Self {
+            map,
+            undo: Vec::new(),
+        }
+    }
+
+    fn get(&self, j: &JoinPointId) -> Option<JpEntry> {
+        self.map.get(j).cloned()
+    }
+
+    fn insert(&mut self, j: JoinPointId, val: JpEntry) {
+        let prev = self.map.insert(j, val);
+        self.undo.push((j, prev));
+    }
+
+    fn remove(&mut self, j: &JoinPointId) {
+        if let Some(prev) = self.map.remove(j) {
+            self.undo.push((*j, Some(prev)));
+        }
+    }
+
+    fn child(&mut self) -> ScopedJpMap<'_> {
+        ScopedJpMap::new(self.map)
+    }
+}
+
+impl Drop for ScopedJpMap<'_> {
+    fn drop(&mut self) {
+        for (j, prev) in self.undo.drain(..).rev() {
+            match prev {
+                Some(v) => {
+                    self.map.insert(j, v);
+                }
+                None => {
+                    self.map.remove(&j);
+                }
+            }
+        }
+    }
+}
+
 fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (FnBody, bool) {
+    const MAX_FOLD_KC_BODY_INSTRS: usize = 8_000;
+    const MAX_FOLD_KC_BUDGET: usize = 128;
     let mut changed = false;
     let mut cur = b;
+    let mut fold_budget = MAX_FOLD_KC_BUDGET;
     for _ in 0..10 {
+        if count_body_instrs(&cur) > MAX_FOLD_KC_BODY_INSTRS {
+            break;
+        }
         let mut iter_changed = false;
         let mut jp_counts = HashMap::new();
         count_jp_jmps(&cur, &mut jp_counts);
@@ -779,8 +839,10 @@ fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (F
         let mut fresh_unique: HashSet<VarId> = HashSet::new();
         let mut owned_children: HashMap<VarId, Vec<VarId>> = HashMap::new();
         let mut already_stored: HashSet<VarId> = HashSet::new();
-        let mut jps: HashMap<JoinPointId, (Vec<Param>, FnBody)> = HashMap::new();
-        let mut single_use_jps: HashMap<JoinPointId, (Vec<Param>, FnBody)> = HashMap::new();
+        let mut jps_backing: HashMap<JoinPointId, JpEntry> = HashMap::new();
+        let mut su_backing: HashMap<JoinPointId, JpEntry> = HashMap::new();
+        let mut jps = ScopedJpMap::new(&mut jps_backing);
+        let mut single_use_jps = ScopedJpMap::new(&mut su_backing);
         cur = fold_kc_go(
             cur,
             &jp_counts,
@@ -792,8 +854,12 @@ fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (F
             &mut single_use_jps,
             next_var,
             next_jp,
+            &mut fold_budget,
+            0,
             &mut iter_changed,
         );
+        drop(single_use_jps);
+        drop(jps);
         if !iter_changed {
             break;
         }
@@ -2502,12 +2568,18 @@ fn fold_kc_go(
     fresh_unique: &mut HashSet<VarId>,
     owned_children: &mut HashMap<VarId, Vec<VarId>>,
     already_stored: &mut HashSet<VarId>,
-    jps: &mut HashMap<JoinPointId, (Vec<Param>, FnBody)>,
-    single_use_jps: &mut HashMap<JoinPointId, (Vec<Param>, FnBody)>,
+    jps: &mut ScopedJpMap<'_>,
+    single_use_jps: &mut ScopedJpMap<'_>,
     next_var: &mut u32,
     next_jp: &mut u32,
+    fold_budget: &mut usize,
+    inline_depth: usize,
     changed: &mut bool,
 ) -> FnBody {
+    const MAX_SINGLE_USE_JP_INSTRS: usize = 320;
+    const MAX_DISC_JP_INSTRS: usize = 600;
+    const MAX_INLINE_DEPTH: usize = 16;
+
     let mut out = Vec::with_capacity(b.instrs.len());
     let mut aliases: HashMap<VarId, Arg> = HashMap::new();
     let mut pending_inc_from_ctor: HashMap<VarId, (VarId, usize)> = HashMap::new();
@@ -2540,36 +2612,44 @@ fn fold_kc_go(
                 let mut inner_fu = HashSet::new();
                 let mut inner_oc = HashMap::new();
                 let mut inner_as = HashSet::new();
-                let mut inner_jps = jps.clone();
-                let mut inner_single_jps = single_use_jps.clone();
                 for p in &ps {
                     inner_known.remove(&p.x);
                 }
-                let jb2 = fold_kc_go(
-                    jb,
-                    jp_counts,
-                    &mut inner_known,
-                    &mut inner_fu,
-                    &mut inner_oc,
-                    &mut inner_as,
-                    &mut inner_jps,
-                    &mut inner_single_jps,
-                    next_var,
-                    next_jp,
-                    changed,
-                );
+                let jb2 = {
+                    let mut inner_jps = jps.child();
+                    let mut inner_single_jps = single_use_jps.child();
+                    fold_kc_go(
+                        jb,
+                        jp_counts,
+                        &mut inner_known,
+                        &mut inner_fu,
+                        &mut inner_oc,
+                        &mut inner_as,
+                        &mut inner_jps,
+                        &mut inner_single_jps,
+                        next_var,
+                        next_jp,
+                        fold_budget,
+                        inline_depth,
+                        changed,
+                    )
+                };
                 // R6-4a: always clear any outer shadowed entry for `j` before deciding whether
                 // this `Jdecl(j)` enters `single_use_jps` or `jps`.
                 single_use_jps.remove(&j);
                 jps.remove(&j);
-                if (jp_counts.get(&j).copied().unwrap_or(0) == 1
-                    || (jb2.instrs.is_empty()
-                        && matches!(jb2.term, Terminal::Jmp(..) | Terminal::Ret(..))))
+                let is_trivial_fwd = jb2.instrs.is_empty()
+                    && matches!(jb2.term, Terminal::Jmp(..) | Terminal::Ret(..));
+                if (is_trivial_fwd
+                    || (jp_counts.get(&j).copied().unwrap_or(0) == 1
+                        && count_body_instrs(&jb2) <= MAX_SINGLE_USE_JP_INSTRS))
                     && !body_contains_jp_jmp(&jb2, j)
                 {
-                    single_use_jps.insert(j, (ps.clone(), jb2.clone()));
-                } else if jp_discriminates_param(&ps, &jb2).is_some() {
-                    jps.insert(j, (ps.clone(), jb2.clone()));
+                    single_use_jps.insert(j, Arc::new((ps.clone(), jb2.clone())));
+                } else if jp_discriminates_param(&ps, &jb2).is_some()
+                    && count_body_instrs(&jb2) <= MAX_DISC_JP_INSTRS
+                {
+                    jps.insert(j, Arc::new((ps.clone(), jb2.clone())));
                 }
                 out.push(Instr::Jdecl(j, ps, jb2));
             }
@@ -2789,8 +2869,11 @@ fn fold_kc_go(
 
     match term {
         Terminal::Jmp(j, args) => {
-            if let Some((ps, jb)) = single_use_jps.get(&j).cloned()
-                && ps
+            if *fold_budget > 0
+                && inline_depth < MAX_INLINE_DEPTH
+                && let Some(entry) = single_use_jps.get(&j)
+                && entry
+                    .0
                     .iter()
                     .zip(args.iter())
                     .all(|(p, a)| !matches!(a, Arg::Erased) || p.ty == IrType::Erased)
@@ -2798,8 +2881,10 @@ fn fold_kc_go(
                     matches!(a, Arg::Var(v) if known.contains_key(v) || fresh_unique.contains(v))
                 })
             {
+                let (ps, jb) = (&entry.0, &entry.1);
+                *fold_budget -= 1;
                 *changed = true;
-                let jb_fresh = alpha_rename_body(&jb, next_var, next_jp);
+                let jb_fresh = alpha_rename_body(jb, next_var, next_jp);
                 let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                 let jb_sub = subst_vars(&jb_fresh, &map);
                 let jb_folded = fold_kc_go(
@@ -2813,6 +2898,8 @@ fn fold_kc_go(
                     single_use_jps,
                     next_var,
                     next_jp,
+                    fold_budget,
+                    inline_depth + 1,
                     changed,
                 );
                 let combined = FnBody {
@@ -2821,15 +2908,18 @@ fn fold_kc_go(
                 };
                 return cleanup_single_field_ctor_dec(combined);
             }
-            if let Some((ps, jb)) = jps.get(&j).cloned()
-                && let Some(pidx) = jp_discriminates_param(&ps, &jb)
+            if *fold_budget > 0
+                && inline_depth < MAX_INLINE_DEPTH
+                && let Some(entry) = jps.get(&j)
+                && let Some(pidx) = jp_discriminates_param(&entry.0, &entry.1)
                 && let Some(Arg::Var(av)) = args.get(pidx)
                 && let Some(kc) = known.get(av)
-                && ps
+                && entry
+                    .0
                     .iter()
                     .zip(args.iter())
                     .all(|(p, a)| !matches!(a, Arg::Erased) || p.ty == IrType::Erased)
-                && let Terminal::Case { alts, .. } = &jb.term
+                && let Terminal::Case { alts, .. } = &entry.1.term
                 && let Some(chosen) = alts
                     .iter()
                     .find(|a| matches!(a, Alt::Ctor(ci, _) if ci.cidx == kc.cidx))
@@ -2841,6 +2931,8 @@ fn fold_kc_go(
                         56
                     }
             {
+                let (ps, jb) = (&entry.0, &entry.1);
+                *fold_budget -= 1;
                 *changed = true;
                 let mut combined_arm = chosen.body().clone();
                 if !jb.instrs.is_empty() {
@@ -2862,6 +2954,8 @@ fn fold_kc_go(
                     single_use_jps,
                     next_var,
                     next_jp,
+                    fold_budget,
+                    inline_depth + 1,
                     changed,
                 );
                 let combined = FnBody {
@@ -2894,6 +2988,8 @@ fn fold_kc_go(
                         single_use_jps,
                         next_var,
                         next_jp,
+                        fold_budget,
+                        inline_depth,
                         changed,
                     );
                     out.extend(ab.instrs);
@@ -2910,8 +3006,8 @@ fn fold_kc_go(
                     let mut child_fu = fresh_unique.clone();
                     let mut child_oc = owned_children.clone();
                     let mut child_as = already_stored.clone();
-                    let mut child_jps = jps.clone();
-                    let mut child_single_jps = single_use_jps.clone();
+                    let mut child_jps = jps.child();
+                    let mut child_single_jps = single_use_jps.child();
                     match a {
                         Alt::Ctor(c, ab) => Alt::Ctor(
                             c,
@@ -2926,6 +3022,8 @@ fn fold_kc_go(
                                 &mut child_single_jps,
                                 next_var,
                                 next_jp,
+                                fold_budget,
+                                inline_depth,
                                 changed,
                             ),
                         ),
@@ -2940,6 +3038,8 @@ fn fold_kc_go(
                             &mut child_single_jps,
                             next_var,
                             next_jp,
+                            fold_budget,
+                            inline_depth,
                             changed,
                         )),
                     }
@@ -6328,5 +6428,76 @@ mod tests {
                 "R6-4b: Jdecl param Var(3) shadows outer Pap Var(3) and must NOT beta-reduce: {dbg}"
             );
         }
+    }
+
+    /// P0 regression (spec 015 FR23): a deep 28-level chain of nested `Jdecl` + `Case` diamonds
+    /// (as in macro-elaborated `Init.Simproc` / `Init.CbvSimproc` / `Init.Grind.Propagator`)
+    /// must finish in linear time with `ScopedJpMap` (`Arc` + O(1) undo trail) and fold budget,
+    /// never blowing up exponentially via per-arm `FnBody` map cloning.
+    #[test]
+    fn fold_kc_go_deep_jdecl_case_chain_stays_linear() {
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let mut body = FnBody {
+            instrs: vec![],
+            term: Terminal::Ret(Arg::Var(1)),
+        };
+        for d in (1u32..=28).rev() {
+            let jp = d;
+            let p = 100 + d;
+            let c = 200 + d;
+            body = FnBody {
+                instrs: vec![
+                    Instr::Jdecl(jp, vec![obj_p(p)], body),
+                    Instr::Vdecl(c, IrType::Object, Expr::Ctor(bf.clone(), vec![])),
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 2,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bf.clone(),
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Jmp(jp, vec![Arg::Var(c)]),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bt.clone(),
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Jmp(jp, vec![Arg::Var(1)]),
+                            },
+                        ),
+                    ],
+                },
+            };
+        }
+        let t0 = std::time::Instant::now();
+        let (mut nv, mut nj) = (500u32, 500u32);
+        let (_out, _) = fold_known_ctor_cases(body, &mut nv, &mut nj);
+        assert!(
+            t0.elapsed() < std::time::Duration::from_millis(500),
+            "28-level Jdecl+Case diamond took {:?} (expected < 500 ms)",
+            t0.elapsed()
+        );
     }
 }
