@@ -439,6 +439,18 @@ fn rejection(
     // earlier error's sorry (Lean v4.37's tests/elab/bitvec_huge_width).
     let lean = match lean {
         Some(ex) if matches!(*ex, K::Other(_)) => return ex,
+        // Lean's kernel raises these before it checks a value's type (`check_name`,
+        // `check_no_metavar_no_fvar`), and their messages name the declaration alone: an earlier
+        // error's sorry in it hides none of them (Aesop's `SafeExtractionCopyIntroducedMVars`:
+        // "(kernel) declaration has metavariables '_example'" after the unsolved goals' errors).
+        Some(ex)
+            if matches!(
+                *ex,
+                K::AlreadyDeclared { .. } | K::DeclHasMVars { .. } | K::DeclHasFVars { .. }
+            ) =>
+        {
+            return ex;
+        }
         lean => lean,
     };
     match synthetic_sorry(env, d) {
@@ -3580,6 +3592,34 @@ fn stopped_at_limit(
         .flatten()
 }
 
+/// The first of `d`'s types and values, in the order Lean's kernel checks them for metavariables
+/// (`check_no_metavar_no_fvar`: a block's types, then its values), that holds one.
+fn own_term_with_mvar(d: &LDecl) -> Option<Expr> {
+    let has = |e: &Expr| e.has_expr_mvar() || e.has_level_mvar();
+    let pick = |ty: &Expr, value: Option<&Expr>| -> Option<Expr> {
+        if has(ty) {
+            Some(ty.clone())
+        } else {
+            value.filter(|v| has(v)).cloned()
+        }
+    };
+    match d.view() {
+        LDeclView::AxiomDecl { val } => pick(val.to_constant_val().r#type(), None),
+        LDeclView::DefnDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
+        LDeclView::ThmDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
+        LDeclView::OpaqueDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
+        LDeclView::MutualDefnDecl { defns } => defns
+            .iter()
+            .find_map(|v| pick(v.to_constant_val().r#type(), None))
+            .or_else(|| {
+                defns
+                    .iter()
+                    .find_map(|v| Some(v.value()).filter(|e| has(e)).cloned())
+            }),
+        _ => None,
+    }
+}
+
 /// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
 /// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
 /// thread has, and past it reports `deepRecursion` ([`limit_exception`]; spec 014 FR31). The
@@ -3677,8 +3717,14 @@ fn encode_rejection<T: Terms>(
         D::UnknownConstant(n) => K::unknown_constant(&ex_env, enc.name(n).obj()),
         D::AlreadyDeclared(n) => K::already_declared(&ex_env, enc.name(n).obj()),
         D::DeclTypeMismatch(g) => K::definition_type_mismatch(&ex_env, d?.obj(), &o(enc.expr(g)?)),
+        // The encoder holds no metavariable: the term is the declaration's own type or value
+        // (`check_no_metavar_no_fvar`'s), the first of them in Lean's order with one.
         D::DeclHasMVars(n, e) => {
-            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))
+            let ex = match enc.expr(e) {
+                Some(ex) => ex,
+                None => own_term_with_mvar(d?)?,
+            };
+            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(ex))
         }
         D::DeclHasFVars(n, e) => {
             K::declaration_has_free_vars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))
