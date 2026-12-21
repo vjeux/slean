@@ -64,6 +64,7 @@ names! {
     nat_zero = "Nat.zero",
     nat_succ = "Nat.succ",
     nat_add = "Nat.add",
+    hadd_hadd = "HAdd.hAdd",
     nat_sub = "Nat.sub",
     nat_mul = "Nat.mul",
     nat_pow = "Nat.pow",
