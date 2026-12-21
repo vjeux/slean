@@ -147,6 +147,9 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
+    /// Fixed PRNG seed for `soundness-fuzz` (default deterministic seed; printed on failure).
+    #[arg(long)]
+    seed: Option<u64>,
     /// How many failures of each kind to explain.
     #[arg(long, default_value_t = 20)]
     details: usize,
@@ -333,6 +336,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.allow_other_reference,
             a.jobs,
             a.repeat,
+            a.seed,
         );
     }
     if a.corpus == "diff" {

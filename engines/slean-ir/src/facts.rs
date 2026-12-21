@@ -26,42 +26,60 @@ use std::collections::HashMap;
 /// so a value known to be at most this is a scalar.
 pub const MAX_SMALL: u128 = (1 << 63) - 1;
 
-/// An inclusive range of natural numbers; `hi == u128::MAX` stands for no upper bound.
+/// An inclusive range of natural numbers; `hi == None` stands for unbounded (`+∞`), enforced by
+/// type so arithmetic (`sub`, `div`, `mod`, `shiftRight`, `log2`, `refine`) can never treat an
+/// unbounded upper bound as a finite number `2^128 - 1` (spec 047 FR2, FR11).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Range {
     pub lo: u128,
-    pub hi: u128,
+    pub hi: Option<u128>,
+}
+
+/// Minimum of two optional inclusive upper bounds (`None` = `+∞`).
+#[inline]
+fn min_hi(a: Option<u128>, b: Option<u128>) -> Option<u128> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.min(y)),
+        (Some(x), None) | (None, Some(x)) => Some(x),
+        (None, None) => None,
+    }
 }
 
 impl Range {
     /// Any natural number.
-    pub const ANY: Range = Range {
-        lo: 0,
-        hi: u128::MAX,
-    };
+    pub const ANY: Range = Range { lo: 0, hi: None };
+
+    /// Bounded interval `[lo, hi]`.
+    pub const fn bounded(lo: u128, hi: u128) -> Range {
+        Range { lo, hi: Some(hi) }
+    }
+
+    /// Lower-bounded interval `[lo, +∞)`.
+    pub const fn at_least(lo: u128) -> Range {
+        Range { lo, hi: None }
+    }
 
     /// Exactly `n`.
-    pub fn exact(n: u128) -> Range {
-        Range { lo: n, hi: n }
+    pub const fn exact(n: u128) -> Range {
+        Range { lo: n, hi: Some(n) }
     }
 
     /// The numbers below `n` (any number when `n` is 0: an empty `Fin 0` has no values, and its
     /// variables are never reached).
     pub fn below(n: u128) -> Range {
-        Range {
-            lo: 0,
-            hi: n.saturating_sub(1),
+        if n == 0 {
+            Range::ANY
+        } else {
+            Range {
+                lo: 0,
+                hi: Some(n - 1),
+            }
         }
-        .unless_empty(n == 0)
-    }
-
-    fn unless_empty(self, empty: bool) -> Range {
-        if empty { Range::ANY } else { self }
     }
 
     /// Whether every value is a tagged scalar.
     pub fn small(&self) -> bool {
-        self.hi <= MAX_SMALL
+        self.hi.is_some_and(|h| h <= MAX_SMALL)
     }
 
     /// Whether no value is 0.
@@ -73,27 +91,31 @@ impl Range {
     pub fn hull(self, o: Range) -> Range {
         Range {
             lo: self.lo.min(o.lo),
-            hi: self.hi.max(o.hi),
+            hi: self.hi.zip(o.hi).map(|(a, b)| a.max(b)),
         }
     }
 
     /// The numbers in both (`self` when they share none: the code holding such a value is never
     /// reached).
     pub fn meet(self, o: Range) -> Range {
-        let r = Range {
-            lo: self.lo.max(o.lo),
-            hi: self.hi.min(o.hi),
-        };
-        if r.lo > r.hi { self } else { r }
+        let lo = self.lo.max(o.lo);
+        let hi = min_hi(self.hi, o.hi);
+        if hi.is_some_and(|h| lo > h) {
+            self
+        } else {
+            Range { lo, hi }
+        }
     }
 }
 
-/// `2^w - 1`, saturated.
-fn pow2_minus_1(w: u128) -> u128 {
+/// `2^w - 1` when it fits in `u128`, else unbounded (`None`).
+fn pow2_minus_1(w: u128) -> Option<u128> {
     if w >= 128 {
-        u128::MAX
+        None
+    } else if w == 0 {
+        Some(0)
     } else {
-        (1u128 << w) - 1
+        Some((1u128 << w) - 1)
     }
 }
 
@@ -116,14 +138,14 @@ impl ValFact {
         match *self {
             ValFact::Any => Range::ANY,
             ValFact::Range(r) => r,
-            ValFact::BelowParam(i) => match params.get(i) {
-                Some(p) if p.hi != u128::MAX => Range::below(p.hi),
-                _ => Range::ANY,
+            ValFact::BelowParam(i) => match params.get(i).and_then(|p| p.hi) {
+                Some(h) => Range::below(h),
+                None => Range::ANY,
             },
-            ValFact::BelowPow2Param(i) => match params.get(i) {
-                Some(p) => Range {
+            ValFact::BelowPow2Param(i) => match params.get(i).and_then(|p| p.hi) {
+                Some(h) => Range {
                     lo: 0,
-                    hi: pow2_minus_1(p.hi),
+                    hi: pow2_minus_1(h),
                 },
                 None => Range::ANY,
             },
@@ -349,7 +371,9 @@ fn is_const<X: Exprs>(x: &mut X, e: X::E, c: &str) -> Result<bool> {
     Ok(matches!(strip(x, e)?.1, Node::Const(n) if n == c))
 }
 
-/// A natural number literal: `Expr.lit (.natVal n)` or `@OfNat.ofNat Nat (lit n) _`.
+/// A natural number literal: `Expr.lit (.natVal n)` or `@OfNat.ofNat Nat (lit n) (instOfNatNat (lit n))`.
+/// Requires the canonical `instOfNatNat` instance on the same literal so a custom `OfNat Nat n`
+/// instance (e.g. `⟨100⟩ : OfNat Nat 10`) can never forge a smaller upper bound (spec 047 FR1).
 fn nat_lit<X: Exprs>(x: &mut X, e: X::E) -> Result<Option<u128>> {
     if let Node::Nat(n) = strip(x, e)?.1 {
         return Ok(n);
@@ -358,8 +382,14 @@ fn nat_lit<X: Exprs>(x: &mut X, e: X::E) -> Result<Option<u128>> {
         && h == "OfNat.ofNat"
         && args.len() == 3
         && is_const(x, args[0], "Nat")?
+        && let Node::Nat(Some(n)) = strip(x, args[1])?.1
+        && let Some((ih, iargs)) = head_const(x, args[2])?
+        && ih == "instOfNatNat"
+        && iargs.len() == 1
+        && let Node::Nat(Some(m)) = strip(x, iargs[0])?.1
+        && n == m
     {
-        return nat_lit(x, args[1]);
+        return Ok(Some(n));
     }
     Ok(None)
 }
@@ -418,11 +448,8 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
     let Some((h, args)) = head_const(x, body)? else {
         return Ok(None);
     };
-    let at_least = |c: u128| Range {
-        lo: c,
-        hi: u128::MAX,
-    };
-    let at_most = |c: u128| Range { lo: 0, hi: c };
+    let at_least = |c: u128| Range::at_least(c);
+    let at_most = |c: u128| Range::bounded(0, c);
     // `(lhs, rhs)` of a comparison of natural numbers, each the variable or a literal.
     let sides = |x: &mut X, a: X::E, b: X::E| -> Result<Option<(bool, u128)>> {
         if bvar(x, a)? == Some(0) {
@@ -434,8 +461,11 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
         Ok(None)
     };
     Ok(match (h.as_str(), args.len()) {
-        // `x < c` / `c < x`; `x > c` is `GT.gt x c`, folded in elaborated terms.
-        ("LT.lt", 4) | ("GT.gt", 4) if is_const(x, args[0], "Nat")? => {
+        // `x < c` / `c < x`; `x > c` is `GT.gt x c`. Requires canonical `instLTNat` so a custom
+        // `LT Nat` instance (e.g. reversed order) can never forge a bound (spec 047 FR1).
+        ("LT.lt", 4) | ("GT.gt", 4)
+            if is_const(x, args[0], "Nat")? && is_const(x, args[1], "instLTNat")? =>
+        {
             match (h == "LT.lt", sides(x, args[2], args[3])?) {
                 (true, Some((true, c))) | (false, Some((false, c))) => Some(Range::below(c)),
                 (true, Some((false, c))) | (false, Some((true, c))) => {
@@ -444,7 +474,10 @@ fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
                 (_, None) => None,
             }
         }
-        ("LE.le", 4) | ("GE.ge", 4) if is_const(x, args[0], "Nat")? => {
+        // Requires canonical `instLENat` for the same reason.
+        ("LE.le", 4) | ("GE.ge", 4)
+            if is_const(x, args[0], "Nat")? && is_const(x, args[1], "instLENat")? =>
+        {
             match (h == "LE.le", sides(x, args[2], args[3])?) {
                 (true, Some((true, c))) | (false, Some((false, c))) => Some(at_most(c)),
                 (true, Some((false, c))) | (false, Some((true, c))) => Some(at_least(c)),
@@ -825,40 +858,42 @@ fn primitive(name: &str, a: &[Range]) -> Option<Range> {
     let bin = |f: &dyn Fn(Range, Range) -> Range| -> Option<Range> {
         (a.len() == 2).then(|| f(a[0], a[1]))
     };
-    let sat_add = |x: u128, y: u128| x.saturating_add(y);
-    let sat_mul = |x: u128, y: u128| x.saturating_mul(y);
-    let bits = |hi: u128| -> u128 {
-        if hi == u128::MAX {
-            u128::MAX
-        } else {
-            pow2_minus_1(128 - hi.leading_zeros() as u128)
-        }
+    let bits = |hi: Option<u128>| -> Option<u128> {
+        hi.and_then(|h| {
+            let w = 128 - h.leading_zeros() as u128;
+            if w == 128 {
+                Some(u128::MAX)
+            } else {
+                pow2_minus_1(w)
+            }
+        })
     };
     // The largest size of an array, a byte array or a string (bytes, or characters, at most
     // the bytes): its storage fits in memory, below 2^63 bytes.
-    const SIZE: Range = Range {
-        lo: 0,
-        hi: MAX_SMALL,
-    };
+    const SIZE: Range = Range::bounded(0, MAX_SMALL);
     Some(match name {
         "Nat.add" => bin(&|x, y| Range {
-            lo: sat_add(x.lo, y.lo),
-            hi: sat_add(x.hi, y.hi),
+            lo: x.lo.saturating_add(y.lo),
+            hi: x.hi.zip(y.hi).and_then(|(a, b)| a.checked_add(b)),
         })?,
         "Nat.sub" => bin(&|x, y| Range {
-            lo: x.lo.saturating_sub(y.hi),
-            hi: x.hi.saturating_sub(y.lo),
+            lo: y.hi.map_or(0, |yh| x.lo.saturating_sub(yh)),
+            hi: x.hi.map(|xh| xh.saturating_sub(y.lo)),
         })?,
         "Nat.mul" => bin(&|x, y| Range {
-            lo: sat_mul(x.lo, y.lo),
-            hi: sat_mul(x.hi, y.hi),
+            lo: x.lo.saturating_mul(y.lo),
+            hi: if x.hi == Some(0) || y.hi == Some(0) {
+                Some(0)
+            } else {
+                x.hi.zip(y.hi).and_then(|(a, b)| a.checked_mul(b))
+            },
         })?,
         // `x / 0 = 0`.
         "Nat.div" => bin(&|x, y| {
             if y.lo >= 1 {
                 Range {
-                    lo: x.lo / y.hi.max(1),
-                    hi: x.hi / y.lo,
+                    lo: y.hi.map_or(0, |yh| x.lo / yh.max(1)),
+                    hi: x.hi.map(|xh| xh / y.lo),
                 }
             } else {
                 Range { lo: 0, hi: x.hi }
@@ -866,12 +901,12 @@ fn primitive(name: &str, a: &[Range]) -> Option<Range> {
         })?,
         // `x % 0 = x`; `x % y ≤ x`; `x % y < y` for `y > 0`; `x % y = x` for `x < y`.
         "Nat.mod" => bin(&|x, y| {
-            if y.lo >= 1 && x.hi < y.lo {
+            if y.lo >= 1 && x.hi.is_some_and(|xh| xh < y.lo) {
                 x
             } else if y.lo >= 1 {
                 Range {
                     lo: 0,
-                    hi: x.hi.min(y.hi - 1),
+                    hi: min_hi(x.hi, y.hi.map(|yh| yh - 1)),
                 }
             } else {
                 Range { lo: 0, hi: x.hi }
@@ -879,15 +914,15 @@ fn primitive(name: &str, a: &[Range]) -> Option<Range> {
         })?,
         "Nat.land" => bin(&|x, y| Range {
             lo: 0,
-            hi: x.hi.min(y.hi),
+            hi: min_hi(x.hi, y.hi),
         })?,
         "Nat.lor" | "Nat.xor" => bin(&|x, y| Range {
             lo: 0,
-            hi: bits(x.hi.max(y.hi)),
+            hi: bits(x.hi.zip(y.hi).map(|(a, b)| a.max(b))),
         })?,
         "Nat.shiftRight" => bin(&|x, y| Range {
-            lo: if y.hi >= 128 { 0 } else { x.lo >> y.hi },
-            hi: if y.lo >= 128 { 0 } else { x.hi >> y.lo },
+            lo: y.hi.map_or(0, |yh| if yh >= 128 { 0 } else { x.lo >> yh }),
+            hi: x.hi.map(|xh| if y.lo >= 128 { 0 } else { xh >> y.lo }),
         })?,
         "Nat.shiftLeft" => bin(&|x, y| Range {
             lo: if y.lo >= 128 || x.lo == 0 {
@@ -895,18 +930,39 @@ fn primitive(name: &str, a: &[Range]) -> Option<Range> {
             } else {
                 x.lo.checked_shl(y.lo as u32).unwrap_or(0)
             },
-            hi: if x.hi == 0 {
-                0
-            } else if y.hi >= 128 || x.hi.leading_zeros() as u128 <= y.hi {
-                u128::MAX
+            hi: if x.hi == Some(0) {
+                Some(0)
             } else {
-                x.hi << y.hi
+                x.hi.zip(y.hi).and_then(|(xh, yh)| {
+                    (yh < 128 && (xh.leading_zeros() as u128) >= yh).then(|| xh << yh)
+                })
             },
         })?,
-        "Nat.log2" => Range { lo: 0, hi: 127 },
+        // `Nat.log2` is unbounded on arbitrary `Nat` (`Nat.log2 (1 <<< 200) = 200`), bounded only
+        // when its operand has a finite upper bound.
+        "Nat.log2" => {
+            if a.len() != 1 {
+                return None;
+            }
+            let x = a[0];
+            Range {
+                lo: if x.lo == 0 {
+                    0
+                } else {
+                    (127 - x.lo.leading_zeros()) as u128
+                },
+                hi: x.hi.map(|xh| {
+                    if xh == 0 {
+                        0
+                    } else {
+                        (127 - xh.leading_zeros()) as u128
+                    }
+                }),
+            }
+        }
         "Nat.gcd" => bin(&|x, y| Range {
             lo: 0,
-            hi: x.hi.max(y.hi),
+            hi: x.hi.zip(y.hi).map(|(a, b)| a.max(b)),
         })?,
         "UInt8.toNat" => Range::below(1 << 8),
         "UInt16.toNat" => Range::below(1 << 16),
@@ -934,38 +990,45 @@ pub enum Cmp {
 /// and `ry` before the test (the test itself proves them, whatever any type says: a big `x`
 /// is no less than a small `y`).
 pub fn refine(cmp: Cmp, holds: bool, rx: Range, ry: Range) -> (Range, Range) {
-    let at_most = |hi: u128| Range { lo: 0, hi };
-    let at_least = |lo: u128| Range { lo, hi: u128::MAX };
+    let at_most = |hi: Option<u128>| Range { lo: 0, hi };
+    let pred_hi = |hi: Option<u128>| hi.map(|h| h.saturating_sub(1));
     match (cmp, holds) {
-        // `x < y`: `x <= y.hi - 1`, `y >= x.lo + 1`.
+        // `x < y`: `x <= y.hi - 1` (stays unbounded when `y.hi` is `None`), `y >= x.lo + 1`.
         (Cmp::Lt, true) => (
-            rx.meet(at_most(ry.hi.saturating_sub(1))),
-            ry.meet(at_least(rx.lo.saturating_add(1))),
+            rx.meet(at_most(pred_hi(ry.hi))),
+            ry.meet(Range::at_least(rx.lo.saturating_add(1))),
         ),
         // `x >= y`.
-        (Cmp::Lt, false) => (rx.meet(at_least(ry.lo)), ry.meet(at_most(rx.hi))),
-        (Cmp::Le, true) => (rx.meet(at_most(ry.hi)), ry.meet(at_least(rx.lo))),
+        (Cmp::Lt, false) => (rx.meet(Range::at_least(ry.lo)), ry.meet(at_most(rx.hi))),
+        (Cmp::Le, true) => (rx.meet(at_most(ry.hi)), ry.meet(Range::at_least(rx.lo))),
         // `x > y`.
         (Cmp::Le, false) => (
-            rx.meet(at_least(ry.lo.saturating_add(1))),
-            ry.meet(at_most(rx.hi.saturating_sub(1))),
+            rx.meet(Range::at_least(ry.lo.saturating_add(1))),
+            ry.meet(at_most(pred_hi(rx.hi))),
         ),
         (Cmp::Eq, true) => (rx.meet(ry), ry.meet(rx)),
         (Cmp::Eq, false) => (rx, ry),
     }
 }
 
-/// Whether each alternative of a `case` on a `Bool` is the one where it is `true`: a
-/// constructor's by its index (`Bool.true` is 1), the default by the other alternatives'.
-pub fn bool_alts(alts: &[crate::types::Alt]) -> Vec<bool> {
+/// Whether each alternative of a `case` on a `Bool` unambiguously selects `true` or `false`:
+/// `Bool.true` is `cidx == 1`, `Bool.false` is `cidx == 0`, and a `Default` alternative is known
+/// only when the other constructor is explicitly handled (otherwise `None`, e.g. a degenerate
+/// single-default `case`).
+pub fn bool_alts(alts: &[crate::types::Alt]) -> Vec<Option<bool>> {
     use crate::types::Alt;
     let has_true = alts
         .iter()
         .any(|a| matches!(a, Alt::Ctor(i, _) if i.cidx == 1));
+    let has_false = alts
+        .iter()
+        .any(|a| matches!(a, Alt::Ctor(i, _) if i.cidx == 0));
     alts.iter()
         .map(|a| match a {
-            Alt::Ctor(i, _) => i.cidx == 1,
-            Alt::Default(_) => !has_true,
+            Alt::Ctor(i, _) => Some(i.cidx == 1),
+            Alt::Default(_) if has_true && !has_false => Some(false),
+            Alt::Default(_) if has_false && !has_true => Some(true),
+            Alt::Default(_) => None,
         })
         .collect()
 }
@@ -1067,10 +1130,7 @@ impl Analysis<'_> {
                 Nat::Big(limbs) if limbs.len() == 2 => {
                     Range::exact(limbs[0] as u128 | ((limbs[1] as u128) << 64))
                 }
-                Nat::Big(_) => Range {
-                    lo: u128::MAX,
-                    hi: u128::MAX,
-                },
+                Nat::Big(_) => Range::at_least(u128::MAX),
             },
             Expr::Fap(f, ys) => {
                 let args: Vec<Range> = ys.iter().map(|a| self.arg(a)).collect();
@@ -1089,10 +1149,7 @@ impl Analysis<'_> {
         };
         // A tagged value is a scalar: a natural number held as one is at most `MAX_SMALL`.
         let r = if matches!(ty, IrType::Tagged) {
-            r.meet(Range {
-                lo: 0,
-                hi: MAX_SMALL,
-            })
+            r.meet(Range::bounded(0, MAX_SMALL))
         } else {
             r
         };
@@ -1158,7 +1215,7 @@ impl Analysis<'_> {
                 let cmp = self.cmps.get(x).copied();
                 let truth = bool_alts(alts);
                 for (a, holds) in alts.iter().zip(truth) {
-                    let Some((c, Arg::Var(l), Arg::Var(r))) = cmp else {
+                    let (Some(holds), Some((c, Arg::Var(l), Arg::Var(r)))) = (holds, cmp) else {
                         self.body(a.body());
                         continue;
                     };
@@ -1322,7 +1379,7 @@ impl LoopGuards {
 /// The range a loop guard checks a loop-invariant number in (a parameter passed on unchanged, or
 /// a field of one): small with room for sums of a few of them, so `i < n` and `i + k` of guarded
 /// `n` and `k` stay small.
-const INVARIANT: Range = Range { lo: 0, hi: 1 << 61 };
+const INVARIANT: Range = Range::bounded(0, 1 << 61);
 
 /// spec 047 FR7, FR11: the guards of a self-recursive function's loop (its self tail calls, which
 /// the native lowering compiles as jumps back to its start).
@@ -1620,9 +1677,9 @@ mod kernel_type_tests {
         }
     }
 
-    /// `@OfNat.ofNat Nat n _`, as numerals elaborate.
+    /// `@OfNat.ofNat Nat n (instOfNatNat n)`, as numerals elaborate.
     fn num(n: usize) -> Fake {
-        let lit = Fake::Ctor {
+        let mk_lit = || Fake::Ctor {
             tag: LIT,
             fields: vec![Fake::Ctor {
                 tag: 0,
@@ -1633,7 +1690,11 @@ mod kernel_type_tests {
         };
         app(
             cnst("OfNat.ofNat"),
-            vec![cnst("Nat"), lit, app(cnst("instOfNatNat"), vec![])],
+            vec![
+                cnst("Nat"),
+                mk_lit(),
+                app(cnst("instOfNatNat"), vec![mk_lit()]),
+            ],
         )
     }
 
@@ -1691,7 +1752,7 @@ mod kernel_type_tests {
         assert_eq!(f.ret, ValFact::BelowParam(0));
         assert_eq!(
             f.ret_range(&[Range::exact(256), Range::ANY, Range::ANY]),
-            Range { lo: 0, hi: 255 }
+            Range::bounded(0, 255)
         );
         let lits = arrow(
             vec![
@@ -1703,7 +1764,7 @@ mod kernel_type_tests {
         let f = facts(&lits, 2).expect("facts");
         assert_eq!(
             f.param_ranges(),
-            vec![Range { lo: 0, hi: 255 }, Range { lo: 0, hi: 65535 }]
+            vec![Range::bounded(0, 255), Range::bounded(0, 65535)]
         );
         assert_eq!(f.ret, ValFact::Any);
         assert_eq!(f.param_elem(0), None);
@@ -1783,15 +1844,50 @@ mod kernel_type_tests {
         assert_eq!(
             f.param_ranges(),
             vec![
-                Range { lo: 0, hi: 999 },
-                Range {
-                    lo: 1,
-                    hi: u128::MAX
-                },
-                Range { lo: 10, hi: 19 },
+                Range::bounded(0, 999),
+                Range::at_least(1),
+                Range::bounded(10, 19),
             ]
         );
-        assert_eq!(f.ret, ValFact::Range(Range { lo: 0, hi: 7 }));
+        assert_eq!(f.ret, ValFact::Range(Range::bounded(0, 7)));
+    }
+
+    /// spec 047 FR1: custom `LT Nat`, `LE Nat`, and `OfNat Nat` instances must never forge bounds.
+    #[test]
+    fn custom_lt_le_and_ofnat_instances_are_ignored() {
+        let rev_lt = app(
+            cnst("LT.lt"),
+            vec![cnst("Nat"), cnst("revLT"), bvar(0), num(10)],
+        );
+        let rev_le = app(
+            cnst("LE.le"),
+            vec![cnst("Nat"), cnst("revLE"), bvar(0), num(10)],
+        );
+        let bad_ofnat = app(
+            cnst("OfNat.ofNat"),
+            vec![
+                cnst("Nat"),
+                Fake::Ctor {
+                    tag: LIT,
+                    fields: vec![Fake::Ctor {
+                        tag: 0,
+                        fields: vec![Fake::Scalar(10)],
+                        bytes: vec![],
+                    }],
+                    bytes: vec![],
+                },
+                cnst("badOfNat"),
+            ],
+        );
+        let ty = arrow(
+            vec![
+                subtype(rev_lt),
+                subtype(rev_le),
+                app(cnst("Fin"), vec![bad_ofnat]),
+            ],
+            cnst("Nat"),
+        );
+        assert_eq!(facts(&ty, 3), None);
     }
 }
 
@@ -1846,11 +1942,58 @@ mod tests {
             term: Terminal::Ret(Arg::Var(4)),
         };
         let r = analyze(&[param(1)], &[], &body, &none);
-        assert_eq!(r.get(3), Range { lo: 0, hi: 255 });
-        assert_eq!(r.get(4), Range { lo: 0, hi: 510 });
+        assert_eq!(r.get(3), Range::bounded(0, 255));
+        assert_eq!(r.get(4), Range::bounded(0, 510));
         assert!(r.get(4).small());
         assert!(!r.get(5).small());
-        assert_eq!(r.get(6), Range { lo: 0, hi: 255 });
+        assert_eq!(r.get(6), Range::bounded(0, 255));
+    }
+
+    /// spec 047 FR2, FR11: an unbounded range (`hi: None`) MUST remain unbounded across `Nat.log2`,
+    /// `Nat.shiftRight`, `Nat.div`, `Nat.sub`, `Nat.mod`, `Nat.lor`/`Nat.xor`, `Nat.gcd`, and
+    /// `refine` on `x < y` / `x > y`, so big `Nat` values are never misclassified as small scalars.
+    #[test]
+    fn unbounded_ranges_stay_unbounded_through_primitives_and_refine() {
+        let big = Range::ANY;
+        let big_lo = Range::at_least(u128::MAX);
+        assert_eq!(primitive("Nat.log2", &[big]), Some(Range::ANY));
+        assert_eq!(
+            primitive("Nat.log2", &[Range::bounded(16, 255)]),
+            Some(Range::bounded(4, 7))
+        );
+        assert_eq!(
+            primitive("Nat.shiftRight", &[big, Range::exact(128)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive("Nat.shiftRight", &[big, Range::exact(65)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive("Nat.div", &[big, Range::exact(1u128 << 65)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(primitive("Nat.div", &[big_lo, big]), Some(Range::ANY));
+        assert_eq!(
+            primitive("Nat.sub", &[big, Range::exact(1u128 << 127)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive("Nat.mod", &[big, Range::at_least(1)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive("Nat.lor", &[big, Range::exact(1)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive("Nat.gcd", &[big, Range::exact(0)]),
+            Some(Range::ANY)
+        );
+        let (rx, _) = refine(Cmp::Lt, true, big, big);
+        assert_eq!(rx.hi, None);
+        let (_, ry) = refine(Cmp::Le, false, big, big);
+        assert_eq!(ry.hi, None);
     }
 
     /// spec 047 FR2: a join point parameter takes the hull of its jumps' arguments, and one that
@@ -1879,9 +2022,9 @@ mod tests {
             term: Terminal::Jmp(1, vec![Arg::Var(20), Arg::Var(20)]),
         };
         let r = analyze(&[], &[], &body, &none);
-        assert_eq!(r.get(10), Range { lo: 0, hi: 255 });
+        assert_eq!(r.get(10), Range::bounded(0, 255));
         assert_eq!(r.get(11), Range::ANY);
-        assert_eq!(r.get(13), Range { lo: 0, hi: 255 });
+        assert_eq!(r.get(13), Range::bounded(0, 255));
     }
 
     /// spec 047 FR7: a loop compiled as self tail calls keeps an accumulator taken modulo a
@@ -1926,10 +2069,19 @@ mod tests {
                 x: 4,
                 x_ty: IrType::UInt8,
                 alts: vec![
-                    crate::types::Alt::Default(FnBody {
-                        instrs: vec![],
-                        term: Terminal::Ret(Arg::Var(1)),
-                    }),
+                    crate::types::Alt::Ctor(
+                        crate::types::CtorInfo {
+                            name: Name::from_dotted("Bool.false"),
+                            cidx: 0,
+                            size: 0,
+                            usize: 0,
+                            ssize: 0,
+                        },
+                        FnBody {
+                            instrs: vec![],
+                            term: Terminal::Ret(Arg::Var(1)),
+                        },
+                    ),
                     crate::types::Alt::Default(step),
                 ],
             },
@@ -1941,7 +2093,7 @@ mod tests {
         assert_eq!(
             guards.params,
             vec![
-                Some(Range { lo: 0, hi: 1000002 }),
+                Some(Range::bounded(0, 1000002)),
                 Some(Range {
                     lo: 1,
                     hi: INVARIANT.hi
@@ -1952,14 +2104,14 @@ mod tests {
         assert!(guards.fields.is_empty());
         let fast = analyze(
             &params,
-            &[Range { lo: 0, hi: 1000002 }, Range::ANY, Range::ANY],
+            &[Range::bounded(0, 1000002), Range::ANY, Range::ANY],
             &body,
             &none,
         );
         let slow = analyze(&params, &[], &body, &none);
         // In range, `acc * 7`, the sum and the remainder need no tag test.
         assert!(small_nat_ops(&body, &fast) > small_nat_ops(&body, &slow));
-        assert_eq!(fast.get(14), Range { lo: 0, hi: 7001013 });
+        assert_eq!(fast.get(14), Range::bounded(0, 7001013));
     }
 
     /// Declarations by name, and which names are safe definitions.
@@ -2193,21 +2345,15 @@ mod tests {
         };
         let params = [param(1), param(2)];
         let r = analyze(&params, &[], &body, &none);
-        assert_eq!(r.get(12), Range { lo: 1, hi: 1000 });
+        assert_eq!(r.get(12), Range::bounded(1, 1000));
         // Where `i < 1000` fails, `i` is at least 1000, so `1000 - i` is 0.
         assert_eq!(r.get(20), Range::exact(0));
         assert_eq!(r.comparison(4).map(|c| c.0), Some(Cmp::Lt));
         let guards = loop_guards(&f, &params, &[], &body, &none).expect("guards");
-        assert_eq!(guards.params, vec![None, Some(Range { lo: 1, hi: 1000 })]);
+        assert_eq!(guards.params, vec![None, Some(Range::bounded(1, 1000))]);
         assert_eq!(
             refine(Cmp::Le, false, Range::ANY, Range::exact(7)),
-            (
-                Range {
-                    lo: 8,
-                    hi: u128::MAX
-                },
-                Range::exact(7)
-            )
+            (Range::at_least(8), Range::exact(7))
         );
     }
 
@@ -2294,10 +2440,7 @@ mod tests {
                 }
             ]
         );
-        let i = Range {
-            lo: 0,
-            hi: 2 * INVARIANT.hi - 1,
-        };
+        let i = Range::bounded(0, 2 * INVARIANT.hi.unwrap() - 1);
         assert_eq!(guards.params, vec![None, None, Some(i)]);
         let fast = analyze_assuming(
             &params,
@@ -2330,7 +2473,7 @@ mod tests {
             term: Terminal::Ret(Arg::Var(4)),
         };
         let r = analyze(&[param(1), param(2)], &[], &body, &ret_of);
-        assert_eq!(r.get(4), Range { lo: 0, hi: 255 });
+        assert_eq!(r.get(4), Range::bounded(0, 255));
         assert_eq!(
             facts.param_ranges(),
             vec![Range::ANY, Range::ANY, Range::ANY]
