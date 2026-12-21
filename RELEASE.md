@@ -98,11 +98,17 @@ If the pack format or core changed, build and publish each channel's packs in pa
 
 Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`):
 
+0. **Write the release notes (mandatory, `spec 035 FR31`).** Every release says what changed since the previous one, in Markdown, one file per train (the same notes for each Lean version unless a version branch has changes of its own):
+   ```bash
+   git log --oneline "v4.36.0-slean.${PREV}..<release commit>"            # main's train
+   git log --oneline "v4.34.1-slean.${PREV}..origin/lean-4.34.1"           # a version branch's own
+   ```
+   Group the user-visible changes (speed, memory, fixes, new commands, compatibility) as bullets: these become the release's "What's new". `release ship --notes FILE` and `release publish --draft --notes FILE` put them in the draft, `release publish --tag TAG --notes FILE` replaces them on a draft or a published release, and `--finalize` refuses to publish a draft without them.
 1. Download verified artifacts for each version's green `release.yml` run:
    ```bash
    gh run download <run-id> -R vjeux/slean -D "target/release-downloads/v${VER}-slean.${REL}"
    ```
-2. Publish each version with `cargo xtask release publish`:
+2. Publish each version with `cargo xtask release ship --version ${REL} --notes notes.md` (or `release publish --draft --notes notes.md`, `--attach`, `--finalize`):
    - Mark **only** `main`'s Lean version (`v4.36.0-slean.<X.Y.Z>`) as Latest (`spec 035 FR2`).
    - Tags are immutable: never overwrite or delete a published tag or archive.
    - Attach the bootstrapper (`slean-install-<platform>`) and combined `SHA256SUMS` alongside each platform's `.tar.zst`.

@@ -46,15 +46,18 @@ pub const USAGE: &str =
       build of a library and an executable, the executable, leanchecker, leanc) with the build
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
-  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] | --attach ARCHIVE |
-                  --finalize [--platforms linux,darwin_aarch64] |
-                  --attach-late ARCHIVE,BOOTSTRAPPER) [--dry-run]
+  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] [--notes FILE] |
+                  --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] |
+                  --attach-late ARCHIVE,BOOTSTRAPPER | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main, or
-      on origin/lean-<version> for another Lean version's tag);
+      on origin/lean-<version> for another Lean version's tag), with FILE's release notes
+      (Markdown: what changed since the previous release, written from `git log --oneline
+      <previous tag>..REV`) under \"What's new\"; --notes FILE alone puts them in an existing
+      release's notes, in place of the ones it has (FR31);
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
-      the latest release once every platform is attached. --attach-late gives a published release
+      the latest release once every platform is attached, refusing a draft with no release notes. --attach-late gives a published release
       a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
       it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
       superset of its lines, then checks GitHub's digests. --dry-run prints the writes instead.
@@ -334,6 +337,8 @@ pub const SUMS: &str = "SHA256SUMS";
 pub const ELAN_MAX_WINDOW: u64 = 1 << 27;
 const SUMS_BEGIN: &str = "<!-- slean-release-sha256 -->";
 const SUMS_END: &str = "<!-- /slean-release-sha256 -->";
+const NOTES_BEGIN: &str = "<!-- slean-release-notes -->";
+const NOTES_END: &str = "<!-- /slean-release-notes -->";
 /// Libraries a toolchain binary may take from the system: glibc's and the C/C++ runtimes.
 const SYSTEM_LIBS: [&str; 11] = [
     "libc.so.6",
@@ -3690,11 +3695,53 @@ fn with_sums(body: &str, sums: &[(String, String)]) -> String {
     format!("{before}\n\n{SUMS_BEGIN}\n```text\n{lines}```\n{SUMS_END}\n")
 }
 
+/// spec 035 FR31: the release notes a release's notes hold (what changed, under "What's new"),
+/// if any.
+pub fn release_notes(body: &str) -> Option<&str> {
+    let (_, rest) = body.split_once(NOTES_BEGIN)?;
+    let (notes, _) = rest.split_once(NOTES_END)?;
+    let notes = notes.trim();
+    let notes = notes.strip_prefix("## What's new").unwrap_or(notes).trim();
+    (!notes.is_empty()).then_some(notes)
+}
+
+/// spec 035 FR31: `body` with the release notes `notes` under "What's new", after its first line
+/// (the release's name and commit) and before its install instructions, in place of the ones it
+/// has. Notes with nothing in them are refused.
+pub fn with_notes(body: &str, notes: &str) -> Result<String, String> {
+    let notes = notes.trim();
+    if notes.is_empty() {
+        return Err("the release notes are empty: write what changed (spec 035 FR31)".into());
+    }
+    let section = format!("{NOTES_BEGIN}\n## What's new\n\n{notes}\n{NOTES_END}");
+    if let Some((before, rest)) = body.split_once(NOTES_BEGIN)
+        && let Some((_, after)) = rest.split_once(NOTES_END)
+    {
+        return Ok(format!("{before}{section}{after}"));
+    }
+    Ok(match body.split_once("\n\n") {
+        Some((first, rest)) => format!("{first}\n\n{section}\n\n{rest}"),
+        None => format!("{body}\n\n{section}"),
+    })
+}
+
+/// spec 035 FR31: `--notes FILE` alone: the release's notes (a draft's or a published release's:
+/// notes are not assets) with FILE's release notes in place of the ones they have.
+pub fn plan_notes(remote: &Remote, tag: &Tag, notes: &str) -> Result<Vec<Action>, String> {
+    let r = remote
+        .release(tag)
+        .ok_or_else(|| format!("{} has no release: run --draft first", tag.name()))?;
+    Ok(vec![Action::SetNotes {
+        notes: with_notes(&r.body, notes)?,
+    }])
+}
+
 pub fn plan_draft(
     remote: &Remote,
     tag: &Tag,
     repo: &str,
     commit: &str,
+    notes: Option<&str>,
 ) -> Result<Vec<Action>, String> {
     if let Some(r) = remote.release(tag) {
         return Err(if r.draft {
@@ -3715,14 +3762,16 @@ pub fn plan_draft(
             tag.name()
         ));
     }
-    let notes = with_sums(
-        &format!(
-            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}`.\n\nOr with the bootstrapper: download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS` and installs it where elan keeps its toolchains.",
-            t = tag.name(),
-            l = tag.lean
-        ),
-        &[],
+    let body = format!(
+        "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}`.\n\nOr with the bootstrapper: download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS` and installs it where elan keeps its toolchains.",
+        t = tag.name(),
+        l = tag.lean
     );
+    let body = match notes {
+        Some(n) => with_notes(&body, n)?,
+        None => body,
+    };
+    let notes = with_sums(&body, &[]);
     Ok(vec![Action::CreateDraft {
         target: commit.to_string(),
         title: format!("slean {}", tag.name()),
@@ -3915,6 +3964,16 @@ pub fn plan_finalize(
     sums_file: &Path,
 ) -> Result<(Vec<Action>, String), String> {
     let r = draft(remote, tag)?;
+    if release_notes(&r.body).is_none() {
+        return Err(format!(
+            "{} has no release notes: write what changed since the previous release (`git log \
+             --oneline <previous tag>..{}`) and add them with `release publish --tag {} --notes \
+             FILE` (spec 035 FR31)",
+            tag.name(),
+            r.target,
+            tag.name()
+        ));
+    }
     let names: Vec<String> = r.assets.iter().map(|a| a.name.clone()).collect();
     check_asset_names(tag, &names)?;
     let sums = body_sums(&r.body);
@@ -4098,23 +4157,35 @@ fn publish(args: &Args) -> Result<(), String> {
             .ok_or("release publish: --tag is required")?,
     )?;
     let repo = args.value("repo").unwrap_or(DEFAULT_REPO);
+    // spec 035 FR31: the release notes, Markdown, for --draft or alone.
+    let notes = args
+        .value("notes")
+        .map(|f| std::fs::read_to_string(f).map_err(|e| format!("--notes {f}: {e}")))
+        .transpose()?;
     let modes = [
         args.has("draft"),
         args.has("attach"),
         args.has("attach-late"),
         args.has("finalize"),
     ];
-    if modes.iter().filter(|m| **m).count() != 1 {
+    let notes_only = notes.is_some() && !modes.iter().any(|m| *m);
+    if modes.iter().filter(|m| **m).count() != 1 && !notes_only {
         return Err(
-            "release publish: one of --draft, --attach ARCHIVE, --attach-late FILES, --finalize"
+            "release publish: one of --draft, --attach ARCHIVE, --attach-late FILES, --finalize, \
+             --notes FILE"
                 .into(),
         );
+    }
+    if notes.is_some() && !notes_only && !args.has("draft") {
+        return Err("release publish: --notes goes with --draft, or alone".into());
     }
     let remote = read_remote(repo, &tag)?;
     let sums_dir = fresh_dir()?;
     // --attach-late: the assets GitHub must then hold, by name and SHA-256.
     let mut expect: Vec<(String, String)> = Vec::new();
-    let actions = if args.has("draft") {
+    let actions = if notes_only {
+        plan_notes(&remote, &tag, notes.as_deref().unwrap_or_default())?
+    } else if args.has("draft") {
         let root = util::repo_root();
         let commit = git(
             &root,
@@ -4136,7 +4207,7 @@ fn publish(args: &Args) -> Result<(), String> {
                 homes.join(" or ")
             ));
         }
-        plan_draft(&remote, &tag, repo, &commit)?
+        plan_draft(&remote, &tag, repo, &commit, notes.as_deref())?
     } else if args.has("attach") {
         let a = Attachment::load(Path::new(args.value("attach").ok_or("--attach ARCHIVE")?))?;
         plan_attach(&remote, &tag, &a)?
@@ -4294,7 +4365,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 20] = [
+const FLAGS: [&str; 21] = [
     "tag",
     "profile",
     "pgo-profile",
@@ -4315,6 +4386,7 @@ const FLAGS: [&str; 20] = [
     "leans",
     "local",
     "local-platforms",
+    "notes",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -5556,7 +5628,7 @@ mod tests {
         assert_eq!(parse_bootstrapper_name("slean-install-nowhere"), None);
         let (t, c) = (tag1(), "c".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         apply(&mut remote, &t, &acts, "");
         let (a, b) = (
             attachment(Platform::Linux, &c),
@@ -5584,6 +5656,60 @@ mod tests {
         let acts = plan_attach(&remote, &t, &m).unwrap();
         apply(&mut remote, &t, &acts, &m.sha256);
         assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_err());
+    }
+
+    /// spec 035 FR31: a release says what changed: the draft carries its release notes under
+    /// "What's new", between its first line and its install instructions; `--notes` alone puts
+    /// new ones in place of them (a published release's too: notes are not assets); empty notes
+    /// are refused; and a draft without notes is not published.
+    #[test]
+    fn a_release_is_published_only_with_its_release_notes() {
+        let (t, c) = (tag1(), "c".repeat(40));
+        let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
+        // Without notes: a draft, but no publication until they are added.
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, None).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let a = attachment(Platform::Linux, &c);
+        let acts = plan_attach(&remote, &t, &a).unwrap();
+        apply(&mut remote, &t, &acts, &a.sha256);
+        let e = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap_err();
+        assert!(
+            e.contains("no release notes") && e.contains("git log --oneline"),
+            "{e}"
+        );
+        assert!(plan_notes(&remote, &t, " \n").is_err(), "empty notes");
+        let acts = plan_notes(&remote, &t, "- The CDN install needs half the memory.").unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let body = remote.releases[0].body.clone();
+        assert_eq!(
+            release_notes(&body),
+            Some("- The CDN install needs half the memory.")
+        );
+        let (first, rest) = body.split_once("\n\n").unwrap();
+        assert!(first.starts_with(&format!("slean {}", t.name())), "{first}");
+        assert!(
+            rest.starts_with(NOTES_BEGIN),
+            "the notes come right after the first line"
+        );
+        let install = body.find("Install with elan").unwrap();
+        assert!(body.find("## What's new").unwrap() < install);
+        // The checksums are kept, and notes added again replace the ones there.
+        assert_eq!(body_sums(&body), vec![(a.sha256.clone(), a.name.clone())]);
+        let acts = plan_notes(&remote, &t, "- Fixed.").unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let body = remote.releases[0].body.clone();
+        assert_eq!(release_notes(&body), Some("- Fixed."));
+        assert_eq!(body.matches(NOTES_BEGIN).count(), 1);
+        assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_ok());
+        // With notes from the start: they are there, and an empty file is refused.
+        let fresh = Remote::default();
+        assert!(plan_draft(&fresh, &t, DEFAULT_REPO, &c, Some("")).is_err());
+        let acts = plan_draft(&fresh, &t, DEFAULT_REPO, &c, Some("- New.")).unwrap();
+        let Action::CreateDraft { notes, .. } = &acts[0] else {
+            panic!("a draft")
+        };
+        assert_eq!(release_notes(notes), Some("- New."));
     }
 
     /// Applies planned actions to a simulated GitHub (uploads get GitHub's digest of `sha`).
@@ -5647,7 +5773,7 @@ mod tests {
     fn a_release_assembles_from_two_machines() {
         let (t, c) = (tag1(), "a".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         assert!(
             matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains(&format!("{DEFAULT_REPO}:v4.36.0-slean.1.0.0")) && !notes.contains(":stable"))
         );
@@ -5710,10 +5836,10 @@ mod tests {
     fn published_releases_are_never_overwritten() {
         let (t, c) = (tag1(), "b".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         apply(&mut remote, &t, &acts, "");
         assert!(
-            plan_draft(&remote, &t, DEFAULT_REPO, &c).is_err(),
+            plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).is_err(),
             "a second draft"
         );
         let a = attachment(Platform::Linux, &c);
@@ -5753,13 +5879,13 @@ mod tests {
         assert!(
             plan_finalize(&remote, &t, &[Platform::Linux], Path::new("/x/SHA256SUMS")).is_err()
         );
-        assert!(plan_draft(&remote, &t, DEFAULT_REPO, &c).is_err());
+        assert!(plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).is_err());
         let only_tag = Remote {
             releases: vec![],
             tags: vec![t.name()],
         };
         assert!(
-            plan_draft(&only_tag, &t, DEFAULT_REPO, &c).is_err(),
+            plan_draft(&only_tag, &t, DEFAULT_REPO, &c, Some("- a change")).is_err(),
             "a bare tag"
         );
     }
@@ -5773,7 +5899,7 @@ mod tests {
     fn a_published_release_gains_only_a_platform_it_lacks() {
         let (t, c) = (tag1(), "d".repeat(40));
         let mut remote = Remote::default();
-        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
         apply(&mut remote, &t, &acts, "");
         for a in [
             attachment(Platform::Linux, &c),
