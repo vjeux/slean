@@ -96,6 +96,8 @@ pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: &Syntax, term: &Syntax) -> R<
                     name(&["ident"])
                 } else if n == name(&["Lean", "Parser", "strLit"]) {
                     name(&["str"])
+                } else if n == name(&["Lean", "Parser", "byteStrLit"]) {
+                    name(&["byteStr"])
                 } else {
                     n
                 };

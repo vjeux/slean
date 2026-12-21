@@ -21,6 +21,10 @@ lean_obj::import! {
     pap fn lean_parser_atomic_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_atomic" / 1;
     /// `Lean.Parser.atomic.formatter` as a value
     pap fn lean_parser_atomic_formatter_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_atomic_formatter___boxed" / 6;
+    /// `Lean.Parser.byteStrLit.formatter` as a value
+    pap fn lean_parser_byte_str_lit_formatter_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_byteStrLit_formatter___boxed" / 5;
+    /// `Lean.Parser.byteStrLit.parenthesizer` as a value
+    pap fn lean_parser_byte_str_lit_parenthesizer_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_byteStrLit_parenthesizer___boxed" / 5;
     /// `Lean.Parser.charLit.formatter` as a value
     pap fn lean_parser_char_lit_formatter_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_charLit_formatter___boxed" / 5;
     /// `Lean.Parser.charLit.parenthesizer` as a value
@@ -342,6 +346,28 @@ pub fn init_fn_2651899186_2() -> Result<(), lean_types::init::system::io_error::
     crate::pp::parenthesizer::entries6::register_alias(
         name(&[P::S("char")]),
         AliasValue::r#const(lean_parser_char_lit_parenthesizer_closure().into_obj()),
+    )?;
+    // Lean v4.38 (`Lean/Parser/Extra.lean`, lean4#16898): register `byteStr` parser alias.
+    crate::parser::safe::extension::alias_entries::register_alias(
+        name(&[P::S("byteStr")]),
+        name(&[P::S("Lean"), P::S("Parser"), P::S("byteStrLit")]),
+        AliasValue::r#const(crate::grammar::extra::byte_str_lit()),
+        lean_types::Option::some(Name::from_obj(
+            slean_init::core_data::init::meta::defs::lean_consts::c_l_lean_bytestrlitkind(),
+        )),
+        ParserAliasInfo::mk(
+            name(&[]),
+            lean_types::Option::some(lean_obj::Nat::small(1)),
+            true,
+        ),
+    )?;
+    crate::pp::formatter::entries7::register_alias(
+        name(&[P::S("byteStr")]),
+        AliasValue::r#const(lean_parser_byte_str_lit_formatter_closure().into_obj()),
+    )?;
+    crate::pp::parenthesizer::entries6::register_alias(
+        name(&[P::S("byteStr")]),
+        AliasValue::r#const(lean_parser_byte_str_lit_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("name")]),

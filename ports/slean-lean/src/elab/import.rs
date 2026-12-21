@@ -144,11 +144,13 @@ pub fn import_modules_persistent(
         true,
         2,
         empty_tree::<Obj>(),
+        false,
     )
 }
 
 /// [`import_modules_with_image_core`], its environment then given to the import hook
 /// ([`set_import_hook`]), once.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn import_modules_with_image(
     imports: LArray<Import>,
     opts: Options,
@@ -157,9 +159,18 @@ pub(crate) fn import_modules_with_image(
     leak_env: bool,
     level: u8,
     arts: Obj,
+    load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
-    let env =
-        import_modules_with_image_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    let env = import_modules_with_image_core(
+        imports,
+        opts,
+        trust_level,
+        plugins,
+        leak_env,
+        level,
+        arts,
+        load_codegen_ir,
+    )?;
     let hook = IMPORT_HOOK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -191,6 +202,7 @@ pub fn set_import_hook(hook: ImportHook) {
 /// earlier and offered to it otherwise. Only persistent environments (`leakEnv`, with initializer
 /// execution on) are cached; on a hit the imported modules' initializers still run. Every such
 /// import comes here, `importModules`' included (spec 011 FR32).
+#[allow(clippy::too_many_arguments)]
 fn import_modules_with_image_core(
     imports: LArray<Import>,
     opts: Options,
@@ -199,6 +211,7 @@ fn import_modules_with_image_core(
     leak_env: bool,
     level: u8,
     arts: Obj,
+    load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
     let kept = leak_env && crate::data::util::importing_flag::is_initializer_execution_enabled();
     if let Some(probe) = IMPORT_PROBE.get() {
@@ -215,7 +228,7 @@ fn import_modules_with_image_core(
         }));
     }
     if !kept {
-        return crate::env::module_data::import_modules(
+        return crate::env::module_data::import_modules_export(
             imports,
             opts,
             trust_level,
@@ -224,6 +237,7 @@ fn import_modules_with_image_core(
             true,
             lean_types::lean::environment::OLeanLevel::from_repr(level),
             arts,
+            load_codegen_ir,
         );
     }
     let profiler = {
@@ -239,7 +253,7 @@ fn import_modules_with_image_core(
         trust_level,
         &plugins,
         leak_env,
-        level,
+        level | if load_codegen_ir { 0x80 } else { 0 },
         &arts,
         &crate::data::util::path::search_path_dirs(),
     );
@@ -281,8 +295,8 @@ fn import_modules_with_image_core(
             for p in plugins.iter() {
                 crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
             }
-            // the import level; `leakEnv` and `loadExts` are set
-            let flags = 0x300 | level as u32;
+            // the import level; `leakEnv`, `loadExts`, and `loadCodegenIR` are set
+            let flags = 0x300 | level as u32 | if load_codegen_ir { 0x400 } else { 0 };
             // What a hit does after the image is loaded, found before the walk or after it (spec
             // 011 FR31: and after a base image is loaded): the modules' initializers.
             let hit_inits = |env: &LeanEnvironment| -> Result<(), IoError> {
@@ -365,8 +379,13 @@ fn import_modules_with_image_core(
                     let level_ = lean_types::lean::environment::OLeanLevel::from_repr(level);
                     // decided before the base's initializers run: a base it declines leaves none
                     // of their effects in the process (`plan_extend`), and the import walks
-                    let plan =
-                        crate::env::module_data::plan_extend(&base_env, &s, level != 2, false)?;
+                    let plan = crate::env::module_data::plan_extend(
+                        &base_env,
+                        &s,
+                        level != 2,
+                        false,
+                        load_codegen_ir,
+                    )?;
                     if let Some(plan) = plan {
                         hit_inits(&base_env)?;
                         crate::env::keyed_decls_attribute::flush_all_pending();
@@ -404,12 +423,13 @@ fn import_modules_with_image_core(
                     LArray::new(),
                 ),
             );
-            crate::env::module_data::import_modules_core(
+            crate::env::module_data::import_modules_core_export(
                 &imports,
                 lean_types::lean::environment::OLeanLevel::from_repr(level),
                 arts,
                 level < 2,
                 false,
+                load_codegen_ir,
                 &st,
             )?;
             let s = lean_types::externs::init::system::st::r_ref_get_(&st);
@@ -462,6 +482,7 @@ fn import_modules_with_image_core(
                     lean_types::lean::environment::OLeanLevel::from_repr(level),
                     level != 2,
                     false,
+                    load_codegen_ir,
                 )?;
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 if extended.is_none() {
@@ -513,8 +534,13 @@ fn import_modules_with_image_core(
                 if let Some(base_env) = loaded.get().cloned() {
                     // decided before the base's initializers run: a base it declines leaves none
                     // of their effects in the process (`plan_extend`)
-                    let plan =
-                        crate::env::module_data::plan_extend(&base_env, &s, level != 2, false)?;
+                    let plan = crate::env::module_data::plan_extend(
+                        &base_env,
+                        &s,
+                        level != 2,
+                        false,
+                        load_codegen_ir,
+                    )?;
                     if plan.is_none() {
                         why.push("the saved base declined");
                     }
@@ -570,7 +596,7 @@ fn import_modules_with_image_core(
             );
             let recording = !crate::env::load_dynlib::any_loaded() && import_image_init_begin();
             crate::env::keyed_decls_attribute::flush_all_pending();
-            let env = crate::env::module_data::finalize_import(
+            let env = crate::env::module_data::finalize_import_with(
                 &s,
                 imports.clone(),
                 opts.clone(),
@@ -580,6 +606,7 @@ fn import_modules_with_image_core(
                 lean_types::lean::environment::OLeanLevel::from_repr(level),
                 level != 2,
                 false,
+                load_codegen_ir,
             );
             crate::env::keyed_decls_attribute::flush_all_pending();
             if recording {
@@ -1358,6 +1385,14 @@ pub fn process_header_core(
     } else {
         2
     };
+    // Lean v4.38 (`Lean/Elab/Import.lean`): a file that does not postpone its codegen to `leanir`
+    // needs imported LCNF signatures from `.ir.sig` of imports that do postpone; server loads full IR.
+    let postpone_compile = crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get();
+    let load_codegen_ir = !crate::data::data::options::get_bool(
+        &opts,
+        postpone_compile.name(),
+        postpone_compile.def_value().view(),
+    ) && level != 1;
     let imported = import_modules_with_image(
         imports.clone(),
         opts.clone(),
@@ -1366,6 +1401,7 @@ pub fn process_header_core(
         leak_env,
         level,
         arts,
+        load_codegen_ir,
     );
     let (env, messages) = match imported {
         Ok(env) => (env, messages),
@@ -1801,8 +1837,16 @@ pub fn preload_import(args: Obj) -> Result<bool, IoError> {
     if crate::compiler_ir::compiler::init_attr::foreign_inits(&|m| closure.contains(m)).is_some() {
         return Ok(false);
     }
-    let env =
-        import_modules_with_image(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    let env = import_modules_with_image(
+        imports,
+        opts,
+        trust_level,
+        plugins,
+        leak_env,
+        level,
+        arts,
+        false,
+    )?;
     // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
     // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
     env.as_obj().freeze_persistent();

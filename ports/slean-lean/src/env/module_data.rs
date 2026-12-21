@@ -1014,8 +1014,8 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod_export(
     m: Name,
-    _full: bool,
-    _loaded: &LArray<Prod<ModuleData, CompactedRegion>>,
+    full: bool,
+    loaded: &LArray<Prod<ModuleData, CompactedRegion>>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
     // spec 017 FR44: a module its directory's store holds.
@@ -1036,10 +1036,18 @@ pub fn read_ir_parts_of_mod_export(
             return parts;
         }
     }
-    if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
-        return Ok(LArray::new());
+    let ir_sig = match loaded.get(0).cloned() {
+        Some(existing) => existing,
+        None => {
+            if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
+                return Ok(LArray::new());
+            }
+            region::read(&ir_sig_file, &LArray::new())?
+        }
+    };
+    if !full {
+        return Ok(LArray::from_vec(vec![ir_sig]));
     }
-    let ir_sig = region::read(&ir_sig_file, &LArray::new())?;
     let ir_file = crate::data::util::path::file_path_with_extension(&m_file, "ir");
     let ir = region::read(&ir_file, &LArray::from_vec(vec![ir_sig.snd().clone()]))?;
     Ok(LArray::from_vec(vec![ir_sig, ir]))
@@ -1133,15 +1141,26 @@ pub fn ir_data_q(m: &ImportedModule, load_ir_sig: bool) -> LOption<ModuleData> {
 pub fn ir_data_q_export(
     m: &ImportedModule,
     load_ir_sig: bool,
-    _load_codegen_ir: bool,
+    load_codegen_ir: bool,
 ) -> LOption<ModuleData> {
     let main = main_module(m);
     if m.ir_parts().is_empty() || !main.as_ref().is_some_and(|d| d.is_module()) {
         opt(main)
-    } else if !load_ir_sig || m.to_effective_import().to_import().import_all() {
+    } else if (!load_ir_sig && !load_codegen_ir)
+        || m.to_effective_import().to_import().import_all()
+        || m.to_effective_import().ir_phases() != IRPhases::Runtime
+        || !m.to_effective_import().has_data()
+    {
         opt(last_of(m.ir_parts()))
     } else {
-        opt(first_of(m.ir_parts(), 0))
+        let sig = first_of(m.ir_parts(), 0);
+        // A module that generated its code during elaboration has only a placeholder `.ir.sig`;
+        // its signatures are in the `.olean`.
+        if !load_ir_sig && sig.as_ref().is_some_and(|d| !d.is_module()) {
+            opt(main)
+        } else {
+            opt(sig)
+        }
     }
 }
 /// `ImportState.markAllExported self`: every module's `isExported` set (for `shake`).
@@ -1210,6 +1229,7 @@ struct Core<'a> {
     global_level: OLeanLevel,
     arts: &'a Obj,
     load_ir_sig: bool,
+    load_codegen_ir: bool,
     st: LeanRef<ImportState>,
     /// spec 017 FR27: the summaries of each loaded module's data parts, by module name.
     summaries: std::cell::RefCell<slean_leanobj::fx::FxHashMap<NameKey, PartSummaries>>,
@@ -1321,8 +1341,9 @@ impl Core<'_> {
                 .collect(),
         ))
     }
-    /// `loadIR i`.
-    fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
+    /// `loadIR i full loaded` (Lean v4.38: loads `.ir.sig` alone when `!full`, reusing `loaded[0]`
+    /// if already mapped when upgrading to `full`).
+    fn load_ir(&self, i: &Import, full: bool, loaded: &Parts) -> Result<Parts, IoError> {
         let ir = self
             .find_arts(i.module())
             .map(|a| import_artifacts_ir_parts(&a));
@@ -1333,11 +1354,28 @@ impl Core<'_> {
             // spec 017 FR44, FR45: the IR in the `.slean` its list names; a module whose IR a step
             // of its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig` and `.ir`) lists
             // those files, whatever holds its data (Lake's tests/lake/tests/moduleCodegen).
-            Some(ir) => match crate::env::native_slean::setup_slean(ir.get(0)) {
-                Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, ir.len()),
-                None => read_module_data_parts(&ir),
-            },
-            None => read_ir_parts_of_mod(i.module().clone()),
+            Some(ir) => {
+                let want = if full { ir.len() } else { ir.len().min(1) };
+                if loaded.len() >= want {
+                    return Ok(loaded.clone());
+                }
+                match crate::env::native_slean::setup_slean(ir.get(0)) {
+                    Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, want),
+                    None => {
+                        let mut parts: Vec<Prod<ModuleData, CompactedRegion>> =
+                            loaded.iter().cloned().collect();
+                        let mut deps: Vec<CompactedRegion> =
+                            parts.iter().map(|p| p.snd().clone()).collect();
+                        for path in ir.iter().skip(parts.len()).take(want - parts.len()) {
+                            let part = region::read(path, &LArray::from_vec(deps.clone()))?;
+                            deps.push(part.snd().clone());
+                            parts.push(part);
+                        }
+                        Ok(LArray::from_vec(parts))
+                    }
+                }
+            }
+            None => read_ir_parts_of_mod_export(i.module().clone(), full, loaded),
         }
     }
     fn lookup(&self, m: &Name) -> Option<ImportedModule> {
@@ -1451,10 +1489,9 @@ impl Core<'_> {
             let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();
             let is_exported = is_exported && i.is_exported();
             let needs_ir_trans = needs_ir_trans || (!self.load_ir_sig && needs_data && i.is_meta());
-            let needs_ir = needs_ir_trans
-                || import_all
-                || level > OLeanLevel::Exported as u8
-                || (self.load_ir_sig && needs_data);
+            let needs_full_ir = needs_ir_trans || import_all || level > OLeanLevel::Exported as u8;
+            let needs_ir =
+                needs_full_ir || ((self.load_ir_sig || self.load_codegen_ir) && needs_data);
             if !needs_data && !needs_ir {
                 continue;
             }
@@ -1473,7 +1510,10 @@ impl Core<'_> {
                 let is_exported = is_exported || mi.to_import().is_exported();
                 let needs_data = needs_data || mi.has_data();
                 let needs_ir_trans = needs_ir_trans || m.needs_ir_trans();
-                let needs_ir = needs_ir_trans || import_all || (self.load_ir_sig && needs_data);
+                let needs_full_ir =
+                    needs_ir_trans || import_all || level > OLeanLevel::Exported as u8;
+                let needs_ir =
+                    needs_full_ir || ((self.load_ir_sig || self.load_codegen_ir) && needs_data);
                 let ir_phases = if ir_phases == mi.ir_phases() {
                     ir_phases
                 } else {
@@ -1484,16 +1524,20 @@ impl Core<'_> {
                 } else {
                     m.parts().clone()
                 };
-                let ir_parts = if needs_ir && m.ir_parts().is_empty() {
-                    self.load_ir(i)?
+                let ir_parts = if needs_ir
+                    && (m.ir_parts().is_empty() || (needs_full_ir && m.ir_parts().len() < 2))
+                {
+                    self.load_ir(i, needs_full_ir, m.ir_parts())?
                 } else {
                     m.ir_parts().clone()
                 };
+                let ir_parts_upgraded = ir_parts.len() != m.ir_parts().len();
                 if import_all != mi.to_import().import_all()
                     || is_exported != mi.to_import().is_exported()
                     || needs_ir_trans != m.needs_ir_trans()
                     || needs_data != mi.has_data()
                     || ir_phases != mi.ir_phases()
+                    || ir_parts_upgraded
                 {
                     let imp = mi.to_import();
                     let bumped = ImportedModule::mk(
@@ -1529,10 +1573,11 @@ impl Core<'_> {
             } else {
                 LArray::new()
             };
+            let empty_ir = LArray::new();
             let ir_parts = if needs_ir {
-                self.load_ir(i)?
+                self.load_ir(i, needs_full_ir, &empty_ir)?
             } else {
-                LArray::new()
+                empty_ir
             };
             let m = ImportedModule::mk(
                 EffectiveImport::mk(
@@ -1587,7 +1632,7 @@ pub fn import_modules_core_export(
     arts: Obj,
     is_exported: bool,
     load_ir_sig: bool,
-    _load_codegen_ir: bool,
+    load_codegen_ir: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
@@ -1600,6 +1645,7 @@ pub fn import_modules_core_export(
         global_level,
         arts: &arts,
         load_ir_sig,
+        load_codegen_ir,
         st: LeanRef::new(st.as_obj().clone()).expect("ImportStateM's state: an ST.Ref"),
         summaries: Default::default(),
         imports: Default::default(),
@@ -1761,11 +1807,38 @@ pub fn finalize_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<LeanEnvironment, IoError> {
+    finalize_import_with(
+        s,
+        imports,
+        opts,
+        trust_level,
+        leak_env,
+        load_exts,
+        level,
+        is_module,
+        load_ir_sig,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn finalize_import_with(
+    s: &ImportState,
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    is_module: bool,
+    load_ir_sig: bool,
+    load_codegen_ir: bool,
+) -> Result<LeanEnvironment, IoError> {
     // spec 031 FR85: imported modules need every module's extensions and attribute
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
-    let parts = import_parts(s, load_ir_sig)?;
+    let parts = import_parts(s, load_ir_sig, load_codegen_ir)?;
     let maps = import_const_maps(s, &imports, &parts, is_module, leak_env)?;
     assemble_import(
         &parts,
@@ -1794,9 +1867,9 @@ pub fn entry_finalize_import(
     level: OLeanLevel,
     is_module: bool,
     load_ir_sig: bool,
-    _load_codegen_ir: bool,
+    load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
-    finalize_import(
+    finalize_import_with(
         &s,
         imports,
         opts,
@@ -1806,6 +1879,7 @@ pub fn entry_finalize_import(
         level,
         is_module,
         load_ir_sig,
+        load_codegen_ir,
     )
 }
 
@@ -1828,8 +1902,9 @@ pub fn extend_import(
     level: OLeanLevel,
     is_module: bool,
     load_ir_sig: bool,
+    load_codegen_ir: bool,
 ) -> Result<Option<LeanEnvironment>, IoError> {
-    match plan_extend(base, s, is_module, load_ir_sig)? {
+    match plan_extend(base, s, is_module, load_ir_sig, load_codegen_ir)? {
         Some(plan) => extend_planned(
             plan,
             imports,
@@ -1869,9 +1944,10 @@ pub fn plan_extend(
     s: &ImportState,
     is_module: bool,
     load_ir_sig: bool,
+    load_codegen_ir: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
-    let parts = import_parts(s, load_ir_sig)?;
+    let parts = import_parts(s, load_ir_sig, load_codegen_ir)?;
     if extendable(base, &parts, is_module).is_none() {
         return Ok(None);
     }
@@ -1984,7 +2060,11 @@ type ConstMaps = (
 );
 
 /// The parts of the import `s` ([`ImportParts`]); an error for a module without its data file.
-fn import_parts(s: &ImportState, load_ir_sig: bool) -> Result<ImportParts, IoError> {
+fn import_parts(
+    s: &ImportState,
+    load_ir_sig: bool,
+    load_codegen_ir: bool,
+) -> Result<ImportParts, IoError> {
     use lean_types::lean::environment::{EffectiveImportApi, ImportStateApi, ImportedModuleApi};
     let modules: Vec<ImportedModule> = s
         .module_names()
@@ -2006,7 +2086,7 @@ fn import_parts(s: &ImportState, load_ir_sig: bool) -> Result<ImportParts, IoErr
     }
     let mut ir_data: Vec<ModuleData> = Vec::with_capacity(modules.len());
     for m in &modules {
-        match ir_data_q(m, load_ir_sig).get() {
+        match ir_data_q_export(m, load_ir_sig, load_codegen_ir).get() {
             Some(d) => ir_data.push(d.clone()),
             None => {
                 return Err(user_error(&format!(
@@ -2532,7 +2612,7 @@ pub fn import_modules_export(
     load_exts: bool,
     level: OLeanLevel,
     arts: Obj,
-    _load_codegen_ir: bool,
+    load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
     // loaded, initializers on) goes through it: the process's kept imports, the image cache and
@@ -2549,6 +2629,7 @@ pub fn import_modules_export(
             leak_env,
             level as u8,
             arts,
+            load_codegen_ir,
         );
     }
     let profiler = {
@@ -2566,6 +2647,7 @@ pub fn import_modules_export(
             load_exts,
             level,
             arts,
+            load_codegen_ir,
         );
     }
     // `profileitIO "import" opts`: the import as an `IO` action, run (and timed) at once
@@ -2579,6 +2661,7 @@ pub fn import_modules_export(
             Obj::boxed(leak_env as usize),
             Obj::boxed(load_exts as usize),
             Obj::boxed(level as usize),
+            Obj::boxed(load_codegen_ir as usize),
         ],
         1,
         |caps, _| {
@@ -2596,6 +2679,7 @@ pub fn import_modules_export(
                 caps[6].unbox() == Some(1),
                 level,
                 caps[3].clone(),
+                caps[8].unbox() == Some(1),
             );
             lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
         },
@@ -2618,6 +2702,7 @@ fn import_modules_body(
     load_exts: bool,
     level: OLeanLevel,
     arts: Obj,
+    load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
     for imp in imports.iter() {
         if matches!(
@@ -2658,12 +2743,13 @@ fn import_modules_body(
             .into_obj(),
         );
         let st_ref = Ref::<Obj, ImportState>::from_obj(st);
-        import_modules_core(
+        import_modules_core_export(
             &imports,
             level,
             arts,
             (level as u8) < (OLeanLevel::Private as u8),
             false,
+            load_codegen_ir,
             &st_ref,
         )?;
         // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
@@ -2672,7 +2758,7 @@ fn import_modules_body(
         let s = ImportState::from_obj(
             lean_types::externs::init::system::st::r_ref_get_(&st_ref).into_obj(),
         );
-        finalize_import(
+        finalize_import_with(
             &s,
             imports.clone(),
             opts,
@@ -2682,6 +2768,7 @@ fn import_modules_body(
             level,
             level != OLeanLevel::Private,
             false,
+            load_codegen_ir,
         )
     })();
     importing.set(Obj::boxed(0));
