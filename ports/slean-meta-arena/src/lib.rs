@@ -2353,6 +2353,13 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// Whether the engine follows Meta's `funInfo` cache, computing a function's information where
+    /// that cache misses: with [`ArenaCtx::follows_lean_caches`], and under `diagnostics`, whose
+    /// counts include the unfoldings that computation does (`outParam` in a binder's type).
+    fn follows_lean_fun_info(&self) -> bool {
+        self.follows_lean_caches()
+    }
+
     /// `Meta.Context.cacheInferType`: whether `checkInferTypeCache` reads and files Meta's
     /// inference cache at all (`Sym`'s inference turns it off).
     fn cache_infer_type(&self) -> bool {
