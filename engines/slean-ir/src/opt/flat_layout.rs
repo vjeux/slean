@@ -2317,7 +2317,9 @@ pub fn flatten_monomorphic_arrays(
         }
         link_call_returns(name, body, &func_map, &fn_ret_vars, &mut uf);
     }
-    for _ in 0..6 {
+    // Until nothing changes (each change merges two classes): stopped early, two names of one array
+    // stay in two classes, one laid out flat and the other not.
+    loop {
         let mut root_field_vals: HashMap<(VarKey, u32), Vec<VarKey>> = HashMap::new();
         for (pv, k, fv) in &prod_edges {
             let pr = uf.find(pv);
@@ -2347,7 +2349,9 @@ pub fn flatten_monomorphic_arrays(
     // array, then audit every use of BOTH `array_roots` AND `prod_contains_arr` for escapes!
     let mut array_roots: HashSet<VarKey> = is_array_var.iter().map(|k| uf.find(k)).collect();
     let mut prod_contains_arr: HashMap<VarKey, Vec<VarKey>> = HashMap::new();
-    for _ in 0..6 {
+    // Until nothing changes (entries are only added): stopped early, the escape of a container
+    // nested deeper than the rounds would not poison the array it holds.
+    loop {
         let mut changed = false;
         for (pv, _k, fv) in &prod_edges {
             let pr = uf.find(pv);
@@ -2495,6 +2499,7 @@ pub fn flatten_monomorphic_arrays(
     // Step 4: Rewrite every affected function (and materialize `_slean_flat` clones)!
     let mut plan = FlatArrayPlan::default();
     let empty_prod_set: HashSet<VarId> = HashSet::new();
+    let no_flat_arrays: HashMap<VarId, FlatStructShape> = HashMap::new();
     for d in funcs {
         let Decl::Fdecl {
             name,
@@ -2509,10 +2514,12 @@ pub fn flatten_monomorphic_arrays(
         if should_skip_fn(name) {
             continue;
         }
-        let Some(fvars) = flat_arr_vars.get(name) else {
-            continue;
+        // A function holding flat arrays only inside pairs is rewritten too: its calls go to the
+        // clones that make and take those pairs, and callers may name its own.
+        let (fvars, pvars) = match (flat_arr_vars.get(name), flat_prod_vars.get(name)) {
+            (None, None) => continue,
+            (f, p) => (f.unwrap_or(&no_flat_arrays), p.unwrap_or(&empty_prod_set)),
         };
-        let pvars = flat_prod_vars.get(name).unwrap_or(&empty_prod_set);
         let (mut next_var, _) = recompute_max_ids(params, body);
         let mut ann = FlatArrayAnnotations::default();
         let rw_body = rewrite_flat_array_body(
