@@ -1059,6 +1059,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         fv
     }
 
+    /// The variable of a `let` (`nondep = false`) or a `have` (`nondep = true`) binder. A
+    /// `have`'s is no `let` variable to Meta (`whnfEasyCases` unfolds only a declaration with
+    /// `nondep := false`, and `LocalDecl.value?` hides a `have`'s value): a local without value.
+    pub fn mk_let_or_have_decl(
+        &mut self,
+        name: NameId,
+        ty: ExprId,
+        value: ExprId,
+        nondep: bool,
+    ) -> ExprId {
+        if nondep {
+            self.mk_local_decl(name, ty, BinderInfo::Default)
+        } else {
+            self.mk_let_decl(name, ty, value)
+        }
+    }
+
     /// A fresh `let` variable.
     pub fn mk_let_decl(&mut self, name: NameId, ty: ExprId, value: ExprId) -> ExprId {
         let id = self.lctx.len() as u32;

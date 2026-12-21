@@ -3510,7 +3510,7 @@ fn smart_unfolding_reduce(
             let Some(v) = smart_unfolding_reduce(chk, v)? else {
                 return Ok(None);
             };
-            let x = chk.mk_let_decl(n, t, v);
+            let x = chk.mk_let_or_have_decl(n, t, v, nondep);
             let body = chk.instantiate_body(b, x);
             let Some(r) = smart_unfolding_reduce(chk, body)? else {
                 return Ok(None);

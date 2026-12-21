@@ -157,6 +157,8 @@ impl CheckState {
 
     fn check_lambda_let<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
         let mut xs = Vec::new();
+        // Each binder's value (a `let`'s or a `have`'s), checked against its type.
+        let mut vals = Vec::new();
         let mut t = e;
         loop {
             match chk.st.expr_view(t) {
@@ -166,14 +168,16 @@ impl CheckState {
                     }
                     let x = chk.mk_local_decl(n, d, bi);
                     xs.push(x);
+                    vals.push(None);
                     t = chk.instantiate_body(b, x);
                 }
-                ExprView::Let(n, ty, v, b, _) => {
+                ExprView::Let(n, ty, v, b, nondep) => {
                     if chk.ctx.follows_lean_caches() {
                         chk.ctx.mctx_mut().skip_name();
                     }
-                    let x = chk.mk_let_decl(n, ty, v);
+                    let x = chk.mk_let_or_have_decl(n, ty, v, nondep);
                     xs.push(x);
+                    vals.push(Some(v));
                     t = chk.instantiate_body(b, x);
                 }
                 _ => break,
@@ -188,12 +192,12 @@ impl CheckState {
         let before_insts = C::local_instances(chk).len();
         let r = (|| {
             crate::synth::with_new_local_instances(chk, &xs, 0)?;
-            for &x in &xs {
+            for (&x, &val) in xs.iter().zip(&vals) {
                 let decl = chk.local_decl(x).expect("a binder's variable");
                 if !self.ensure_type(chk, decl.ty)? || !self.visit(chk, decl.ty)? {
                     return Ok(false);
                 }
-                if let Some(v) = decl.value {
+                if let Some(v) = val {
                     let vt = infer_type(chk, v)?;
                     if !is_def_eq(chk, decl.ty, vt)? {
                         return Ok(false);

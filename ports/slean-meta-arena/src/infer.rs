@@ -340,7 +340,8 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     // binder's type and value instantiated with the variables so far, the body once, at the
     // end (`lambdaLetTelescope`'s `instantiateRevRange`, see [`infer_forall_type`]).
     let mut xs: Vec<ExprId> = Vec::new();
-    let mut nondep: Vec<bool> = Vec::new();
+    // Each `let`'s or `have`'s value and `nonDep` flag (`None` for a `fun`).
+    let mut lets: Vec<Option<(ExprId, bool)>> = Vec::new();
     let mut t = e;
     loop {
         match chk.st.expr_view(t) {
@@ -351,7 +352,7 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
                 let d = chk.instantiate_rev(d, &xs);
                 let x = chk.mk_local_decl(n, d, bi);
                 xs.push(x);
-                nondep.push(false);
+                lets.push(None);
                 t = b;
             }
             ExprView::Let(n, ty, v, b, nd) => {
@@ -360,9 +361,10 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
                 }
                 let ty = chk.instantiate_rev(ty, &xs);
                 let v = chk.instantiate_rev(v, &xs);
-                let x = chk.mk_let_decl(n, ty, v);
+                // A `have`'s value is hidden from reduction, kept for `mkForallFVars`.
+                let x = chk.mk_let_or_have_decl(n, ty, v, nd);
                 xs.push(x);
-                nondep.push(nd);
+                lets.push(Some((v, nd)));
                 t = b;
             }
             _ => break,
@@ -376,7 +378,7 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
             crate::synth::with_new_local_instances(chk, &xs, 0)?;
         }
         let body = infer(chk, t)?;
-        mk_forall_fvars(chk, &xs, &nondep, body)
+        mk_forall_fvars(chk, &xs, &lets, body)
     })();
     C::local_instances(chk).truncate(insts);
     r
@@ -388,7 +390,7 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
 fn mk_forall_fvars<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     xs: &[ExprId],
-    nondep: &[bool],
+    lets: &[Option<(ExprId, bool)>],
     e: ExprId,
 ) -> R<ExprId> {
     // `abstractRange` runs `elimMVarDeps` on the body, binder types and values: the assigned
@@ -399,14 +401,14 @@ fn mk_forall_fvars<C: ArenaCtx>(
         let Some(d) = chk.local_decl(xs[i]) else {
             return decline("mkForallFVars: an unknown free variable");
         };
-        match d.value {
-            Some(v) => {
+        match lets[i] {
+            Some((v, nondep)) => {
                 if crate::assign::has_loose_bvar(chk, r, 0) {
                     let ty = crate::elim_inst(chk, d.ty);
                     let ty = chk.abstract_fvars(ty, &xs[..i]);
                     let v = crate::elim_inst(chk, v);
                     let v = chk.abstract_fvars(v, &xs[..i]);
-                    r = chk.st.mk_let(d.name, ty, v, r, nondep[i]);
+                    r = chk.st.mk_let(d.name, ty, v, r, nondep);
                 } else {
                     r = crate::assign::lower_loose_bvars(chk, r);
                 }
