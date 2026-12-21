@@ -52,7 +52,6 @@ fn mk_aux_decl_core(
     ty: Expr,
 ) -> Res<()> {
     use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::declaration::{
         ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
         DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
@@ -274,7 +273,6 @@ lean_obj::import! {
 
 /// `AIG.toGraphviz entry` at `BVBit`, as `lratBitblaster` calls it.
 fn to_graphviz(entry: lean_obj::Obj) -> LString {
-    use lean_obj::Value;
     to_graphviz_generic(
         crate::sym::bv_decide::instances::to_string_bv_bit().into_obj(),
         entry,

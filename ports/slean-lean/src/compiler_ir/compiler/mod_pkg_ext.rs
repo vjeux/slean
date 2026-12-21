@@ -102,7 +102,7 @@ pub fn register_module_env_extension_red_arg(
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,

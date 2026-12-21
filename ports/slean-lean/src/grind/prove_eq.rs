@@ -256,7 +256,7 @@ fn abstract_ground_mismatches_q(
         f,
     );
     // From v4.37 `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
-    let (mut lhss, mut rhss) = (s.lhss, s.rhss);
+    let (lhss, rhss) = (s.lhss, s.rhss);
 
     let l = lhss.into_iter().fold(f.clone(), Expr::app);
     let r = rhss.into_iter().fold(f, Expr::app);

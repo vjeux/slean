@@ -72,8 +72,7 @@ pub fn init_fn_deferred_check_ext() -> Result<
     use lean_obj::Value as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     use lean_types::{Option as LOption, OptionApi as _};
     let empty = || lean_obj::LArray::<lean_obj::Obj>::new().into_obj();

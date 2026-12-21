@@ -497,7 +497,7 @@ pub(crate) fn nested_key_template(m: &MetaM<'_>) -> SynthInstanceCacheKey {
 /// univApprox := false }`), and the others stayed the caller's: under `simp` (`zetaDelta := false`)
 /// a query does not see through a `let` variable's value, so `Field F` for `let F := RatFunc K`
 /// finds no instance there (spec 036 FR3).
-fn query_config(m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
+fn query_config(_m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
     lean::synth_instance_config()
 }
 

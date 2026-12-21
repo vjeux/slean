@@ -69,7 +69,6 @@ fn to_array(es: Obj) -> Obj {
 )]
 pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::closure::Closure;
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let add_entry_fn = Closure::from_fn(2, |mut args| {
         let e = args.pop().expect("two arguments");

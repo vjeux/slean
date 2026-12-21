@@ -71,7 +71,7 @@ fn with_options_meta<T>(
     x: impl FnOnce(&mut MetaM<'_>) -> T,
 ) -> T {
     use crate::core::rt::CoreOps;
-    use lean_types::lean::core_m::ContextApi as _;
+
     let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
     let f: Box<
         dyn FnOnce(

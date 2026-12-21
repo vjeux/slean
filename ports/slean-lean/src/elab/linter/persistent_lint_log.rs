@@ -217,7 +217,6 @@ fn log_ext_descr(
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
     };
     let empty = || LArray::<Obj>::new().into_obj();
     // `mkInitial := pure #[]` (`IO`: the world token).

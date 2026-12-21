@@ -250,7 +250,7 @@ pub(crate) fn without_check_deprecated_tactic<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
 ) -> R {
-    { with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x) }
+    with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x)
 }
 
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
@@ -1379,9 +1379,7 @@ pub fn with_restore_or_save_full<R: Clone>(
     R,
     lean_types::lean::elab::term::term_elab_m::TacticSavedState,
 )> {
-    use lean_types::lean::core_m::{
-        ContextApi as _, SavedState as CoreSavedState, SavedStateApi as _,
-    };
+    use lean_types::lean::core_m::{SavedState as CoreSavedState, SavedStateApi as _};
     use lean_types::lean::elab::term::term_elab_m::{
         ContextApi as _, TacticSavedState, TacticSavedStateApi, TermSavedState, TermSavedStateApi,
     };

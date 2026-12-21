@@ -458,7 +458,7 @@ fn decide(
     let deadline = Instant::now() + Duration::from_secs(2);
     let mut new_recs = Vec::new();
     // the decision runs in a task of the worker's session, whose collected commands it reads
-    for (c, &(start, _)) in nc.cmds[i..k].iter().zip(&nspans[i..k]) {
+    for (c, &(_start, _)) in nc.cmds[i..k].iter().zip(&nspans[i..k]) {
         let r = loop {
             if let Some(r) = collected_for(c) {
                 break r;

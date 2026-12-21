@@ -93,10 +93,8 @@ impl Start {
         s: &lean_types::lean::environment::ImportState,
         arts: &Obj,
     ) -> Result<(), String> {
-        use lean_types::OptionApi as _;
-        use lean_types::lean::environment::{ImportStateApi as _, ModuleDataApi as _};
-        use lean_types::lean::setup::ImportApi as _;
-        use slean_rt::containers::HashMapExt as _;
+        use lean_types::lean::environment::ImportStateApi as _;
+
         if let Some(want) = &self.stub_imports {
             self.stub_holds(s, want.get())?;
         }

@@ -2339,7 +2339,7 @@ impl Probe {
         use lean_types::expr_data::ExprDataApi as _;
         let start = Instant::now();
         let dir = dir()?;
-        let (mut entry, by_text) = match lookup(dir.clone(), &self.key) {
+        let (mut entry, by_text) = match lookup(dir, &self.key) {
             Some(e) => (e, false),
             None => match self.text_key.as_ref().and_then(|k| lookup(dir, k)) {
                 Some(e) => (e, true),

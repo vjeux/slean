@@ -208,7 +208,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     x: impl Fn(&mut MetaM<'_>) -> R<T> + 'static,
 ) -> R<T> {
     use lean_types::ProdApi as _;
-    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
+    use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::message::NamingContextApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;

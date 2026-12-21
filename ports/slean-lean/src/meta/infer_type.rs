@@ -40,12 +40,6 @@ pub enum LBool {
     Undef,
 }
 
-impl LBool {
-    fn of_bool(b: bool) -> LBool {
-        if b { LBool::True } else { LBool::False }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // `Expr.instantiateBetaRevRange`.
 

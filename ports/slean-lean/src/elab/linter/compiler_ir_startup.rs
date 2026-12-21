@@ -63,8 +63,7 @@ pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
     use lean_types::containers::ListApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let r = crate::elab::linter::missing_docs::BUILTIN_HANDLERS_REF
         .get()

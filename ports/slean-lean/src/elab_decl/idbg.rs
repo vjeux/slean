@@ -1278,8 +1278,7 @@ fn idbg_run_core(
 ) -> core::result::Result<(Obj, lean_types::lean::environment::LeanEnvironment), IoErr> {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
     use lean_types::lean::core_m::{
-        Cold, ColdApi as _, ContextApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, State,
-        StateApi as _,
+        DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
     use lean_types::lean::data::options::OptionApi as _;
     let state = lean_types::compat::core_state_mk(

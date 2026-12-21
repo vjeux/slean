@@ -2745,7 +2745,7 @@ fn elab_command_top_level_profiled(
 fn elab_command_top_level_body(
     m: &mut CommandM<'_>,
     stx: &Syntax,
-    cmds: &lean_obj::LArray<Syntax>,
+    _cmds: &lean_obj::LArray<Syntax>,
 ) -> CommandResult<()> {
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};

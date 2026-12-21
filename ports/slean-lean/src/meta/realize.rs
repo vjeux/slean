@@ -438,7 +438,7 @@ fn core_state_of(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::core_m::State {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
-    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _};
     let recorded_deps = crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
         .get()
         .clone()

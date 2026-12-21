@@ -79,10 +79,6 @@ fn counted<T>(derive: impl FnOnce() -> T) -> (T, u64) {
 /// The derivations memoized, one key each.
 #[derive(Clone, Copy)]
 pub(crate) enum Site {
-    /// `whnfCoreAtDefEq`'s `proj := .yesWithDeltaI`.
-    WhnfCoreAtDefEq = 1,
-    /// `isDefEq`'s `withBetaIotaZetaProj` configuration (expr_def_eq.rs).
-    BetaIotaZetaProj = 2,
     /// `withInferTypeConfig`: at least default transparency, then its configuration.
     InferTypeConfig = 3,
     /// `tryUnificationHints`' `withConfig (fun _ => config)`.

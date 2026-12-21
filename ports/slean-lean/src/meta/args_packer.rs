@@ -541,7 +541,7 @@ pub mod mutual {
                 ))
             }
         }
-        { go(m, num_funcs, fidx, arg, 0, domain) }
+        go(m, num_funcs, fidx, arg, 0, domain)
     }
 
     /// `Mutual.unpack numFuncs expr`.
@@ -606,7 +606,7 @@ pub mod mutual {
                 Ok(instantiate1(&binding_body(&types[i]), x))
             }
         }
-        { go(m, types, &u, x, 0) }
+        go(m, types, &u, x, 0)
     }
 
     /// v4.37's `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
