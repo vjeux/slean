@@ -309,7 +309,7 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bo
         let same = match (n.view(), c) {
             (NameView::Str(p, s), Comp::Str(want)) => {
                 id = p.0;
-                tt.str(s.0).map_err(|e| e.to_string())? == &**want
+                tt.str_bytes(s.0).map_err(|e| e.to_string())? == want.as_bytes()
             }
             (NameView::Num(p, k), Comp::Num(want)) => {
                 id = p.0;
@@ -342,12 +342,7 @@ pub fn pack_decl_code(
     if !named {
         return Ok(None);
     }
-    let o = PackObj {
-        src,
-        tt: &tt,
-        values: &values,
-        r: Ref::Value(d),
-    };
+    let o = PackObj::new(src, &tt, &values, Ref::Value(d));
     let sig = crate::decode::Decoder::new()
         .decl_signature(o, Some(name))
         .map_err(|e| e.to_string())?;
@@ -355,12 +350,7 @@ pub fn pack_decl_code(
     let decl_name = sig.name.clone();
     let source: crate::code::BodySource = Box::new(move || {
         let (tt, values) = held.views()?;
-        let o = PackObj {
-            src: &held,
-            tt: &tt,
-            values: &values,
-            r: Ref::Value(d),
-        };
+        let o = PackObj::new(&held, &tt, &values, Ref::Value(d));
         let decl = crate::decode::Decoder::new()
             .decl(o, Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
@@ -387,6 +377,10 @@ pub struct PackObj<'a> {
     pub tt: &'a TermTables<'a>,
     pub values: &'a Values<'a>,
     pub r: Ref,
+    /// spec 015 FR68: the value row `r` names, read once: the decoder asks an object its tag, its
+    /// number of fields and each field, and each question read the row again (`Values::get`,
+    /// 21 M instructions of finalizing an import of `Mathlib.Data.Set.Basic`).
+    row: Option<slean_pack::raw::ValueView<'a>>,
 }
 
 fn bad<T>(m: impl Into<String>) -> Result<T> {
@@ -394,8 +388,24 @@ fn bad<T>(m: impl Into<String>) -> Result<T> {
 }
 
 impl<'a> PackObj<'a> {
-    fn with(self, r: Ref) -> PackObj<'a> {
-        PackObj { r, ..self }
+    /// The object `r` of the pack `src` (its tables `tt` and `values`).
+    pub fn new(src: &'a PackSrc, tt: &'a TermTables<'a>, values: &'a Values<'a>, r: Ref) -> Self {
+        let row = match r {
+            Ref::Value(i) | Ref::Nat(i) => values.get(i).ok(),
+            _ => None,
+        };
+        PackObj {
+            src,
+            tt,
+            values,
+            r,
+            row,
+        }
+    }
+
+    /// The object `r` of this object's pack.
+    pub fn with(self, r: Ref) -> PackObj<'a> {
+        PackObj::new(self.src, self.tt, self.values, r)
     }
 
     fn name(self, id: u32) -> Result<NameView> {
@@ -407,7 +417,10 @@ impl<'a> PackObj<'a> {
     }
 
     fn value(self, id: u32) -> Result<slean_pack::raw::ValueView<'a>> {
-        self.values.get(id).map_err(|e| DecodeError(e.to_string()))
+        match self.row {
+            Some(v) if v.id == id => Ok(v),
+            _ => self.values.get(id).map_err(|e| DecodeError(e.to_string())),
+        }
     }
 
     /// `Name.hash` of the name object this is (1723 for `anonymous`).
@@ -534,8 +547,10 @@ impl View for PackObj<'_> {
             _ => bad("expected a string object"),
         }
     }
+    /// spec 015 FR68: the bytes compared, not checked as UTF-8 first (bytes equal to a string's
+    /// are valid UTF-8).
     fn str_eq(self, s: &str) -> bool {
-        matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
+        matches!(self.r, Ref::Str(id) if self.tt.str_bytes(id).is_ok_and(|x| x == s.as_bytes()))
     }
     /// spec 015 FR64: a pack's object is named by its address while the process lives (its pack's
     /// key is never reused), as a persistent object of the process is: its names are decoded once

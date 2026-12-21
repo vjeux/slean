@@ -859,6 +859,11 @@ impl<'a> TermTables<'a> {
         (self.n_names, self.strs.len, self.n_exprs)
     }
 
+    /// String `id`'s bytes, not checked as UTF-8: what an equality with a string compares.
+    pub fn str_bytes(&self, id: u32) -> Result<&'a [u8], Error> {
+        self.strs.get(id)
+    }
+
     /// String `id`, UTF-8 checked.
     pub fn str(&self, id: u32) -> Result<&'a str, Error> {
         let b = self.strs.get(id)?;

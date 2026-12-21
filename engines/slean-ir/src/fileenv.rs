@@ -253,12 +253,7 @@ impl Src {
             (Src::Image(img), At::Ptr(ptr)) => Ok(f(AnyObj::File(FileObj { img, ptr }))),
             (Src::Pack(src, _), At::Row(r)) => {
                 let (tt, values) = src.views()?;
-                Ok(f(AnyObj::Pack(PackObj {
-                    src,
-                    tt: &tt,
-                    values: &values,
-                    r,
-                })))
+                Ok(f(AnyObj::Pack(PackObj::new(src, &tt, &values, r))))
             }
             _ => Err("an object of another source".into()),
         }
@@ -277,12 +272,7 @@ impl Src {
                     .ok_or_else(|| format!("{}: module {row} has no part", src.path.display()))?;
                 let (tt, values) = src.views()?;
                 f(Md::Pack(
-                    PackObj {
-                        src,
-                        tt: &tt,
-                        values: &values,
-                        r: Ref::Value(part.entries),
-                    },
+                    PackObj::new(src, &tt, &values, Ref::Value(part.entries)),
                     part,
                 ))
             }
@@ -353,7 +343,7 @@ impl Md<'_> {
     fn obj<R>(&self, at: At, f: impl FnOnce(AnyObj<'_>) -> R) -> Result<R, String> {
         match (self, at) {
             (Md::File(img, _), At::Ptr(ptr)) => Ok(f(AnyObj::File(FileObj { img, ptr }))),
-            (Md::Pack(o, _), At::Row(r)) => Ok(f(AnyObj::Pack(PackObj { r, ..*o }))),
+            (Md::Pack(o, _), At::Row(r)) => Ok(f(AnyObj::Pack(o.with(r)))),
             _ => Err("an object of another source".into()),
         }
     }
@@ -378,10 +368,7 @@ impl Md<'_> {
         match self {
             Md::File(img, md) => FileEnv::imports_with_meta(img, md, dec),
             Md::Pack(o, part) => {
-                let arr = PackObj {
-                    r: Ref::Value(part.imports),
-                    ..*o
-                };
+                let arr = o.with(Ref::Value(part.imports));
                 arr.array()
                     .map_err(|e| e.to_string())?
                     .into_iter()
@@ -568,12 +555,7 @@ impl Module {
                     .ok_or_else(|| format!("{}: no data part", self.name))?;
                 let (tt, values) = src.views()?;
                 let md = Md::Pack(
-                    PackObj {
-                        src,
-                        tt: &tt,
-                        values: &values,
-                        r: Ref::Value(part.entries),
-                    },
+                    PackObj::new(src, &tt, &values, Ref::Value(part.entries)),
                     part,
                 );
                 return Self::attrs_in(&md);

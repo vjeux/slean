@@ -567,12 +567,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
         .expect("the IR declarations deferred");
     let src = PackSrc::open(&dir.join(slean_pack::install::CORE)).expect("the pack");
     let (tt, values) = src.views().unwrap();
-    let at = |r| PackObj {
-        src: &src,
-        tt: &tt,
-        values: &values,
-        r,
-    };
+    let at = |r| PackObj::new(&src, &tt, &values, r);
     let module = src.module_row(&slean_ir::name::Name::from_dotted("Init.Prelude"));
     let part = src.ir_part(module.expect("the module")).expect("its IR");
     let decl_map_ext = slean_ir::name::Name::from_dotted("Lean.IR.declMapExt");
