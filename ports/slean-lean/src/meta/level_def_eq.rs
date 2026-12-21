@@ -41,27 +41,7 @@ thread_local! {
 /// The most universe levels a kept overlay may hold: past it the next question starts afresh.
 const LEVEL_OVERLAY_ROOM: usize = 1 << 16;
 
-fn dec_name(st: &mut Local<'_>, n: &Name) -> NameId {
-    match n.view() {
-        NameView::Anonymous => NameId::ANONYMOUS,
-        NameView::Str { pre, str } => {
-            let p = dec_name(st, pre);
-            st.mk_name_str(p, str.as_str())
-        }
-        NameView::Num { pre, i } => {
-            let p = dec_name(st, pre);
-            st.mk_name_num(p, i.to_u64().unwrap_or(0))
-        }
-    }
-}
-
-fn enc_name(st: &Local<'_>, id: NameId) -> Name {
-    match st.name_view(id) {
-        TNameView::Anonymous => Name::anonymous(),
-        TNameView::Str(p, s) => Name::str(enc_name(st, p), lean_obj::LString::new(st.str(s))),
-        TNameView::Num(p, n) => Name::num(enc_name(st, p), lean_obj::Nat::from_u64(n)),
-    }
-}
+use slean_kernel_lean::nbe_bridge::{dec_name_into as dec_name, enc_name_from as enc_name};
 
 struct LevelBridge {
     ldecls: Vec<LMVarDecl>,
