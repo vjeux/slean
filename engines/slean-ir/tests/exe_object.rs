@@ -667,6 +667,94 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR15: `classify`'s membership tests of characters (`Array.contains`, `Array.any`:
+/// specializations of `Array.anyMUnsafe.any`, loops calling themselves only in tail position) run
+/// as loops inside it, as clang inlines the `goto` loops of Lean's C: its code calls none of them,
+/// and the program prints what the C-built one prints.
+#[test]
+fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-loops-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"looppkg\"\ndefaultTargets = [\"tloop\"]\n\n[[lean_exe]]\nname = \"tloop\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "def vowels : Array Char := #['a', 'e', 'i', 'o', 'u']\n\
+         def blanks : Array Char := #[' ', '\\t', '\\n']\n\
+         @[noinline] def classify (c : Char) : Nat :=\n  \
+           (if vowels.contains c then 1 else 0) + (if blanks.contains c then 2 else 0)\n  \
+           + (if #['x', 'y', 'z'].any (· == c) then 4 else 0)\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 1000\n  \
+           let mut t := 0\n  \
+           for i in [0:n] do\n    \
+             t := t + classify (Char.ofNat (9 + i % 120))\n  \
+           IO.println s!\"{t} {(Array.range n).foldl (· + ·) 0}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    {
+        use object::{Object, ObjectSection, ObjectSymbol};
+        let bytes = std::fs::read(&object).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let f = file
+            .symbols()
+            .find(|s| s.name() == Ok("lp_looppkg_classify"))
+            .expect("classify");
+        let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+        let range = f.address()..f.address() + f.size();
+        let called: Vec<String> = section
+            .relocations()
+            .filter(|(at, _)| range.contains(at))
+            .filter_map(|(_, r)| match r.target() {
+                object::RelocationTarget::Symbol(i) => file.symbol_by_index(i).ok(),
+                _ => None,
+            })
+            .filter_map(|s| s.name().ok().map(str::to_owned))
+            .collect();
+        assert!(
+            !called.iter().any(|n| n.contains("anyMUnsafe")),
+            "classify calls no loop: {called:?}"
+        );
+    }
+    let exe = dir.join("tloop");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tloop");
+    for args in [&[][..], &["4099"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 046 FR13: a program whose trees share one constant leaf (`make'`'s `.node .nil .nil`, a
 /// closed term) builds, walks and drops millions of references to it with the constant's
 /// counting dropped: it prints what the C-built one prints.

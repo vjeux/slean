@@ -1530,6 +1530,47 @@ fn compile_module_with(
             }
         }
     }
+    // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
+    // call, inlined as loops (after the reference-count passes, none of which takes a join point
+    // jumping to itself). A loop with a second copy for its numbers in range (spec 047 FR7) stays a
+    // call, its join point would have none, and so does one whose arrays are laid out flat (their
+    // accesses need the function's layout annotations).
+    if executable {
+        let at: FxMap<Name, Arc<Decl>> = prepared
+            .iter()
+            .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
+            .collect();
+        let flat = |f: &Name| {
+            flat_arr_plan
+                .as_ref()
+                .is_some_and(|fp| fp.annotations.contains_key(f))
+        };
+        let inline = |g: &Name| {
+            matches!(jit.env.decl(g).as_deref(), Some(Decl::Extern { ext, .. })
+                if matches!(c_extern_entry(ext), Some(ExternEntry::Standard(_, sym))
+                    if ops::has_inline(sym)))
+        };
+        let versioned = std::cell::RefCell::new(FxMap::<Name, bool>::default());
+        let callee = |f: &Name| {
+            let d = at.get(f).filter(|_| !flat(f))?;
+            let Decl::Fdecl { params, body, .. } = &**d else {
+                return None;
+            };
+            if !super::inline::is_loop(f, body) || !super::inline::calls_nothing(f, body, &inline) {
+                return None;
+            }
+            let two = *versioned
+                .borrow_mut()
+                .entry(f.clone())
+                .or_insert_with(|| super::ranges_of(&*jit.env, f, params, body).1.is_some());
+            (!two).then(|| d.clone())
+        };
+        for pf in &mut prepared {
+            if let Some(d) = super::inline::inline_loops(&pf.decl, &callee) {
+                pf.decl = Arc::new(d);
+            }
+        }
+    }
     // spec 046 FR3: in an executable, the functions returning a constructor in registers, from
     // the bodies as they are compiled.
     if executable {

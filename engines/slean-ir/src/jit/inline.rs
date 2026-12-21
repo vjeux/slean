@@ -20,6 +20,9 @@ const MAX_CALLEE: usize = 12;
 const MAX_OWN: usize = 24;
 /// The most instructions inlining adds to one function.
 const MAX_GROWTH: usize = 400;
+/// spec 046 FR15: the largest loop inlined, in instructions and terminals (`Array.contains`'s
+/// `anyMUnsafe.any` of characters is 13).
+const MAX_LOOP: usize = 32;
 
 /// `decl` with its calls to small functions inlined, if any qualifies. `callee` gives the IR of a
 /// function that may be inlined (`None`: never, e.g. another module's or a ported one).
@@ -84,6 +87,113 @@ pub(super) fn inline_calls_charging(
         },
         removed.into_iter().collect(),
     ))
+}
+
+/// spec 046 FR15: `decl` with its calls of small loops inlined, if any: of a function whose only
+/// calls of itself are tail calls (`Array.contains`'s `anyMUnsafe.any`, a `foldl`, a `forIn` over a
+/// range), which Lean's C backend emits as a `goto` loop that clang inlines into its callers. The
+/// call `let x := f ys` becomes a join point `l (ps)` entered with `jmp l ys`: the callee's body,
+/// renamed, each self tail call a jump back to `l` (the loop's back edge, the one jump to a join
+/// point from its own body) and each `ret v` a jump to the rest of the caller, `k (x)` (a `ret`
+/// where the call is the caller's tail call). `callee` gives the IR of a loop that may be inlined.
+pub(super) fn inline_loops(
+    decl: &Decl,
+    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+) -> Option<Decl> {
+    let Decl::Fdecl {
+        name,
+        params,
+        ty,
+        body,
+        info,
+    } = decl
+    else {
+        return None;
+    };
+    let mut cx = Cx {
+        callee,
+        me: name,
+        next_var: info.max_var + 1,
+        next_jp: info.max_jp + 1,
+        growth: 0,
+        inlined: 0,
+    };
+    let body = cx.loops(body);
+    if cx.inlined == 0 {
+        return None;
+    }
+    let mut info = info.clone();
+    info.max_var = cx.next_var;
+    info.max_jp = cx.next_jp;
+    Some(Decl::Fdecl {
+        name: name.clone(),
+        params: params.clone(),
+        ty: ty.clone(),
+        body,
+        info,
+    })
+}
+
+/// spec 046 FR15: whether the body `b` of `f` calls `f`, and only in tail position (`let x := f ys;
+/// ret x`): a loop.
+pub(super) fn is_loop(f: &Name, b: &FnBody) -> bool {
+    fn count(b: &FnBody, f: &Name, tail: &mut usize, other: &mut usize) {
+        for (k, i) in b.instrs.iter().enumerate() {
+            match i {
+                Instr::Vdecl(x, _, Expr::Fap(g, _)) if g == f => {
+                    if k + 1 == b.instrs.len()
+                        && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x)
+                    {
+                        *tail += 1;
+                    } else {
+                        *other += 1;
+                    }
+                }
+                Instr::Vdecl(_, _, Expr::Pap(g, _)) if g == f => *other += 1,
+                Instr::Jdecl(_, _, jb) => count(jb, f, tail, other),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                count(a.body(), f, tail, other);
+            }
+        }
+    }
+    let (mut tail, mut other) = (0, 0);
+    count(b, f, &mut tail, &mut other);
+    tail > 0 && other == 0
+}
+
+/// spec 046 FR15: whether the body `b` of the loop `f` calls nothing: each function it applies
+/// other than `f` is compiled inline (`inline`), and it allocates, counts and frees no object.
+/// Inlined, such a loop holds no value across a call, so its caller saves no more registers on
+/// entry: a loop that calls would have every run of its caller pay for it, even one taking
+/// another path (Cranelift saves the callee-saved registers a function uses on entry).
+pub(super) fn calls_nothing(f: &Name, b: &FnBody, inline: &dyn Fn(&Name) -> bool) -> bool {
+    b.instrs.iter().all(|i| match i {
+        Instr::Vdecl(_, _, e) => match e {
+            Expr::Fap(g, _) => g == f || inline(g),
+            Expr::Proj(..)
+            | Expr::UProj(..)
+            | Expr::SProj(..)
+            | Expr::Lit(..)
+            | Expr::Unbox(_)
+            | Expr::IsShared(_) => true,
+            Expr::Ctor(..)
+            | Expr::Reset(..)
+            | Expr::Reuse(..)
+            | Expr::Pap(..)
+            | Expr::Ap(..)
+            | Expr::Box(..) => false,
+        },
+        Instr::Jdecl(_, _, jb) => calls_nothing(f, jb, inline),
+        Instr::Set(..) | Instr::SetTag(..) | Instr::USet(..) | Instr::SSet(..) => true,
+        Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => false,
+    }) && match &b.term {
+        Terminal::Case { alts, .. } => alts.iter().all(|a| calls_nothing(f, a.body(), inline)),
+        _ => true,
+    }
 }
 
 /// The size of a body in instructions and terminals, nested bodies included.
@@ -185,6 +295,8 @@ impl Cx<'_> {
                         jps: FxMap::default(),
                         ret: k,
                         keep_binders: false,
+                        keep_rets: false,
+                        back: None,
                         cx: self,
                     };
                     let inlined = r.body(body);
@@ -208,6 +320,122 @@ impl Cx<'_> {
                     .map(|a| match a {
                         Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), self.body(ab)),
                         Alt::Default(ab) => Alt::Default(self.body(ab)),
+                    })
+                    .collect(),
+            },
+            t => t.clone(),
+        };
+        FnBody { instrs, term }
+    }
+
+    /// spec 046 FR15: the loop of `let _ := f args` to inline, if `f` qualifies: another function
+    /// of at most [`MAX_LOOP`] instructions, fully applied, within the growth budget, that calls
+    /// itself only in tail position.
+    fn loop_inlinable(&self, f: &Name, args: &[Arg]) -> Option<Arc<Decl>> {
+        if f == self.me || args.is_empty() {
+            return None;
+        }
+        let d = (self.callee)(f)?;
+        let Decl::Fdecl { params, body, .. } = &*d else {
+            return None;
+        };
+        if params.len() != args.len() {
+            return None;
+        }
+        let n = size(body);
+        if n > MAX_LOOP || self.growth + n > MAX_GROWTH || !is_loop(f, body) {
+            return None;
+        }
+        for (p, a) in params.iter().zip(args) {
+            if *a == Arg::Erased && used_as_var(body, p.x) {
+                return None;
+            }
+        }
+        Some(d)
+    }
+
+    /// spec 046 FR15: `b` with its calls of small loops inlined ([`inline_loops`]).
+    fn loops(&mut self, b: &FnBody) -> FnBody {
+        let mut instrs = Vec::with_capacity(b.instrs.len());
+        for (i, ins) in b.instrs.iter().enumerate() {
+            match ins {
+                Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
+                    let Some(d) = self.loop_inlinable(f, args) else {
+                        instrs.push(ins.clone());
+                        continue;
+                    };
+                    let Decl::Fdecl { params, body, .. } = &*d else {
+                        unreachable!()
+                    };
+                    self.growth += size(body);
+                    self.inlined += 1;
+                    let tail = i + 1 == b.instrs.len()
+                        && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x);
+                    // The rest of the caller, its loops inlined, as the join point `k (x)`.
+                    let k = if tail {
+                        0
+                    } else {
+                        let rest = self.loops(&FnBody {
+                            instrs: b.instrs[i + 1..].to_vec(),
+                            term: b.term.clone(),
+                        });
+                        let k = self.fresh_jp();
+                        instrs.push(Instr::Jdecl(
+                            k,
+                            vec![Param {
+                                x: *x,
+                                borrow: false,
+                                ty: ty.clone(),
+                            }],
+                            rest,
+                        ));
+                        k
+                    };
+                    let l = self.fresh_jp();
+                    let ps: Vec<Param> = params
+                        .iter()
+                        .map(|p| Param {
+                            x: self.fresh_var(),
+                            borrow: p.borrow,
+                            ty: p.ty.clone(),
+                        })
+                        .collect();
+                    let mut r = Rename {
+                        vars: params
+                            .iter()
+                            .zip(&ps)
+                            .map(|(p, q)| (p.x, Arg::Var(q.x)))
+                            .collect(),
+                        jps: FxMap::default(),
+                        ret: k,
+                        keep_binders: false,
+                        keep_rets: tail,
+                        back: Some((f.clone(), l)),
+                        cx: self,
+                    };
+                    let lb = r.body(body);
+                    instrs.push(Instr::Jdecl(l, ps, lb));
+                    return FnBody {
+                        instrs,
+                        term: Terminal::Jmp(l, args.clone()),
+                    };
+                }
+                Instr::Jdecl(j, ps, jb) => {
+                    instrs.push(Instr::Jdecl(*j, ps.clone(), self.loops(jb)))
+                }
+                _ => instrs.push(ins.clone()),
+            }
+        }
+        let term = match &b.term {
+            Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+                tid: tid.clone(),
+                x: *x,
+                x_ty: x_ty.clone(),
+                alts: alts
+                    .iter()
+                    .map(|a| match a {
+                        Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), self.loops(ab)),
+                        Alt::Default(ab) => Alt::Default(self.loops(ab)),
                     })
                     .collect(),
             },
@@ -269,6 +497,10 @@ struct Rename<'a, 'b> {
     ret: JoinPointId,
     /// Substitution only: binders, join points and `ret`s kept.
     keep_binders: bool,
+    /// `ret`s kept: the body replaces a tail call of the caller's.
+    keep_rets: bool,
+    /// spec 046 FR15: an inlined loop's function and join point: its self tail calls jump back.
+    back: Option<(Name, JoinPointId)>,
     cx: &'a mut Cx<'b>,
 }
 
@@ -322,7 +554,18 @@ impl Rename<'_, '_> {
 
     fn body(&mut self, b: &FnBody) -> FnBody {
         let mut instrs = Vec::with_capacity(b.instrs.len());
-        for i in &b.instrs {
+        for (k, i) in b.instrs.iter().enumerate() {
+            if let (Some((f, l)), Instr::Vdecl(x, _, Expr::Fap(g, ys))) = (&self.back, i)
+                && g == f
+                && k + 1 == b.instrs.len()
+                && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x)
+            {
+                let l = *l;
+                return FnBody {
+                    instrs,
+                    term: Terminal::Jmp(l, self.args(ys)),
+                };
+            }
             instrs.push(match i {
                 Instr::Vdecl(x, t, e) => {
                     let e = self.expr(e);
@@ -389,7 +632,7 @@ impl Rename<'_, '_> {
                     })
                     .collect(),
             },
-            Terminal::Ret(a) if self.keep_binders => Terminal::Ret(self.arg(a)),
+            Terminal::Ret(a) if self.keep_rets => Terminal::Ret(self.arg(a)),
             Terminal::Ret(a) => Terminal::Jmp(self.ret, vec![self.arg(a)]),
             Terminal::Jmp(j, args) => {
                 Terminal::Jmp(self.jps.get(j).copied().unwrap_or(*j), self.args(args))
@@ -486,6 +729,8 @@ fn subst(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
         jps: FxMap::default(),
         ret: 0,
         keep_binders: true,
+        keep_rets: true,
+        back: None,
         cx: &mut cx,
     };
     r.body(b)
@@ -747,6 +992,193 @@ mod tests {
         assert!(*p > 2, "the callee's variable is fresh");
         assert_eq!(body.term, Terminal::Ret(Arg::Var(*p)));
         assert!(info.max_var > *p);
+    }
+
+    /// `M.loop a i := let c := M.done i; case c of false → let j := M.next i; let r := M.loop a j;
+    /// ret r | true → ret a`, or with `then_` after its own call when `tail` is false.
+    fn loop_fn(tail: bool) -> Decl {
+        let bool_ctor = |cidx, n: &str| CtorInfo {
+            name: Name::from_dotted(n),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let fap = |f: &str, args: Vec<Arg>| Expr::Fap(Name::from_dotted(f), args);
+        let mut again = vec![
+            Instr::Vdecl(4, IrType::Object, fap("M.next", vec![Arg::Var(2)])),
+            Instr::Vdecl(
+                5,
+                IrType::Object,
+                fap("M.loop", vec![Arg::Var(1), Arg::Var(4)]),
+            ),
+        ];
+        let mut ret = 5;
+        if !tail {
+            again.push(Instr::Vdecl(
+                6,
+                IrType::Object,
+                fap("M.use", vec![Arg::Var(5)]),
+            ));
+            ret = 6;
+        }
+        fdecl(
+            "M.loop",
+            vec![obj(1), obj(2)],
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    3,
+                    IrType::UInt8,
+                    fap("M.done", vec![Arg::Var(2)]),
+                )],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 3,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bool_ctor(0, "Bool.false"),
+                            FnBody {
+                                instrs: again,
+                                term: Terminal::Ret(Arg::Var(ret)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bool_ctor(1, "Bool.true"),
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+            6,
+        )
+    }
+
+    /// `M.main x := let y := M.loop x x; ret y`, or `...; let z := M.use y; ret z` unless `tail`.
+    fn loop_caller(tail: bool) -> Decl {
+        let mut instrs = vec![Instr::Vdecl(
+            2,
+            IrType::Object,
+            Expr::Fap(Name::from_dotted("M.loop"), vec![Arg::Var(1), Arg::Var(1)]),
+        )];
+        let mut ret = 2;
+        if !tail {
+            instrs.push(Instr::Vdecl(
+                3,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted("M.use"), vec![Arg::Var(2)]),
+            ));
+            ret = 3;
+        }
+        fdecl(
+            "M.main",
+            vec![obj(1)],
+            FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(ret)),
+            },
+            3,
+        )
+    }
+
+    /// The join points `b` declares, with their parameters and bodies.
+    fn jps(b: &FnBody) -> Vec<(JoinPointId, &[Param], &FnBody)> {
+        b.instrs
+            .iter()
+            .filter_map(|i| match i {
+                Instr::Jdecl(j, ps, jb) => Some((*j, ps.as_slice(), jb)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The join points `b` jumps to, nested bodies included.
+    fn jumps(b: &FnBody, out: &mut Vec<(JoinPointId, Vec<Arg>)>) {
+        for i in &b.instrs {
+            if let Instr::Jdecl(_, _, jb) = i {
+                jumps(jb, out);
+            }
+        }
+        match &b.term {
+            Terminal::Jmp(j, args) => out.push((*j, args.clone())),
+            Terminal::Case { alts, .. } => alts.iter().for_each(|a| jumps(a.body(), out)),
+            _ => {}
+        }
+    }
+
+    /// spec 046 FR15: a call of a loop (a function calling itself only in tail position) becomes
+    /// a join point holding the callee's body, entered with the call's arguments: its self tail
+    /// call jumps back to the join point and its `ret` to the rest of the caller.
+    #[test]
+    fn a_loop_is_inlined_as_a_join_point_jumping_back_to_itself() {
+        let lp = Arc::new(loop_fn(true));
+        let lookup = |f: &Name| (f == lp.name()).then(|| lp.clone());
+        let Some(Decl::Fdecl { body, info, .. }) = inline_loops(&loop_caller(false), &lookup)
+        else {
+            panic!("not inlined");
+        };
+        let mut calls = vec![];
+        body.callees(&mut calls);
+        assert!(!calls.contains(&Name::from_dotted("M.loop")), "{calls:?}");
+        let [(k, kps, rest), (l, lps, lb)] = jps(&body)[..] else {
+            panic!("{body:?}");
+        };
+        assert_eq!(kps.iter().map(|p| p.x).collect::<Vec<_>>(), [2], "k (y)");
+        assert_eq!(
+            rest.term,
+            Terminal::Ret(Arg::Var(3)),
+            "the rest of the caller"
+        );
+        assert_eq!(body.term, Terminal::Jmp(l, vec![Arg::Var(1), Arg::Var(1)]));
+        let fresh: Vec<VarId> = lps.iter().map(|p| p.x).collect();
+        assert!(fresh.iter().all(|x| *x > 3), "{fresh:?}");
+        let mut js = vec![];
+        jumps(lb, &mut js);
+        let back = js
+            .iter()
+            .find(|(j, _)| *j == l)
+            .expect("a jump back to the loop");
+        assert_eq!(
+            back.1[0],
+            Arg::Var(fresh[0]),
+            "the loop's first parameter passed on"
+        );
+        assert!(
+            js.contains(&(k, vec![Arg::Var(fresh[0])])),
+            "its ret a jump to the rest: {js:?}"
+        );
+        assert!(info.max_var >= *fresh.iter().max().unwrap());
+    }
+
+    /// spec 046 FR15: where the call is the caller's tail call, the loop's `ret` stays a `ret`;
+    /// a function calling itself other than in tail position is no loop, and a function's own
+    /// loop stays its own.
+    #[test]
+    fn a_tail_called_loop_returns_and_non_loops_stay_calls() {
+        let lp = Arc::new(loop_fn(true));
+        let lookup = |f: &Name| (f == lp.name()).then(|| lp.clone());
+        let Some(Decl::Fdecl { body, .. }) = inline_loops(&loop_caller(true), &lookup) else {
+            panic!("not inlined");
+        };
+        let [(l, _, lb)] = jps(&body)[..] else {
+            panic!("{body:?}");
+        };
+        let mut js = vec![];
+        jumps(lb, &mut js);
+        assert!(
+            js.iter().all(|(j, _)| *j == l),
+            "only the back edge: {js:?}"
+        );
+        let Terminal::Case { alts, .. } = &lb.term else {
+            panic!("{lb:?}")
+        };
+        assert!(matches!(alts[1].body().term, Terminal::Ret(_)));
+        let rec = Arc::new(loop_fn(false));
+        assert!(inline_loops(&loop_caller(false), &|_: &Name| Some(rec.clone())).is_none());
+        assert!(inline_loops(&loop_fn(true), &|_: &Name| Some(lp.clone())).is_none());
     }
 
     /// spec 015 FR23: no inlining of a callee the lookup refuses (another module's, a ported

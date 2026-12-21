@@ -3092,8 +3092,9 @@ impl Translator<'_, '_> {
                 }
                 Instr::Jdecl(j, xs, v) => {
                     let blk = self.b.create_block();
-                    work.push((blk, v, scope.clone(), self.facts.clone()));
+                    // spec 046 FR15: in its own scope too: an inlined loop's body jumps back to it.
                     scope.insert(*j, (blk, xs.iter().map(|p| p.x).collect()));
+                    work.push((blk, v, scope.clone(), self.facts.clone()));
                 }
                 Instr::Set(x, i, y) => {
                     let o = self.get(*x);
