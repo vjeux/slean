@@ -534,8 +534,9 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
 
 /// spec 017 FR59: the interpreter's lookup of one IR declaration of a pack-held module builds it
 /// alone, by a binary search over the module's deferred entries (`Nat.add`, an `extern` of
-/// `Init.Prelude`), and finds no declaration of a name the module lacks; the module's entries,
-/// built whole later, still hold it.
+/// `Init.Prelude`), and finds no declaration of a name the module lacks; a reader decoding it from
+/// the pack finds the pack the import read and the declaration's row; the module's entries, built
+/// whole later, still hold it.
 #[test]
 fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
@@ -543,10 +544,10 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-one-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    if core_pack(&dir).is_none() {
+    let Some(pack) = core_pack(&dir) else {
         eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
-    }
+    };
     let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
         .expect("the pack holds it")
         .expect("its IR parts");
@@ -562,11 +563,18 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
         .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
         .expect("the IR declarations deferred");
     let field0 = |d: &lean_obj::Obj| Name::from_obj(d.ctor().expect("a Decl").field(0).clone());
-    let look = |n: &Name| {
-        slean_lean::env::pack_read::deferred_entry(&marker, |m| {
-            slean_rt::containers::name::quick_cmp(m, n)
-        })
+    let find = |n: &str| {
+        slean_lean::env::pack_read::find_deferred(&marker, &name(n)).expect("a deferred marker")
     };
+    let (at, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
+    assert_eq!(&*at, pack.as_path(), "the pack the import read");
+    assert_eq!(
+        find("Nat.add").map(|(_, r)| r),
+        Some(row),
+        "the same row again"
+    );
+    assert!(find("Nat.noSuchDeclaration").is_none());
+    let look = |n: &Name| slean_lean::env::pack_read::deferred_entry(&marker, n);
     let add = look(&name("Nat.add"))
         .expect("a deferred marker")
         .expect("Init.Prelude declares Nat.add");

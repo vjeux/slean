@@ -233,9 +233,7 @@ fn module_ir_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Opt
         env,
         mod_idx,
     );
-    if let Some(found) =
-        crate::env::pack_read::deferred_entry(&imported, |n| quick_cmp(n, decl_name))
-    {
+    if let Some(found) = crate::env::pack_read::deferred_entry(&imported, decl_name) {
         return found.map(Decl::from_obj);
     }
     let ir = module_ir_entries(env, mod_idx);
@@ -273,13 +271,12 @@ pub fn module_ir_body(module: Name, decl_name: &Name) -> Option<Decl> {
         })?;
         let entries = LArray::<Obj>::from_obj(entries.snd().as_obj().clone());
         // a pack-held module's entries are built when looked up (spec 017 FR59)
-        let found =
-            match crate::env::pack_read::deferred_entry(&entries, |n| quick_cmp(n, decl_name)) {
-                Some(found) => found.map(Decl::from_obj),
-                None => {
-                    find_ir_entry(&LArray::<Decl>::from_obj(entries.into_obj()), decl_name).cloned()
-                }
-            };
+        let found = match crate::env::pack_read::deferred_entry(&entries, decl_name) {
+            Some(found) => found.map(Decl::from_obj),
+            None => {
+                find_ir_entry(&LArray::<Decl>::from_obj(entries.into_obj()), decl_name).cloned()
+            }
+        };
         found.filter(|d| !crate::compiler_ir::compiler::ir::basic::decl_is_extern(d))
     })
 }
