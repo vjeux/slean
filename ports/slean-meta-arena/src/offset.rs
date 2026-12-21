@@ -249,7 +249,17 @@ fn eval_nat_core<C: ArenaCtx>(
             return None;
         }
         let b = eval_nat_core(chk, b, over)?;
-        let k: u32 = n.try_into().ok()?;
+        let Ok(k) = u32::try_from(&n) else {
+            *over = true;
+            return None;
+        };
+        if b > BigUint::from(1u32)
+            && k != 0
+            && (b.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
+        {
+            *over = true;
+            return None;
+        }
         Some(b.pow(k))
     };
     match (s, a.len()) {
@@ -668,13 +678,22 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
         }
         "Nat.pow" => {
-            // `checkExponent`: above `exponentiation.threshold` Meta warns and leaves unreduced.
+            // `checkExponent`: above `exponentiation.threshold` Meta warns and leaves unreduced;
+            // past 32 bits or `MAX_META_NAT_BYTES`, leaves unreduced without hanging or OOMing.
             let th = C::exponent_threshold(chk);
-            let Some(k) = small(&b).filter(|&k| k as u64 <= th) else {
-                C::warn_exponent(chk, &b.to_u64_digits());
+            let Some(k) = u32::try_from(&b).ok().filter(|&k| u64::from(k) <= th) else {
+                if b > BigUint::from(th) {
+                    C::warn_exponent(chk, &b.to_u64_digits());
+                }
                 return Ok(None);
             };
-            num_traits_pow(&a, k)
+            if a > BigUint::from(1u32)
+                && k != 0
+                && (a.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
+            {
+                return Ok(None);
+            }
+            a.pow(k)
         }
         "Nat.gcd" => gcd(a, b),
         "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
@@ -683,10 +702,16 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         "Nat.lor" => a | b,
         "Nat.xor" => a ^ b,
         "Nat.shiftLeft" => {
-            let Some(k) = small(&b).filter(|&k| k <= 1 << 24) else {
-                return Ok(None);
-            };
-            a << k
+            if a == zero {
+                zero
+            } else {
+                let Some(k) = u32::try_from(&b).ok().filter(|&k| {
+                    (a.bits() as usize).div_ceil(8) + (k as usize) / 8 < MAX_META_NAT_BYTES
+                }) else {
+                    return Ok(None);
+                };
+                a << (k as usize)
+            }
         }
         "Nat.shiftRight" => match small(&b) {
             Some(k) => a >> k,
@@ -697,14 +722,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
     Ok(Some(chk.st.mk_nat_lit(&r)))
 }
 
-/// `a ^ k`
-fn num_traits_pow(a: &BigUint, k: usize) -> BigUint {
-    let mut r = BigUint::from(1u32);
-    for _ in 0..k {
-        r *= a;
-    }
-    r
-}
+/// Cap on intermediate/result byte size for Meta `Nat.pow` / `Nat.shiftLeft` reduction (256 MiB):
+/// large enough for valid shifts such as `1 <<< (1 << 25)` (4 MiB) and tests above the kernel's
+/// default `LEAN_NAT_MAX_SIZE`, while preventing hangs/OOMs on huge raised thresholds.
+const MAX_META_NAT_BYTES: usize = 1 << 28;
 
 /// `isDefEqNat s t`: closed `Nat` operations on literals evaluated.
 pub(crate) fn is_def_eq_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: ExprId, t: ExprId) -> R<LB> {
