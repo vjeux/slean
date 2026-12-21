@@ -563,3 +563,315 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
         "stale arg_mask leaked across session reset and accepted `BoxMk 0 = BoxMk 1`"
     );
 }
+
+/// spec 014 FR20, FR23: kept values of closed constants (`Buffers::keep_closed_values`) must not
+/// key on overlay (`LOCAL_BIT`) `NameId`s or `LevelsId`s; otherwise a later worker reusing the
+/// same overlay `LevelsId` for different universe arguments (e.g. `poly.{1, 3}` reusing
+/// `poly.{0, 2}`'s local `LevelsId`) receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and
+/// accepts `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
+#[test]
+fn closed_values_do_not_cache_overlay_levels() {
+    use slean_term::decl::{
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
+        ReducibilityHints, TheoremVal,
+    };
+    use slean_term::{BinderInfo, LOCAL_BIT, LevelId, LevelsId};
+
+    let store = Store::new();
+    let mut b = store.builder();
+
+    let n_nat = b.mk_name_str(NameId::ANONYMOUS, "Nat");
+    let n_nat_zero = b.mk_name_str(n_nat, "zero");
+    let n_nat_succ = b.mk_name_str(n_nat, "succ");
+    let n_nat_rec = b.mk_name_str(n_nat, "rec");
+    let n_eq = b.mk_name_str(NameId::ANONYMOUS, "Eq");
+    let n_eq_refl = b.mk_name_str(n_eq, "refl");
+    let n_u = b.mk_name_str(NameId::ANONYMOUS, "u");
+    let n_v = b.mk_name_str(NameId::ANONYMOUS, "v");
+    let n_x = b.mk_name_str(NameId::ANONYMOUS, "x");
+    let n_a = b.mk_name_str(NameId::ANONYMOUS, "a");
+    let n_b = b.mk_name_str(NameId::ANONYMOUS, "b");
+    let n_p = b.mk_name_str(NameId::ANONYMOUS, "P");
+    let n_m = b.mk_name_str(NameId::ANONYMOUS, "motive");
+    let n_alpha = b.mk_name_str(NameId::ANONYMOUS, "α");
+    let n_poly = b.mk_name_str(NameId::ANONYMOUS, "poly");
+
+    let l0 = LevelId::ZERO;
+    let l1 = b.mk_succ(l0);
+    let lu = b.mk_param(n_u);
+    let lu1 = b.mk_succ(lu);
+    let lu2 = b.mk_succ(lu1);
+    let ls_empty = LevelsId::EMPTY;
+    let ls_u = b.intern_levels(&[lu]);
+    let ls_lu2 = b.intern_levels(&[lu2]);
+
+    let prop = b.mk_sort(l0);
+    let type0 = b.mk_sort(l1);
+    let sort_u = b.mk_sort(lu);
+    let type_u = b.mk_sort(lu1);
+
+    let nat_c = b.mk_const(n_nat, ls_empty);
+    let nat_zero_c = b.mk_const(n_nat_zero, ls_empty);
+    let nat_succ_c = b.mk_const(n_nat_succ, ls_empty);
+    let eq_c_u = b.mk_const(n_eq, ls_u);
+    let b0 = b.mk_bvar(0);
+    let b1 = b.mk_bvar(1);
+    let b2 = b.mk_bvar(2);
+    let b3 = b.mk_bvar(3);
+    let b4 = b.mk_bvar(4);
+
+    let eq_i1 = b.mk_pi(n_b, b1, prop, BinderInfo::Default);
+    let eq_i2 = b.mk_pi(n_a, b0, eq_i1, BinderInfo::Default);
+    let eq_ty = b.mk_pi(n_alpha, sort_u, eq_i2, BinderInfo::Implicit);
+    let eq_rb = b.mk_apps(eq_c_u, &[b1, b0, b0]);
+    let eq_ri = b.mk_pi(n_a, b0, eq_rb, BinderInfo::Default);
+    let eq_refl_ty = b.mk_pi(n_alpha, sort_u, eq_ri, BinderInfo::Implicit);
+    let nat_succ_ty = b.mk_pi(n_x, nat_c, nat_c, BinderInfo::Default);
+
+    let motive_ty = b.mk_pi(n_x, nat_c, sort_u, BinderInfo::Default);
+    let m_t = b.mk_app(b3, b0);
+    let pi_t = b.mk_pi(n_x, nat_c, m_t, BinderInfo::Default);
+    let succ_n = b.mk_app(nat_succ_c, b1);
+    let m_succ_n = b.mk_app(b4, succ_n);
+    let m_n = b.mk_app(b2, b0);
+    let step_inner = b.mk_pi(n_x, m_n, m_succ_n, BinderInfo::Default);
+    let step_ty = b.mk_pi(n_x, nat_c, step_inner, BinderInfo::Default);
+    let pi_step = b.mk_pi(n_x, step_ty, pi_t, BinderInfo::Default);
+    let m_zero = b.mk_app(b0, nat_zero_c);
+    let pi_zero = b.mk_pi(n_x, m_zero, pi_step, BinderInfo::Default);
+    let nat_rec_ty = b.mk_pi(n_m, motive_ty, pi_zero, BinderInfo::Implicit);
+
+    let r0_s = b.mk_lam(n_x, step_ty, b1, BinderInfo::Default);
+    let r0_z = b.mk_lam(n_x, m_zero, r0_s, BinderInfo::Default);
+    let r0_rhs = b.mk_lam(n_m, motive_ty, r0_z, BinderInfo::Implicit);
+
+    let rec_self = b.mk_const(n_nat_rec, ls_u);
+    let rec_call = b.mk_apps(rec_self, &[b3, b2, b1, b0]);
+    let s_n_ih = b.mk_apps(b1, &[b0, rec_call]);
+    let r1_n = b.mk_lam(n_x, nat_c, s_n_ih, BinderInfo::Default);
+    let r1_s = b.mk_lam(n_x, step_ty, r1_n, BinderInfo::Default);
+    let r1_z = b.mk_lam(n_x, m_zero, r1_s, BinderInfo::Default);
+    let r1_rhs = b.mk_lam(n_m, motive_ty, r1_z, BinderInfo::Implicit);
+
+    let motive_val = b.mk_lam(n_x, nat_c, type_u, BinderInfo::Default);
+    let step_val_inner = b.mk_lam(n_x, type_u, b0, BinderInfo::Default);
+    let step_val = b.mk_lam(n_x, nat_c, step_val_inner, BinderInfo::Default);
+    let n5000 = b.mk_nat_small(5000);
+    let rec_lu2 = b.mk_const(n_nat_rec, ls_lu2);
+    let poly_val = b.mk_apps(rec_lu2, &[motive_val, sort_u, step_val, n5000]);
+    drop(b);
+
+    let frozen = store.freeze();
+    let mut env = Env::new();
+    for info in [
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_nat,
+                level_params: vec![],
+                ty: type0,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_nat],
+            ctors: vec![n_nat_zero, n_nat_succ],
+            num_nested: 0,
+            is_rec: true,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_nat_zero,
+                level_params: vec![],
+                ty: nat_c,
+            },
+            induct: n_nat,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 0,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_nat_succ,
+                level_params: vec![],
+                ty: nat_succ_ty,
+            },
+            induct: n_nat,
+            cidx: 1,
+            num_params: 0,
+            num_fields: 1,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Rec(RecursorVal {
+            cval: ConstantVal {
+                name: n_nat_rec,
+                level_params: vec![n_u],
+                ty: nat_rec_ty,
+            },
+            all: vec![n_nat],
+            num_params: 0,
+            num_indices: 0,
+            num_motives: 1,
+            num_minors: 2,
+            rules: vec![
+                RecursorRule {
+                    ctor: n_nat_zero,
+                    nfields: 0,
+                    rhs: r0_rhs,
+                },
+                RecursorRule {
+                    ctor: n_nat_succ,
+                    nfields: 1,
+                    rhs: r1_rhs,
+                },
+            ],
+            k: false,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_eq,
+                level_params: vec![n_u],
+                ty: eq_ty,
+            },
+            num_params: 2,
+            num_indices: 1,
+            all: vec![n_eq],
+            ctors: vec![n_eq_refl],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_eq_refl,
+                level_params: vec![n_u],
+                ty: eq_refl_ty,
+            },
+            induct: n_eq,
+            cidx: 0,
+            num_params: 2,
+            num_fields: 0,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_poly,
+                level_params: vec![n_u, n_v],
+                ty: type_u,
+            },
+            value: poly_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_poly],
+        }),
+    ] {
+        env.add(info, 0);
+    }
+
+    struct SerialLoader;
+    impl EnvLoader for SerialLoader {
+        fn load(&self, _: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
+            Ok(None)
+        }
+        fn serial(&self, _: NameId) -> Option<u64> {
+            Some(1)
+        }
+    }
+
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn_scoped(s, || {
+                let loading = Loading::new(SerialLoader);
+                let mut bufs = Buffers::small();
+                bufs.keep_closed_values();
+
+                // Session 1: valid theorem over `poly.{0, 2}` (overlay `LevelsId(LOCAL_BIT | 0)`).
+                let mut ls_s1 = LevelsId::EMPTY;
+                let bufs = {
+                    let mut w: Worker<'_, true, false, SerialLoader> =
+                        Worker::with_loader(&frozen, &env, bufs, &loading);
+                    w.set_stack_room(64 << 20);
+                    let r1 = w.check_decoded(|local| {
+                        let l2 = local.mk_succ(l1);
+                        let ls02 = local.intern_levels(&[l0, l2]);
+                        ls_s1 = ls02;
+                        let ls0 = local.intern_levels(&[l0]);
+                        let poly02 = local.mk_const(n_poly, ls02);
+                        let eq0 = local.mk_const(n_eq, ls0);
+                        let eq_refl0 = local.mk_const(n_eq_refl, ls0);
+                        let eq_ab = local.mk_apps(eq0, &[b2, b1, b0]);
+                        let pi_b = local.mk_pi(n_b, b1, eq_ab, BinderInfo::Default);
+                        let pi_a = local.mk_pi(n_a, b0, pi_b, BinderInfo::Default);
+                        let ty = local.mk_pi(n_p, poly02, pi_a, BinderInfo::Default);
+                        let refl_pa = local.mk_apps(eq_refl0, &[b2, b1]);
+                        let lam_b = local.mk_lam(n_b, b1, refl_pa, BinderInfo::Default);
+                        let lam_a = local.mk_lam(n_a, b0, lam_b, BinderInfo::Default);
+                        let val = local.mk_lam(n_p, poly02, lam_a, BinderInfo::Default);
+                        let n_t1 = local.mk_name_str(NameId::ANONYMOUS, "t1");
+                        let thm = ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+                            cval: ConstantVal {
+                                name: n_t1,
+                                level_params: vec![],
+                                ty,
+                            },
+                            value: val,
+                            all: vec![n_t1],
+                        }));
+                        vec![thm.clone(), thm]
+                    });
+                    assert!(r1.is_ok(), "session 1 valid theorem failed: {r1:?}");
+                    assert_ne!(ls_s1.0 & LOCAL_BIT, 0);
+                    w.into_buffers()
+                };
+
+                // Session 2: `[1, 3]` gets the same overlay `LevelsId`; invalid `all_eq` must reject.
+                let mut ls_s2 = LevelsId::EMPTY;
+                let r2 = {
+                    let mut w: Worker<'_, true, false, SerialLoader> =
+                        Worker::with_loader(&frozen, &env, bufs, &loading);
+                    w.set_stack_room(64 << 20);
+                    w.check_decoded(|local| {
+                        let l2 = local.mk_succ(l1);
+                        let l3 = local.mk_succ(l2);
+                        let ls13 = local.intern_levels(&[l1, l3]);
+                        ls_s2 = ls13;
+                        let ls0 = local.intern_levels(&[l0]);
+                        let poly13 = local.mk_const(n_poly, ls13);
+                        let eq0 = local.mk_const(n_eq, ls0);
+                        let eq_refl0 = local.mk_const(n_eq_refl, ls0);
+                        let eq_ab = local.mk_apps(eq0, &[b2, b1, b0]);
+                        let pi_b = local.mk_pi(n_b, b1, eq_ab, BinderInfo::Default);
+                        let pi_a = local.mk_pi(n_a, b0, pi_b, BinderInfo::Default);
+                        let ty = local.mk_pi(n_p, poly13, pi_a, BinderInfo::Default);
+                        let refl_pa = local.mk_apps(eq_refl0, &[b2, b1]);
+                        let lam_b = local.mk_lam(n_b, b1, refl_pa, BinderInfo::Default);
+                        let lam_a = local.mk_lam(n_a, b0, lam_b, BinderInfo::Default);
+                        let val = local.mk_lam(n_p, poly13, lam_a, BinderInfo::Default);
+                        let n_boom = local.mk_name_str(NameId::ANONYMOUS, "all_eq");
+                        let thm = ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+                            cval: ConstantVal {
+                                name: n_boom,
+                                level_params: vec![],
+                                ty,
+                            },
+                            value: val,
+                            all: vec![n_boom],
+                        }));
+                        vec![thm.clone(), thm]
+                    })
+                };
+                assert_eq!(ls_s1, ls_s2, "overlay LevelsId must collide across sessions");
+                assert!(
+                    r2.is_err(),
+                    "stale ClosedValues entry keyed by overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
+                );
+            })
+            .expect("spawn")
+            .join()
+            .expect("join")
+    });
+}
