@@ -6715,7 +6715,7 @@ const ARENA_ROOTS_MAX: usize = 1 << 20;
 
 /// The shadow's arena between questions on one thread: the checker's overlay and the decoder's
 /// records of what it decoded there.
-struct Persist {
+pub struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
     dec: Dec,
     session: Option<GlueSession>,
@@ -6869,16 +6869,21 @@ fn same_kernel_reads(base: &Obj, env: &lean_types::lean::environment::LeanEnviro
 /// The largest room a kept cache set may have (keeping it costs its room at every question).
 const KEPT_ROOM: usize = 1 << 16;
 
-thread_local! {
+slean_base::session_cache! {
     // Boxed: a question takes and gives back a pointer, not the slot's kilobytes (spec 027 FR39).
-    static PERSIST: RefCell<Vec<Box<Persist>>> = const { RefCell::new(Vec::new()) };
+    // spec 003 FR22: the bound session's, gone when the thread's binding changes (a task's end,
+    // another session's work): a slot holds what its last question decoded and kept (its kept
+    // caches' kernel environment, its glue session, its instance memo), its session's objects. A
+    // plain thread-local kept them in every idle worker: Lake's kept about 35 of FLT's
+    // environments alive at once in a build running one module at a time.
+    static PERSIST: RefCell<Vec<Box<Persist>>> = RefCell::new(Vec::new());
 }
 
 /// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
 /// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
-pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
+pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
     PERSIST
-        .with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.pop()))
+        .with(|p| p.fresh().try_borrow_mut().ok().and_then(|mut g| g.pop()))
         .unwrap_or_else(|| {
             Box::new(Persist {
                 arena: Default::default(),
@@ -6897,7 +6902,7 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
 /// Marker of the top warm `Persist`'s decoded instance tree, for `synth_shadow::native_main`.
 pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthInstanceCacheKey> {
     PERSIST.with(|p| {
-        p.try_borrow().ok().and_then(|g| {
+        p.fresh().try_borrow().ok().and_then(|g| {
             g.last()
                 .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
         })
@@ -6905,14 +6910,21 @@ pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthI
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
-pub(super) fn put_persist(persist: Box<Persist>) {
+pub fn put_persist(persist: Box<Persist>) {
     let _ = PERSIST.with(|p| {
-        p.try_borrow_mut().map(|mut g| {
+        p.fresh().try_borrow_mut().map(|mut g| {
             if g.len() < 2 {
                 g.push(persist);
             }
         })
     });
+}
+
+/// How many warm [`Persist`] slots this thread keeps for the bound session.
+pub fn warm_persists() -> usize {
+    PERSIST
+        .try_with(|p| p.fresh().try_borrow().map_or(0, |g| g.len()))
+        .unwrap_or(0)
 }
 
 /// One question on the checker: decoded, run natively, compared with Meta's answer.

@@ -235,8 +235,11 @@ fn nested_stamp(
     )
 }
 
-thread_local! {
-    static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = const { std::cell::RefCell::new(None) };
+slean_base::session_cache! {
+    /// What [`LeanTiers::keep`] kept for [`LeanTiers::flush_kept`]: its question's environment.
+    /// spec 003 FR22: the bound session's (a question ending without a flush left it in a plain
+    /// thread-local, its session's environment kept by an idle worker).
+    static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
 }
 
 pub(super) fn decode_key(
@@ -1611,13 +1614,13 @@ impl LeanTiers {
         self.pending.is_empty()
     }
     pub(crate) fn keep(self: Box<Self>) {
-        KEPT_TIERS.with(|k| *k.borrow_mut() = Some(self));
+        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = Some(self));
     }
     pub(crate) fn drop_kept() {
         KEPT_TIERS.with(|k| *k.borrow_mut() = None);
     }
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        match KEPT_TIERS.with(|k| k.borrow_mut().take()) {
+        match KEPT_TIERS.with(|k| k.fresh().borrow_mut().take()) {
             Some(l) => l.flush(m),
             None => Ok(()),
         }
