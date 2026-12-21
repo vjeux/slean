@@ -1670,6 +1670,37 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             .map(|_| 0)
     }
 
+    /// spec 014 FR77: this file's constants the check loaded, each with the serial of the object
+    /// the store held for it; `None` when one was decoded afresh (no serial: another branch's or
+    /// an edit's, or one held nowhere yet).
+    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
+        let vouched = self.vouched.borrow();
+        self.locals_loaded
+            .borrow()
+            .iter()
+            .map(|(n, _)| vouched.get(n).map(|&s| (*n, s)))
+            .collect()
+    }
+
+    /// spec 014 FR77: whether the environment's constant `name` is the object the store holds
+    /// under `serial`: the one this check loaded, or else the one Lean's environment has now,
+    /// looked up without decoding it.
+    fn holds(&self, name: NameId, serial: u64, local: &slean_term::Local<'_>) -> bool {
+        if name == NameId::ANONYMOUS || self.skip.contains(&name) {
+            return false;
+        }
+        if let Some(&s) = self.vouched.borrow().get(&name) {
+            return s == serial;
+        }
+        let (Some((o, _)), Some(&s)) = (self.held.get(&name), self.serials.get(&name)) else {
+            return false;
+        };
+        s == serial
+            && self
+                .find(&lean_name(name, local, self.names))
+                .is_some_and(|ci| o.get().ptr_eq(ci.obj()))
+    }
+
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
