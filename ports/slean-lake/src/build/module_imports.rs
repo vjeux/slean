@@ -3418,7 +3418,7 @@ fn elab_fetch_prepare(
     // spec 043 FR18: a module the cache restores to another version tells its importers what
     // that changed.
     let trace_path = std::path::PathBuf::from(md::trace_file(m.clone()).to_string().as_str());
-    let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3))
+    let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(2))
         .to_string()
         .as_str()
         .to_owned();
@@ -4118,7 +4118,7 @@ fn rec_build_ir_to_o(
             o_file.clone(),
             &LString::new("trace"),
         );
-        let old = lean_types::init::system::io::SystemTime::cast_ref(field(&presetup, 2)).clone();
+        let old = lean_types::init::system::io::SystemTime::cast_ref(field(&presetup, 1)).clone();
         let (ms2, arts2, o2) = (
             lean_obj::Shared::new(m.clone()),
             lean_obj::Shared::new(arts.clone()),
@@ -5914,4 +5914,46 @@ pub(crate) fn compile_c(
         &old,
     )?;
     crate::build::common::compute_artifact_in(jm, &c_file, &LString::new("c"), false)
+}
+
+#[cfg(test)]
+mod module_presetup_layout_tests {
+    /// spec 031 FR112: every `ModulePreSetup` object-field slot read by `module_imports.rs`
+    /// matches `stdlib/src/lake/Lake/Build/Infos.lean` (v4.35 has no `pkg?` slot: `trace=0`,
+    /// `srcMTime=1`, `srcFile=2`, `directImports=3`, `directImportArts=4`, `plugins=5`,
+    /// `dynlibs=6`, `leanOptions=7`, scalar `isModule` at byte 0).
+    #[test]
+    fn the_module_pre_setup_fields_match_vendored_lake() {
+        let src = include_str!("../../../../stdlib/src/lake/Lake/Build/Infos.lean");
+        let head = "public structure ModulePreSetup where\n";
+        let start = src.find(head).expect("ModulePreSetup in Infos.lean") + head.len();
+        let mut obj_fields = Vec::new();
+        for line in src[start..].lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || (!line.starts_with(' ') && !line.starts_with('\t')) {
+                break;
+            }
+            if let Some((name, ty)) = trimmed.split_once(':') {
+                let name = name.trim();
+                let ty = ty.trim();
+                if ty != "Bool" {
+                    obj_fields.push(name);
+                }
+            }
+        }
+        assert_eq!(
+            obj_fields,
+            vec![
+                "trace",
+                "srcMTime",
+                "srcFile",
+                "directImports",
+                "directImportArts",
+                "plugins",
+                "dynlibs",
+                "leanOptions",
+            ],
+            "v4.35 ModulePreSetup object field layout drifted from module_imports.rs"
+        );
+    }
 }
