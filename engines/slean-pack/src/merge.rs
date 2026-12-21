@@ -26,7 +26,9 @@ fn bad(table: SectionKind, id: u32, len: usize) -> Error {
 }
 
 fn at(v: &[u32], table: SectionKind, id: u32) -> Result<u32> {
-    v.get(id as usize).copied().ok_or(bad(table, id, v.len()))
+    v.get(id as usize)
+        .copied()
+        .ok_or_else(|| bad(table, id, v.len()))
 }
 
 /// `id` mapped through `v`, or [`NONE`] for none.
@@ -50,19 +52,19 @@ struct Map {
 
 impl Map {
     fn name(&self, id: u32) -> Result<u32> {
-        self.terms.names.get(id as usize).map(|n| n.0).ok_or(bad(
-            SectionKind::Name,
-            id,
-            self.terms.names.len(),
-        ))
+        self.terms
+            .names
+            .get(id as usize)
+            .map(|n| n.0)
+            .ok_or_else(|| bad(SectionKind::Name, id, self.terms.names.len()))
     }
 
     fn expr(&self, id: u32) -> Result<u32> {
-        self.terms.exprs.get(id as usize).map(|e| e.0).ok_or(bad(
-            SectionKind::Expr,
-            id,
-            self.terms.exprs.len(),
-        ))
+        self.terms
+            .exprs
+            .get(id as usize)
+            .map(|e| e.0)
+            .ok_or_else(|| bad(SectionKind::Expr, id, self.terms.exprs.len()))
     }
 
     fn range(&self, (start, end): (u32, u32)) -> (u32, u32) {
@@ -127,22 +129,25 @@ fn thaw_pack_tables(
                 Ref::Scalar(x) => Ref::Scalar(x),
                 Ref::Value(x) => Ref::Value(at(&m.values, SectionKind::Value, x)?),
                 Ref::Nat(x) => Ref::Nat(at(&m.values, SectionKind::Value, x)?),
-                Ref::Name(x) => Ref::Name(t.names.get(x as usize).map(|n| n.0).ok_or(bad(
-                    SectionKind::Name,
-                    x,
-                    t.names.len(),
-                ))?),
-                Ref::Level(x) => Ref::Level(t.levels.get(x as usize).map(|l| l.0).ok_or(bad(
-                    SectionKind::Level,
-                    x,
-                    t.levels.len(),
-                ))?),
+                Ref::Name(x) => Ref::Name(
+                    t.names
+                        .get(x as usize)
+                        .map(|n| n.0)
+                        .ok_or_else(|| bad(SectionKind::Name, x, t.names.len()))?,
+                ),
+                Ref::Level(x) => Ref::Level(
+                    t.levels
+                        .get(x as usize)
+                        .map(|l| l.0)
+                        .ok_or_else(|| bad(SectionKind::Level, x, t.levels.len()))?,
+                ),
                 Ref::Expr(x) => Ref::Expr(m.expr(x)?),
-                Ref::Str(x) => Ref::Str(t.strs.get(x as usize).map(|s| s.0).ok_or(bad(
-                    SectionKind::Str,
-                    x,
-                    t.strs.len(),
-                ))?),
+                Ref::Str(x) => Ref::Str(
+                    t.strs
+                        .get(x as usize)
+                        .map(|s| s.0)
+                        .ok_or_else(|| bad(SectionKind::Str, x, t.strs.len()))?,
+                ),
             };
             words.push(mapped.encode());
         }

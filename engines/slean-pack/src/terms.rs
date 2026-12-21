@@ -294,7 +294,7 @@ impl<'a> Offsets<'a> {
             u32::from_le_bytes(self.offsets[i * 4..i * 4 + 4].try_into().expect("4 bytes")) as usize
         };
         let (s, e) = (at(id as usize), at(id as usize + 1));
-        self.data.get(s..e).ok_or(Error::Range {
+        self.data.get(s..e).ok_or_else(|| Error::Range {
             table: self.kind,
             id: id as u64,
         })
@@ -504,7 +504,7 @@ impl<'a> TermTables<'a> {
     pub fn name(&self, id: u32) -> Result<NameNode, Error> {
         let t = SectionKind::Name;
         Self::check_row(t, id, self.n_names)?;
-        let n = NameNode::from_le_bytes(row(self.names, id)).ok_or(Self::bad(t, id, 0))?;
+        let n = NameNode::from_le_bytes(row(self.names, id)).ok_or_else(|| Self::bad(t, id, 0))?;
         match n.view() {
             NameView::Anonymous => {}
             NameView::Str(p, s) => {
@@ -526,7 +526,8 @@ impl<'a> TermTables<'a> {
     pub fn level(&self, id: u32) -> Result<LevelView, Error> {
         let t = SectionKind::Level;
         Self::check_row(t, id, self.n_levels)?;
-        let n = LevelNode::from_le_bytes(row(self.levels, id)).ok_or(Self::bad(t, id, 0))?;
+        let n =
+            LevelNode::from_le_bytes(row(self.levels, id)).ok_or_else(|| Self::bad(t, id, 0))?;
         let v = n.view();
         let earlier = |l: LevelId| {
             if l.0 >= id {
@@ -554,7 +555,7 @@ impl<'a> TermTables<'a> {
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
         let t = SectionKind::Expr;
         Self::check_row(t, id, self.n_exprs)?;
-        let v = self.exprs.view(id).ok_or(Self::bad(t, id, 0))?;
+        let v = self.exprs.view(id).ok_or_else(|| Self::bad(t, id, 0))?;
         let earlier = |e: ExprId| {
             if e.0 >= id {
                 Err(Self::bad(t, id, e.0 as u64))
@@ -831,7 +832,7 @@ impl<'a> TermTables<'a> {
     /// [`TermTables::thaw_into`], the expressions too when `exprs`.
     fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
         fn at<T: Copy>(v: &[T], table: SectionKind, id: u32) -> Result<T, Error> {
-            v.get(id as usize).copied().ok_or(Error::Row {
+            v.get(id as usize).copied().ok_or_else(|| Error::Row {
                 table,
                 id: id as u64,
                 len: v.len() as u64,

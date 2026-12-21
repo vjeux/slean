@@ -426,26 +426,26 @@ impl<'a> ValueView<'a> {
             .refs
             .get(i * 4..i * 4 + 4)
             .map(|b| u32::from_le_bytes(b.try_into().expect("4 bytes")))
-            .ok_or(Error::Range {
+            .ok_or_else(|| Error::Range {
                 table,
                 id: self.id as u64,
             })?;
-        let invalid = Error::Ref {
+        let invalid = || Error::Ref {
             table,
             id: self.id as u64,
             word: w as u64,
         };
         let r = if w >> ref32::PAYLOAD_BITS == ref32::WIDE {
             let k = (w & ref32::MAX_INDEX) as usize;
-            let b = self.wide.get(k * 8..k * 8 + 8).ok_or(invalid.clone())?;
+            let b = self.wide.get(k * 8..k * 8 + 8).ok_or_else(invalid)?;
             Ref::Scalar(u64::from_le_bytes(b.try_into().expect("8 bytes")))
         } else {
-            ref32::decode(w, &[]).ok_or(invalid.clone())?
+            ref32::decode(w, &[]).ok_or_else(invalid)?
         };
         if let Ref::Value(c) | Ref::Nat(c) = r
             && c >= self.id
         {
-            return Err(invalid);
+            return Err(invalid());
         }
         Ok(r)
     }
@@ -572,7 +572,7 @@ impl<'a> Lists<'a> {
         let b = self
             .ids
             .get(s.checked_mul(4).unwrap_or(usize::MAX)..e.checked_mul(4).unwrap_or(usize::MAX))
-            .ok_or(Error::Range {
+            .ok_or_else(|| Error::Range {
                 table,
                 id: id as u64,
             })?;
