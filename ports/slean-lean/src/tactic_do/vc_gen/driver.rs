@@ -43,7 +43,12 @@ fn simp_vc(
 /// `emitVC goal reason`: the goal, once it cannot be decomposed further, recorded as a VC. `simp`
 /// rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that `until`,
 /// a missing spec or the step limit leaves behind keeps its program as written.
-pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal, reason: &StopReason) -> MetaResult<()> {
+pub fn emit_vc(
+    v: &mut VCGenM<'_>,
+    scope: &Scope,
+    goal: &Goal,
+    reason: &StopReason,
+) -> MetaResult<()> {
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
     let mvar = elim_top_pre(v, goal.mvar_id())?;
     let mut goal = goal.clone().with_mvar_id(mvar);
@@ -61,7 +66,12 @@ pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal, reason: &StopReason) -> MetaResu
             let mv = super::util::replace_target_def_eq_fast(meta_v(v), goal.mvar_id(), &target2)?;
             goal = goal.with_mvar_id(mv);
         }
-        let r = simp_vc(v, goal.mvar_id())?;
+        let r = super::simp::scope_simp_goal_fn(
+            v,
+            scope,
+            goal.mvar_id(),
+            crate::sym::simp::simp_m::simp,
+        )?;
         match r.view() {
             SimpGoalResultView::Closed => return Ok(()),
             SimpGoalResultView::Goal { mvar_id } => goal = goal.with_mvar_id(mvar_id.clone()),
@@ -143,9 +153,9 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
         if g.to_goal_state().inconsistent() {
             continue;
         }
-        let r = crate::tactic_do::vc_gen::solve::exports::solve(v, s, g.mvar_id().clone())?;
+        let r = crate::tactic_do::vc_gen::solve::exports::solve(v, s.clone(), g.mvar_id().clone())?;
         match r.view() {
-            SolveResultView::Stop { reason } => emit_vc(v, &g, reason)?,
+            SolveResultView::Stop { reason } => emit_vc(v, &s, &g, reason)?,
             SolveResultView::Goals { scope, subgoals } => {
                 // Handle invariant subgoals eagerly, so that VC subgoals popped from the worklist
                 // later see the invariant metavariable already assigned.
@@ -465,12 +475,12 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.emitVC", boxed)]
     pub fn emit_vc(
         v: &mut VCGenM<'_>,
-        _scope: Scope,
+        scope: Scope,
         goal: Goal,
         reason: &StopReason,
     ) -> MetaResult<()> {
         crate::tactic_do::util::init();
-        super::emit_vc(v, &goal, reason)
+        super::emit_vc(v, &scope, &goal, reason)
     }
 
     pub fn simp_vc(

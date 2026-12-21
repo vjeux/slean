@@ -304,17 +304,27 @@ fn subst_eq_hyp_q(
     Ok(Some((mvar_id_bang(&k), !unused)))
 }
 
-/// `introPre rule goal`: the precondition-intro `rule` applied and the freed hypotheses introduced,
-/// leaving `⊤` as the residual precondition: a conjunction with an equation that `substEqHyp?`
-/// substitutes is curried first, and such equations are substituted. The new goal and the last
-/// introduced hypothesis, `none` when every conjunct is an equation that `substEqHyp?` leaves unused.
-pub fn intro_pre(
-    v: &mut VCGenM<'_>,
-    rule: &BackwardRule,
-    goal: &MVarId,
-) -> MetaResult<(MVarId, Option<FVarId>)> {
+/// `fvarEq? φ` (Lean v4.38 `VCGen/Entails.lean`): the local `x` and term `t` of an equation
+/// `x = t` whose `t` does not mention `x`.
+pub fn fvar_eq_q(phi: &Expr) -> Option<(FVarId, Expr)> {
+    if !crate::tactic_do::util::is_app_of_arity(phi, EQ.get(), 3) {
+        return None;
+    }
+    let args = get_app_args(phi);
+    let ExprView::Fvar { fvar_id } = args[1].view() else {
+        return None;
+    };
+    if crate::data::vocab::expr2::contains_fvar(&args[2], fvar_id) {
+        return None;
+    }
+    Some((fvar_id.clone(), args[2].clone()))
+}
+
+/// `introPre rule goal` (Lean v4.38 `VCGen/Entails.lean`): apply precondition-intro rule `rule`
+/// to `goal`, leaving `φ → ⊤ ⊑ rhs` for `forallIntro?`.
+pub fn intro_pre(v: &mut VCGenM<'_>, rule: &BackwardRule, goal: &MVarId) -> MetaResult<MVarId> {
     let r = backward_rule_apply_checked(v, rule, goal, None)?;
-    let Some(mut goal) = single_goal(&r) else {
+    let Some(goal) = single_goal(&r) else {
         return throw_error(
             meta_v(v),
             m!(
@@ -323,57 +333,7 @@ pub fn intro_pre(
             ),
         );
     };
-    let mut pending: usize = 1;
-    let mut last: Option<FVarId> = None;
-    while pending > 0 {
-        let target = get_type(meta_v(v), &goal)?;
-        let ExprView::ForallE {
-            binder_name: nm,
-            binder_type: phi,
-            body: g,
-            ..
-        } = target.view()
-        else {
-            return throw_error(
-                meta_v(v),
-                m!(
-                    "Failed to intro the lifted precondition of ",
-                    MessageData::of_goal(goal.clone())
-                ),
-            );
-        };
-        let (nm, phi, g) = (nm.clone(), phi.clone(), g.clone());
-        if !crate::data::vocab::expr::has_loose_bvars(&g) {
-            let split = with_mvar_context_v(v, &goal, |v| {
-                split_conj_hyp_q(v, &goal, &target, &nm, &phi, &g)
-            })?;
-            if let Some(g2) = split {
-                goal = g2;
-                pending += 1;
-                continue;
-            }
-            let subst = with_mvar_context_v(v, &goal, |v| subst_eq_hyp_q(v, &goal, &nm, &phi, &g))?;
-            if let Some((g2, keep)) = subst {
-                goal = g2;
-                if !keep {
-                    pending -= 1;
-                    continue;
-                }
-            }
-        }
-        goal = super::util::intros_hygienic_n(v, &goal, 1)?;
-        let lctx = with_mvar_context_v(v, &goal, |v| Ok(meta_v(v).lctx().clone()))?;
-        last = crate::data::vocab::local_context::last_decl(&lctx)
-            .get()
-            .map(|decl| match decl.view() {
-                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                    fvar_id.clone()
-                }
-                _ => unreachable!(),
-            });
-        pending -= 1;
-    }
-    Ok((goal, last))
+    Ok(goal)
 }
 
 /// `refoldHimpUpperAdjoint? goal rhs`: a meet upper adjoint `upperAdjoint (meet F) Q s⃗` on the
@@ -701,14 +661,9 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introPre", boxed)]
-    pub fn intro_pre(
-        v: &mut VCGenM<'_>,
-        rule: BackwardRule,
-        goal: MVarId,
-    ) -> MetaResult<Prod<MVarId, LOption<FVarId>>> {
+    pub fn intro_pre(v: &mut VCGenM<'_>, rule: BackwardRule, goal: MVarId) -> MetaResult<MVarId> {
         crate::tactic_do::util::init();
-        let (g, h) = super::intro_pre(v, &rule, &goal)?;
-        Ok(Prod::new(g, LOption::from_option(h)))
+        super::intro_pre(v, &rule, &goal)
     }
 
     #[lean_obj::lean_export(

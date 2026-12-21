@@ -756,20 +756,54 @@ fn partial_fixpoint_body(
             mk_mono_pprod_pap().into_obj(),
             ::lean_obj::retype(LArray::from_vec(hmonos)),
         )?);
-    let hmono = packed.snd().clone();
-    let fix =
-        crate::meta::order::mk_fix_of_mon_fun(m.inner_mut(), &packed_type, &packed_inst, &hmono)?;
-    let packed_value = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
-        m.inner_mut().inner_mut(),
-        fix,
-    )?;
-    let pv = packed_value.clone();
-    trace_pf(m, || msg_cat(vec![text("packedValue: "), of_expr(pv)]))?;
     let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
         crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
             .get()
             .clone()
     });
+    let hmono_type = packed.fst().clone();
+    let hmono = packed.snd().clone();
+    let hmono = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
+        m.inner_mut().inner_mut(),
+        hmono,
+    )?;
+    let hmono_type = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
+        m.inner_mut().inner_mut(),
+        hmono_type,
+    )?;
+    // Lean v4.38 (`PartialFixpoint/Main.lean`, lean4#17078): abstract `hmono` as an aux theorem
+    // directly and pass `hmonoType.appArg!` as `f` to `mkFixOfMonFun`.
+    let hmono = if !crate::data::util::sorry::has_sorry(&hmono) {
+        let aux_name = pre_def0.decl_name().clone();
+        let ht = hmono_type.clone();
+        let hv = hmono.clone();
+        crate::elab::pre_definition::basic::with_decl_name_for_aux_naming_meta(
+            m.inner_mut(),
+            aux_name,
+            |mm| {
+                crate::meta::closure::mk_aux_theorem(
+                    mm,
+                    &ht,
+                    &hv,
+                    true,
+                    lean_types::Option::none(),
+                    true,
+                )
+            },
+        )?
+    } else {
+        hmono
+    };
+    let f_arg = crate::data::vocab::expr::app_arg_bang(&hmono_type);
+    let packed_value = crate::meta::order::mk_fix_of_mon_fun(
+        m.inner_mut(),
+        &packed_type,
+        &packed_inst,
+        Some(&f_arg),
+        &hmono,
+    )?;
+    let pv = packed_value.clone();
+    trace_pf(m, || msg_cat(vec![text("packedValue: "), of_expr(pv)]))?;
     let decl_name = if pre_defs.len() == 1
         && crate::meta::fixed_params::perms_fixed_are_prefix(fixed_param_perms.clone())
     {

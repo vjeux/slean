@@ -80,11 +80,12 @@ pub fn mk_inst_pi_of_insts_forall(m: &mut MetaM<'_>, xs: &[Expr], inst: &Expr) -
     Ok(inst)
 }
 
-/// `mkFixOfMonFun packedType packedInst hmono`.
+/// `mkFixOfMonFun packedType packedInst f hmono` (Lean v4.38 `Lean/Meta/Order.lean`).
 pub fn mk_fix_of_mon_fun(
     m: &mut MetaM<'_>,
     packed_type: &Expr,
     packed_inst: &Expr,
+    f: Option<&Expr>,
     hmono: &Expr,
 ) -> R<Expr> {
     let t = m.infer_type(packed_inst.clone())?;
@@ -95,7 +96,7 @@ pub fn mk_fix_of_mon_fun(
             &[
                 Some(packed_type.clone()),
                 Some(packed_inst.clone()),
-                None,
+                f.cloned(),
                 Some(hmono.clone()),
             ],
         );
@@ -108,7 +109,7 @@ pub fn mk_fix_of_mon_fun(
             &[
                 Some(packed_type.clone()),
                 Some(packed_inst.clone()),
-                None,
+                f.cloned(),
                 Some(hmono.clone()),
             ],
         );
@@ -213,10 +214,10 @@ pub mod exports {
         m: &mut MetaM<'_>,
         t: Expr,
         inst: Expr,
-        _f: Expr,
+        f: Expr,
         hmono: Expr,
     ) -> R<Expr> {
-        super::mk_fix_of_mon_fun(m, &t, &inst, &hmono)
+        super::mk_fix_of_mon_fun(m, &t, &inst, Some(&f), &hmono)
     }
     #[lean_obj::lean_export("Lean.Meta.toPartialOrder", boxed)]
     pub fn to_partial_order(

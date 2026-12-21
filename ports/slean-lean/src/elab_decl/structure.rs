@@ -413,6 +413,49 @@ pub fn add_projections(
     Ok(())
 }
 
+/// `checkOtherParents parents` (Lean v4.38 `Lean/Elab/Structure.lean`, lean4#16714): check
+/// non-subobject parents for unassigned expression and level metavariables.
+fn check_other_parents(
+    m: &mut TermM<'_>,
+    parents: &LArray<lean_types::lean::elab::structure::StructParentInfo>,
+) -> R<()> {
+    use lean_types::init::prelude::InhabitedApi;
+    use lean_types::lean::elab::structure::StructParentInfoApi as _;
+    use lean_types::lean::util::collect_level_m_vars::StateApi as _;
+    use lean_types::lean::util::collect_m_vars::StateApi as _;
+    let mut mvars = crate::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
+        .get()
+        .default()
+        .clone();
+    let mut lmvars = crate::lean_globals::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+        .get()
+        .default()
+        .clone();
+    for parent in parents.iter() {
+        if !parent.subobject() {
+            let ty = crate::meta::infer_type::exports::infer_type_imp(
+                m.inner_mut(),
+                parent.fvar().clone(),
+            )?;
+            let ty = term::instantiate_mvars(m.inner_mut(), ty);
+            mvars = crate::data::util::collect_mvars::collect_mvars(mvars, ty.clone());
+            lmvars = crate::data::util::collect_level_mvars::collect_level_mvars(lmvars, ty);
+        }
+    }
+    if crate::elab::term::term_elab_m::log_unassigned_using_error_infos(
+        m,
+        mvars.result(),
+        lean_types::Option::none(),
+    )? {
+        return Ok(());
+    }
+    crate::elab::term::term_elab_m::log_unassigned_level_mvars_using_error_infos(
+        m,
+        lmvars.result(),
+    )?;
+    Ok(())
+}
+
 /// `checkDefaults fieldInfos`: unassigned metavariables in the resolved default values are logged
 /// (the defaults are later omitted).
 #[lean_obj::lean_export(
@@ -2217,6 +2260,11 @@ pub fn mk_remaining_projections(
                         parent.fvar().clone(),
                     )?;
                     let ty = term::instantiate_mvars(m.inner_mut(), ty);
+                    // Lean v4.38 (`Structure.lean`, lean4#16714): skip parent projection when
+                    // metavariables remain (already reported by `checkOtherParents`).
+                    if crate::data::vocab::expr::has_mvar(&ty) {
+                        continue;
+                    }
                     let parent_type = replace(&fvar_to_const, &ty);
                     let parent_type = field_normalize_expr(m, parent_type, false, s2.clone())?
                         .fst()
@@ -4228,6 +4276,20 @@ fn with_parents_go(
                 return throw_error_at(m, &ty_stx, msg);
             }
         };
+        // Lean v4.38 (`Structure.lean`, lean4#16714): register level-mvar error info on parent.
+        crate::elab::term::term_elab_m::register_level_mvar_error_expr_info(
+            m,
+            parent_type.clone(),
+            parent_view.r#ref().clone(),
+            lean_types::Option::some(crate::m!(
+                "Failed to infer universe levels for parent `",
+                crate::data::vocab::message_format::of_const_name_port(
+                    parent_struct_name.clone(),
+                    false
+                ),
+                "`"
+            )),
+        )?;
         let p = struct_parent_view_mk_to_parent_names(&parent_view, &parent_struct_name);
         let (raw_to_parent_name, to_parent_name) = (p.fst().clone(), p.snd().clone());
         if s.parents().iter().any(|q| {
@@ -5245,20 +5307,33 @@ fn structure_elab_ctors_body(
                     .map_err(|e| e.into_obj())
             },
         );
-        let finalize_term_elab = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-            pack_captures(base()),
-            0,
-            |m, caps, _| {
-                let (l, i, f): (
-                    lean_types::lean::local_context::LocalContext,
-                    LocalInsts,
-                    LArray<StructFieldInfo>,
-                ) = (captured(caps, 0), captured(caps, 1), captured(caps, 2));
-                term::with_lctx(m, l, i, |m| check_defaults(m, &f))
+        let finalize_term_elab = {
+            let mut caps = base();
+            caps.push(parents.clone().into_obj());
+            Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                pack_captures(caps),
+                0,
+                |m, caps, _| {
+                    let (l, i, f, ps): (
+                        lean_types::lean::local_context::LocalContext,
+                        LocalInsts,
+                        LArray<StructFieldInfo>,
+                        LArray<lean_types::lean::elab::structure::StructParentInfo>,
+                    ) = (
+                        captured(caps, 0),
+                        captured(caps, 1),
+                        captured(caps, 2),
+                        captured(caps, 3),
+                    );
+                    term::with_lctx(m, l, i, |m| {
+                        check_other_parents(m, &ps)?;
+                        check_defaults(m, &f)
+                    })
                     .map(|_| unit())
                     .map_err(|e| e.into_obj())
-            },
-        );
+                },
+            )
+        };
         let prefinalize = {
             let mut caps = base();
             caps.extend([

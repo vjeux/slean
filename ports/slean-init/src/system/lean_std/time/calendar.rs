@@ -360,29 +360,10 @@ time_shifts! {
     #[lean_obj::lean_export("Std.Time.PlainTime.addNanoseconds", boxed)] plain_time_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.PlainTime.subNanoseconds time n`.
     #[lean_obj::lean_export("Std.Time.PlainTime.subNanoseconds", boxed)] plain_time_sub_nanoseconds = NANOSECOND, true;
-}
-
-/// `Std.Time.PlainTime.addMilliseconds time ms`: `ofMilliseconds (time.toMilliseconds + ms)`,
-/// which drops the time's nanoseconds below a millisecond.
-#[lean_obj::lean_export("Std.Time.PlainTime.addMilliseconds", boxed)]
-pub fn plain_time_add_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
-    let delta = Int::cast_ref(ms.as_obj());
-    if delta.to_i64() == Some(0) {
-        return time.clone();
-    }
-    let total = plain_time_millis(time).add(delta);
-    plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
-}
-
-/// `Std.Time.PlainTime.subMilliseconds time ms`: `addMilliseconds time (-ms)`.
-#[lean_obj::lean_export("Std.Time.PlainTime.subMilliseconds", boxed)]
-pub fn plain_time_sub_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
-    let delta = Int::cast_ref(ms.as_obj());
-    if delta.to_i64() == Some(0) {
-        return time.clone();
-    }
-    let total = plain_time_millis(time).sub(delta);
-    plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
+    /// `Std.Time.PlainTime.addMilliseconds time ms` (Lean v4.38: preserves sub-millisecond nanos).
+    #[lean_obj::lean_export("Std.Time.PlainTime.addMilliseconds", boxed)] plain_time_add_milliseconds = MILLISECOND, false;
+    /// `Std.Time.PlainTime.subMilliseconds time ms`.
+    #[lean_obj::lean_export("Std.Time.PlainTime.subMilliseconds", boxed)] plain_time_sub_milliseconds = MILLISECOND, true;
 }
 
 /// A date-time's wall time in nanoseconds, moved by `delta` nanoseconds, back as a date-time

@@ -609,12 +609,13 @@ fn keys_as_pattern_go(
             Ok(keys_as_pattern_mk_app(f, args, paren_if_non_atomic))
         }
         KeyView::Proj { a1, a2, .. } => {
+            // Lean v4.38 (`DiscrTree/Basic.lean`): `args` precede `struct` in the key stream.
+            let args = go_n(m, keys, a2)?;
             let s = keys_as_pattern_go(m, keys, true)?;
             let i = slean_init::core_data::init::data::repr::nat_repr_fast(
                 a1.add(&lean_obj::Nat::small(1)),
             );
             let f = crate::m!(s, ".", of_format(Format::text(i)));
-            let args = go_n(m, keys, a2)?;
             Ok(keys_as_pattern_mk_app(f, args, paren_if_non_atomic))
         }
         KeyView::Arrow => {
@@ -627,9 +628,11 @@ fn keys_as_pattern_go(
             lean_types::lean::expr::LiteralView::NatVal { val } => Ok(of_format(Format::text(
                 slean_init::core_data::init::data::repr::nat_repr_fast(val.clone()),
             ))),
-            lean_types::lean::expr::LiteralView::StrVal { val } => {
-                Ok(crate::data::vocab::message_format::string_to_message_data_port(val.clone()))
-            }
+            lean_types::lean::expr::LiteralView::StrVal { val } => Ok(
+                crate::data::vocab::message_format::string_to_message_data_port(
+                    slean_init::core_data::init::data::repr::string_quote(val.clone()),
+                ),
+            ),
             lean_types::lean::expr::LiteralView::ByteArrayVal { val } => {
                 let ba = lean_obj::LByteArray::from_obj(val.obj().clone());
                 let q = crate::compiler_ir::compiler::ir::format::byte_array_quote(ba.as_slice());

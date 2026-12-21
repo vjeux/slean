@@ -410,7 +410,7 @@ pub fn of_prop_pre_intro_q(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
     pre: &Expr,
-) -> MetaResult<Option<(MVarId, Option<FVarId>)>> {
+) -> MetaResult<Option<MVarId>> {
     let Some(args) = match_expr(pre, OF_PROP.get(), 3) else {
         return Ok(None);
     };
@@ -426,7 +426,7 @@ pub fn of_prop_meet_pre_intro_q(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
     pre: &Expr,
-) -> MetaResult<Option<(MVarId, Option<FVarId>)>> {
+) -> MetaResult<Option<MVarId>> {
     let Some(args) = match_expr(pre, MEET.get(), 4) else {
         return Ok(None);
     };
@@ -462,7 +462,7 @@ pub fn bare_pre_intro_q(
     goal: &MVarId,
     alpha: &Expr,
     pre: &Expr,
-) -> MetaResult<Option<(MVarId, Option<FVarId>)>> {
+) -> MetaResult<Option<MVarId>> {
     if !is_prop(alpha) {
         return Ok(None);
     }
@@ -500,12 +500,455 @@ pub fn normalize_pre_to_top_q(
     Ok(None)
 }
 
-/// `{ scope with lastLiftedPre? := h <|> scope.lastLiftedPre? }`.
-fn with_lifted_pre(scope: &Scope, h: Option<FVarId>) -> Scope {
-    match h {
-        Some(h) => scope.clone().with_last_lifted_pre_q(LOption::some(h)),
-        None => scope.clone(),
+fn fvar_cmp_vcgen(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    use lean_obj::Value as _;
+    slean_leanobj::expr_lt::name_cmp(a.name().as_obj(), b.name().as_obj())
+}
+
+/// `recordEqs scope goal start` (Lean v4.38 `VCGen/Solve.lean`): record `h : x = t` hypotheses from
+/// `start` onward into `scope.eqs` (and `scope.substs` when no other local mentions `x` and `t` has
+/// no metavariables).
+fn record_eqs(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId, start: usize) -> MetaResult<Scope> {
+    use lean_obj::Value as _;
+    use lean_types::Prod;
+    use lean_types::lean::elab::tactic::vc_gen::context::ScopeApi as _;
+    use lean_types::lean::local_context::LocalDeclView;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use slean_rt::containers::TreeMapExt as _;
+    with_mvar_context_v(v, goal, |v| {
+        let lctx = meta_v(v).lctx().clone();
+        let decls = crate::tactic::calls::lctx_decls(&lctx);
+        let mut eqs = TreeMap::<FVarId, Prod<Expr, FVarId>>::from_obj(scope.eqs().clone());
+        let mut substs = TreeMap::<FVarId, Prod<Expr, FVarId>>::from_obj(scope.substs().clone());
+        for d in &decls {
+            let (idx, fvar_id, ty) = match d.view() {
+                LocalDeclView::Cdecl {
+                    index,
+                    fvar_id,
+                    r#type,
+                    ..
+                }
+                | LocalDeclView::Ldecl {
+                    index,
+                    fvar_id,
+                    r#type,
+                    ..
+                } => (
+                    index.to_small().unwrap_or(0),
+                    fvar_id.clone(),
+                    r#type.clone(),
+                ),
+                _ => continue,
+            };
+            if idx < start {
+                continue;
+            }
+            let Some((x_id, t)) = super::entails::fvar_eq_q(&ty) else {
+                continue;
+            };
+            eqs = eqs.insert(
+                &fvar_cmp_vcgen,
+                x_id.clone(),
+                Prod::new(t.clone(), fvar_id.clone()),
+            );
+            let x_start = crate::data::vocab::local_context::find_q_export(&lctx, &x_id)
+                .get()
+                .map(|xd| match xd.view() {
+                    LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => {
+                        index.to_small().unwrap_or(0) + 1
+                    }
+                    _ => 0,
+                })
+                .unwrap_or(0);
+            let mut mentioned = false;
+            for d2 in &decls {
+                let (idx2, fvar_id2, ty2, val2) = match d2.view() {
+                    LocalDeclView::Cdecl {
+                        index,
+                        fvar_id,
+                        r#type,
+                        ..
+                    } => (index.to_small().unwrap_or(0), fvar_id, r#type, None),
+                    LocalDeclView::Ldecl {
+                        index,
+                        fvar_id,
+                        r#type,
+                        value,
+                        ..
+                    } => (index.to_small().unwrap_or(0), fvar_id, r#type, Some(value)),
+                    _ => continue,
+                };
+                if idx2 < x_start || fvar_id2.name() == fvar_id.name() {
+                    continue;
+                }
+                if crate::data::vocab::expr2::contains_fvar(ty2, &x_id)
+                    || val2.is_some_and(|vl| crate::data::vocab::expr2::contains_fvar(vl, &x_id))
+                {
+                    mentioned = true;
+                    break;
+                }
+            }
+            if !mentioned && !crate::data::vocab::expr::has_mvar(&t) {
+                substs = substs.insert(&fvar_cmp_vcgen, x_id, Prod::new(t, fvar_id));
+            }
+        }
+        Ok(scope
+            .clone()
+            .with_eqs(eqs.into_obj())
+            .with_substs(substs.into_obj()))
+    })
+}
+
+/// `liftPre scope goal` (Lean v4.38 `VCGen/Solve.lean`): introduce `φ → rhs` left by `introPre`
+/// via `forallIntro?` (looping while target is `∀`), recording the newest local in `lastLiftedPre?`.
+fn lift_pre(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<(Scope, List<MVarId>)> {
+    use lean_types::lean::local_context::LocalDeclView;
+    let n = crate::data::vocab::local_context::num_indices_export(
+        crate::meta::imports::mvar_id_get_decl(meta_v(v), goal.clone())?.lctx(),
+    )
+    .to_small()
+    .unwrap_or(0);
+    let mut scope = scope.clone();
+    let mut g = goal.clone();
+    loop {
+        let ty = get_type(meta_v(v), &g)?;
+        if !matches!(ty.view(), ExprView::ForallE { .. }) {
+            break;
+        }
+        let Some((scope2, gs)) = forall_intro_q(v, &scope, &g, &ty)? else {
+            return throw_error(
+                meta_v(v),
+                m!(
+                    "Failed to intro the lifted precondition of ",
+                    lean_types::lean::message::MessageData::of_goal(goal.clone())
+                ),
+            );
+        };
+        scope = scope2;
+        let gs_vec: Vec<MVarId> = gs.iter().cloned().collect();
+        if gs_vec.len() != 1 {
+            return Ok((scope, gs));
+        }
+        g = gs_vec[0].clone();
     }
+    let lctx = crate::meta::imports::mvar_id_get_decl(meta_v(v), g.clone())?
+        .lctx()
+        .clone();
+    if crate::data::vocab::local_context::num_indices_export(&lctx)
+        .to_small()
+        .unwrap_or(0)
+        == n
+    {
+        return Ok((scope, one(g)));
+    }
+    let last = crate::data::vocab::local_context::last_decl(&lctx)
+        .get()
+        .map(|decl| match decl.view() {
+            LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                fvar_id.clone()
+            }
+            _ => unreachable!(),
+        });
+    let scope = match last {
+        Some(h) => scope.with_last_lifted_pre_q(LOption::some(h)),
+        None => scope,
+    };
+    Ok((scope, one(g)))
+}
+
+/// `MatcherApp.toExprS m`: rebuild `MatcherApp` via `SymM` builders.
+fn matcher_app_to_expr_s(
+    s: &mut lean_types::monad::SymM<'_>,
+    m: &lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp,
+) -> MetaResult<Expr> {
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    let lvls = List::from_vec(m.matcher_levels().iter().cloned().collect());
+    let head = crate::sym::alpha_share_builder::mk_const_s(s, m.matcher_name().clone(), lvls)?;
+    let mut args: Vec<Expr> = m.params().iter().cloned().collect();
+    args.push(m.motive().clone());
+    args.extend(m.discrs().iter().cloned());
+    args.extend(m.alts().iter().cloned());
+    args.extend(m.remaining().iter().cloned());
+    mk_app_n_s(s, head, &LArray::from_vec(args))
+}
+
+/// `reduceMatchByEq? scope splitInfo e` (Lean v4.38 `VCGen/Solve.lean`).
+fn reduce_match_by_eq_q(
+    v: &mut VCGenM<'_>,
+    scope: &Scope,
+    split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+    e: &Expr,
+) -> MetaResult<Option<(Expr, Expr)>> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfoView;
+    use lean_types::lean::elab::tactic::vc_gen::context::ScopeApi as _;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use slean_rt::containers::TreeMapExt as _;
+    let SplitInfoView::Matcher { matcher_app } = split_info.view() else {
+        return Ok(None);
+    };
+    let eqs = TreeMap::<FVarId, lean_types::Prod<Expr, FVarId>>::from_obj(scope.eqs().clone());
+    if eqs.is_empty() || crate::tactic_do::do_::vc_gen::split::res_ty(split_info).is_none() {
+        return Ok(None);
+    }
+    let discrs: Vec<Expr> = matcher_app.discrs().iter().cloned().collect();
+    for (i, x) in discrs.iter().enumerate() {
+        let ExprView::Fvar { fvar_id: x_id } = x.view() else {
+            continue;
+        };
+        let Some(pair) = eqs.get(&fvar_cmp_vcgen, x_id) else {
+            continue;
+        };
+        let t = pair.fst().clone();
+        let h_id = pair.snd().clone();
+        let with_discr = |d: Expr| {
+            let mut ds = discrs.clone();
+            ds[i] = d;
+            matcher_app.clone().with_discrs(LArray::from_vec(ds))
+        };
+        let cand = matcher_app_to_expr_s(sym_v(v), &with_discr(t.clone()))?;
+        let Some(e2) = super::reduce::reduce_head_q(sym_v(v), &cand)? else {
+            continue;
+        };
+        let x_ty = crate::sym::infer_type::infer_type(sym_v(v), x.clone())?;
+        let e_ty = crate::sym::infer_type::infer_type(sym_v(v), e.clone())?;
+        let ux = crate::sym::infer_type::get_level(sym_v(v), x_ty.clone())?;
+        let ue = crate::sym::infer_type::get_level(sym_v(v), e_ty.clone())?;
+        let body = crate::meta_match::match_::matcher_app::basic::exports::to_expr(with_discr(
+            Expr::bvar(Nat::small(0)),
+        ));
+        let f = Expr::lam(
+            crate::core::rt::names::name(&["x"]),
+            x_ty.clone(),
+            body,
+            BinderInfo::Default,
+        );
+        let prf = mk_app_n(
+            Expr::r#const(
+                crate::core::rt::names::name(&["congrArg"]),
+                List::cons(ux, List::cons(ue, List::nil())),
+            ),
+            &[x_ty, e_ty, x.clone(), t, f, Expr::fvar(h_id)],
+        );
+        return Ok(Some((e2, prf)));
+    }
+    Ok(None)
+}
+
+/// `replaceTargetCongr goal α a a' C target' prf` (Lean v4.38 `VCGen/Solve.lean`).
+#[allow(clippy::too_many_arguments)]
+fn replace_target_congr(
+    v: &mut VCGenM<'_>,
+    goal: &MVarId,
+    alpha: &Expr,
+    a: &Expr,
+    a2: &Expr,
+    c: Expr,
+    target2: Expr,
+    prf: Expr,
+) -> MetaResult<MVarId> {
+    let target = get_type(meta_v(v), goal)?;
+    let tag = crate::tactic::meta::tactic::util::get_tag(meta_v(v), goal)?;
+    let g2 = calls::mk_fresh_expr_synthetic_opaque_mvar(meta_v(v), target2.clone(), tag)?;
+    let u = crate::sym::infer_type::get_level(sym_v(v), alpha.clone())?;
+    let h_eq = mk_app_n(
+        Expr::r#const(
+            crate::core::rt::names::name(&["congrArg"]),
+            List::cons(
+                u,
+                List::cons(
+                    lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero()),
+                    List::nil(),
+                ),
+            ),
+        ),
+        &[
+            alpha.clone(),
+            Expr::sort(lean_types::lean::level::Level::zero()),
+            a.clone(),
+            a2.clone(),
+            c,
+            prf,
+        ],
+    );
+    let val = mk_app_n(
+        Expr::r#const(
+            crate::core::rt::names::name(&["Eq", "mpr"]),
+            List::cons(lean_types::lean::level::Level::zero(), List::nil()),
+        ),
+        &[target, target2, h_eq, g2.clone()],
+    );
+    calls::assign(meta_v(v), goal, val);
+    Ok(crate::data::vocab::expr::mvar_id_bang(&g2))
+}
+
+fn non_dependent_domains_q(mut ty: Expr, n: usize) -> Option<Vec<Expr>> {
+    let mut acc = Vec::with_capacity(n);
+    for _ in 0..n {
+        match ty.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                if crate::data::vocab::expr::has_loose_bvars(body) {
+                    return None;
+                }
+                acc.push(binder_type.clone());
+                ty = body.clone();
+            }
+            _ => return None,
+        }
+    }
+    Some(acc)
+}
+
+fn split_info_extra_args_len(
+    split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+) -> usize {
+    use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfoView;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    match split_info.view() {
+        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } => {
+            crate::data::vocab::expr::get_app_num_args(e)
+                .to_small()
+                .unwrap_or(0)
+                .saturating_sub(5)
+        }
+        SplitInfoView::Cond { e } => crate::data::vocab::expr::get_app_num_args(e)
+            .to_small()
+            .unwrap_or(0)
+            .saturating_sub(4),
+        SplitInfoView::Matcher { matcher_app } => matcher_app.remaining().len(),
+        _ => 0,
+    }
+}
+
+fn split_info_discrs_have_fvar(
+    split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+) -> bool {
+    use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfoView;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    match split_info.view() {
+        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } | SplitInfoView::Cond { e } => {
+            let d = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
+                e,
+                &Nat::small(1),
+                &crate::data::vocab::expr::get_app_num_args(e),
+            );
+            crate::data::vocab::expr::has_fvar(&d)
+        }
+        SplitInfoView::Matcher { matcher_app } => matcher_app
+            .discrs()
+            .iter()
+            .any(|d| crate::data::vocab::expr::has_fvar(d)),
+        _ => false,
+    }
+}
+
+/// `assertionMatch? scope goal target inPre` (Lean v4.38 `VCGen/Solve.lean`).
+fn assertion_match_q(
+    v: &mut VCGenM<'_>,
+    scope: &Scope,
+    goal: &MVarId,
+    target: &Expr,
+    in_pre: bool,
+) -> MetaResult<Option<List<MVarId>>> {
+    let Some(args) = match_expr(target, PARTIAL_ORDER_REL.get(), 4) else {
+        return Ok(None);
+    };
+    let c = get_app_fn(target).clone();
+    let (alpha, inst, pre, rhs) = (&args[0], &args[1], &args[2], &args[3]);
+    let e = if in_pre { pre } else { rhs };
+    let Some(split_info) = crate::tactic_do::do_::vc_gen::split::get_split_info_q(meta_v(v), e)?
+    else {
+        return Ok(None);
+    };
+    if let Some((e2, prf)) = reduce_match_by_eq_q(v, scope, &split_info, e)? {
+        let target2 = if in_pre {
+            mk_app_n_s(
+                sym_v(v),
+                c.clone(),
+                &LArray::from_vec(vec![alpha.clone(), inst.clone(), e2.clone(), rhs.clone()]),
+            )?
+        } else {
+            mk_app_n_s(
+                sym_v(v),
+                c.clone(),
+                &LArray::from_vec(vec![alpha.clone(), inst.clone(), pre.clone(), e2.clone()]),
+            )?
+        };
+        let target_c = if in_pre {
+            mk_app_n(
+                c,
+                &[
+                    alpha.clone(),
+                    inst.clone(),
+                    Expr::bvar(Nat::small(0)),
+                    rhs.clone(),
+                ],
+            )
+        } else {
+            mk_app_n(
+                c,
+                &[
+                    alpha.clone(),
+                    inst.clone(),
+                    pre.clone(),
+                    Expr::bvar(Nat::small(0)),
+                ],
+            )
+        };
+        let g = replace_target_congr(
+            v,
+            goal,
+            alpha,
+            e,
+            &e2,
+            Expr::lam(
+                crate::core::rt::names::name(&["a"]),
+                alpha.clone(),
+                target_c,
+                BinderInfo::Default,
+            ),
+            target2,
+            prf,
+        )?;
+        return Ok(Some(one(g)));
+    }
+    if !split_info_discrs_have_fvar(&split_info) {
+        return Ok(None);
+    }
+    let Some(res_ty) = crate::tactic_do::do_::vc_gen::split::res_ty(&split_info) else {
+        return Ok(None);
+    };
+    let num_states = split_info_extra_args_len(&split_info);
+    if non_dependent_domains_q(res_ty, num_states).is_none() {
+        return Ok(None);
+    }
+    let rel = mk_app_n_s(
+        sym_v(v),
+        c,
+        &LArray::from_vec(vec![alpha.clone(), inst.clone()]),
+    )?;
+    let rule = super::rule_cache::mk_backward_rule_for_assertion_split_cached(
+        v,
+        &split_info,
+        &rel,
+        num_states,
+        in_pre,
+    )?;
+    let desc = m!("split rule for", crate::core::rt::message::indent_expr(e));
+    let r = backward_rule_apply_checked(v, &rule, goal, Some(desc))?;
+    let ApplyResultView::Goals { mvar_ids } = r.view() else {
+        return throw_error(
+            meta_v(v),
+            m!(
+                "Failed to apply split rule for ",
+                crate::core::rt::message::indent_expr(e)
+            ),
+        );
+    };
+    Ok(Some(mvar_ids.clone()))
 }
 
 /// `normalizePre? scope goal α pre target`: the precondition driven toward `⊤`, pure content
@@ -518,18 +961,20 @@ pub fn normalize_pre_q(
     pre: &Expr,
     target: &Expr,
 ) -> MetaResult<Option<(Scope, List<MVarId>)>> {
-    let one = |g: MVarId| List::cons(g, List::nil());
     if let Some(g) = strip_meet_top_pre_q(v, goal, pre)? {
         return Ok(Some((scope.clone(), one(g))));
     }
-    if let Some((g, h)) = of_prop_pre_intro_q(v, goal, pre)? {
-        return Ok(Some((with_lifted_pre(scope, h), one(g))));
+    if let Some(g) = of_prop_pre_intro_q(v, goal, pre)? {
+        return Ok(Some(lift_pre(v, scope, &g)?));
     }
-    if let Some((g, h)) = of_prop_meet_pre_intro_q(v, goal, pre)? {
-        return Ok(Some((with_lifted_pre(scope, h), one(g))));
+    if let Some(g) = of_prop_meet_pre_intro_q(v, goal, pre)? {
+        return Ok(Some(lift_pre(v, scope, &g)?));
     }
     if let Some(g) = i_sup_pre_intro_q(v, goal, pre)? {
         return Ok(Some((scope.clone(), one(g))));
+    }
+    if let Some(gs) = assertion_match_q(v, scope, goal, target, true)? {
+        return Ok(Some((scope.clone(), gs)));
     }
     if let Some(g) = intros_excess_args(v, goal)? {
         return Ok(Some((scope.clone(), one(g))));
@@ -537,8 +982,8 @@ pub fn normalize_pre_q(
     if let Some(gs) = normalize_pre_to_top_q(v, goal, pre, target)? {
         return Ok(Some((scope.clone(), gs)));
     }
-    if let Some((g, h)) = bare_pre_intro_q(v, goal, alpha, pre)? {
-        return Ok(Some((with_lifted_pre(scope, h), one(g))));
+    if let Some(g) = bare_pre_intro_q(v, goal, alpha, pre)? {
+        return Ok(Some(lift_pre(v, scope, &g)?));
     }
     Ok(None)
 }
@@ -637,6 +1082,7 @@ pub fn intro_let(
 #[allow(clippy::too_many_arguments)]
 pub fn simp_have_value(
     v: &mut VCGenM<'_>,
+    scope: &Scope,
     goal: &MVarId,
     name: &Name,
     r#type: &Expr,
@@ -651,11 +1097,7 @@ pub fn simp_have_value(
     if !nondep {
         return Ok((goal.clone(), val.clone()));
     }
-    let Some(methods) = v.ctx().simp_methods().get().cloned() else {
-        return Ok((goal.clone(), val.clone()));
-    };
-    let val0 = val.clone();
-    let r = super::context::run_simp(v, &methods, |d| crate::sym::simp::simp_m::simp(d, val0))?;
+    let r = super::simp::run_simp_fn(v, scope, val.clone(), crate::sym::simp::simp_m::simp)?;
     let (val2, h) = match r.view() {
         SResultView::Step { e_prime, proof, .. } => (e_prime.clone(), proof.clone()),
         _ => return Ok((goal.clone(), val.clone())),
@@ -788,7 +1230,12 @@ pub fn wp_let_q(
 /// `rhsLet? goal rhs`: a `let` or `have` at the head of the right-hand side of `pre ⊑ rhs`
 /// substituted or introduced (a spec precondition `fun s => have v := e s; P v s` gives one), the
 /// value of a `have` simplified first.
-pub fn rhs_let_q(v: &mut VCGenM<'_>, goal: &MVarId, rhs: &Expr) -> MetaResult<Option<MVarId>> {
+pub fn rhs_let_q(
+    v: &mut VCGenM<'_>,
+    scope: &Scope,
+    goal: &MVarId,
+    rhs: &Expr,
+) -> MetaResult<Option<MVarId>> {
     let ExprView::LetE {
         decl_name: name,
         r#type,
@@ -800,7 +1247,7 @@ pub fn rhs_let_q(v: &mut VCGenM<'_>, goal: &MVarId, rhs: &Expr) -> MetaResult<Op
         return Ok(None);
     };
     let val = reduce_head(sym_v(v), value)?;
-    let (goal, val) = simp_have_value(v, goal, name, r#type, &val, body, nondep)?;
+    let (goal, val) = simp_have_value(v, scope, goal, name, r#type, &val, body, nondep)?;
     if is_duplicable(&val) {
         trace(meta_v(v), TRACE_VCGEN.get(), || {
             m!("let-zeta-dup: ", name.clone())
@@ -965,17 +1412,29 @@ fn apply_rintro_rules(
 /// once.
 pub fn forall_intro_q(
     v: &mut VCGenM<'_>,
+    scope: &Scope,
     old_goal: &MVarId,
     target: &Expr,
-) -> MetaResult<Option<List<MVarId>>> {
+) -> MetaResult<Option<(Scope, List<MVarId>)>> {
+    use lean_types::lean::local_context::LocalContextApi as _;
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
     if !matches!(target.view(), ExprView::ForallE { .. }) {
         return Ok(None);
     }
     let old_goal = super::util::instantiate_binder_domains(v, old_goal)?;
-    let r = super::util::simp_goal_telescope(v, &old_goal)?;
+    let start = crate::data::vocab::local_context::num_indices_export(
+        crate::meta::imports::mvar_id_get_decl(meta_v(v), old_goal.clone())?.lctx(),
+    )
+    .to_small()
+    .unwrap_or(0);
+    let r = super::simp::scope_simp_goal_fn(
+        v,
+        scope,
+        &old_goal,
+        crate::sym::simp::telescope::simp_telescope,
+    )?;
     let mut goal = match r.view() {
-        SimpGoalResultView::Closed => return Ok(Some(List::nil())),
+        SimpGoalResultView::Closed => return Ok(Some((scope.clone(), List::nil()))),
         SimpGoalResultView::Goal { mvar_id } => mvar_id.clone(),
         SimpGoalResultView::NoProgress => old_goal.clone(),
         _ => unreachable!(),
@@ -1001,7 +1460,8 @@ pub fn forall_intro_q(
                         .map(|o| lean_obj::Value::from_obj(o.clone()))
                         .collect();
                     if let Some(gs) = apply_rintro_rules(v, &goal, entries)? {
-                        return Ok(Some(gs));
+                        let scope2 = record_eqs(v, scope, &goal, start)?;
+                        return Ok(Some((scope2, gs)));
                     }
                 }
                 n += 1;
@@ -1025,23 +1485,53 @@ pub fn forall_intro_q(
             ),
         );
     }
-    Ok(Some(List::cons(goal, List::nil())))
+    let scope2 = record_eqs(v, scope, &goal, start)?;
+    Ok(Some((scope2, List::cons(goal, List::nil()))))
 }
 
-/// `wpMatch? goal info`: an `ite`/`dite`/`cond`/match program split by its cached split rule, the
-/// new goals' hypotheses simplified.
+/// `wpMatch? scope goal info` (Lean v4.38 `VCGen/Solve.lean`).
 pub fn wp_match_q(
     v: &mut VCGenM<'_>,
+    scope: &Scope,
     goal: &MVarId,
     info: &WPApp,
 ) -> MetaResult<Option<List<MVarId>>> {
-    use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
     let prog = super::wp_app::prog(info);
     let Some(split_info) =
         crate::tactic_do::do_::vc_gen::split::get_split_info_q(meta_v(v), &prog)?
     else {
         return Ok(None);
     };
+    if let Some((prog2, prf)) = reduce_match_by_eq_q(v, scope, &split_info, &prog)? {
+        let target = get_type(meta_v(v), goal)?;
+        let Some(targs) = match_expr(&target, PARTIAL_ORDER_REL.get(), 4) else {
+            return Ok(None);
+        };
+        let c = get_app_fn(&target).clone();
+        let (alpha, inst, pre) = (&targs[0], &targs[1], &targs[2]);
+        let mut head_args: Vec<Expr> = info.args().iter().cloned().collect();
+        head_args[7] = prog2.clone();
+        let rhs2_inner = mk_app_n_s(sym_v(v), info.head().clone(), &LArray::from_vec(head_args))?;
+        let rhs2 = mk_app_n_s(sym_v(v), rhs2_inner, info.excess_args())?;
+        let target2 = mk_app_n_s(
+            sym_v(v),
+            c.clone(),
+            &LArray::from_vec(vec![alpha.clone(), inst.clone(), pre.clone(), rhs2]),
+        )?;
+        let mut c_args: Vec<Expr> = info.args().iter().cloned().collect();
+        c_args[7] = Expr::bvar(Nat::small(0));
+        let excess: Vec<Expr> = info.excess_args().iter().cloned().collect();
+        let rhs_c = mk_app_n(mk_app_n(info.head().clone(), &c_args), &excess);
+        let prog_ty = super::wp_app::prog_ty(info);
+        let ctx_lam = Expr::lam(
+            crate::core::rt::names::name(&["p"]),
+            prog_ty.clone(),
+            mk_app_n(c, &[alpha.clone(), inst.clone(), pre.clone(), rhs_c]),
+            BinderInfo::Default,
+        );
+        let g = replace_target_congr(v, goal, &prog_ty, &prog, &prog2, ctx_lam, target2, prf)?;
+        return Ok(Some(one(g)));
+    }
     let rule = super::rule_cache::mk_backward_rule_for_split_cached(v, &split_info, &info.clone())?;
     let desc = m!(
         "split rule for",
@@ -1057,18 +1547,7 @@ pub fn wp_match_q(
             ),
         );
     };
-    let goals: Vec<MVarId> = mvar_ids.iter().cloned().collect();
-    let mut simp_goals: Vec<MVarId> = Vec::new();
-    for g in goals {
-        let r = super::util::simp_goal_telescope(v, &g)?;
-        match r.view() {
-            SimpGoalResultView::Goal { mvar_id } => simp_goals.push(mvar_id.clone()),
-            SimpGoalResultView::NoProgress => simp_goals.push(g),
-            SimpGoalResultView::Closed => continue,
-            _ => unreachable!(),
-        }
-    }
-    Ok(Some(List::from_vec(simp_goals)))
+    Ok(Some(mvar_ids.clone()))
 }
 
 /// `[g]`.
@@ -1093,8 +1572,8 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
         if let Some(g) = super::binder_name::consume_binder_name_hint_q(v, goal, &target)? {
             return Ok(SolveResult::goals(scope.clone(), one(g)));
         }
-        if let Some(gs) = forall_intro_q(v, goal, &target)? {
-            return Ok(SolveResult::goals(scope.clone(), gs));
+        if let Some((scope2, gs)) = forall_intro_q(v, scope, goal, &target)? {
+            return Ok(SolveResult::goals(scope2, gs));
         }
         if let Some(g) = target_let_intro_q(v, goal, &target)? {
             return Ok(SolveResult::goals(scope.clone(), one(g)));
@@ -1126,7 +1605,7 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
         // registered spec.
         let scope = super::context::scope_collect_local_specs(v, scope, goal)?;
         // Phase 3: shape the `rhs`.
-        if let Some(g) = rhs_let_q(v, goal, rhs)? {
+        if let Some(g) = rhs_let_q(v, &scope, goal, rhs)? {
             return Ok(SolveResult::goals(scope, one(g)));
         }
         let r = crate::tactic_do::vc_gen::entails::exports::split_lattice_op_q(
@@ -1135,6 +1614,9 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
             rhs.clone(),
         )?;
         if let Some(gs) = r.get().cloned() {
+            return Ok(SolveResult::goals(scope, gs));
+        }
+        if let Some(gs) = assertion_match_q(v, &scope, goal, &target, false)? {
             return Ok(SolveResult::goals(scope, gs));
         }
         if let Some(gs) = super::entails::split_forall_le_q(v, goal, rhs)? {
@@ -1165,10 +1647,10 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
                 super::context::burn_one(v);
                 return Ok(SolveResult::goals(scope, List::from_vec(gs)));
             }
-            if let Some(gs) = wp_simp_state_args_q(v, goal, &info)? {
+            if let Some(gs) = wp_simp_state_args_q(v, &scope, goal, &info)? {
                 return Ok(SolveResult::goals(scope, List::from_vec(gs)));
             }
-            if let Some(gs) = wp_match_q(v, goal, &info)? {
+            if let Some(gs) = wp_match_q(v, &scope, goal, &info)? {
                 super::context::burn_one(v);
                 return Ok(SolveResult::goals(scope, gs));
             }
@@ -1559,38 +2041,42 @@ pub fn match_frame_q(
 /// application rewritten with `Context.simpMethods`, so the symbolic state a spec application
 /// threads through the goal is normalized as it is produced; `none` without the methods, without
 /// state arguments, or when nothing simplifies.
+fn simp_wp_args(
+    d: &mut lean_types::monad::SimpM<'_>,
+    target: Expr,
+    start: usize,
+    stop: usize,
+) -> crate::sym::simp::simp_m::Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as SResultApi};
+    let (f, rhs) = match target.view() {
+        ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+        _ => return Ok(SResult::rfl(false, false)),
+    };
+    let ar = crate::sym::simp::app::simp_app_arg_range(d, &rhs, start, stop)?;
+    let s = d.inner_mut().inner_mut();
+    crate::sym::simp::app::mk_congr(s, &target, &f, &rhs, &SResult::rfl(false, false), &ar)
+}
+
+/// `wpSimpStateArgs? scope goal info` (Lean v4.38 `VCGen/Solve.lean`).
 pub fn wp_simp_state_args_q(
     v: &mut VCGenM<'_>,
+    scope: &Scope,
     goal: &MVarId,
     info: &WPApp,
 ) -> MetaResult<Option<Vec<MVarId>>> {
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
-    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as SResultApi};
-    with_mvar_context_v(v, goal, |v| {
-        if info.excess_args().is_empty() {
-            return Ok(None);
-        }
-        let Some(methods) = v.ctx().simp_methods().get().cloned() else {
-            return Ok(None);
-        };
-        let start = info.args().len();
-        let stop = start + info.excess_args().len();
-        let target = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
-        let (f, rhs) = match target.view() {
-            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
-            _ => return Ok(None),
-        };
-        let result = super::context::run_simp(v, &methods, |d| {
-            let ar = crate::sym::simp::app::simp_app_arg_range(d, &rhs, start, stop)?;
-            let s = d.inner_mut().inner_mut();
-            crate::sym::simp::app::mk_congr(s, &target, &f, &rhs, &SResult::rfl(false, false), &ar)
-        })?;
-        let r = crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &result, goal)?;
-        Ok(match r.view() {
-            SimpGoalResultView::Closed => Some(Vec::new()),
-            SimpGoalResultView::Goal { mvar_id } => Some(vec![mvar_id.clone()]),
-            _ => None,
-        })
+    if info.excess_args().is_empty() {
+        return Ok(None);
+    }
+    let start = info.args().len();
+    let stop = start + info.excess_args().len();
+    let r = super::simp::scope_simp_goal_fn(v, scope, goal, |d, tgt| {
+        simp_wp_args(d, tgt, start, stop)
+    })?;
+    Ok(match r.view() {
+        SimpGoalResultView::Closed => Some(Vec::new()),
+        SimpGoalResultView::Goal { mvar_id } => Some(vec![mvar_id.clone()]),
+        _ => None,
     })
 }
 
@@ -1843,6 +2329,18 @@ pub fn apply_specs(
                 )
             })?;
         }
+        // Lean v4.38 (`VCGen/Solve.lean`): if `info.prog` mentions a `scope.substs` local, rewrite
+        // argument 7 of the `wp` application and retry.
+        if super::simp::expr_has_any_fvar_in_substs(scope, &prog) {
+            use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
+            let ty = get_type(meta_v(v), goal)?;
+            let sr = super::simp::run_substs_fn(v, scope, ty, |d, tgt| simp_wp_args(d, tgt, 7, 8))?;
+            let gr = crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &sr, goal)?;
+            if let SimpGoalResultView::Goal { mvar_id } = gr.view() {
+                super::context::burn_one(v);
+                return Ok(SolveResult::goals(scope.clone(), one(mvar_id.clone())));
+            }
+        }
         stop_or_error_on_missing_spec(v, &prog, &monad, &candidates)
     })
 }
@@ -1857,12 +2355,12 @@ pub mod exports {
     )]
     pub fn wp_simp_state_args_q(
         v: &mut VCGenM<'_>,
-        _scope: Scope,
+        scope: Scope,
         goal: MVarId,
         info: &WPApp,
     ) -> MetaResult<LOption<List<MVarId>>> {
         crate::tactic_do::util::init();
-        super::wp_simp_state_args_q(v, &goal, info)
+        super::wp_simp_state_args_q(v, &scope, &goal, info)
             .map(|r| LOption::from_option(r.map(List::from_vec)))
     }
 
@@ -2193,12 +2691,11 @@ pub mod exports {
         v: &mut VCGenM<'_>,
         goal: MVarId,
         pre: &Expr,
-    ) -> MetaResult<LOption<Prod<MVarId, LOption<FVarId>>>> {
+    ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(
-            super::of_prop_pre_intro_q(v, &goal, pre)?
-                .map(|(g, h)| Prod::new(g, LOption::from_option(h))),
-        ))
+        Ok(LOption::from_option(super::of_prop_pre_intro_q(
+            v, &goal, pre,
+        )?))
     }
 
     #[lean_obj::lean_export(
@@ -2209,12 +2706,11 @@ pub mod exports {
         v: &mut VCGenM<'_>,
         goal: MVarId,
         pre: &Expr,
-    ) -> MetaResult<LOption<Prod<MVarId, LOption<FVarId>>>> {
+    ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(
-            super::of_prop_meet_pre_intro_q(v, &goal, pre)?
-                .map(|(g, h)| Prod::new(g, LOption::from_option(h))),
-        ))
+        Ok(LOption::from_option(super::of_prop_meet_pre_intro_q(
+            v, &goal, pre,
+        )?))
     }
 
     #[lean_obj::lean_export(
@@ -2241,12 +2737,11 @@ pub mod exports {
         goal: MVarId,
         alpha: &Expr,
         pre: &Expr,
-    ) -> MetaResult<LOption<Prod<MVarId, LOption<FVarId>>>> {
+    ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(
-            super::bare_pre_intro_q(v, &goal, alpha, pre)?
-                .map(|(g, h)| Prod::new(g, LOption::from_option(h))),
-        ))
+        Ok(LOption::from_option(super::bare_pre_intro_q(
+            v, &goal, alpha, pre,
+        )?))
     }
 
     #[lean_obj::lean_export(
@@ -2377,7 +2872,7 @@ pub mod exports {
     )]
     pub fn simp_have_value(
         v: &mut VCGenM<'_>,
-        _scope: Scope,
+        scope: Scope,
         goal: MVarId,
         name: Name,
         r#type: Expr,
@@ -2386,7 +2881,7 @@ pub mod exports {
         nondep: bool,
     ) -> MetaResult<Prod<MVarId, Expr>> {
         crate::tactic_do::util::init();
-        let (g, e) = super::simp_have_value(v, &goal, &name, &r#type, &val, &body, nondep)?;
+        let (g, e) = super::simp_have_value(v, &scope, &goal, &name, &r#type, &val, &body, nondep)?;
         Ok(Prod::new(g, e))
     }
 
@@ -2396,12 +2891,14 @@ pub mod exports {
     )]
     pub fn rhs_let_q(
         v: &mut VCGenM<'_>,
-        _scope: Scope,
+        scope: Scope,
         goal: MVarId,
         rhs: Expr,
     ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::rhs_let_q(v, &goal, &rhs)?))
+        Ok(LOption::from_option(super::rhs_let_q(
+            v, &scope, &goal, &rhs,
+        )?))
     }
 
     #[lean_obj::lean_export(
@@ -2472,14 +2969,14 @@ pub mod exports {
     )]
     pub fn forall_intro_q(
         v: &mut VCGenM<'_>,
-        _scope: Scope,
+        scope: Scope,
         old_goal: MVarId,
         target: &Expr,
-    ) -> MetaResult<LOption<List<MVarId>>> {
+    ) -> MetaResult<LOption<Prod<Scope, List<MVarId>>>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::forall_intro_q(
-            v, &old_goal, target,
-        )?))
+        Ok(LOption::from_option(
+            super::forall_intro_q(v, &scope, &old_goal, target)?.map(|(s, gs)| Prod::new(s, gs)),
+        ))
     }
 
     #[lean_obj::lean_export(
@@ -2488,12 +2985,14 @@ pub mod exports {
     )]
     pub fn wp_match_q(
         v: &mut VCGenM<'_>,
-        _scope: &Scope,
+        scope: &Scope,
         goal: MVarId,
         info: WPApp,
     ) -> MetaResult<LOption<List<MVarId>>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::wp_match_q(v, &goal, &info)?))
+        Ok(LOption::from_option(super::wp_match_q(
+            v, scope, &goal, &info,
+        )?))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.solve", boxed)]

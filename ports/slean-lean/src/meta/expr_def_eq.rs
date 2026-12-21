@@ -1181,6 +1181,25 @@ fn add_let_deps(m: &mut MetaM<'_>, xs: &[Expr]) -> MetaResult<Vec<Expr>> {
     Ok(ys)
 }
 
+/// `mkAuxMVarFor mvarId lctx localInsts type numScopeArgs` (Lean v4.38, lean4#15776): like
+/// `mkAuxMVar`, inheriting the `instanceTyped` mark of `mvarId`.
+fn mk_aux_mvar_for(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    lctx: LocalContext,
+    local_insts: LArray<LocalInstance>,
+    ty: Expr,
+    num_scope_args: Nat,
+) -> MetaResult<Expr> {
+    let new_mvar = mk_aux_mvar(m, lctx, local_insts, ty, num_scope_args);
+    if is_instance_typed(m, mvar_id)
+        && let Some(new_id) = super::expr_def_eq::mvar_id(&new_mvar).cloned()
+    {
+        lean::mvar_id_mark_instance_typed(m, new_id)?;
+    }
+    Ok(new_mvar)
+}
+
 /// `mkAuxMVar lctx localInsts type numScopeArgs`.
 fn mk_aux_mvar(
     m: &mut MetaM<'_>,
@@ -1375,13 +1394,14 @@ impl Checker<'_> {
             .cloned()
             .collect();
         let mvar_type = self.check(m, mvar_decl.r#type())?;
-        let new_mvar = mk_aux_mvar(
+        let new_mvar = mk_aux_mvar_for(
             m,
+            &id,
             lctx,
             LArray::from_vec(local_insts),
             mvar_type,
             mvar_decl.num_scope_args().clone(),
-        );
+        )?;
         lean::mvar_id_assign(m, id, new_mvar.clone())?;
         Ok(new_mvar)
     }
@@ -1420,13 +1440,14 @@ impl Checker<'_> {
             }
             let e_type = m.infer_type(e.clone())?;
             let mvar_type = self.check(m, &e_type)?;
-            let new_mvar = mk_aux_mvar(
+            let new_mvar = mk_aux_mvar_for(
                 m,
+                &fid,
                 self.ctx.mvar_decl.lctx().clone(),
                 self.ctx.mvar_decl.local_instances().clone(),
                 mvar_type,
                 Nat::small(0),
-            );
+            )?;
             if assign_to_const_fun(m, &f, args.len(), &new_mvar)? {
                 Ok(new_mvar)
             } else {
@@ -2860,13 +2881,14 @@ fn is_def_eq_mvar_self(
     let mvar_decl = crate::meta::meta_basic::mvar_id_get_decl(m, &id)?;
     if nat_usize(mvar_decl.num_scope_args()) == args1.len() || cfg.const_approx() {
         let ty = m.infer_type(mk_app_n(mvar.clone(), args1))?;
-        let aux = mk_aux_mvar(
+        let aux = mk_aux_mvar_for(
             m,
+            &id,
             mvar_decl.lctx().clone(),
             mvar_decl.local_instances().clone(),
             ty,
             Nat::small(0),
-        );
+        )?;
         assign_const(m, mvar, args1.len(), &aux)
     } else {
         Ok(false)

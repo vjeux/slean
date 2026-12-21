@@ -933,6 +933,10 @@ pub fn set_computed_fields(
     let nospec = crate::lean_globals::lean::compiler::specialize::NOSPECIALIZE_ATTR.get();
     for decl_name in cases.iter().chain(to_compile.iter()) {
         crate::env::attributes::tag_attribute_set_tag_check(m.inner_mut(), nospec, decl_name)?;
+        let dn = decl_name.clone();
+        crate::elab_decl::term::meta_modify_env(m, move |env| {
+            crate::env::attributes::tag_attribute_set_tag_entry(nospec, env, &dn)
+        });
     }
     crate::env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
     crate::env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(to_compile), true)?;
