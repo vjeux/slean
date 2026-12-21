@@ -1286,7 +1286,6 @@ slean-lean	meta::whnf_shadow	DEPTH	thread-local	thread	the nesting depth of the 
 slean-lean	meta::whnf_shadow	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)
 slean-lean	meta::whnf_shadow	NATIVE_NGEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the name generator's index after the last promoted question, which its caller advances to)
 slean-lean	meta::whnf_shadow	NATIVE_READS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the reads the last promoted answer noted, which its caller records)
-slean-lean	meta::whnf_shadow	PERSIST	thread-local	immutable	spec 003 FR22: up to two warm checker arenas; a question continues the previous one's only when the environment, its base and async constants and each loaded constant are the same objects (continue_session), and kept caches only under the same base, constants and options objects, all held: the same answers whatever ran before; and only on its own kernel store, each session's its own (KNOWNS, spec 044 FR3), so that sessions sharing an import base (FR17) never continue each other's
 slean-lean	meta::whnf_shadow	SETUP_NS	atomic	process	statistics, read only for a log
 slean-lean	meta::whnf_shadow	STATS	lock	process	statistics (SLEAN_LOG), read only for a log
 slean-lean	meta::whnf_shadow::config_values	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (Meta's configuration object)
@@ -1296,7 +1295,6 @@ slean-lean	meta::whnf_shadow::option_values	LAST	thread-local	immutable	spec 003
 slean-lean	meta::whnf_shadow::simp_native	COUNTS	lock	process	statistics, read only for a log
 slean-lean	meta::whnf_shadow::simp_native	METHODS	thread-local	immutable	spec 003 FR22: the last 64 Methods objects mkMethods made, each held and found by identity: the same simprocs whatever ran before
 slean-lean	meta::whnf_shadow::simp_native	SIMP_CALLS	thread-local	thread	a count numbering this thread's native simp calls
-slean-lean	meta::whnf_shadow::simp_native::foreign	ADDED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the environment a run's closures left, forgotten when the next run starts)
 slean-lean	meta::whnf_shadow::simp_native::foreign	INTERRUPT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (an interrupt Lean's code met inside a run, which the engine cannot pass on, taken and thrown by the run's caller when the run stops)
 slean-lean	meta::whnf_shadow::simp_native::foreign	IN_CLOSURE	thread-local	thread	how many Lean closures the native simp engine runs on this thread
 slean-lean	meta::whnf_shadow::simp_native::foreign	WANTED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the constant a run declined for, taken by its caller)
@@ -1304,7 +1302,6 @@ slean-lean	meta::whnf_shadow::simp_native::shadow_enabled	ON	once	immutable	a de
 slean-lean	meta::whnf_shadow::simp_native::with_counts	HOOKED	once	immutable	registers the statistics' reporter once
 slean-lean	meta::whnf_shadow::structural_rec_arg_pos	EXT	thread-local	immutable	spec 003 FR22: eqnInfoExt's extension object, registered at initialization (the same object for every session)
 slean-lean	meta::whnf_shadow::synth_shadow	COUNTS	lock	process	statistics, read only for a log
-slean-lean	meta::whnf_shadow::synth_shadow	KEPT_TIERS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (a promoted synthesis' cache entries until the same call files them)
 slean-lean	meta::whnf_shadow::synth_shadow	UNFOLD_LOG	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the unfolding decisions while a getUnify is recorded)
 slean-lean	meta::whnf_shadow::synth_shadow::stats_enabled	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
 slean-lean	meta::whnf_shadow::synth_shadow::synth_options	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (the options object)
