@@ -1245,7 +1245,7 @@ fn check_nbe_impl<
                             // a session of its own (spec 014 FR28).
                             if r.is_err()
                                 && retry.is_none()
-                                && !super::heavy::defer_from(held)
+                                && !super::heavy::defer_from(held, w.vk.session)
                                 && w.vk.take_deferral().is_some()
                             {
                                 w.vk.reset_session();
