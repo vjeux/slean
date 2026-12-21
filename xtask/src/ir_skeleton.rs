@@ -544,8 +544,11 @@ pub(crate) fn skeleton_parts(
             // lean.h's `static inline` ones (`lean_uint8_to_uint64`), which only the original's
             // compiled wrapper has; or one the runtime defines as a symbol (slean-rt-core's
             // `lean_h_exports`: `lean_thunk_get_own`, `lean_mk_thunk`, ...; its other C entries:
-            // `lean_uint64_mix_hash`).
-            && (undefined.contains(&c) || runtime_symbols().contains(&c))
+            // `lean_uint64_mix_hash`); or one of the C library's math functions, which a compiler
+            // may turn into an instruction in the original's (`fabs`, spec 010 FR67).
+            && (undefined.contains(&c)
+                || runtime_symbols().contains(&c)
+                || crate::c_math::is_c_math(&c))
         {
             let ps: Option<Vec<(&'static str, bool)>> = d
                 .params()

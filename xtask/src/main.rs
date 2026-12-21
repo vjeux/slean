@@ -8,6 +8,7 @@ mod batch_check;
 mod builtin_attr_check;
 mod builtin_attrs;
 mod byname;
+mod c_math;
 mod c_scan;
 mod canary;
 mod catch_check;
