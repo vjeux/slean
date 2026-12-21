@@ -77,6 +77,7 @@ fn the_audits_proofs_of_false_are_rejected() {
 /// (`PSum.rec._@.Mathlib.Util.CompileInductive…`), which made `leanchecker` replay all of
 /// a Mathlib closure on the reference.
 const ALL_NAMES_AN_AXIOM: &str = concat!(
+    "{\"meta\":{}}\n",
     "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"A\"}}\n",
     "{\"in\":2,\"str\":{\"pre\":0,\"str\":\"f\"}}\n",
     "{\"ie\":0,\"sort\":0}\n",
@@ -224,7 +225,7 @@ fn a_declaration_its_loader_holds_is_declared_already() {
 /// that constant is rejected, and a second constant of the name is refused as Lean refuses it.
 #[test]
 fn the_anonymous_name_is_declared_but_never_resolves() {
-    let anon = "{\"ie\":0,\"sort\":0}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}\n";
+    let anon = "{\"meta\":{}}\n{\"ie\":0,\"sort\":0}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}\n";
     let uses = format!(
         "{anon}{{\"const\":{{\"name\":0,\"us\":[]}},\"ie\":1}}\n{{\"in\":1,\"str\":{{\"pre\":0,\"str\":\"p\"}}}}\n{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":1}}}}\n"
     );
