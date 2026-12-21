@@ -166,28 +166,28 @@ fn find_entry_native<T: Value>(
             let i = match crate::env::environment::get_module_idx_for_q(env, n).get() {
                 None => Imported::No,
                 Some(idx) => {
-                    let ir = crate::env::environment::get_module_ir_entries(
+                    // spec 017 FR59: the one entry, built alone where its module's are deferred.
+                    let one = |entries| {
+                        crate::env::pack_read::module_entry(entries, n, |xs| {
+                            let xs = lean_obj::LArray::<T>::from_obj(xs.clone().into_obj());
+                            find_sorted(&xs, n.clone()).get().cloned().map(T::into_obj)
+                        })
+                    };
+                    let e = one(crate::env::environment::imported_module_ir_entries(
                         inst.clone(),
                         pext,
                         env,
                         idx,
-                    );
-                    let mut r =
-                        find_sorted(&lean_obj::LArray::<T>::from_obj(ir.into_obj()), n.clone());
-                    if r.get().is_none() {
-                        let entries = crate::env::environment::get_module_entries(
+                    ));
+                    Imported::Entry(e.or_else(|| {
+                        one(crate::env::environment::imported_module_entries(
                             inst.clone(),
                             pext,
                             env,
                             idx,
                             environment::OLeanLevel::Exported,
-                        );
-                        r = find_sorted(
-                            &lean_obj::LArray::<T>::from_obj(entries.into_obj()),
-                            n.clone(),
-                        );
-                    }
-                    Imported::Entry(r.get().map(|d| d.clone().into_obj()))
+                        ))
+                    }))
                 }
             };
             let stale = IMPORTED.with_fresh(|c| {

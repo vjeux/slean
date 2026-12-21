@@ -687,6 +687,149 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Where `a` and `b` first differ as values (scalars, strings, and the constructors and arrays of
+/// them), `None` when they are the same value. `same` keeps the pairs of objects already found to be
+/// (a value's subterms are shared).
+fn difference(
+    a: &lean_obj::Obj,
+    b: &lean_obj::Obj,
+    same: &mut std::collections::HashSet<(usize, usize)>,
+) -> Option<String> {
+    use lean_obj::{LArray, Obj, Value as _};
+    if a.unbox().is_some() || b.unbox().is_some() {
+        return (a.unbox() != b.unbox()).then(|| format!("{a:?}, {b:?}"));
+    }
+    let pair = (a.addr(), b.addr());
+    if same.contains(&pair) {
+        return None;
+    }
+    let mut within = |what: &str, xs: &[Obj], ys: &[Obj]| {
+        let mut each = xs.iter().zip(ys).enumerate();
+        each.find_map(|(i, (x, y))| Some(format!("{what} {i}, {}", difference(x, y, same)?)))
+    };
+    let found = if a.is_array() && b.is_array() {
+        let (a, b) = (LArray::<Obj>::cast_ref(a), LArray::<Obj>::cast_ref(b));
+        let (a, b): (Vec<_>, Vec<_>) = (a.iter().cloned().collect(), b.iter().cloned().collect());
+        let lengths = (a.len() != b.len()).then(|| format!("lengths {}, {}", a.len(), b.len()));
+        lengths.or_else(|| within("element", &a, &b))
+    } else if a.is_string() && b.is_string() {
+        let (a, b) = (LString::cast_ref(a), LString::cast_ref(b));
+        (a.as_bytes() != b.as_bytes()).then(|| format!("{:?}, {:?}", a.as_str(), b.as_str()))
+    } else if let (Some(x), Some(y)) = (a.ctor(), b.ctor()) {
+        let shape = |c: &lean_obj::Ctor<'_>| {
+            let scalars: Vec<u8> = (0..c.scalar_size()).map(|i| c.u8(i)).collect();
+            (c.tag(), c.num_objs(), scalars)
+        };
+        let shapes = (shape(&x) != shape(&y)).then(|| format!("{:?}, {:?}", shape(&x), shape(&y)));
+        shapes.or_else(|| within("field", x.fields(), y.fields()))
+    } else if (a.tag(), b.tag()) == (Some(250), Some(250)) {
+        // `LeanMPZ`: a big natural.
+        let (a, b) = (lean_obj::Nat::cast_ref(a), lean_obj::Nat::cast_ref(b));
+        (a != b).then(|| "two big naturals".to_string())
+    } else {
+        Some(format!("{a:?}, {b:?}"))
+    };
+    if found.is_none() {
+        same.insert(pair);
+    }
+    found
+}
+
+/// Looks every entry of the deferred extensions of module `m` up by its name in the package pack of
+/// the directory `alone`, and compares it with the one in the module's entries built whole from
+/// `whole`'s, a pack of the same modules under another content id; the entries looked up of each
+/// extension are added to `looked_up`.
+fn look_each_up(
+    whole: &Path,
+    alone: &Path,
+    m: &Name,
+    looked_up: &mut std::collections::BTreeMap<String, usize>,
+) {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read as pr;
+    let lcnf_decls = ["baseExt", "monoExt"].map(|e| name(&format!("Lean.Compiler.LCNF.{e}")));
+    for ir in [false, true] {
+        let read = |dir: &Path| {
+            let parts = pr::read_package(dir, m, ir, usize::MAX);
+            let parts = parts.expect("the pack holds it").expect("its parts");
+            let entries = parts.iter().flat_map(|p| {
+                let of_part = p.fst().entries().clone();
+                let of_part: Vec<_> = of_part
+                    .iter()
+                    .map(|e| (e.fst().clone(), e.snd().clone()))
+                    .collect();
+                of_part
+            });
+            let deferred: Vec<_> = entries
+                .filter(|(_, es)| pr::is_deferred_marker(es))
+                .collect();
+            deferred
+        };
+        let (whole, alone) = (read(whole), read(alone));
+        assert_eq!(whole.len(), alone.len());
+        for ((ext, whole), (ext2, alone)) in whole.iter().zip(&alone) {
+            assert!(ext == ext2);
+            let mut same = std::collections::HashSet::new();
+            let entries = pr::deferred_entries(whole).expect("built whole");
+            for e in entries.iter() {
+                let mut at = e.ctor().expect("an entry").field(0);
+                if lcnf_decls.contains(ext) {
+                    at = at.ctor().expect("a Decl's signature").field(0);
+                }
+                let at = Name::from_obj(at.clone());
+                // `None` once the module's entries were built whole: no lookup before this one did.
+                let found =
+                    pr::deferred_entry(alone, &at).expect("the module's entries are unbuilt");
+                let found = found.expect("the module holds the entry");
+                let differs = difference(&found, e, &mut same);
+                assert_eq!(differs, None, "the entry the module's entries hold");
+            }
+            let none = pr::deferred_entry(alone, &name("no.such.declaration"));
+            assert!(none.expect("the module's entries are unbuilt").is_none());
+            let ext = slean_init::core_data::init::data::to_string::name::name_to_string(
+                ext.clone(),
+                true,
+            );
+            *looked_up.entry(ext.as_str().to_string()).or_insert(0) += entries.len();
+        }
+    }
+}
+
+/// spec 017 FR59: a lookup of one name among a pack-held module's deferred entries (an LCNF
+/// declaration, whose name is its signature's; a signature; a declaration's ranges; a docstring; an
+/// IR declaration) builds that entry alone, the one the module's entries hold, and leaves them
+/// unbuilt; a name the module lacks finds none. The compiler built every declaration of a module to
+/// look one up.
+#[test]
+fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
+    let root = std::env::temp_dir().join(format!("slean-pack-one-entry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let Some(pack) = core_pack(&root) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    // The pack twice, each under a content id of its own (the header's bytes 48..80): a process
+    // shares what it built of a pack by its content id.
+    let bytes = std::fs::read(&pack).unwrap();
+    let [whole, alone] = [1u8, 2].map(|n| {
+        let dir = root.join(n.to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut bytes = bytes.clone();
+        bytes[48] ^= n;
+        std::fs::write(dir.join(slean_pack::install::CORE), bytes).unwrap();
+        dir
+    });
+    let mut looked_up = std::collections::BTreeMap::new();
+    look_each_up(&whole, &alone, &name("Init.Prelude"), &mut looked_up);
+    assert_eq!(
+        looked_up.len(),
+        6,
+        "every deferred extension: {looked_up:?}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
 /// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
 /// file: the same constants under the same names.

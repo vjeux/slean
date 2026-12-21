@@ -1090,21 +1090,32 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     let user = dir.join("pkg-user");
     std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
     // spec 017 FR59: P's docstring and declaration ranges, entries the package pack's import
-    // defers, read when asked for.
+    // defers, read when asked for, and a definition compiled against P's and Lean's: each lookup of
+    // one name builds its entry alone, no module's entries whole (the compiler built every
+    // declaration of `Init.Prelude` to compile a file's first `def`).
+    let log = user.join("deferred-entries.log");
+    let _ = std::fs::remove_file(&log);
     std::fs::write(
         user.join("Use.lean"),
-        "import Lean\nimport M\nimport P\n#check answer\n#eval answer + double 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
+        "import Lean\nimport M\nimport P\n#check answer\ndef two (n : Nat) : Nat := double n + 0\n#eval answer + two 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
     )
     .map_err(|e| e.to_string())?;
     let o = Command::new(lean)
         .arg("Use.lean")
         .current_dir(&user)
         .env("LEAN_PATH", &lib)
+        .env("SLEAN_LOG", format!("deferred-entries={}", log.display()))
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     let out = String::from_utf8_lossy(&o.stdout);
+    let whole = std::fs::read_to_string(&log).unwrap_or_default();
+    if !whole.is_empty() {
+        return Err(format!(
+            "a lookup of one name built a module's entries whole:\n{whole}"
+        ));
+    }
     // spec 035 FR22: a package pack where a module is held is read by the pack readers alone (a
     // store reader opening it printed "corrupt database" on every such import).
     if !o.status.success()

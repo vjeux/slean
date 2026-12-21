@@ -211,33 +211,24 @@ pub fn find_by_hashes<'a>(
         })
 }
 
-fn module_ir_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
-    LArray::<Decl>::from_obj(
-        crate::env::environment::get_module_ir_entries(
-            crate::compiler_ir::unused_inhabited(),
-            decl_map_ext(),
-            env,
-            mod_idx,
-        )
-        .into_obj(),
-    )
-}
-
-/// The declaration named `decl_name` among module `mod_idx`'s IR entries: built alone when they
-/// are a pack-held module's, deferred (spec 017 FR59: a lookup of one declaration built the
-/// module's every declaration), else found in them as `findAtSorted?` finds it.
-fn module_ir_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option<Decl> {
-    let imported = crate::env::environment::imported_module_ir_entries(
-        crate::compiler_ir::unused_inhabited(),
-        decl_map_ext(),
-        env,
-        mod_idx,
-    );
-    if let Some(found) = crate::env::pack_read::deferred_entry(&imported, decl_name) {
-        return found.map(Decl::from_obj);
-    }
-    let ir = module_ir_entries(env, mod_idx);
-    find_ir_entry(&ir, decl_name).cloned()
+/// The declaration `decl_name` of module `mod_idx`: from its `.ir` entries, then its `.olean` ones,
+/// built alone where they are a pack's deferred ones (spec 017 FR59: a lookup of one declaration
+/// built the module's every declaration), else found in them as `findAtSorted?` finds it.
+fn module_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option<Decl> {
+    type Find = for<'a> fn(&'a LArray<Decl>, &Name) -> Option<&'a Decl>;
+    use crate::env::environment::{imported_module_entries, imported_module_ir_entries};
+    let one = |entries, find: Find| {
+        crate::env::pack_read::module_entry(entries, decl_name, |es| {
+            find(LArray::cast_ref(es.as_obj()), decl_name).map(|d| d.clone().into_obj())
+        })
+    };
+    let (inst, ext) = (crate::compiler_ir::unused_inhabited, decl_map_ext());
+    let ir = imported_module_ir_entries(inst(), ext, env, mod_idx);
+    let found = one(ir, find_ir_entry).or_else(|| {
+        let olean = imported_module_entries(inst(), ext, env, mod_idx, OLeanLevel::Exported);
+        one(olean, find_at_sorted_q_ref)
+    });
+    found.map(Decl::from_obj)
 }
 
 /// spec 015 FR64: the pack row of module `mod_idx`'s IR declaration `decl_name` when the module's IR
@@ -260,19 +251,6 @@ pub fn interp_decl_row(
     let found = crate::env::pack_read::find_deferred(&imported, decl_name)?;
     sink_decl_key(decl_name);
     Some(found)
-}
-
-fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
-    LArray::<Decl>::from_obj(
-        crate::env::environment::get_module_entries(
-            crate::compiler_ir::unused_inhabited(),
-            decl_map_ext(),
-            env,
-            mod_idx,
-            OLeanLevel::Exported,
-        )
-        .into_obj(),
-    )
 }
 
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).
@@ -341,15 +319,10 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
 /// `Lean.IR.findEnvDecl` (`LCNF.findExtEntry?` over `declMapExt`): an imported declaration from
 /// its module's `.ir` entries, then its `.olean` entries, then the local state.
 pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> {
-    if let Some(mod_idx) = crate::env::environment::get_module_idx_for_q(env, decl_name).get() {
-        let ir = module_ir_entries(env, mod_idx);
-        if let Some(d) = find_ir_entry(&ir, decl_name) {
-            return Some(d.clone());
-        }
-        let es = module_entries(env, mod_idx);
-        if let Some(d) = find_at_sorted_q_ref(&es, decl_name) {
-            return Some(d.clone());
-        }
+    if let Some(mod_idx) = crate::env::environment::get_module_idx_for_q(env, decl_name).get()
+        && let Some(found) = module_decl(env, mod_idx, decl_name)
+    {
+        return Some(found);
     }
     let dext = decl_map_ext();
     // spec 031 FR99: a read of the declaration's key only (the local state is a map by name).
@@ -418,11 +391,7 @@ pub fn find_interp_decl_at(
     match mod_idx {
         Some(mod_idx) => {
             sink_decl_key(decl_name);
-            slean_record::unrecorded(|| {
-                module_ir_decl(env, mod_idx, decl_name).or_else(|| {
-                    find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned()
-                })
-            })
+            slean_record::unrecorded(|| module_decl(env, mod_idx, decl_name))
         }
         None => {
             read_decl_key(decl_name);
@@ -455,11 +424,7 @@ pub fn find_interp_decl_boxed_at(
     match mod_idx {
         Some(mod_idx) => {
             sink_decl_key(&boxed);
-            slean_record::unrecorded(|| {
-                module_ir_decl(env, mod_idx, &boxed).or_else(|| {
-                    find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned()
-                })
-            })
+            slean_record::unrecorded(|| module_decl(env, mod_idx, &boxed))
         }
         None => decl_map(env.clone()).find(&boxed).cloned(),
     }

@@ -138,6 +138,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "deferred-entries",
+        "Each time a pack-held module's deferred entries of an extension (spec 017 FR59) are built whole, not one entry alone: how many, and their row of the pack.",
+    ),
+    e(
         "incr",
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
     ),

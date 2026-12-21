@@ -265,6 +265,14 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
     let held = deferred_pack(&path, id)?;
     let built = outside_heartbeats(|| held.with(|b| b.value(row))).ok()?;
     built.mark_persistent();
+    if !sharing {
+        slean_base::logln!(
+            "deferred-entries",
+            "slean: a module's {} deferred entries (row {row} of {}) built whole",
+            LArray::<Obj>::cast_ref(&built).len(),
+            path.display()
+        );
+    }
     // The memo is the build's but for a compactor's: its objects are the entries' (persistent),
     // its tables let go of (kept, they held 180 MB of slots after an `import Lean`'s first
     // `#eval`; let go of after each of a compactor's thousands of builds, they made an
@@ -302,9 +310,10 @@ fn deferred_unbuilt(entries: &LArray<Obj>) -> Option<(Arc<Path>, Rc<PackMat>, u3
 }
 
 /// The value row of the entry named `name` among the deferred entries at row `row` of `b`'s pack (a
-/// module's IR declarations, sorted by `Name.quickCmp`): a binary search on the hashes the pack's
-/// name table keeps, building only the name whose hash is `name`'s (the entry's, which its build
-/// reads again).
+/// module's entries sorted by `Name.quickCmp`): a binary search on the hashes the pack's name table
+/// keeps, building only the name whose hash is `name`'s (the entry's, which its build reads again).
+/// An entry's name is its first field (an IR declaration's, a signature's, a pair's), or that of the
+/// structure its first field is: an LCNF `Decl` extends its `Signature`, which holds the name.
 fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32>, Error> {
     use slean_rt::containers::name::{hash_of, quick_cmp, quick_cmp_aux};
     use std::cmp::Ordering::{Equal, Greater, Less};
@@ -315,15 +324,19 @@ fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32
     while lo < hi {
         let mid = lo + (hi - lo) / 2;
         let Ref::Value(d) = arr.field(mid)? else {
-            return Err(bad("an IR entry that is not a value".to_string()));
+            return Err(bad("a named entry that is not a value".to_string()));
         };
-        let field = values.get(d)?.field(0)?;
+        let mut field = values.get(d)?.field(0)?;
+        if let Ref::Value(parent) = field {
+            field = values.get(parent)?.field(0)?;
+        }
         let ord = match field {
             Ref::Name(id) => match b.tt.name(id)?.hash().cmp(&key) {
                 Equal => quick_cmp_aux(&Name::from_obj(b.obj(field)?), name),
                 o => o,
             },
-            _ => quick_cmp(&Name::from_obj(b.obj(field)?), name),
+            Ref::Scalar(0) => quick_cmp(&c::name_anonymous(), name),
+            _ => return Err(bad("an entry whose first field is no name".to_string())),
         };
         match ord {
             Less => lo = mid + 1,
@@ -375,6 +388,20 @@ pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>>
         })
     });
     found.ok()
+}
+
+/// spec 017 FR59: the entry named `name` of a module's `entries` as imported (sorted by
+/// `Name.quickCmp`), for a lookup of that one name: built alone where they are deferred
+/// ([`deferred_entry`]), else what `find` finds in them (built whole already, or never deferred).
+pub fn module_entry(
+    entries: LArray<Obj>,
+    name: &Name,
+    find: impl FnOnce(&LArray<Obj>) -> Option<Obj>,
+) -> Option<Obj> {
+    match deferred_entry(&entries, name) {
+        Some(found) => found,
+        None => find(&deferred_entries(&entries).unwrap_or(entries)),
+    }
 }
 
 /// A memo table: this thread's own ([`Lazy`]), or shared by the threads building a large closure
