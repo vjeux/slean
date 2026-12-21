@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -29,7 +29,10 @@ pub const USAGE: &str =
       charging more than twice Lean's heartbeats (spec 004 FR61, spec 040 FR90; `--no-heartbeats`
       skips it), and runs the multi-session stress with the cycle's toolchain (`cargo xtask
       session-stress`, spec 004 FR62, spec 044 FR31), then its ThreadSanitizer form (`--tsan`,
-      with the nightly the box holds; `--no-tsan` skips it, `--no-session-stress` both). Exits 1 on new
+      with the nightly the box holds; `--no-tsan` skips it, `--no-session-stress` both), and builds
+      Lean's compile_bench programs as executables with the cycle's toolchain and runs them
+      against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
+      last check and does not now (`--no-executables` skips it). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -83,6 +86,10 @@ struct State {
     /// head (spec 001 DEC-6).
     #[serde(default)]
     wording_exempt: Vec<String>,
+    /// spec 004 FR63: the compile_bench programs the last executables check could not run (none
+    /// before its first cycle).
+    #[serde(default)]
+    exe_failing: Option<Vec<String>>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -547,6 +554,79 @@ fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
 pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
+}
+
+/// spec 004 FR63: the cycle's executables check: `cargo xtask aot-bench --runs 1` over Lean's
+/// tests/compile_bench in the oracle's checkout, each program built as a Lake executable by Lean
+/// and by the cycle's toolchain, run at its test size against Lean's expected output and once at
+/// its benchmark size against Lean's build. Its line fails on a program that ran at the last
+/// check and does not now (a crash at startup, a wrong output, a failed build), naming the ones
+/// that still fail; the first check records them.
+fn executables_check(root: &Path, head: &str, state: &mut State) -> Result<String, String> {
+    let src = slean_base::cache_dir("slean-oracle")
+        .map(|d| d.join("src").join("lean4"))
+        .filter(|d| d.join("tests").join("compile_bench").is_dir())
+        .ok_or("post-merge: executables: no lean4 checkout in the oracle's cache (run the oracle once)")?;
+    let t = std::time::Instant::now();
+    let src_s = src.to_string_lossy().to_string();
+    let out = Command::new("cargo")
+        .args(["xtask", "aot-bench", "--lean-src", &src_s, "--runs", "1"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("cargo xtask aot-bench: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    print!("{text}");
+    let secs = t.elapsed().as_secs();
+    let failing = aot_failures(&text);
+    let ran = text.lines().filter(|l| l.contains(".lean ")).count();
+    if !out.status.success() && failing.is_empty() {
+        return Err(format!(
+            "post-merge: {head}: executables FAIL in {secs} s: aot-bench did not run ({})",
+            String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .last()
+                .unwrap_or("")
+        ));
+    }
+    let before = state.exe_failing.replace(failing.clone());
+    let fresh = before
+        .as_ref()
+        .map(|b| new_failures(&failing, b))
+        .unwrap_or_default();
+    let still = if failing.is_empty() {
+        String::new()
+    } else {
+        format!("; not running: {}", failing.join(", "))
+    };
+    if fresh.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: executables PASS in {secs} s ({ran} compile_bench program(s) built and run as Lean's{still}{})",
+            if before.is_none() {
+                "; the first check's set"
+            } else {
+                ""
+            }
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: executables FAIL in {secs} s: {} program(s) no longer run: {}{still}",
+            fresh.len(),
+            fresh.join(", ")
+        ))
+    }
+}
+
+/// spec 004 FR63: the programs aot-bench's report could not run (its `<file>: error: …` lines).
+pub fn aot_failures(report: &str) -> Vec<String> {
+    let mut v: Vec<String> = report
+        .lines()
+        .filter_map(|l| l.split_once(": error: "))
+        .map(|(f, _)| f.trim().to_string())
+        .filter(|f| f.ends_with(".lean") && !f.contains(' '))
+        .collect();
+    v.sort();
+    v.dedup();
+    v
 }
 
 /// spec 004 FR62: the cycle's multi-session stress: `cargo xtask session-stress` (spec 044 FR31:
@@ -1254,6 +1334,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
+    // spec 004 FR63: Lean's compile_bench programs built as executables with the cycle's toolchain.
+    let executables = if args.iter().any(|a| a == "--no-executables") {
+        Ok(String::new())
+    } else {
+        executables_check(&root, &head, &mut state)
+    };
+    match &executables {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -1331,6 +1422,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     heartbeats?;
     stress?;
     tsan?;
+    executables?;
     windows?;
     determinism?;
     versions?;
@@ -2807,6 +2899,19 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR63: the executables check reads the programs aot-bench could not run from its
+    /// report's `<file>: error:` lines, once each; measured programs, the header, an error's
+    /// continuation lines and the summary are none of them (positive controls).
+    #[test]
+    fn the_executables_check_reads_the_programs_that_did_not_run() {
+        let report = "benchmark                       lean (s)   slean (s)    ratio\nbinarytrees.lean                   1.250       1.310    1.048\nselect.lean: error: slean: exit status: 139\n  Segmentation fault\nsigmaIterator.lean: error: slean: unexpected output at the test size:\nerror: something else\ngeomean slean/lean over 1 programs: 1.048 (2 not measured)\n";
+        assert_eq!(
+            super::aot_failures(report),
+            vec!["select.lean".to_string(), "sigmaIterator.lean".to_string()]
+        );
+        assert!(super::aot_failures("binarytrees.lean   1.2   1.3   1.04\n").is_empty());
     }
 
     /// spec 004 FR61: the heartbeat-ratio check fails on the files a heartbeats report fails for
