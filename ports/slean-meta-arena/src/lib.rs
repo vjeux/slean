@@ -2031,6 +2031,13 @@ impl MCtx {
         self.assign(m, v);
     }
 
+    /// Records `v`, which Lean's code the engine called gave the unassigned universe
+    /// metavariable `m` the engine knows, as `m`'s value (undone by [`MCtx::rollback`] as the
+    /// engine's own assignments are).
+    pub fn assign_level_from_lean(&mut self, m: LevelId, v: LevelId) {
+        self.assign_level(m, v);
+    }
+
     fn assign(&mut self, m: ExprId, v: ExprId) {
         debug_assert!(self.value(m).is_none());
         self.assign_gen += 1;
@@ -2070,7 +2077,7 @@ impl MCtx {
         self.lnext.push(v);
     }
 
-    pub(crate) fn level_assignable(&self, l: LevelId) -> bool {
+    pub fn level_assignable(&self, l: LevelId) -> bool {
         self.level_value(l).is_none() && !self.level_read_only(l)
     }
 

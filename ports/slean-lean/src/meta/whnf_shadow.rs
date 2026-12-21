@@ -5339,7 +5339,16 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
         });
     }
     for id in wb.lmvars {
-        m.modify_mctx(|mctx| crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id));
+        // Once: a call into Lean's code may have declared it already (`level_exports_of`).
+        m.modify_mctx(|mctx| {
+            use lean_types::lean::metavar_context::MetavarContextApi as _;
+            use slean_rt::containers::PersistentHashMapExt as _;
+            if mctx.l_decls().find(&id).is_some() {
+                mctx
+            } else {
+                crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id)
+            }
+        });
     }
     for id in wb.instance_typed {
         // `MVarId.markAsInstanceTyped`
