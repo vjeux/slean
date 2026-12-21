@@ -2326,3 +2326,92 @@ fn an_array_inside_another_modules_value_has_leans_layout() {
     }
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+/// spec 046 FR3: a function whose result's type depends on a flag, a pair for one value and a
+/// structure of three fields for the other, does not return in registers, whichever it builds
+/// first: both constructors have tag 0. (Only the first of a tag was kept: the structure came back
+/// as a pair, its third field read past the object's end; and a caller taking the structure apart
+/// failed to compile.) One that returns the pair alone, and never returns for the other value,
+/// does, and its caller's code for the structure compiles.
+#[test]
+fn constructors_of_two_types_are_not_returned_in_registers() {
+    let mut wrong = Vec::new();
+    for pair_first in [true, false] {
+        let (pair, three) = if pair_first {
+            ("false", "true")
+        } else {
+            ("true", "false")
+        };
+        let src = format!(
+            "structure T3 where\n  a : Nat\n  b : Nat\n  c : Nat\n\
+             abbrev Ty : Bool → Type\n  | {pair} => Nat × Nat\n  | {three} => T3\n\
+             instance (f : Bool) : Inhabited (Ty f) := ⟨match f with\n  | {pair} => ((0, 0) : Nat × Nat)\n  | {three} => (⟨0, 0, 0⟩ : T3)⟩\n\
+             @[noinline] def mk (f : Bool) (k : Nat) : Ty f :=\n  match f with\n\
+             \x20 | {pair} =>\n{}  ((k, k + 1) : Nat × Nat)\n\
+             \x20 | {three} =>\n{}  (⟨k, k + 1, k + 2⟩ : T3)\n\
+             @[noinline] partial def one (f : Bool) (k : Nat) : Ty f :=\n  match f with\n\
+             \x20 | {pair} =>\n{}  ((k, k + 1) : Nat × Nat)\n\
+             \x20 | {three} => one {three} (k + 1)\n\
+             @[noinline] def ofPair (k : Nat) : Nat := match (mk {pair} k : Nat × Nat) with | (a, b) => a * 10 + b\n\
+             @[noinline] def ofThree (k : Nat) : Nat := match (mk {three} k : T3) with | ⟨a, b, c⟩ => a * 100 + b * 10 + c\n\
+             @[noinline] def keep (k : Nat) : List T3 := [mk {three} k, mk {three} (k + 1)]\n\
+             @[noinline] def ofOne (f : Bool) (k : Nat) : Nat :=\n  let r := one f k\n  match f, r with\n\
+             \x20 | {pair}, ((a, b) : Nat × Nat) => a * 10 + b\n\
+             \x20 | {three}, (t : T3) => t.a * 100 + t.b * 10 + t.c\n\
+             def main (args : List String) : IO Unit := do\n  let k := args.length + 4\n\
+             \x20 (← IO.getStdout).putStrLn s!\"{{ofPair k}} {{ofThree k}} {{(keep k).map (·.c)}} {{ofOne {pair} k}}\"\n",
+            branches(&|b| format!("((1, k + {b}) : Nat × Nat)")),
+            branches(&|b| format!("(⟨1, k, {b}⟩ : T3)")),
+            branches(&|b| format!("((1, k + {b}) : Nat × Nat)")),
+        );
+        let [reference, got] = reference_and_ir_outcomes(&format!("types{pair_first}"), &src);
+        assert_eq!(
+            reference.1, "45 456 [6, 7] 45\n",
+            "the reference: {reference:?}"
+        );
+        if got != reference {
+            wrong.push((pair_first, got));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// spec 046 FR3: a function returning any of one type's three constructors, without fields, with
+/// two and with five, gives its callers what the C-built program does, in the module and in
+/// another one; so does one whose type has a constructor holding a machine word, or that may
+/// return its argument, a closure's result or a constant.
+#[test]
+fn every_constructor_of_a_result_reaches_its_callers() {
+    let other = format!(
+        "inductive S where\n  | none\n  | two (a b : Nat)\n  | five (a b c d e : Nat)\n\
+         inductive W where\n  | none\n  | word (n : Nat) (w : UInt64)\n\
+         def S.sum : S → Nat\n  | .none => 0\n  | .two a b => a * 10 + b\n\
+         \x20 | .five a b c d e => (((a * 10 + b) * 10 + c) * 10 + d) * 10 + e\n\
+         def W.sum : W → Nat\n  | .none => 0\n  | .word n w => n * 10 + w.toNat\n\
+         def fixed : S := .five 5 4 3 2 1\n\
+         @[noinline] def mk (k : Nat) : S :=\n{}  if k % 3 == 0 then .none else if k % 3 == 1 then .two 1 2 else .five 1 2 3 4 5\n\
+         @[noinline] def mkW (k : Nat) : W :=\n{}  if k % 2 == 0 then .none else .word k 7\n\
+         @[noinline] def near (k : Nat) : Nat := match mk k with\n  | .none => 1\n  | .two a b => a + b\n  | .five a _ _ _ e => a * e\n",
+        branches(&|b| format!(".two {b} k")),
+        branches(&|b| format!(".word {b} 1")),
+    );
+    let main = format!(
+        "import Other\n\
+         @[noinline] def may (f : Nat → S) (s : S) (k : Nat) : S :=\n{}\
+         \x20 if k == 0 then s else if k == 1 then f k else if k == 2 then fixed else .two k k\n\
+         @[noinline] def ofMay (f : Nat → S) (s : S) (k : Nat) : Nat := match may f s k with\n\
+         \x20 | .none => 1\n  | .two a b => a + b\n  | .five a _ _ _ e => a * 10 + e\n\
+         def main (args : List String) : IO Unit := do\n  let k := args.length\n\
+         \x20 let ks := [k, k + 1, k + 2]\n\
+         \x20 (← IO.getStdout).putStrLn s!\"{{ks.map fun k => (mk k).sum}} {{ks.map near}} {{ks.map fun k => (mkW k).sum}} {{(ks ++ [3]).map (ofMay (fun k => .two k 8) (.five 9 0 0 0 9))}}\"\n",
+        branches(&|b| format!(".two {b} k")),
+    );
+    let want = "[0, 12, 12345] [1, 3, 5] [0, 17, 0] [99, 9, 51, 6]\n";
+    let [reference, got] = two_module_outcomes("ctors", &other, &main);
+    assert_eq!(
+        reference,
+        Some((Some(0), want.to_owned(), String::new())),
+        "the reference"
+    );
+    assert_eq!(got, reference);
+}

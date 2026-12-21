@@ -74,7 +74,7 @@ pub fn plans(
         for r in rets {
             match r {
                 Ret::Fresh(c) | Ret::Known(c) if c.usize == 0 && c.ssize == 0 => {
-                    if !ctors.iter().any(|k| k.cidx == c.cidx) {
+                    if !ctors.contains(&c) {
                         ctors.push(c);
                     }
                 }
@@ -110,7 +110,7 @@ pub fn plans(
                     let from = own[a].0.clone();
                     let to = &mut own.get_mut(b).unwrap().0;
                     for c in from {
-                        if !to.iter().any(|k| k.cidx == c.cidx) {
+                        if !to.contains(&c) {
                             to.push(c);
                             changed = true;
                         }
@@ -123,6 +123,8 @@ pub fn plans(
         .into_iter()
         .filter_map(|(n, (mut ctors, _))| {
             ctors.sort_by_key(|c| c.cidx);
+            // One type's constructors: a function whose result's type depends on its arguments may
+            // return those of several, whose tags then say nothing apart.
             let ty = ctors.first()?.name.prefix();
             let leaves = ctors.iter().map(|c| c.size as usize).max()?;
             (ctors.iter().all(|c| c.name.prefix() == ty)
