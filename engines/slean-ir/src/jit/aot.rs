@@ -1227,7 +1227,7 @@ fn compile_module_with(
         }
     }
     // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
-    // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
+    // inlining, known-ctor Case folding, and
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
     let mut overlay_decls: FxMap<Name, Arc<Decl>> = FxMap::default();
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
@@ -1401,7 +1401,7 @@ fn compile_module_with(
     }
     // Map every module function AND synthetic clone to its post-cross_inline / post-uniq_plan body
     // so `inline_calls_charging`, `stack_alloc::plan`, and `optimize_rc` never fall back to stale
-    // pre-optimization `env.decl(f)` bodies (which undid `_slean_uniq` / `_slean_loop` / `_slean_cspec`
+    // pre-optimization `env.decl(f)` bodies (which undid `_slean_uniq` / `_slean_cspec`
     // redirects whenever a module function was inlined or self-unrolled!).
     let all_funcs_map: FxMap<Name, Arc<Decl>> = all_funcs
         .iter()
