@@ -2702,12 +2702,11 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
     let Some(count) = u64::try_from(&n).ok().filter(|&k| k <= 1 << 16) else {
         return decline("simp: List.reduceReplicate of a long list");
     };
-    // `getDecLevel α`: the level of `α`'s sort, normalized, minus one.
-    let l = get_level(chk, alpha)?;
-    let l = crate::level::normalize(chk, l);
-    let LevelView::Succ(u) = chk.st.level_view(l) else {
-        return decline("simp: getDecLevel of a level without a successor");
-    };
+    let u = dec_level(
+        chk,
+        alpha,
+        "simp: getDecLevel of a level without a predecessor",
+    )?;
     let nil_c = mk_const(chk, "List.nil", &[u]);
     let mut list = chk.st.mk_app(nil_c, alpha);
     let cons_c = mk_const(chk, "List.cons", &[u]);
@@ -2731,11 +2730,7 @@ fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
 /// `mkNumeral type n` (Lean/Meta/AppBuilder.lean): `OfNat.ofNat` at `getDecLevel type` with the
 /// synthesized `OfNat` instance. Its errors (no predecessor level, no instance) decline.
 fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &BigUint) -> R<ExprId> {
-    let l = get_level(chk, ty)?;
-    let l = crate::level::normalize(chk, l);
-    let LevelView::Succ(u) = chk.st.level_view(l) else {
-        return decline("simp: mkNumeral's getDecLevel");
-    };
+    let u = dec_level(chk, ty, "simp: mkNumeral's getDecLevel")?;
     let lit = chk.st.mk_nat_lit(n);
     let ofnat = mk_const(chk, "OfNat", &[u]);
     let cls = chk.st.mk_apps(ofnat, &[ty, lit]);
@@ -2816,15 +2811,23 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     }))
 }
 
-/// `getDecLevel? α`: the normalized level of `α`'s sort minus one; none at `0` or a parameter, the
-/// other levels (`max`, `imax`, a metavariable) declined.
+/// `getDecLevel? α` (Lean/Meta/DecLevel.lean): the level of `α`'s sort, normalized
+/// (`normalizeLevel`: its metavariables instantiated first), minus one (`decLevel?`: through a
+/// `max` or `imax` whose sides both decrement, and an unassigned metavariable `?u` assigned
+/// `?v + 1`); none at `0` or a parameter.
 fn dec_level_q<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<LevelId>> {
     let l = get_level(chk, ty)?;
+    let l = crate::inst_level(chk, l);
     let l = crate::level::normalize(chk, l);
-    match chk.st.level_view(l) {
-        LevelView::Succ(u) => Ok(Some(u)),
-        LevelView::Zero | LevelView::Param(_) => Ok(None),
-        _ => decline("simp: getDecLevel? of a max or a metavariable"),
+    crate::level::dec_level(chk, l)
+}
+
+/// `getDecLevel α`: [`dec_level_q`], whose `none` is Lean's error ("invalid universe level, … is
+/// not greater than 0"), declined with `why`.
+fn dec_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, why: &'static str) -> R<LevelId> {
+    match dec_level_q(chk, ty)? {
+        Some(u) => Ok(u),
+        None => decline(why),
     }
 }
 
