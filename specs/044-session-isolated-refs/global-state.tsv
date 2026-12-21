@@ -260,7 +260,7 @@ slean-ir	code::interner	I	lock	immutable	function names interned by content: the
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	fileenv::package_packs	FOUND	lock	immutable	the packs of the toolchain's package directories (init!'s environments, the pristine phase): the same whatever ran before
-slean-ir	fileenv::shared_image	IMAGES	lock	immutable	the IR images of module paths, held weakly while used (the toolchain's files): the same image whatever ran before
+slean-ir	fileenv::shared_image	IMAGES	static	immutable	the IR images of module paths, kept while used and a few after (spec 015 FR55's open cache; the toolchain's files): the same image whatever ran before
 slean-ir	interp	CACHED	thread-local	immutable	spec 003 FR22: this thread's last top-level interpreter, reused only for an environment of the same identity (the objects its owned copy holds) in the same session: the same results whatever ran before
 slean-ir	interp	CACHED_FINALIZER	thread-local	thread	a flag of this thread, set and cleared around its own work: drop_cached registered as this thread's finalizer
 slean-ir	interp	CATCHES	thread-local	thread	how many interpreter catches enclose this thread's running code
@@ -276,6 +276,7 @@ slean-ir	interp::jit_threshold	T	once	immutable	a tuning value read once from th
 slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants by session (spec 044 FR27), each held by its session and forgotten when it ends
 slean-ir	interp::last_session_env	C	lock	immutable	a cache whose results are the same whatever ran before: the environment a session recorded last, which compiled code a session that recorded none runs looks up its own callees and constants in (declarations the same in every environment holding them; `[init]` values stay keyed by the running session; spec 044 FR27)
 slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-level interpreter environment (spec 044 FR27), forgotten when it ends
+slean-ir	interp::stub_envs	S	lock	session-scoped	the environments of the stub closures each session made (spec 044 FR32), by number, forgotten when it ends
 slean-ir	jit::aot	LAZY	lock	process	the ahead-of-time libraries' lazy loading, the process's (each library keyed by its own directory)
 slean-ir	jit::aot	PENDING	atomic	process	whether some ahead-of-time library is undecided, the process's machinery
 slean-ir	jit::aot	REGISTERED	atomic	process	whether some directory has an ahead-of-time library, the process's machinery
@@ -294,7 +295,7 @@ slean-ir	jit::tier2_runs	T	once	immutable	a tuning value read once from the proc
 slean-ir	leanc	PLANNER	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	name	PLAIN	static	immutable	constant data, no interior mutability
 slean-ir	packobj::PackSrc::open	KEYS	atomic	process	a counter keying open packs, which only needs to be unique
-slean-ir	packobj::PackSrc::open	OPEN	lock	process	the pack open for reading IR, the process's machinery
+slean-ir	packobj::PackSrc::open	PACKS	static	process	the packs open for reading IR, kept while used and a few after (spec 015 FR55's open cache), the process's machinery
 slean-ir	probe::first_miss	SEEN	lock	process	names already logged (SLEAN_LOG), for a log
 slean-ir	probe::target	T	once	immutable	slean's own debug, log or tuning switch (slean_base::log("probe""): read once from the process environment
 slean-ir-capi	crate	FOUND_BY_IMPORTS	static	session-scoped	a SessionLocal: each session's answers of a function's code by imports, its imports its own (FR3)
