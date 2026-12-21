@@ -3809,6 +3809,97 @@ impl Translator<'_, '_> {
                 self.b.switch_to_block(done_blk);
                 self.b.block_params(done_blk)[0]
             }
+            FlatArrayOp::Swap { elem_size, checked } => {
+                let arr = self.arg(&ys[0]);
+                let i_arg = self.arg(&ys[1]);
+                let j_arg = self.arg(&ys[2]);
+                let ui = self.b.ins().ushr_imm_u(i_arg, 1);
+                let uj = self.b.ins().ushr_imm_u(j_arg, 1);
+                let in_blk = self.b.create_block();
+                let done_blk = self.b.create_block();
+                self.b.append_block_param(done_blk, types::I64);
+
+                if *checked {
+                    let sz = self.b.ins().load(types::I64, NOTRAP, arr, 8);
+                    let one64 = self.b.ins().iconst(types::I64, 1);
+                    let i_small = self.b.ins().band(i_arg, one64);
+                    let j_small = self.b.ins().band(j_arg, one64);
+                    let both_small = self.b.ins().band(i_small, j_small);
+                    let small_ok = self.b.ins().icmp_imm_s(IntCC::NotEqual, both_small, 0);
+                    let i_lt = self.b.ins().icmp(IntCC::UnsignedLessThan, ui, sz);
+                    let j_lt = self.b.ins().icmp(IntCC::UnsignedLessThan, uj, sz);
+                    let ok1 = self.b.ins().band(small_ok, i_lt);
+                    let in_bounds = self.b.ins().band(ok1, j_lt);
+                    self.b.ins().brif(
+                        in_bounds,
+                        in_blk,
+                        &[],
+                        done_blk,
+                        &[ir::BlockArg::Value(arr)],
+                    );
+                } else {
+                    self.b.ins().jump(in_blk, &[]);
+                }
+
+                self.b.switch_to_block(in_blk);
+                let rc = self.b.ins().load(types::I32, NOTRAP, arr, 0);
+                let uniq = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+                let cow_blk = self.b.create_block();
+                let swap_blk = self.b.create_block();
+                self.b.append_block_param(swap_blk, types::I64);
+                self.b
+                    .ins()
+                    .brif(uniq, swap_blk, &[ir::BlockArg::Value(arr)], cow_blk, &[]);
+
+                self.b.switch_to_block(cow_blk);
+                let cap = self.b.ins().load(types::I64, NOTRAP, arr, 16);
+                let arr2 = self
+                    .c_call(
+                        "lean_copy_sarray",
+                        &[types::I64, types::I64],
+                        types::I64,
+                        &[arr, cap],
+                    )
+                    .unwrap();
+                self.b.ins().jump(swap_blk, &[ir::BlockArg::Value(arr2)]);
+
+                self.b.switch_to_block(swap_blk);
+                let dst = self.b.block_params(swap_blk)[0];
+                let esz = self.b.ins().iconst(types::I64, i64::from(*elem_size));
+                let off1 = self.b.ins().imul(ui, esz);
+                let off2 = self.b.ins().imul(uj, esz);
+                let p1 = self.b.ins().iadd(dst, off1);
+                let p2 = self.b.ins().iadd(dst, off2);
+                let mut cur = 0u32;
+                while cur + 8 <= *elem_size {
+                    let o = (24 + cur) as i32;
+                    let a = self.b.ins().load(types::I64, NOTRAP, p1, o);
+                    let b = self.b.ins().load(types::I64, NOTRAP, p2, o);
+                    self.b.ins().store(NOTRAP, b, p1, o);
+                    self.b.ins().store(NOTRAP, a, p2, o);
+                    cur += 8;
+                }
+                while cur + 4 <= *elem_size {
+                    let o = (24 + cur) as i32;
+                    let a = self.b.ins().load(types::I32, NOTRAP, p1, o);
+                    let b = self.b.ins().load(types::I32, NOTRAP, p2, o);
+                    self.b.ins().store(NOTRAP, b, p1, o);
+                    self.b.ins().store(NOTRAP, a, p2, o);
+                    cur += 4;
+                }
+                while cur < *elem_size {
+                    let o = (24 + cur) as i32;
+                    let a = self.b.ins().load(types::I8, NOTRAP, p1, o);
+                    let b = self.b.ins().load(types::I8, NOTRAP, p2, o);
+                    self.b.ins().store(NOTRAP, b, p1, o);
+                    self.b.ins().store(NOTRAP, a, p2, o);
+                    cur += 1;
+                }
+                self.b.ins().jump(done_blk, &[ir::BlockArg::Value(dst)]);
+
+                self.b.switch_to_block(done_blk);
+                self.b.block_params(done_blk)[0]
+            }
         }
     }
 
@@ -4734,7 +4825,11 @@ impl Translator<'_, '_> {
             }
             Expr::Unbox(x) => {
                 let o = self.get(*x);
-                self.unbox_value(o, t)
+                if self.jit.flat_ann.raw_sproj_ptrs.contains(x) {
+                    self.b.ins().load(cl_ty(t), NOTRAP, o, 0)
+                } else {
+                    self.unbox_value(o, t)
+                }
             }
             Expr::Lit(v, _) => self.lit(v, t)?,
             Expr::IsShared(x) if self.multi.contains_key(x) => self.b.ins().iconst(types::I8, 0),

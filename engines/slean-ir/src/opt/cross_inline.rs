@@ -35,6 +35,7 @@ pub struct CrossInlinePlan {
 /// 4. Constant-constructor / scalar-flag monomorphic cloning (`<f>._slean_mono_N`).
 pub fn optimize_module(
     funcs: &[Arc<Decl>],
+    local_const_names: &HashSet<Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
 ) -> CrossInlinePlan {
@@ -43,6 +44,8 @@ pub fn optimize_module(
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
     let local_names: HashSet<Name> = local_map.keys().cloned().collect();
+    let mut all_local_names = local_names.clone();
+    all_local_names.extend(local_const_names.iter().cloned());
 
     let mut rewritten: HashMap<Name, Decl> = HashMap::new();
     let mut clones: Vec<Arc<Decl>> = Vec::new();
@@ -67,8 +70,8 @@ pub fn optimize_module(
         let mut cur_body = body.clone();
         let (mut next_var, mut next_jp) = recompute_max_ids(params, &cur_body);
         let mut changed = false;
-        let mut budget: usize = 160;
-        for _round in 0..2 {
+        let mut budget: usize = 320;
+        for _round in 0..3 {
             let get_decl = |f: &Name| -> Option<Arc<Decl>> {
                 if let Some(ld) = local_map.get(f) {
                     return Some(ld.clone());
@@ -84,10 +87,11 @@ pub fn optimize_module(
                 &mut next_jp,
                 &mut budget,
             );
-            let (b2, c2) = fold_known_ctor_cases(b1, &mut next_var, &mut next_jp);
+            let (b1b, c1b) = beta_reduce_known_paps(b1, &all_local_names, &get_decl, &mut next_var);
+            let (b2, c2) = fold_known_ctor_cases(b1b, &mut next_var, &mut next_jp);
             cur_body = b2;
-            changed |= c1 || c2;
-            if !c1 && !c2 {
+            changed |= c1 || c1b || c2;
+            if !c1 && !c1b && !c2 {
                 break;
             }
         }
@@ -272,11 +276,17 @@ fn is_small_inlinable_callee(
                 | "Array.push"
                 | "Array.get!Internal"
                 | "Array.get!InternalBorrowed"
+                | "Array.getInternal"
+                | "Array.getInternalBorrowed"
                 | "Array.uget"
+                | "Array.ugetBorrowed"
                 | "Array.fget"
                 | "Array.set!"
                 | "Array.uset"
                 | "Array.fset"
+                | "Array.swap"
+                | "Array.fswap"
+                | "Array.swapIfInBounds"
         )
     {
         return None;
@@ -296,18 +306,46 @@ fn is_small_inlinable_callee(
     if cases <= 3 && size <= 42 {
         return Some(size);
     }
+    // Higher-order wrapper callee (e.g. `timeS`, `withFile`, `StateT.run`) whose body directly
+    // applies (`Expr::Ap`) one of its parameters: inlining it exposes `Pap`+`Ap` beta-reduction!
+    if cases <= 6 && size <= 65 && body_applies_param(body, params) {
+        return Some(size);
+    }
     None
 }
 
+fn body_applies_param(b: &FnBody, params: &[Param]) -> bool {
+    let pset: HashSet<VarId> = params.iter().map(|p| p.x).collect();
+    fn go(b: &FnBody, pset: &HashSet<VarId>) -> bool {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Ap(f, _)) if pset.contains(f) => return true,
+                Instr::Jdecl(_, _, jb) if go(jb, pset) => return true,
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            return alts.iter().any(|a| go(a.body(), pset));
+        }
+        false
+    }
+    go(b, &pset)
+}
+
 /// Checks whether a callee's `Fap`/`Pap` targets are all linkable from the current module:
-/// - every callee must exist in `lookup`, and
-/// - a cross-module callee must not reference a module-local closed term (`._closed_*`, which has
-///   `Linkage::Local` in its defining module and cannot be referenced from another object file!).
+/// - a same-module callee (`local_names.contains(callee)`) can always reference anything in its
+///   own module (including module-local `._closed_*` constants!),
+/// - every cross-module callee target must exist in `lookup` and must not reference another
+///   module's `Linkage::Local` closed term (`._closed_*`).
 fn callee_refs_resolvable(
+    callee: &Name,
     b: &FnBody,
     local_names: &HashSet<Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> bool {
+    if local_names.contains(callee) {
+        return true;
+    }
     let mut callees = Vec::new();
     b.callees(&mut callees);
     for c in &callees {
@@ -444,7 +482,7 @@ fn inline_in_body(
                 if let Some(cd) = lookup(&f)
                     && let Some(cost) = is_small_inlinable_callee(caller, &cd, &args, *budget)
                     && let Decl::Fdecl { params, body, .. } = &*cd
-                    && callee_refs_resolvable(body, local_names, lookup)
+                    && callee_refs_resolvable(&f, body, local_names, lookup)
                 {
                     *budget = budget.saturating_sub(cost);
                     // Alpha-rename callee's params and locally bound vars to fresh IDs, then
@@ -616,6 +654,506 @@ fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (F
     // Prune any JPs whose jumps were all specialized away.
     let pruned = prune_dead_jps(out);
     (pruned, true)
+}
+
+/// Beta-reduces single-use `let pv := Pap(g, cap_args); ...; let r := Ap(pv, call_args)` in the
+/// same straight-line block into direct `let r := Fap(g, cap_args ++ call_args)` (eliminating
+/// closure allocation and indirect `lean_apply_N` dispatch, and exposing direct calls to
+/// downstream `flat_layout` and `rc_opt` passes!).
+///
+/// Ownership parity: `Pap` and `Ap` consume all arguments owned; for any `g` parameter marked
+/// `borrow` (or `IrType::Erased`), an explicit `Dec` is emitted immediately after `Fap` so
+/// refcounts match `Pap`/`Ap` at every program point.
+fn beta_reduce_known_paps(
+    b: FnBody,
+    local_names: &HashSet<Name>,
+    lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    next_var: &mut u32,
+) -> (FnBody, bool) {
+    let mut bad_local_vars: HashSet<VarId> = HashSet::new();
+    let mut bad_const_vars: HashSet<VarId> = HashSet::new();
+    let mut ap_arities: HashMap<VarId, Vec<usize>> = HashMap::new();
+    collect_pap_use_kinds(
+        &b,
+        &mut bad_local_vars,
+        &mut bad_const_vars,
+        &mut ap_arities,
+    );
+    // For local `Pap` vars: require ZERO non-(Ap|Dec) uses AND exactly ONE `Ap` site whose
+    // `call_args.len()` is recorded up-front so we only admit `pv` into `local_paps` when
+    // `cap_args.len() + call_args.len() == target.params.len()` is guaranteed!
+    let eligible_local_paps: HashMap<VarId, usize> = ap_arities
+        .iter()
+        .filter(|(v, arities)| arities.len() == 1 && !bad_local_vars.contains(*v))
+        .map(|(&v, arities)| (v, arities[0]))
+        .collect();
+    // For persistent nullary const `Fap(c, [])` returning `Pap`: allow `Inc` as well as `Dec`,
+    // and require ZERO other uses + every `Ap` site having the same exact call arity!
+    let eligible_const_paps: HashMap<VarId, usize> = ap_arities
+        .iter()
+        .filter(|(v, arities)| {
+            !arities.is_empty()
+                && arities.iter().all(|&a| a == arities[0])
+                && !bad_const_vars.contains(*v)
+        })
+        .map(|(&v, arities)| (v, arities[0]))
+        .collect();
+    if eligible_local_paps.is_empty() && eligible_const_paps.is_empty() {
+        return (b, false);
+    }
+    let mut changed = false;
+    let mut consumed_paps: HashSet<VarId> = HashSet::new();
+    let out = beta_reduce_paps_go(
+        b,
+        local_names,
+        &eligible_local_paps,
+        &eligible_const_paps,
+        &HashMap::new(),
+        &HashMap::new(),
+        &mut consumed_paps,
+        lookup,
+        next_var,
+        &mut changed,
+    );
+    (out, changed)
+}
+
+/// Records variables that have non-(Ap|Dec) uses (`bad_local`) or non-(Ap|Inc|Dec) uses
+/// (`bad_const`), plus the `call_args.len()` at every `Expr::Ap(v, args)` site.
+fn collect_pap_use_kinds(
+    b: &FnBody,
+    bad_local: &mut HashSet<VarId>,
+    bad_const: &mut HashSet<VarId>,
+    ap_arities: &mut HashMap<VarId, Vec<usize>>,
+) {
+    let mark_both = |v: VarId, l: &mut HashSet<VarId>, c: &mut HashSet<VarId>| {
+        l.insert(v);
+        c.insert(v);
+    };
+    let mark_args = |args: &[Arg], l: &mut HashSet<VarId>, c: &mut HashSet<VarId>| {
+        for a in args {
+            if let Arg::Var(v) = a {
+                mark_both(*v, l, c);
+            }
+        }
+    };
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(_, _, Expr::Ap(p, args)) => {
+                ap_arities.entry(*p).or_default().push(args.len());
+                mark_args(args, bad_local, bad_const);
+            }
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, a) | Expr::Fap(_, a) | Expr::Pap(_, a) => {
+                    mark_args(a, bad_local, bad_const);
+                }
+                Expr::Reuse(p, _, _, a) => {
+                    mark_both(*p, bad_local, bad_const);
+                    mark_args(a, bad_local, bad_const);
+                }
+                Expr::Reset(_, p)
+                | Expr::Proj(_, p)
+                | Expr::UProj(_, p)
+                | Expr::SProj(_, _, p)
+                | Expr::Box(_, p)
+                | Expr::Unbox(p)
+                | Expr::IsShared(p) => {
+                    mark_both(*p, bad_local, bad_const);
+                }
+                Expr::Lit(..) | Expr::Ap(..) => {}
+            },
+            Instr::Jdecl(_, _, jb) => collect_pap_use_kinds(jb, bad_local, bad_const, ap_arities),
+            Instr::Dec { n: 1, .. } => {}
+            Instr::Dec { x, .. } => {
+                bad_local.insert(*x);
+            }
+            Instr::Inc { x, .. } => {
+                bad_local.insert(*x);
+            }
+            Instr::Set(x, _, a) => {
+                mark_both(*x, bad_local, bad_const);
+                if let Arg::Var(v) = a {
+                    mark_both(*v, bad_local, bad_const);
+                }
+            }
+            Instr::SetTag(x, _) | Instr::Del(x) => {
+                mark_both(*x, bad_local, bad_const);
+            }
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                mark_both(*x, bad_local, bad_const);
+                mark_both(*y, bad_local, bad_const);
+            }
+        }
+    }
+    match &b.term {
+        Terminal::Ret(Arg::Var(v)) => {
+            mark_both(*v, bad_local, bad_const);
+        }
+        Terminal::Jmp(_, a) => mark_args(a, bad_local, bad_const),
+        Terminal::Case { x, alts, .. } => {
+            mark_both(*x, bad_local, bad_const);
+            for a in alts {
+                collect_pap_use_kinds(a.body(), bad_local, bad_const, ap_arities);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Resolves a `Pap` callee `g`, stripping a `._boxed` suffix to call the unboxed base function
+/// directly whenever the base function exists with matching all-object/erased params and object
+/// return (e.g. `main._lam_0._boxed` -> `main._lam_0`), so downstream passes like `flat_layout`
+/// see straight into the body instead of stopping at the `._boxed` trampoline!
+fn resolve_unboxed_pap_target(
+    g: &Name,
+    lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+) -> Option<(Name, Arc<Decl>)> {
+    if g.last_str() == Some("_boxed") {
+        let base = g.prefix();
+        if let Some(gd) = lookup(g)
+            && let Some(bd) = lookup(&base)
+            && let (
+                Decl::Fdecl {
+                    params: g_params, ..
+                },
+                Decl::Fdecl { params, ty, .. },
+            ) = (&*gd, &*bd)
+            && g_params.len() == params.len()
+            && ty.is_obj()
+            && params
+                .iter()
+                .all(|p| p.ty.is_obj() || p.ty == IrType::Erased)
+        {
+            return Some((base, bd));
+        }
+    }
+    let d = lookup(g)?;
+    if let Decl::Fdecl { params, ty, .. } = &*d
+        && ty.is_obj()
+        && params
+            .iter()
+            .all(|p| p.ty.is_obj() || p.ty == IrType::Erased)
+    {
+        return Some((g.clone(), d));
+    }
+    None
+}
+
+/// Checks if a 0-arity constant `cd` purely constructs and returns a `Pap(g, cap_args)` from
+/// straight-line nullary constant fetches / literals (e.g. `main._closed_2 = Pap(main._lam_0, ...)`).
+/// Restricting to nullary `Fap(_, [])` + `Lit(..)` guarantees every captured arg is persistent or
+/// scalar (zero fresh heap allocations to leak on non-`Ap` paths).
+fn extract_const_pap(cd: &Decl) -> Option<(Vec<Instr>, Name, Vec<Arg>)> {
+    let Decl::Fdecl { params, body, .. } = cd else {
+        return None;
+    };
+    if !params.is_empty() {
+        return None;
+    }
+    let Terminal::Ret(Arg::Var(rv)) = body.term else {
+        return None;
+    };
+    let mut prefix = Vec::new();
+    let mut pap_found = None;
+    for i in &body.instrs {
+        match i {
+            Instr::Vdecl(x, _, Expr::Pap(g, caps)) if *x == rv => {
+                pap_found = Some((g.clone(), caps.clone()));
+            }
+            Instr::Vdecl(_, _, Expr::Fap(_, args)) if args.is_empty() => {
+                prefix.push(i.clone());
+            }
+            Instr::Vdecl(_, _, Expr::Lit(..)) => {
+                prefix.push(i.clone());
+            }
+            Instr::Inc { .. } => {}
+            _ => return None,
+        }
+    }
+    let (g, caps) = pap_found?;
+    Some((prefix, g, caps))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn beta_reduce_paps_go(
+    b: FnBody,
+    local_names: &HashSet<Name>,
+    eligible_local_paps: &HashMap<VarId, usize>,
+    eligible_const_paps: &HashMap<VarId, usize>,
+    outer_local_paps: &HashMap<VarId, (Name, Vec<Arg>)>,
+    outer_const_paps: &HashMap<VarId, Name>,
+    consumed_paps: &mut HashSet<VarId>,
+    lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    next_var: &mut u32,
+    changed: &mut bool,
+) -> FnBody {
+    let mut local_paps = outer_local_paps.clone();
+    let mut const_paps = outer_const_paps.clone();
+    let mut declared_here: HashSet<VarId> = HashSet::new();
+    let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
+
+    for i in b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                let jb2 = beta_reduce_paps_go(
+                    jb,
+                    local_names,
+                    eligible_local_paps,
+                    eligible_const_paps,
+                    &local_paps,
+                    &const_paps,
+                    consumed_paps,
+                    lookup,
+                    next_var,
+                    changed,
+                );
+                out.push(Instr::Jdecl(j, ps, jb2));
+            }
+            Instr::Vdecl(x, ty, Expr::Pap(g, cap_args)) => {
+                if let Some(&call_arity) = eligible_local_paps.get(&x)
+                    && let Some((_, decl)) = resolve_unboxed_pap_target(&g, lookup)
+                    && let Decl::Fdecl { params, .. } = &*decl
+                    && params.len() == cap_args.len() + call_arity
+                {
+                    local_paps.insert(x, (g.clone(), cap_args.clone()));
+                    declared_here.insert(x);
+                }
+                out.push(Instr::Vdecl(x, ty, Expr::Pap(g, cap_args)));
+            }
+            Instr::Vdecl(x, ty, Expr::Fap(c, args)) if args.is_empty() => {
+                // A nullary constant returning `Pap(g, caps)` is persistent (`m_rc == 0`), so
+                // `Inc`/`Dec` on `x` are no-ops and any `Ap(x, call_args)` with exact full arity
+                // can beta-reduce directly when `x` has no other uses AND every symbol referenced
+                // by `c`'s body is linkable from this module (`callee_refs_resolvable`)!
+                if let Some(&call_arity) = eligible_const_paps.get(&x)
+                    && let Some(cd) = lookup(&c)
+                    && let Decl::Fdecl { body: cbody, .. } = &*cd
+                    && callee_refs_resolvable(&c, cbody, local_names, lookup)
+                    && let Some((_, g, caps)) = extract_const_pap(&cd)
+                    && let Some((target_name, decl)) = resolve_unboxed_pap_target(&g, lookup)
+                    && (local_names.contains(&target_name)
+                        || !target_name.to_string().contains("._closed_"))
+                    && let Decl::Fdecl { params, .. } = &*decl
+                    && params.len() == caps.len() + call_arity
+                {
+                    const_paps.insert(x, c.clone());
+                    declared_here.insert(x);
+                }
+                out.push(Instr::Vdecl(x, ty, Expr::Fap(c, args)));
+            }
+            Instr::Vdecl(r, rty, Expr::Ap(pv, call_args)) => {
+                if let Some((g, cap_args)) = local_paps.get(&pv)
+                    && let Some((target_name, decl)) = resolve_unboxed_pap_target(g, lookup)
+                    && let Decl::Fdecl {
+                        params, ty: gty, ..
+                    } = &*decl
+                    && params.len() == cap_args.len() + call_args.len()
+                {
+                    let mut all_args = Vec::with_capacity(params.len());
+                    let mut post_decs: Vec<VarId> = Vec::new();
+                    for (p, a) in params.iter().zip(cap_args.iter().chain(call_args.iter())) {
+                        if p.ty == IrType::Erased {
+                            all_args.push(Arg::Erased);
+                            if let Arg::Var(v) = a {
+                                post_decs.push(*v);
+                            }
+                        } else {
+                            all_args.push(a.clone());
+                            if p.borrow
+                                && let Arg::Var(v) = a
+                            {
+                                post_decs.push(*v);
+                            }
+                        }
+                    }
+                    consumed_paps.insert(pv);
+                    *changed = true;
+                    slean_base::logln!("jit", "cross-inline pap-beta: local -> {}", target_name);
+                    out.push(Instr::Vdecl(
+                        r,
+                        gty.clone(),
+                        Expr::Fap(target_name, all_args),
+                    ));
+                    for v in post_decs {
+                        out.push(Instr::Dec {
+                            x: v,
+                            n: 1,
+                            check: true,
+                            persistent: true,
+                        });
+                    }
+                    continue;
+                }
+                if let Some(cname) = const_paps.get(&pv)
+                    && let Some(cd) = lookup(cname)
+                    && let Some((prefix, g, cap_args)) = extract_const_pap(&cd)
+                    && let Some((target_name, decl)) = resolve_unboxed_pap_target(&g, lookup)
+                    && let Decl::Fdecl {
+                        params, ty: gty, ..
+                    } = &*decl
+                    && params.len() == cap_args.len() + call_args.len()
+                {
+                    let mut vmap: HashMap<VarId, Arg> = HashMap::new();
+                    let dummy_body = FnBody {
+                        instrs: prefix,
+                        term: Terminal::Unreachable,
+                    };
+                    let mut dummy_jp = 0;
+                    let renamed_prefix = alpha_rename_body(&dummy_body, next_var, &mut dummy_jp);
+                    for (oi, ni) in dummy_body.instrs.iter().zip(renamed_prefix.instrs.iter()) {
+                        if let (Instr::Vdecl(ox, _, _), Instr::Vdecl(nx, _, _)) = (oi, ni) {
+                            vmap.insert(*ox, Arg::Var(*nx));
+                        }
+                    }
+                    let mapped_caps: Vec<Arg> = cap_args
+                        .iter()
+                        .map(|a| match a {
+                            Arg::Var(v) => vmap.get(v).cloned().unwrap_or(Arg::Var(*v)),
+                            Arg::Erased => Arg::Erased,
+                        })
+                        .collect();
+                    out.extend(renamed_prefix.instrs);
+                    let mut all_args = Vec::with_capacity(params.len());
+                    let mut post_decs: Vec<VarId> = Vec::new();
+                    let n_caps = mapped_caps.len();
+                    for (idx, (p, a)) in params
+                        .iter()
+                        .zip(mapped_caps.iter().chain(call_args.iter()))
+                        .enumerate()
+                    {
+                        let is_cap = idx < n_caps;
+                        if p.ty == IrType::Erased {
+                            all_args.push(Arg::Erased);
+                            if !is_cap && let Arg::Var(v) = a {
+                                post_decs.push(*v);
+                            }
+                        } else {
+                            if is_cap
+                                && !p.borrow
+                                && let Arg::Var(v) = a
+                            {
+                                out.push(Instr::Inc {
+                                    x: *v,
+                                    n: 1,
+                                    check: true,
+                                    persistent: true,
+                                });
+                            }
+                            all_args.push(a.clone());
+                            if !is_cap
+                                && p.borrow
+                                && let Arg::Var(v) = a
+                            {
+                                post_decs.push(*v);
+                            }
+                        }
+                    }
+                    consumed_paps.insert(pv);
+                    *changed = true;
+                    slean_base::logln!(
+                        "jit",
+                        "cross-inline pap-beta: const {} -> {}",
+                        cname,
+                        target_name
+                    );
+                    out.push(Instr::Vdecl(
+                        r,
+                        gty.clone(),
+                        Expr::Fap(target_name, all_args),
+                    ));
+                    for v in post_decs {
+                        out.push(Instr::Dec {
+                            x: v,
+                            n: 1,
+                            check: true,
+                            persistent: true,
+                        });
+                    }
+                    continue;
+                }
+                out.push(Instr::Vdecl(r, rty, Expr::Ap(pv, call_args)));
+            }
+            Instr::Dec { x, n: 1, .. } if local_paps.contains_key(&x) => {
+                // Non-`Ap` error/early-exit path dropping `pv`: drop each captured arg instead!
+                let (_, cap_args) = &local_paps[&x];
+                for a in cap_args {
+                    if let Arg::Var(v) = a {
+                        out.push(Instr::Dec {
+                            x: *v,
+                            n: 1,
+                            check: true,
+                            persistent: true,
+                        });
+                    }
+                }
+                consumed_paps.insert(x);
+                *changed = true;
+            }
+            Instr::Dec { x, .. } if const_paps.contains_key(&x) => {
+                // Persistent constant closure `Dec` is a no-op!
+                consumed_paps.insert(x);
+                *changed = true;
+            }
+            Instr::Inc { x, .. } if const_paps.contains_key(&x) => {
+                // Persistent constant closure `Inc` is a no-op!
+                *changed = true;
+            }
+            other => out.push(other),
+        }
+    }
+
+    let term = match b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty,
+            alts: alts
+                .into_iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(
+                        ci,
+                        beta_reduce_paps_go(
+                            ab,
+                            local_names,
+                            eligible_local_paps,
+                            eligible_const_paps,
+                            &local_paps,
+                            &const_paps,
+                            consumed_paps,
+                            lookup,
+                            next_var,
+                            changed,
+                        ),
+                    ),
+                    Alt::Default(ab) => Alt::Default(beta_reduce_paps_go(
+                        ab,
+                        local_names,
+                        eligible_local_paps,
+                        eligible_const_paps,
+                        &local_paps,
+                        &const_paps,
+                        consumed_paps,
+                        lookup,
+                        next_var,
+                        changed,
+                    )),
+                })
+                .collect(),
+        },
+        t => t,
+    };
+
+    if !declared_here.is_empty() {
+        out.retain(|i| {
+            !matches!(
+                i,
+                Instr::Vdecl(x, _, Expr::Pap(..) | Expr::Fap(..))
+                    if declared_here.contains(x) && consumed_paps.contains(x)
+            )
+        });
+    }
+
+    FnBody { instrs: out, term }
 }
 
 fn jp_discriminates_param(ps: &[Param], jb: &FnBody) -> Option<usize> {
@@ -3021,7 +3559,12 @@ mod tests {
 
         let funcs = vec![caller];
         let helper_map: HashMap<Name, Arc<Decl>> = [(helper.name().clone(), helper)].into();
-        let plan = optimize_module(&funcs, &|n| helper_map.get(n).cloned(), &|_| None);
+        let plan = optimize_module(
+            &funcs,
+            &HashSet::new(),
+            &|n| helper_map.get(n).cloned(),
+            &|_| None,
+        );
 
         let rw = plan
             .rewritten
@@ -3237,7 +3780,7 @@ mod tests {
         );
 
         let funcs = vec![loop_fn];
-        let plan = optimize_module(&funcs, &|_| None, &|_| None);
+        let plan = optimize_module(&funcs, &HashSet::new(), &|_| None, &|_| None);
 
         let worker = plan
             .clones
@@ -3297,7 +3840,7 @@ mod tests {
             },
         );
         let funcs = vec![non_tail];
-        let plan = optimize_module(&funcs, &|_| None, &|_| None);
+        let plan = optimize_module(&funcs, &HashSet::new(), &|_| None, &|_| None);
         assert!(
             plan.clones.is_empty(),
             "negative control: non-tail recursion must NOT produce _slean_loop"
@@ -3396,7 +3939,7 @@ mod tests {
                 None
             }
         };
-        let plan = optimize_module(&[loop_fn], &|_| None, &facts);
+        let plan = optimize_module(&[loop_fn], &HashSet::new(), &|_| None, &facts);
         let worker = plan
             .clones
             .iter()
@@ -3415,6 +3958,253 @@ mod tests {
         assert!(
             worker_callees.contains(&Name::from_dotted("Impure.read")),
             "non-pure call must remain inside worker loop body"
+        );
+    }
+
+    /// spec 015 FR23: Single-use `Pap(g._boxed, caps)` + `Ap(pv, args)` beta-reduces directly to
+    /// `Fap(g, caps ++ args)` with exact borrowed-param `Dec` parity — and skips partial-arity
+    /// applications so `Dec(pv)` on another arm never deletes a live `Pap`.
+    #[test]
+    fn pap_ap_beta_reduction_folds_full_arity_and_skips_partial_arity() {
+        let lam_base = mk_fdecl(
+            "Test.lam",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: true,
+                    ty: IrType::Object,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Erased,
+                },
+            ],
+            IrType::Object,
+            FnBody {
+                instrs: vec![],
+                term: Terminal::Ret(Arg::Var(1)),
+            },
+        );
+        let lam_boxed = mk_fdecl(
+            "Test.lam._boxed",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+            ],
+            IrType::Object,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    3,
+                    IrType::Object,
+                    Expr::Fap(
+                        Name::from_dotted("Test.lam"),
+                        vec![Arg::Var(1), Arg::Erased],
+                    ),
+                )],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+        let caller_full = mk_fdecl(
+            "Test.callerFull",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+            ],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Pap(Name::from_dotted("Test.lam._boxed"), vec![Arg::Var(1)]),
+                    ),
+                    Instr::Vdecl(4, IrType::Object, Expr::Ap(3, vec![Arg::Var(2)])),
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+        );
+        // Partial arity (only 1 total arg for 2-param `Test.lam._boxed`), with `Dec(3)` in other arm:
+        // must NOT strip `Pap` or rewrite `Dec(3)`!
+        let caller_partial = mk_fdecl(
+            "Test.callerPartial",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::UInt8,
+                },
+            ],
+            IrType::Object,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    3,
+                    IrType::Object,
+                    Expr::Pap(Name::from_dotted("Test.lam._boxed"), vec![]),
+                )],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 2,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            mk_ctor("Bool.false", 0, 0),
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    4,
+                                    IrType::Object,
+                                    Expr::Ap(3, vec![Arg::Var(1)]),
+                                )],
+                                term: Terminal::Ret(Arg::Var(4)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            mk_ctor("Bool.true", 1, 0),
+                            FnBody {
+                                instrs: vec![Instr::Dec {
+                                    x: 3,
+                                    n: 1,
+                                    check: true,
+                                    persistent: true,
+                                }],
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let all = vec![
+            lam_base.clone(),
+            lam_boxed.clone(),
+            caller_full,
+            caller_partial,
+        ];
+        let lookup =
+            |n: &Name| -> Option<Arc<Decl>> { all.iter().find(|d| d.name() == n).cloned() };
+        let plan = optimize_module(&all, &HashSet::new(), &lookup, &|_| None);
+        let rw_full = plan
+            .rewritten
+            .get(&Name::from_dotted("Test.callerFull"))
+            .expect("full-arity Pap+Ap must beta-reduce");
+        let Decl::Fdecl {
+            body: full_body, ..
+        } = rw_full
+        else {
+            panic!("expected Fdecl");
+        };
+        assert!(
+            !full_body
+                .instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Vdecl(_, _, Expr::Pap(..) | Expr::Ap(..)))),
+            "Pap and Ap must both be eliminated"
+        );
+        assert!(
+            full_body
+                .instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Dec { x: 1, .. })),
+            "borrowed param 1 must receive post-Fap Dec for exact Pap/Ap ownership parity"
+        );
+        assert!(
+            !plan
+                .rewritten
+                .contains_key(&Name::from_dotted("Test.callerPartial")),
+            "partial-arity Ap must NOT beta-reduce or delete Pap"
+        );
+
+        // R5-3: Cross-module nullary const Pap referencing another module's Linkage::Local
+        // `._closed_*` constant must NOT beta-reduce into the caller!
+        let foreign_closed = mk_fdecl(
+            "OtherMod.foo._closed_0",
+            vec![],
+            IrType::Object,
+            FnBody {
+                instrs: vec![],
+                term: Terminal::Ret(Arg::Erased),
+            },
+        );
+        let foreign_const_pap = mk_fdecl(
+            "OtherMod.constPap",
+            vec![],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        1,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("OtherMod.foo._closed_0"), vec![]),
+                    ),
+                    Instr::Vdecl(
+                        2,
+                        IrType::Object,
+                        Expr::Pap(Name::from_dotted("Test.lam._boxed"), vec![Arg::Var(1)]),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+        );
+        let caller_foreign = mk_fdecl(
+            "Test.callerForeignConst",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        2,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("OtherMod.constPap"), vec![]),
+                    ),
+                    Instr::Vdecl(3, IrType::Object, Expr::Ap(2, vec![Arg::Var(1)])),
+                ],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+        let local_only = vec![lam_base, lam_boxed, caller_foreign];
+        let ext_lookup = |n: &Name| -> Option<Arc<Decl>> {
+            local_only
+                .iter()
+                .find(|d| d.name() == n)
+                .cloned()
+                .or_else(|| {
+                    [&foreign_closed, &foreign_const_pap]
+                        .into_iter()
+                        .find(|d| d.name() == n)
+                        .cloned()
+                })
+        };
+        let plan_r53 = optimize_module(&local_only, &HashSet::new(), &ext_lookup, &|_| None);
+        assert!(
+            !plan_r53
+                .rewritten
+                .contains_key(&Name::from_dotted("Test.callerForeignConst")),
+            "R5-3: cross-module const Pap referencing foreign ._closed_* must NOT beta-reduce"
         );
     }
 }

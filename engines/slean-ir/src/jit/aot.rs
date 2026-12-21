@@ -1019,8 +1019,11 @@ fn compile_module_with(
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
     let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
     let cross_plan = if executable {
+        let local_const_names: std::collections::HashSet<Name> =
+            consts.iter().map(|(d, _, _)| d.name().clone()).collect();
         Some(crate::opt::cross_inline::optimize_module(
             &funcs,
+            &local_const_names,
             &|f: &Name| env.decl(f),
             &|f: &Name| env.facts(f),
         ))
@@ -1281,7 +1284,19 @@ fn compile_module_with(
         }
     }
     for (d, init, sig) in &consts {
-        jit.define_as(d, *init, sig.clone())?;
+        let d_eff = flat_arr_plan
+            .as_ref()
+            .and_then(|fp| fp.rewritten.get(d.name()))
+            .map(|rw| Arc::new(rw.clone()))
+            .unwrap_or_else(|| d.clone());
+        if let Some(fp) = &flat_arr_plan
+            && let Some(fann) = fp.annotations.get(d.name())
+        {
+            jit.flat_ann = fann.clone();
+        }
+        let r = jit.define_as(&d_eff, *init, sig.clone());
+        jit.flat_ann = Default::default();
+        r?;
     }
     jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
