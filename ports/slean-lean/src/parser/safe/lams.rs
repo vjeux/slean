@@ -10,8 +10,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::parser::types::{
-    CacheableParserContext, CacheableParserContextApi as _, ParserCacheApi as _, ParserState,
-    ParserStateApi as _,
+    CacheableParserContext, CacheableParserContextApi as _, ParserCacheApi as _, ParserInfo,
+    ParserInfoApi as _, ParserState, ParserStateApi as _,
 };
 use lean_types::prelude::*;
 
@@ -19,6 +19,41 @@ use lean_types::prelude::*;
 // start-up (the token and kind tables), so no argument vector and no generic `lean_apply_m`.
 fn app1(f: &Obj, a: Obj) -> Obj {
     Closure::cast_ref(f).apply1(a)
+}
+
+thread_local! {
+    /// spec 023 FR90: the collectors the running [`collect`] applied, by address.
+    static COLLECTED: std::cell::RefCell<Option<rustc_hash::FxHashSet<usize>>> = Default::default();
+}
+
+/// spec 023 FR90: `collector init`, each collector it composes applied once (a parser reached again
+/// adds what the token list or the kind set already holds; Lean's walk repeats every shared one).
+pub fn collect(collector: &Obj, init: Obj) -> Obj {
+    let outer = COLLECTED.with(|c| c.replace(Some(Default::default())));
+    let r = app1(collector, init);
+    COLLECTED.with(|c| *c.borrow_mut() = outer);
+    r
+}
+
+/// `info.collectTokens []` ([`collect`]).
+pub fn tokens_of(info: &ParserInfo) -> lean_types::List<LString> {
+    let nil = lean_types::List::<LString>::nil().into_obj();
+    Value::from_obj(collect(info.collect_tokens(), nil))
+}
+
+/// `info.collectKinds init` ([`collect`]).
+pub fn kinds_of<T: Value>(info: &ParserInfo, init: T) -> T {
+    T::from_obj(collect(info.collect_kinds(), init.into_obj()))
+}
+
+/// A part of a composed collector within [`collect`]: `s` itself when applied already.
+fn collect_part(f: &Obj, s: Obj) -> Obj {
+    let again = COLLECTED.with(|c| {
+        c.borrow_mut()
+            .as_mut()
+            .is_some_and(|set| !set.insert(f.addr()))
+    });
+    if again { s } else { app1(f, s) }
 }
 
 fn app2(f: &Obj, a: Obj, b: Obj) -> Obj {
@@ -32,12 +67,12 @@ fn ctx(o: Obj) -> CacheableParserContext {
 /// `andthenInfo`'s `fun s => g (f s)` (collectTokens).
 #[lean_obj::lean_export("Lean.Parser.andthenInfo._lam_0")]
 pub fn andthen_info_lam_0(f: Obj, g: Obj, s: Obj) -> Obj {
-    app1(&g, app1(&f, s))
+    collect_part(&g, collect_part(&f, s))
 }
 /// `andthenInfo`'s `fun s => g (f s)` (collectKinds).
 #[lean_obj::lean_export("Lean.Parser.andthenInfo._lam_1")]
 pub fn andthen_info_lam_1(f: Obj, g: Obj, s: Obj) -> Obj {
-    app1(&g, app1(&f, s))
+    collect_part(&g, collect_part(&f, s))
 }
 /// `binNumberFn`'s `fun c => c == '0' || c == '1'`.
 #[lean_obj::lean_export("Lean.Parser.binNumberFn._lam_0", boxed)]
@@ -80,7 +115,7 @@ pub fn many1_unbox_lam_0(stx: &Obj) -> Obj {
 /// `nodeInfo n p`'s `fun s => (p.collectKinds s).insert n`.
 #[lean_obj::lean_export("Lean.Parser.nodeInfo._lam_0")]
 pub fn node_info_lam_0(f: Obj, n: Obj, s: Obj) -> Obj {
-    let kinds = app1(&f, s);
+    let kinds = collect_part(&f, s);
     super::entries::syntax_node_kind_set_insert(Value::from_obj(kinds), Value::from_obj(n))
         .into_obj()
 }

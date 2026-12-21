@@ -307,6 +307,7 @@ pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
 /// `getOptionDecls`: every registered option (an `IO` caller has no environment to see them by).
 #[lean_obj::lean_export("Lean.getOptionDecls", io, boxed)]
 pub fn get_option_decls() -> Result<Obj, IoError> {
+    slean_leanobj::port::environment_needed(); // spec 035 FR33: a program's deferred modules' too
     option_decls(None)
 }
 /// `getOptionDecls` as `env` sees them, when there is one: the builtin options and its imports'

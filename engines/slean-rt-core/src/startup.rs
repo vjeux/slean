@@ -150,6 +150,17 @@ unsafe fn register_interpreter_prefer_native() {
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
+/// spec 035 FR33: whether `lean_initialize` leaves the `Lean` package's modules but the core the
+/// runtime calls to the program's initializer and its first use ([`defer_lean_package`]).
+static LEAN_DEFERRED: AtomicBool = AtomicBool::new(false);
+
+/// spec 035 FR33: makes `lean_initialize` initialize, of the `Lean` package, only the core the
+/// runtime calls (a program's library setup, which runs first, asks it: the program's own
+/// initializer runs its imports', and what initializes the rest on first use is the setup's).
+pub fn defer_lean_package() {
+    LEAN_DEFERRED.store(true, Ordering::SeqCst);
+}
+
 /// `initialize_impl`
 unsafe fn initialize_impl(minimal: bool) {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
@@ -178,8 +189,14 @@ unsafe fn initialize_impl(minimal: bool) {
             initialize_minimal_core(builtin);
         } else {
             // Initializing `Lean` registers the builtin elaborators and attributes, which live in
-            // leaf modules nothing imports.
-            consume_io_result(initialize_Lean(builtin));
+            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
+            // `libleanshared` initializes the core the runtime calls here and its own imports from
+            // its initializer, the rest of `Lean` when it first needs it.
+            if LEAN_DEFERRED.load(Ordering::SeqCst) {
+                initialize_minimal_core(builtin);
+            } else {
+                consume_io_result(initialize_Lean(builtin));
+            }
             // spec 035 FR10: in a program linked against slean's libleanshared, the shims of the
             // Lean functions the library's Rust ports never define, compiled from IR: the stock
             // toolchain's bundled programs' (linked into the library, exported as

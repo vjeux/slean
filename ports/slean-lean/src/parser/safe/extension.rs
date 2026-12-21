@@ -197,8 +197,7 @@ pub fn add_parser_tokens(
     info: &ParserInfo,
 ) -> Except<LString, Trie<LString>> {
     use lean_types::init::prelude::ExceptView;
-    let collect = lean_obj::closure::Closure::from_obj(info.collect_tokens().clone());
-    let new_tokens = List::<LString>::from_obj(collect.apply1(List::<LString>::nil().into_obj()));
+    let new_tokens = super::lams::tokens_of(info);
     let mut tokens = token_table;
     for tk in new_tokens.iter() {
         match add_token_config(tokens, tk).view() {
@@ -1745,7 +1744,7 @@ pub fn add_builtin_parser(
     p: Parser,
     prio: Nat,
 ) -> IoResult<()> {
-    use lean_types::lean::parser::types::{ParserApi, ParserInfoApi};
+    use lean_types::lean::parser::types::ParserApi;
     let p = crate::parser::safe::extension::eval_inside_quot(decl_name.clone(), p);
     let r: lean_obj::monad::LeanRef<ParserCategories> = builtin_ref(
         crate::lean_globals::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get(),
@@ -1758,8 +1757,7 @@ pub fn add_builtin_parser(
     let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> = builtin_ref(
         crate::lean_globals::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get(),
     )?;
-    let collect = lean_obj::closure::Closure::from_obj(p.info().collect_kinds().clone());
-    kinds.modify(|s| SyntaxNodeKindSet::from_obj(collect.apply1(s.into_obj())));
+    kinds.modify(|s| super::lams::kinds_of(p.info(), s));
     update_builtin_tokens(p.info(), &decl_name)
 }
 
@@ -2417,7 +2415,7 @@ pub fn parser_attribute_add(
     use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
     use lean_types::lean::message::MessageDataApi as _;
     use lean_types::lean::parser::extension::EntryApi as _;
-    use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
+    use lean_types::lean::parser::types::ParserApi as _;
     use slean_core_free::env_of;
     use slean_rt::containers::phash_map::PersistentHashMapExt as _;
     let prio = crate::env::attributes::get_prio(m, stx)?;
@@ -2436,10 +2434,7 @@ pub fn parser_attribute_add(
         }
     };
     let info = parser.info().clone();
-    let tokens: List<LString> = List::from_obj(
-        lean_obj::closure::Closure::from_obj(info.collect_tokens().clone())
-            .apply1(List::<LString>::nil().into_obj()),
-    );
+    let tokens = super::lams::tokens_of(&info);
     for token in tokens.iter() {
         match add_token(m, token.clone(), attr_kind) {
             Ok(()) => {}
@@ -2464,10 +2459,7 @@ pub fn parser_attribute_add(
             }
         }
     }
-    let kinds: PersistentHashMap<Name, Obj> = PersistentHashMap::from_obj(
-        lean_obj::closure::Closure::from_obj(info.collect_kinds().clone())
-            .apply1(PersistentHashMap::<Name, Obj>::empty().into_obj()),
-    );
+    let kinds = super::lams::kinds_of(&info, PersistentHashMap::<Name, Obj>::empty());
     let kinds: Vec<Name> = kinds.foldl(Vec::new(), |mut v, k, _| {
         v.push(k.clone());
         v
@@ -2875,8 +2867,7 @@ pub fn eval_parser_const_unsafe_rs(
     let ictx = ImportCtx::mk(env, opts);
     match mk_parser_of_constant(&categories, decl_name, ictx.as_obj()) {
         Ok((_, p)) => {
-            let collect = lean_obj::closure::Closure::from_obj(p.info().collect_tokens().clone());
-            let toks = List::<LString>::from_obj(collect.apply1(List::<LString>::nil().into_obj()));
+            let toks = super::lams::tokens_of(p.info());
             let pf = b::pfn(&p);
             super::types::with_reset_cache_fn(
                 |c, s| {

@@ -1,5 +1,7 @@
-//! spec 031 FR85, FR124: the language server's watchdog (`lean --server`) starts with the
-//! modules its start reads initialized and Lean's frontend deferred until it is first needed.
+//! spec 031 FR85, FR124, spec 035 FR33: processes that start with part of the `Lean` package's module
+//! initializers deferred until first needed: the language server's watchdog (`lean --server`), and
+//! programs linked against slean's `libleanshared` (spec 035 FR10), whose own imports' initializers
+//! run as Lean's generated `main` runs them while the rest of `Lean` waits.
 //!
 //! The watchdog answers `initialize`, takes `initialized`, and on `shutdown` and `exit` ends,
 //! with nothing of the frontend (the parsers, elaborators, tactics, simprocs and linters, whose
@@ -64,6 +66,20 @@ fn independent(module: &str) -> bool {
 /// Whether initializers were deferred at start-up, which [`ensure_frontend`] then runs.
 static DEFERRED: AtomicBool = AtomicBool::new(false);
 
+/// spec 035 FR33: a program linked against slean's `libleanshared` (from its library setup, which
+/// `lean_initialize` runs first): `lean_initialize` initializes the runtime, `Init`, `Std` and the
+/// core the runtime calls, and the program's own initializer then its imports, as stock Lean's
+/// generated `main` does; the rest of `Lean` (the builtin parsers, elaborators, tactics and
+/// attributes of modules the program does not import) initializes when the program first makes an
+/// environment, reads the options' declarations, or reads a global one of those modules sets.
+pub fn defer_for_program() {
+    DEFERRED.store(true, Ordering::SeqCst);
+    slean_rt::startup::defer_lean_package();
+    slean_leanobj::port::set_frontend_hook(ensure_frontend);
+    lean_obj::ffi::set_unset_hook(ensure_frontend);
+    slean_leanobj::port::set_environment_hook(ensure_frontend);
+}
+
 /// The packages initialized for the watchdog (`slean_rt::startup::set_initializer`): the runtime,
 /// `Init`, `Std` and the core the runtime calls, [`ROOTS`], the shell's and the watchdog's own
 /// modules; the rest of `Lean` deferred ([`ensure_frontend`]).
@@ -95,7 +111,7 @@ pub fn initialize() {
 /// The deferred modules' initializers, once, `IO.initializing` set meanwhile so that their builtin
 /// registrations succeed as at start-up. A caller on another thread waits for them; an initializer
 /// that reads a deferred global on the initializing thread gets it as it stands.
-fn ensure_frontend() {
+pub fn ensure_frontend() {
     static DONE: AtomicBool = AtomicBool::new(false);
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     thread_local! {
@@ -115,11 +131,13 @@ fn ensure_frontend() {
     }
     INITIALIZING.with(|i| i.set(true));
     let start = std::time::Instant::now();
+    // (`IO.initializing` as it was after: a read during a program's own initializers leaves it on.)
+    let was = lean_types::externs::init::system::io::initializing();
     slean_rt::io::slean_io_set_initializing(1);
     if lean_obj::closure::decode_est_out(initialize_lean(1)).is_err() {
-        eprintln!("lean --server: initializing Lean's frontend failed");
+        eprintln!("slean: initializing Lean's frontend failed");
     }
-    slean_rt::io::slean_io_set_initializing(0);
+    slean_rt::io::slean_io_set_initializing(u8::from(was));
     INITIALIZING.with(|i| i.set(false));
     DONE.store(true, Ordering::SeqCst);
     slean_base::logln!(

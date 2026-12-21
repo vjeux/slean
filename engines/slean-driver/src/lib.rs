@@ -23,15 +23,15 @@ mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
 mod cadical_search;
+/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(feature = "slean-runtime")]
+mod deferred_init;
 mod export;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-#[cfg(feature = "slean-runtime")]
-mod server_init;
 mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
@@ -124,6 +124,13 @@ pub fn library_setup() {
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
+        // spec 035 FR33: the rest of `Lean` waits for the program's first use of it (not in slean's
+        // own binary, which exports this setup too: its `lean`, `lake` and servers initialize as
+        // before, the watchdog by its own initializer).
+        #[cfg(feature = "slean-runtime")]
+        if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+            deferred_init::defer_for_program();
+        }
     });
 }
 
@@ -162,8 +169,13 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether this process is slean's own binary ([`main`]), not a program linked against its
+/// `libleanshared` (spec 035 FR10), whose generated `main` runs [`library_setup`] first.
+static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
+    SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
     // starts (its session server, whose sessions the workers are, and the workers' shims; the
     // flag is inherited) map no transparent huge page.
@@ -388,8 +400,8 @@ pub fn main() {
     }
     // spec 031 FR85: the language server's watchdog defers Lean's frontend until it is needed.
     #[cfg(feature = "slean-runtime")]
-    if server_init::is_watchdog(&args) {
-        slean_rt::startup::set_initializer(server_init::initialize);
+    if deferred_init::is_watchdog(&args) {
+        slean_rt::startup::set_initializer(deferred_init::initialize);
     }
     match slean_frontend::lean_main_with(&args) {
         Some(code) => {

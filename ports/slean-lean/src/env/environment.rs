@@ -4536,6 +4536,7 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
             "environment objects cannot be created during initialization",
         ));
     }
+    slean_leanobj::port::environment_needed(); // spec 035 FR33: a program's deferred modules' too
     let exts = env_ext_mk_initial_ext_states()?;
     let header = lean_types::compat::env_header_mk(
         trust_level,
