@@ -262,6 +262,12 @@ pub fn interp_decl_row(
     Some(found)
 }
 
+/// spec 015 FR70: each imported module's IR declarations, by its index, as imported
+/// ([`crate::env::environment::imported_ir_entries`]).
+pub fn imported_ir_entries(env: &LeanEnvironment) -> LArray<LArray<Obj>> {
+    crate::env::environment::imported_ir_entries(decl_map_ext(), env)
+}
+
 fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     LArray::<Decl>::from_obj(
         crate::env::environment::get_module_entries(
