@@ -1,4 +1,4 @@
-//! `Lean.Meta.Match.Value` (Lean v4.37.0's `Lean/Meta/Match/Value.lean`): which terms the match
+//! `Lean.Meta.Match.Value` (Lean v4.38.0-rc2's `Lean/Meta/Match/Value.lean`): which terms the match
 //! compiler splits on with `caseValues`, and their normal forms (`normMatchValue`).
 
 use crate::meta::basic::MetaM;
@@ -26,6 +26,9 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     if lv::get_string_value_q(&e).is_some() {
         return Ok(true);
     }
+    if lv::get_byte_array_value_q(&e).is_some() {
+        return Ok(true);
+    }
     if lv::get_char_value_q(m, &e)?.is_some() {
         return Ok(true);
     }
@@ -39,6 +42,18 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         return Ok(true);
     }
     if lv::get_uint64_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_int8_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_int16_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_int32_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_int64_value_q(m, &e)?.is_some() {
         return Ok(true);
     }
     if crate::meta::lit_values::exports::get_float_value_q(m, e.clone())?

@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Eqns.lean` (Copyright (c) 2022 Microsoft
+//! Port of Lean v4.38.0-rc2's `src/Lean/Elab/PreDefinition/Eqns.lean` (Copyright (c) 2022 Microsoft
 //! Corporation, Apache 2.0): the equation-lemma generator shared by the recursion compilers: the
 //! left-hand side steps (`unfoldLHS`, `rwMatcherApp?`, `rwMatcherLHS?`), the proof loop
 //! (`mkEqnProof`), the normalization of the right-hand side (`normalizeEqn`, its `simp` callbacks
@@ -309,6 +309,78 @@ fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
     out
 }
 
+/// `simpOverlapHyp? type`: the type of an overlap hypothesis `∀ zs, e₁ → … → eₙ → False`, each `eᵢ`
+/// equating a discriminant and a pattern with variables `zs`, with the equalities `unifyDiscrEqs`
+/// resolves removed (and the variables they determine). `none` when some `eᵢ` is contradictory
+/// (the hypothesis holds trivially); `type` itself when it has no such form, or when resolving an
+/// equality would replace a variable not in `zs`.
+pub fn simp_overlap_hyp_q(m: &mut MetaM<'_>, ty: &Expr) -> Res<Option<Expr>> {
+    /// `simpOverlapHyp?.hasCandidate`: some `eᵢ` is an equality `unifyDiscrEqs` considers.
+    fn has_candidate(e: &Expr) -> bool {
+        match e.view() {
+            ExprView::ForallE {
+                binder_type: d,
+                body: b,
+                ..
+            } => {
+                let is_var =
+                    |e: &Expr| matches!(e.view(), ExprView::Fvar { .. } | ExprView::Bvar { .. });
+                let here = match eq_q(d) {
+                    Some((_, lhs, rhs)) => !is_var(&lhs) && !is_var(&rhs),
+                    None => crate::data::util::recognizers::heq_q(d).get().is_some(),
+                };
+                here || has_candidate(b)
+            }
+            _ => false,
+        }
+    }
+    let body = crate::data::vocab::expr::get_forall_body(ty);
+    if !(crate::data::vocab::expr::is_const_of(&body, N_FALSE.get()) && has_candidate(ty)) {
+        return Ok(Some(ty.clone()));
+    }
+    let outer = m.lctx().clone();
+    let saved = m.save_state()?;
+    let r = (|| -> Res<Option<Expr>> {
+        let mvar = crate::meta::imports::mk_fresh_expr_mvar(
+            m,
+            Some(ty.clone()),
+            lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+            Name::anonymous(),
+        )?;
+        let (_, g) = crate::meta::meta_tactic::intro::intros(
+            m,
+            &crate::data::vocab::expr::mvar_id_bang(&mvar),
+        )?;
+        let Some(g) = unify_discr_eqs(m, &g, Some(&outer))? else {
+            return Ok(None);
+        };
+        with_context(m, &g, |m| {
+            let lctx = m.lctx().clone();
+            let outer_ids = crate::data::vocab::local_context::get_fvar_ids(&outer);
+            if !outer_ids
+                .iter()
+                .all(|id| crate::data::vocab::local_context::contains(&lctx, id))
+            {
+                return Ok(Some(ty.clone()));
+            }
+            let fvars: Vec<Expr> = crate::data::vocab::local_context::get_fvar_ids(&lctx)
+                .iter()
+                .filter(|id| !crate::data::vocab::local_context::contains(&outer, id))
+                .map(|id| Expr::fvar(id.clone()))
+                .collect();
+            let f = crate::sym::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
+                m,
+                &fvars,
+                Expr::r#const(N_FALSE.get().clone(), lean_types::List::nil()),
+            )?;
+            Ok(Some(m.instantiate_mvars(f)))
+        })
+    })();
+    // `finally saved.restore`
+    m.restore(&saved)?;
+    r
+}
+
 /// `simpEqnType eqnType`: `namedPattern`s and trivial hypotheses eliminated from an equation.
 pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
     let ty0 = m.instantiate_mvars(eqn_type.clone());
@@ -380,6 +452,18 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
                             let refl = crate::meta::app_builder::exports::mk_eq_refl(m, lhs)?;
                             ty = crate::data::vocab::expr2::replace_fvar(&ty, y.clone(), &refl);
                             continue;
+                        }
+                    }
+                }
+                if !crate::meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                    let y_ty = m.infer_type(y.clone())?;
+                    match simp_overlap_hyp_q(m, &y_ty)? {
+                        None => continue,
+                        Some(y_ty2) => {
+                            if !eqv(&y_ty2, &y_ty) {
+                                ty = crate::env::core_m_ops::mk_arrow(m.inner_mut(), y_ty2, ty)?;
+                                continue;
+                            }
                         }
                     }
                 }
@@ -698,6 +782,11 @@ crate::name! {
     N_UINT16 = "UInt16",
     N_UINT32 = "UInt32",
     N_UINT64 = "UInt64",
+    N_INT8 = "Int8",
+    N_INT16 = "Int16",
+    N_INT32 = "Int32",
+    N_INT64 = "Int64",
+    N_FALSE = "False",
     N_FIN = "Fin",
     N_BIT_VEC = "BitVec",
     N_CONGR_ARG = "congrArg",
@@ -748,6 +837,10 @@ pub fn is_lit_candidate(e: &Expr) -> bool {
             N_UINT16.get(),
             N_UINT32.get(),
             N_UINT64.get(),
+            N_INT8.get(),
+            N_INT16.get(),
+            N_INT32.get(),
+            N_INT64.get(),
         ];
         if consts.iter().any(|k| match_app(ty, k, 0).is_some()) {
             return true;
@@ -761,7 +854,14 @@ pub fn is_lit_candidate(e: &Expr) -> bool {
         return false;
     }
     if let Some(a) = match_app(e, N_NEG_NEG.get(), 3) {
-        return crate::data::vocab::expr::is_const_of(&a[0], N_INT.get());
+        let consts = [
+            N_INT.get(),
+            N_INT8.get(),
+            N_INT16.get(),
+            N_INT32.get(),
+            N_INT64.get(),
+        ];
+        return consts.iter().any(|k| match_app(&a[0], k, 0).is_some());
     }
     if match_app(e, N_CHAR_OF_NAT.get(), 1).is_some() {
         return true;
@@ -939,6 +1039,291 @@ pub fn rw_matcher_lhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarI
     })
 }
 
+// ------------------------------------------------------------------ skipping `reduceRecMatcher?`
+
+/// `matchesAnyTerm p`: the pattern `p` (from the type of a matcher alternative, its variables
+/// loose bound variables) matches any term: a variable, or a constructor of a structure with eta
+/// (`hasEta`) applied to such patterns. The test is syntactic.
+pub fn matches_any_term(m: &mut MetaM<'_>, p: &Expr) -> Res<bool> {
+    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
+    if matches!(p.view(), ExprView::Bvar { .. }) {
+        return Ok(true);
+    }
+    let f = crate::data::vocab::expr::get_app_fn(p);
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(false);
+    };
+    let ci = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    let ConstantInfoView::CtorInfo { val: ctor_val } = ci.view() else {
+        return Ok(false);
+    };
+    if !crate::env::structure::has_eta(m.env(), ctor_val.induct().clone()) {
+        return Ok(false);
+    }
+    let args = crate::data::vocab::expr::get_app_args(p.clone());
+    let num_params = ctor_val.num_params().to_u64().unwrap_or(u64::MAX) as usize;
+    for arg in args.iter().skip(num_params) {
+        if !matches_any_term(m, arg)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `skipMatcherReduction app`: `simpEqn` must not try `reduceRecMatcher?` at the matcher
+/// application `app` (which unfolds the matcher and uses `whnf`, expensive with many
+/// alternatives): every discriminant is a literal, a free variable that is not a let-variable, or
+/// one whose patterns all match any term (`matchesAnyTerm`), and some discriminant has a pattern
+/// that does not.
+pub fn skip_matcher_reduction(
+    m: &mut MetaM<'_>,
+    app: &lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp,
+) -> Res<bool> {
+    use crate::sym::elab::pre_definition::util::NatExt as _;
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    let info = app.to_matcher_info();
+    let num_discrs = info.num_discrs().to_usize().unwrap_or(usize::MAX);
+    let mut ty = crate::meta::imports::get_const_val(m, app.matcher_name().clone())?
+        .r#type()
+        .clone();
+    let skip = info
+        .num_params()
+        .to_usize()
+        .unwrap_or(usize::MAX)
+        .saturating_add(1)
+        .saturating_add(num_discrs);
+    for _ in 0..skip {
+        let ExprView::ForallE { body, .. } = ty.view() else {
+            return Ok(false);
+        };
+        let b = body.clone();
+        ty = b;
+    }
+    // `any_term[j]`: all patterns for the `j`-th discriminant match any term.
+    let mut any_term = vec![true; num_discrs];
+    for _ in 0..info.alt_infos().len() {
+        let ExprView::ForallE {
+            binder_type, body, ..
+        } = ty.view()
+        else {
+            return Ok(false);
+        };
+        let (d, b) = (binder_type.clone(), body.clone());
+        // The type of an alternative is `∀ fields, motive patterns`.
+        let pats =
+            crate::data::vocab::expr::get_app_args(crate::data::vocab::expr::get_forall_body(&d));
+        for (j, pat) in pats.iter().enumerate() {
+            if !matches_any_term(m, pat)? && j < any_term.len() {
+                // `anyTerm.set! j false`
+                any_term[j] = false;
+            }
+        }
+        ty = b;
+    }
+    for (discr, any) in app.discrs().iter().zip(any_term.iter()) {
+        if !any && lit_value_q(m, discr)?.is_none() {
+            let ExprView::Fvar { fvar_id } = discr.view() else {
+                return Ok(false);
+            };
+            let decl = m.get_fvar_decl(fvar_id)?;
+            if crate::data::vocab::local_context::value_q(&decl, false)
+                .get()
+                .is_some()
+            {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(any_term.iter().any(|a| !a))
+}
+
+/// `unifyDiscrEqs mvarId skip`: the hypotheses `discr = pattern` and `discr ≍ pattern` a matcher
+/// split leaves when a discriminant is not a variable, unified as `cases` does (`unifyEq?`, then
+/// `Cases.unifyEqs?` on the new equalities): `a = b` with neither side a variable, and `a ≍ b`
+/// at definitionally equal types; one that fails is kept. `none` when a hypothesis equates
+/// different constructors or literals (the goal is closed). The hypotheses of `skip` are not
+/// considered.
+pub fn unify_discr_eqs(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    skip: Option<&LocalContext>,
+) -> Res<Option<MVarId>> {
+    with_context(m, mvar_id, |m| {
+        for decl in lctx_decls(&m.lctx().clone()) {
+            let fvar_id = crate::data::vocab::local_context::fvar_id(&decl);
+            if crate::data::vocab::local_context::is_implementation_detail(&decl)
+                || skip.is_some_and(|l| crate::data::vocab::local_context::contains(l, &fvar_id))
+            {
+                continue;
+            }
+            let ty = crate::data::vocab::local_context::ty(&decl);
+            if let Some((_, a, b)) = eq_q(&ty) {
+                if matches!(a.view(), ExprView::Fvar { .. })
+                    || matches!(b.view(), ExprView::Fvar { .. })
+                {
+                    continue;
+                }
+            } else if let Some(p) = crate::data::util::recognizers::heq_q(&ty).get() {
+                let (alpha, beta) = (p.fst().clone(), p.snd().snd().fst().clone());
+                if !m.is_def_eq(alpha, beta)? {
+                    continue;
+                }
+            } else {
+                continue;
+            }
+            let saved = m.save_state()?;
+            let r = (|| -> Res<Option<Option<MVarId>>> {
+                let Some(r) = crate::meta::meta_tactic::unify_eq::unify_eq_q(
+                    m,
+                    mvar_id,
+                    &fvar_id,
+                    crate::meta::meta_tactic::fvar_subst::empty(),
+                    &mut |_, _, _| Ok(false),
+                    None,
+                )?
+                else {
+                    // The goal is closed.
+                    return Ok(None);
+                };
+                use lean_types::lean::meta::tactic::unify_eq::UnifyEqResultApi as _;
+                let n = r.num_new_eqs().to_u64().unwrap_or(u64::MAX) as usize;
+                let rs = crate::tactic::meta::tactic::cases::unify_eqs_q(
+                    m,
+                    n,
+                    r.mvar_id(),
+                    r.subst().clone(),
+                    None,
+                )?;
+                Ok(Some(rs.map(|(g, _)| g)))
+            })();
+            match r {
+                // The goal is closed.
+                Ok(None) | Ok(Some(None)) => return Ok(None),
+                // A subgoal: continue from there.
+                Ok(Some(Some(g))) => return unify_discr_eqs(m, &g, skip),
+                Err(ex) if crate::sym::elab::pre_definition::util::caught(&ex) => {
+                    m.restore(&saved)?;
+                }
+                Err(ex) => return Err(ex),
+            }
+        }
+        Ok(Some(mvar_id.clone()))
+    })
+}
+
+/// `simpMatchEqn? mvarId`: `simpMatch?`, but a matcher application is rewritten with its
+/// equations (`Simp.simpMatchCore`) before reducing it definitionally (`reduceRecMatcher?`), which
+/// is still needed when the equations do not apply (e.g. a `[match_pattern]` definition in the
+/// discriminant).
+pub fn simp_match_eqn_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> {
+    use lean_types::lean::meta::tactic::simp::types::{Methods, MethodsApi as _};
+    with_context(m, mvar_id, |m| {
+        let ty = crate::tactic::meta::tactic::util::get_type(m, mvar_id)?;
+        let target = m.instantiate_mvars(ty);
+        let discharge = crate::tactic::meta::tactic::split_if::mk_discharge_q(m, false)?;
+        let pre = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+            1,
+            |s, mut args| {
+                let e = Expr::from_obj(args.pop().expect("one argument"));
+                simp_match_eqn_pre(s, e)
+                    .map(|r| r.into_obj())
+                    .map_err(|ex| ex.into_obj())
+            },
+        )
+        .into_obj();
+        let methods = Methods::mk(
+            pre,
+            crate::tactic::meta::tactic::split::default_post(),
+            crate::tactic::meta::tactic::split::default_dpre(),
+            crate::tactic::meta::tactic::split::default_dpost(),
+            discharge,
+            true,
+        );
+        let ctx = crate::tactic::meta::tactic::split::get_simp_match_context(m)?;
+        let r = crate::simp::main::exports::main(
+            m,
+            target.clone(),
+            ctx,
+            crate::tactic::meta::tactic::split_if::default_stats(),
+            methods,
+        )?;
+        let g = crate::simp::main::exports::apply_simp_result_to_target(
+            m,
+            mvar_id.clone(),
+            &target,
+            r.fst().clone(),
+        )?;
+        Ok((!g.key_eq(mvar_id)).then_some(g))
+    })
+}
+
+/// `simpMatchEqn?.pre e`.
+fn simp_match_eqn_pre(
+    s: &mut lean_types::monad::MetaSimpM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Step> {
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    use lean_types::lean::meta::tactic::simp::types::{
+        Result as SResult, ResultApi as _, Step, StepView,
+    };
+    let Some(app) = crate::meta_match::match_::matcher_app::basic::match_matcher_app_q(
+        s.inner_mut().inner_mut(),
+        &e,
+        false,
+    )?
+    else {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    };
+    let step =
+        crate::simp::rewrite::exports::simp_match_core(s, app.matcher_name().clone(), e.clone())?;
+    if let StepView::Continue { e_q } = step.view()
+        && e_q.get().is_none()
+    {
+        if let Some(e2) =
+            crate::meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get()
+        {
+            return Ok(Step::done(SResult::mk(
+                e2.clone(),
+                lean_types::Option::none(),
+                true,
+            )));
+        }
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    }
+    Ok(step)
+}
+
+/// `rwLitMatcherLHS? mvarId`: `rwMatcherLHS?`, but only when a discriminant of the matcher
+/// application is a literal (otherwise `rwMatcherApp?` cannot skip alternatives by comparing
+/// literals, and tries them one by one).
+pub fn rw_lit_matcher_lhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> {
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi as _;
+    with_context(m, mvar_id, |m| {
+        let target = get_type_prime(m, mvar_id)?;
+        let Some((_, lhs, _)) = eq_q(&target) else {
+            return Ok(None);
+        };
+        let Some(app) =
+            crate::meta_match::match_::matcher_app::basic::match_matcher_app_q(m, &lhs, false)?
+        else {
+            return Ok(None);
+        };
+        let mut any_lit = false;
+        for d in app.discrs().iter() {
+            if lit_value_q(m, d)?.is_some() {
+                any_lit = true;
+                break;
+            }
+        }
+        if !any_lit {
+            return Ok(None);
+        }
+        rw_matcher_lhs_q(m, mvar_id)
+    })
+}
+
 // ------------------------------------------------------------------ `mkEqnProof` and its `go`
 
 /// `throwError "`rfl` failed"`.
@@ -1046,10 +1431,10 @@ fn mk_eqn_proof_step(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> R
     if crate::elab::pre_definition::eqns_utils::try_contradiction(m, mvar_id.clone())? {
         return Ok(());
     }
-    if let Some(g) = crate::elab::pre_definition::eqns_utils::simp_match_q(m, mvar_id.clone())?
-        .get()
-        .cloned()
-    {
+    if let Some(g) = rw_lit_matcher_lhs_q(m, mvar_id)? {
+        return mk_eqn_proof_go(m, decl_name, &g);
+    }
+    if let Some(g) = simp_match_eqn_q(m, mvar_id)? {
         return mk_eqn_proof_go(m, decl_name, &g);
     }
     if let Some(g) = crate::elab::pre_definition::eqns_utils::simp_if_q(m, mvar_id.clone(), true)?
@@ -1118,7 +1503,13 @@ fn mk_eqn_proof_step(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> R
             .get()
             .cloned()
             {
+                let mut unified = Vec::new();
                 for g in gs.iter() {
+                    if let Some(g) = unify_discr_eqs(m, g, None)? {
+                        unified.push(g);
+                    }
+                }
+                for g in &unified {
                     mk_eqn_proof_go(m, decl_name, g)?;
                 }
                 return Ok(());
@@ -1673,8 +2064,12 @@ pub fn simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
         let h = crate::meta::let_to_have::let_to_have(s.meta_m(), r.expr())?;
         return Ok(Step::visit(r.with_expr(h)));
     }
-    if is_matcher_app_simp(s, &e) {
-        if let Some(e2) = crate::meta::whnf::reduce_rec_matcher_q(s.meta_m(), &e)? {
+    if let Some(app) =
+        crate::meta_match::match_::matcher_app::basic::match_matcher_app_q(s.meta_m(), &e, false)?
+    {
+        if !skip_matcher_reduction(s.meta_m(), &app)?
+            && let Some(e2) = crate::meta::whnf::reduce_rec_matcher_q(s.meta_m(), &e)?
+        {
             return Ok(Step::visit(simp_result(e2)));
         }
         if let Some(r) = rw_matcher_app_q(s.meta_m(), &e)? {
@@ -1867,6 +2262,33 @@ pub fn split_match_q(
                     &candidate.params,
                     &candidate.discrs,
                 )?;
+                let branches: Vec<MVarId> = if candidate
+                    .discrs
+                    .iter()
+                    .all(|d| matches!(d.view(), ExprView::Fvar { .. }))
+                {
+                    branches.iter().cloned().collect()
+                } else {
+                    let config = lean_types::lean::meta::tactic::contradiction::Config::mk(
+                        false,
+                        false,
+                        lean_obj::Nat::small(16),
+                        true,
+                    );
+                    let mut kept = Vec::new();
+                    for branch in branches.iter() {
+                        let Some(branch) = unify_discr_eqs(m, branch, None)? else {
+                            continue;
+                        };
+                        if crate::tactic::meta::tactic::contradiction::contradiction_core(
+                            m, &branch, &config,
+                        )? {
+                            continue;
+                        }
+                        kept.push(branch);
+                    }
+                    kept
+                };
                 let mut out = Vec::new();
                 for branch in branches.iter() {
                     let normalized = normalize_eqn(m, branch)?;

@@ -1114,7 +1114,7 @@ pub(crate) fn default_post() -> lean_obj::Obj {
 }
 
 /// `Simp.Methods`' default `dpre`: `fun _ => return .continue`.
-fn default_dpre() -> lean_obj::Obj {
+pub(crate) fn default_dpre() -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
     lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
@@ -1244,6 +1244,12 @@ pub fn simp_match_core_pre(
     if !crate::data::vocab::expr::is_app_of(&e, match_decl_name) {
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
+    let Some(info) = crate::meta::imports::get_matcher_info_q(
+        &crate::meta::basic::MetaOps::env(s.inner_mut().inner_mut()),
+        match_decl_name,
+    ) else {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    };
     if let Some(e2) =
         crate::meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get()
     {
@@ -1272,11 +1278,11 @@ pub fn simp_match_core_pre(
         backward_rfl,
     );
     let r = with_reducible_simp(s, |s| {
-        crate::simp::rewrite::exports::try_theorem_q(s, e, thm)
+        crate::simp::rewrite::try_match_eq_theorem_q(s, &info, &e, &thm)
     })?;
-    Ok(match r.get() {
+    Ok(match r {
         None => Step::r#continue(lean_types::Option::none()),
-        Some(r) => Step::done(r.clone()),
+        Some(r) => Step::done(r),
     })
 }
 

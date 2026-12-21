@@ -1839,8 +1839,10 @@ fn is_true(e: &Expr) -> bool {
 
 type Stats = lean_types::lean::meta::tactic::simp::types::Stats;
 
-/// `Lean.Meta.simpCore e ctx simprocs discharge? s`: `Simp.mainCore` under `profileitM "simp"`,
-/// with the default methods, or with `discharge?` (not well behaved) when one is given.
+/// `Lean.Meta.simpCore e ctx simprocs discharge? s wellBehavedDischarge`: `Simp.mainCore` under
+/// `profileitM "simp"`, with the default methods, or with `discharge?` when one is given
+/// (`wellBehavedDischarge` says whether it is well behaved, see
+/// `Simp.Methods.wellBehavedDischarge`; it is ignored without one).
 pub fn meta_simp_core(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -1848,6 +1850,7 @@ pub fn meta_simp_core(
     simprocs: crate::simp::simproc::SimprocsArray,
     discharge_q: lean_types::Option<lean_obj::Obj>,
     s: lean_types::lean::meta::tactic::simp::types::State,
+    well_behaved_discharge: bool,
 ) -> R<(
     SimpResult,
     lean_types::lean::meta::tactic::simp::types::State,
@@ -1856,7 +1859,11 @@ pub fn meta_simp_core(
     let r = crate::meta::imports::profileit_meta(m, "simp", &opts, Name::anonymous(), move |m| {
         let methods = match discharge_q.get() {
             None => crate::simp::rewrite::mk_default_methods_core(simprocs.clone()),
-            Some(d) => crate::simp::rewrite::mk_methods(simprocs.clone(), d.clone(), false),
+            Some(d) => crate::simp::rewrite::mk_methods(
+                simprocs.clone(),
+                d.clone(),
+                well_behaved_discharge,
+            ),
         };
         let (r, s) = main_core(m, e.clone(), ctx.clone(), s.clone(), methods)?;
         Ok(Some(lean_types::Prod::new(r, s)))
@@ -1865,8 +1872,8 @@ pub fn meta_simp_core(
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
-/// `Lean.Meta.simp e ctx simprocs discharge? stats`: `simpCore` from the statistics, under
-/// `profileitM "simp"`.
+/// `Lean.Meta.simp e ctx simprocs discharge? stats wellBehavedDischarge`: `simpCore` from the
+/// statistics, under `profileitM "simp"`.
 fn meta_simp(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -1874,6 +1881,7 @@ fn meta_simp(
     simprocs: crate::simp::simproc::SimprocsArray,
     discharge_q: lean_types::Option<lean_obj::Obj>,
     stats: &Stats,
+    well_behaved_discharge: bool,
 ) -> R<(SimpResult, Stats)> {
     let opts = crate::core::rt::core_m::CoreOps::options(m.inner()).clone();
     let stats = stats.clone();
@@ -1885,6 +1893,7 @@ fn meta_simp(
             simprocs.clone(),
             discharge_q.clone(),
             state_of_stats(&stats),
+            well_behaved_discharge,
         )?;
         Ok(Some(lean_types::Prod::new(r, stats_of_state(&s))))
     })?;
@@ -1911,9 +1920,10 @@ fn meta_dsimp(
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
-/// `simpTargetCore mvarId ctx simprocs discharge? mayCloseGoal stats`: the instantiated target
-/// simplified; a `True` result closes the goal (`of_eq_true` or `True.intro`), otherwise the
-/// result is applied to the target.
+/// `simpTargetCore mvarId ctx simprocs discharge? mayCloseGoal stats wellBehavedDischarge`: the
+/// instantiated target simplified; a `True` result closes the goal (`of_eq_true` or
+/// `True.intro`), otherwise the result is applied to the target.
+#[allow(clippy::too_many_arguments)]
 pub fn simp_target_core(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1922,10 +1932,19 @@ pub fn simp_target_core(
     discharge_q: lean_types::Option<lean_obj::Obj>,
     may_close_goal: bool,
     stats: &Stats,
+    well_behaved_discharge: bool,
 ) -> R<(Option<MVarId>, Stats)> {
     let target = mvar_type(m, &mvar_id)?;
     let target = m.instantiate_mvars(target);
-    let (r, stats) = meta_simp(m, target.clone(), ctx, simprocs, discharge_q, stats)?;
+    let (r, stats) = meta_simp(
+        m,
+        target.clone(),
+        ctx,
+        simprocs,
+        discharge_q,
+        stats,
+        well_behaved_discharge,
+    )?;
     if may_close_goal && is_true(r.expr()) {
         match r.proof_q().get() {
             Some(proof) => {
@@ -1947,6 +1966,7 @@ pub fn simp_target_core(
 }
 
 /// `simpTarget …`: `simpTargetCore` in the goal's context, the goal checked unassigned.
+#[allow(clippy::too_many_arguments)]
 pub fn simp_target(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1955,6 +1975,7 @@ pub fn simp_target(
     discharge_q: lean_types::Option<lean_obj::Obj>,
     may_close_goal: bool,
     stats: Stats,
+    well_behaved_discharge: bool,
 ) -> R<(Option<MVarId>, Stats)> {
     m.with_mvar_context(&mvar_id.clone(), |m| {
         crate::meta::tactic_util::exports::check_not_assigned(
@@ -1970,12 +1991,14 @@ pub fn simp_target(
             discharge_q,
             may_close_goal,
             &stats,
+            well_behaved_discharge,
         )
     })
 }
 
 /// `Lean.Meta.simpStep mvarId proof prop …`: `prop` simplified and the result applied to
 /// `proof`.
+#[allow(clippy::too_many_arguments)]
 pub fn meta_simp_step(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1986,14 +2009,24 @@ pub fn meta_simp_step(
     discharge_q: lean_types::Option<lean_obj::Obj>,
     may_close_goal: bool,
     stats: &Stats,
+    well_behaved_discharge: bool,
 ) -> R<(Option<(Expr, Expr)>, Stats)> {
-    let (r, stats) = meta_simp(m, prop.clone(), ctx, simprocs, discharge_q, stats)?;
+    let (r, stats) = meta_simp(
+        m,
+        prop.clone(),
+        ctx,
+        simprocs,
+        discharge_q,
+        stats,
+        well_behaved_discharge,
+    )?;
     let res = apply_simp_result(m, &mvar_id, proof, prop, &r, may_close_goal)?;
     Ok((res, stats))
 }
 
 /// `simpLocalDecl mvarId fvarId …`: the hypothesis' instantiated type simplified, in the goal's
 /// context, the result applied to the local declaration.
+#[allow(clippy::too_many_arguments)]
 pub fn simp_local_decl(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -2003,6 +2036,7 @@ pub fn simp_local_decl(
     discharge_q: lean_types::Option<lean_obj::Obj>,
     may_close_goal: bool,
     stats: Stats,
+    well_behaved_discharge: bool,
 ) -> R<(Option<(FVarId, MVarId)>, Stats)> {
     use crate::meta::basic::LocalDeclExt as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
@@ -2023,6 +2057,7 @@ pub fn simp_local_decl(
             discharge_q,
             may_close_goal,
             &stats,
+            well_behaved_discharge,
         )?;
         let res = apply_simp_result_to_local_decl_core(m, mvar_id, fvar_id, r)?;
         Ok((res, stats))
@@ -2074,6 +2109,7 @@ pub fn simp_goal(
                 simprocs.clone(),
                 discharge_q.clone(),
                 &stats,
+                false,
             )?;
             stats = stats2;
             match r.proof_q().get() {
@@ -2129,6 +2165,7 @@ pub fn simp_goal(
                 discharge_q.clone(),
                 true,
                 stats.clone(),
+                false,
             )? {
                 (None, stats2) => return Ok((None, stats2)),
                 (Some(g), stats2) => {
@@ -2192,6 +2229,7 @@ pub fn simp_target_star(
             discharge_q,
             true,
             stats.clone(),
+            false,
         )? {
             (None, stats) => Ok((
                 lean_types::lean::meta::tactic::util::TacticResultCNM::closed(),
@@ -2462,9 +2500,10 @@ pub mod exports {
         simprocs: crate::simp::simproc::SimprocsArray,
         discharge_q: lean_types::Option<lean_obj::Obj>,
         s: lean_types::lean::meta::tactic::simp::types::State,
-        _use_cache: bool,
+        well_behaved_discharge: bool,
     ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::State>> {
-        let (r, s) = super::meta_simp_core(m, e, ctx, simprocs, discharge_q, s)?;
+        let (r, s) =
+            super::meta_simp_core(m, e, ctx, simprocs, discharge_q, s, well_behaved_discharge)?;
         Ok(lean_types::Prod::new(r, s))
     }
     pub fn meta_simp(
@@ -2475,7 +2514,7 @@ pub mod exports {
         discharge_q: lean_types::Option<lean_obj::Obj>,
         stats: &lean_types::lean::meta::tactic::simp::types::Stats,
     ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
-        let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
+        let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats, false)?;
         Ok(lean_types::Prod::new(r, s))
     }
     #[lean_obj::lean_export("Lean.Meta.simp", boxed)]
@@ -2486,9 +2525,17 @@ pub mod exports {
         simprocs: crate::simp::simproc::SimprocsArray,
         discharge_q: lean_types::Option<lean_obj::Obj>,
         stats: &lean_types::lean::meta::tactic::simp::types::Stats,
-        _use_cache: bool,
+        well_behaved_discharge: bool,
     ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
-        let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
+        let (r, s) = super::meta_simp(
+            m,
+            e,
+            ctx,
+            simprocs,
+            discharge_q,
+            stats,
+            well_behaved_discharge,
+        )?;
         Ok(lean_types::Prod::new(r, s))
     }
     #[lean_obj::lean_export("Lean.Meta.dsimp", boxed)]
@@ -2526,7 +2573,7 @@ pub mod exports {
             discharge_q,
             may_close_goal,
             stats,
-            true,
+            false,
         )
     }
     #[lean_obj::lean_export("Lean.Meta.simpTargetCore", boxed)]
@@ -2538,7 +2585,7 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: &StatsT,
-        _use_cache: bool,
+        well_behaved_discharge: bool,
     ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
         let (g, s) = super::simp_target_core(
             m,
@@ -2548,6 +2595,7 @@ pub mod exports {
             discharge_q,
             may_close_goal,
             stats,
+            well_behaved_discharge,
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
@@ -2568,7 +2616,7 @@ pub mod exports {
             discharge_q,
             may_close_goal,
             stats,
-            true,
+            false,
         )
     }
     #[lean_obj::lean_export("Lean.Meta.simpTarget", boxed)]
@@ -2580,7 +2628,7 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: StatsT,
-        _use_cache: bool,
+        well_behaved_discharge: bool,
     ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
         let (g, s) = super::simp_target(
             m,
@@ -2590,6 +2638,7 @@ pub mod exports {
             discharge_q,
             may_close_goal,
             stats,
+            well_behaved_discharge,
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
@@ -2605,7 +2654,7 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: &StatsT,
-        _use_cache: bool,
+        well_behaved_discharge: bool,
     ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<Expr, Expr>>, StatsT>> {
         let (r, s) = super::meta_simp_step(
             m,
@@ -2617,6 +2666,7 @@ pub mod exports {
             discharge_q,
             may_close_goal,
             stats,
+            well_behaved_discharge,
         )?;
         Ok(lean_types::Prod::new(
             opt(r.map(|(a, b)| lean_types::Prod::new(a, b))),
@@ -2634,7 +2684,7 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: StatsT,
-        _use_cache: bool,
+        well_behaved_discharge: bool,
     ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<FVarId, MVarId>>, StatsT>> {
         let (r, s) = super::simp_local_decl(
             m,
@@ -2645,6 +2695,7 @@ pub mod exports {
             discharge_q,
             may_close_goal,
             stats,
+            well_behaved_discharge,
         )?;
         Ok(lean_types::Prod::new(
             opt(r.map(|(a, b)| lean_types::Prod::new(a, b))),

@@ -412,6 +412,15 @@ pub fn get_path_to_base_structure_q(
     // `path` holds the projections outermost first: Lean's consed list, reversed at the end.
     LOption::from_option(go(&env, base, s, Vec::new(), &mut HashSet::default()).map(List::from_vec))
 }
+/// `hasEta env constName` (Lean v4.38.0-rc2): `constName` is an inductive type whose `hasEta` tag
+/// is set (a non-recursive type with one constructor and no indices, with the kernel's eta rule).
+#[lean_obj::lean_export("Lean.hasEta", boxed)]
+pub fn has_eta(env: LeanEnvironment, n: Name) -> bool {
+    match find_q(env, n, false).get().map(|c| c.view()) {
+        Some(ConstantInfoView::InductInfo { val }) => val.has_eta(),
+        _ => false,
+    }
+}
 /// The single constructor of a non-recursive inductive type without indices.
 fn non_rec_ctor(env: &LeanEnvironment, n: &Name) -> Option<Name> {
     match find_q(env.clone(), n.clone(), false)
