@@ -626,6 +626,8 @@ pub(crate) fn shadow_elab_term(
     let trace0 = m.inner().inner().with_state(|st| st.trace_state().clone());
     let b = base(&s0);
     let scope0 = s0.meta().core().to_state().next_macro_scope().clone();
+    // The ported elaborator's heartbeats count from where the native run's started.
+    let heartbeats0 = slean_leanobj::abi::heartbeats();
     let native = crate::elab::arena_elab::try_elab_term(m, stx, kind, expected_type_q);
     if let Ok(None) = native {
         // A decline leaves the state as it found it (the generator's counter aside, DEC-9).
@@ -643,6 +645,7 @@ pub(crate) fn shadow_elab_term(
                 );
             }
         }
+        slean_leanobj::abi::set_heartbeats(heartbeats0);
         return reference(m);
     }
     let native_out = match native {
@@ -673,6 +676,7 @@ pub(crate) fn shadow_elab_term(
         st.with_trace_state(trace0)
             .with_next_macro_scope(scope0.clone())
     });
+    slean_leanobj::abi::set_heartbeats(heartbeats0);
     let r = reference(m);
     let ref_out = match &r {
         Ok(e) => Ok(e.clone()),
