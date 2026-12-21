@@ -1471,12 +1471,122 @@ fn check_nbe_impl<
     };
     let mut errors = errors;
     errors.sort_by_key(|e| e.decl);
+    if recheck() {
+        // Every declaration has a verdict when the check ran to its end; one that stopped at a
+        // rejection gave verdicts to its failures only.
+        let complete = result.is_ok() || opts.keep_going;
+        recheck_export::<OVERLAY, FLAT, L, F>(
+            store, env, decls, opts, make, &todo, &errors, complete,
+        );
+    }
     CheckReport {
         result,
         slowest,
         errors,
         workers,
     }
+}
+
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81).
+fn recheck() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("recheck"))
+}
+
+/// What a check said of one declaration, for [`recheck_export`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Said {
+    Accept,
+    Reject,
+    /// No verdict: a limit, or no check at all.
+    Nothing,
+}
+
+/// Whether two checks of one declaration agree: a verdict against no verdict is no
+/// disagreement.
+pub(crate) fn verdicts_agree(cached: Said, fresh: Said) -> bool {
+    cached == fresh || cached == Said::Nothing || fresh == Said::Nothing
+}
+
+/// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration of `todo` the check gave a verdict
+/// (every one when it ran to its end, `complete`; else its failures) is checked again by a worker
+/// of its own: its own buffers and session, closed values off, nothing learnt from another
+/// declaration (no session memo, constant cache or derived rule of an earlier check). A different
+/// verdict panics, naming the declaration and both verdicts; a fresh check that reaches a limit
+/// the cached one did not is reported on standard error.
+#[allow(clippy::too_many_arguments)]
+fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+    make: &F,
+    todo: &[usize],
+    errors: &[CheckError],
+    complete: bool,
+) where
+    L: crate::loader::EnvLoader,
+    F: Fn() -> L + Sync,
+{
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let failed: std::collections::HashMap<usize, Failure> =
+        errors.iter().map(|e| (e.decl, e.error.failure)).collect();
+    let cached = |k: usize| match failed.get(&k) {
+        Some(Failure::Reject) => Said::Reject,
+        Some(Failure::Decline) => Said::Nothing,
+        None if complete => Said::Accept,
+        None => Said::Nothing,
+    };
+    let todo: Vec<usize> = todo
+        .iter()
+        .copied()
+        .filter(|&k| cached(k) != Said::Nothing)
+        .collect();
+    let next = AtomicUsize::new(0);
+    let threads = opts.threads.max(1).min(todo.len().max(1));
+    std::thread::scope(|s| {
+        for i in 0..threads {
+            let (todo, next, cached) = (&todo, &next, &cached);
+            std::thread::Builder::new()
+                .name(format!("slean-recheck-{i}"))
+                .stack_size(crate::limits::STACK_SIZE)
+                .spawn_scoped(s, move || {
+                    loop {
+                        let Some(&k) = todo.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                            break;
+                        };
+                        let loading = crate::loader::Loading::new(make());
+                        let mut buffers = super::Buffers::small();
+                        buffers.set_keep_closed_values(false);
+                        let mut w =
+                            Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
+                        w.set_theorem_values(opts.theorem_values.clone());
+                        w.set_stack_room(crate::limits::STACK_SIZE);
+                        let (fresh, why) = match w.check(decls, k) {
+                            Ok(()) => (Said::Accept, String::new()),
+                            Err(e) if e.failure == Failure::Reject => (Said::Reject, e.msg.clone()),
+                            Err(e) => (Said::Nothing, e.msg.clone()),
+                        };
+                        let name = crate::decl_name(&decls[k])
+                            .map_or_else(String::new, |n| store.name_to_string(n));
+                        if !verdicts_agree(cached(k), fresh) {
+                            panic!(
+                                "slean recheck (spec 014 FR81): #{k} {name}: {:?} by the cached check, {:?} by a fresh one{}",
+                                cached(k),
+                                fresh,
+                                if why.is_empty() { String::new() } else { format!(" ({why})") }
+                            );
+                        }
+                        if fresh == Said::Nothing {
+                            eprintln!(
+                                "slean recheck: #{k} {name}: the fresh check decided nothing ({why})"
+                            );
+                        }
+                    }
+                })
+                .expect("a recheck thread");
+        }
+    });
 }
 
 /// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
@@ -1696,6 +1806,25 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};
+
+    /// spec 014 FR81: two checks of one declaration disagree only when both decided, one
+    /// accepting and the other rejecting.
+    #[test]
+    fn two_checks_disagree_only_where_both_decided() {
+        use Said::*;
+        for (cached, fresh, agree) in [
+            (Accept, Accept, true),
+            (Reject, Reject, true),
+            (Accept, Reject, false),
+            (Reject, Accept, false),
+            (Accept, Nothing, true),
+            (Reject, Nothing, true),
+            (Nothing, Accept, true),
+            (Nothing, Reject, true),
+        ] {
+            assert_eq!(verdicts_agree(cached, fresh), agree, "{cached:?} {fresh:?}");
+        }
+    }
 
     /// spec 014 DEC-21: a binder whose body does not read its variable opens no local (an arrow's
     /// codomain and an unused binder's body are checked under the placeholder, the same value for
