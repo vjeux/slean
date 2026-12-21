@@ -4265,14 +4265,17 @@ pub fn elab_match_alt_views_loop(
     let indices = collect_deps(m, &LArray::from_vec(vec![index]), &discr_exprs)?;
     let mt = match_type.clone();
     let idx2 = indices.clone();
-    let match_type =
-        match tem::try_catch(m, move |m| update_match_type(m, &idx2, mt), |_, ex| Err(ex)) {
-            Ok(t) => t,
-            Err(_) => {
-                throw_ex(m, first.clone())?;
-                unreachable!("throwEx throws");
-            }
-        };
+    // `try updateMatchType indices matchType catch _ => throwEx first`: a limit's exception is not
+    // caught.
+    let first2 = first.clone();
+    let match_type = tem::try_catch(
+        m,
+        move |m| update_match_type(m, &idx2, mt),
+        move |m, _| {
+            throw_ex(m, first2)?;
+            unreachable!("throwEx throws");
+        },
+    )?;
     let r = m.inner().inner().ref_();
     let i3 = indices.clone();
     trace_match(m, move || {

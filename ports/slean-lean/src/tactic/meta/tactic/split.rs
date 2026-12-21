@@ -7,6 +7,7 @@
 //! tactic-meta track's (the module moved from tactics). Not ported yet (the compiled originals
 //! run): `withEqs` and `generalizeMatchDiscrs` (a `transform` with an `IO.Ref`).
 
+use crate::meta_match::match_::match_::commit_when_some;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::split_if::{
     SplitKind, find_split, split_if_local_decl, split_if_target,
@@ -771,25 +772,6 @@ fn is_ite_or_dite(e: &Expr) -> bool {
     e.get_app_num_args() == 5
         && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. }
             if calls::name_beq(decl_name, &names::simple("ite")) || calls::name_beq(decl_name, &names::simple("dite")))
-}
-
-/// `commitWhenSome? x`.
-fn commit_when_some<T>(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Option<T>>,
-) -> MetaResult<Option<T>> {
-    let s = m.save_state()?;
-    match x(m) {
-        Ok(Some(a)) => Ok(Some(a)),
-        Ok(None) => {
-            m.restore(&s)?;
-            Ok(None)
-        }
-        Err(e) => {
-            m.restore(&s)?;
-            Err(e)
-        }
-    }
 }
 
 /// `splitTarget? mvarId splitIte useNewSemantics`.

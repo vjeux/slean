@@ -1055,7 +1055,7 @@ fn optional(stx: &Syntax) -> lean_types::Option<TSyntax> {
 }
 
 fn grind_param_view(p: &Syntax) -> GrindParamView {
-    use crate::tactic::syntax::{arg, num_args};
+    use crate::tactic::syntax::arg;
     use crate::tactic_meta::grind_elab::runtime::stx_is_of_kind;
     if !stx_is_of_kind(p, K_GRIND_PARAM.get()) {
         return GrindParamView::Other;

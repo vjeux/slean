@@ -283,13 +283,7 @@ pub(crate) fn expand_macro_r<H: MacroLiftM>(
                             .get()
                             .as_str()
                     {
-                        lean_types::lean::exception::Exception::error(
-                            r#ref.clone(),
-                            text(
-                                slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
-                                    .get(),
-                            ),
-                        )
+                        crate::core::rt::core_m::max_rec_depth_error(r#ref.clone())
                     } else {
                         h.macro_error_at(r#ref.clone(), text(msg))
                     }
@@ -1936,8 +1930,7 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
         ResultView::Error { a0: ex, .. } => Err(match ex.view() {
             ExceptionView::Error { a0: r#ref, a1: msg } => {
                 if msg.as_str() == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_str() {
-                    // throwMaxRecDepthAt ref
-                    lean_types::lean::exception::Exception::error(r#ref.clone(), text(slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get()))
+                    crate::core::rt::core_m::max_rec_depth_error(r#ref.clone())
                 } else {
                     h.macro_error_at(r#ref.clone(), text(msg))
                 }

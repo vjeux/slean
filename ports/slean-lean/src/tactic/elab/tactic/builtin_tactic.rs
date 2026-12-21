@@ -746,14 +746,18 @@ fn case_goal(
     Ok((g, gs))
 }
 
-/// `evalCase`: `case tag hs* | ... => tac`.
+/// `evalCase`: `case%$caseTk $[$tag $hs*]|* =>%$arr $tac:tacticSeq1Indented`, whose body is never
+/// a braced block.
 pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_CASE.get(), 4) {
+    let tac = syntax::arg(&syntax::arg(stx, 3), 0);
+    if !syntax::is_of_kind(stx, KIND_CASE.get())
+        || !syntax::is_of_kind(&syntax::arg(stx, 3), KIND_TACTIC_SEQ.get())
+        || !syntax::is_of_kind(&tac, KIND_TACTIC_SEQ1_INDENTED.get())
+    {
         return throw_unsupported_syntax();
     }
     let case_tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 2);
-    let tac = syntax::arg(stx, 3);
     let args = case_args(stx);
     crate::tactic::elab::tactic::elab_term::without_tactic_incrementality(t, args.len() > 1, |t| {
         for (tag, hs) in &args {
@@ -780,14 +784,17 @@ pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-/// `evalCase'`: `case' tag hs* | ... => tac` (goals not required to be closed).
+/// `evalCase'`: `case'%$caseTk $[$tag $hs*]|* =>%$arr $tac:tacticSeq` (goals not required to be
+/// closed).
 pub fn eval_case_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_CASE_PRIME.get(), 4) {
+    let tac = syntax::arg(stx, 3);
+    if !syntax::is_of_kind(stx, KIND_CASE_PRIME.get())
+        || !syntax::is_of_kind(&tac, KIND_TACTIC_SEQ.get())
+    {
         return throw_unsupported_syntax();
     }
     let case_tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 2);
-    let tac = syntax::arg(stx, 3);
     let mut acc: Vec<MVarId> = Vec::new();
     for (tag, hs) in case_args(stx) {
         let (g, gs) = case_goal(t, &tag, &hs)?;

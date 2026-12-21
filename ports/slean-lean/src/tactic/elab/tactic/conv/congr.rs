@@ -43,6 +43,10 @@ static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
 static KIND_EXT: LeanStatic<Name> = LeanStatic::new();
 static KIND_ENTER_ARG: LeanStatic<Name> = LeanStatic::new();
 
+crate::name! {
+    K_NUM = "num",
+}
+
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_IMPLIES_CONGR.set(names::simple("implies_congr"));
@@ -662,17 +666,21 @@ pub fn eval_arg(
     }
 }
 
-/// `elabArg`: `arg @? -? i`.
+/// `elabArg`: `arg $[@%$tk?]? $[-%$neg?]? $i:num`.
 pub fn elab_arg(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     // `arg argArg`, `argArg := "@"? "-"? num`.
     let a = syntax::arg(stx, 1);
-    if !syntax::is_node_of(stx, KIND_ARG.get(), 2) || !syntax::is_node_of(&a, KIND_ARG_ARG.get(), 3)
-    {
+    let i = syntax::arg(&a, 2);
+    let (true, Some(tk), Some(neg)) = (
+        syntax::is_of_kind(stx, KIND_ARG.get())
+            && syntax::is_of_kind(&a, KIND_ARG_ARG.get())
+            && syntax::is_of_kind(&i, K_NUM.get()),
+        syntax::match_optional(&syntax::arg(&a, 0), 1),
+        syntax::match_optional(&syntax::arg(&a, 1), 1),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let tk = syntax::get_optional(&syntax::arg(&a, 0));
-    let neg = syntax::get_optional(&syntax::arg(&a, 1));
-    let n = calls::syntax_to_nat(&syntax::arg(&a, 2)) as i64;
+    };
+    let n = calls::syntax_to_nat(&i) as i64;
     let i = if neg.is_some() { -n } else { n };
     eval_arg(t, "arg", i, tk.is_some())
 }

@@ -11,6 +11,7 @@ use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
+use crate::meta_match::match_::match_::commit_when_some;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::cases::by_cases_dec;
 use crate::tactic::names;
@@ -503,25 +504,6 @@ pub fn simp_if_local_decl(
         .get()
         .map(|p| p.snd().clone())
         .expect("simpLocalDecl with mayCloseGoal := false keeps the goal"))
-}
-
-/// `commitWhenSome? x`: the state rolled back when `x` returns `none` or throws.
-fn commit_when_some<T>(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Option<T>>,
-) -> MetaResult<Option<T>> {
-    let s = m.save_state()?;
-    match x(m) {
-        Ok(Some(a)) => Ok(Some(a)),
-        Ok(None) => {
-            m.restore(&s)?;
-            Ok(None)
-        }
-        Err(e) => {
-            m.restore(&s)?;
-            Err(e)
-        }
-    }
 }
 
 /// `splitIfTarget? mvarId hName? useNewSemantics`.

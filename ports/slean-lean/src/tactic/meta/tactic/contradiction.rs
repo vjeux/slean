@@ -6,6 +6,7 @@ use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
+use crate::meta_match::match_::simp_h::commit_when;
 use crate::tactic::calls;
 use crate::tactic::expr_util::app_fn_args;
 use crate::tactic::meta::tactic::assumption::find_local_decl_with_type;
@@ -92,25 +93,6 @@ fn is_elim_empty_inductive_candidate(m: &mut MetaM<'_>, fvar_id: &FVarId) -> Met
         }
         None => false,
     })
-}
-
-/// `commitWhen x` in MetaM: the state kept only when `x` returns `true`.
-fn commit_when(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
-) -> MetaResult<bool> {
-    let s = m.save_state()?;
-    match x(m) {
-        Ok(true) => Ok(true),
-        Ok(false) => {
-            m.restore(&s)?;
-            Ok(false)
-        }
-        Err(e) => {
-            m.restore(&s)?;
-            Err(e)
-        }
-    }
 }
 
 /// `ElimEmptyInductive.elim mvarId fvarId`, the fuel as Lean's `StateRefT Nat`.

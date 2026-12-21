@@ -21,7 +21,7 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 };
 use crate::tactic_do::util::{
     app_c1, arg, consume_mdata, get_app_fn, is_of_kind, matches_null, meta, mk_app_n,
-    mk_synthetic_opaque, mvar_id_bang, optional_arg,
+    mk_synthetic_opaque, mvar_id_bang,
 };
 use crate::tactic_do_name;
 use lean_obj::LArray;
@@ -232,10 +232,12 @@ pub fn elab_m_revert(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         })
     } else if is_of_kind(&pat, KIND_MREVERT_PAT_FORALL.get()) {
         // `(tactic| mrevert ∀ $[$n]?)`
-        let n = optional_arg(&arg(&pat, 1), 0);
+        let Some(n) = crate::tactic::syntax::match_optional(&arg(&pat, 1), 1) else {
+            return throw_unsupported_syntax();
+        };
         let (mvar, goal) = m_start_main_goal(t)?;
         t.with_mvar_context_tactic(&mvar, |t| {
-            let n = n.map_or(1, |n| calls::syntax_to_nat(&n));
+            let n = n.map_or(1, |n| calls::syntax_to_nat(&arg(&n, 0)));
             let m = meta(t);
             let mut goals = Vec::new();
             let hyp_name = calls::mk_fresh_user_name(m, H.get().clone())?;

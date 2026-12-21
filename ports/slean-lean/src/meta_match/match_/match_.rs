@@ -957,7 +957,7 @@ fn collect_ctors(p: &Problem) -> Vec<Name> {
 }
 
 /// `commitWhenSome? x`: the state before `x` restored unless it returns `some`.
-fn commit_when_some<T>(
+pub(crate) fn commit_when_some<T>(
     m: &mut MetaM<'_>,
     x: impl FnOnce(&mut MetaM<'_>) -> R<Option<T>>,
 ) -> R<Option<T>> {

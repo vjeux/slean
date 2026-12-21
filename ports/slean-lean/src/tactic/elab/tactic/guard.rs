@@ -236,19 +236,17 @@ pub fn eval_guard_target(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     })
 }
 
-/// `evalGuardHyp`: `guard_hyp h : ty := val` (tactic and conv).
+/// `evalGuardHyp`: `guard_hyp $h $[$c $ty]? $[$eq $val]?` (tactic and conv).
 pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !(syntax::is_node_of(stx, KIND_GUARD_HYP.get(), 4)
-        || syntax::is_node_of(stx, KIND_GUARD_HYP_CONV.get(), 4))
-    {
+    let (true, Some(ty_group), Some(val_group)) = (
+        syntax::is_of_kind(stx, KIND_GUARD_HYP.get())
+            || syntax::is_of_kind(stx, KIND_GUARD_HYP_CONV.get()),
+        syntax::match_optional(&syntax::arg(stx, 2), 2),
+        syntax::match_optional(&syntax::arg(stx, 3), 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let h = syntax::arg(stx, 1);
-    let ty_group = syntax::arg(stx, 2);
-    let val_group = syntax::arg(stx, 3);
-    let opt_pair = |g: &Syntax| -> Option<(Syntax, Syntax)> {
-        (syntax::num_args(g) == 2).then(|| (syntax::arg(g, 0), syntax::arg(g, 1)))
     };
+    let h = syntax::arg(stx, 1);
     with_main_context(t, |t| {
         let fvar_id = get_fvar_id(t, &h)?;
         let lctx = meta(t).lctx().clone();
@@ -270,7 +268,8 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             } => (r#type.clone(), (!nondep).then(|| value.clone())),
             _ => unreachable!(),
         };
-        if let Some((c, p)) = opt_pair(&ty_group) {
+        if let Some(g) = ty_group {
+            let (c, p) = (syntax::arg(&g, 0), syntax::arg(&g, 1));
             let Some(mk) = to_match_kind(&c, "colon") else {
                 return throw_unsupported_syntax();
             };
@@ -288,7 +287,7 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 return throw_error(meta(t), msg);
             }
         }
-        match (dval, opt_pair(&val_group)) {
+        match (dval, val_group) {
             (None, Some(_)) => {
                 let msg = m!("`", h.clone(), "` is not a let binding");
                 throw_error(meta(t), msg)
@@ -297,7 +296,8 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 let msg = m!("`", h.clone(), "` is a let binding");
                 throw_error(meta(t), msg)
             }
-            (Some(hval), Some((eq, val))) => {
+            (Some(hval), Some(g)) => {
+                let (eq, val) = (syntax::arg(&g, 0), syntax::arg(&g, 1));
                 let Some(mk) = to_match_kind(&eq, "colonEq") else {
                     return throw_unsupported_syntax();
                 };
