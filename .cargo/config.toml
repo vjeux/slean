@@ -7,8 +7,11 @@ xtask = "run --profile xtask --package xtask --"
 # before) run on 8 threads. The option is unstable on stable rustc, so RUSTC_BOOTSTRAP, and
 # `-Zallow-features=` keeps the language stable (no crate may turn on an unstable feature). A build
 # that sets RUSTFLAGS replaces these flags: xtask's start from them (`util::base_rustflags`).
+# spec 035 FR12: thread-local accesses through TLS descriptors, which only x86-64 Linux's
+# libleanshared changes (a descriptor resolved to the static offset, where `__tls_get_addr` was
+# called on every small allocation); the executables' relax to local-exec at link time.
 [build]
-rustflags = ["-Zthreads=8", "-Zallow-features="]
+rustflags = ["-Zthreads=8", "-Zallow-features=", "-Cllvm-args=-enable-tlsdesc"]
 
 [env]
 RUSTC_BOOTSTRAP = "1"

@@ -5126,7 +5126,8 @@ mod tests {
     }
 
     /// spec 035 FR1, FR11 (spec 004 FR35): linux x86_64's release build stays near its runner's
-    /// 16 GB: without rustc's parallel front end (RUSTFLAGS keeps only `-Zallow-features=`) and
+    /// 16 GB: without rustc's parallel front end (RUSTFLAGS keeps `-Zallow-features=` and, spec
+    /// 035 FR12, the TLS descriptors) and
     /// with two jobs, since slean-lean's compile with them peaked over it and the swapping lost the
     /// runner (Dec 17, twice); the other platforms keep three jobs and the repository's flags.
     #[test]
@@ -5140,7 +5141,10 @@ mod tests {
             .take(3)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(step.contains("RUSTFLAGS: \"-Zallow-features=\""), "{step}");
+        assert!(
+            step.contains("RUSTFLAGS: \"-Zallow-features= -Cllvm-args=-enable-tlsdesc\""),
+            "{step}"
+        );
         assert!(
             step.contains("release build") && step.contains("--jobs 2"),
             "{step}"

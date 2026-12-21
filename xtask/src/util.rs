@@ -126,8 +126,14 @@ pub fn repo_root() -> PathBuf {
 /// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
 /// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
 /// also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`), unstable on stable rustc
-/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed.
-pub const CONFIG_RUSTFLAGS: &[&str] = &["-Zthreads=8", "-Zallow-features="];
+/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed; and
+/// (spec 035 FR12) thread-local accesses through TLS descriptors, which only x86-64 Linux's
+/// shared library changes.
+pub const CONFIG_RUSTFLAGS: &[&str] = &[
+    "-Zthreads=8",
+    "-Zallow-features=",
+    "-Cllvm-args=-enable-tlsdesc",
+];
 
 /// spec 004 FR35: the flags a build that sets `RUSTFLAGS` starts from, which replace the
 /// configuration's (cargo reads one or the other): `RUSTFLAGS` when set (`env`), else the
@@ -479,8 +485,9 @@ mod build_stamp_tests {
 
     /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
     /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
-    /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
-    /// set already (positive control: a set `RUSTFLAGS` is kept as it is).
+    /// allowed) and (spec 035 FR12) the TLS descriptors, and a build that sets `RUSTFLAGS` starts
+    /// from those flags unless `RUSTFLAGS` is set already (positive control: a set `RUSTFLAGS` is
+    /// kept as it is).
     #[test]
     fn every_build_gets_the_parallel_front_end() {
         let config = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
@@ -500,7 +507,10 @@ mod build_stamp_tests {
                 .lines()
                 .any(|l| l.trim() == "RUSTC_BOOTSTRAP = \"1\"")
         );
-        assert_eq!(base_rustflags_from(None), "-Zthreads=8 -Zallow-features=");
+        assert_eq!(
+            base_rustflags_from(None),
+            "-Zthreads=8 -Zallow-features= -Cllvm-args=-enable-tlsdesc"
+        );
         assert_eq!(base_rustflags_from(Some("-Cfoo".into())), "-Cfoo");
     }
 }
