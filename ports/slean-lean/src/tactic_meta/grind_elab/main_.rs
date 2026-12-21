@@ -6,7 +6,7 @@
 //! Safe code over lean-types handles; each entry is its function's `#[lean_export]`.
 
 use crate::name;
-use crate::tactic::syntax::{arg, args, atom, get_id};
+use crate::tactic::syntax::{arg, args, atom, get_id, match_optional};
 use crate::tactic_meta::grind_elab::runtime::Res;
 use crate::tactic_meta::grind_elab::runtime::{stx_is_none as is_none, stx_kind as kind};
 use lean_obj::{LArray, Nat, Obj};
@@ -658,48 +658,45 @@ struct GrindSyntax {
     seq: lean_types::Option<TSyntax>,
 }
 
-fn opt(stx: &Syntax) -> lean_types::Option<Syntax> {
-    if crate::tactic_meta::grind_elab::runtime::stx_is_none(stx) {
-        lean_types::Option::none()
-    } else {
-        lean_types::Option::some(arg(stx, 0))
-    }
+/// `$[only%$only]?`: the `only` token, `None` (the outer) when the group is partial.
+fn opt(stx: &Syntax) -> Option<lean_types::Option<Syntax>> {
+    Some(match match_optional(stx, 1)? {
+        None => lean_types::Option::none(),
+        Some(g) => lean_types::Option::some(arg(&g, 0)),
+    })
 }
 
-/// `$[ [$params:grindParam,*] ]?`: the separated array inside the optional brackets.
-fn opt_params(stx: &Syntax) -> lean_types::Option<lean_types::init::prelude::TSepArray> {
+/// `$[ [$params:grindParam,*] ]?`: the separated array inside the optional brackets, `None` (the
+/// outer) when the group is partial.
+fn opt_params(stx: &Syntax) -> Option<lean_types::Option<lean_types::init::prelude::TSepArray>> {
     use lean_obj::Value;
-    if crate::tactic_meta::grind_elab::runtime::stx_is_none(stx) {
-        lean_types::Option::none()
-    } else {
-        lean_types::Option::some(lean_types::init::prelude::TSepArray::from_obj(
-            args(&arg(stx, 1)).into_obj(),
-        ))
-    }
+    Some(match match_optional(stx, 3)? {
+        None => lean_types::Option::none(),
+        Some(g) => lean_types::Option::some(lean_types::init::prelude::TSepArray::from_obj(
+            args(&arg(&g, 1)).into_obj(),
+        )),
+    })
 }
 
-fn grind_syntax(stx: &Syntax, with_arrow: bool) -> GrindSyntax {
-    let (arrow, seq) = if with_arrow {
-        let a = arg(stx, 4);
-        if crate::tactic_meta::grind_elab::runtime::stx_is_none(&a) {
-            (None, lean_types::Option::none())
-        } else {
-            (
-                Some(arg(&a, 0)),
-                lean_types::Option::some(TSyntax::from_obj(arg(&a, 1).into_obj())),
-            )
-        }
-    } else {
-        (None, lean_types::Option::none())
+/// `grind $config:optConfig $[only%$only]? $[ [$params:grindParam,*] ]? $[=> $seq:grindSeq]?`
+/// (`$[=> …]?` under `with_arrow`), `None` when a group is partial: the pattern fails.
+fn grind_syntax(stx: &Syntax, with_arrow: bool) -> Option<GrindSyntax> {
+    let (arrow, seq) = match with_arrow.then(|| match_optional(&arg(stx, 4), 2)) {
+        Some(None) => return None,
+        Some(Some(Some(a))) => (
+            Some(arg(&a, 0)),
+            lean_types::Option::some(TSyntax::from_obj(arg(&a, 1).into_obj())),
+        ),
+        _ => (None, lean_types::Option::none()),
     };
-    GrindSyntax {
+    Some(GrindSyntax {
         tk: arg(stx, 0),
         config: arg(stx, 1),
-        only: opt(&arg(stx, GRIND_ONLY_POS)),
-        params: opt_params(&arg(stx, GRIND_PARAMS_POS)),
+        only: opt(&arg(stx, GRIND_ONLY_POS))?,
+        params: opt_params(&arg(stx, GRIND_PARAMS_POS))?,
         arrow,
         seq,
-    }
+    })
 }
 
 /// `mkNullNode #[a, b]`.
@@ -746,7 +743,9 @@ pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let s = grind_syntax(&stx, true);
+    let Some(s) = grind_syntax(&stx, true) else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
     let interactive = s.seq.get().is_some();
     let config = elab_grind_config_prime(t, s.config.clone(), interactive)?;
     let head = match s.arrow {
@@ -782,7 +781,9 @@ pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let params = opt_params(&arg(&stx, 2));
+    let Some(params) = opt_params(&arg(&stx, 2)) else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
     let config = crate::tactic_meta::grind_elab::config::elab_cutsat_config(
         t,
         arg(&stx, 1),
@@ -911,7 +912,9 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let params = opt_params(&arg(&stx, 2));
+    let Some(params) = opt_params(&arg(&stx, 2)) else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
     let noop = default_noop_config().with_ring(true);
     if params.get().is_some() {
         // `init := { ematch := ({} : Grind.Config).ematch, genLocal := 0 }`
@@ -1059,8 +1062,14 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let (tk, arrow) = (arg(&stx, 0), arg(&stx, 4));
     let config = elab_grind_config_prime(t, config_stx, true)?;
-    let only = !crate::tactic_meta::grind_elab::runtime::stx_is_none(&arg(&stx, GRIND_ONLY_POS));
-    let params: Vec<Syntax> = match opt_params(&arg(&stx, GRIND_PARAMS_POS)).get() {
+    let (Some(only), Some(params)) = (
+        opt(&arg(&stx, GRIND_ONLY_POS)),
+        opt_params(&arg(&stx, GRIND_PARAMS_POS)),
+    ) else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let only = only.get().is_some();
+    let params: Vec<Syntax> = match params.get() {
         Some(a) => LArray::<Syntax>::from_obj(a.clone().into_obj())
             .iter()
             .step_by(2)
@@ -1405,9 +1414,14 @@ pub fn eval_grind_trace_core(
             .with_trace(trace)
             .with_verbose(verbose)
             .with_use_sorry(use_sorry);
-        let only =
-            !crate::tactic_meta::grind_elab::runtime::stx_is_none(&arg(&stx, GRIND_ONLY_POS));
-        let param_stxs: Vec<TSyntax> = match opt_params(&arg(&stx, GRIND_PARAMS_POS)).get() {
+        let (Some(only), Some(params)) = (
+            opt(&arg(&stx, GRIND_ONLY_POS)),
+            opt_params(&arg(&stx, GRIND_PARAMS_POS)),
+        ) else {
+            return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        };
+        let only = only.get().is_some();
+        let param_stxs: Vec<TSyntax> = match params.get() {
             Some(a) => LArray::<Syntax>::from_obj(a.clone().into_obj())
                 .iter()
                 .step_by(2)

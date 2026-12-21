@@ -750,14 +750,14 @@ fn finish(
 pub fn parse(m: &mut MetaM<'_>, stx: &Syntax) -> MetaResult<RCasesPatt> {
     let k = syntax::kind(stx);
     let is = |kind: &LeanStatic<Name>| calls::name_beq(&k, kind.get());
-    if is(&KIND_PAT_MED) && syntax::num_args(stx) == 1 {
+    if is(&KIND_PAT_MED) {
         let ps = syntax::sep_args(&syntax::arg(stx, 0))
             .iter()
             .map(|p| parse(m, p))
             .collect::<MetaResult<Vec<_>>>()?;
         return Ok(alts_prime(stx, ps));
     }
-    if is(&KIND_PAT_LO) && syntax::num_args(stx) == 2 {
+    if is(&KIND_PAT_LO) {
         let opt = syntax::arg(stx, 1);
         let pat = parse(m, &syntax::arg(stx, 0))?;
         if syntax::num_args(&opt) == 2 {
@@ -966,7 +966,7 @@ fn rintro_core(
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
     let k = syntax::kind(pat);
-    if calls::name_beq(&k, KIND_RINTRO_ONE.get()) && syntax::num_args(pat) == 1 {
+    if calls::name_beq(&k, KIND_RINTRO_ONE.get()) {
         let p = parse(t.inner_mut(), &syntax::arg(pat, 0))?;
         let p = typed_q(r, p, ty.cloned());
         let name = patt_name_q(&p).unwrap_or_else(|| NAME_UNDERSCORE.get().clone());
@@ -974,7 +974,7 @@ fn rintro_core(
         let since = hist.size();
         return rcases_core(t, g, hist, clears, Expr::fvar(v), since, a, &p, cont);
     }
-    if calls::name_beq(&k, KIND_RINTRO_BINDER.get()) && syntax::num_args(pat) == 4 {
+    if calls::name_beq(&k, KIND_RINTRO_BINDER.get()) {
         let pats: Vec<Syntax> = syntax::args(&syntax::arg(pat, 1)).iter().cloned().collect();
         let opt = syntax::arg(pat, 2);
         let ty2 = if syntax::num_args(&opt) == 2 {

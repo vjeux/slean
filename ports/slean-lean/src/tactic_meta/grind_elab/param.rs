@@ -1116,27 +1116,24 @@ fn grind_param_view(p: &Syntax) -> GrindParamView {
         return GrindParamView::Other;
     }
     let a = arg(p, 0);
-    if stx_is_of_kind(&a, K_GRIND_ERASE.get())
-        && num_args(&a) == 2
-        && crate::tactic::syntax::is_ident(&arg(&a, 1))
-    {
+    if stx_is_of_kind(&a, K_GRIND_ERASE.get()) && crate::tactic::syntax::is_ident(&arg(&a, 1)) {
         return GrindParamView::Erase(arg(&a, 1));
     }
-    if stx_is_of_kind(&a, K_GRIND_LEMMA.get()) && num_args(&a) == 2 {
+    if stx_is_of_kind(&a, K_GRIND_LEMMA.get()) {
         return GrindParamView::Lemma {
             min: false,
             mod_q: optional(&arg(&a, 0)),
             term: arg(&a, 1),
         };
     }
-    if stx_is_of_kind(&a, K_GRIND_LEMMA_MIN.get()) && num_args(&a) == 3 {
+    if stx_is_of_kind(&a, K_GRIND_LEMMA_MIN.get()) {
         return GrindParamView::Lemma {
             min: true,
             mod_q: optional(&arg(&a, 1)),
             term: arg(&a, 2),
         };
     }
-    if stx_is_of_kind(&a, K_ANCHOR.get()) && num_args(&a) == 2 {
+    if stx_is_of_kind(&a, K_ANCHOR.get()) {
         return GrindParamView::Anchor(arg(&a, 1));
     }
     GrindParamView::Other
