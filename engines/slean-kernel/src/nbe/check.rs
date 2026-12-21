@@ -246,9 +246,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(())
     }
 
-    /// Whether `v` is `eagerReduce _ _`.
+    /// Lean's `is_eager_reduce`: whether `v`'s term is `eagerReduce _ _`, with no metadata around it
+    /// or its constant (spec 014 FR84).
     fn is_eager_reduce_v(&self, v: V) -> bool {
-        matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.eager_reduce)
+        let (h, k) = self.head(v);
+        let n = self.node(h);
+        k == 2 && n.tag == Tag::Const && n.a == self.names.eager_reduce.0 && n.c != HIDDEN
     }
 
     /// Checks the lambda value `v` against the Pi value `want` (Lean's `check` of a lambda against

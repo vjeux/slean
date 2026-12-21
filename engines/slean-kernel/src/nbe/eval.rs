@@ -325,7 +325,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
-            Shape::MData(_, x) => self.eval(x, env, sub)?,
+            Shape::MData(_, x) => {
+                let v = self.eval(x, env, sub)?;
+                self.under_metadata(v)
+            }
             Shape::Proj(i, x) => {
                 let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
@@ -338,6 +341,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return reject("kernel type checker does not support meta variables");
             }
         })
+    }
+
+    /// The value of a term whose value without its metadata is `v`: `v`, but for `eagerReduce`
+    /// (spec 014 FR84). Lean's kernel sees `eagerReduce _ _` in an argument as it is written
+    /// (`is_eager_reduce`): metadata around it, or around its constant, hides it. Values hold no
+    /// metadata, so the constant under metadata is marked, a value of its own that means the same.
+    fn under_metadata(&mut self, v: V) -> V {
+        match self.const_head(v) {
+            Some((c, ls, _)) if c == self.names.eager_reduce => {
+                let h = self.intern(Node::new(Tag::Const, false, c.0, ls.0, HIDDEN, 0));
+                let args = self.args(v);
+                self.mk_apps(h, &args)
+            }
+            _ => v,
+        }
     }
 
     /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
