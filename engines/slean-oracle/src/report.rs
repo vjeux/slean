@@ -20,6 +20,9 @@ pub struct Report {
     /// Per side (`slean`, `reference`): results found in the cache, results computed.
     #[serde(default)]
     pub cache: Vec<(String, usize, usize)>,
+    /// The shard this run checked (`I/N`, spec 040 FR91), if one.
+    #[serde(default)]
+    pub shard: Option<String>,
     pub notes: Vec<String>,
     pub results: Vec<ItemResult>,
 }
@@ -293,6 +296,7 @@ mod tests {
             reference: String::new(),
             slean: None,
             cache: vec![],
+            shard: None,
             notes: vec![],
             results: vec![item("A", Status::Pass), item("B", Status::Pass)],
         };
