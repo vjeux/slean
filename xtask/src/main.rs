@@ -11,6 +11,7 @@ mod c_scan;
 mod canary;
 mod catch_check;
 mod cdn;
+mod cdn_consumer_check;
 mod ci_watch;
 mod compiler_diff;
 mod core_modules;
@@ -155,6 +156,7 @@ fn usage() -> String {
         lsp_replay::OPEN_USAGE,
         record_report::USAGE,
         pantograph::USAGE,
+        cdn_consumer_check::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_smoke::USAGE,
@@ -248,6 +250,7 @@ fn main() {
         Some("ide-smoke") => ide_smoke::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("pantograph") => pantograph::run_cmd(args),
+        Some("cdn-consumer-check") => cdn_consumer_check::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
