@@ -2694,6 +2694,7 @@ slean-rt-core	rc_census	SHAPES	lock	process	the reference-count census (SLEAN_LO
 slean-rt-core	rc_census	SITES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	TOTALS	static	process	the reference-count census's totals, read only for a log
 slean-rt-core	rc_census::Symbols::shared	S	once	process	the executable's function symbols, loaded once for the censuses' reports (SLEAN_LOG=rc-census, heap-sites), read only for a log
+slean-rt-core	session	CARRY	atomic	process	whether tasks carry the session bound where they were made: set once, by enable or a first Session::run (spec 033 FR7), the same for every session
 slean-rt-core	session	ENABLED	atomic	immutable	whether the process runs sessions, set once before them (enable)
 slean-rt-core	session	END_HOOK	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	session	FRESH	lock	immutable	the global cells whose session cells start from a fresh value (spec 044 FR11: IO.stdGenRef), registered by their initializers before any session

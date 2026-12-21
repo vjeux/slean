@@ -27,6 +27,11 @@ pub const GLOBAL_CELL: u8 = 0x01;
 
 /// Whether this process runs sessions ([`enable`]).
 static ENABLED: AtomicBool = AtomicBool::new(false);
+/// Whether the tasks created while a session is bound carry it ([`task_created`]): in a process
+/// that runs sessions ([`enable`]), and in one that bound a session to a thread without running
+/// sessions ([`Session::run`]: spec 033 FR7, verify-batch's files, each interrupted alone with
+/// its tasks).
+static CARRY: AtomicBool = AtomicBool::new(false);
 /// Whether cells created now are global (from [`enable`] to [`freeze`]).
 static TRACKING: AtomicBool = AtomicBool::new(false);
 /// The cells created while [`TRACKING`], one reference held to each ([`note_pristine`]).
@@ -75,6 +80,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// become the global ones.
 pub fn enable() {
     ENABLED.store(true, Ordering::Relaxed);
+    CARRY.store(true, Ordering::Relaxed);
     TRACKING.store(true, Ordering::Relaxed);
 }
 
@@ -410,6 +416,7 @@ impl Session {
     /// another session (spec 044 FR3, matching `task_enter` for reused pool threads such as
     /// `lake-lean-*`).
     pub fn run<R>(self: &Arc<Session>, f: impl FnOnce() -> R) -> Result<R, Ended> {
+        CARRY.store(true, Ordering::Relaxed);
         switch_thread_to(self.id);
         let _bound = Bound::new(Some(self.clone()));
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
@@ -630,10 +637,11 @@ fn shard(task: usize) -> &'static Mutex<Option<HashMap<usize, Arc<Session>>>> {
 }
 
 /// A task was created on this thread: it carries the session bound here, if any. Only a process
-/// that runs sessions looks (spec 044: no shared counter's cache line moves with each task).
+/// that ever bound a session looks ([`CARRY`]; spec 044: no shared counter's cache line moves
+/// with each task).
 #[inline(always)]
 pub(crate) fn task_created(task: usize) {
-    if ENABLED.load(Ordering::Relaxed) {
+    if CARRY.load(Ordering::Relaxed) {
         task_created_slow(task);
     }
 }
@@ -667,7 +675,7 @@ impl Session {
 /// the returned binding is dropped; `None` (nothing to bind or undo) in a process that runs no
 /// sessions.
 pub(crate) fn task_enter(task: usize) -> Option<Bound> {
-    if !ENABLED.load(Ordering::Relaxed) {
+    if !CARRY.load(Ordering::Relaxed) {
         return None;
     }
     let s = lock(shard(task))
@@ -729,7 +737,7 @@ pub fn on_session_switch(hooks: Vec<fn()>) {
 /// The task is resolved or freed: it carries its session no more.
 #[inline(always)]
 pub(crate) fn task_finished(task: usize) {
-    if ENABLED.load(Ordering::Relaxed) {
+    if CARRY.load(Ordering::Relaxed) {
         task_finished_slow(task);
     }
 }
