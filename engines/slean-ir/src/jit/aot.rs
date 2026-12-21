@@ -1282,13 +1282,33 @@ fn compile_module_with(
             overlay_decls.clone(),
         ));
     }
-    // Deliverable 1 (`opt::rc_opt`): interprocedural static uniqueness + `Linkage::Local` `_uniq`
-    // specialization for executable modules (original exported symbols keep their exact ABI).
+    // Deliverable 1 (`opt::rc_opt`): cancel dead speculative `Inc`/`Dec` pairs across pure
+    // Nat/scalar checks BEFORE interprocedural uniqueness analysis so `Std.DTreeMap` balance checks
+    // do not spuriously poison `UniqFact::REC`, then specialize unique clones!
+    // Keep `overlay_decls` restricted to synthetic clones (never insert original module decls into
+    // `OverlayEnv`, whose `symbol_stem` drops package prefixes for overlay-only symbols).
+    let mut pre_map: HashMap<Name, Arc<Decl>> = HashMap::new();
+    if executable {
+        let pre_lookup = |f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f));
+        crate::opt::rc_opt::pre_sink_incs(&mut mid_funcs, &summary, &pre_lookup);
+        for d in &mid_funcs {
+            pre_map.insert(d.name().clone(), d.clone());
+            if overlay_decls.contains_key(d.name()) {
+                overlay_decls.insert(d.name().clone(), d.clone());
+            }
+        }
+    }
     let uniq_plan = if executable {
         Some(crate::opt::rc_opt::specialize_unique_module(
             &mid_funcs,
             &summary,
-            &|f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f)),
+            &|f: &Name| {
+                pre_map
+                    .get(f)
+                    .cloned()
+                    .or_else(|| overlay_decls.get(f).cloned())
+                    .or_else(|| env.decl(f))
+            },
         ))
     } else {
         None

@@ -7,7 +7,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use crate::name::Name;
@@ -43,7 +43,7 @@ pub fn optimize_module(
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
-    let local_names: HashSet<Name> = local_map.keys().cloned().collect();
+    let mut local_names: HashSet<Name> = local_map.keys().cloned().collect();
     let mut all_local_names = local_names.clone();
     all_local_names.extend(local_const_names.iter().cloned());
 
@@ -112,17 +112,112 @@ pub fn optimize_module(
         }
     }
 
+    // Pass 1b: Higher-order known-closure specialization (`<f>._slean_cspec_N`).
+    // When a caller invokes a local function (or mutually-recursive SCC of `<= 6` local functions,
+    // e.g. `PersistentHashMap.foldlMAux` <-> `Array.foldlMUnsafe.fold` <-> `foldlMAux.traverse`)
+    // passing a known `Pap(g, caps)` or nullary persistent `ConstPap` into an owned closure
+    // parameter that is strictly forwarded and invoked via `Expr::Ap`, clone the SCC with the
+    // closure eliminated/devirtualized into direct `Expr::Fap` calls, then inline the exposed
+    // lambda body straight into the inner loop! Two rounds handle nested `forIn` wrappers
+    // (`forIn._lam_0` wrapping the user's loop body lambda!).
+    let mut cspec_counter: usize = 0;
+    let mut cspec_cache: HashMap<(Name, usize, ClosureSpecKey), Name> = HashMap::new();
+    for _cspec_round in 0..2 {
+        let new_clones = specialize_known_closures_round(
+            &mut local_map,
+            &mut local_names,
+            &mut all_local_names,
+            &mut rewritten,
+            &mut clones,
+            &mut cspec_counter,
+            &mut cspec_cache,
+            lookup,
+        );
+        if new_clones.is_empty() {
+            break;
+        }
+        // Immediately run Pass 1 inlining + beta-reduction + known-ctor folding on each new clone
+        // (two outer passes so a devirtualized helper lambda like `forIn._lam_0._slean_cspec_1`
+        // simplifies first and then inlines straight into its specialized `foldlMUnsafe` loop!).
+        for _pass in 0..2 {
+            for cname in &new_clones {
+                let Some(cur) = local_map.get(cname).cloned() else {
+                    continue;
+                };
+                let Decl::Fdecl {
+                    name,
+                    params,
+                    ty,
+                    body,
+                    info,
+                } = &*cur
+                else {
+                    continue;
+                };
+                let mut cur_body = body.clone();
+                let (mut next_var, mut next_jp) = recompute_max_ids(params, &cur_body);
+                let mut changed = false;
+                let mut budget: usize = 420;
+                for _round in 0..3 {
+                    let get_decl = |f: &Name| -> Option<Arc<Decl>> {
+                        if let Some(ld) = local_map.get(f) {
+                            return Some(ld.clone());
+                        }
+                        lookup(f)
+                    };
+                    let (b1, c1) = inline_in_body(
+                        name,
+                        cur_body,
+                        &local_names,
+                        &get_decl,
+                        &mut next_var,
+                        &mut next_jp,
+                        &mut budget,
+                    );
+                    let (b1b, c1b) =
+                        beta_reduce_known_paps(b1, &all_local_names, &get_decl, &mut next_var);
+                    let (b2, c2) = fold_known_ctor_cases(b1b, &mut next_var, &mut next_jp);
+                    cur_body = b2;
+                    changed |= c1 || c1b || c2;
+                    if !c1 && !c1b && !c2 {
+                        break;
+                    }
+                }
+                if changed {
+                    let (mv, mj) = recompute_max_ids(params, &cur_body);
+                    let mut new_info = info.clone();
+                    new_info.max_var = mv;
+                    new_info.max_jp = mj;
+                    let nd = Arc::new(Decl::Fdecl {
+                        name: name.clone(),
+                        params: params.clone(),
+                        ty: ty.clone(),
+                        body: cur_body,
+                        info: new_info,
+                    });
+                    local_map.insert(name.clone(), nd.clone());
+                    if let Some(slot) = clones.iter_mut().find(|c| c.name() == name) {
+                        *slot = nd;
+                    }
+                }
+            }
+        }
+    }
+
     // Pass 2: Self-tail-recursive loop-carried `Prod`/`Ctor`/`Box` state unpacking!
     // Transforms `F(fixed..., state : Prod(...))` into a thin entry wrapper + `Linkage::Local`
     // `F._slean_loop(fixed..., flat_0, ..., flat_{L-1})` with zero per-iteration heap allocations!
     let mut loop_clones: Vec<Arc<Decl>> = Vec::new();
-    for d in funcs {
-        let name = d.name();
+    let mut loop_targets: Vec<Name> = funcs.iter().map(|d| d.name().clone()).collect();
+    loop_targets.extend(clones.iter().map(|c| c.name().clone()));
+    for name in &loop_targets {
         if should_skip_caller(name) {
             continue;
         }
-        let cur = local_map.get(name).unwrap_or(d);
-        if let Some((wrapper, worker)) = try_unpack_tail_loop(cur) {
+        let Some(cur) = local_map.get(name).cloned() else {
+            continue;
+        };
+        if let Some((wrapper, worker)) = try_unpack_tail_loop(&cur) {
             slean_base::logln!(
                 "jit",
                 "cross-inline loop-unpack: {} -> {}",
@@ -132,7 +227,11 @@ pub fn optimize_module(
             let worker_arc = Arc::new(worker);
             local_map.insert(worker_arc.name().clone(), worker_arc.clone());
             local_map.insert(name.clone(), Arc::new(wrapper.clone()));
-            rewritten.insert(name.clone(), wrapper);
+            if let Some(slot) = clones.iter_mut().find(|c| c.name() == name) {
+                *slot = Arc::new(wrapper);
+            } else {
+                rewritten.insert(name.clone(), wrapper);
+            }
             loop_clones.push(worker_arc);
         }
     }
@@ -158,10 +257,10 @@ pub fn optimize_module(
             let wrapper_arc = Arc::new(wrapper.clone());
             local_map.insert(worker_arc.name().clone(), worker_arc.clone());
             local_map.insert(target.clone(), wrapper_arc.clone());
-            if local_names.contains(&target) {
-                rewritten.insert(target, wrapper);
-            } else if let Some(slot) = clones.iter_mut().find(|c| *c.name() == target) {
+            if let Some(slot) = clones.iter_mut().find(|c| *c.name() == target) {
                 *slot = wrapper_arc;
+            } else if local_names.contains(&target) {
+                rewritten.insert(target, wrapper);
             }
             licm_clones.push(worker_arc);
         }
@@ -203,18 +302,6 @@ fn count_body_instrs(b: &FnBody) -> usize {
         }
     }
     n
-}
-
-fn body_has_jdecl(b: &FnBody) -> bool {
-    for i in &b.instrs {
-        if matches!(i, Instr::Jdecl(..)) {
-            return true;
-        }
-    }
-    if let Terminal::Case { alts, .. } = &b.term {
-        return alts.iter().any(|a| body_has_jdecl(a.body()));
-    }
-    false
 }
 
 fn body_case_count(b: &FnBody) -> usize {
@@ -309,6 +396,12 @@ fn is_small_inlinable_callee(
     // Higher-order wrapper callee (e.g. `timeS`, `withFile`, `StateT.run`) whose body directly
     // applies (`Expr::Ap`) one of its parameters: inlining it exposes `Pap`+`Ap` beta-reduction!
     if cases <= 6 && size <= 65 && body_applies_param(body, params) {
+        return Some(size);
+    }
+    // Devirtualized closure lambda (`_lam_*` or `_slean_cspec_*`): inlining it into its enclosing
+    // specialized `forIn`/`foldl` loop collapses intermediate `Prod`/`ForInStep`/`EST.Out` boxes!
+    let is_devirt_lambda = name.to_string().contains("._lam_");
+    if is_devirt_lambda && cases <= 12 && size <= 140 {
         return Some(size);
     }
     None
@@ -643,17 +736,241 @@ struct KnownCtorVal {
 /// (like `ForInStep` dispatch `block_1` in `repeatM` loops) when jumped to with a known `Ctor`,
 /// folds `Proj(k, known_ctor) -> fields[k]`, and eliminates the dead wrapper `Ctor` + `inc`/`dec`
 /// pair (`let y := Ctor(x); inc x; dec y` -> nothing!).
-fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (FnBody, bool) {
-    let mut known: HashMap<VarId, KnownCtorVal> = HashMap::new();
-    let mut jps: HashMap<JoinPointId, (Vec<Param>, FnBody)> = HashMap::new();
-    let mut changed = false;
-    let out = fold_kc_go(b, &mut known, &mut jps, next_var, next_jp, &mut changed);
-    if !changed {
-        return (out, false);
+fn count_jp_jmps(b: &FnBody, counts: &mut HashMap<JoinPointId, usize>) {
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, _, jb) = i {
+            count_jp_jmps(jb, counts);
+        }
     }
-    // Prune any JPs whose jumps were all specialized away.
-    let pruned = prune_dead_jps(out);
-    (pruned, true)
+    match &b.term {
+        Terminal::Jmp(j, _) => *counts.entry(*j).or_insert(0) += 1,
+        Terminal::Case { alts, .. } => {
+            for a in alts {
+                count_jp_jmps(a.body(), counts);
+            }
+        }
+        Terminal::Ret(_) | Terminal::Unreachable => {}
+    }
+}
+
+fn body_contains_jp_jmp(b: &FnBody, target: JoinPointId) -> bool {
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, _, jb) = i
+            && body_contains_jp_jmp(jb, target)
+        {
+            return true;
+        }
+    }
+    match &b.term {
+        Terminal::Jmp(j, _) => *j == target,
+        Terminal::Case { alts, .. } => alts.iter().any(|a| body_contains_jp_jmp(a.body(), target)),
+        Terminal::Ret(_) | Terminal::Unreachable => false,
+    }
+}
+
+fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (FnBody, bool) {
+    let mut changed = false;
+    let mut cur = b;
+    for _ in 0..10 {
+        let mut iter_changed = false;
+        let mut jp_counts = HashMap::new();
+        count_jp_jmps(&cur, &mut jp_counts);
+        let mut known: HashMap<VarId, KnownCtorVal> = HashMap::new();
+        let mut fresh_unique: HashSet<VarId> = HashSet::new();
+        let mut owned_children: HashMap<VarId, Vec<VarId>> = HashMap::new();
+        let mut already_stored: HashSet<VarId> = HashSet::new();
+        let mut jps: HashMap<JoinPointId, (Vec<Param>, FnBody)> = HashMap::new();
+        let mut single_use_jps: HashMap<JoinPointId, (Vec<Param>, FnBody)> = HashMap::new();
+        cur = fold_kc_go(
+            cur,
+            &jp_counts,
+            &mut known,
+            &mut fresh_unique,
+            &mut owned_children,
+            &mut already_stored,
+            &mut jps,
+            &mut single_use_jps,
+            next_var,
+            next_jp,
+            &mut iter_changed,
+        );
+        if !iter_changed {
+            break;
+        }
+        changed = true;
+        // Prune any JPs whose jumps were all specialized away, then eliminate dead single-use
+        // `let x := Ctor(ci, args); ...; dec x` wrappers (`Prod.mk`, `ForInStep.yield`,
+        // `EST.Out.ok`) by replacing `dec x` with `dec arg_k` at the exact `dec x` site!
+        cur = prune_dead_jps(cur);
+        let (cur2, dc) = elim_dead_ctor_decs(cur);
+        cur = cur2;
+        if dc {
+            // Re-run one more fold pass in case dropping dead wrappers unlocked more folding.
+            continue;
+        }
+    }
+    (cur, changed)
+}
+
+/// Replaces any fresh heap `Instr::Vdecl(x, _, Expr::Ctor(ci, args))` (`ci.is_ref()`) whose
+/// EVERY use in the entire function body is `Instr::Dec { x, n: 1, .. }` (never read, `Inc`'d,
+/// mutated, escaped, or passed to any call/jump) with nothing at the `Vdecl` site and
+/// `Instr::Dec { x: arg_k, n: 1, check: true, persistent: true }` at every `Dec(x, 1)` site!
+/// Preserves exact lifetimes and RC parity across branches (e.g. `Prod.mk` dropped in both arms
+/// of `if sum == 0`), eliminating dead `Prod.mk`, `ForInStep.yield`, and `EST.Out.ok` wrappers.
+fn elim_dead_ctor_decs(b: FnBody) -> (FnBody, bool) {
+    let mut non_dec_uses: HashSet<VarId> = HashSet::new();
+    let mut dec1_counts: HashMap<VarId, usize> = HashMap::new();
+    collect_ctor_dec_use_kinds(&b, &mut non_dec_uses, &mut dec1_counts);
+    let mut to_drop: HashMap<VarId, Vec<VarId>> = HashMap::new();
+    collect_dead_ctors(&b, &non_dec_uses, &dec1_counts, &mut to_drop);
+    if to_drop.is_empty() {
+        return (b, false);
+    }
+    let out = apply_dead_ctor_decs(b, &to_drop);
+    (out, true)
+}
+
+fn collect_ctor_dec_use_kinds(
+    b: &FnBody,
+    non_dec: &mut HashSet<VarId>,
+    dec1_counts: &mut HashMap<VarId, usize>,
+) {
+    fn mark_args(non_dec: &mut HashSet<VarId>, args: &[Arg]) {
+        for a in args {
+            if let Arg::Var(v) = a {
+                non_dec.insert(*v);
+            }
+        }
+    }
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(_, ps, jb) => {
+                for p in ps {
+                    non_dec.insert(p.x);
+                }
+                collect_ctor_dec_use_kinds(jb, non_dec, dec1_counts);
+            }
+            Instr::Dec { x, n: 1, .. } => {
+                *dec1_counts.entry(*x).or_insert(0) += 1;
+            }
+            Instr::Dec { x, .. } | Instr::Inc { x, .. } | Instr::Del(x) | Instr::SetTag(x, _) => {
+                non_dec.insert(*x);
+            }
+            Instr::Set(v, _, a) => {
+                non_dec.insert(*v);
+                if let Arg::Var(av) = a {
+                    non_dec.insert(*av);
+                }
+            }
+            Instr::USet(v, _, w) | Instr::SSet(v, _, _, w, _) => {
+                non_dec.insert(*v);
+                non_dec.insert(*w);
+            }
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, a) | Expr::Fap(_, a) | Expr::Pap(_, a) => mark_args(non_dec, a),
+                Expr::Reuse(v, _, _, a) | Expr::Ap(v, a) => {
+                    non_dec.insert(*v);
+                    mark_args(non_dec, a);
+                }
+                Expr::Reset(_, v)
+                | Expr::Proj(_, v)
+                | Expr::UProj(_, v)
+                | Expr::SProj(_, _, v)
+                | Expr::Box(_, v)
+                | Expr::Unbox(v)
+                | Expr::IsShared(v) => {
+                    non_dec.insert(*v);
+                }
+                Expr::Lit(..) => {}
+            },
+        }
+    }
+    match &b.term {
+        Terminal::Ret(Arg::Var(v)) => {
+            non_dec.insert(*v);
+        }
+        Terminal::Jmp(_, a) => mark_args(non_dec, a),
+        Terminal::Case { x, alts, .. } => {
+            non_dec.insert(*x);
+            for a in alts {
+                collect_ctor_dec_use_kinds(a.body(), non_dec, dec1_counts);
+            }
+        }
+        Terminal::Ret(Arg::Erased) | Terminal::Unreachable => {}
+    }
+}
+
+fn collect_dead_ctors(
+    b: &FnBody,
+    non_dec: &HashSet<VarId>,
+    dec1_counts: &HashMap<VarId, usize>,
+    to_drop: &mut HashMap<VarId, Vec<VarId>>,
+) {
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(_, _, jb) => collect_dead_ctors(jb, non_dec, dec1_counts, to_drop),
+            Instr::Vdecl(x, _, Expr::Ctor(ci, args))
+                if ci.is_ref()
+                    && !non_dec.contains(x)
+                    && dec1_counts.get(x).copied().unwrap_or(0) >= 1 =>
+            {
+                let fields: Vec<VarId> = args
+                    .iter()
+                    .filter_map(|a| match a {
+                        Arg::Var(v) => Some(*v),
+                        Arg::Erased => None,
+                    })
+                    .collect();
+                to_drop.insert(*x, fields);
+            }
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            collect_dead_ctors(a.body(), non_dec, dec1_counts, to_drop);
+        }
+    }
+}
+
+fn apply_dead_ctor_decs(b: FnBody, to_drop: &HashMap<VarId, Vec<VarId>>) -> FnBody {
+    let mut out = Vec::with_capacity(b.instrs.len());
+    for i in b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                out.push(Instr::Jdecl(j, ps, apply_dead_ctor_decs(jb, to_drop)));
+            }
+            Instr::Vdecl(x, _, Expr::Ctor(..)) if to_drop.contains_key(&x) => {}
+            Instr::Dec { x, n: 1, .. } if to_drop.contains_key(&x) => {
+                for &fv in &to_drop[&x] {
+                    out.push(Instr::Dec {
+                        x: fv,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    });
+                }
+            }
+            other => out.push(other),
+        }
+    }
+    let term = match b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty,
+            alts: alts
+                .into_iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(ci, apply_dead_ctor_decs(ab, to_drop)),
+                    Alt::Default(ab) => Alt::Default(apply_dead_ctor_decs(ab, to_drop)),
+                })
+                .collect(),
+        },
+        t => t,
+    };
+    FnBody { instrs: out, term }
 }
 
 /// Beta-reduces single-use `let pv := Pap(g, cap_args); ...; let r := Ap(pv, call_args)` in the
@@ -800,10 +1117,25 @@ fn collect_pap_use_kinds(
     }
 }
 
+fn is_unboxed_scalar_ty(t: &IrType) -> bool {
+    matches!(
+        t,
+        IrType::UInt8
+            | IrType::UInt16
+            | IrType::UInt32
+            | IrType::UInt64
+            | IrType::USize
+            | IrType::Float
+            | IrType::Float32
+    )
+}
+
 /// Resolves a `Pap` callee `g`, stripping a `._boxed` suffix to call the unboxed base function
-/// directly whenever the base function exists with matching all-object/erased params and object
-/// return (e.g. `main._lam_0._boxed` -> `main._lam_0`), so downstream passes like `flat_layout`
-/// see straight into the body instead of stopping at the `._boxed` trampoline!
+/// directly whenever the base function exists with matching parameter count, object return, and
+/// object / erased / unboxed-scalar parameters (e.g. `benchInsertHit._lam_0._boxed` ->
+/// `benchInsertHit._lam_0`, unboxing scalar args at the call site just like `._boxed` does!), so
+/// downstream passes like `rc_opt` and `flat_layout` see straight into the body instead of
+/// stopping at the `._boxed` trampoline!
 fn resolve_unboxed_pap_target(
     g: &Name,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
@@ -822,7 +1154,7 @@ fn resolve_unboxed_pap_target(
             && ty.is_obj()
             && params
                 .iter()
-                .all(|p| p.ty.is_obj() || p.ty == IrType::Erased)
+                .all(|p| p.ty.is_obj() || p.ty == IrType::Erased || is_unboxed_scalar_ty(&p.ty))
         {
             return Some((base, bd));
         }
@@ -895,13 +1227,19 @@ fn beta_reduce_paps_go(
     for i in b.instrs {
         match i {
             Instr::Jdecl(j, ps, jb) => {
+                let mut inner_local = local_paps.clone();
+                let mut inner_const = const_paps.clone();
+                for p in &ps {
+                    inner_local.remove(&p.x);
+                    inner_const.remove(&p.x);
+                }
                 let jb2 = beta_reduce_paps_go(
                     jb,
                     local_names,
                     eligible_local_paps,
                     eligible_const_paps,
-                    &local_paps,
-                    &const_paps,
+                    &inner_local,
+                    &inner_const,
                     consumed_paps,
                     lookup,
                     next_var,
@@ -948,6 +1286,10 @@ fn beta_reduce_paps_go(
                         params, ty: gty, ..
                     } = &*decl
                     && params.len() == cap_args.len() + call_args.len()
+                    && params
+                        .iter()
+                        .zip(cap_args.iter().chain(call_args.iter()))
+                        .all(|(p, a)| !is_unboxed_scalar_ty(&p.ty) || matches!(a, Arg::Var(_)))
                 {
                     let mut all_args = Vec::with_capacity(params.len());
                     let mut post_decs: Vec<VarId> = Vec::new();
@@ -957,6 +1299,21 @@ fn beta_reduce_paps_go(
                             if let Arg::Var(v) = a {
                                 post_decs.push(*v);
                             }
+                        } else if is_unboxed_scalar_ty(&p.ty)
+                            && let Arg::Var(v) = a
+                        {
+                            *next_var += 1;
+                            let uv = *next_var;
+                            out.push(Instr::Vdecl(uv, p.ty.clone(), Expr::Unbox(*v)));
+                            // `Pap`/`Ap` passed boxed `v` owned; match `._boxed` by dropping `v`
+                            // right after unboxing it!
+                            out.push(Instr::Dec {
+                                x: *v,
+                                n: 1,
+                                check: true,
+                                persistent: true,
+                            });
+                            all_args.push(Arg::Var(uv));
                         } else {
                             all_args.push(a.clone());
                             if p.borrow
@@ -1012,6 +1369,14 @@ fn beta_reduce_paps_go(
                             Arg::Erased => Arg::Erased,
                         })
                         .collect();
+                    if !params
+                        .iter()
+                        .zip(mapped_caps.iter().chain(call_args.iter()))
+                        .all(|(p, a)| !is_unboxed_scalar_ty(&p.ty) || matches!(a, Arg::Var(_)))
+                    {
+                        out.push(Instr::Vdecl(r, rty, Expr::Ap(pv, call_args)));
+                        continue;
+                    }
                     out.extend(renamed_prefix.instrs);
                     let mut all_args = Vec::with_capacity(params.len());
                     let mut post_decs: Vec<VarId> = Vec::new();
@@ -1027,6 +1392,21 @@ fn beta_reduce_paps_go(
                             if !is_cap && let Arg::Var(v) = a {
                                 post_decs.push(*v);
                             }
+                        } else if is_unboxed_scalar_ty(&p.ty)
+                            && let Arg::Var(v) = a
+                        {
+                            *next_var += 1;
+                            let uv = *next_var;
+                            out.push(Instr::Vdecl(uv, p.ty.clone(), Expr::Unbox(*v)));
+                            if !is_cap {
+                                out.push(Instr::Dec {
+                                    x: *v,
+                                    n: 1,
+                                    check: true,
+                                    persistent: true,
+                                });
+                            }
+                            all_args.push(Arg::Var(uv));
                         } else {
                             if is_cap
                                 && !p.borrow
@@ -1156,22 +1536,974 @@ fn beta_reduce_paps_go(
     FnBody { instrs: out, term }
 }
 
-fn jp_discriminates_param(ps: &[Param], jb: &FnBody) -> Option<usize> {
-    if count_body_instrs(jb) > 16 || body_has_jdecl(jb) {
+/// Key identifying a higher-order specialization of an SCC's closure parameter.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum ClosureSpecKey {
+    /// Local `Expr::Pap(g, cap_args)` with `cap_count` owned `Object` capture arguments (`<= 2`).
+    LocalPap { g: Name, cap_count: usize },
+    /// Nullary persistent constant `Expr::Fap(const_name, [])` returning a `Pap`.
+    ConstPap { const_name: Name },
+}
+
+fn count_all_var_uses_in_body(b: &FnBody, counts: &mut HashMap<VarId, usize>) {
+    fn bump(counts: &mut HashMap<VarId, usize>, v: VarId) {
+        *counts.entry(v).or_insert(0) += 1;
+    }
+    fn bump_args(counts: &mut HashMap<VarId, usize>, args: &[Arg]) {
+        for a in args {
+            if let Arg::Var(v) = a {
+                bump(counts, *v);
+            }
+        }
+    }
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(_, _, jb) => count_all_var_uses_in_body(jb, counts),
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, a) | Expr::Fap(_, a) | Expr::Pap(_, a) => bump_args(counts, a),
+                Expr::Reuse(v, _, _, a) | Expr::Ap(v, a) => {
+                    bump(counts, *v);
+                    bump_args(counts, a);
+                }
+                Expr::Reset(_, v)
+                | Expr::Proj(_, v)
+                | Expr::UProj(_, v)
+                | Expr::SProj(_, _, v)
+                | Expr::Box(_, v)
+                | Expr::Unbox(v)
+                | Expr::IsShared(v) => bump(counts, *v),
+                Expr::Lit(..) => {}
+            },
+            Instr::Set(v, _, a) => {
+                bump(counts, *v);
+                if let Arg::Var(av) = a {
+                    bump(counts, *av);
+                }
+            }
+            Instr::SetTag(v, _)
+            | Instr::Del(v)
+            | Instr::Inc { x: v, .. }
+            | Instr::Dec { x: v, .. } => bump(counts, *v),
+            Instr::USet(v, _, w) | Instr::SSet(v, _, _, w, _) => {
+                bump(counts, *v);
+                bump(counts, *w);
+            }
+        }
+    }
+    match &b.term {
+        Terminal::Ret(Arg::Var(v)) => bump(counts, *v),
+        Terminal::Jmp(_, a) => bump_args(counts, a),
+        Terminal::Case { x, alts, .. } => {
+            bump(counts, *x);
+            for a in alts {
+                count_all_var_uses_in_body(a.body(), counts);
+            }
+        }
+        Terminal::Ret(Arg::Erased) | Terminal::Unreachable => {}
+    }
+}
+
+/// Discovers the minimal closed local SCC (size `1..=6`) starting from `(entry_fn, entry_p_idx)`
+/// where the owned closure parameter `p_var` is only ever forwarded unchanged to peers in the SCC,
+/// `Inc`/`Dec`'d, or invoked via `Expr::Ap(p_var, call_args)` at exact target arity!
+fn discover_and_verify_ho_scc(
+    entry_fn: &Name,
+    entry_p_idx: usize,
+    cap_count: usize,
+    target_params: &[Param],
+    local_map: &HashMap<Name, Arc<Decl>>,
+) -> Option<BTreeMap<Name, usize>> {
+    const MAX_SCC_FNS: usize = 6;
+    const MAX_SCC_INSTRS: usize = 600;
+
+    let mut scc: BTreeMap<Name, usize> = BTreeMap::new();
+    let mut queue: VecDeque<Name> = VecDeque::new();
+    scc.insert(entry_fn.clone(), entry_p_idx);
+    queue.push_back(entry_fn.clone());
+
+    let mut total_instrs = 0usize;
+    let mut has_any_ap = false;
+
+    while let Some(cur) = queue.pop_front() {
+        let p_idx = scc[&cur];
+        if should_skip_caller(&cur) || cur.last_str() == Some("_boxed") {
+            return None;
+        }
+        let decl = local_map.get(&cur)?;
+        let Decl::Fdecl { params, body, .. } = &**decl else {
+            return None;
+        };
+        let p = params.get(p_idx)?;
+        if p.borrow || !p.ty.is_obj() {
+            return None;
+        }
+        total_instrs += count_body_instrs(body);
+        if total_instrs > MAX_SCC_INSTRS {
+            return None;
+        }
+        let p_var = p.x;
+
+        // Walk `body`, discovering forwarded SCC peers and verifying every single use of `p_var`!
+        let mut discovered: Vec<(Name, usize)> = Vec::new();
+        let ok = verify_and_collect_ho_uses(
+            body,
+            p_var,
+            cap_count,
+            target_params,
+            &mut discovered,
+            &mut has_any_ap,
+        );
+        if !ok {
+            return None;
+        }
+        for (peer, peer_idx) in discovered {
+            if !local_map.contains_key(&peer) {
+                return None;
+            }
+            if let Some(&prev_idx) = scc.get(&peer) {
+                if prev_idx != peer_idx {
+                    return None;
+                }
+            } else {
+                if scc.len() >= MAX_SCC_FNS {
+                    return None;
+                }
+                scc.insert(peer.clone(), peer_idx);
+                queue.push_back(peer);
+            }
+        }
+    }
+
+    if !has_any_ap {
         return None;
     }
+    Some(scc)
+}
+
+fn verify_and_collect_ho_uses(
+    b: &FnBody,
+    p_var: VarId,
+    cap_count: usize,
+    target_params: &[Param],
+    discovered: &mut Vec<(Name, usize)>,
+    has_any_ap: &mut bool,
+) -> bool {
+    let has_p = |args: &[Arg]| args.iter().any(|a| *a == Arg::Var(p_var));
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(_, ps, jb) => {
+                if ps.iter().any(|p| p.x == p_var) {
+                    return false;
+                }
+                if !verify_and_collect_ho_uses(
+                    jb,
+                    p_var,
+                    cap_count,
+                    target_params,
+                    discovered,
+                    has_any_ap,
+                ) {
+                    return false;
+                }
+            }
+            Instr::Inc { .. } | Instr::Dec { .. } => {}
+            Instr::Vdecl(x, _, e) => {
+                if *x == p_var {
+                    return false;
+                }
+                match e {
+                    Expr::Ap(fv, call_args) if *fv == p_var => {
+                        if has_p(call_args)
+                            || cap_count + call_args.len() != target_params.len()
+                            || !target_params[cap_count..].iter().zip(call_args.iter()).all(
+                                |(tp, a)| !is_unboxed_scalar_ty(&tp.ty) || matches!(a, Arg::Var(_)),
+                            )
+                        {
+                            return false;
+                        }
+                        *has_any_ap = true;
+                    }
+                    Expr::Fap(h2, args) if has_p(args) => {
+                        let positions: Vec<usize> = args
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(idx, a)| (*a == Arg::Var(p_var)).then_some(idx))
+                            .collect();
+                        if positions.len() != 1 {
+                            return false;
+                        }
+                        discovered.push((h2.clone(), positions[0]));
+                    }
+                    Expr::Ctor(_, a) | Expr::Fap(_, a) | Expr::Pap(_, a) => {
+                        if has_p(a) {
+                            return false;
+                        }
+                    }
+                    Expr::Reuse(v, _, _, a) | Expr::Ap(v, a) => {
+                        if *v == p_var || has_p(a) {
+                            return false;
+                        }
+                    }
+                    Expr::Reset(_, v)
+                    | Expr::Proj(_, v)
+                    | Expr::UProj(_, v)
+                    | Expr::SProj(_, _, v)
+                    | Expr::Box(_, v)
+                    | Expr::Unbox(v)
+                    | Expr::IsShared(v) => {
+                        if *v == p_var {
+                            return false;
+                        }
+                    }
+                    Expr::Lit(..) => {}
+                }
+            }
+            Instr::Set(v, _, a) => {
+                if *v == p_var || *a == Arg::Var(p_var) {
+                    return false;
+                }
+            }
+            Instr::SetTag(v, _) | Instr::Del(v) => {
+                if *v == p_var {
+                    return false;
+                }
+            }
+            Instr::USet(v, _, w) | Instr::SSet(v, _, _, w, _) => {
+                if *v == p_var || *w == p_var {
+                    return false;
+                }
+            }
+        }
+    }
+    match &b.term {
+        Terminal::Ret(Arg::Var(v)) => *v != p_var,
+        Terminal::Jmp(_, a) => !has_p(a),
+        Terminal::Case { x, alts, .. } => {
+            *x != p_var
+                && alts.iter().all(|a| {
+                    verify_and_collect_ho_uses(
+                        a.body(),
+                        p_var,
+                        cap_count,
+                        target_params,
+                        discovered,
+                        has_any_ap,
+                    )
+                })
+        }
+        Terminal::Ret(Arg::Erased) | Terminal::Unreachable => true,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rewrite_ho_clone_body(
+    b: FnBody,
+    p_var: VarId,
+    cap_vars: &[VarId],
+    spec: &ClosureSpecKey,
+    target_name: &Name,
+    target_params: &[Param],
+    target_ty: &IrType,
+    scc: &BTreeMap<Name, usize>,
+    clone_names: &HashMap<Name, Name>,
+    get_decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    next_var: &mut u32,
+) -> FnBody {
+    let mut out = Vec::with_capacity(b.instrs.len());
+    for i in b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                let jb2 = rewrite_ho_clone_body(
+                    jb,
+                    p_var,
+                    cap_vars,
+                    spec,
+                    target_name,
+                    target_params,
+                    target_ty,
+                    scc,
+                    clone_names,
+                    get_decl,
+                    next_var,
+                );
+                out.push(Instr::Jdecl(j, ps, jb2));
+            }
+            Instr::Inc { x, n, .. } if x == p_var => {
+                for &cv in cap_vars {
+                    out.push(Instr::Inc {
+                        x: cv,
+                        n,
+                        check: true,
+                        persistent: true,
+                    });
+                }
+            }
+            Instr::Dec { x, n, .. } if x == p_var => {
+                for &cv in cap_vars {
+                    out.push(Instr::Dec {
+                        x: cv,
+                        n,
+                        check: true,
+                        persistent: true,
+                    });
+                }
+            }
+            Instr::Vdecl(r, rty, Expr::Fap(h2, args))
+                if scc.contains_key(&h2) && args.get(scc[&h2]) == Some(&Arg::Var(p_var)) =>
+            {
+                let p2 = scc[&h2];
+                let mut new_args = Vec::with_capacity(args.len() - 1 + cap_vars.len());
+                new_args.extend_from_slice(&args[..p2]);
+                for &cv in cap_vars {
+                    new_args.push(Arg::Var(cv));
+                }
+                new_args.extend_from_slice(&args[p2 + 1..]);
+                out.push(Instr::Vdecl(
+                    r,
+                    rty,
+                    Expr::Fap(clone_names[&h2].clone(), new_args),
+                ));
+            }
+            Instr::Vdecl(r, _, Expr::Ap(fv, call_args)) if fv == p_var => match spec {
+                ClosureSpecKey::LocalPap { .. } => {
+                    let mut all_args = Vec::with_capacity(target_params.len());
+                    let mut post_decs: Vec<VarId> = Vec::new();
+                    let cap_args_iter = cap_vars.iter().map(|&cv| Arg::Var(cv));
+                    for (tp, a) in target_params.iter().zip(cap_args_iter.chain(call_args)) {
+                        if tp.ty == IrType::Erased {
+                            all_args.push(Arg::Erased);
+                            if let Arg::Var(v) = a {
+                                post_decs.push(v);
+                            }
+                        } else if is_unboxed_scalar_ty(&tp.ty)
+                            && let Arg::Var(v) = a
+                        {
+                            *next_var += 1;
+                            let uv = *next_var;
+                            out.push(Instr::Vdecl(uv, tp.ty.clone(), Expr::Unbox(v)));
+                            out.push(Instr::Dec {
+                                x: v,
+                                n: 1,
+                                check: true,
+                                persistent: true,
+                            });
+                            all_args.push(Arg::Var(uv));
+                        } else {
+                            if tp.borrow
+                                && let Arg::Var(v) = a
+                            {
+                                post_decs.push(v);
+                            }
+                            all_args.push(a);
+                        }
+                    }
+                    out.push(Instr::Vdecl(
+                        r,
+                        target_ty.clone(),
+                        Expr::Fap(target_name.clone(), all_args),
+                    ));
+                    for v in post_decs {
+                        out.push(Instr::Dec {
+                            x: v,
+                            n: 1,
+                            check: true,
+                            persistent: true,
+                        });
+                    }
+                }
+                ClosureSpecKey::ConstPap { const_name } => {
+                    let cd = get_decl(const_name).expect("verified const pap");
+                    let (prefix, _, cap_args) = extract_const_pap(&cd).expect("verified const pap");
+                    let mut vmap: HashMap<VarId, Arg> = HashMap::new();
+                    let dummy_body = FnBody {
+                        instrs: prefix,
+                        term: Terminal::Unreachable,
+                    };
+                    let mut dummy_jp = 0;
+                    let renamed_prefix = alpha_rename_body(&dummy_body, next_var, &mut dummy_jp);
+                    for (oi, ni) in dummy_body.instrs.iter().zip(renamed_prefix.instrs.iter()) {
+                        if let (Instr::Vdecl(ox, _, _), Instr::Vdecl(nx, _, _)) = (oi, ni) {
+                            vmap.insert(*ox, Arg::Var(*nx));
+                        }
+                    }
+                    let mapped_caps: Vec<Arg> = cap_args
+                        .iter()
+                        .map(|a| match a {
+                            Arg::Var(v) => vmap.get(v).cloned().unwrap_or(Arg::Var(*v)),
+                            Arg::Erased => Arg::Erased,
+                        })
+                        .collect();
+                    out.extend(renamed_prefix.instrs);
+                    let mut all_args = Vec::with_capacity(target_params.len());
+                    let mut post_decs: Vec<VarId> = Vec::new();
+                    let n_caps = mapped_caps.len();
+                    for (idx, (tp, a)) in target_params
+                        .iter()
+                        .zip(mapped_caps.into_iter().chain(call_args))
+                        .enumerate()
+                    {
+                        let is_cap = idx < n_caps;
+                        if tp.ty == IrType::Erased {
+                            all_args.push(Arg::Erased);
+                            if !is_cap && let Arg::Var(v) = a {
+                                post_decs.push(v);
+                            }
+                        } else if is_unboxed_scalar_ty(&tp.ty)
+                            && let Arg::Var(v) = a
+                        {
+                            *next_var += 1;
+                            let uv = *next_var;
+                            out.push(Instr::Vdecl(uv, tp.ty.clone(), Expr::Unbox(v)));
+                            if !is_cap {
+                                out.push(Instr::Dec {
+                                    x: v,
+                                    n: 1,
+                                    check: true,
+                                    persistent: true,
+                                });
+                            }
+                            all_args.push(Arg::Var(uv));
+                        } else {
+                            if is_cap
+                                && !tp.borrow
+                                && let Arg::Var(v) = a
+                            {
+                                out.push(Instr::Inc {
+                                    x: v,
+                                    n: 1,
+                                    check: true,
+                                    persistent: true,
+                                });
+                            }
+                            if !is_cap
+                                && tp.borrow
+                                && let Arg::Var(v) = a
+                            {
+                                post_decs.push(v);
+                            }
+                            all_args.push(a);
+                        }
+                    }
+                    out.push(Instr::Vdecl(
+                        r,
+                        target_ty.clone(),
+                        Expr::Fap(target_name.clone(), all_args),
+                    ));
+                    for v in post_decs {
+                        out.push(Instr::Dec {
+                            x: v,
+                            n: 1,
+                            check: true,
+                            persistent: true,
+                        });
+                    }
+                }
+            },
+            other => out.push(other),
+        }
+    }
+    let term = match b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty,
+            alts: alts
+                .into_iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(
+                        ci,
+                        rewrite_ho_clone_body(
+                            ab,
+                            p_var,
+                            cap_vars,
+                            spec,
+                            target_name,
+                            target_params,
+                            target_ty,
+                            scc,
+                            clone_names,
+                            get_decl,
+                            next_var,
+                        ),
+                    ),
+                    Alt::Default(ab) => Alt::Default(rewrite_ho_clone_body(
+                        ab,
+                        p_var,
+                        cap_vars,
+                        spec,
+                        target_name,
+                        target_params,
+                        target_ty,
+                        scc,
+                        clone_names,
+                        get_decl,
+                        next_var,
+                    )),
+                })
+                .collect(),
+        },
+        t => t,
+    };
+    FnBody { instrs: out, term }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn specialize_known_closures_round(
+    local_map: &mut HashMap<Name, Arc<Decl>>,
+    local_names: &mut HashSet<Name>,
+    all_local_names: &mut HashSet<Name>,
+    rewritten: &mut HashMap<Name, Decl>,
+    clones: &mut Vec<Arc<Decl>>,
+    cspec_counter: &mut usize,
+    cspec_cache: &mut HashMap<(Name, usize, ClosureSpecKey), Name>,
+    lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+) -> Vec<Name> {
+    let mut created_clones: Vec<Name> = Vec::new();
+    let caller_names: Vec<Name> = local_map.keys().cloned().collect();
+
+    for caller_name in caller_names {
+        if should_skip_caller(&caller_name) {
+            continue;
+        }
+        let Some(caller_decl) = local_map.get(&caller_name).cloned() else {
+            continue;
+        };
+        let Decl::Fdecl {
+            name,
+            params,
+            ty,
+            body,
+            info,
+        } = &*caller_decl
+        else {
+            continue;
+        };
+
+        let mut use_counts = HashMap::new();
+        count_all_var_uses_in_body(body, &mut use_counts);
+
+        // Scan caller body for `Fap(callee, args)` where an owned closure argument is a known
+        // single-use `LocalPap(g, cap_args)` or persistent `ConstPap(c)`!
+        let mut removed_paps: HashSet<VarId> = HashSet::new();
+        let mut changed = false;
+        let new_body = rewrite_caller_ho_calls(
+            body.clone(),
+            &use_counts,
+            &HashMap::new(),
+            &HashMap::new(),
+            local_map,
+            local_names,
+            all_local_names,
+            clones,
+            &mut created_clones,
+            cspec_counter,
+            cspec_cache,
+            lookup,
+            &mut removed_paps,
+            &mut changed,
+        );
+        if changed {
+            let (mv, mj) = recompute_max_ids(params, &new_body);
+            let mut new_info = info.clone();
+            new_info.max_var = mv;
+            new_info.max_jp = mj;
+            let nd = Decl::Fdecl {
+                name: name.clone(),
+                params: params.clone(),
+                ty: ty.clone(),
+                body: new_body,
+                info: new_info,
+            };
+            let nd_arc = Arc::new(nd.clone());
+            local_map.insert(name.clone(), nd_arc.clone());
+            if let Some(slot) = clones.iter_mut().find(|c| c.name() == name) {
+                *slot = nd_arc;
+            } else {
+                rewritten.insert(name.clone(), nd);
+            }
+        }
+    }
+
+    created_clones
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rewrite_caller_ho_calls(
+    b: FnBody,
+    use_counts: &HashMap<VarId, usize>,
+    outer_local_paps: &HashMap<VarId, (Name, Vec<VarId>)>,
+    outer_const_paps: &HashMap<VarId, Name>,
+    local_map: &mut HashMap<Name, Arc<Decl>>,
+    local_names: &mut HashSet<Name>,
+    all_local_names: &mut HashSet<Name>,
+    clones: &mut Vec<Arc<Decl>>,
+    created_clones: &mut Vec<Name>,
+    cspec_counter: &mut usize,
+    cspec_cache: &mut HashMap<(Name, usize, ClosureSpecKey), Name>,
+    lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    removed_paps: &mut HashSet<VarId>,
+    changed: &mut bool,
+) -> FnBody {
+    let mut local_paps = outer_local_paps.clone();
+    let mut const_paps = outer_const_paps.clone();
+    let mut declared_here: HashSet<VarId> = HashSet::new();
+    let mut out = Vec::with_capacity(b.instrs.len());
+
+    for i in b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                let mut inner_local = local_paps.clone();
+                let mut inner_const = const_paps.clone();
+                for p in &ps {
+                    inner_local.remove(&p.x);
+                    inner_const.remove(&p.x);
+                }
+                let jb2 = rewrite_caller_ho_calls(
+                    jb,
+                    use_counts,
+                    &inner_local,
+                    &inner_const,
+                    local_map,
+                    local_names,
+                    all_local_names,
+                    clones,
+                    created_clones,
+                    cspec_counter,
+                    cspec_cache,
+                    lookup,
+                    removed_paps,
+                    changed,
+                );
+                out.push(Instr::Jdecl(j, ps, jb2));
+            }
+            Instr::Vdecl(x, ty, Expr::Pap(g, cap_args)) => {
+                if use_counts.get(&x).copied().unwrap_or(0) == 1
+                    && cap_args.len() <= 2
+                    && cap_args.iter().all(|a| matches!(a, Arg::Var(_)))
+                {
+                    let caps: Vec<VarId> = cap_args
+                        .iter()
+                        .filter_map(|a| match a {
+                            Arg::Var(v) => Some(*v),
+                            Arg::Erased => None,
+                        })
+                        .collect();
+                    local_paps.insert(x, (g.clone(), caps));
+                    declared_here.insert(x);
+                }
+                out.push(Instr::Vdecl(x, ty, Expr::Pap(g, cap_args)));
+            }
+            Instr::Vdecl(x, ty, Expr::Fap(c, args)) if args.is_empty() => {
+                let get_decl = |f: &Name| local_map.get(f).cloned().or_else(|| lookup(f));
+                if let Some(cd) = get_decl(&c)
+                    && let Decl::Fdecl { body: cbody, .. } = &*cd
+                    && callee_refs_resolvable(&c, cbody, all_local_names, &get_decl)
+                    && extract_const_pap(&cd).is_some()
+                {
+                    const_paps.insert(x, c.clone());
+                }
+                out.push(Instr::Vdecl(x, ty, Expr::Fap(c, args)));
+            }
+            Instr::Vdecl(r, rty, Expr::Fap(callee, args)) if local_map.contains_key(&callee) => {
+                // Find the first argument position carrying a known `LocalPap` or `ConstPap`
+                // that triggers a valid HO specialization!
+                let mut specialized: Option<(Name, Vec<Arg>, Option<VarId>)> = None;
+                for (p_idx, arg) in args.iter().enumerate() {
+                    let Arg::Var(v) = arg else { continue };
+                    let (spec, cap_count, splice_caps, consumed_local_pap, target_info) =
+                        if let Some((g, caps)) = local_paps.get(v) {
+                            let get_decl =
+                                |f: &Name| local_map.get(f).cloned().or_else(|| lookup(f));
+                            let Some((tname, tdecl)) = resolve_unboxed_pap_target(g, &get_decl)
+                            else {
+                                continue;
+                            };
+                            if !all_local_names.contains(&tname)
+                                && tname.to_string().contains("._closed_")
+                            {
+                                continue;
+                            }
+                            let Decl::Fdecl {
+                                params: tparams,
+                                ty: tty,
+                                ..
+                            } = &*tdecl
+                            else {
+                                continue;
+                            };
+                            (
+                                ClosureSpecKey::LocalPap {
+                                    g: g.clone(),
+                                    cap_count: caps.len(),
+                                },
+                                caps.len(),
+                                caps.iter().map(|&cv| Arg::Var(cv)).collect::<Vec<_>>(),
+                                Some(*v),
+                                (tname, tparams.clone(), tty.clone()),
+                            )
+                        } else if let Some(cname) = const_paps.get(v) {
+                            let get_decl =
+                                |f: &Name| local_map.get(f).cloned().or_else(|| lookup(f));
+                            let Some(cd) = get_decl(cname) else { continue };
+                            let Some((_, g, ccaps)) = extract_const_pap(&cd) else {
+                                continue;
+                            };
+                            let Some((tname, tdecl)) = resolve_unboxed_pap_target(&g, &get_decl)
+                            else {
+                                continue;
+                            };
+                            if !all_local_names.contains(&tname)
+                                && tname.to_string().contains("._closed_")
+                            {
+                                continue;
+                            }
+                            let Decl::Fdecl {
+                                params: tparams,
+                                ty: tty,
+                                ..
+                            } = &*tdecl
+                            else {
+                                continue;
+                            };
+                            if !tparams.iter().zip(ccaps.iter()).all(|(tp, a)| {
+                                !is_unboxed_scalar_ty(&tp.ty) || matches!(a, Arg::Var(_))
+                            }) {
+                                continue;
+                            }
+                            (
+                                ClosureSpecKey::ConstPap {
+                                    const_name: cname.clone(),
+                                },
+                                ccaps.len(),
+                                Vec::new(),
+                                None,
+                                (tname, tparams.clone(), tty.clone()),
+                            )
+                        } else {
+                            continue;
+                        };
+
+                    let cache_key = (callee.clone(), p_idx, spec.clone());
+                    let target_clone = if let Some(existing) = cspec_cache.get(&cache_key) {
+                        existing.clone()
+                    } else {
+                        let (tname, tparams, tty) = &target_info;
+                        let Some(scc) = discover_and_verify_ho_scc(
+                            &callee, p_idx, cap_count, tparams, local_map,
+                        ) else {
+                            continue;
+                        };
+                        let id = *cspec_counter;
+                        *cspec_counter += 1;
+                        let suffix = format!("_slean_cspec_{id}");
+                        let mut clone_names: HashMap<Name, Name> = HashMap::new();
+                        for h in scc.keys() {
+                            clone_names.insert(h.clone(), h.str(&suffix));
+                        }
+                        let new_decls: Vec<Arc<Decl>> = {
+                            let get_decl =
+                                |f: &Name| local_map.get(f).cloned().or_else(|| lookup(f));
+                            scc.iter()
+                                .map(|(h, &hp_idx)| {
+                                    let orig = local_map[h].clone();
+                                    let Decl::Fdecl {
+                                        params: hparams,
+                                        ty: hty,
+                                        body: hbody,
+                                        info: hinfo,
+                                        ..
+                                    } = &*orig
+                                    else {
+                                        unreachable!()
+                                    };
+                                    let p_var = hparams[hp_idx].x;
+                                    let (mut next_v, _) = recompute_max_ids(hparams, hbody);
+                                    let mut cap_vars = Vec::new();
+                                    let mut new_params =
+                                        Vec::with_capacity(hparams.len() - 1 + splice_caps.len());
+                                    new_params.extend_from_slice(&hparams[..hp_idx]);
+                                    if matches!(spec, ClosureSpecKey::LocalPap { .. }) {
+                                        for _ in 0..cap_count {
+                                            next_v += 1;
+                                            cap_vars.push(next_v);
+                                            new_params.push(Param {
+                                                x: next_v,
+                                                borrow: false,
+                                                ty: IrType::Object,
+                                            });
+                                        }
+                                    }
+                                    new_params.extend_from_slice(&hparams[hp_idx + 1..]);
+                                    let new_b = rewrite_ho_clone_body(
+                                        hbody.clone(),
+                                        p_var,
+                                        &cap_vars,
+                                        &spec,
+                                        tname,
+                                        tparams,
+                                        tty,
+                                        &scc,
+                                        &clone_names,
+                                        &get_decl,
+                                        &mut next_v,
+                                    );
+                                    let (mv, mj) = recompute_max_ids(&new_params, &new_b);
+                                    let mut ni = hinfo.clone();
+                                    ni.max_var = mv;
+                                    ni.max_jp = mj;
+                                    Arc::new(Decl::Fdecl {
+                                        name: clone_names[h].clone(),
+                                        params: new_params,
+                                        ty: hty.clone(),
+                                        body: new_b,
+                                        info: ni,
+                                    })
+                                })
+                                .collect()
+                        };
+                        for (h, &hp_idx) in &scc {
+                            cspec_cache
+                                .insert((h.clone(), hp_idx, spec.clone()), clone_names[h].clone());
+                        }
+                        slean_base::logln!(
+                            "jit",
+                            "cross-inline cspec: {} (scc={} fns) -> {} via {}",
+                            callee,
+                            scc.len(),
+                            clone_names[&callee],
+                            tname
+                        );
+                        for nd in new_decls {
+                            let cname = nd.name().clone();
+                            local_map.insert(cname.clone(), nd.clone());
+                            local_names.insert(cname.clone());
+                            all_local_names.insert(cname.clone());
+                            clones.push(nd);
+                            created_clones.push(cname);
+                        }
+                        clone_names[&callee].clone()
+                    };
+
+                    let mut new_args = Vec::with_capacity(args.len() - 1 + splice_caps.len());
+                    new_args.extend_from_slice(&args[..p_idx]);
+                    new_args.extend(splice_caps);
+                    new_args.extend_from_slice(&args[p_idx + 1..]);
+                    specialized = Some((target_clone, new_args, consumed_local_pap));
+                    break;
+                }
+
+                if let Some((target_clone, new_args, consumed_pap)) = specialized {
+                    if let Some(pv) = consumed_pap {
+                        removed_paps.insert(pv);
+                    }
+                    *changed = true;
+                    out.push(Instr::Vdecl(r, rty, Expr::Fap(target_clone, new_args)));
+                } else {
+                    out.push(Instr::Vdecl(r, rty, Expr::Fap(callee, args)));
+                }
+            }
+            other => out.push(other),
+        }
+    }
+
+    let term = match b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty,
+            alts: alts
+                .into_iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(
+                        ci,
+                        rewrite_caller_ho_calls(
+                            ab,
+                            use_counts,
+                            &local_paps,
+                            &const_paps,
+                            local_map,
+                            local_names,
+                            all_local_names,
+                            clones,
+                            created_clones,
+                            cspec_counter,
+                            cspec_cache,
+                            lookup,
+                            removed_paps,
+                            changed,
+                        ),
+                    ),
+                    Alt::Default(ab) => Alt::Default(rewrite_caller_ho_calls(
+                        ab,
+                        use_counts,
+                        &local_paps,
+                        &const_paps,
+                        local_map,
+                        local_names,
+                        all_local_names,
+                        clones,
+                        created_clones,
+                        cspec_counter,
+                        cspec_cache,
+                        lookup,
+                        removed_paps,
+                        changed,
+                    )),
+                })
+                .collect(),
+        },
+        t => t,
+    };
+
+    if !declared_here.is_empty() {
+        out.retain(|i| {
+            !matches!(
+                i,
+                Instr::Vdecl(x, _, Expr::Pap(..))
+                    if declared_here.contains(x) && removed_paps.contains(x)
+            )
+        });
+    }
+
+    FnBody { instrs: out, term }
+}
+
+fn jp_discriminates_param(ps: &[Param], jb: &FnBody) -> Option<usize> {
     if let Terminal::Case { x, .. } = &jb.term
-        && jb.instrs.is_empty()
+        && jb.instrs.len() <= 4
+        && jb.instrs.iter().all(|i| match i {
+            Instr::Dec { x: dx, .. } | Instr::Inc { x: dx, .. } | Instr::Del(dx) => *dx != *x,
+            _ => false,
+        })
     {
         return ps.iter().position(|p| p.x == *x);
     }
     None
 }
 
+fn kill_fresh_recursive(
+    v: VarId,
+    fu: &mut HashSet<VarId>,
+    owned_children: &mut HashMap<VarId, Vec<VarId>>,
+) {
+    fu.remove(&v);
+    if let Some(children) = owned_children.remove(&v) {
+        for c in children {
+            kill_fresh_recursive(c, fu, owned_children);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn fold_kc_go(
     b: FnBody,
+    jp_counts: &HashMap<JoinPointId, usize>,
     known: &mut HashMap<VarId, KnownCtorVal>,
+    fresh_unique: &mut HashSet<VarId>,
+    owned_children: &mut HashMap<VarId, Vec<VarId>>,
+    already_stored: &mut HashSet<VarId>,
     jps: &mut HashMap<JoinPointId, (Vec<Param>, FnBody)>,
+    single_use_jps: &mut HashMap<JoinPointId, (Vec<Param>, FnBody)>,
     next_var: &mut u32,
     next_jp: &mut u32,
     changed: &mut bool,
@@ -1179,6 +2511,14 @@ fn fold_kc_go(
     let mut out = Vec::with_capacity(b.instrs.len());
     let mut aliases: HashMap<VarId, Arg> = HashMap::new();
     let mut pending_inc_from_ctor: HashMap<VarId, (VarId, usize)> = HashMap::new();
+
+    let kill_args = |fu: &mut HashSet<VarId>, oc: &mut HashMap<VarId, Vec<VarId>>, args: &[Arg]| {
+        for a in args {
+            if let Arg::Var(v) = a {
+                kill_fresh_recursive(*v, fu, oc);
+            }
+        }
+    };
 
     for i in b.instrs {
         let i = if aliases.is_empty() {
@@ -1197,16 +2537,66 @@ fn fold_kc_go(
         match i {
             Instr::Jdecl(j, ps, jb) => {
                 let mut inner_known = known.clone();
+                let mut inner_fu = HashSet::new();
+                let mut inner_oc = HashMap::new();
+                let mut inner_as = HashSet::new();
+                let mut inner_jps = jps.clone();
+                let mut inner_single_jps = single_use_jps.clone();
                 for p in &ps {
                     inner_known.remove(&p.x);
                 }
-                let jb2 = fold_kc_go(jb, &mut inner_known, jps, next_var, next_jp, changed);
-                if jp_discriminates_param(&ps, &jb2).is_some() {
+                let jb2 = fold_kc_go(
+                    jb,
+                    jp_counts,
+                    &mut inner_known,
+                    &mut inner_fu,
+                    &mut inner_oc,
+                    &mut inner_as,
+                    &mut inner_jps,
+                    &mut inner_single_jps,
+                    next_var,
+                    next_jp,
+                    changed,
+                );
+                // R6-4a: always clear any outer shadowed entry for `j` before deciding whether
+                // this `Jdecl(j)` enters `single_use_jps` or `jps`.
+                single_use_jps.remove(&j);
+                jps.remove(&j);
+                if (jp_counts.get(&j).copied().unwrap_or(0) == 1
+                    || (jb2.instrs.is_empty()
+                        && matches!(jb2.term, Terminal::Jmp(..) | Terminal::Ret(..))))
+                    && !body_contains_jp_jmp(&jb2, j)
+                {
+                    single_use_jps.insert(j, (ps.clone(), jb2.clone()));
+                } else if jp_discriminates_param(&ps, &jb2).is_some() {
                     jps.insert(j, (ps.clone(), jb2.clone()));
                 }
                 out.push(Instr::Jdecl(j, ps, jb2));
             }
             Instr::Vdecl(x, ty, Expr::Ctor(ci, args)) => {
+                // Moving a fresh-unique child `v` into a fresh `Ctor` `x` preserves `m_rc(v) == 1`
+                // as long as `v` is stored AT MOST ONCE and neither `x` nor `v` is incremented or
+                // escaped (tracked transitively via `owned_children[x]`).
+                let mut moved_children = Vec::new();
+                for a in &args {
+                    if let Arg::Var(v) = a {
+                        if fresh_unique.contains(v) && already_stored.insert(*v) {
+                            moved_children.push(*v);
+                        } else {
+                            kill_fresh_recursive(*v, fresh_unique, owned_children);
+                        }
+                    }
+                }
+                if ci.is_ref() {
+                    fresh_unique.insert(x);
+                    if !moved_children.is_empty() {
+                        owned_children.insert(x, moved_children);
+                    }
+                } else {
+                    for c in moved_children {
+                        kill_fresh_recursive(c, fresh_unique, owned_children);
+                    }
+                }
                 known.insert(
                     x,
                     KnownCtorVal {
@@ -1216,6 +2606,43 @@ fn fold_kc_go(
                     },
                 );
                 out.push(Instr::Vdecl(x, ty, Expr::Ctor(ci, args)));
+            }
+            Instr::Vdecl(x, ty, Expr::Lit(LitVal::Num(Nat::Small(n)), o)) => {
+                if ty == IrType::UInt8 && n <= 1 {
+                    known.insert(
+                        x,
+                        KnownCtorVal {
+                            cidx: n as u32,
+                            is_ref: false,
+                            fields: Vec::new(),
+                        },
+                    );
+                }
+                out.push(Instr::Vdecl(
+                    x,
+                    ty,
+                    Expr::Lit(LitVal::Num(Nat::Small(n)), o),
+                ));
+            }
+            Instr::Vdecl(x, ty, Expr::IsShared(p)) => {
+                if fresh_unique.contains(&p) {
+                    known.insert(
+                        x,
+                        KnownCtorVal {
+                            cidx: 0,
+                            is_ref: false,
+                            fields: Vec::new(),
+                        },
+                    );
+                    out.push(Instr::Vdecl(
+                        x,
+                        ty,
+                        Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                    ));
+                    *changed = true;
+                } else {
+                    out.push(Instr::Vdecl(x, ty, Expr::IsShared(p)));
+                }
             }
             Instr::Vdecl(x, ty, Expr::Proj(k, p)) => {
                 if let Some(kc) = known.get(&p)
@@ -1230,7 +2657,47 @@ fn fold_kc_go(
                 }
                 out.push(Instr::Vdecl(x, ty, Expr::Proj(k, p)));
             }
-            Instr::Dec { x, n: 1, .. } => {
+            Instr::Vdecl(x, ty, e) => {
+                match &e {
+                    Expr::Fap(_, a) | Expr::Pap(_, a) => kill_args(fresh_unique, owned_children, a),
+                    Expr::Reuse(v, _, _, a) => {
+                        kill_fresh_recursive(*v, fresh_unique, owned_children);
+                        known.remove(v);
+                        kill_args(fresh_unique, owned_children, a);
+                    }
+                    Expr::Ap(v, a) => {
+                        kill_fresh_recursive(*v, fresh_unique, owned_children);
+                        kill_args(fresh_unique, owned_children, a);
+                    }
+                    Expr::Reset(_, v) => {
+                        kill_fresh_recursive(*v, fresh_unique, owned_children);
+                        known.remove(v);
+                    }
+                    _ => {}
+                }
+                out.push(Instr::Vdecl(x, ty, e));
+            }
+            Instr::Inc {
+                x,
+                n,
+                check,
+                persistent,
+            } => {
+                kill_fresh_recursive(x, fresh_unique, owned_children);
+                out.push(Instr::Inc {
+                    x,
+                    n,
+                    check,
+                    persistent,
+                });
+            }
+            Instr::Dec {
+                x,
+                n: 1,
+                check,
+                persistent,
+            } => {
+                kill_fresh_recursive(x, fresh_unique, owned_children);
                 // Pattern: `let x := Ctor(f0); inc f0; dec x` -> eliminate `inc f0`, `dec x`,
                 // AND the now-dead `let x := Ctor(f0)` if `x` has no other uses!
                 if let Some(kc) = known.get(&x)
@@ -1240,15 +2707,13 @@ fn fold_kc_go(
                     && let Some(Instr::Inc { x: ix, n: 1, .. }) = out.last()
                     && *ix == fv
                 {
-                    // Check if `out` has `Vdecl(x, _, Ctor(...))` right before `Inc(fv)` with
-                    // nothing else referencing `x`.
                     let inc_idx = out.len() - 1;
                     if inc_idx >= 1
                         && let Instr::Vdecl(vx, _, Expr::Ctor(..)) = &out[inc_idx - 1]
                         && *vx == x
                     {
-                        out.pop(); // drop `inc fv`
-                        out.pop(); // drop `let x := Ctor(fv)`
+                        out.pop();
+                        out.pop();
                         known.remove(&x);
                         *changed = true;
                         continue;
@@ -1258,11 +2723,37 @@ fn fold_kc_go(
                 out.push(Instr::Dec {
                     x,
                     n: 1,
-                    check: true,
-                    persistent: true,
+                    check,
+                    persistent,
+                });
+            }
+            Instr::Dec {
+                x,
+                n,
+                check,
+                persistent,
+            } => {
+                kill_fresh_recursive(x, fresh_unique, owned_children);
+                known.remove(&x);
+                out.push(Instr::Dec {
+                    x,
+                    n,
+                    check,
+                    persistent,
                 });
             }
             Instr::Set(x, k, a) => {
+                if fresh_unique.contains(&x)
+                    && known.get(&x).and_then(|kc| kc.fields.get(k as usize)) == Some(&a)
+                {
+                    // `x` is an unescaped fresh `Ctor` whose slot `k` ALREADY holds the exact
+                    // bit-identical value `a`: `lean_ctor_set(x, k, a)` is a pure no-op store!
+                    *changed = true;
+                    continue;
+                }
+                if let Arg::Var(v) = &a {
+                    kill_fresh_recursive(*v, fresh_unique, owned_children);
+                }
                 if let Some(kc) = known.get_mut(&x)
                     && (k as usize) < kc.fields.len()
                 {
@@ -1270,7 +2761,15 @@ fn fold_kc_go(
                 }
                 out.push(Instr::Set(x, k, a));
             }
+            Instr::SetTag(x, tag) => {
+                // R6-2: keep `known[x].cidx` synchronized with in-place tag mutation!
+                if let Some(kc) = known.get_mut(&x) {
+                    kc.cidx = tag;
+                }
+                out.push(Instr::SetTag(x, tag));
+            }
             Instr::Del(x) => {
+                kill_fresh_recursive(x, fresh_unique, owned_children);
                 known.remove(&x);
                 out.push(Instr::Del(x));
             }
@@ -1290,21 +2789,84 @@ fn fold_kc_go(
 
     match term {
         Terminal::Jmp(j, args) => {
-            if let Some((ps, jb)) = jps.get(&j).cloned()
-                && let Some(pidx) = jp_discriminates_param(&ps, &jb)
-                && let Some(Arg::Var(av)) = args.get(pidx)
-                && known.contains_key(av)
-                && !args.contains(&Arg::Erased)
+            if let Some((ps, jb)) = single_use_jps.get(&j).cloned()
+                && ps
+                    .iter()
+                    .zip(args.iter())
+                    .all(|(p, a)| !matches!(a, Arg::Erased) || p.ty == IrType::Erased)
+                && args.iter().any(|a| {
+                    matches!(a, Arg::Var(v) if known.contains_key(v) || fresh_unique.contains(v))
+                })
             {
                 *changed = true;
                 let jb_fresh = alpha_rename_body(&jb, next_var, next_jp);
                 let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                 let jb_sub = subst_vars(&jb_fresh, &map);
-                let jb_folded = fold_kc_go(jb_sub, known, jps, next_var, next_jp, changed);
-                // Re-run dead-wrapper cleanup across the boundary between `out` and `jb_folded`!
+                let jb_folded = fold_kc_go(
+                    jb_sub,
+                    jp_counts,
+                    known,
+                    fresh_unique,
+                    owned_children,
+                    already_stored,
+                    jps,
+                    single_use_jps,
+                    next_var,
+                    next_jp,
+                    changed,
+                );
                 let combined = FnBody {
                     instrs: out.into_iter().chain(jb_folded.instrs).collect(),
                     term: jb_folded.term,
+                };
+                return cleanup_single_field_ctor_dec(combined);
+            }
+            if let Some((ps, jb)) = jps.get(&j).cloned()
+                && let Some(pidx) = jp_discriminates_param(&ps, &jb)
+                && let Some(Arg::Var(av)) = args.get(pidx)
+                && let Some(kc) = known.get(av)
+                && ps
+                    .iter()
+                    .zip(args.iter())
+                    .all(|(p, a)| !matches!(a, Arg::Erased) || p.ty == IrType::Erased)
+                && let Terminal::Case { alts, .. } = &jb.term
+                && let Some(chosen) = alts
+                    .iter()
+                    .find(|a| matches!(a, Alt::Ctor(ci, _) if ci.cidx == kc.cidx))
+                    .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))))
+                && count_body_instrs(chosen.body())
+                    <= if jp_counts.get(&j).copied().unwrap_or(0) <= 2 {
+                        180
+                    } else {
+                        56
+                    }
+            {
+                *changed = true;
+                let mut combined_arm = chosen.body().clone();
+                if !jb.instrs.is_empty() {
+                    let mut pre = jb.instrs.clone();
+                    pre.append(&mut combined_arm.instrs);
+                    combined_arm.instrs = pre;
+                }
+                let arm_fresh = alpha_rename_body(&combined_arm, next_var, next_jp);
+                let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
+                let arm_sub = subst_vars(&arm_fresh, &map);
+                let arm_folded = fold_kc_go(
+                    arm_sub,
+                    jp_counts,
+                    known,
+                    fresh_unique,
+                    owned_children,
+                    already_stored,
+                    jps,
+                    single_use_jps,
+                    next_var,
+                    next_jp,
+                    changed,
+                );
+                let combined = FnBody {
+                    instrs: out.into_iter().chain(arm_folded.instrs).collect(),
+                    term: arm_folded.term,
                 };
                 return cleanup_single_field_ctor_dec(combined);
             }
@@ -1321,7 +2883,19 @@ fn fold_kc_go(
                     .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
                 if let Some(alt) = chosen {
                     *changed = true;
-                    let ab = fold_kc_go(alt.body().clone(), known, jps, next_var, next_jp, changed);
+                    let ab = fold_kc_go(
+                        alt.body().clone(),
+                        jp_counts,
+                        known,
+                        fresh_unique,
+                        owned_children,
+                        already_stored,
+                        jps,
+                        single_use_jps,
+                        next_var,
+                        next_jp,
+                        changed,
+                    );
                     out.extend(ab.instrs);
                     return cleanup_single_field_ctor_dec(FnBody {
                         instrs: out,
@@ -1333,15 +2907,37 @@ fn fold_kc_go(
                 .into_iter()
                 .map(|a| {
                     let mut child_known = known.clone();
+                    let mut child_fu = fresh_unique.clone();
+                    let mut child_oc = owned_children.clone();
+                    let mut child_as = already_stored.clone();
+                    let mut child_jps = jps.clone();
+                    let mut child_single_jps = single_use_jps.clone();
                     match a {
                         Alt::Ctor(c, ab) => Alt::Ctor(
                             c,
-                            fold_kc_go(ab, &mut child_known, jps, next_var, next_jp, changed),
+                            fold_kc_go(
+                                ab,
+                                jp_counts,
+                                &mut child_known,
+                                &mut child_fu,
+                                &mut child_oc,
+                                &mut child_as,
+                                &mut child_jps,
+                                &mut child_single_jps,
+                                next_var,
+                                next_jp,
+                                changed,
+                            ),
                         ),
                         Alt::Default(ab) => Alt::Default(fold_kc_go(
                             ab,
+                            jp_counts,
                             &mut child_known,
-                            jps,
+                            &mut child_fu,
+                            &mut child_oc,
+                            &mut child_as,
+                            &mut child_jps,
+                            &mut child_single_jps,
                             next_var,
                             next_jp,
                             changed,
@@ -4206,5 +5802,531 @@ mod tests {
                 .contains_key(&Name::from_dotted("Test.callerForeignConst")),
             "R5-3: cross-module const Pap referencing foreign ._closed_* must NOT beta-reduce"
         );
+    }
+
+    /// Round 6 (spec 015 FR23): higher-order known-closure specialization clones a mutually
+    /// recursive SCC (`loopA` <-> `loopB`) on a known `LocalPap`, unboxes scalar params when
+    /// stripping `._boxed`, folds fresh `IsShared` + no-op `Set` + leading-`Dec` `Jdecl`, and
+    /// eliminates dead `Prod.mk` / `ForInStep.yield` / `EST.Out.ok` wrappers; escaping closure
+    /// params are rejected (negative control).
+    #[test]
+    fn ho_closure_specialization_devirtualizes_mutual_scc_and_rejects_escape() {
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        let u64_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::UInt64,
+        };
+        let prod_mk = CtorInfo {
+            name: Name::from_dotted("Prod.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let est_ok = CtorInfo {
+            name: Name::from_dotted("EST.Out.ok"),
+            cidx: 0,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+
+        // Lambda with unboxed UInt64 param: builds `Prod.mk(cap, Box(u))`, immediately wraps
+        // `EST.Out.ok(cap)` and drops `Prod.mk`, returning through a `Jdecl` with leading `Dec`!
+        let lam_base = mk_fdecl(
+            "Test.ho._lam_0",
+            vec![obj_p(1), u64_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, IrType::Object, Expr::Box(IrType::UInt64, 2)),
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Ctor(prod_mk.clone(), vec![Arg::Var(1), Arg::Var(3)]),
+                    ),
+                    Instr::Vdecl(5, IrType::Object, Expr::Proj(0, 4)),
+                    Instr::Inc {
+                        x: 5,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Ctor(est_ok.clone(), vec![Arg::Var(5)]),
+                    ),
+                    Instr::Vdecl(7, IrType::UInt8, Expr::IsShared(6)),
+                    Instr::Dec {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 7,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bf.clone(),
+                            FnBody {
+                                instrs: vec![Instr::Set(6, 0, Arg::Var(5))],
+                                term: Terminal::Ret(Arg::Var(6)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bt.clone(),
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Ret(Arg::Var(6)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let lam_boxed = mk_fdecl(
+            "Test.ho._lam_0._boxed",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, IrType::UInt64, Expr::Unbox(2)),
+                    Instr::Dec {
+                        x: 2,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Test.ho._lam_0"),
+                            vec![Arg::Var(1), Arg::Var(3)],
+                        ),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+        );
+        // 2-function mutually recursive SCC: `loopA(f, x)` calls `loopB(x, f)` (with a branch back
+        // to `loopA` so Pass 1 never inlines `loopA` away), and `loopB` invokes `Ap(f, [x])` and
+        // recurses back to `loopA(f, r)` (exercising Pass 1b multi-fn SCC `_slean_cspec`!).
+        let loop_a = mk_fdecl(
+            "Test.loopA",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Obj"),
+                    x: 2,
+                    x_ty: IrType::Object,
+                    alts: vec![
+                        Alt::Ctor(
+                            est_ok.clone(),
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    3,
+                                    IrType::Object,
+                                    Expr::Fap(
+                                        Name::from_dotted("Test.loopB"),
+                                        vec![Arg::Var(2), Arg::Var(1)],
+                                    ),
+                                )],
+                                term: Terminal::Ret(Arg::Var(3)),
+                            },
+                        ),
+                        Alt::Default(FnBody {
+                            instrs: vec![Instr::Vdecl(
+                                4,
+                                IrType::Object,
+                                Expr::Fap(
+                                    Name::from_dotted("Test.loopA"),
+                                    vec![Arg::Var(1), Arg::Var(2)],
+                                ),
+                            )],
+                            term: Terminal::Ret(Arg::Var(4)),
+                        }),
+                    ],
+                },
+            },
+        );
+        let loop_b = mk_fdecl(
+            "Test.loopB",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Inc {
+                        x: 2,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(3, IrType::Object, Expr::Ap(2, vec![Arg::Var(1)])),
+                    Instr::Vdecl(4, IrType::Object, Expr::Proj(0, 3)),
+                    Instr::Inc {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Dec {
+                        x: 3,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Obj"),
+                    x: 4,
+                    x_ty: IrType::Object,
+                    alts: vec![
+                        Alt::Ctor(
+                            est_ok,
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    5,
+                                    IrType::Object,
+                                    Expr::Fap(
+                                        Name::from_dotted("Test.loopA"),
+                                        vec![Arg::Var(2), Arg::Var(4)],
+                                    ),
+                                )],
+                                term: Terminal::Ret(Arg::Var(5)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bf,
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    6,
+                                    IrType::Object,
+                                    Expr::Fap(
+                                        Name::from_dotted("Test.loopB"),
+                                        vec![Arg::Var(4), Arg::Var(2)],
+                                    ),
+                                )],
+                                term: Terminal::Ret(Arg::Var(6)),
+                            },
+                        ),
+                        Alt::Default(FnBody {
+                            instrs: vec![Instr::Dec {
+                                x: 2,
+                                n: 1,
+                                check: true,
+                                persistent: false,
+                            }],
+                            term: Terminal::Ret(Arg::Var(4)),
+                        }),
+                    ],
+                },
+            },
+        );
+        // Negative control SCC: recursive `escLoop(f, x)` returns `f` (escapes!) -> must NOT specialize!
+        let esc_loop = mk_fdecl(
+            "Test.escLoop",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Inc {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(3, IrType::Object, Expr::Ap(1, vec![Arg::Var(2)])),
+                    Instr::Dec {
+                        x: 3,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Obj"),
+                    x: 2,
+                    x_ty: IrType::Object,
+                    alts: vec![
+                        Alt::Ctor(
+                            bt,
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    4,
+                                    IrType::Object,
+                                    Expr::Fap(
+                                        Name::from_dotted("Test.escLoop"),
+                                        vec![Arg::Var(1), Arg::Var(2)],
+                                    ),
+                                )],
+                                term: Terminal::Ret(Arg::Var(4)),
+                            },
+                        ),
+                        Alt::Default(FnBody {
+                            instrs: vec![],
+                            term: Terminal::Ret(Arg::Var(1)),
+                        }),
+                    ],
+                },
+            },
+        );
+        let caller = mk_fdecl(
+            "Test.callerHO",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Pap(
+                            Name::from_dotted("Test.ho._lam_0._boxed"),
+                            vec![Arg::Var(1)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Test.loopA"),
+                            vec![Arg::Var(3), Arg::Var(2)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Pap(
+                            Name::from_dotted("Test.ho._lam_0._boxed"),
+                            vec![Arg::Var(4)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Test.escLoop"),
+                            vec![Arg::Var(5), Arg::Var(2)],
+                        ),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+        let all = vec![lam_base, lam_boxed, loop_a, loop_b, esc_loop, caller];
+        let lookup = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
+        let plan = optimize_module(&all, &HashSet::new(), &lookup, &|_| None);
+
+        let b_clone = plan
+            .clones
+            .iter()
+            .find(|c| c.name().to_string().starts_with("Test.loopB._slean_cspec_"))
+            .expect("expected Test.loopB._slean_cspec_* clone");
+        let Decl::Fdecl { body: b_body, .. } = &**b_clone else {
+            panic!();
+        };
+        let b_dbg = format!("{b_body:?}");
+        assert!(
+            !b_dbg.contains("Ap(") && !b_dbg.contains("IsShared(") && !b_dbg.contains("Prod"),
+            "expected Ap, IsShared, and dead Prod.mk to fold completely in cspec clone: {b_dbg}"
+        );
+        assert!(
+            !plan.clones.iter().any(|c| c
+                .name()
+                .to_string()
+                .starts_with("Test.escLoop._slean_cspec_")),
+            "negative control: escaping closure param must NOT trigger _slean_cspec"
+        );
+    }
+
+    /// Round 6 soundness regressions (`R6-2`, `R6-4a`, `R6-4b`):
+    /// - `R6-2`: `SetTag(x, 1)` on a known `Ctor(tag=0)` must update `known[x].cidx` so `Case x`
+    ///   folds to arm 1 (never arm 0).
+    /// - `R6-4a`: shadowing `Jdecl(1, ..)` inside a `Case` arm or inner block must never leak arm
+    ///   1's JP into arm 2 or inline an outer `Jdecl(1)` when shadowed by an inner `Jdecl(1)`.
+    /// - `R6-4b`: a `Jdecl` parameter with the same `VarId` as an outer `LocalPap` must shadow it
+    ///   so `rewrite_caller_ho_calls` / `beta_reduce_paps_go` never specialize on the outer Pap.
+    #[test]
+    fn r6_2_and_r6_4_set_tag_and_jdecl_shadowing_soundness() {
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        let c0 = CtorInfo {
+            name: Name::from_dotted("Sum.inl"),
+            cidx: 0,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let c1 = CtorInfo {
+            name: Name::from_dotted("Sum.inr"),
+            cidx: 1,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        // R6-2: `x := Ctor(c0, [a]); SetTag(x, 1); Case x { 0 => Ret(lit 10) | 1 => Ret(lit 20) }`
+        let b_r62 = FnBody {
+            instrs: vec![
+                Instr::Vdecl(2, IrType::Object, Expr::Ctor(c0.clone(), vec![Arg::Var(1)])),
+                Instr::SetTag(2, 1),
+            ],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Sum"),
+                x: 2,
+                x_ty: IrType::Object,
+                alts: vec![
+                    Alt::Ctor(
+                        c0.clone(),
+                        FnBody {
+                            instrs: vec![Instr::Vdecl(
+                                3,
+                                IrType::Object,
+                                Expr::Lit(LitVal::Num(Nat::Small(10)), LitObj(0)),
+                            )],
+                            term: Terminal::Ret(Arg::Var(3)),
+                        },
+                    ),
+                    Alt::Ctor(
+                        c1,
+                        FnBody {
+                            instrs: vec![Instr::Vdecl(
+                                4,
+                                IrType::Object,
+                                Expr::Lit(LitVal::Num(Nat::Small(20)), LitObj(0)),
+                            )],
+                            term: Terminal::Ret(Arg::Var(4)),
+                        },
+                    ),
+                ],
+            },
+        };
+        let (mut nv, mut nj) = (100u32, 100u32);
+        let (f_r62, _) = fold_known_ctor_cases(b_r62, &mut nv, &mut nj);
+        let dbg_r62 = format!("{f_r62:?}");
+        assert!(
+            dbg_r62.contains("Small(20)") && !dbg_r62.contains("Small(10)"),
+            "R6-2: SetTag(x, 1) must fold Case x to arm 1 (20), NOT arm 0 (10): {dbg_r62}"
+        );
+
+        // R6-4a: outer `Jdecl(1, [p], Ret(1))` (trivial Ret forwarder) shadowed by inner
+        // `Jdecl(1, [p], Fap(Opaque.fn, [p]))` -> `Jmp(1, [x])` MUST NOT inline outer `Ret(1)`!
+        let b_r64a = FnBody {
+            instrs: vec![
+                Instr::Jdecl(
+                    1,
+                    vec![obj_p(10)],
+                    FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(1)),
+                    },
+                ),
+                Instr::Jdecl(
+                    1,
+                    vec![obj_p(11)],
+                    FnBody {
+                        instrs: vec![
+                            Instr::Vdecl(
+                                12,
+                                IrType::Object,
+                                Expr::Fap(Name::from_dotted("Opaque.fn"), vec![Arg::Var(11)]),
+                            ),
+                            Instr::Vdecl(
+                                13,
+                                IrType::Object,
+                                Expr::Fap(Name::from_dotted("Opaque.fn2"), vec![Arg::Var(12)]),
+                            ),
+                        ],
+                        term: Terminal::Ret(Arg::Var(13)),
+                    },
+                ),
+                Instr::Vdecl(2, IrType::Object, Expr::Ctor(c0, vec![Arg::Var(1)])),
+            ],
+            term: Terminal::Jmp(1, vec![Arg::Var(2)]),
+        };
+        let (f_r64a, _) = fold_known_ctor_cases(b_r64a, &mut nv, &mut nj);
+        let dbg_r64a = format!("{f_r64a:?}");
+        assert!(
+            dbg_r64a.contains("Opaque"),
+            "R6-4a: shadowing inner Jdecl(1) must NOT inline outer Jdecl(1): {dbg_r64a}"
+        );
+
+        // R6-4b: outer `Var(3) := Pap(Test.r64bLam, [1])` shadowed by `Jdecl(5, [Param(3)], Ap(3, [2]))`
+        // must NOT beta-reduce `Ap(3, [2])` using the outer `Pap`!
+        let lam = mk_fdecl(
+            "Test.r64bLam",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![],
+                term: Terminal::Ret(Arg::Var(1)),
+            },
+        );
+        let caller = mk_fdecl(
+            "Test.r64bCaller",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Pap(Name::from_dotted("Test.r64bLam"), vec![Arg::Var(1)]),
+                    ),
+                    Instr::Jdecl(
+                        5,
+                        vec![obj_p(3)],
+                        FnBody {
+                            instrs: vec![Instr::Vdecl(
+                                4,
+                                IrType::Object,
+                                Expr::Ap(3, vec![Arg::Var(2)]),
+                            )],
+                            term: Terminal::Ret(Arg::Var(4)),
+                        },
+                    ),
+                ],
+                term: Terminal::Jmp(5, vec![Arg::Var(2)]),
+            },
+        );
+        let all = vec![lam, caller];
+        let lookup = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
+        let plan = optimize_module(&all, &HashSet::new(), &lookup, &|_| None);
+        if let Some(Decl::Fdecl { body, .. }) =
+            plan.rewritten.get(&Name::from_dotted("Test.r64bCaller"))
+        {
+            let dbg = format!("{body:?}");
+            assert!(
+                dbg.contains("Ap(") && !dbg.contains("r64bLam"),
+                "R6-4b: Jdecl param Var(3) shadows outer Pap Var(3) and must NOT beta-reduce: {dbg}"
+            );
+        }
     }
 }

@@ -2203,6 +2203,27 @@ fn ctor_inductive_name(ctor_name: &Name) -> Option<Name> {
 ///
 /// Consumes kernel-type array element facts (`DeclFacts::param_elem` / `ret_elem`, spec 047 FR8)
 /// alongside structural IR shape inference so `Array S` parameters and returns are resolved across
+/// True iff an unreachable `._closed_*` constant's initializer body only reads nullary constants,
+/// literals, and allocates `Pap`/`Ctor` wrappers (never calling any non-nullary function,
+/// projecting, branching, or inspecting an array's representation at module init time).
+fn dead_closed_init_is_passive(b: &FnBody) -> bool {
+    matches!(b.term, Terminal::Ret(_))
+        && b.instrs.iter().all(|i| match i {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Lit(..) | Expr::Pap(..) | Expr::Ctor(..) => true,
+                Expr::Fap(c, args) => {
+                    args.is_empty()
+                        && c.last_str().is_some_and(|s| {
+                            s.starts_with("_closed_") || s.starts_with("_boxed_const_")
+                        })
+                }
+                _ => false,
+            },
+            Instr::Inc { .. } | Instr::Dec { .. } => true,
+            _ => false,
+        })
+}
+
 /// function boundaries.
 pub fn flatten_monomorphic_arrays(
     funcs: &[Arc<Decl>],
@@ -2318,6 +2339,7 @@ pub fn flatten_monomorphic_arrays(
     // Track `Prod.mk` container field `0`/`1` AND `Proj(k, p)` edges across the whole module so
     // `Prod(arr, i)` passing through a `Fap` wrapper links `arr` with `proj[0]` in the callee!
     let mut prod_edges: Vec<(VarKey, u32, VarKey)> = Vec::new(); // (prod_var, field_k, field_val)
+    let mut inherit_edges: Vec<(VarKey, VarKey)> = Vec::new(); // (post_set_var, prev_container_var)
     let mut proj_edges: Vec<(VarKey, u32, VarKey)> = Vec::new(); // (proj_dst, field_k, prod_var)
     let mut fn_ret_vars: HashMap<Name, Vec<VarKey>> = HashMap::new();
 
@@ -2325,12 +2347,14 @@ pub fn flatten_monomorphic_arrays(
     // `Prod`/`EST.Out.ok` links, `Jmp`/`Jdecl` links, and return vars.
     let mut synth_var_id: u32 = 1_000_000;
     let mut var_versions: HashMap<(Name, VarId), Vec<VarKey>> = HashMap::new();
+    let mut set_versions: Vec<(Name, VarId, VarKey)> = Vec::new();
     for d in &live_decls {
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
         };
         let mut jp_params: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
         let mut cur_ver: HashMap<VarId, VarKey> = HashMap::new();
+        let mut cur_slots: HashMap<VarId, [Option<VarKey>; 2]> = HashMap::new();
         collect_array_graph(
             name,
             body,
@@ -2342,13 +2366,16 @@ pub fn flatten_monomorphic_arrays(
             &mut poisoned_vars,
             &mut elem_obs,
             &mut prod_edges,
+            &mut inherit_edges,
             &mut proj_edges,
             &mut fn_ret_vars,
             &mut jp_params,
             &mut cur_ver,
+            &mut cur_slots,
             &HashSet::new(),
             &mut synth_var_id,
             &mut var_versions,
+            &mut set_versions,
         );
     }
 
@@ -2451,16 +2478,59 @@ pub fn flatten_monomorphic_arrays(
                 }
             }
         }
+        for (dst_c, src_c) in &inherit_edges {
+            let dr = uf.find(dst_c);
+            let sr = uf.find(src_c);
+            if let Some(nested) = prod_contains_arr.get(&sr).cloned() {
+                let entry = prod_contains_arr.entry(dr).or_default();
+                for ar in nested {
+                    if !entry.contains(&ar) {
+                        entry.push(ar);
+                        changed = true;
+                    }
+                }
+            }
+        }
         if !changed {
             break;
         }
     }
     let known_prod_roots: HashSet<VarKey> =
         prod_edges.iter().map(|(pv, _, _)| uf.find(pv)).collect();
-    // Bonus closed-world check: if any non-live / skipped decl in `funcs` or `consts` references a
+    // Bonus closed-world check: if any non-live / skipped decl that CAN be reached from outside
+    // `live_decls` (i.e., any non-`._closed_*` decl or any `._closed_*` reachable from one, OR any
+    // dead `._closed_*` whose init body itself runs non-trivial calls/projections) references a
     // `live_decls` module-local `._closed_*` constant, poison every array inside that constant's
-    // return values (matching `verify_outer_closed_world`'s non-live constant-reference check!).
+    // return values! A dead `Linkage::Local` `._closed_*` constant whose init body only builds a
+    // `Pap`/`Ctor` (e.g. `main._closed_2` after `cross_inline` beta-reduces it out of `main`) is
+    // unreachable from every exported or live function and never inspects the array during init.
     let live_names: HashSet<Name> = live_decls.iter().map(|d| d.name().clone()).collect();
+    let mut non_live_map: HashMap<Name, &Decl> = HashMap::new();
+    for d in funcs.iter().chain(consts.iter()) {
+        if !live_names.contains(d.name()) {
+            non_live_map.insert(d.name().clone(), d);
+        }
+    }
+    let mut reachable_non_live: HashSet<Name> = HashSet::new();
+    let mut nl_work: Vec<Name> = non_live_map
+        .keys()
+        .filter(|n| !is_local_closed_const(n))
+        .cloned()
+        .collect();
+    while let Some(n) = nl_work.pop() {
+        if !reachable_non_live.insert(n.clone()) {
+            continue;
+        }
+        if let Some(Decl::Fdecl { body, .. }) = non_live_map.get(&n) {
+            let mut cs = Vec::new();
+            body.callees(&mut cs);
+            for c in cs {
+                if non_live_map.contains_key(&c) && !reachable_non_live.contains(&c) {
+                    nl_work.push(c);
+                }
+            }
+        }
+    }
     for d in funcs.iter().chain(consts.iter()) {
         if live_names.contains(d.name()) {
             continue;
@@ -2468,6 +2538,12 @@ pub fn flatten_monomorphic_arrays(
         let Decl::Fdecl { body, .. } = &**d else {
             continue;
         };
+        if is_local_closed_const(d.name())
+            && !reachable_non_live.contains(d.name())
+            && dead_closed_init_is_passive(body)
+        {
+            continue;
+        }
         let mut callees = Vec::new();
         body.callees(&mut callees);
         for c in callees {
@@ -2488,10 +2564,12 @@ pub fn flatten_monomorphic_arrays(
             }
         }
     }
+    let mut set_ver_cursor = 0usize;
     for d in &live_decls {
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
         };
+        let mut cur_ver: HashMap<VarId, VarKey> = HashMap::new();
         audit_array_escapes(
             name,
             body,
@@ -2501,6 +2579,10 @@ pub fn flatten_monomorphic_arrays(
             &prod_contains_arr,
             &known_prod_roots,
             &var_versions,
+            &set_versions,
+            &mut set_ver_cursor,
+            &mut cur_ver,
+            false,
             &HashSet::new(),
             &HashSet::new(),
             &mut poisoned_vars,
@@ -2794,13 +2876,16 @@ fn collect_array_graph(
     poisoned_vars: &mut HashSet<VarKey>,
     elem_obs: &mut Vec<(VarKey, Option<FlatStructShape>)>,
     prod_edges: &mut Vec<(VarKey, u32, VarKey)>,
+    inherit_edges: &mut Vec<(VarKey, VarKey)>,
     proj_edges: &mut Vec<(VarKey, u32, VarKey)>,
     fn_ret_vars: &mut HashMap<Name, Vec<VarKey>>,
     jp_params: &mut HashMap<JoinPointId, Vec<VarId>>,
     cur_ver: &mut HashMap<VarId, VarKey>,
+    cur_slots: &mut HashMap<VarId, [Option<VarKey>; 2]>,
     nonzero_tag_vars: &HashSet<VarId>,
     synth_var_id: &mut u32,
     var_versions: &mut HashMap<(Name, VarId), Vec<VarKey>>,
+    set_versions: &mut Vec<(Name, VarId, VarKey)>,
 ) {
     let vk_of = |cur: &HashMap<VarId, VarKey>, v: VarId| -> VarKey {
         cur.get(&v)
@@ -2814,9 +2899,11 @@ fn collect_array_graph(
             Instr::Jdecl(j, ps, jb) => {
                 jp_params.insert(*j, ps.iter().map(|p| p.x).collect());
                 let mut jver = cur_ver.clone();
+                let mut jslots = cur_slots.clone();
                 let mut jnz = nz.clone();
                 for p in ps {
                     jver.remove(&p.x);
+                    jslots.remove(&p.x);
                     jnz.remove(&p.x);
                 }
                 collect_array_graph(
@@ -2830,13 +2917,16 @@ fn collect_array_graph(
                     poisoned_vars,
                     elem_obs,
                     prod_edges,
+                    inherit_edges,
                     proj_edges,
                     fn_ret_vars,
                     jp_params,
                     &mut jver,
+                    &mut jslots,
                     &jnz,
                     synth_var_id,
                     var_versions,
+                    set_versions,
                 );
             }
             Instr::SetTag(x, tag) => {
@@ -2844,34 +2934,69 @@ fn collect_array_graph(
                     nz.remove(x);
                 } else {
                     nz.insert(*x);
+                    cur_slots.remove(x);
                 }
             }
             Instr::Vdecl(x, _, Expr::Ctor(ci, args) | Expr::Reuse(_, ci, _, args))
                 if is_tracked_container_ctor(ci) =>
             {
+                let mut slots: [Option<VarKey>; 2] = [None, None];
                 for (k, a) in args.iter().enumerate() {
                     if let Arg::Var(av) = a
                         && !nz.contains(av)
                     {
-                        prod_edges.push((vk(*x), k as u32, vk_of(cur_ver, *av)));
+                        let avk = vk_of(cur_ver, *av);
+                        prod_edges.push((vk(*x), k as u32, avk.clone()));
+                        if k < 2 {
+                            slots[k] = Some(avk);
+                        }
                     }
+                }
+                cur_slots.insert(*x, slots);
+            }
+            Instr::Set(x, k, Arg::Erased) if *k < 2 => {
+                if let Some(slots) = cur_slots.get_mut(x) {
+                    slots[*k as usize] = None;
                 }
             }
             Instr::Set(x, k, Arg::Var(av)) if *k < 2 => {
-                // Flow-sensitive SSA version on in-place `Set(x, k, av)` (e.g. Lean FBIP reusing an
-                // `EST.Out.ok` cell that previously held an external `ByteArray`!): mint a fresh
-                // synthetic `VarKey` so prior `Proj(0, x)` before `Reset` does NOT alias `av`, AND
-                // record it in `var_versions` so `audit_array_escapes` sees every post-`Set` version!
+                // Flow-sensitive SSA version on in-place `Set(x, k, av)`:
+                // - If `x` came from a local tracked `Ctor`/`Reuse` (`cur_slots.contains_key(x)`),
+                //   all slots of `x` are statically known: overwrite ONLY slot `k` and emit
+                //   `prod_edges` for every surviving slot.
+                // - Otherwise (`x` came from a param / `Fap` / `Proj` / `Jdecl` param), untouched
+                //   slots are NOT in `cur_slots`: add a directed `inherit_edges` link
+                //   `(fresh, prev_vk)` so `fresh` inherits every array previously contained in `x`
+                //   without backwards-aliasing `prev_vk` (sealing R6-1)!
                 *synth_var_id += 1;
                 let fresh = VarKey(fn_name.clone(), *synth_var_id);
+                let prev_vk = vk_of(cur_ver, *x);
                 let val_k = vk_of(cur_ver, *av);
                 cur_ver.insert(*x, fresh.clone());
                 var_versions
                     .entry((fn_name.clone(), *x))
                     .or_default()
                     .push(fresh.clone());
-                if !nz.contains(x) && !nz.contains(av) {
-                    prod_edges.push((fresh, *k, val_k));
+                set_versions.push((fn_name.clone(), *x, fresh.clone()));
+                if let Some(slots) = cur_slots.get_mut(x) {
+                    slots[*k as usize] = if !nz.contains(x) && !nz.contains(av) {
+                        Some(val_k)
+                    } else {
+                        None
+                    };
+                    let snap = slots.clone();
+                    if !nz.contains(x) {
+                        for (sk, sv) in snap.into_iter().enumerate() {
+                            if let Some(svk) = sv {
+                                prod_edges.push((fresh.clone(), sk as u32, svk));
+                            }
+                        }
+                    }
+                } else {
+                    inherit_edges.push((fresh.clone(), prev_vk));
+                    if !nz.contains(x) && !nz.contains(av) {
+                        prod_edges.push((fresh, *k, val_k));
+                    }
                 }
             }
             Instr::Vdecl(x, _, Expr::Proj(k, p)) if *k < 2 => {
@@ -3002,6 +3127,7 @@ fn collect_array_graph(
                     Alt::Default(_) => has_zero_arm,
                 };
                 let mut aver = cur_ver.clone();
+                let mut aslots = cur_slots.clone();
                 let mut anz = nz.clone();
                 if is_nonzero_arm {
                     anz.insert(*x);
@@ -3017,13 +3143,16 @@ fn collect_array_graph(
                     poisoned_vars,
                     elem_obs,
                     prod_edges,
+                    inherit_edges,
                     proj_edges,
                     fn_ret_vars,
                     jp_params,
                     &mut aver,
+                    &mut aslots,
                     &anz,
                     synth_var_id,
                     var_versions,
+                    set_versions,
                 );
             }
         }
@@ -3070,6 +3199,7 @@ fn var_is_in_array_roots(
     array_roots.contains(&r)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn poison_if_arr_or_prod(
     fn_name: &Name,
     v: VarId,
@@ -3077,6 +3207,8 @@ fn poison_if_arr_or_prod(
     array_roots: &HashSet<VarKey>,
     prod_contains_arr: &HashMap<VarKey, Vec<VarKey>>,
     var_versions: &HashMap<(Name, VarId), Vec<VarKey>>,
+    cur_ver: &HashMap<VarId, VarKey>,
+    in_jdecl: bool,
     poisoned_vars: &mut HashSet<VarKey>,
 ) {
     let mut check_key = |k: VarKey| {
@@ -3090,11 +3222,22 @@ fn poison_if_arr_or_prod(
             }
         }
     };
-    check_key(VarKey(fn_name.clone(), v));
-    if let Some(vers) = var_versions.get(&(fn_name.clone(), v)) {
-        for vk in vers {
-            check_key(vk.clone());
+    if in_jdecl {
+        // Inside a `Jdecl`, an outer variable `v` could arrive from any `Jmp` site carrying any
+        // post-`Set` version: conservatively check the base key AND all versions of `v`.
+        check_key(VarKey(fn_name.clone(), v));
+        if let Some(vers) = var_versions.get(&(fn_name.clone(), v)) {
+            for vk in vers {
+                check_key(vk.clone());
+            }
         }
+    } else if let Some(live_vk) = cur_ver.get(&v) {
+        // Flow-sensitive exact live version after `Set(v, k, _)` (whose `prod_edges` already
+        // carry every surviving slot of `v`, without falsely poisoning an earlier overwritten
+        // `EST.Out.ok` payload!).
+        check_key(live_vk.clone());
+    } else {
+        check_key(VarKey(fn_name.clone(), v));
     }
 }
 
@@ -3108,6 +3251,10 @@ fn audit_array_escapes(
     prod_contains_arr: &HashMap<VarKey, Vec<VarKey>>,
     known_prod_roots: &HashSet<VarKey>,
     var_versions: &HashMap<(Name, VarId), Vec<VarKey>>,
+    set_versions: &[(Name, VarId, VarKey)],
+    set_ver_cursor: &mut usize,
+    cur_ver: &mut HashMap<VarId, VarKey>,
+    in_jdecl: bool,
     known_tracked_vars: &HashSet<VarId>,
     nonzero_tag_vars: &HashSet<VarId>,
     poisoned_vars: &mut HashSet<VarKey>,
@@ -3119,9 +3266,11 @@ fn audit_array_escapes(
             Instr::Jdecl(_, ps, jb) => {
                 let mut jt = tracked_vars.clone();
                 let mut jnz = nz.clone();
+                let mut jver = cur_ver.clone();
                 for p in ps {
                     jt.remove(&p.x);
                     jnz.remove(&p.x);
+                    jver.remove(&p.x);
                 }
                 audit_array_escapes(
                     fn_name,
@@ -3132,6 +3281,10 @@ fn audit_array_escapes(
                     prod_contains_arr,
                     known_prod_roots,
                     var_versions,
+                    set_versions,
+                    set_ver_cursor,
+                    &mut jver,
+                    true,
                     &jt,
                     &jnz,
                     poisoned_vars,
@@ -3158,6 +3311,8 @@ fn audit_array_escapes(
                                 array_roots,
                                 prod_contains_arr,
                                 var_versions,
+                                cur_ver,
+                                in_jdecl,
                                 poisoned_vars,
                             );
                         }
@@ -3174,6 +3329,8 @@ fn audit_array_escapes(
                             array_roots,
                             prod_contains_arr,
                             var_versions,
+                            cur_ver,
+                            in_jdecl,
                             poisoned_vars,
                         );
                     }
@@ -3187,6 +3344,8 @@ fn audit_array_escapes(
                     array_roots,
                     prod_contains_arr,
                     var_versions,
+                    cur_ver,
+                    in_jdecl,
                     poisoned_vars,
                 );
                 for a in args {
@@ -3198,6 +3357,8 @@ fn audit_array_escapes(
                             array_roots,
                             prod_contains_arr,
                             var_versions,
+                            cur_ver,
+                            in_jdecl,
                             poisoned_vars,
                         );
                     }
@@ -3214,6 +3375,8 @@ fn audit_array_escapes(
                                 array_roots,
                                 prod_contains_arr,
                                 var_versions,
+                                cur_ver,
+                                in_jdecl,
                                 poisoned_vars,
                             );
                         }
@@ -3239,6 +3402,8 @@ fn audit_array_escapes(
                                 array_roots,
                                 prod_contains_arr,
                                 var_versions,
+                                cur_ver,
+                                in_jdecl,
                                 poisoned_vars,
                             );
                         }
@@ -3256,7 +3421,7 @@ fn audit_array_escapes(
                     poisoned_vars.insert(VarKey(fn_name.clone(), *p));
                 }
             }
-            Instr::Set(x, _, a) => {
+            Instr::Set(x, k, a) => {
                 if var_is_in_array_roots(fn_name, *x, uf, array_roots) {
                     poisoned_vars.insert(VarKey(fn_name.clone(), *x));
                 }
@@ -3272,8 +3437,20 @@ fn audit_array_escapes(
                         array_roots,
                         prod_contains_arr,
                         var_versions,
+                        cur_ver,
+                        in_jdecl,
                         poisoned_vars,
                     );
+                }
+                if *k < 2
+                    && matches!(a, Arg::Var(_))
+                    && let Some((sn, sx, svk)) = set_versions.get(*set_ver_cursor)
+                {
+                    debug_assert!(sn == fn_name && sx == x);
+                    if sn == fn_name && sx == x {
+                        cur_ver.insert(*x, svk.clone());
+                        *set_ver_cursor += 1;
+                    }
                 }
             }
             _ => {}
@@ -3292,6 +3469,8 @@ fn audit_array_escapes(
                     array_roots,
                     prod_contains_arr,
                     var_versions,
+                    cur_ver,
+                    in_jdecl,
                     poisoned_vars,
                 );
             }
@@ -3306,6 +3485,7 @@ fn audit_array_escapes(
             for a in alts {
                 let mut arm_tracked = tracked_vars.clone();
                 let mut arm_nonzero = nz.clone();
+                let mut arm_ver = cur_ver.clone();
                 match a {
                     Alt::Ctor(ci, _) => {
                         if is_tracked_container_ctor(ci) {
@@ -3329,6 +3509,10 @@ fn audit_array_escapes(
                     prod_contains_arr,
                     known_prod_roots,
                     var_versions,
+                    set_versions,
+                    set_ver_cursor,
+                    &mut arm_ver,
+                    in_jdecl,
                     &arm_tracked,
                     &arm_nonzero,
                     poisoned_vars,
@@ -5469,6 +5653,124 @@ mod tests {
         assert!(
             plan_r52.annotations.is_empty(),
             "R5-2: SetTag(x, 0) + Set(x, 0, flat_arr) + main Ret(x) must poison flat_arr"
+        );
+
+        // Flow-sensitive R5-1: `Set(x, 0, flat_arr)` followed by overwriting the SAME slot
+        // `Set(x, 0, scalar); Ret(x)` MUST NOT falsely poison `flat_arr` (restores cb-io-compute
+        // `EST.Out.ok` reuse!), whereas overwriting only the OTHER slot of a 2-field `Prod.mk`
+        // (`Set(x, 0, flat_arr); Set(x, 1, scalar); Ret(x)`) MUST still poison `flat_arr`!
+        let prod_mk = CtorInfo {
+            name: Name::from_dotted("Prod.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let main_r51_partial = mk_fdecl(
+            "main",
+            vec![obj_p(1), u64_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.mkEmpty"),
+                            vec![Arg::Erased, Arg::Var(1)],
+                        ),
+                    ),
+                    Instr::Vdecl(4, IrType::Object, Expr::Box(IrType::UInt64, 2)),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.push"),
+                            vec![Arg::Erased, Arg::Var(3), Arg::Var(4)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Ctor(prod_mk, vec![Arg::Var(1), Arg::Var(1)]),
+                    ),
+                    Instr::Set(6, 0, Arg::Var(5)),
+                    Instr::Set(6, 1, Arg::Var(1)),
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+        let plan_r51_partial = flatten_monomorphic_arrays(&[main_r51_partial], &[], &|_| None);
+        assert!(
+            plan_r51_partial.annotations.is_empty(),
+            "R5-1 partial overwrite: Set(x, 0, flat_arr); Set(x, 1, other); main Ret(x) MUST poison flat_arr"
+        );
+
+        // R6-1: non-local `Prod.mk` returned from `Fap(make_prod, [flat_arr, scalar])` is NOT in
+        // `cur_slots`; `Set(p, 1, other_scalar)` must inherit slot 0 (`flat_arr`) via
+        // `inherit_edges` so `main Ret(p)` still poisons `flat_arr`!
+        let make_prod = mk_fdecl(
+            "Test.makeProd",
+            vec![obj_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    3,
+                    IrType::Object,
+                    Expr::Ctor(
+                        CtorInfo {
+                            name: Name::from_dotted("Prod.mk"),
+                            cidx: 0,
+                            size: 2,
+                            usize: 0,
+                            ssize: 0,
+                        },
+                        vec![Arg::Var(1), Arg::Var(2)],
+                    ),
+                )],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+        let main_r61 = mk_fdecl(
+            "main",
+            vec![obj_p(1), u64_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.mkEmpty"),
+                            vec![Arg::Erased, Arg::Var(1)],
+                        ),
+                    ),
+                    Instr::Vdecl(4, IrType::Object, Expr::Box(IrType::UInt64, 2)),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.push"),
+                            vec![Arg::Erased, Arg::Var(3), Arg::Var(4)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Test.makeProd"),
+                            vec![Arg::Var(5), Arg::Var(1)],
+                        ),
+                    ),
+                    Instr::Set(6, 1, Arg::Var(1)),
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+        let plan_r61 = flatten_monomorphic_arrays(&[make_prod, main_r61], &[], &|_| None);
+        assert!(
+            plan_r61.annotations.is_empty(),
+            "R6-1: Set(p, 1, scalar) on Fap-returned Prod holding flat_arr in slot 0 MUST poison flat_arr"
         );
     }
 }

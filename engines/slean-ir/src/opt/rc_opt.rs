@@ -992,7 +992,10 @@ impl<'a> UniqEnv<'a> {
                             self.facts.insert(*x, UniqFact::SCALAR);
                         }
                         IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32 => {
-                            self.facts.insert(*x, UniqFact::SHALLOW);
+                            // Fresh heap scalar box (`m_rc == 1`, `num_objs == 0` object fields):
+                            // vacuously has zero object children so it is `SCALAR` in `UniqFact`
+                            // (while staying in `non_scalar` so heap RC ops are never skipped!).
+                            self.facts.insert(*x, UniqFact::SCALAR);
                             self.non_scalar.insert(*x);
                         }
                         _ => {
@@ -3442,6 +3445,132 @@ fn body_tail_has_rc_dec(instrs: &[Instr], term: &Terminal) -> bool {
     false
 }
 
+/// Walks `(instrs, term)` tracking `(must_shared, non_scalar)` forward and returns the
+/// intersection of `must_shared` across ALL `Terminal::Jmp(target_jp, _)` sites.
+/// Returns empty if no jump to `target_jp` is found, or if any nested `Jdecl` jumps to `target_jp`
+/// (conservative: avoids tracking through arbitrary inner join points).
+fn incoming_must_shared_for_jp(
+    instrs: &[Instr],
+    term: &Terminal,
+    target_jp: JoinPointId,
+    init_must_shared: &HashSet<VarId>,
+    init_non_scalar: &HashSet<VarId>,
+) -> HashSet<VarId> {
+    fn walk(
+        instrs: &[Instr],
+        term: &Terminal,
+        target_jp: JoinPointId,
+        mut ms: HashSet<VarId>,
+        mut ns: HashSet<VarId>,
+        acc: &mut Option<HashSet<VarId>>,
+        bailed: &mut bool,
+    ) {
+        if *bailed {
+            return;
+        }
+        for i in instrs {
+            match i {
+                Instr::Jdecl(j2, _, jb) => {
+                    if body_contains_jmp(jb, target_jp) {
+                        *bailed = true;
+                        return;
+                    }
+                    if *j2 == target_jp {
+                        // Shadowed: all subsequent `Jmp(target_jp)` target `j2`, NOT the outer JP!
+                        return;
+                    }
+                }
+                Instr::Inc { x, n, .. } => {
+                    if *n >= 1 && ns.contains(x) {
+                        ms.insert(*x);
+                    }
+                }
+                Instr::Vdecl(x, _, Expr::Ctor(ci, _) | Expr::Reuse(_, ci, _, _)) => {
+                    ms.remove(x);
+                    ns.remove(x);
+                    if matches!(i, Instr::Vdecl(_, _, Expr::Reuse(..))) {
+                        ms.clear();
+                    }
+                    if ci.is_ref() {
+                        ns.insert(*x);
+                    }
+                }
+                Instr::Vdecl(x, _, Expr::Box(bt, _))
+                    if matches!(
+                        bt,
+                        IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32
+                    ) =>
+                {
+                    ms.remove(x);
+                    ns.insert(*x);
+                }
+                other => {
+                    if let Instr::Vdecl(x, _, _) = other {
+                        ms.remove(x);
+                        ns.remove(x);
+                    }
+                    if instr_may_dec_rc(other) {
+                        ms.clear();
+                    }
+                }
+            }
+        }
+        match term {
+            Terminal::Jmp(j, _) if *j == target_jp => match acc {
+                None => *acc = Some(ms),
+                Some(prev) => prev.retain(|v| ms.contains(v)),
+            },
+            Terminal::Case { x, alts, .. } => {
+                for a in alts {
+                    let mut ans = ns.clone();
+                    if let Alt::Ctor(ci, _) = a
+                        && ci.is_ref()
+                    {
+                        ans.insert(*x);
+                    }
+                    walk(
+                        &a.body().instrs,
+                        &a.body().term,
+                        target_jp,
+                        ms.clone(),
+                        ans,
+                        acc,
+                        bailed,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut acc = None;
+    let mut bailed = false;
+    walk(
+        instrs,
+        term,
+        target_jp,
+        init_must_shared.clone(),
+        init_non_scalar.clone(),
+        &mut acc,
+        &mut bailed,
+    );
+    if bailed {
+        HashSet::new()
+    } else {
+        acc.unwrap_or_default()
+    }
+}
+
+fn slice_contains_jmp(instrs: &[Instr], target: JoinPointId) -> bool {
+    for i in instrs {
+        if let Instr::Jdecl(_, _, jb) = i
+            && body_contains_jmp(jb, target)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool) {
     let mut changed = false;
     let mut instrs = Vec::with_capacity(b.instrs.len());
@@ -3453,12 +3582,20 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                 // Any jump path to `j` may have decremented or moved a parent/child after this
                 // `Jdecl`, so never rely on outer `must_pending_inc` inside `jb`.
                 jenv.must_pending_inc.clear();
-                // Preserve `must_shared` into `jb` ONLY when the entire continuation after this
-                // `Jdecl` contains zero RC-decrementing instructions (`Dec`/`Del`/`Reset`/`Reuse`/
-                // `Fap`/`Ap`) and `jb` does not jump back to `j` itself!
-                if body_tail_has_rc_dec(&b.instrs[idx + 1..], &b.term) || body_contains_jmp(jb, *j)
-                {
+                // Compute `must_shared` at entry to `jb` by intersecting `must_shared` across ALL
+                // reachable `Jmp(j, _)` sites in the continuation after this `Jdecl` (since in Lean
+                // IR, `Jdecl` precedes the `Inc` + `Set` + `Jmp(j)` that jumps to it — e.g.
+                // `Std.DTreeMap` `ExpandResetReuse` rotations!).
+                if body_contains_jmp(jb, *j) {
                     jenv.must_shared.clear();
+                } else {
+                    jenv.must_shared = incoming_must_shared_for_jp(
+                        &b.instrs[idx + 1..],
+                        &b.term,
+                        *j,
+                        &env.must_shared,
+                        &env.non_scalar,
+                    );
                 }
                 for p in ps {
                     jenv.facts.remove(&p.x);
@@ -3547,7 +3684,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                             env.facts.insert(*x, UniqFact::SCALAR);
                         }
                         IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32 => {
-                            env.facts.insert(*x, UniqFact::SHALLOW);
+                            env.facts.insert(*x, UniqFact::SCALAR);
                             env.non_scalar.insert(*x);
                         }
                         _ => {
@@ -4158,15 +4295,130 @@ fn only_unboxed_or_dec(b: &FnBody, target: VarId, bt: &IrType) -> bool {
     }
 }
 
-/// True iff `instr` neither observes any object's `m_rc`, nor decrements/mutates any object
-/// reference count, nor invokes any function/closure, nor frees `target`.
+/// Returns `true` iff `f` is a pure Lean primitive that borrows all arguments, never inspects any
+/// object's `m_rc`, never decrements any object, and returns either an unboxed scalar or a fresh
+/// `Nat` (scalar or mpz with ZERO heap object children).
+fn is_pure_nat_or_scalar_prim(f: &Name) -> bool {
+    matches!(
+        f.to_string().as_str(),
+        "Nat.add"
+            | "Nat.sub"
+            | "Nat.mul"
+            | "Nat.div"
+            | "Nat.mod"
+            | "Nat.pow"
+            | "Nat.gcd"
+            | "Nat.land"
+            | "Nat.lor"
+            | "Nat.xor"
+            | "Nat.shiftLeft"
+            | "Nat.shiftRight"
+            | "Nat.decEq"
+            | "Nat.decLe"
+            | "Nat.decLt"
+            | "Nat.beq"
+            | "Nat.ble"
+            | "Nat.blt"
+            | "UInt8.add"
+            | "UInt8.sub"
+            | "UInt8.mul"
+            | "UInt8.div"
+            | "UInt8.mod"
+            | "UInt8.land"
+            | "UInt8.lor"
+            | "UInt8.xor"
+            | "UInt8.decEq"
+            | "UInt8.decLt"
+            | "UInt8.decLe"
+            | "UInt16.add"
+            | "UInt16.sub"
+            | "UInt16.mul"
+            | "UInt16.decEq"
+            | "UInt16.decLt"
+            | "UInt16.decLe"
+            | "UInt32.add"
+            | "UInt32.sub"
+            | "UInt32.mul"
+            | "UInt32.land"
+            | "UInt32.lor"
+            | "UInt32.xor"
+            | "UInt32.shiftLeft"
+            | "UInt32.shiftRight"
+            | "UInt32.decEq"
+            | "UInt32.decLt"
+            | "UInt32.decLe"
+            | "UInt64.add"
+            | "UInt64.sub"
+            | "UInt64.mul"
+            | "UInt64.div"
+            | "UInt64.mod"
+            | "UInt64.land"
+            | "UInt64.lor"
+            | "UInt64.xor"
+            | "UInt64.shiftLeft"
+            | "UInt64.shiftRight"
+            | "UInt64.decEq"
+            | "UInt64.decLt"
+            | "UInt64.decLe"
+            | "USize.add"
+            | "USize.sub"
+            | "USize.mul"
+            | "USize.land"
+            | "USize.lor"
+            | "USize.xor"
+            | "USize.shiftLeft"
+            | "USize.shiftRight"
+            | "USize.decEq"
+            | "USize.decLt"
+            | "USize.decLe"
+            | "Float.add"
+            | "Float.sub"
+            | "Float.mul"
+            | "Float.div"
+            | "Float.neg"
+            | "Float.beq"
+            | "Float.decLt"
+            | "Float.decLe"
+    )
+}
+
+/// True iff `f` produces a freshly allocated `Nat` (scalar or mpz with ZERO child object pointers),
+/// so a subsequent `Dec` on its result can NEVER transitively decrement `target` or any alias!
+fn is_fresh_leaf_nat_prim(f: &Name) -> bool {
+    matches!(
+        f.to_string().as_str(),
+        "Nat.add"
+            | "Nat.sub"
+            | "Nat.mul"
+            | "Nat.div"
+            | "Nat.mod"
+            | "Nat.pow"
+            | "Nat.gcd"
+            | "Nat.land"
+            | "Nat.lor"
+            | "Nat.xor"
+            | "Nat.shiftLeft"
+            | "Nat.shiftRight"
+    )
+}
+
+/// True iff `instr` neither observes `target->m_rc`, nor decrements/mutates any object reference
+/// count that could reach `target`, nor invokes any opaque function/closure, nor frees `target`.
 ///
-/// Specifically allows only pure reads/allocations (`Lit`, `Proj`, `UProj`, `SProj`, `Unbox`,
-/// `Box`, `Ctor`, `Pap`), `Inc`, `USet`, `SSet`, `SetTag`, `Jdecl` (definition only, not
-/// executed until `Jmp`), and `Del(y)` for `y != target` (frees a dead reset slot without
-/// decrementing children). Forbids `Dec`, `Set`, `IsShared`, `Reset`, `Reuse`, `Fap`, `Ap`.
-fn is_rc_transparent_for(instr: &Instr, target: VarId) -> bool {
+/// Updates `fresh_nats` with any locally created leaf `Nat` (which has zero object children, so a
+/// subsequent `Dec` on it cannot reach `target` or observe `target->m_rc`).
+fn is_rc_transparent_step(instr: &Instr, target: VarId, fresh_nats: &mut HashSet<VarId>) -> bool {
     match instr {
+        Instr::Vdecl(x, _, Expr::Fap(f, args)) => {
+            if is_pure_nat_or_scalar_prim(f) && !args.iter().any(|a| *a == Arg::Var(target)) {
+                if is_fresh_leaf_nat_prim(f) && *x != target {
+                    fresh_nats.insert(*x);
+                }
+                true
+            } else {
+                false
+            }
+        }
         Instr::Vdecl(_, _, e) => matches!(
             e,
             Expr::Lit(..)
@@ -4182,7 +4434,7 @@ fn is_rc_transparent_for(instr: &Instr, target: VarId) -> bool {
         Instr::Jdecl(..) => true,
         Instr::Del(y) => *y != target,
         Instr::Set(y, _, _) => *y != target,
-        Instr::Dec { .. } => false,
+        Instr::Dec { x, .. } => *x != target && fresh_nats.contains(x),
     }
 }
 
@@ -4193,10 +4445,12 @@ fn tail_always_jmps_rc_transparent(
     term: &Terminal,
     jp: JoinPointId,
     target: VarId,
+    fresh_nats: &HashSet<VarId>,
 ) -> bool {
+    let mut f = fresh_nats.clone();
     for i in instrs {
         // Disallow nested `Jdecl`s in the continuation so no control-flow escape can bypass `jp`.
-        if matches!(i, Instr::Jdecl(..)) || !is_rc_transparent_for(i, target) {
+        if matches!(i, Instr::Jdecl(..)) || !is_rc_transparent_step(i, target, &mut f) {
             return false;
         }
     }
@@ -4205,7 +4459,13 @@ fn tail_always_jmps_rc_transparent(
         Terminal::Case { alts, .. } => {
             !alts.is_empty()
                 && alts.iter().all(|a| {
-                    tail_always_jmps_rc_transparent(&a.body().instrs, &a.body().term, jp, target)
+                    tail_always_jmps_rc_transparent(
+                        &a.body().instrs,
+                        &a.body().term,
+                        jp,
+                        target,
+                        &f,
+                    )
                 })
         }
         _ => false,
@@ -4213,15 +4473,16 @@ fn tail_always_jmps_rc_transparent(
 }
 
 /// Finds the index of a leading `Instr::Dec { x: target, n: 1 }` inside `jb` reachable across
-/// ONLY `Jdecl`s and `is_rc_transparent_for(_, target)` instructions.
+/// ONLY `Jdecl`s and `is_rc_transparent_step(_, target, _)` instructions.
 fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
+    let mut fresh = HashSet::new();
     for (idx, ins) in jb.instrs.iter().enumerate() {
         if let Instr::Dec { x, n: 1, .. } = ins
             && *x == target
         {
             return Some(idx);
         }
-        if !is_rc_transparent_for(ins, target) {
+        if !is_rc_transparent_step(ins, target, &mut fresh) {
             return None;
         }
     }
@@ -4230,14 +4491,20 @@ fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
 
 /// Checks whether sinking `Inc { x, n: 1 }` through `b` (up to `depth` nested `Case`s) can cancel
 /// a matching `Dec { x, n: 1 }` on at least one reachable arm across purely RC-transparent ops.
-fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize) -> bool {
+fn body_can_cancel_inc(
+    b: &FnBody,
+    target: VarId,
+    depth: usize,
+    fresh_nats: &HashSet<VarId>,
+) -> bool {
+    let mut f = fresh_nats.clone();
     for instr in &b.instrs {
         if let Instr::Dec { x, n: 1, .. } = instr
             && *x == target
         {
             return true;
         }
-        if !is_rc_transparent_for(instr, target) {
+        if !is_rc_transparent_step(instr, target, &mut f) {
             return false;
         }
     }
@@ -4249,9 +4516,67 @@ fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize) -> bool {
     {
         return alts
             .iter()
-            .any(|a| body_can_cancel_inc(a.body(), target, depth - 1));
+            .any(|a| body_can_cancel_inc(a.body(), target, depth - 1, &f));
     }
     false
+}
+
+/// Runs unconditional local `must_shared` `isShared` folding + `sink_inc_and_cancel_pairs` over
+/// every module function BEFORE `specialize_unique_module`.
+///
+/// Soundness: runs with ZERO parameter uniqueness assumptions and empty `ret_facts`, so ONLY
+/// unconditionally dead `isShared` checks (e.g. `inc x; set p[k] := x; jmp jp { isShared x }`
+/// from Lean's `ExpandResetReuse` in `Std.DTreeMap` rotations!) and balanced local `Inc`/`Dec`
+/// pairs across pure Nat/scalar checks are simplified — removing spurious `UniqFact` poisoning
+/// before interprocedural uniqueness analysis!
+pub fn pre_sink_incs(
+    funcs: &mut [Arc<Decl>],
+    esc: &EscapeSummary,
+    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+) {
+    let empty_ret: HashMap<Name, UniqFact> = HashMap::new();
+    for d in funcs.iter_mut() {
+        let Decl::Fdecl {
+            name,
+            params,
+            ty,
+            body,
+            info,
+        } = &**d
+        else {
+            continue;
+        };
+        if name.last_str() == Some("_boxed") {
+            continue;
+        }
+        let mut fenv = FoldEnv {
+            facts: HashMap::new(),
+            non_scalar: HashSet::new(),
+            known_tags: HashMap::new(),
+            const_u8: HashMap::new(),
+            proj_of: HashMap::new(),
+            projected_slots: HashMap::new(),
+            moved: HashSet::new(),
+            pending_parent_inc: HashMap::new(),
+            must_pending_inc: HashMap::new(),
+            must_shared: HashSet::new(),
+            dead_slots: HashMap::new(),
+            ret_facts: &empty_ret,
+            esc,
+            callee,
+        };
+        let (b1, _) = fold_is_shared_and_cases(body, &mut fenv);
+        let b2 = sink_inc_and_cancel_pairs(b1);
+        if b2 != *body {
+            *d = Arc::new(Decl::Fdecl {
+                name: name.clone(),
+                params: params.clone(),
+                ty: ty.clone(),
+                body: b2,
+                info: info.clone(),
+            });
+        }
+    }
 }
 
 /// Sinks `Instr::Inc { x, n: 1 }` into `Terminal::Case` arms ONLY when doing so cancels a
@@ -4259,10 +4584,11 @@ fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize) -> bool {
 /// `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs within each block.
 ///
 /// Soundness (multi-thread safe, zero `single_threaded` assumption):
-/// Because `<RC-transparent>` contains zero `Dec`, `IsShared`, `Reset`, `Reuse`, `Set`, `Fap`,
-/// or `Ap`, nothing between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop any alias's
-/// refcount to 0; before `Inc(x, 1)` `x` is already live (`m_rc == 0` persistent or `>= 1`), so
-/// skipping the `+1` followed by `-1` preserves exact memory safety and observable behavior.
+/// Because `<RC-transparent>` contains zero `IsShared`, `Reset`, `Reuse`, `Ap`, or opaque `Fap`,
+/// and any allowed `Dec` is strictly on a freshly created leaf `Nat` (zero heap children, never
+/// aliasing `target`), nothing between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop
+/// any alias's refcount to 0; before `Inc(x, 1)` `x` is already live (`m_rc == 0` persistent or
+/// `>= 1`), so skipping the `+1` followed by `-1` preserves exact memory safety and semantics.
 fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
     // 1. Cancel local `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs to fixpoint
     //    (cancelling an earlier pair can remove a blocking `Dec` for an outer `Inc`!).
@@ -4271,6 +4597,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         let len = b.instrs.len();
         'outer: for i in 0..len {
             if let Instr::Inc { x, n: 1, .. } = b.instrs[i] {
+                let mut fresh = HashSet::new();
                 for j in (i + 1)..len {
                     if let Instr::Dec { x: dx, n: 1, .. } = b.instrs[j]
                         && dx == x
@@ -4280,7 +4607,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                         removed = true;
                         break 'outer;
                     }
-                    if !is_rc_transparent_for(&b.instrs[j], x) {
+                    if !is_rc_transparent_step(&b.instrs[j], x, &mut fresh) {
                         break;
                     }
                 }
@@ -4291,20 +4618,29 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         }
     }
 
-    // 1b. Cancel `Inc { x, n: 1 }; <RC-transparent>; Jdecl(j, ps, jb); <all-paths RC-transparent Jmp(j)>`
-    //     when `jb` starts with a matching `Dec { x, n: 1 }` (and `jb` does not re-enter `j`, and
-    //     `ps` does not shadow `x`). Eliminates dead `inc x; set/ctor; jmp jp { dec x }` pairs left
-    //     behind when `isShared x` folds to `1` inside `jp` (e.g. `Std.DTreeMap.Internal.Impl.insert`).
+    // 1b. Cancel `Inc { x, n: 1 }` paired with a leading `Dec { x, n: 1 }` in a `Jdecl(j, ps, jb)`
+    //     when EVERY dynamic entry to `j` comes strictly from after `Inc { x, n: 1 }` across
+    //     purely RC-transparent ops (`Jdecl` may appear either before or after `Inc`, since in
+    //     Lean IR `Jdecl` normally precedes the `Inc; Set; Jmp(j)` block — e.g. `Std.DTreeMap`
+    //     rotations once `isShared` folds to `1`!).
     loop {
         let mut removed = false;
         let len = b.instrs.len();
         'jp_outer: for i in 0..len {
             if let Instr::Inc { x, n: 1, .. } = b.instrs[i] {
+                // Case A: `Jdecl(j)` appears AFTER `Inc(x)` (`k > i`).
+                let mut fresh = HashSet::new();
                 for k in (i + 1)..len {
                     if let Instr::Jdecl(j, ps, jb) = &b.instrs[k] {
                         if !ps.iter().any(|p| p.x == x)
                             && !body_contains_jmp(jb, *j)
-                            && tail_always_jmps_rc_transparent(&b.instrs[k + 1..], &b.term, *j, x)
+                            && tail_always_jmps_rc_transparent(
+                                &b.instrs[k + 1..],
+                                &b.term,
+                                *j,
+                                x,
+                                &fresh,
+                            )
                             && let Some(dec_idx) = find_leading_dec_in_jp(jb, x)
                         {
                             if let Instr::Jdecl(_, _, jb_mut) = &mut b.instrs[k] {
@@ -4315,8 +4651,37 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                             break 'jp_outer;
                         }
                     }
-                    if !is_rc_transparent_for(&b.instrs[k], x) {
+                    if !is_rc_transparent_step(&b.instrs[k], x, &mut fresh) {
                         break;
+                    }
+                }
+                // Case B: `Jdecl(j)` appears BEFORE `Inc(x)` (`k < i`), with ZERO jumps to `j`
+                // in `b.instrs[k + 1..i]` and ALL paths after `i` reaching `Jmp(j)` across
+                // purely RC-transparent ops!
+                let empty_fresh = HashSet::new();
+                for k in (0..i).rev() {
+                    if let Instr::Jdecl(j, ps, jb) = &b.instrs[k]
+                        && !ps.iter().any(|p| p.x == x)
+                        && !body_contains_jmp(jb, *j)
+                        && !b.instrs[k + 1..i]
+                            .iter()
+                            .any(|ins| matches!(ins, Instr::Jdecl(j2, _, _) if j2 == j))
+                        && !slice_contains_jmp(&b.instrs[k + 1..i], *j)
+                        && tail_always_jmps_rc_transparent(
+                            &b.instrs[i + 1..],
+                            &b.term,
+                            *j,
+                            x,
+                            &empty_fresh,
+                        )
+                        && let Some(dec_idx) = find_leading_dec_in_jp(jb, x)
+                    {
+                        if let Instr::Jdecl(_, _, jb_mut) = &mut b.instrs[k] {
+                            jb_mut.instrs.remove(dec_idx);
+                        }
+                        b.instrs.remove(i);
+                        removed = true;
+                        break 'jp_outer;
                     }
                 }
             }
@@ -4336,10 +4701,15 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         while idx > 0 {
             idx -= 1;
             if let Instr::Inc { x, n: 1, .. } = b.instrs[idx] {
+                let mut fresh = HashSet::new();
                 let tail_ok = b.instrs[idx + 1..]
                     .iter()
-                    .all(|ins| is_rc_transparent_for(ins, x));
-                if tail_ok && alts.iter().any(|a| body_can_cancel_inc(a.body(), x, 6)) {
+                    .all(|ins| is_rc_transparent_step(ins, x, &mut fresh));
+                if tail_ok
+                    && alts
+                        .iter()
+                        .any(|a| body_can_cancel_inc(a.body(), x, 6, &fresh))
+                {
                     sunk.push(b.instrs.remove(idx));
                 }
             }
@@ -4636,7 +5006,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                                 ctx.facts.insert(x, UniqFact::SCALAR);
                             }
                             IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32 => {
-                                ctx.facts.insert(x, UniqFact::SHALLOW);
+                                ctx.facts.insert(x, UniqFact::SCALAR);
                                 ctx.non_persistent.insert(x);
                                 // Check if every remaining use of `x` is strictly `Unbox(x)` (same
                                 // type) or `Dec(x)` — if so, eliminate the heap `Box` allocation!
@@ -7284,6 +7654,258 @@ mod tests {
                 )),
                 "param with fact {pf:?} may be a tagged scalar and MUST keep `check: true` on Dec: {body:?}"
             );
+        }
+    }
+
+    /// Round 6 (spec 015 FR23): `pre_sink_incs` sinks speculative `Inc(v, 1)` across pure
+    /// `Nat.mul` + `Nat.decLt` + `Dec(fresh_nat, 1)` (as in `Std.DTreeMap.Internal.Impl.insert`)
+    /// and cancels `Inc(v, 1)` + `Dec(v, 1)` on the no-rotation arm, while refusing to sink across
+    /// an opaque `Fap` or a `Dec` on a non-fresh variable (negative control).
+    #[test]
+    fn pre_sink_incs_cancels_across_pure_nat_check_and_respects_opaque_barrier() {
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::TObject,
+        };
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let good = mk_fdecl(
+            "Test.dtBalance",
+            vec![obj_p(1), obj_p(2), obj_p(3)],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Inc {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Lit(LitVal::Num(Nat::Small(3)), LitObj(0)),
+                    ),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("Nat.mul"), vec![Arg::Var(4), Arg::Var(2)]),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::UInt8,
+                        Expr::Fap(
+                            Name::from_dotted("Nat.decLt"),
+                            vec![Arg::Var(5), Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Dec {
+                        x: 5,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 6,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bf.clone(),
+                            FnBody {
+                                instrs: vec![Instr::Dec {
+                                    x: 1,
+                                    n: 1,
+                                    check: true,
+                                    persistent: false,
+                                }],
+                                term: Terminal::Ret(Arg::Var(2)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bt.clone(),
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        // Negative control: `Dec { x: 2 }` on a non-fresh parameter MUST block sinking `Inc(1)`!
+        let bad = mk_fdecl(
+            "Test.dtBlocked",
+            vec![obj_p(1), obj_p(2), obj_p(3)],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Inc {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Dec {
+                        x: 2,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(
+                        6,
+                        IrType::UInt8,
+                        Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                    ),
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 6,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bf,
+                            FnBody {
+                                instrs: vec![Instr::Dec {
+                                    x: 1,
+                                    n: 1,
+                                    check: true,
+                                    persistent: false,
+                                }],
+                                term: Terminal::Ret(Arg::Var(3)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bt,
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let mut funcs = vec![good, bad];
+        let esc = EscapeSummary::default();
+        pre_sink_incs(&mut funcs, &esc, &|_| None);
+
+        let Decl::Fdecl {
+            body: good_body, ..
+        } = &*funcs[0]
+        else {
+            panic!();
+        };
+        assert!(
+            !good_body
+                .instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Inc { x: 1, .. })),
+            "Inc(1) should sink out of top-level block across Nat.mul + Nat.decLt + Dec(fresh): {good_body:?}"
+        );
+        if let Terminal::Case { alts, .. } = &good_body.term {
+            assert!(
+                alts[0].body().instrs.is_empty(),
+                "false arm should have cancelled Inc(1) + Dec(1): {:?}",
+                alts[0].body()
+            );
+            assert!(
+                alts[1]
+                    .body()
+                    .instrs
+                    .iter()
+                    .any(|i| matches!(i, Instr::Inc { x: 1, .. })),
+                "true arm must retain sunk Inc(1): {:?}",
+                alts[1].body()
+            );
+        }
+
+        let Decl::Fdecl { body: bad_body, .. } = &*funcs[1] else {
+            panic!();
+        };
+        assert!(
+            bad_body
+                .instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Inc { x: 1, .. })),
+            "negative control: non-fresh Dec(2) MUST block sinking Inc(1): {bad_body:?}"
+        );
+
+        // R6-3a + R6-3b: shadowing `Jdecl(1)` between outer `Jdecl(1)` and `Inc(1, 1); Jmp(1)`
+        // MUST block Case B from cancelling `Inc(1, 1)` against outer `Jdecl(1)`'s leading `Dec(1)`
+        // AND must stop `incoming_must_shared_for_jp` at the shadowing `Jdecl(1)`!
+        let shadowed = mk_fdecl(
+            "Test.r63ShadowedJp",
+            vec![obj_p(1)],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Jdecl(
+                        1,
+                        vec![],
+                        FnBody {
+                            instrs: vec![Instr::Dec {
+                                x: 1,
+                                n: 1,
+                                check: true,
+                                persistent: false,
+                            }],
+                            term: Terminal::Ret(Arg::Var(1)),
+                        },
+                    ),
+                    Instr::Jdecl(
+                        1,
+                        vec![],
+                        FnBody {
+                            instrs: vec![],
+                            term: Terminal::Ret(Arg::Var(1)),
+                        },
+                    ),
+                    Instr::Inc {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                ],
+                term: Terminal::Jmp(1, vec![]),
+            },
+        );
+        let mut s_funcs = vec![shadowed];
+        pre_sink_incs(&mut s_funcs, &esc, &|_| None);
+        let Decl::Fdecl { body: sb, .. } = &*s_funcs[0] else {
+            panic!();
+        };
+        assert!(
+            sb.instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Inc { x: 1, .. })),
+            "R6-3b: shadowing Jdecl(1) MUST prevent Case B from cancelling Inc(1): {sb:?}"
+        );
+        if let Instr::Jdecl(1, _, outer_jb) = &sb.instrs[0] {
+            assert!(
+                outer_jb
+                    .instrs
+                    .iter()
+                    .any(|i| matches!(i, Instr::Dec { x: 1, .. })),
+                "R6-3b: outer Jdecl(1)'s Dec(1) MUST remain intact: {outer_jb:?}"
+            );
+        } else {
+            panic!("expected outer Jdecl(1): {sb:?}");
         }
     }
 }
