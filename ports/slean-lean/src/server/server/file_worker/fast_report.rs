@@ -24,6 +24,7 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::widget::interactive_diagnostic::MsgEmbed;
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::prelude::*;
+use slean_base::lock;
 use slean_record::{CollectedCommand, ConstPart, Recording};
 use slean_rt::containers::tree_map::TreeMapExt;
 use std::collections::HashMap;
@@ -71,10 +72,6 @@ struct Fast {
 }
 
 static FAST: lean_obj::session::SessionLocal<Fast> = lean_obj::session::SessionLocal::new();
-
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 /// Starts recording every command's reads, its tasks' included, when the worker opens its file
 /// (before the processor elaborates it): every version is recorded and kept, the one it opens

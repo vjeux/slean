@@ -245,7 +245,7 @@ fn put(stream: Stream, bytes: &[u8]) {
 /// The first difference between the object graphs `a` and `b` (constructors by tag, scalars and
 /// fields; arrays and strings by contents; big numbers by value; closures by code and captured
 /// arguments), shared pairs compared once, or `None` when they are equal: `check`'s comparison.
-pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
+pub fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
     let mut seen: FxHashSet<(usize, usize)> = FxHashSet::default();
     let mut todo: Vec<(Obj, Obj, usize)> = vec![(a.clone(), b.clone(), 0)];
     while let Some((x, y, depth)) = todo.pop() {

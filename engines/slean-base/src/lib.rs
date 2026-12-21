@@ -38,6 +38,11 @@ use std::io::Read;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// `m`'s value, locked: also after a thread panicked holding it.
+pub fn lock<T: ?Sized>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// `$<xdg>/slean`, else `$HOME/<fallback>/slean`, `var` reading the environment; an empty value
 /// is no value (the XDG base directory rule). On Windows, also falls back to `%LOCALAPPDATA%`
 /// (cache) / `%APPDATA%` (config) or `%USERPROFILE%/<fallback>` (spec 035 FR11).

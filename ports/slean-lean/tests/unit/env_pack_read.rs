@@ -687,6 +687,56 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR54: the constants built from a pack's rows are the `.olean` files' own, object for
+/// object (names, level parameters, `all` and constructors in order, types, values, hints, recursor
+/// rules), and constants with the same level parameters share one list of them.
+#[test]
+fn a_pack_s_constants_are_the_oleans_own() {
+    use lean_obj::{LArray, Value as _};
+    use lean_types::ListApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-consts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // (a pack of its own: no other test's thread built some of its parts)
+    let modules = [("Init.Prelude", "Init/Prelude"), ("Init.Core", "Init/Core")];
+    if core_pack_of(&dir, &modules).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let lib = PathBuf::from(std::env::var_os("LEAN_SYSROOT").unwrap()).join("lib/lean");
+    let mut lists = std::collections::HashMap::new();
+    let mut shared = 0;
+    for (m, rel) in modules {
+        let parts = slean_lean::env::pack_read::read_package(&dir, &name(m), false, 3)
+            .expect("the pack holds it")
+            .expect("its parts");
+        let files = [".olean", ".olean.server", ".olean.private"];
+        let files = files.map(|s| fp(&lib.join(format!("{rel}{s}"))));
+        let stock =
+            slean_lean::env::module_data::read_module_data_parts(&LArray::from_vec(files.into()))
+                .expect("its files");
+        assert_eq!((parts.len(), stock.len()), (3, 3));
+        for (ours, theirs) in parts.iter().zip(stock.iter()) {
+            let (ours, theirs) = (ours.fst().constants(), theirs.fst().constants());
+            assert_eq!(ours.len(), theirs.len());
+            let diff = slean_lean::env::parallel_import::graph_diff(ours.as_obj(), theirs.as_obj());
+            assert_eq!(diff, None, "{m}'s constants");
+            for c in ours.iter() {
+                let val = c.as_obj().ctor().unwrap().field(0).clone();
+                let cv = val.ctor().unwrap().field(0).clone();
+                let list = List::<Name>::from_obj(cv.ctor().unwrap().field(1).clone());
+                let names: Vec<usize> = list.iter().map(|n| n.as_obj().addr()).collect();
+                let at = list.as_obj().addr();
+                shared += usize::from(lists.contains_key(&names));
+                assert_eq!(*lists.entry(names).or_insert(at), at, "one list of them");
+            }
+        }
+    }
+    assert!(shared > 1000, "constants sharing a list: {shared}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
 /// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
 /// file: the same constants under the same names.

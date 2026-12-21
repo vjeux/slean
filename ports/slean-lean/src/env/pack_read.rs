@@ -33,6 +33,7 @@ use lean_types::lean::expr::{
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::lock;
 use slean_olean::decode as od;
 use slean_pack::format::{Ref, value_kind};
 use slean_pack::raw::{Consts, Error, Lists, Pack, ValueView, Values};
@@ -92,6 +93,7 @@ struct Memo {
     values: Table<Obj>,
     consts: Table<ConstantInfo>,
     level_lists: HashMap<u32, List<Level>>,
+    level_params: HashMap<u32, List<Name>>,
     mdatas: HashMap<u32, KVMap>,
     syntax: HashMap<u32, Syntax>,
     /// Whether a name of the pack is one of [`DEFERRED_EXTS`], by id.
@@ -126,6 +128,7 @@ impl Memo {
         self.values.forget();
         self.consts.forget();
         self.level_lists.into_values().for_each(std::mem::forget);
+        self.level_params.into_values().for_each(std::mem::forget);
         self.mdatas.into_values().for_each(std::mem::forget);
         self.syntax.into_values().for_each(std::mem::forget);
     }
@@ -360,7 +363,7 @@ pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>>
             let Some(d) = deferred_row(b, row, name)? else {
                 return Ok(None);
             };
-            let singles = single_table().lock().unwrap_or_else(|e| e.into_inner());
+            let singles = lock(single_table());
             if let Some(p) = singles.get(&(key, d)) {
                 return Ok(Some(p.to_owned()));
             }
@@ -368,8 +371,7 @@ pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>>
             let decl = b.value(d)?;
             decl.mark_persistent();
             if let Some(p) = lean_obj::Persistent::of(&decl) {
-                let mut singles = single_table().lock().unwrap_or_else(|e| e.into_inner());
-                singles.insert((key, d), p);
+                lock(single_table()).insert((key, d), p);
             }
             Ok(Some(decl))
         })
@@ -752,9 +754,7 @@ impl PackMat {
                 .insert(path.to_path_buf(), (identity, p.clone()))
         });
         // spec 017 FR54: where its rows can be built again ([`row_object`]).
-        pack_paths()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        lock(pack_paths())
             .entry(p.pack.content_id)
             .or_insert_with(|| path.to_path_buf());
         Ok(p)
@@ -1293,6 +1293,13 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     p.memo.into_inner().forget();
     let parts = parts?;
     Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
+}
+
+/// `v`, just made, marked persistent: one store over persistent fields (spec 010 FR63), where the
+/// mark of what holds it walked it.
+fn kept<T: Value>(v: T) -> T {
+    v.as_obj().mark_persistent();
+    v
 }
 
 /// The little-endian `N`-byte words of `b`, each read by `f` (a scalar array's, a number's limbs).
@@ -1837,11 +1844,7 @@ impl Builder<'_> {
     }
 
     fn names_list(&mut self, ns: &[slean_term::NameId]) -> Result<List<Name>, Error> {
-        let mut out = Vec::with_capacity(ns.len());
-        for n in ns {
-            out.push(self.name(n.0)?);
-        }
-        Ok(List::from_vec(out))
+        (ns.iter().rev()).try_fold(List::nil(), |l, n| Ok(kept(List::cons(self.name(n.0)?, l))))
     }
 
     /// Constant row `id`: its name and its `ConstantInfo`.
@@ -1853,21 +1856,27 @@ impl Builder<'_> {
         }
         let ci = slean_pack::adapter::const_info(&row, &self.tables.2, &self.tables.0)
             .map_err(|e| bad(e.to_string()))?;
-        let built = self.constant_info(&ci)?;
+        // constants with the same level parameters share the pack's one list of them
+        if !self.m.level_params.contains_key(&row.level_params) {
+            let l = self.names_list(&ci.cv().level_params)?;
+            self.m.level_params.insert(row.level_params, l);
+        }
+        let built = self.constant_info(&ci, self.m.level_params[&row.level_params].clone())?;
         Ok((name, self.m.consts.set(id as usize, built)))
     }
 
+    /// The `ConstantInfo` `ci`, its level parameters `lps`, each piece marked as made ([`kept`]).
     fn constant_info(
         &mut self,
         ci: &od::ConstantInfo<slean_term::NameId, slean_term::ExprId>,
+        lps: List<Name>,
     ) -> Result<ConstantInfo, Error> {
-        let cv0 = ci.cv();
-        let lps = self.names_list(&cv0.level_params)?;
-        let cv = ConstantVal::mk(self.name(cv0.name.0)?, lps, self.expr(cv0.ty.0)?);
+        let (name, ty) = (self.name(ci.cv().name.0)?, self.expr(ci.cv().ty.0)?);
+        let cv = kept(ConstantVal::mk(name, lps, ty));
         let nat = Nat::from_u64;
         Ok(match ci {
             od::ConstantInfo::Axiom { is_unsafe, .. } => {
-                ConstantInfo::axiom_info(AxiomVal::mk(cv, *is_unsafe))
+                ConstantInfo::axiom_info(kept(AxiomVal::mk(cv, *is_unsafe)))
             }
             od::ConstantInfo::Defn {
                 value,
@@ -1875,13 +1884,13 @@ impl Builder<'_> {
                 safety,
                 all,
                 ..
-            } => ConstantInfo::defn_info(DefinitionVal::mk(
+            } => ConstantInfo::defn_info(kept(DefinitionVal::mk(
                 cv,
                 self.expr(value.0)?,
                 match hints {
                     od::ReducibilityHints::Opaque => ReducibilityHints::opaque(),
                     od::ReducibilityHints::Abbrev => ReducibilityHints::abbrev(),
-                    od::ReducibilityHints::Regular(h) => ReducibilityHints::regular(*h),
+                    od::ReducibilityHints::Regular(h) => kept(ReducibilityHints::regular(*h)),
                 },
                 match safety {
                     od::DefinitionSafety::Unsafe => DefinitionSafety::Unsafe,
@@ -1889,24 +1898,22 @@ impl Builder<'_> {
                     od::DefinitionSafety::Partial => DefinitionSafety::Partial,
                 },
                 self.names_list(all)?,
-            )),
-            od::ConstantInfo::Thm { value, all, .. } => ConstantInfo::thm_info(TheoremVal::mk(
-                cv,
-                self.expr(value.0)?,
-                self.names_list(all)?,
+            ))),
+            od::ConstantInfo::Thm { value, all, .. } => ConstantInfo::thm_info(kept(
+                TheoremVal::mk(cv, self.expr(value.0)?, self.names_list(all)?),
             )),
             od::ConstantInfo::Opaque {
                 value,
                 is_unsafe,
                 all,
                 ..
-            } => ConstantInfo::opaque_info(OpaqueVal::mk(
+            } => ConstantInfo::opaque_info(kept(OpaqueVal::mk(
                 cv,
                 self.expr(value.0)?,
                 *is_unsafe,
                 self.names_list(all)?,
-            )),
-            od::ConstantInfo::Quot { kind, .. } => ConstantInfo::quot_info(QuotVal::mk(
+            ))),
+            od::ConstantInfo::Quot { kind, .. } => ConstantInfo::quot_info(kept(QuotVal::mk(
                 cv,
                 match kind {
                     od::QuotKind::Type => QuotKind::Type,
@@ -1914,7 +1921,7 @@ impl Builder<'_> {
                     od::QuotKind::Lift => QuotKind::Lift,
                     od::QuotKind::Ind => QuotKind::Ind,
                 },
-            )),
+            ))),
             od::ConstantInfo::Induct {
                 num_params,
                 num_indices,
@@ -1925,7 +1932,7 @@ impl Builder<'_> {
                 is_unsafe,
                 is_reflexive,
                 ..
-            } => ConstantInfo::induct_info(InductiveVal::mk(
+            } => ConstantInfo::induct_info(kept(InductiveVal::mk(
                 cv,
                 nat(*num_params),
                 nat(*num_indices),
@@ -1935,7 +1942,7 @@ impl Builder<'_> {
                 *is_rec,
                 *is_unsafe,
                 *is_reflexive,
-            )),
+            ))),
             od::ConstantInfo::Ctor {
                 induct,
                 cidx,
@@ -1943,14 +1950,14 @@ impl Builder<'_> {
                 num_fields,
                 is_unsafe,
                 ..
-            } => ConstantInfo::ctor_info(ConstructorVal::mk(
+            } => ConstantInfo::ctor_info(kept(ConstructorVal::mk(
                 cv,
                 self.name(induct.0)?,
                 nat(*cidx),
                 nat(*num_params),
                 nat(*num_fields),
                 *is_unsafe,
-            )),
+            ))),
             od::ConstantInfo::Rec {
                 all,
                 num_params,
@@ -1962,25 +1969,22 @@ impl Builder<'_> {
                 is_unsafe,
                 ..
             } => {
-                let mut rs = Vec::with_capacity(rules.len());
-                for r in rules {
-                    rs.push(RecursorRule::mk(
-                        self.name(r.ctor.0)?,
-                        nat(r.nfields),
-                        self.expr(r.rhs.0)?,
-                    ));
-                }
-                ConstantInfo::rec_info(RecursorVal::mk(
+                let rules = (rules.iter().rev()).try_fold(List::nil(), |l, r| {
+                    let (ctor, rhs) = (self.name(r.ctor.0)?, self.expr(r.rhs.0)?);
+                    let rule = kept(RecursorRule::mk(ctor, nat(r.nfields), rhs));
+                    Ok::<_, Error>(kept(List::cons(rule, l)))
+                })?;
+                ConstantInfo::rec_info(kept(RecursorVal::mk(
                     cv,
                     self.names_list(all)?,
                     nat(*num_params),
                     nat(*num_indices),
                     nat(*num_motives),
                     nat(*num_minors),
-                    List::from_vec(rs),
+                    rules,
                     *k,
                     *is_unsafe,
-                ))
+                )))
             }
         })
     }
@@ -2022,9 +2026,7 @@ fn preloaded_parts(id: [u8; 32], row: u32, ir: bool, limit: usize) -> Option<Par
 /// The parts kept for module `row` of the pack `id` ([`keep_parts`]) and whether they are its
 /// whole chain.
 fn kept_parts(id: [u8; 32], row: u32, ir: bool) -> Option<(Parts, bool)> {
-    preloaded()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    lock(preloaded())
         .get(&(id, row, ir))
         .map(|(p, complete)| (p.to_owned(), *complete))
 }
@@ -2070,10 +2072,7 @@ fn extend_kept(
 fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
     parts.as_obj().mark_persistent();
     if let Some(p) = lean_obj::Persistent::of(parts) {
-        preloaded()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert((id, row, ir), (p, complete));
+        lock(preloaded()).insert((id, row, ir), (p, complete));
     }
 }
 
@@ -2128,11 +2127,7 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
     done_key.extend(crate::data::util::path::search_path_dirs());
     // spec 017 FR65: built ahead for a level, the parts it reads.
     done_key.push(format!("\0level {}", level as u8));
-    if PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .contains(&done_key)
-    {
+    if lock(&PRELOADED).contains(&done_key) {
         return Ok(Preload {
             jobs: Vec::new(),
             done_key: None,
@@ -2239,12 +2234,9 @@ struct FlightGuard {
 
 impl Drop for FlightGuard {
     fn drop(&mut self) {
-        in_flight()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.key);
-        let (lock, cv) = &*self.gate;
-        *lock.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        lock(in_flight()).remove(&self.key);
+        let (done, cv) = &*self.gate;
+        *lock(done) = true;
         cv.notify_all();
     }
 }
@@ -2363,10 +2355,7 @@ fn build_jobs(
             return Err(crate::env::module_data::user_error(&e));
         }
     }
-    PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push(done_key);
+    lock(&PRELOADED).push(done_key);
     Ok(n)
 }
 
@@ -2515,14 +2504,9 @@ fn built_row(mat: &PackMat, table: u8, row: u32) -> Option<usize> {
 /// its content id was opened at before) or the one built already: a constant's row gives its
 /// `ConstantInfo`.
 pub fn row_object(row: &slean_pack::PackRow) -> Result<Obj, IoError> {
-    let path = pack_paths()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&row.pack)
-        .cloned()
-        .ok_or_else(|| {
-            crate::env::module_data::user_error("a row of a pack this process did not open")
-        })?;
+    let path = lock(pack_paths()).get(&row.pack).cloned().ok_or_else(|| {
+        crate::env::module_data::user_error("a row of a pack this process did not open")
+    })?;
     let mat = PackMat::open(&path)?;
     if mat.pack.content_id != row.pack {
         return Err(fail(&path, &"was replaced since its row was named"));

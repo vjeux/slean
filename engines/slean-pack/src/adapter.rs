@@ -864,14 +864,12 @@ pub fn const_info(
         level_params: lists.get(row.level_params)?.map(NameId).collect(),
         ty: ExprId(row.ty),
     };
-    let extra = || -> Result<Vec<Ref>> {
+    // the kind's fields: the extra row's references, read into an array of their number
+    let extra = || {
         if row.extra == NONE {
             return Err(bad("no extra row"));
         }
-        Ok(values
-            .get(row.extra)?
-            .fields()
-            .collect::<std::result::Result<Vec<_>, _>>()?)
+        Ok(row.extra)
     };
     let names = |r: Ref| -> Result<Vec<NameId>> {
         let Ref::Value(v) = r else {
@@ -903,11 +901,10 @@ pub fn const_info(
             is_unsafe: row.flags != 0,
         },
         DEFN => {
-            let x = extra()?;
-            let [all, h] = x.as_slice() else {
+            let Some([all, h]) = refs_of(values, extra()?)? else {
                 return Err(bad("a definition's fields"));
             };
-            let hints = match scalar(*h)? {
+            let hints = match scalar(h)? {
                 0 => ReducibilityHints::Opaque,
                 1 => ReducibilityHints::Abbrev,
                 n => ReducibilityHints::Regular(
@@ -924,30 +921,28 @@ pub fn const_info(
                 value: value()?,
                 hints,
                 safety,
-                all: names(*all)?,
+                all: names(all)?,
             }
         }
         THM => {
-            let x = extra()?;
-            let [all] = x.as_slice() else {
+            let Some([all]) = refs_of(values, extra()?)? else {
                 return Err(bad("a theorem's fields"));
             };
             ConstantInfo::Thm {
                 cv,
                 value: value()?,
-                all: names(*all)?,
+                all: names(all)?,
             }
         }
         OPAQUE => {
-            let x = extra()?;
-            let [all] = x.as_slice() else {
+            let Some([all]) = refs_of(values, extra()?)? else {
                 return Err(bad("an opaque's fields"));
             };
             ConstantInfo::Opaque {
                 cv,
                 value: value()?,
                 is_unsafe: row.flags != 0,
-                all: names(*all)?,
+                all: names(all)?,
             }
         }
         QUOT => ConstantInfo::Quot {
@@ -960,66 +955,60 @@ pub fn const_info(
             },
         },
         INDUCT => {
-            let x = extra()?;
-            let [all, ctors, np, ni, nn] = x.as_slice() else {
+            let Some([all, ctors, np, ni, nn]) = refs_of(values, extra()?)? else {
                 return Err(bad("an inductive's fields"));
             };
             ConstantInfo::Induct {
                 cv,
-                num_params: scalar(*np)?,
-                num_indices: scalar(*ni)?,
-                all: names(*all)?,
-                ctors: names(*ctors)?,
-                num_nested: scalar(*nn)?,
+                num_params: scalar(np)?,
+                num_indices: scalar(ni)?,
+                all: names(all)?,
+                ctors: names(ctors)?,
+                num_nested: scalar(nn)?,
                 is_rec: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
                 is_reflexive: row.flags & 4 != 0,
             }
         }
         CTOR => {
-            let x = extra()?;
-            let [Ref::Name(induct), cidx, np, nf] = x.as_slice() else {
+            let Some([Ref::Name(induct), cidx, np, nf]) = refs_of(values, extra()?)? else {
                 return Err(bad("a constructor's fields"));
             };
             ConstantInfo::Ctor {
                 cv,
-                induct: NameId(*induct),
-                cidx: scalar(*cidx)?,
-                num_params: scalar(*np)?,
-                num_fields: scalar(*nf)?,
+                induct: NameId(induct),
+                cidx: scalar(cidx)?,
+                num_params: scalar(np)?,
+                num_fields: scalar(nf)?,
                 is_unsafe: row.flags != 0,
             }
         }
         REC => {
-            let x = extra()?;
-            let [all, Ref::Value(rules), np, ni, nmo, nmi] = x.as_slice() else {
+            let Some([all, Ref::Value(rules), np, ni, nmo, nmi]) = refs_of(values, extra()?)?
+            else {
                 return Err(bad("a recursor's fields"));
             };
             let mut rs = Vec::new();
-            for r in values.get(*rules)?.fields() {
+            for r in values.get(rules)?.fields() {
                 let Ref::Value(rv) = r? else {
                     return Err(bad("a recursor rule"));
                 };
-                let f = values
-                    .get(rv)?
-                    .fields()
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                let [Ref::Name(c), n, Ref::Expr(rhs)] = f.as_slice() else {
+                let Some([Ref::Name(c), n, Ref::Expr(rhs)]) = refs_of(values, rv)? else {
                     return Err(bad("a recursor rule's fields"));
                 };
                 rs.push(RecursorRule {
-                    ctor: NameId(*c),
-                    nfields: scalar(*n)?,
-                    rhs: ExprId(*rhs),
+                    ctor: NameId(c),
+                    nfields: scalar(n)?,
+                    rhs: ExprId(rhs),
                 });
             }
             ConstantInfo::Rec {
                 cv,
-                all: names(*all)?,
-                num_params: scalar(*np)?,
-                num_indices: scalar(*ni)?,
-                num_motives: scalar(*nmo)?,
-                num_minors: scalar(*nmi)?,
+                all: names(all)?,
+                num_params: scalar(np)?,
+                num_indices: scalar(ni)?,
+                num_motives: scalar(nmo)?,
+                num_minors: scalar(nmi)?,
                 rules: rs,
                 k: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
@@ -1027,6 +1016,20 @@ pub fn const_info(
         }
         k => return Err(bad(&format!("kind {k}"))),
     })
+}
+
+/// The `N` references of value row `id` (a constant kind's fields, a recursor rule's), `None` when
+/// it has another number: read into an array, where each constant's fields went into a vector.
+fn refs_of<const N: usize>(values: &crate::raw::Values<'_>, id: u32) -> Result<Option<[Ref; N]>> {
+    let row = values.get(id)?;
+    if row.len() != N {
+        return Ok(None);
+    }
+    let mut out = [Ref::Scalar(0); N];
+    for (i, r) in out.iter_mut().enumerate() {
+        *r = row.field(i)?;
+    }
+    Ok(Some(out))
 }
 
 /// Checks that every `NameId` and `ExprId` carried by `ci` lies within `tt`'s tables.
@@ -1769,5 +1772,64 @@ mod tests {
         assert!(module_files(&build_pack(1, 999_999, 1, 1)).is_err());
         assert!(module_files(&build_pack(1, 0, 999_999, 1)).is_err());
         assert!(module_files(&build_pack(1, 0, 1, 999_999)).is_err());
+    }
+
+    /// spec 017 FR51: a constant row whose fields are not as many as its kind has (one less, one
+    /// more), and a recursor rule whose fields are not three, are refused; each kind's own number
+    /// is read.
+    #[test]
+    fn a_constant_row_with_another_number_of_fields_is_refused() {
+        use Ref::Scalar as S;
+        use const_kind::*;
+        // Whether a constant of `kind` with the fields `refs` is read: value row 0 is an empty
+        // name array, row 2 the array of one recursor rule, whose fields are `rule`.
+        let reads = |kind: u8, refs: &[Ref], rule: &[Ref]| {
+            let mut values = ValueTable::default();
+            assert_eq!(values.intern(value_kind::ARRAY, 0, &[], &[]), 0);
+            let rule = values.intern(value_kind::CTOR, 0, rule, &[]);
+            let rules = values.intern(value_kind::ARRAY, 0, &[Ref::Value(rule)], &[]);
+            assert_eq!(rules, 2);
+            let mut lists = ListTable::new();
+            let mut decls = DeclTables::default();
+            decls.consts.push(ConstRow {
+                name: 0,
+                kind,
+                flags: 0,
+                level: 0,
+                level_params: lists.intern(&[]),
+                ty: 0,
+                value: 0,
+                extra: values.intern(value_kind::CTOR, kind, refs, &[]),
+                module: 0,
+            });
+            let mut sections: Vec<Section> = write::value_sections(&values).into();
+            sections.push(write::list_section(&lists));
+            sections.extend(write::decl_sections(&decls));
+            let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
+            let pack = Pack::open(std::sync::Arc::new(bytes)).unwrap();
+            let row = pack.consts().unwrap().get(0).unwrap();
+            const_info(&row, &pack.lists().unwrap(), &pack.values().unwrap()).is_ok()
+        };
+        let (all, rules) = (Ref::Value(0), Ref::Value(2));
+        let rule = [Ref::Name(0), S(0), Ref::Expr(0)];
+        let rec = [all, rules, S(0), S(0), S(0), S(0)];
+        let kinds: [(u8, &[Ref]); 6] = [
+            (DEFN, &[all, S(0)]),
+            (THM, &[all]),
+            (OPAQUE, &[all]),
+            (INDUCT, &[all, all, S(0), S(0), S(0)]),
+            (CTOR, &[Ref::Name(0), S(0), S(0), S(0)]),
+            (REC, &rec),
+        ];
+        for (kind, fields) in kinds {
+            assert!(reads(kind, fields, &rule), "kind {kind}: its number");
+            let less = &fields[..fields.len() - 1];
+            assert!(!reads(kind, less, &rule), "kind {kind}: one less");
+            let more = [fields, &[S(0)]].concat();
+            assert!(!reads(kind, &more, &rule), "kind {kind}: one more");
+        }
+        assert!(!reads(REC, &rec, &rule[..2]), "a rule of two");
+        let four = [rule[0], rule[1], rule[2], S(0)];
+        assert!(!reads(REC, &rec, &four), "a rule of four");
     }
 }
