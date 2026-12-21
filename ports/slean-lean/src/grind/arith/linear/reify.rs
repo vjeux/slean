@@ -370,19 +370,12 @@ fn get_type_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `getType?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.getType?"
-)]
 pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_type_q(&e))
 }
 
 /// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
 /// or `OfNatModule.toQ`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent",
-    boxed
-)]
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
     let Some(p) = parent.get() else {
         return true;
@@ -416,7 +409,6 @@ fn mark_var(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 
 /// `markVars e`: the variables of an int-module term (multiplication by numerals and scalars
 /// looked through).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.markVars", boxed)]
 pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
     // v4.37's `isIntValue a`/`isNatValue a` are `(getIntValue? a).isSome`/`(getNatValue? a).isSome`
     // (no `if_ge_4_37!` needed).

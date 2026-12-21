@@ -951,7 +951,6 @@ pub mod exports {
     use super::*;
 
     /// `evalArg tacticName i explicit` (user code that inlines `evalLhs`/`evalRhs` calls it).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalArg", boxed, red_arg(x0, x1, x2, x4 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn eval_arg(
         t: &mut TacticM<'_>,
         tactic_name: lean_obj::LString,
@@ -1025,13 +1024,11 @@ pub mod exports {
         super::elab_arg(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.congrFunN", boxed)]
     pub fn congr_fun_n(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::congr_fun_n(m, &g)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.extLetBodyCongr?", boxed)]
     pub fn ext_let_body_congr_q(
         m: &mut MetaM<'_>,
         g: MVarId,

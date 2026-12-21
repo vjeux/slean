@@ -458,7 +458,6 @@ pub mod exports {
         LOption::from_option(r.map(|(a, b)| Prod::new(a, b)))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mSpecializeImpStateful", boxed)]
     pub fn m_specialize_imp_stateful(
         t: &mut TacticM<'_>,
         p: Expr,

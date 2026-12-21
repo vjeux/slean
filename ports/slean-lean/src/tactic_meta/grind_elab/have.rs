@@ -155,10 +155,6 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// The export of `elabTerm` (the syntax owned).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.elabTerm",
-    boxed
-)]
 pub fn entry_elab_term(
     t: &mut GrindTacticM<'_>,
     stx: Syntax,
@@ -169,10 +165,6 @@ pub fn entry_elab_term(
 }
 
 /// The export of `elabTerm.go` (the syntax owned).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.elabTerm.go",
-    boxed
-)]
 pub fn entry_elab_term_go(
     t: &mut GrindTacticM<'_>,
     stx: Syntax,

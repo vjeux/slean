@@ -350,7 +350,6 @@ pub mod exports {
     use super::*;
 
     /// `getContext` (private).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Conv.Pattern.0.Lean.Elab.Tactic.Conv.getContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {

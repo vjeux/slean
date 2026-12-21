@@ -69,7 +69,6 @@ pub fn ematch_theorem_get_proof_with_fresh_mvar_levels(
 }
 
 /// `EMatchTheorem.getProofWithFreshMVarLevels`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheorem.getProofWithFreshMVarLevels", boxed)]
 pub fn entry_ematch_theorem_get_proof_with_fresh_mvar_levels(
     m: &mut MetaM<'_>,
     thm: EMatchTheorem,
@@ -129,7 +128,6 @@ pub fn pp_pattern(pattern: &Expr) -> MessageData {
 }
 
 /// `ppPattern`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.ppPattern")]
 pub fn entry_pp_pattern(pattern: Expr) -> MessageData {
     pp_pattern(&pattern)
 }
@@ -175,7 +173,6 @@ where
 }
 
 /// `EMatchTheorems.containsWithSamePatterns s origin patterns cnstrs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheorems.containsWithSamePatterns", boxed)]
 pub fn ematch_theorems_contains_with_same_patterns(
     s: &Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
     origin: &Origin,
@@ -192,7 +189,6 @@ pub fn ematch_theorems_contains_with_same_patterns(
 }
 
 /// `ExtensionStateArray.containsWithSamePatterns s origin patterns cnstrs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ExtensionStateArray.containsWithSamePatterns", boxed)]
 pub fn extension_state_array_contains_with_same_patterns(
     s: &LArray<ExtensionState>,
     origin: &Origin,
@@ -229,19 +225,16 @@ pub fn is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: &Name) -> Res<b
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `SymbolPriorities.contains`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.SymbolPriorities.contains", boxed)]
 pub fn entry_symbol_priorities_contains(s: &SymbolPriorities, decl_name: &Name) -> bool {
     symbol_priorities_contains(s, decl_name)
 }
 
 /// `SymbolPriorities.erase`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.SymbolPriorities.erase", boxed)]
 pub fn entry_symbol_priorities_erase(s: SymbolPriorities, decl_name: &Name) -> SymbolPriorities {
     symbol_priorities_erase(s, decl_name)
 }
 
 /// `EMatchTheorems.getKindsFor`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheorems.getKindsFor", boxed)]
 pub fn entry_ematch_theorems_get_kinds_for(
     s: &Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
     origin: &Origin,
@@ -250,7 +243,6 @@ pub fn entry_ematch_theorems_get_kinds_for(
 }
 
 /// `isMatchCongrEqDeclName`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isMatchCongrEqDeclName", boxed)]
 pub fn entry_is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
     is_match_congr_eq_decl_name(m, &decl_name)
 }
@@ -341,7 +333,6 @@ pub fn ematch_theorem_kind_to_syntax(
 }
 
 /// `EMatchTheoremKind.toSyntax`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheoremKind.toSyntax", boxed)]
 pub fn entry_ematch_theorem_kind_to_syntax(
     m: &mut CoreM<'_>,
     kind: &EMatchTheoremKind,
@@ -352,7 +343,6 @@ pub fn entry_ematch_theorem_kind_to_syntax(
 
 /// `EMatchTheorems.eraseDecl s declName`: `declName` removed (a definition's equation theorems,
 /// all required present), else the not-marked-with-`[grind]` error.
-#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheorems.eraseDecl", boxed)]
 pub fn ematch_theorems_erase_decl(
     m: &mut MetaM<'_>,
     s: Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
@@ -406,7 +396,6 @@ pub fn ematch_theorems_erase_decl(
 }
 
 /// `hashEMatchTheoremPtr thm` (`EMatchTheoremPtr.lean`): the theorem's address `>>> 3`.
-#[lean_obj::lean_export("Lean.Meta.Grind.hashEMatchTheoremPtr", boxed)]
 pub fn hash_ematch_theorem_ptr(
     thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
 ) -> u64 {
@@ -460,7 +449,6 @@ pub fn inst_beq_ematch_theorem_ptr() -> lean_obj::Obj {
 
 /// `hashEMatchTheoremPtr.unsafe_1` (`EMatchTheoremPtr.lean`'s `unsafe` body):
 /// `(ptrAddrUnsafe thm >>> 3).toUInt64`.
-#[lean_obj::lean_export("Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1", boxed)]
 pub fn hash_ematch_theorem_ptr_unsafe_1(
     thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
 ) -> u64 {
@@ -470,10 +458,6 @@ pub fn hash_ematch_theorem_ptr_unsafe_1(
 
 /// `isMatchCongrEqConst e` (private, `EMatchTheorem.lean`): a constant naming a match
 /// congruence equation.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isMatchCongrEqConst",
-    boxed
-)]
 pub fn is_match_congr_eq_const(m: &mut CoreM<'_>, e: Expr) -> Res<bool> {
     match e.view() {
         lean_types::lean::expr::ExprView::Const { decl_name, .. } => {
@@ -484,10 +468,6 @@ pub fn is_match_congr_eq_const(m: &mut CoreM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `ensureNoMinIndexable minIndexable` (private, `EMatchTheorem.lean`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ensureNoMinIndexable",
-    boxed
-)]
 pub fn ensure_no_min_indexable(
     m: &mut lean_types::monad::MetaM<'_>,
     min_indexable: bool,

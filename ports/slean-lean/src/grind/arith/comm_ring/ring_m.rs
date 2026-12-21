@@ -42,7 +42,6 @@ fn ext_id() -> usize {
 }
 
 /// `get'`: the ring solver's state in the goal.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
@@ -61,14 +60,12 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
 }
 
 /// `checkMaxSteps`: the solver ran out of its `ringSteps`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkMaxSteps", boxed, red_arg(x0 borrowed, x2 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn check_max_steps(g: &mut GoalM<'_>) -> Res<bool> {
     let steps = get_prime(g)?.steps().clone();
     Ok(steps >= *config(g).ring_steps())
 }
 
 /// `checkMaxDegree p`: `p` reached `ringMaxDegree`, reported once per goal.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkMaxDegree", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn check_max_degree(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
     let d = crate::sym::arith::poly::poly_degree(p);
     if d < *config(g).ring_max_degree() {
@@ -92,7 +89,6 @@ pub fn check_max_degree(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
 }
 
 /// `incSteps n`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.incSteps", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn inc_steps(g: &mut GoalM<'_>, n: Nat) -> Res<()> {
     modify_with(g, move |s| {
         let k = s.steps().add(&n);
@@ -102,7 +98,6 @@ pub fn inc_steps(g: &mut GoalM<'_>, n: Nat) -> Res<()> {
 }
 
 /// `getRingId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getRingId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_ring_id(m: &mut RingM<'_>) -> Res<Nat> {
     Ok(m.ctx().ring_id().clone())
 }
@@ -130,13 +125,11 @@ pub fn get_comm_ring_state(m: &mut RingM<'_>) -> Res<CommRingState> {
 }
 
 /// `checkCoeffDvd`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkCoeffDvd", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn check_coeff_dvd(m: &mut RingM<'_>) -> Res<bool> {
     Ok(m.ctx().check_coeff_dvd())
 }
 
 /// `getTermRingId? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getTermRingId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_ring_id());
@@ -146,25 +139,21 @@ pub fn get_term_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
 }
 
 /// `noZeroDivisorsInst?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.noZeroDivisorsInst?", boxed)]
 pub fn no_zero_divisors_inst_q(m: &mut RingM<'_>) -> Res<LOption<Expr>> {
     Ok(get_comm_ring(m)?.no_zero_div_inst_q().clone())
 }
 
 /// `noZeroDivisors`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.noZeroDivisors", boxed)]
 pub fn no_zero_divisors(m: &mut RingM<'_>) -> Res<bool> {
     Ok(get_comm_ring(m)?.no_zero_div_inst_q().get().is_some())
 }
 
 /// `hasChar`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.hasChar", boxed)]
 pub fn has_char(m: &mut RingM<'_>) -> Res<bool> {
     Ok(get_comm_ring(m)?.to_ring().char_inst_q().get().is_some())
 }
 
 /// `getCharInst`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getCharInst", boxed)]
 pub fn get_char_inst(m: &mut RingM<'_>) -> Res<Prod<Expr, Nat>> {
     let r = get_comm_ring(m)?;
     match r.to_ring().char_inst_q().get() {
@@ -177,19 +166,16 @@ pub fn get_char_inst(m: &mut RingM<'_>) -> Res<Prod<Expr, Nat>> {
 }
 
 /// `isField`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.isField", boxed)]
 pub fn is_field(m: &mut RingM<'_>) -> Res<bool> {
     Ok(get_comm_ring(m)?.field_inst_q().get().is_some())
 }
 
 /// `isQueueEmpty`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.isQueueEmpty", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn is_queue_empty(m: &mut RingM<'_>) -> Res<bool> {
     Ok(TreeSetExt::is_empty(get_comm_ring_state(m)?.queue()))
 }
 
 /// `setTermRingId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setTermRingId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_ring_id(m: &mut RingM<'_>, e: Expr) -> Res<()> {
     let id = get_ring_id(m)?;
     if let Some(id2) = get_term_ring_id_q(m.inner_mut(), &e)?.get().cloned() {
@@ -211,7 +197,6 @@ pub fn set_term_ring_id(m: &mut RingM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `mkOne u type semiringInst` (private): the canonical `OfNat.ofNat 1`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.RingM.0.Lean.Meta.Grind.Arith.CommRing.mkOne", boxed, red_arg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn mk_one(m: &mut RingM<'_>, u: Level, ty: Expr, semiring_inst: Expr) -> Res<Expr> {
     let n = crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(1));
     let us = || List::from_vec(vec![u.clone()]);
@@ -248,7 +233,6 @@ pub fn get_next_q(
 }
 
 /// `getNext?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getNext?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_get_next_q(
     m: &mut RingM<'_>,
 ) -> Res<LOption<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr>> {
@@ -270,7 +254,6 @@ pub fn modify_comm_ring(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing)
 }
 
 /// `getOne`: the ring's `1` (made and recorded on first use), internalized unless already denoted.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getOne", boxed)]
 pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
     use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
     let ring = get_comm_ring(m)?.to_ring().clone();
@@ -331,7 +314,6 @@ pub fn entry_modify_comm_ring_state(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<
 /// `nonzeroChar? [Monad m] [MonadRing m] : m (Option Nat)`, monad-generic (its compiled callers
 /// pass the instances): `getRing`, then `pure (some c)` when the ring's characteristic `c` is
 /// nonzero, else `pure none`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.nonzeroChar?._redArg")]
 pub fn nonzero_char_q_red_arg(monad: lean_obj::Obj, monad_ring: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::meta::sym::arith::monad_ring::{MonadRing, MonadRingApi as _};
     let d = crate::data::monad::Dict::of(&monad);
@@ -349,7 +331,6 @@ pub fn nonzero_char_q_red_arg(monad: lean_obj::Obj, monad_ring: lean_obj::Obj) -
 }
 
 /// `nonzeroChar?`, its erased monad argument dropped.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.nonzeroChar?", erased = [0])]
 pub fn nonzero_char_q(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     monad_ring: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>,

@@ -103,7 +103,6 @@ fn collect_used_origins(e: &Expr, map: &LeanHashMap<Name, EMatchTheorem>) -> Vec
 
 /// `checkUnusedActivations mvarId counters`: with `grind.unusedLemmaThreshold` set, a warning
 /// listing the global E-matching theorems activated that often but unused by the proof.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkUnusedActivations", boxed)]
 pub fn check_unused_activations(
     m: &mut GrindM<'_>,
     mvar_id: MVarId,
@@ -195,7 +194,6 @@ fn run_at_goal_body(
 }
 
 /// `GrindM.runAtGoal mvarId params k evalTactic?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.GrindM.runAtGoal", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn run_at_goal(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -214,7 +212,6 @@ pub fn run_at_goal(
 
 /// `main mvarId params`: `grind` on the goal (theorem instances marked under
 /// `grind.unusedLemmaThreshold`), its result, and the unused-activations warning on success.
-#[lean_obj::lean_export("Lean.Meta.Grind.main", boxed)]
 pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResult> {
     let opts = m.inner().ctx().to_cold().options().clone();
     let params = if unused_lemma_threshold(&opts) > 0 {
@@ -252,7 +249,6 @@ crate::name! {
 
 /// `traceEMatchDiagsCompact diag`: with `trace.grind.ematch.diagnostics.compact`, the global
 /// theorems instantiated, each with the global theorems whose instances produced its terms.
-#[lean_obj::lean_export("Lean.Meta.Grind.traceEMatchDiagsCompact", boxed)]
 pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     use lean_types::lean::data::persistent_array::PersistentArray;
     use lean_types::lean::meta::tactic::grind::types::{EMatchDiagInfo, EMatchDiagNodeApi};
@@ -315,7 +311,6 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
 
 /// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
 /// diagnostics logged on success when `diagnostics` is on).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkResult", boxed)]
 pub fn mk_result(
     m: &mut GrindM<'_>,
     params: &Params,
@@ -364,7 +359,6 @@ pub fn mk_result(
 /// `Config.clean`), every `GoalState` field its default but the theorem sets of the extensions,
 /// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
 /// `Ordering.eq` internalized.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGoalCore", boxed)]
 pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     use lean_types::List;
     use lean_types::init::data::queue::{Queue, QueueApi};

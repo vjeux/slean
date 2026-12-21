@@ -75,7 +75,6 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 }
 
 /// `ppAsserted? filter collapsed`: the asserted facts the filter keeps.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.ppAsserted?", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn pp_asserted_q(
     t: &mut GrindTacticM<'_>,
     filter: Filter,
@@ -132,7 +131,6 @@ pub fn eval_show_asserted(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `ppProps? filter isTrue collapsed`: the propositions known to be true (false) the filter
 /// keeps.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.ppProps?", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn pp_props_q(
     t: &mut GrindTacticM<'_>,
     filter: Filter,
@@ -175,10 +173,6 @@ pub fn pp_props_q(
 }
 
 /// `showProps filter? isTrue`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.showProps",
-    boxed
-)]
 pub fn show_props(
     t: &mut GrindTacticM<'_>,
     filter: lean_types::Option<TSyntax>,
@@ -237,7 +231,6 @@ fn pp_eqc(eqc: &[Expr], children: Vec<MessageData>) -> MessageData {
 
 /// `ppEqcs? filter collapsed`: the nontrivial equivalence classes with a member the filter keeps
 /// (support applications apart), skipping proofs and the classes of `True` and `False`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.ppEqcs?", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn pp_eqcs_q(
     t: &mut GrindTacticM<'_>,
     filter: Filter,
@@ -338,9 +331,6 @@ pub fn eval_show_eqcs(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `pushIfSome msgs msg?`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.pushIfSome"
-)]
 pub fn push_if_some(
     msgs: LArray<MessageData>,
     msg: lean_types::Option<MessageData>,
@@ -353,7 +343,6 @@ pub fn push_if_some(
 
 /// `showState filter isSilent`: facts, true and false propositions and equivalence classes,
 /// logged as information.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.showState", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn show_state(t: &mut GrindTacticM<'_>, filter: Filter, is_silent: bool) -> Res<()> {
     let msgs = LArray::new();
     let msgs = push_if_some(msgs, pp_asserted_q(t, filter.clone(), true)?);

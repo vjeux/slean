@@ -139,10 +139,6 @@ fn is_forall(e: &Expr) -> bool {
 }
 
 /// `isBoolEqTarget declName` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.SimpUtil.0.Lean.Meta.Grind.isBoolEqTarget",
-    boxed
-)]
 pub fn is_bool_eq_target(decl_name: &Name) -> bool {
     [
         BOOL_AND.get(),
@@ -537,7 +533,6 @@ name! {
 
 /// `getNormTheorems`: the `[grind norm]` theorems, with `GE.ge`, `GT.gt`, `Nat.cast`, `Bool.xor`
 /// and `Ne` unfolded.
-#[lean_obj::lean_export("Lean.Meta.Grind.getNormTheorems", boxed)]
 pub fn get_norm_theorems(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
@@ -572,7 +567,6 @@ pub fn get_norm_theorems(
 /// while the environment's state is the same object: `[grind]` attributes and the normalizer call
 /// this once per theorem, and each rebuild re-inserted some 30 simprocs into their discrimination
 /// trees.
-#[lean_obj::lean_export("Lean.Meta.Grind.getSimprocs", boxed, red_arg(x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn get_simprocs(
     m: &mut MetaM<'_>,
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
@@ -628,7 +622,6 @@ fn build_simprocs(
 /// normalization theorems, simp's congruence theorems, and arithmetic on, `zeta`/`zetaDelta` from
 /// `config`, `bitVecOfNat`, `catchRuntime`, `warnExponents` and `implicitDefEqProofs` off (the
 /// other fields at their defaults).
-#[lean_obj::lean_export("Lean.Meta.Grind.getSimpContext", boxed)]
 pub fn get_simp_context(
     m: &mut MetaM<'_>,
     config: &lean_types::init::grind::config::Config,
@@ -685,7 +678,6 @@ pub fn get_simp_context(
 
 /// `registerNormTheorems preDeclNames postDeclNames` (tactic-meta track): the `grind`
 /// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
-#[lean_obj::lean_export("Lean.Meta.Grind.registerNormTheorems", boxed)]
 pub fn register_norm_theorems(
     m: &mut MetaM<'_>,
     pre_decl_names: &lean_obj::LArray<Name>,

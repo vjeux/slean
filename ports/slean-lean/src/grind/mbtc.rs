@@ -355,7 +355,6 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
 }
 
 /// `mbtc ctx` with a Lean `MBTC.Context`.
-#[lean_obj::lean_export("Lean.Meta.Grind.mbtc", boxed)]
 pub fn mbtc(g: &mut GoalM<'_>, ctx: MbtcContext) -> Res<bool> {
     mbtc_with(g, &LeanCtx(ctx))
 }

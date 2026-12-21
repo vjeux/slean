@@ -188,10 +188,6 @@ fn phash_set_to_list(s: &Obj) -> List<EMatchDiagNode> {
 }
 
 /// `addNewInstance thm proof generation guards sources` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.addNewInstance",
-    boxed
-)]
 pub fn add_new_instance(
     m: &mut EMatchM<'_>,
     thm: EMatchTheorem,
@@ -354,10 +350,6 @@ pub fn get_unassigned_level_mvars(
 }
 
 /// `getUnassignedLevelMVars`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.getUnassignedLevelMVars",
-    boxed
-)]
 pub fn entry_get_unassigned_level_mvars(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -370,10 +362,6 @@ pub fn entry_get_unassigned_level_mvars(
 /// theorem instance assigned by unifying its constants with level metavariables against the
 /// heads of the goal's applications of the same constants (fewest candidates first, then
 /// `quickLt`), every complete assignment's instantiated `(proof, prop)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignUnassignedLevelMVars",
-    boxed
-)]
 pub fn assign_unassigned_level_mvars(
     g: &mut GoalM<'_>,
     us: LArray<lean_types::lean::level::LevelMVarId>,

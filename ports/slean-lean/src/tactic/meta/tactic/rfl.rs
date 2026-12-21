@@ -302,7 +302,6 @@ pub mod exports {
     }
 
     /// `mvarId.liftReflToEq`.
-    #[lean_obj::lean_export("Lean.MVarId.liftReflToEq", boxed)]
     pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::lift_refl_to_eq(m, &mvar_id)

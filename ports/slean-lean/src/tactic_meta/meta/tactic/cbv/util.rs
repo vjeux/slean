@@ -304,18 +304,11 @@ pub mod exports {
         is_val
     );
 
-    #[lean_obj::lean_export(
-        "Lean.Meta.Tactic.Cbv.isBuiltinValue",
-        boxed,
-        red_arg(x0, void),
-        red_arg_boxed
-    )]
     pub fn is_builtin_value(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::is_builtin_value(d, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.guardSimproc", boxed)]
     pub fn guard_simproc(d: &mut SimpM<'_>, p: Obj, s: Obj, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         use lean_obj::closure::Closure;
@@ -330,46 +323,31 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isAlwaysZero",
-        boxed
-    )]
     pub fn is_always_zero(u: &Level) -> bool {
         super::is_always_zero(u)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isProp",
-        boxed
-    )]
     pub fn is_prop(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
         crate::tactic_meta::init_ports();
         super::is_prop(s, &e)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isProof",
-        boxed
-    )]
     pub fn is_proof(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
         crate::tactic_meta::init_ports();
         super::is_proof(s, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isProofTerm", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn is_proof_term(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::is_proof_term(d, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getListLitElems")]
     pub fn get_list_lit_elems(e: Expr, acc: LArray<Expr>) -> lean_types::Option<LArray<Expr>> {
         crate::tactic_meta::init_ports();
         let acc: Vec<Expr> = acc.iter().cloned().collect();
         lean_types::Option::from_option(super::get_list_lit_elems(&e, acc).map(LArray::from_vec))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.markAsDoneIfFailed")]
     pub fn mark_as_done_if_failed(r: SResult) -> SResult {
         super::mark_as_done_if_failed(r)
     }

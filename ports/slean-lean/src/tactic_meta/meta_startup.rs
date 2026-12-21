@@ -936,11 +936,6 @@ lean_obj::import! {
 // spec 036 FR4: Cbv is held on <= v4.34 and >= v4.37 (ports-compat.txt).
 if_cbv_ver! {
 /// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.addBuiltinCbvSimproc",
-    boxed,
-    types(ret = "()")
-)]
 pub fn add_builtin_cbv_simproc_entry(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_types::init::prelude::Name,

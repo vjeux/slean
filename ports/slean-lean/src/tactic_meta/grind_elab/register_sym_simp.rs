@@ -177,10 +177,6 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
 }
 
 /// The export of `validateOptionSimprocSyntax`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOptionSimprocSyntax",
-    boxed
-)]
 pub fn entry_validate_option_simproc_syntax(
     c: &mut CommandM<'_>,
     proc: lean_types::Option<Syntax>,
@@ -189,10 +185,6 @@ pub fn entry_validate_option_simproc_syntax(
 }
 
 /// The export of `validateOptionDischargerSyntax`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOptionDischargerSyntax",
-    boxed
-)]
 pub fn entry_validate_option_discharger_syntax(
     c: &mut CommandM<'_>,
     d: lean_types::Option<Syntax>,

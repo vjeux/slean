@@ -346,7 +346,6 @@ pub mod exports {
     use super::*;
 
     /// `elabConfig` (`declare_config_elab elabConfig SolveByElimConfig`).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.elabConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_config(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -358,7 +357,6 @@ pub mod exports {
     }
 
     /// `elabApplyRulesConfig` (`declare_config_elab elabApplyRulesConfig ApplyRulesConfig`).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_apply_rules_config(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -380,7 +378,6 @@ pub mod exports {
     }
 
     /// `parseArgs s`: whether `*` appears, the terms `t`, and the terms `-t`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.parseArgs")]
     pub fn parse_args(
         s: lean_types::Option<lean_types::init::prelude::TSyntax>,
     ) -> lean_types::Prod<
@@ -400,7 +397,6 @@ pub mod exports {
     }
 
     /// `parseUsing s`: the identifiers of `using ids,*`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.parseUsing")]
     pub fn parse_using(
         s: lean_types::Option<lean_types::init::prelude::TSyntax>,
     ) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {

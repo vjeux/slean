@@ -344,7 +344,6 @@ pub fn eval_rwa_at(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     /// `evalRwaCore ref rewrite replacement close` (private; `rewrite` a `TacticM α` closure, `close`
     /// one over its result).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.evalRwaCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn eval_rwa_core(
         t: &mut TacticM<'_>,
         r#ref: Syntax,
@@ -395,18 +394,10 @@ pub mod exports {
         super::eval_rwa_at(t, &stx)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.closeUsingFVar",
-        boxed
-    )]
     pub fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: FVarId) -> TacticResult<()> {
         super::close_using_fvar(t, &fvar_id)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.logUnnecessaryRwa",
-        boxed
-    )]
     pub fn log_unnecessary_rwa(
         t: &mut TacticM<'_>,
         initial_state: TacticSavedState,

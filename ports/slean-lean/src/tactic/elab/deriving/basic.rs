@@ -575,7 +575,6 @@ pub mod exports {
         super::apply_deriving_handlers(m, &class_name, &type_names, set_expose)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.DerivingClassView.applyHandlers", boxed)]
     pub fn apply_handlers(
         m: &mut lean_types::monad::CommandM<'_>,
         view: DerivingClassView,
@@ -586,7 +585,6 @@ pub mod exports {
     }
 
     /// `throwDeltaDeriveFailure className declName msg? suffix` (private), at any result type.
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.throwDeltaDeriveFailure", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_delta_derive_failure(
         m: &mut lean_types::monad::MetaM<'_>,
         class_name: Name,
@@ -606,7 +604,6 @@ pub mod exports {
     }
 
     /// `mkInst classExpr declName declVal val` (private): the delta-derived instance's value.
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.mkInst", boxed)]
     pub fn mk_inst(
         m: &mut lean_types::monad::TermM<'_>,
         class_expr: lean_types::lean::expr::Expr,
@@ -627,7 +624,6 @@ pub mod exports {
     }
 
     /// `elabDefDeriving classes decls isNoncomputable cmdRef?`.
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.elabDefDeriving", boxed)]
     pub fn elab_def_deriving(
         m: &mut lean_types::monad::CommandM<'_>,
         classes: LArray<DerivingClassView>,
@@ -640,7 +636,6 @@ pub mod exports {
     }
 
     /// `processDefDeriving view decl isNoncomputable cmdRef?`.
-    #[lean_obj::lean_export("Lean.Elab.Term.processDefDeriving", boxed)]
     pub fn process_def_deriving(
         m: &mut lean_types::monad::TermM<'_>,
         view: DerivingClassView,
@@ -664,7 +659,6 @@ pub mod exports {
     }
 
     /// `DerivingClassView.ofSyntax stx`.
-    #[lean_obj::lean_export("Lean.Elab.DerivingClassView.ofSyntax", boxed)]
     pub fn deriving_class_view_of_syntax(
         _m: &mut CoreM<'_>,
         stx: TSyntax,
@@ -674,7 +668,6 @@ pub mod exports {
     }
 
     /// `getOptDerivingClasses optDeriving`.
-    #[lean_obj::lean_export("Lean.Elab.getOptDerivingClasses", boxed)]
     pub fn get_opt_deriving_classes(
         _m: &mut CoreM<'_>,
         stx: Syntax,
@@ -684,7 +677,6 @@ pub mod exports {
     }
 
     /// `DerivingClassView.getClassName view`.
-    #[lean_obj::lean_export("Lean.Elab.DerivingClassView.getClassName", boxed)]
     pub fn get_class_name(m: &mut CoreM<'_>, view: DerivingClassView) -> TacticResult<Name> {
         crate::tactic::init_ports();
         super::get_class_name(m, &view)

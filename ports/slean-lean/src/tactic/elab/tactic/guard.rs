@@ -443,7 +443,6 @@ pub mod exports {
         }
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.MatchKind.isEq", boxed)]
     pub fn match_kind_is_eq(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -454,7 +453,6 @@ pub mod exports {
         super::match_kind_is_eq(m, mk_of_lean(mk), &a, &b)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.MatchKind.toStringDescr", boxed)]
     pub fn match_kind_to_string_descr(
         mk: &lean_types::lean::elab::tactic::guard::MatchKind,
     ) -> lean_obj::LString {
@@ -462,7 +460,6 @@ pub mod exports {
         lean_obj::LString::new(super::match_kind_descr(mk_of_lean(mk)))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.colon.toMatchKind")]
     pub fn colon_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
@@ -472,7 +469,6 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.colonEq.toMatchKind")]
     pub fn colon_eq_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
@@ -482,7 +478,6 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.equal.toMatchKind")]
     pub fn equal_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
@@ -492,7 +487,6 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.elabAndEvalMatchKind", boxed)]
     pub fn elab_and_eval_match_kind(
         t: &mut TermM<'_>,
         mk: lean_types::lean::elab::tactic::guard::MatchKind,

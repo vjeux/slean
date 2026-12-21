@@ -289,17 +289,12 @@ pub mod exports {
     use super::*;
 
     /// `blameDecideReductionFailure expr` (private).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.blameDecideReductionFailure", owned_slots = [2], boxed)]
     pub fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::blame_decide_reduction_failure(m, expr)
     }
 
     /// `evalDecideCore.diagnose tacticName expectedType s r` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.evalDecideCore.diagnose",
-        boxed
-    )]
     pub fn diagnose(
         m: &mut MetaM<'_>,
         tactic_name: Name,
@@ -312,14 +307,12 @@ pub mod exports {
     }
 
     /// `evalDecideCore.doKernel tacticName expectedType` (private).
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.evalDecideCore.doKernel", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn do_kernel(t: &mut TacticM<'_>, tactic_name: Name, expected: Expr) -> TacticResult<Expr> {
         crate::tactic::init_ports();
         super::do_kernel(t, &tactic_name, &expected)
     }
 
     /// `elabDecideConfig`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabDecideConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_decide_config(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -356,7 +349,6 @@ pub mod exports {
         super::eval_native_decide(t, stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.evalDecideCore", boxed)]
     pub fn eval_decide_core(
         t: &mut TacticM<'_>,
         tactic_name: Name,
@@ -366,7 +358,6 @@ pub mod exports {
         super::eval_decide_core(t, &tactic_name, cfg)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabNativeDecideCore", boxed)]
     pub fn elab_native_decide_core(
         t: &mut TacticM<'_>,
         tactic_name: Name,

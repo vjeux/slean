@@ -860,7 +860,6 @@ pub mod exports {
             .collect()
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.sortMVarIdArrayByIndex", erased = [0], red_arg(x1, x2, x3))]
     pub fn sort_mvar_id_array_by_index(
         inst_mctx: lean_types::lean::metavar_context::MonadMCtx<Obj>,
         inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -881,7 +880,6 @@ pub mod exports {
         monad_bind(&inst_monad, get_mctx, f)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.sortMVarIdsByIndex", erased = [0], red_arg(x1, x2, x3))]
     pub fn sort_mvar_ids_by_index(
         inst_mctx: lean_types::lean::metavar_context::MonadMCtx<Obj>,
         inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -902,7 +900,6 @@ pub mod exports {
         Closure::from_obj(inst_lift.clone()).apply(vec![Obj::boxed(0), a.into_obj()])
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.collectFreshMVars", erased = [0], red_arg(x1, x2, x3))]
     pub fn collect_fresh_mvars(
         inst_monad: lean_types::init::prelude::Monad<Obj>,
         inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -1271,7 +1268,6 @@ pub mod exports {
         super::eval_with_unfolding_all(t, stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabAsFVar", boxed)]
     pub fn elab_as_fvar(
         t: &mut TacticM<'_>,
         stx: Syntax,

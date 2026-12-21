@@ -291,10 +291,6 @@ pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
 
 /// `ensureNoMinIndexable minIndexable`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.ensureNoMinIndexable",
-    boxed
-)]
-#[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.ensureNoMinIndexable",
     boxed
 )]

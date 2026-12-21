@@ -670,7 +670,6 @@ pub fn find_rewrites(
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.createModuleTreeRef", boxed)]
     pub fn create_module_tree_ref(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<super::RwEntry>>
@@ -682,7 +681,6 @@ pub mod exports {
     use super::*;
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.rwLemma", boxed, repr(x3 = u8))]
     pub fn rw_lemma(
         m: &mut MetaM<'_>,
         ctx: MetavarContext,
@@ -707,13 +705,11 @@ pub mod exports {
         .map(lean_types::Option::from_option)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.solveByElim", boxed, types(ret = "()"))]
     pub fn solve_by_elim(m: &mut MetaM<'_>, goals: List<MVarId>, depth: Nat) -> MetaResult<Obj> {
         crate::tactic::init_ports();
         super::solve_by_elim(m, goals, calls::nat_to_usize(&depth) as u64).map(|()| Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.getSubexpressionMatches", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn get_subexpression_matches(
         m: &mut MetaM<'_>,
         op: Obj,
@@ -733,7 +729,6 @@ pub mod exports {
         super::get_subexpression_matches(m, &mut f, &e).map(LArray::from_vec)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.rewriteCandidates", boxed)]
     pub fn rewrite_candidates(
         m: &mut MetaM<'_>,
         hyps: LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>,
@@ -759,7 +754,6 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.rewriteResultLemma", boxed)]
     pub fn rewrite_result_lemma(r: &MetaRewriteResult) -> lean_types::Option<Expr> {
         crate::tactic::init_ports();
         match super::rewrite_result_lemma(r) {
@@ -768,7 +762,6 @@ pub mod exports {
         }
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.localHypotheses", boxed)]
     pub fn local_hypotheses(
         m: &mut MetaM<'_>,
         except: &List<FVarId>,
@@ -786,7 +779,6 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.dischargableWithRfl?", boxed)]
     pub fn dischargable_with_rfl_q(
         m: &mut MetaM<'_>,
         mctx: MetavarContext,
@@ -796,7 +788,6 @@ pub mod exports {
         super::dischargable_with_rfl(m, &mctx, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.RewriteResult.addSuggestion", boxed)]
     pub fn add_suggestion(
         t: &mut lean_types::monad::TacticM<'_>,
         r#ref: lean_types::init::prelude::Syntax,
@@ -809,7 +800,6 @@ pub mod exports {
         super::add_suggestion(t, r#ref, &r, check_state_q)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.RewriteResult.newGoal", boxed)]
     pub fn new_goal(r: &RewriteResult) -> lean_types::Option<Expr> {
         crate::tactic::init_ports();
         match super::new_goal(r) {
@@ -819,7 +809,6 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.Rewrites.findRewrites", boxed, repr(x5 = u8))]
     pub fn find_rewrites(
         m: &mut MetaM<'_>,
         hyps: LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>,

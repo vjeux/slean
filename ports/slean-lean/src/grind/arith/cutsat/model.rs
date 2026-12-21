@@ -258,7 +258,6 @@ fn parents_elems(p: &lean_types::lean::meta::tactic::grind::types::ParentSet) ->
 }
 
 /// `getModelValue? e`: `e`'s integer value in cutsat's candidate assignment.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getModelValue?", boxed)]
 pub fn get_model_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Int>> {
     let Some(v) = get_assignment_ext_q(g, &e)? else {
         return Ok(LOption::none());
@@ -270,7 +269,6 @@ pub fn get_model_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Int>> {
 }
 
 /// `hasTheoryVar e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.hasTheoryVar", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     crate::grind::solver_ext::entry_has_term_at_root(
         g,
@@ -318,7 +316,6 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `isInterpreted e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn is_interpreted(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     if is_interpreted_term(&e) {
         return Ok(!is_nonlinear_term(g, &e)?);
@@ -332,10 +329,6 @@ pub fn is_interpreted(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `eqAssignment a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.eqAssignment",
-    boxed
-)]
 pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let Some(v1) = get_assignment_ext_q(g, &a)? else {
         return Ok(false);
@@ -489,31 +482,21 @@ pub fn entry_get_cutsat_assignment_q(
 }
 
 /// `isSignedType`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isSignedType",
-    boxed
-)]
 pub fn entry_is_signed_type(alpha: &Expr) -> bool {
     is_signed_type(alpha)
 }
 
 /// `getEmbeddedLitValue?`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getEmbeddedLitValue?", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_embedded_lit_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
     Ok(LOption::from_option(get_embedded_lit_value_q(g, &e)?))
 }
 
 /// `getAssignmentExt?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getAssignmentExt?",
-    boxed
-)]
 pub fn entry_get_assignment_ext_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
     Ok(LOption::from_option(get_assignment_ext_q(g, &e)?))
 }
 
 /// `isNonlinearTerm`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_is_nonlinear_term(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_nonlinear_term(g, &e)
 }

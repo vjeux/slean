@@ -179,7 +179,6 @@ fn subst_var(g: &mut GoalM<'_>, p: &Poly) -> Res<Option<(Nat, EqCnstr, Poly)>> {
 }
 
 /// `EqCnstr.norm c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.norm")]
 pub fn eq_norm(c: EqCnstr) -> EqCnstr {
     if poly_is_sorted(c.p()) {
         c
@@ -189,7 +188,6 @@ pub fn eq_norm(c: EqCnstr) -> EqCnstr {
 }
 
 /// `DiseqCnstr.norm c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.norm")]
 pub fn diseq_norm(c: DiseqCnstr) -> DiseqCnstr {
     if poly_is_sorted(c.p()) {
         c
@@ -199,7 +197,6 @@ pub fn diseq_norm(c: DiseqCnstr) -> DiseqCnstr {
 }
 
 /// `DiseqCnstr.applyEq a x c₁ b c₂`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.applyEq", boxed, red_arg(x0 borrowed, x1, x2, x3 borrowed, x4, x5 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn diseq_apply_eq(
     g: &mut GoalM<'_>,
     a: &Int,
@@ -222,7 +219,6 @@ pub fn diseq_apply_eq(
 }
 
 /// `DiseqCnstr.applySubsts c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.applySubsts", owned_slots = [8], boxed)]
 pub fn diseq_apply_substs(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr> {
     with_inc_rec_depth(g, |g| {
         let Some((x, c1, p)) = subst_var(g, c.p())? else {
@@ -278,7 +274,6 @@ fn push_at<T: Value>(
 }
 
 /// `DiseqCnstr.assert c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.assert", boxed)]
 pub fn diseq_assert(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());
@@ -326,7 +321,6 @@ pub fn diseq_assert(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<()> {
 
 /// `Poly.pickVarToElim? p`: the monomial with the smallest absolute coefficient (a unit one
 /// stops the search).
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.pickVarToElim?")]
 pub fn pick_var_to_elim_q(p: Poly) -> LOption<Prod<Int, Nat>> {
     match pick_var(&p) {
         Some((k, x)) => LOption::some(Prod::new(k, x)),
@@ -361,7 +355,6 @@ fn pick_var(p: &Poly) -> Option<(Int, Nat)> {
 }
 
 /// `EqCnstr.applySubsts c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.applySubsts", owned_slots = [8], boxed)]
 pub fn eq_apply_substs(g: &mut GoalM<'_>, c: EqCnstr) -> Res<EqCnstr> {
     with_inc_rec_depth(g, |g| {
         let Some((x, c1, p)) = subst_var(g, c.p())? else {
@@ -756,7 +749,6 @@ pub fn propagate_nonlinear_term(g: &mut GoalM<'_>, y: Nat, x: Nat) -> Res<bool> 
 }
 
 /// `propagateNonlinearTerms y`: the nonlinear occurrences of `y` that stay nonlinear.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTerms", boxed)]
 pub fn propagate_nonlinear_terms(g: &mut GoalM<'_>, y: Nat) -> Res<()> {
     let Some(occs) = NonlinearOccs::cast_ref(get(g)?.nonlinear_occs())
         .find(&y)
@@ -850,7 +842,6 @@ fn update_occs(g: &mut GoalM<'_>, k: &Int, x: &Nat, c: &EqCnstr) -> Res<()> {
 }
 
 /// `Poly.updateOccsForElimEq p x`: `x` added to the occurrences of `p`'s other variables.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.updateOccsForElimEq", boxed, red_arg(x0, x1, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn update_occs_for_elim_eq(g: &mut GoalM<'_>, p: Poly, x: Nat) -> Res<()> {
     let mut q = &p;
     while let PolyView::Add { v: y, p: rest, .. } = q.view() {
@@ -1464,7 +1455,6 @@ fn internalize_nat_term(
 
 /// `isEmbeddingApp? e`: the argument of `Fin.val a`, `BitVec.toNat a` and `BitVec.toInt a`, a
 /// fixed-width integer's `toBitVec` looked through.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isEmbeddingApp?")]
 pub fn is_embedding_app_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(embedding_arg(&e))
 }
@@ -1598,10 +1588,6 @@ fn split_result<T: Value>(
 }
 
 /// `splitLeCnstrs x cs` (private): `split cs (·.p.coeff x)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitLeCnstrs",
-    boxed
-)]
 pub fn entry_split_le_cnstrs(
     x: &Nat,
     cs: &lean_obj::Obj,
@@ -1614,10 +1600,6 @@ pub fn entry_split_le_cnstrs(
 }
 
 /// `splitDiseqs x cs` (private): `split cs (·.p.coeff x)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitDiseqs",
-    boxed
-)]
 pub fn entry_split_diseqs(
     x: &Nat,
     cs: &lean_obj::Obj,
@@ -1656,19 +1638,11 @@ pub fn propagate_to_nat(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `propagateNatAbs`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNatAbs",
-    boxed
-)]
 pub fn entry_propagate_nat_abs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_abs(g, &e)
 }
 
 /// `propagateToNat`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateToNat",
-    boxed
-)]
 pub fn entry_propagate_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_to_nat(g, &e)
 }

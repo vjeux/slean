@@ -23,7 +23,6 @@ use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
 /// `getSemiringId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getSemiringId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_semiring_id(m: &mut SemiringM<'_>) -> Res<Nat> {
     Ok(m.ctx().semiring_id().clone())
 }
@@ -64,7 +63,6 @@ pub fn get_semiring_state(m: &mut SemiringM<'_>) -> Res<SemiringState> {
 }
 
 /// `getTermSemiringId? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getTermSemiringId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_semiring_id());
@@ -74,7 +72,6 @@ pub fn get_term_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> 
 }
 
 /// `setTermSemiringId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setTermSemiringId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_semiring_id(m: &mut SemiringM<'_>, e: Expr) -> Res<()> {
     let id = get_semiring_id(m)?;
     if let Some(id2) = get_term_semiring_id_q(m.inner_mut(), &e)?.get().cloned() {
@@ -253,7 +250,6 @@ fn denote_as_ring_expr_go(
 }
 
 /// `CommRing.Expr.denoteAsRingExpr e gen`: [`denote_as_ring_expr_go`], maximally shared.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.denoteAsRingExpr", boxed)]
 pub fn expr_denote_as_ring_expr(
     m: &mut SemiringM<'_>,
     e: lean_types::init::grind::ring::comm_solver::Expr,
@@ -264,10 +260,6 @@ pub fn expr_denote_as_ring_expr(
 }
 
 /// `Expr.denoteAsRingExpr.go`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM.0.Lean.Grind.CommRing.Expr.denoteAsRingExpr.go",
-    boxed
-)]
 pub fn entry_denote_as_ring_expr_go(
     m: &mut SemiringM<'_>,
     gen_: Nat,

@@ -399,10 +399,6 @@ pub mod exports {
         super::elab_mspec_no_bind(t, &stx)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.elabTermIntoSpecTheorem",
-        boxed
-    )]
     pub fn elab_term_into_spec_theorem(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::TSyntax,
@@ -413,10 +409,6 @@ pub mod exports {
         super::elab_term_into_spec_theorem(t, stx.raw(), &expected_ty)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.elabSpec",
-        boxed
-    )]
     pub fn elab_spec(
         t: &mut lean_types::monad::TacticM<'_>,
         stx_q: lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -428,15 +420,10 @@ pub mod exports {
         super::elab_spec(t, stx.as_ref(), &wp)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.mkProj'",
-        boxed
-    )]
     pub fn mk_proj_prime(m: &mut MetaM<'_>, n: Name, i: Nat, q: Expr) -> MetaResult<Expr> {
         super::mk_proj_prime(m, &n, &i, &q)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.findSpec", boxed)]
     pub fn find_spec(
         m: &mut MetaM<'_>,
         database: &DoSpecAttrSpecTheorems,

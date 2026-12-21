@@ -15,20 +15,12 @@ use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use slean_rt::containers::PersistentHashMapExt;
 
 /// `sum cs`: the total number of generated instances.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.sum",
-    boxed
-)]
 pub fn sum(cs: &lean_obj::Obj) -> Nat {
     let cs = PersistentHashMap::<Origin, Nat>::cast_ref(cs);
     cs.foldl(Nat::small(0), |r, _, c| r.add(c))
 }
 
 /// `nameEndsWithSuffix name suff`: the last component of `name` ends with `suff`'s string form.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.nameEndsWithSuffix",
-    boxed
-)]
 pub fn name_ends_with_suffix(name: &Name, suff: Name) -> bool {
     match name.view() {
         NameView::Str { str, .. } => {
@@ -141,10 +133,6 @@ pub(crate) fn name_set_contains(s: &NameSet, n: &Name) -> bool {
 }
 
 /// `checkEMatchTheorem declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.checkEMatchTheorem",
-    boxed
-)]
 pub fn check_e_match_theorem(c: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Res<()> {
     let ext = crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
         .get()
@@ -305,10 +293,6 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 /// `defaultConfig`: `#grind_lint`'s configuration, `{}` (Grind.Config's declared defaults, its
 /// derived `Inhabited` value) with fewer splits, no lookahead or model-based theory combination,
 /// and more E-matching rounds and instances.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.defaultConfig",
-    module = "Lean.Elab.Tactic.Grind.Lint"
-)]
 pub fn default_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::ConfigApi as _;
     super::main_::default_config()
@@ -331,10 +315,6 @@ pub fn mk_config(
 }
 
 /// `mkParams config`: the default parameters without the muted theorems.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.mkParams",
-    boxed
-)]
 pub fn mk_params(
     m: &mut MetaM<'_>,
     config: lean_types::init::grind::config::Config,
@@ -389,10 +369,6 @@ fn trace_node(cls: &Name, msg: MessageData, children: Vec<MessageData>) -> Messa
 }
 
 /// `thmsToMessageData thms`: the instantiated theorems, most instances first.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.thmsToMessageData",
-    boxed
-)]
 pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
     use lean_types::lean::meta::tactic::grind::theorems::OriginView;
     use slean_rt::containers::PersistentHashMapExt;
@@ -436,10 +412,6 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
 
 /// `analyzeEMatchTheorem declName params`: `grind` on the artificial goal `h : type ⊢ False`
 /// over the theorem's binders; whether its instances pass the configured threshold.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.analyzeEMatchTheorem",
-    boxed
-)]
 pub fn analyze_e_match_theorem(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -828,7 +800,6 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// The export of `mkConfig`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.mkConfig", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_config(
     m: &mut TermM<'_>,
     items: LArray<lean_types::init::prelude::TSyntax>,
@@ -837,7 +808,6 @@ pub fn entry_mk_config(
 }
 
 /// The export of `getTheorems`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.getTheorems", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_get_theorems(
     c: &mut lean_types::monad::CoreM<'_>,
     prefixes: &lean_types::Option<LArray<Name>>,

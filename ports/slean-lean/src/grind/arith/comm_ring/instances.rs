@@ -80,20 +80,12 @@ mod get_struct_paps {
 }
 
 /// `AC.instMonadGetStructACM` (`AC/Util.lean`): `⟨ACM.getStruct⟩`, built once.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.AC.instMonadGetStructACM",
-    module = "Lean.Meta.Tactic.Grind.AC.Util"
-)]
 pub fn inst_monad_get_struct_acm() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| get_struct_paps::acm_get_struct().into_obj());
     V.get().clone()
 }
 
 /// `Linear.instMonadGetStructLinearM` (`Linear/LinearM.lean`): `⟨LinearM.getStruct⟩`, built once.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Linear.instMonadGetStructLinearM",
-    module = "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM"
-)]
 pub fn inst_monad_get_struct_linear_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| get_struct_paps::linear_m_get_struct().into_obj());
     V.get().clone()
@@ -101,10 +93,6 @@ pub fn inst_monad_get_struct_linear_m() -> Obj {
 
 /// `Linear.instMonadGetStructOfNatModuleM` (`Linear/OfNatModule.lean`): `⟨OfNatModuleM.getStruct⟩`,
 /// built once.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM",
-    module = "Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule"
-)]
 pub fn inst_monad_get_struct_of_nat_module_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_struct_paps::of_nat_module_m_get_struct().into_obj());

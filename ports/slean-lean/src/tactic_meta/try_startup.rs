@@ -20,11 +20,6 @@ pub fn init_fn_try_tactic_elab_attribute() -> Result<Obj, IoError> {
 
 /// `tryTacticElabAttribute.unsafe_1`, the `unsafe` term's auxiliary definition: the
 /// `mkElabAttribute` call.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.tryTacticElabAttribute.unsafe_1",
-    io,
-    boxed
-)]
 pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();
     crate::elab::util::mk_elab_attribute(

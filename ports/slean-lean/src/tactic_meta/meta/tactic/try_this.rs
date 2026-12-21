@@ -1105,11 +1105,6 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export(
-        "Lean.Meta.Tactic.TryThis.addRewriteSuggestion",
-        boxed,
-        types(ret = "()")
-    )]
     pub fn add_rewrite_suggestion(
         t: &mut TacticM<'_>,
         r#ref: Syntax,
@@ -1136,10 +1131,6 @@ pub mod exports {
         .map(|()| lean_obj::Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.mkValidatedTactic",
-        boxed
-    )]
     pub fn mk_validated_tactic(
         t: &mut TacticM<'_>,
         tac: TSyntax,
@@ -1152,10 +1143,6 @@ pub mod exports {
             .map(|r| lean_types::Option::from_option(r.map(|(a, b)| lean_types::Prod::new(a, b))))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.mkExactSuggestionSyntax",
-        boxed
-    )]
     pub fn mk_exact_suggestion_syntax(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1172,10 +1159,6 @@ pub mod exports {
         super::delab_to_refinable_syntax(m, &e)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.addExactSuggestionCore",
-        boxed
-    )]
     pub fn add_exact_suggestion_core(
         t: &mut TacticM<'_>,
         add_subgoals_msg: bool,
@@ -1186,7 +1169,6 @@ pub mod exports {
         super::add_exact_suggestion_core(t, add_subgoals_msg, check_state.get(), &e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.delabToRefinableSuggestion", boxed)]
     pub fn delab_to_refinable_suggestion(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Suggestion> {
         crate::tactic_meta::init_ports();
         super::delab_to_refinable_suggestion(m, &e)
@@ -1245,11 +1227,6 @@ pub mod exports {
         .map(|()| Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.evalTacticWithState",
-        boxed,
-        types(ret = "()")
-    )]
     pub fn eval_tactic_with_state(
         t: &mut TacticM<'_>,
         initial_state: TacticSavedState,
@@ -1261,7 +1238,6 @@ pub mod exports {
             .map(|()| Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.isValidTactic", boxed)]
     pub fn is_valid_tactic(
         t: &mut TacticM<'_>,
         initial_state: TacticSavedState,
@@ -1272,9 +1248,6 @@ pub mod exports {
         super::is_valid_tactic(t, &initial_state, &tac, expected_type.get())
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.mkFailedToMakeTacticMsg"
-    )]
     pub fn mk_failed_to_make_tactic_msg(
         target_kind: MessageData,
         invalid_tactic: MessageData,
@@ -1284,11 +1257,6 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export(
-        "Lean.Meta.Tactic.TryThis.addExactSuggestion",
-        boxed,
-        types(ret = "()")
-    )]
     pub fn add_exact_suggestion(
         t: &mut TacticM<'_>,
         r#ref: Syntax,
@@ -1314,11 +1282,6 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export(
-        "Lean.Meta.Tactic.TryThis.addExactSuggestions",
-        boxed,
-        types(ret = "()")
-    )]
     pub fn add_exact_suggestions(
         t: &mut TacticM<'_>,
         r#ref: Syntax,
@@ -1343,7 +1306,6 @@ pub mod exports {
         .map(|()| Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.addTermSuggestion", boxed, types(ret = "()"))]
     pub fn add_term_suggestion(
         m: &mut MetaM<'_>,
         r#ref: Syntax,
@@ -1357,11 +1319,6 @@ pub mod exports {
             .map(|()| Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export(
-        "Lean.Meta.Tactic.TryThis.addTermSuggestions",
-        boxed,
-        types(ret = "()")
-    )]
     pub fn add_term_suggestions(
         m: &mut MetaM<'_>,
         r#ref: Syntax,

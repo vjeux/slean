@@ -223,7 +223,6 @@ pub mod exports {
         Ok(pred(&WPApp::from_obj(info.clone())).into_obj())
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameProcs.insert")]
     pub fn frame_procs_insert(
         s: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
         fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
@@ -232,7 +231,6 @@ pub mod exports {
         super::frame_procs_insert(s, fp)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameDecision.ofFrame")]
     pub fn frame_decision_of_frame(
         i: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
         frame: Expr,

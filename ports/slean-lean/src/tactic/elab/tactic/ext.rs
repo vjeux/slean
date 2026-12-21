@@ -290,7 +290,6 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Ext.applyExtTheoremAt", boxed)]
     pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::apply_ext_theorem_at(m, &goal)
@@ -320,7 +319,6 @@ pub mod exports {
         super::eval_ext(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Ext.extCore", boxed)]
     pub fn ext_core(
         t: &mut TermM<'_>,
         g: MVarId,
@@ -601,7 +599,6 @@ pub mod ext_type_exports {
     use super::*;
 
     /// `withExtHyps struct flat k`, `k` a compiled continuation.
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.withExtHyps", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_ext_hyps(
         m: &mut MetaM<'_>,
         struct_name: Name,
@@ -630,10 +627,6 @@ pub mod ext_type_exports {
         })
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtType",
-        boxed
-    )]
     pub fn mk_ext_type(
         m: &mut MetaM<'_>,
         struct_name: Name,
@@ -642,10 +635,6 @@ pub mod ext_type_exports {
         super::mk_ext_type(m, &struct_name, flat)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtIffType",
-        boxed
-    )]
     pub fn mk_ext_iff_type(
         m: &mut MetaM<'_>,
         ext_thm_name: Name,
