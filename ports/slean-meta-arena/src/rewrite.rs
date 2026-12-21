@@ -568,17 +568,16 @@ pub struct RuleRewrite {
 
 /// `elabRewrite mvarId e stx symm config` (`Lean/Elab/Tactic/Rewrite.lean`) with the rule `stx`
 /// lowered for the native elaborator (`rule`): `elabTerm stx none (mayPostpone := true)` — the
-/// elaboration, `elabApp`'s `synthesizeAppInstMVars` (each instance argument tried once,
-/// `synthesizeInstMVarCore`), its `universeConstraintsCheckpoint` for an application
-/// (`app_checkpoint`), `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the
-/// pending ones tried again while one gets assigned) — then the goal's occurs check and
+/// elaboration (an application's `synthesizeAppInstMVars`, each instance argument tried once,
+/// `synthesizeInstMVarCore`, and its `universeConstraintsCheckpoint`: the native elaborator's),
+/// `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the pending ones tried again
+/// while one gets assigned) — then the goal's occurs check and
 /// [`rewrite`]. A search that fails, and anything outside the elaborator's subset, declines.
 #[allow(clippy::too_many_arguments)]
 pub fn rewrite_rule<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     rule: &ElabTerm,
     record_info: bool,
-    app_checkpoint: bool,
     goal: ExprId,
     e: ExprId,
     symm: bool,
@@ -594,9 +593,6 @@ pub fn rewrite_rule<C: SynthHost>(
         if chk.ctx.mctx().value(m).is_none() && !crate::synth::synthesize_inst_mvar_core(chk, m)? {
             pending.push(m);
         }
-    }
-    if app_checkpoint && !crate::level::process_postponed(chk, true)? {
-        return decline("elabRewrite: stuck universe constraints");
     }
     loop {
         let mut progress = false;

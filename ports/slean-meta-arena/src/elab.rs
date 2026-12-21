@@ -272,6 +272,10 @@ pub enum ElabTerm {
     /// Dot notation `base.f₁.….fₙ a₁ … aₘ` (`elabAppLValsAux`, [`crate::elab_lval`]): the
     /// accesses applied to the elaborated `base` one by one, the last one to `args`.
     LVals {
+        /// Whether its elaborator runs `universeConstraintsCheckpoint` ([`univ_checkpoint`]): an
+        /// application's (`x.f a`) or `elabPipeProj`'s (`e |>.f`), not `elabProj`'s (`e.f`) nor an
+        /// application head's (`elabAppFn`'s own).
+        univ_checkpoint: bool,
         /// The head: a local or constant (its `TermInfo` gets the expected type, as
         /// `elabAppFnResolutions` gives it), or a term elaborated without expected type.
         base: Box<ElabTerm>,
@@ -1026,9 +1030,40 @@ pub(crate) fn elab_term_go<C: ArenaCtx>(
         return decline("elab_term: expected type opens implicit lambda");
     }
     let scope = es.enter_info(compound_info_idx(term), expected_ty);
-    let res = elab_term_inner(chk, es, term, expected_ty);
+    let mut res = elab_term_inner(chk, es, term, expected_ty);
+    if res.is_ok() && runs_univ_checkpoint(term) {
+        res = univ_checkpoint(chk).and(res);
+    }
     es.leave_info(scope, &res);
     res
+}
+
+/// Whether Lean's elaborator of `term` runs [`univ_checkpoint`] at its end: an application
+/// (`elabApp`; `@f` alone is `elabExplicit`'s, a name alone `elabIdent`'s), dot notation applied to
+/// arguments (an application) or after `|>.` (`elabPipeProj`), `∀` and a dependent arrow
+/// (`elabBinders`). (`let` and `have` run one before their bodies: `elab_let`.)
+fn runs_univ_checkpoint(term: &ElabTerm) -> bool {
+    match term {
+        ElabTerm::App { args, .. } => !args.is_empty(),
+        ElabTerm::LVals {
+            univ_checkpoint, ..
+        } => *univ_checkpoint,
+        ElabTerm::AppNamed { .. } | ElabTerm::Forall { .. } => true,
+        _ => false,
+    }
+}
+
+/// `universeConstraintsCheckpoint` (Lean/Elab/Term/TermElabM.lean), at the end of `elabApp`,
+/// `elabPipeProj` and `elabBindersEx`: the universe constraints postponed so far solved before what
+/// follows is elaborated (`?u + 1 =?= imax (?a + 1) ?b` once `?b` is known and `?a` is not gives
+/// `max v ?a`, where solving it after `?a := u` gives `max u v`), the stuck ones kept postponed; one
+/// that fails is an error there (`exceptionOnFailure`).
+pub(crate) fn univ_checkpoint<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> R<()> {
+    if crate::level::process_postponed(chk, true)? {
+        Ok(())
+    } else {
+        decline("elab: a universe constraint fails at a checkpoint")
+    }
 }
 
 fn elab_term_inner<C: ArenaCtx>(
@@ -1419,6 +1454,7 @@ fn elab_term_inner<C: ArenaCtx>(
             lvals,
             args,
             info_idx,
+            ..
         } => {
             // `elabAppFnId`'s own node for the identifier's head, inside the term's
             // ([`compound_info_idx`]).

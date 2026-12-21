@@ -270,7 +270,6 @@ fn native_elab_rewrite(
         lowered.fvar_objs(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
         lowered.info_enabled(),
-        arena_elab::is_app_kind(&kind),
         &Expr::mvar(mvar_id.clone()),
         e,
         symm,

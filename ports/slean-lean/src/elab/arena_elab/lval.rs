@@ -102,6 +102,7 @@ pub(super) fn lower_proj(
         base: Box::new(base),
         lvals,
         args: Vec::new(),
+        univ_checkpoint: false,
         info_idx,
     }))
 }
@@ -145,6 +146,7 @@ pub(super) fn lower_pipe_proj(
         base: Box::new(base),
         lvals,
         args,
+        univ_checkpoint: true,
         info_idx,
     }))
 }
@@ -303,6 +305,7 @@ pub(super) fn lower_ident_fields(
         base: Box::new(base),
         lvals,
         args: Vec::new(),
+        univ_checkpoint: false,
         info_idx,
     })
 }
