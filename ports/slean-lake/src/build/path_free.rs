@@ -24,6 +24,30 @@ pub(crate) fn enabled() -> bool {
     std::env::var_os("SLEAN_LAKE_SHARE").is_none_or(|v| v != "0")
 }
 
+/// Whether the Lake cache at `cache` (its directory) takes this build's saves: its `artifacts`
+/// and `outputs` directories made and a file written in each, once per directory a process. A
+/// build that never asked for the artifact cache saves its modules for other checkouts only where
+/// the cache can be written; elsewhere (a read-only home) it builds as Lake does and shares
+/// nothing. GitHub #3: every build with a read-only `$HOME` failed with `failed to cache artifact
+/// … Permission denied`, which stock Lake, writing no cache unless asked, never reports.
+pub(crate) fn cache_writable(cache: &std::path::Path) -> bool {
+    static SEEN: std::sync::Mutex<Vec<(std::path::PathBuf, bool)>> =
+        std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, w)) = seen.iter().find(|(d, _)| d == cache) {
+        return *w;
+    }
+    let takes = |dir: std::path::PathBuf| {
+        let probe = dir.join(format!(".slean-probe.{}", std::process::id()));
+        let ok = std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&probe, b"").is_ok();
+        let _ = std::fs::remove_file(&probe);
+        ok
+    };
+    let w = takes(cache.join("artifacts")) && takes(cache.join("outputs"));
+    seen.push((cache.to_path_buf(), w));
+    w
+}
+
 thread_local! {
     /// The workspace whose module this thread is building, when its run is to record what it
     /// observes ([`observing_in`]).
@@ -245,4 +269,26 @@ fn outputs(m: &Obj) -> Vec<std::path::PathBuf> {
     ];
     files.extend(crate::build::native_slean::own_file(m));
     files
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 031 FR105: a build that never asked for the artifact cache shares its modules only
+    /// through a cache it can write: a read-only directory (a read-only home's cache) takes no
+    /// save, so the build builds as Lake does (GitHub #3), and a writable one does.
+    #[cfg(unix)]
+    #[test]
+    fn a_cache_that_cannot_be_written_takes_no_share() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let d = std::env::temp_dir().join(format!("slean-lake-share-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("home")).unwrap();
+        assert!(super::cache_writable(&d.join("rw/.cache/lake")));
+        std::fs::set_permissions(d.join("home"), std::fs::Permissions::from_mode(0o555)).unwrap();
+        // Root writes anywhere: the read-only case says nothing then.
+        let root = std::fs::write(d.join("home/x"), b"").is_ok();
+        assert_eq!(super::cache_writable(&d.join("home/.cache/lake")), root);
+        let _ = std::fs::set_permissions(d.join("home"), std::fs::Permissions::from_mode(0o755));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
