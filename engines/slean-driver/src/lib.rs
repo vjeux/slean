@@ -238,7 +238,7 @@ pub fn main() {
     }
     match args.get(1).and_then(|a| a.to_str()) {
         Some("--slean-version") => {
-            println!("slean {}", slean_version(version));
+            println!("slean {}", release_version(version));
             return;
         }
         // Proof-state snapshots from the command line (spec 032 FR11): a client of this binary's
@@ -428,7 +428,7 @@ pub fn carry_frames_to_tasks() -> bool {
 /// `slean-release.json` (its tag `v4.36.0-slean.1.9.0` names 1.9.0); in a toolchain built from a
 /// checkout, `dev` and the commit its `slean-build.json` names; else the crate's version. GitHub
 /// #5: every release printed `slean 0.0.0`, the workspace's crate version.
-fn slean_version(crate_version: &str) -> String {
+fn release_version(crate_version: &str) -> String {
     let root = std::env::current_exe()
         .ok()
         .and_then(|e| e.canonicalize().ok())
@@ -444,7 +444,7 @@ fn slean_version(crate_version: &str) -> String {
     )
 }
 
-/// [`slean_version`] of the toolchain's `slean-release.json` and `slean-build.json` texts.
+/// [`release_version`] of the toolchain's `slean-release.json` and `slean-build.json` texts.
 fn version_named(release: Option<&str>, build: Option<&str>, crate_version: &str) -> String {
     let json = |t: Option<&str>| t.and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok());
     if let Some(tag) = json(release).and_then(|m| m["tag"].as_str().map(str::to_string))
@@ -463,7 +463,7 @@ mod version_tests {
     /// spec 035 FR32: `--slean-version` names the release (GitHub #5: `slean 0.0.0`), a checkout's
     /// build its commit, and the crate's version only when the toolchain says nothing.
     #[test]
-    fn the_slean_version_is_the_release_s() {
+    fn the_version_flag_names_the_release() {
         let release = r#"{"tag": "v4.36.0-slean.1.9.0", "commit": "ed5ab62071cf"}"#;
         let build = r#"{"commit": "ed5ab62071cf", "link": "all-rust"}"#;
         assert_eq!(

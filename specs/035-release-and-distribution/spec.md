@@ -87,7 +87,7 @@ Building Mathlib's `.olean` files takes hours, and most Reservoir packages have 
 | FR28 | xtask `a_linux_archive_needs_no_glibc_newer_than_ubuntu_22_04_s` (src/release.rs); `xtask release verify` of each Linux archive in the release workflow | unit, CI |
 | FR29 | xtask `a_release_build_takes_a_pgo_profile_for_its_second_pass` (src/release.rs), `a_cut_passes_a_pgo_profile_to_its_runs`, `a_cut_takes_the_profiles_an_earlier_release_shipped` (src/release_cut.rs) | unit |
 | FR31 | xtask `a_release_is_published_only_with_its_release_notes` (src/release.rs) | unit |
-| FR32 | slean-driver `the_slean_version_is_the_release_s` (src/lib.rs) | unit |
+| FR32 | slean-driver `the_version_flag_names_the_release` (src/lib.rs) | unit |
 
 ## Decision log
 
