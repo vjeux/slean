@@ -111,9 +111,44 @@ pub(crate) struct SynthState {
     not_a_class: Option<ExprId>,
 }
 
-/// Meta's resolution cache handle for nested queries (v4.34.1 has no `RecordedDeps` /
-/// persistent `SynthInstanceCacheEntry` tier; nested queries use `SynthMemo`'s own cache).
-pub(crate) struct LeanTiers {}
+/// Meta's resolution cache as a question's nested queries see it, and what they leave there
+/// (spec 023 FR89): `Meta.Cache.synthInstance`, keyed by the local instances, the key type and
+/// `synthPendingDepth`, each query's answer as `Option AbstractMVarsResult` (v4.34.1 has no entry
+/// dependencies and no persistent tier).
+pub(crate) struct LeanTiers {
+    /// Meta's cache as the question found it, with the entries the question added (its
+    /// `synthInstance` map is the transient tier).
+    transient: lean_types::lean::meta::basic::Cache,
+    /// The queries the cache did not hold whose searches run, innermost last (a query's search makes
+    /// queries of its own): each one's raw cache key (where Meta could name its variables) and its
+    /// kind, for its answer ([`SynthHost::lean_cache_add`]).
+    missed: Missed<(
+        Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
+        slean_meta_arena::synth::PreprocessKind,
+    )>,
+    /// What Meta's cache gets with the question's answer, in order (`cacheResult`).
+    pending: Vec<(
+        lean_types::lean::meta::basic::SynthInstanceCacheKey,
+        lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>,
+    )>,
+}
+
+/// The queries a search made that the cache did not hold, innermost last
+/// ([`LeanTiers::missed`]).
+struct Missed<T>(Vec<(ExprId, T)>);
+
+impl<T> Missed<T> {
+    fn push(&mut self, key: ExprId, miss: T) {
+        self.0.push((key, miss));
+    }
+
+    /// The miss of the query `key`, answered now: the innermost with its key. The misses after it
+    /// (queries of a search that failed, never answered) go with it.
+    fn take(&mut self, key: ExprId) -> Option<T> {
+        let at = self.0.iter().rposition(|m| m.0 == key)?;
+        self.0.drain(at..).next().map(|m| m.1)
+    }
+}
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
 pub(crate) struct InstTree {
@@ -1500,12 +1535,17 @@ pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool 
 /// `resolution_in` (only ~0.9% of `isDefEq`/`whnf` questions ever run typeclass resolution, so
 /// the other 99.1% skip allocating `Box<LeanTiers>`, `SynthInstanceCacheKey`, `Expr::bvar(0)`,
 /// `LArray::new()`, and cloning `env`/`opts`).
-pub(crate) struct LazyLeanTiers;
+pub(crate) struct LazyLeanTiers {
+    transient: lean_types::lean::meta::basic::Cache,
+}
 
 impl LazyLeanTiers {
     #[inline]
-    pub(crate) fn of(_m: &MetaM<'_>) -> Self {
-        Self
+    pub(crate) fn of(m: &MetaM<'_>) -> Self {
+        use lean_types::lean::meta::basic::StateApi as _;
+        Self {
+            transient: m.with_state(|s| s.cache().clone()),
+        }
     }
 
     pub(crate) fn materialize(
@@ -1516,7 +1556,11 @@ impl LazyLeanTiers {
             &lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
         >,
     ) -> Box<LeanTiers> {
-        Box::new(LeanTiers {})
+        Box::new(LeanTiers {
+            transient: self.transient,
+            missed: Missed(Vec::new()),
+            pending: Vec::new(),
+        })
     }
 }
 
@@ -1550,14 +1594,17 @@ impl SynthSeed {
 }
 
 impl LeanTiers {
-    pub(crate) fn of(_m: &MetaM<'_>, _base_key: ()) -> Box<Self> {
-        Box::new(LeanTiers {})
+    /// Meta's resolution cache as a question in `m` finds it.
+    pub(crate) fn of(m: &MetaM<'_>, _base_key: ()) -> Box<Self> {
+        LazyLeanTiers::of(m).materialize(&m.env(), m.options().as_obj(), None)
     }
 
     pub(crate) fn is_empty_output(&self) -> bool {
-        true
+        self.pending.is_empty()
     }
 
+    /// Keeps `self` for [`LeanTiers::flush_kept`], from where the question ends without a Meta
+    /// monad that can write.
     pub(crate) fn keep(self: Box<Self>) {
         KEPT_TIERS.with(|k| *k.borrow_mut() = Some(self));
     }
@@ -1566,12 +1613,29 @@ impl LeanTiers {
         KEPT_TIERS.with(|k| *k.borrow_mut() = None);
     }
 
-    pub(crate) fn flush_kept(_m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        KEPT_TIERS.with(|k| *k.borrow_mut() = None);
-        Ok(())
+    /// [`LeanTiers::flush`] of what [`LeanTiers::keep`] kept, if anything.
+    pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        match KEPT_TIERS.with(|k| k.borrow_mut().take()) {
+            Some(l) => l.flush(m),
+            None => Ok(()),
+        }
     }
 
-    pub(crate) fn flush(self, _m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+    /// Applies to Meta's cache, in `m`, the entries the native searches left for it, in order.
+    pub(crate) fn flush(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
+        use slean_rt::containers::PersistentHashMapExt as _;
+        if self.pending.is_empty() {
+            return Ok(());
+        }
+        m.state().update(|s| {
+            let mut c = s.cache().clone();
+            for (k, e) in self.pending {
+                let map = c.synth_instance().clone().insert(k, e);
+                c = c.with_synth_instance(map);
+            }
+            s.with_cache(c)
+        });
         Ok(())
     }
 }
@@ -1678,8 +1742,15 @@ pub(super) fn with_base_synth<R>(
     let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
     let stamp = nested_stamp(chk, seed.opts.canon);
     // The nested answers this question's earlier resolutions kept hold (Meta's cache keeps
-    // them for the question).
-    let same_meta = memo.question == Some(seed.id);
+    // them for the question), and those kept with the Meta state the question continues.
+    let same_meta = memo.question == Some(seed.id) || {
+        use lean_types::lean::meta::basic::CacheApi as _;
+        use slean_rt::containers::PersistentHashMapExt as _;
+        match (&memo.marker, seed.lean.as_ref()) {
+            (Some(k), Some(l)) => l.transient.synth_instance().contains(k),
+            _ => false,
+        }
+    };
     memo.refresh(&erased, stamp, same_meta);
     memo.question = Some(seed.id);
     let exporting = env.is_exporting();
@@ -1712,8 +1783,17 @@ pub(super) fn with_base_synth<R>(
     }));
     let r = f(chk);
     if let Some(mut s) = chk.ctx.synth.take() {
+        // The last entry the resolutions left for Meta's cache marks the Meta state their nested
+        // answers were kept with ([`SynthMemo::marker`]).
+        let last_marker = s
+            .lean
+            .as_ref()
+            .and_then(|l| l.pending.last().map(|(k, _)| k.clone()));
         seed.lean = s.lean.take();
-        if let Some(t) = s.tree {
+        if let Some(mut t) = s.tree {
+            if let Some(k) = last_marker {
+                t.memo.marker = Some(k);
+            }
             chk.ctx.synth_memo = Some(t.memo);
         }
     }
@@ -1963,8 +2043,15 @@ fn resolution_in<T>(
         // The kept nested answers hold while the question's Meta cache is the one they were kept
         // with ([`SynthMemo::marker`]).
         // The nested answers this question's earlier resolutions kept hold (Meta's cache keeps
-        // them for the question).
-        let same_meta = memo.question == Some(seed.id);
+        // them for the question), and those kept with the Meta state the question continues.
+        let same_meta = memo.question == Some(seed.id) || {
+            use lean_types::lean::meta::basic::CacheApi as _;
+            use slean_rt::containers::PersistentHashMapExt as _;
+            match (&memo.marker, seed.lean.as_ref()) {
+                (Some(k), Some(l)) => l.transient.synth_instance().contains(k),
+                _ => false,
+            }
+        };
         memo.refresh(&erased, stamp, same_meta);
         memo.question = Some(seed.id);
         let exporting = env.is_exporting();
@@ -2206,20 +2293,148 @@ pub(crate) fn env_mark(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) ->
 
 pub(crate) fn env_rollback(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, _mark: usize) {}
 
+/// [`SynthHost::lean_cache_find`]: Meta's `findCachedResult?` for a nested query's raw key (the
+/// question's local instances, the key type, `synthPendingDepth`: where Meta can name its
+/// variables), the entry's value decoded. `None` where Meta's cache has no entry, or one the engine
+/// cannot take (over a variable the question did not decode); a miss is remembered for
+/// [`lean_cache_add`].
 fn lean_cache_find(
-    _chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    _key: ExprId,
-    _kind: slean_meta_arena::synth::PreprocessKind,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    key: ExprId,
+    kind: slean_meta_arena::synth::PreprocessKind,
 ) -> Option<(Option<slean_meta_arena::synth::AbstractResult>, u8)> {
-    None
+    use lean_types::lean::meta::basic::{AbstractMVarsResultApi as _, CacheApi as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let depth = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
+    let insts = <MetaCtx as slean_meta_arena::ArenaCtx>::local_instances(chk).clone();
+    let mut memo = FxHashMap::default();
+    // The raw key: Meta's key where the query and its local instances are the question's terms,
+    // with the query's own local instances (a pending metavariable's are its declaration's).
+    let raw_key = if insts.iter().all(|&(_, f)| {
+        matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i)) if i & slean_meta_arena::ctx::FOREIGN_FVAR != 0)
+    }) {
+        let ty = encode_expr(chk, key, &mut memo);
+        let local_insts: Option<Vec<lean_types::lean::metavar_context::LocalInstance>> = insts
+            .iter()
+            .map(|&(c, f)| {
+                Some(lean_types::lean::metavar_context::LocalInstance::mk(
+                    chk.ctx.name_obj(&chk.st, c),
+                    encode_expr(chk, f, &mut memo)?,
+                ))
+            })
+            .collect();
+        ty.zip(local_insts).map(|(t, li)| {
+            lean_types::lean::meta::basic::SynthInstanceCacheKey::mk(
+                lean_obj::LArray::from_vec(li),
+                t,
+                lean_obj::Nat::from_u64(depth as u64),
+            )
+        })
+    } else {
+        None
+    };
+    let l = state(chk).lean.as_mut()?;
+    let found = raw_key
+        .as_ref()
+        .and_then(|k| l.transient.synth_instance().find(k).cloned());
+    let Some(entry) = found else {
+        l.missed.push(key, (raw_key, kind));
+        return None;
+    };
+    let Some(r) = entry.get().cloned() else {
+        return Some((None, 0));
+    };
+    // Decoded with the question's decoder (its variables all decoded; a metavariable by its name,
+    // an abstracted one as an opening takes it: by its count).
+    let ids = crate::data::util::collect_fvars::collect_fvars(
+        crate::lean_globals::lean::util::collect_f_vars::DEFAULT
+            .get()
+            .clone(),
+        r.expr().clone(),
+    );
+    let known = ids.fvar_ids().iter().all(|id| {
+        use lean_types::lean::expr::FVarIdApi as _;
+        let n = chk.ctx.name_id(&mut chk.st, id.name());
+        chk.ctx.dec.fvar_names.contains_key(&n)
+    });
+    let e = if known {
+        chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj())
+    } else {
+        None
+    };
+    let mvars: Option<Vec<ExprId>> = r
+        .mvars()
+        .iter()
+        .map(|m| chk.ctx.dec.expr(&mut chk.st, m.as_obj()))
+        .collect();
+    let e = e?;
+    let mvars = mvars?;
+    let param_names = r
+        .param_names()
+        .iter()
+        .map(|n| chk.ctx.name_id(&mut chk.st, n))
+        .collect();
+    Some((
+        Some(slean_meta_arena::synth::AbstractResult {
+            param_names,
+            num_mvars: mvars.len(),
+            mvars,
+            expr: e,
+        }),
+        0,
+    ))
 }
 
+/// [`SynthHost::lean_cache_add`]: `cacheResult` for the answer `r` of the query `key`, which
+/// [`lean_cache_find`] missed, into the question's view of Meta's cache and its pending entries:
+/// a closed answer to a query without output metavariables as the result itself, another as its
+/// abstraction.
 fn lean_cache_add(
-    _chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    _key: ExprId,
-    _r: &Option<slean_meta_arena::synth::AbstractResult>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    key: ExprId,
+    r: &Option<slean_meta_arena::synth::AbstractResult>,
     _reads: u8,
 ) {
+    use lean_types::lean::meta::basic::{AbstractMVarsResultApi as _, CacheApi as _};
+    use slean_meta_arena::synth::PreprocessKind as K;
+    use slean_rt::containers::PersistentHashMapExt as _;
+    // The query's own miss: the innermost with its key (a search that failed left the misses of the
+    // queries it was making, which go with it).
+    let Some(l) = state(chk).lean.as_mut() else {
+        return;
+    };
+    let Some((Some(raw_key), kind)) = l.missed.take(key) else {
+        return;
+    };
+    // The question's single decoder writes back the terms it decoded as their objects.
+    let Some(abst) = encode_result(chk, r) else {
+        return;
+    };
+    let entry = match abst {
+        None => lean_types::Option::none(),
+        Some(a)
+            if a.mvars().len() == 0
+                && a.param_names().len() == 0
+                && matches!(kind, K::NoMVars | K::MVarsNoOutputParams) =>
+        {
+            lean_types::Option::some(lean_types::lean::meta::basic::AbstractMVarsResult::mk(
+                lean_obj::LArray::new(),
+                lean_obj::LArray::new(),
+                a.expr().clone(),
+            ))
+        }
+        Some(a) => lean_types::Option::some(a),
+    };
+    let Some(l) = state(chk).lean.as_mut() else {
+        return;
+    };
+    let map = l
+        .transient
+        .synth_instance()
+        .clone()
+        .insert(raw_key.clone(), entry.clone());
+    l.transient = l.transient.clone().with_synth_instance(map);
+    l.pending.push((raw_key, entry));
 }
 
 // ---------------------------------------------------------------------------------------------
