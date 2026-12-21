@@ -509,7 +509,8 @@ fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &m
             new = drain_queue_core(ctx, s);
         } else {
             new = drain_queue_core(ctx, s);
-            if new.is_empty() {
+            // spec 031 FR112, root keys: a reused plan's root package jobs no key registered.
+            if new.is_empty() && !crate::plan::jobs::ending(ctx.jobs) {
                 return;
             }
         }

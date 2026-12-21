@@ -347,8 +347,9 @@ pub fn rec_fetch_with_index(
         let msg = build_cycle_error(lean_types::List::from_vec(cycle).into_obj());
         return error(log, msg.as_str());
     }
-    // spec 031 FR112: a boundary key of a reused plan answered by its recorded job.
-    if let Some(job) = crate::plan::jobs::memo(&key) {
+    // spec 031 FR112: a boundary key of a reused plan, or a key of a root module it need not run,
+    // answered by its recorded job.
+    if let Some(job) = crate::plan::jobs::memo(&key, ctx) {
         return eresult(0, job, log);
     }
     crate::plan::jobs::enter(&key);

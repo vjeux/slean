@@ -82,7 +82,7 @@ static STOPPED: AtomicBool = AtomicBool::new(false);
 static BUILT: AtomicBool = AtomicBool::new(false);
 
 /// `Lake.JobAction.replay`: a job past it fetched, unpacked or built something.
-const REPLAY: u8 = 2;
+pub(super) const REPLAY: u8 = 2;
 
 /// Starts recording `cmd` (once per process).
 pub(super) fn begin(cmd: Command) {
@@ -445,6 +445,11 @@ pub(super) fn finish(code: i32) {
     }
 }
 
+/// Whether `lake-plan`'s log is on.
+pub(super) fn logging() -> bool {
+    slean_base::log("lake-plan").is_some()
+}
+
 pub(super) fn log(msg: &str) {
     if let Some(t) = slean_base::log("lake-plan") {
         t.write(&format!("slean: lake plan: {msg}\n"));
@@ -529,10 +534,24 @@ impl Recorder {
         // Each shard sorted on its own, in parallel; FR108: no stamp from the two seconds before
         // the run.
         let written = &rest.written;
-        // spec 031 FR112: a plan of jobs alone (the run built) keeps nothing of the root
-        // package's build directory: its outputs, which a reusing run's root jobs check again.
-        // Nor of Lake's cache, where it saved modules (content-addressed).
-        let outputs = |p: &[u8]| !replay && (self.in_root_build(p) || in_lake_cache(p));
+        // spec 031 FR112: a plan of jobs alone (the run built) keeps nothing of Lake's cache, where
+        // it saved modules (content-addressed), nor of the root package's build directory but what
+        // the run did not write in it: the outputs of the root modules a reusing run does not run
+        // (root keys), which hold as the plan's other observations do.
+        let written_dirs: std::collections::HashSet<&[u8]> = written
+            .iter()
+            .flat_map(|w| {
+                w.iter()
+                    .enumerate()
+                    .filter(|(_, b)| **b == b'/')
+                    .map(|(i, _)| &w[..i])
+            })
+            .collect();
+        let outputs = |p: &[u8]| {
+            !replay
+                && (in_lake_cache(p)
+                    || (self.in_root_build(p) && (written.contains(p) || written_dirs.contains(p))))
+        };
         let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = std::thread::scope(|s| {
             let handles: Vec<_> = self
                 .files
@@ -654,6 +673,7 @@ impl Recorder {
         };
         match jobs {
             Ok((super::jobs::Captured::New(bytes), sources)) => {
+                let t_jobs = std::time::Instant::now();
                 match slean_base::plan_file::write_jobs(&super::plan_path(&self.cmd.root), &bytes) {
                     Ok(r) => {
                         plan.sources = sources;
@@ -661,6 +681,11 @@ impl Recorder {
                     }
                     Err(e) => log(&format!("jobs not saved: {e}")),
                 }
+                log(&format!(
+                    "jobs file: {} bytes, written in {} ms",
+                    bytes.len(),
+                    t_jobs.elapsed().as_millis()
+                ));
             }
             Ok((super::jobs::Captured::Same, sources)) => {
                 plan.sources = sources;

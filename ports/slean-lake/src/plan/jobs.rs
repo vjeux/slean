@@ -39,8 +39,11 @@ struct Rec {
     /// Every registered job the monitor took, in order (a lakefile's own code may register a
     /// job without the ports: Lean inlines `registerJob`).
     drained: Vec<Shared<Obj>>,
-    /// Each root module's source path and parsed header.
-    headers: Vec<(Vec<u8>, Shared<Obj>)>,
+    /// Each root module's source path and parsed header, and its name.
+    headers: Vec<(Vec<u8>, Shared<Obj>, Shared<Obj>)>,
+    /// The root module each job a root module's key registered belongs to (its name), by the
+    /// job's address.
+    modules: HashMap<usize, Shared<Obj>>,
     /// The root package's key name.
     root: Option<Shared<Obj>>,
 }
@@ -59,6 +62,36 @@ fn root_ws() -> Option<(Shared<Obj>, Shared<Obj>)> {
 thread_local! {
     /// The keys whose build functions run on this thread, innermost last.
     static CURRENT: RefCell<Vec<Obj>> = const { RefCell::new(Vec::new()) };
+    /// spec 031 FR112, root keys: the module jobs being registered on this thread ([`registering`]),
+    /// innermost last: each module's name and its job's caption.
+    static REGISTERING: RefCell<Vec<(Obj, String)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// spec 031 FR112, root keys: a module's build function about to register its job captioned
+/// `caption` (a module facet's: Lake registers it from a job's continuation, on whatever thread runs
+/// it, where no key is current): while the guard lives, the registration of that caption on this
+/// thread is the module `m`'s (a registration its body makes first, of another caption, is not).
+pub fn registering(m: &Obj, caption: &LString) -> Registering {
+    if RECORDING.load(Ordering::Relaxed) {
+        let name = field(m, 1).clone();
+        REGISTERING.with(|r| r.borrow_mut().push((name, caption.as_str().to_string())));
+        Registering(true)
+    } else {
+        Registering(false)
+    }
+}
+
+/// [`registering`]'s guard.
+pub struct Registering(bool);
+
+impl Drop for Registering {
+    fn drop(&mut self) {
+        if self.0 {
+            REGISTERING.with(|r| {
+                r.borrow_mut().pop();
+            });
+        }
+    }
 }
 
 fn rec() -> std::sync::MutexGuard<'static, Option<Rec>> {
@@ -143,7 +176,30 @@ pub fn saw_fetch(stack: &Obj, key: &Obj) {
     if boundary && let Some(r) = rec().as_mut() {
         r.boundary.push(Shared::new(key.clone()));
     }
+    // spec 031 FR112, root keys: the facets of root modules another module's key, or a key of
+    // none, fetches (the only ones a reusing build answers).
+    if !boundary
+        && let Some(c) = key.ctor().filter(|c| c.tag() == 4)
+        && let Some(km) = module_of(key)
+        && module_of(parent).is_none_or(|pm| !name_eq(pm, km))
+    {
+        let facet = c.field(1);
+        let known = CROSS_FACETS
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|f| name_eq(f.get(), facet));
+        if !known {
+            CROSS_FACETS
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(Shared::new(facet.clone()));
+        }
+    }
 }
+
+/// spec 031 FR112, root keys: the facets [`saw_fetch`] saw fetched across root modules.
+static CROSS_FACETS: std::sync::RwLock<Vec<Shared<Obj>>> = std::sync::RwLock::new(Vec::new());
 
 /// A job registered with the build (its monitor's queue).
 pub fn saw_register(job: &Obj) {
@@ -155,9 +211,20 @@ pub fn saw_register(job: &Obj) {
         (Some(k), Some((root, ws))) => is_root(k, root.get(), ws.get()),
         _ => true,
     };
+    // spec 031 FR112, root keys: a module facet's build function registers it (`registering`).
+    let caption = LString::cast_ref(field(job, 2)).as_str();
+    let module = REGISTERING.with(|g| {
+        g.borrow()
+            .last()
+            .filter(|(_, c)| c == caption)
+            .map(|(m, _)| m.clone())
+    });
     if let Some(r) = rec().as_mut() {
         r.hooked.insert(job.addr(), root);
         r.regs.push(Shared::new(job.clone()));
+        if root && let Some(m) = module {
+            r.modules.insert(job.addr(), Shared::new(m));
+        }
     }
 }
 
@@ -211,8 +278,22 @@ pub fn saw_header(m: &Obj, path: &str, header: &Obj) {
         .as_ref()
         .is_some_and(|root| name_eq(root.get(), pkg.as_obj()))
     {
-        r.headers
-            .push((path.as_bytes().to_vec(), Shared::new(header.clone())));
+        r.headers.push((
+            path.as_bytes().to_vec(),
+            Shared::new(header.clone()),
+            Shared::new(field(m, 1).clone()),
+        ));
+    }
+}
+
+/// The module a build key is of (`module`, `packageModule`, or a facet of one), by its name.
+fn module_of(key: &Obj) -> Option<&Obj> {
+    let c = key.ctor()?;
+    match c.tag() {
+        0 => Some(c.field(0)),
+        2 => Some(c.field(1)),
+        4 => module_of(c.field(0)),
+        _ => None,
     }
 }
 
@@ -277,6 +358,7 @@ pub(super) enum Captured {
 /// also the root modules' sources. A build that failed (`ok` false) leaves only a reused plan's
 /// jobs as they were: the root package's failure changes nothing outside it.
 pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
+    let t_capture = std::time::Instant::now();
     RECORDING.store(false, Ordering::Release);
     let Some(r) = rec().take() else {
         return Err("no build".into());
@@ -310,9 +392,23 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
             outside.push(job.get().clone());
         }
     }
-    let sources: Vec<Vec<u8>> = r.headers.iter().map(|(p, _)| p.clone()).collect();
+    // spec 031 FR112, root keys: the jobs root modules' keys registered (the monitor's order),
+    // each with its module's name.
+    let module_jobs: Vec<(Obj, Obj)> = r
+        .drained
+        .iter()
+        .filter_map(|j| {
+            Some((
+                r.modules.get(&j.get().addr())?.get().clone(),
+                j.get().clone(),
+            ))
+        })
+        .collect();
+    let modules = root_modules(&r.headers, &module_jobs)?;
+    let sources: Vec<Vec<u8>> = modules.iter().map(|m| m.path.clone()).collect();
     if let Some(m) = memo_guard().as_ref()
         && active()
+        && r.headers.is_empty()
     {
         let all_memo = r
             .boundary
@@ -323,22 +419,67 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
                 .iter()
                 .all(|j| m.registered_addrs.contains(&j.addr()));
         let same_sources = m.plan.headers.len() == sources.len()
-            && m.plan
-                .headers
-                .iter()
-                .zip(&sources)
-                .all(|((p, _), s)| p == s);
+            && m.plan.headers.iter().all(|(p, _)| sources.contains(p));
         if all_memo && same_outside && same_sources && roots == m.plan.roots {
             super::record::log("jobs kept: the reused plan's");
             return Ok((Captured::Same, sources));
         }
     }
     if !ok {
+        // spec 031 FR112, root keys: a failed build that reused a plan's root keys leaves that
+        // plan's jobs, the root modules it ran past `replay` (the failed one, and any it built)
+        // marked built: their outputs are no observations of the plan, so a later build runs them.
+        if let Some(m) = memo_guard().as_ref()
+            && active()
+            && !m.root.is_empty()
+        {
+            let mut built = std::collections::HashSet::new();
+            for (name, j) in &module_jobs {
+                if job_action(j).is_some_and(|a| a > super::record::REPLAY) {
+                    built.insert(canonical(name)?);
+                }
+            }
+            let mut plan = m.plan.clone();
+            for rec in &mut plan.modules {
+                rec.built |= built.contains(&rec.name);
+            }
+            let sources = plan.headers.iter().map(|(p, _)| p.clone()).collect();
+            super::record::log("jobs kept: the reused plan's, its built modules marked");
+            return Ok((Captured::New(plan.to_bytes()), sources));
+        }
         return Err("the build failed".into());
     }
     let refs = WsRefs::of(&ws);
     let map = st_ref_get_j(store.get());
-    let mut table = Table::new(&refs);
+    // spec 031 FR112, root keys: a reused plan's table, its objects kept (those of the jobs this
+    // build answered from it written as they were), unless it grew by a quarter since a build wrote
+    // it whole (its objects no job holds any more).
+    let seed = match memo_guard().as_ref() {
+        Some(m) if active() => m.nodes.as_ref().and_then(|n| {
+            let base = m.plan.table_base;
+            let nodes = LArray::<Obj>::cast_ref(n.get());
+            let grown = table_len(&m.plan.table) as u64 * 4 > base as u64 * 5;
+            (!grown).then(|| {
+                let v: Vec<Obj> = nodes.iter().cloned().collect();
+                (m.plan.table.clone(), v, base)
+            })
+        }),
+        _ => None,
+    };
+    let (mut table, base) = match &seed {
+        Some((bytes, nodes, base)) => match Table::seeded(&refs, bytes, nodes) {
+            Some(t) => (t, Some(*base)),
+            None => (Table::new(&refs), None),
+        },
+        None => (Table::new(&refs), None),
+    };
+    // A table written whole: room for about as many objects as the store holds jobs times 16
+    // (Mathlib's: 692,565 for 43,564 keys), its maps never grown again.
+    if base.is_none() {
+        let mut jobs = 0usize;
+        for_each_entry(&map, &mut |_, _| jobs += 1);
+        table.reserve(jobs * 16);
+    }
     let mut plan = JobPlan {
         roots,
         ..JobPlan::default()
@@ -431,19 +572,212 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
         })?;
         plan.registered.push(rec);
     }
-    for (path, header) in &r.headers {
-        plan.headers.push((path.clone(), canonical(header.get())?));
+    // spec 031 FR112, root keys: every root module's key the store holds, and those of a reused
+    // plan's modules its build answered before the store, each with its module's index; the jobs
+    // each root module's keys registered.
+    let index: HashMap<&[u8], u32> = modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m.name.as_slice(), i as u32))
+        .collect();
+    // The facets kept: those this build fetched across root modules, and those a reused plan kept
+    // (a root module's rebuild fetches the `input` of every module it imports, Lake's
+    // `fetchTransImportArts`: kept once a build rebuilt one).
+    let mut facets: Vec<Vec<u8>> = CROSS_FACETS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|f| canonical(f.get()))
+        .collect::<Result<_, _>>()?;
+    if let Some(m) = memo_guard().as_ref()
+        && active()
+    {
+        facets.extend(m.plan.root_facets.iter().cloned());
     }
+    facets.sort();
+    facets.dedup();
+    let mut stored: Vec<(Obj, Obj)> = Vec::new();
+    for_each_entry(&map, &mut |k, job| {
+        if let Some(c) = k.ctor().filter(|c| c.tag() == 4)
+            && module_of(k).is_some()
+            && canonical(c.field(1)).is_ok_and(|f| facets.binary_search(&f).is_ok())
+            && is_root(k, &root_name, &ws)
+        {
+            stored.push((k.clone(), job.clone()));
+        }
+    });
+    plan.root_facets = facets;
+    let mut root_seen = std::collections::HashSet::new();
+    for (k, job) in stored {
+        let (Some(m), kb) = (module_of(&k), canonical(&k)?) else {
+            continue;
+        };
+        let Some(&ix) = index.get(canonical(m)?.as_slice()) else {
+            continue;
+        };
+        if !root_seen.insert(kb.clone()) {
+            continue;
+        }
+        let mut rec = Vec::new();
+        table.job(&job, true, &mut rec).map_err(|e| {
+            format!(
+                "{}: {e}",
+                crate::build::key::to_string_port(k.clone()).as_str()
+            )
+        })?;
+        plan.root_keys.push((ix, kb, rec));
+    }
+    let answered: Vec<(Vec<u8>, Vec<u8>, Obj)> = match memo_guard().as_ref() {
+        Some(m) if active() => m
+            .root
+            .iter()
+            .filter(|(kb, _)| !root_seen.contains(*kb))
+            .filter_map(|(kb, (ix, j))| {
+                let name = m.plan.modules.get(*ix as usize)?.name.clone();
+                Some((kb.clone(), name, j.get().clone()))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    for (kb, name, job) in answered {
+        let Some(&ix) = index.get(name.as_slice()) else {
+            continue;
+        };
+        let mut rec = Vec::new();
+        table.job(&job, true, &mut rec)?;
+        plan.root_keys.push((ix, kb, rec));
+    }
+    for (m, job) in &module_jobs {
+        let Some(&ix) = index.get(canonical(m)?.as_slice()) else {
+            continue;
+        };
+        let mut rec = Vec::new();
+        table.job(job, false, &mut rec).map_err(|e| {
+            format!(
+                "the registered job '{}': {e}",
+                LString::cast_ref(field(job, 2)).as_str()
+            )
+        })?;
+        plan.root_registered.push((ix, rec));
+    }
+    // The root package's other jobs (its package's and libraries', a lakefile's), which a reusing
+    // build registers at its end when none of its keys did (`ending`).
+    for job in &r.drained {
+        let addr = job.get().addr();
+        if r.hooked.get(&addr).copied().unwrap_or(true) && !r.modules.contains_key(&addr) {
+            let mut rec = Vec::new();
+            table.job(job.get(), false, &mut rec).map_err(|e| {
+                format!(
+                    "the registered job '{}': {e}",
+                    LString::cast_ref(field(job.get(), 2)).as_str()
+                )
+            })?;
+            plan.root_other.push(rec);
+        }
+    }
+    for m in &modules {
+        plan.headers.push((m.path.clone(), m.header.clone()));
+        plan.modules.push(ModRec {
+            name: m.name.clone(),
+            imports: m
+                .imports
+                .iter()
+                .filter_map(|n| index.get(n.as_slice()).copied())
+                .collect(),
+            built: m.built,
+        });
+    }
+    plan.table_base = base.unwrap_or(table.len());
     plan.table = table.finish();
     super::record::log(&format!(
-        "jobs kept: {} boundary keys, {} jobs registered outside the root package, {} in it, {} root sources, {} objects",
+        "jobs kept: {} boundary keys, {} jobs registered outside the root package, {} in it ({} by root modules' keys, {} registered as answered), {} root sources, {} root module keys, {} objects; {} ms",
         plan.boundary.len(),
         plan.registered.len(),
         plan.roots,
+        plan.root_registered.len(),
+        ANSWERED_REGS.load(Ordering::Relaxed),
         plan.headers.len(),
-        table_len(&plan.table)
+        plan.root_keys.len(),
+        table_len(&plan.table),
+        t_capture.elapsed().as_millis()
     ));
     Ok((Captured::New(plan.to_bytes()), sources))
+}
+
+/// A root module as a plan keeps it (spec 031 FR112, root keys): its source, parsed header and
+/// name (canonical bytes), the names of the modules it imports, and whether a build ran its jobs
+/// past `replay` (its outputs are then no observations of the plan).
+struct Module {
+    path: Vec<u8>,
+    header: Vec<u8>,
+    name: Vec<u8>,
+    imports: Vec<Vec<u8>>,
+    built: bool,
+}
+
+/// The root modules a plan keeps: those whose headers this build parsed (`parsed`: path, header,
+/// name), built when a job their keys registered (`jobs`: module name, job) ran past `replay`;
+/// then, when this build answered a reused plan's root keys, that plan's other modules, as it
+/// kept them (not built: their keys were answered).
+fn root_modules(
+    parsed: &[(Vec<u8>, Shared<Obj>, Shared<Obj>)],
+    jobs: &[(Obj, Obj)],
+) -> Result<Vec<Module>, String> {
+    let mut built = std::collections::HashSet::new();
+    for (m, j) in jobs {
+        if job_action(j).is_some_and(|a| a > super::record::REPLAY) {
+            built.insert(canonical(m)?);
+        }
+    }
+    let mut out = Vec::with_capacity(parsed.len());
+    let mut names = std::collections::HashSet::new();
+    for (path, header, name) in parsed {
+        let name = canonical(name.get())?;
+        if !names.insert(name.clone()) {
+            continue;
+        }
+        let imports = LArray::<Obj>::cast_ref(field(header.get(), 0))
+            .iter()
+            .map(|imp| canonical(field(imp, 0)))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.push(Module {
+            path: path.clone(),
+            header: canonical(header.get())?,
+            built: built.contains(&name),
+            name,
+            imports,
+        });
+    }
+    if let Some(m) = memo_guard().as_ref()
+        && active()
+        && !m.root.is_empty()
+    {
+        for (i, rec) in m.plan.modules.iter().enumerate() {
+            if names.contains(&rec.name) {
+                continue;
+            }
+            let (path, header) = &m.plan.headers[i];
+            out.push(Module {
+                path: path.clone(),
+                header: header.clone(),
+                name: rec.name.clone(),
+                imports: rec
+                    .imports
+                    .iter()
+                    .filter_map(|&j| Some(m.plan.modules.get(j as usize)?.name.clone()))
+                    .collect(),
+                built: false,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// A job's action (`Lake.JobAction`'s index) once it finished, from its state.
+fn job_action(job: &Obj) -> Option<u8> {
+    let c = job.ctor()?;
+    let result = crate::build::job_basic::task_result(c.field(0));
+    Some(result.ctor()?.field(1).ctor()?.u8(0))
 }
 
 /// spec 031 FR123: whether this build took a table another workspace recorded that lacked a
@@ -633,7 +967,7 @@ fn take_u64(r: &mut &[u8]) -> Option<u64> {
 
 /// The jobs a build leaves for a later one: its objects in one table, then the jobs' records
 /// (their objects as references into the table).
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct JobPlan {
     /// The objects ([`Table`]).
     table: Vec<u8>,
@@ -645,6 +979,32 @@ struct JobPlan {
     headers: Vec<(Vec<u8>, Vec<u8>)>,
     /// How many jobs the root package registered.
     roots: u32,
+    /// spec 031 FR112, root keys: each root module of `headers` (in the same order): its name,
+    /// the root modules it imports and whether the build ran its jobs past `replay`.
+    modules: Vec<ModRec>,
+    /// The root modules' keys the store held: their module's index, canonical bytes and job's
+    /// record.
+    root_keys: Vec<(u32, Vec<u8>, Vec<u8>)>,
+    /// The jobs root modules' keys registered (module index, record), in the monitor's order.
+    root_registered: Vec<(u32, Vec<u8>)>,
+    /// The facets of `root_keys` (canonical names, sorted).
+    root_facets: Vec<Vec<u8>>,
+    /// The jobs the root package registered but by its modules' keys, in the monitor's order.
+    root_other: Vec<Vec<u8>>,
+    /// How many objects the table held when a build last wrote it whole (a build that reused it
+    /// adds its own to it: `Table::seeded`).
+    table_base: u32,
+}
+
+/// spec 031 FR112, root keys: a root module of a plan.
+#[derive(Default, Clone)]
+struct ModRec {
+    /// Its name, canonical bytes.
+    name: Vec<u8>,
+    /// The root modules it imports, by index.
+    imports: Vec<u32>,
+    /// Whether the build ran its jobs past `replay` (wrote its outputs).
+    built: bool,
 }
 
 impl JobPlan {
@@ -666,6 +1026,35 @@ impl JobPlan {
             push_blob(&mut w, h);
         }
         w.extend_from_slice(&self.roots.to_le_bytes());
+        w.extend_from_slice(&(self.modules.len() as u32).to_le_bytes());
+        for m in &self.modules {
+            push_blob(&mut w, &m.name);
+            w.extend_from_slice(&(m.imports.len() as u32).to_le_bytes());
+            for i in &m.imports {
+                w.extend_from_slice(&i.to_le_bytes());
+            }
+            w.push(u8::from(m.built));
+        }
+        w.extend_from_slice(&(self.root_keys.len() as u32).to_le_bytes());
+        for (i, k, j) in &self.root_keys {
+            w.extend_from_slice(&i.to_le_bytes());
+            push_blob(&mut w, k);
+            push_blob(&mut w, j);
+        }
+        w.extend_from_slice(&(self.root_registered.len() as u32).to_le_bytes());
+        for (i, j) in &self.root_registered {
+            w.extend_from_slice(&i.to_le_bytes());
+            push_blob(&mut w, j);
+        }
+        w.extend_from_slice(&(self.root_facets.len() as u32).to_le_bytes());
+        for f in &self.root_facets {
+            push_blob(&mut w, f);
+        }
+        w.extend_from_slice(&self.table_base.to_le_bytes());
+        w.extend_from_slice(&(self.root_other.len() as u32).to_le_bytes());
+        for j in &self.root_other {
+            push_blob(&mut w, j);
+        }
         w
     }
 
@@ -686,7 +1075,37 @@ impl JobPlan {
             p.headers.push((path, take_blob(&mut r)?.to_vec()));
         }
         p.roots = take_u32(&mut r)?;
-        r.is_empty().then_some(p)
+        for _ in 0..take_u32(&mut r)? {
+            let name = take_blob(&mut r)?.to_vec();
+            let mut imports = Vec::new();
+            for _ in 0..take_u32(&mut r)? {
+                imports.push(take_u32(&mut r)?);
+            }
+            let built = take_u8(&mut r)? != 0;
+            p.modules.push(ModRec {
+                name,
+                imports,
+                built,
+            });
+        }
+        for _ in 0..take_u32(&mut r)? {
+            let i = take_u32(&mut r)?;
+            let k = take_blob(&mut r)?.to_vec();
+            p.root_keys.push((i, k, take_blob(&mut r)?.to_vec()));
+        }
+        for _ in 0..take_u32(&mut r)? {
+            let i = take_u32(&mut r)?;
+            p.root_registered.push((i, take_blob(&mut r)?.to_vec()));
+        }
+        for _ in 0..take_u32(&mut r)? {
+            p.root_facets.push(take_blob(&mut r)?.to_vec());
+        }
+        p.table_base = take_u32(&mut r)?;
+        for _ in 0..take_u32(&mut r)? {
+            p.root_other.push(take_blob(&mut r)?.to_vec());
+        }
+        // the modules are the headers' (an older plan's jobs file has none: not reused)
+        (r.is_empty() && p.modules.len() == p.headers.len()).then_some(p)
     }
 }
 
@@ -881,6 +1300,58 @@ impl<'a> Table<'a> {
             out: Vec::new(),
             scratch: Vec::new(),
         }
+    }
+
+    /// spec 031 FR112, root keys: a table that starts as a reused plan's (`bytes`, a
+    /// [`Table::finish`]), whose objects decoded as `nodes` are its nodes already: re-recording the
+    /// jobs a build answered from it writes none of their objects again.
+    fn seeded(refs: &'a WsRefs, bytes: &[u8], nodes: &[Obj]) -> Option<Table<'a>> {
+        let mut r = bytes;
+        let count = take_u32(&mut r)? as usize;
+        if count != nodes.len() {
+            return None;
+        }
+        let body = r;
+        let mut t = Table::new(refs);
+        t.starts.reserve(count);
+        t.chain.reserve(count);
+        let mut at = 0usize;
+        for i in 0..count {
+            let start = at;
+            let mut n = &body[at..];
+            skip_node(&mut n)?;
+            at = body.len() - n.len();
+            use std::hash::Hasher;
+            let mut h = rustc_hash::FxHasher::default();
+            h.write(&body[start..at]);
+            t.starts.push(start);
+            t.chain
+                .push(t.by_hash.insert(h.finish(), i as u32).unwrap_or(u32::MAX));
+        }
+        if at != body.len() {
+            return None;
+        }
+        t.out.extend_from_slice(body);
+        for (i, o) in nodes.iter().enumerate() {
+            if o.tag().is_some() {
+                t.by_addr.entry(o.addr()).or_insert(i as u32);
+            }
+        }
+        Some(t)
+    }
+
+    /// How many nodes the table holds.
+    fn len(&self) -> u32 {
+        self.starts.len() as u32
+    }
+
+    /// Room for `n` more objects.
+    fn reserve(&mut self, n: usize) {
+        self.by_addr.reserve(n);
+        self.by_hash.reserve(n);
+        self.chain.reserve(n);
+        self.starts.reserve(n);
+        self.out.reserve(n * 64);
     }
 
     /// The node of `bytes` (an existing equal one, else a new one).
@@ -1185,6 +1656,53 @@ fn decode_table(bytes: &[u8], ws: &Obj, root: Option<&str>) -> Option<Vec<Obj>> 
     r.is_empty().then_some(nodes)
 }
 
+/// Moves past a node of a [`Table`] (as [`decode_table`] reads it, building nothing).
+fn skip_node(r: &mut &[u8]) -> Option<()> {
+    let skip = |r: &mut &[u8], n: usize| -> Option<()> {
+        *r = r.get(n..)?;
+        Some(())
+    };
+    let skip_ref = |r: &mut &[u8]| -> Option<()> {
+        match take_u8(r)? {
+            0 => take_u64(r).map(|_| ()),
+            1 => take_u32(r).map(|_| ()),
+            _ => None,
+        }
+    };
+    match take_u8(r)? {
+        1 => {
+            take_u8(r)?;
+            for _ in 0..take_u16(r)? {
+                skip_ref(r)?;
+            }
+            let ns = take_u16(r)? as usize;
+            skip(r, ns)
+        }
+        2 => {
+            for _ in 0..take_u32(r)? {
+                skip_ref(r)?;
+            }
+            Some(())
+        }
+        3 | 5 => {
+            let n = take_u32(r)? as usize;
+            skip(r, n)
+        }
+        4 => {
+            take_u16(r)?;
+            let len = take_u8(r)? as usize;
+            skip(r, 2 * len)
+        }
+        6 => {
+            let n = take_u16(r)? as usize;
+            skip(r, n)?;
+            let len = take_u8(r)? as usize;
+            skip(r, 2 * len)
+        }
+        _ => None,
+    }
+}
+
 /// A reference [`Table::put`] wrote.
 fn get_ref(r: &mut &[u8], nodes: &[Obj]) -> Option<Obj> {
     match take_u8(r)? {
@@ -1295,7 +1813,27 @@ struct Memo {
     registered_addrs: std::collections::HashSet<usize>,
     pending: HashMap<String, u32>,
     /// spec 031 FR123: a table another workspace recorded, for this one's root.
-    root: Option<String>,
+    cdn_root: Option<String>,
+    /// spec 031 FR112, root keys: the jobs of the keys of root modules this build need not run
+    /// (neither changed nor importing a changed module, nor built by the recorded run), by
+    /// canonical key, with their module's index.
+    root: HashMap<Vec<u8>, (u32, Shared<Obj>)>,
+    /// The jobs each of those modules' keys registered, registered as finished when the build
+    /// first fetches one of its keys (where stock registers them).
+    root_regs: HashMap<u32, Vec<Shared<Obj>>>,
+    /// The modules whose jobs are registered.
+    root_done: std::collections::HashSet<u32>,
+    /// Which root modules run (a change reaches them, or the recorded run built them).
+    affected: Vec<bool>,
+    /// The plan's table's objects, as decoded (an array): the next plan's table starts as this
+    /// one (`Table::seeded`).
+    nodes: Option<Shared<Obj>>,
+    /// The root package's jobs the recorded build registered but by its modules' keys.
+    root_other: Vec<Shared<Obj>>,
+    /// The captions of the jobs this build registered (the monitor took).
+    seen: std::collections::HashSet<String>,
+    /// Whether [`ending`] registered the recorded jobs no key of this build registered.
+    ended: bool,
 }
 
 static MEMO: Mutex<Option<Memo>> = Mutex::new(None);
@@ -1322,7 +1860,15 @@ fn install_for(jobs: &[u8], changed: Vec<Vec<u8>>, root: Option<String>) -> bool
         registered: Vec::new(),
         registered_addrs: Default::default(),
         pending: HashMap::new(),
-        root,
+        cdn_root: root,
+        root: HashMap::new(),
+        root_regs: HashMap::new(),
+        root_done: Default::default(),
+        affected: Vec::new(),
+        nodes: None,
+        root_other: Vec::new(),
+        seen: Default::default(),
+        ended: false,
     });
     true
 }
@@ -1339,7 +1885,7 @@ pub(super) fn install_cdn(jobs: &[u8], root: &str) -> bool {
 
 /// Whether the jobs this build reuses are a table another workspace recorded.
 pub(super) fn reusing_cdn() -> bool {
-    active() && memo_guard().as_ref().is_some_and(|m| m.root.is_some())
+    active() && memo_guard().as_ref().is_some_and(|m| m.cdn_root.is_some())
 }
 
 /// Whether this build reuses a plan's jobs.
@@ -1368,7 +1914,7 @@ pub fn verify(ws: &Obj) {
         return;
     };
     let t0 = std::time::Instant::now();
-    let why = (|| -> Result<(), String> {
+    let why = (|| -> Result<usize, String> {
         for path in &m.changed {
             let recorded = m
                 .plan
@@ -1392,8 +1938,11 @@ pub fn verify(ws: &Obj) {
                 ));
             }
         }
-        let nodes = decode_table(&m.plan.table, ws, m.root.as_deref())
+        let nodes = decode_table(&m.plan.table, ws, m.cdn_root.as_deref())
             .ok_or("its objects did not decode")?;
+        if m.cdn_root.is_none() {
+            m.nodes = Some(Shared::new(LArray::from_vec(nodes.clone()).into_obj()));
+        }
         for (k, rec) in &m.plan.boundary {
             let job = decode_job(rec, &nodes, true).ok_or("a boundary job did not decode")?;
             m.boundary.insert(k.clone(), Shared::new(job));
@@ -1405,16 +1954,46 @@ pub fn verify(ws: &Obj) {
             m.registered_addrs.insert(job.addr());
             m.registered.push(Shared::new(job));
         }
-        Ok(())
+        // spec 031 FR112, root keys: the root modules a changed source's module reaches through
+        // the recorded imports (its importers, theirs, …), and those the recorded run built (its
+        // outputs no observation of the plan), run; the other root modules' keys are answered.
+        let affected = to_run(&m.plan.modules, &m.plan.headers, &m.changed);
+        for (ix, kb, rec) in &m.plan.root_keys {
+            if affected.get(*ix as usize).copied().unwrap_or(true) {
+                continue;
+            }
+            let job = decode_job(rec, &nodes, true).ok_or("a root module's job did not decode")?;
+            m.root.insert(kb.clone(), (*ix, Shared::new(job)));
+        }
+        for (ix, rec) in &m.plan.root_registered {
+            if affected.get(*ix as usize).copied().unwrap_or(true) {
+                continue;
+            }
+            let job = decode_job(rec, &nodes, false).ok_or("a root module's job did not decode")?;
+            m.root_regs.entry(*ix).or_default().push(Shared::new(job));
+        }
+        if !m.root.is_empty() {
+            for rec in &m.plan.root_other {
+                let job =
+                    decode_job(rec, &nodes, false).ok_or("a root package job did not decode")?;
+                m.root_other.push(Shared::new(job));
+            }
+        }
+        let n = affected.iter().filter(|a| **a).count();
+        m.affected = affected;
+        Ok(n)
     })();
     match why {
-        Ok(()) => {
+        Ok(affected) => {
             ACTIVE.store(true, Ordering::Release);
             super::record::log(&format!(
-                "reusing jobs ({} changed sources, {} boundary jobs, {} registered jobs; {} ms)",
+                "reusing jobs ({} changed sources, {} boundary jobs, {} registered jobs, {} root module keys of {} root modules, {} to run; {} ms)",
                 m.changed.len(),
                 m.boundary.len(),
                 m.registered.len(),
+                m.root.len(),
+                m.plan.modules.len(),
+                affected,
                 t0.elapsed().as_millis()
             ));
         }
@@ -1423,6 +2002,42 @@ pub fn verify(ws: &Obj) {
             *guard = None;
         }
     }
+}
+
+/// spec 031 FR112, root keys: which of a plan's root modules (`modules`, whose sources are
+/// `headers`' paths) a reusing build runs: those whose sources `changed`, those the recorded run
+/// built, and every module importing one of them, directly or not.
+fn to_run(modules: &[ModRec], headers: &[(Vec<u8>, Vec<u8>)], changed: &[Vec<u8>]) -> Vec<bool> {
+    let n = modules.len();
+    let mut run = vec![false; n];
+    let mut todo: Vec<usize> = Vec::new();
+    for (i, m) in modules.iter().enumerate() {
+        if m.built
+            || headers
+                .get(i)
+                .is_none_or(|(path, _)| changed.contains(path))
+        {
+            run[i] = true;
+            todo.push(i);
+        }
+    }
+    let mut importers: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, m) in modules.iter().enumerate() {
+        for &j in &m.imports {
+            if let Some(v) = importers.get_mut(j as usize) {
+                v.push(i);
+            }
+        }
+    }
+    while let Some(j) = todo.pop() {
+        for &i in &importers[j] {
+            if !run[i] {
+                run[i] = true;
+                todo.push(i);
+            }
+        }
+    }
+    run
 }
 
 /// The job a reused plan answered the boundary key of canonical bytes `kb` with.
@@ -1434,13 +2049,82 @@ fn memo_of(kb: &[u8]) -> Option<Obj> {
         .map(|j| j.get().clone())
 }
 
-/// spec 031 FR112: the reused plan's job for the boundary key `key`, when this build reuses one.
-pub fn memo(key: &Obj) -> Option<Obj> {
+/// spec 031 FR112: the reused plan's job for the key `key`, when this build reuses one: a boundary
+/// key's, or (root keys) a root module's the build need not run. The first of a module's keys
+/// answered registers the jobs its keys registered, finished, on the build context `ctx`'s queue,
+/// where stock registers them as it fetches them.
+pub fn memo(key: &Obj, ctx: &Obj) -> Option<Obj> {
     if !active() {
         return None;
     }
-    memo_of(&canonical(key).ok()?)
+    let kb = canonical(key).ok()?;
+    let mut guard = memo_guard();
+    let m = guard.as_mut()?;
+    if let Some(j) = m.boundary.get(&kb) {
+        return Some(j.get().clone());
+    }
+    let (ix, job) = m.root.get(&kb).map(|(i, j)| (*i, j.get().clone()))?;
+    if m.root_done.contains(&ix) {
+        return Some(job);
+    }
+    // Stock's build of the key would have fetched the module's imports, theirs and so on (none
+    // of which a change reaches either), registering their jobs before the module's: theirs are
+    // registered too, in that order (each module once).
+    let mut order = Vec::new();
+    let mut stack: Vec<(u32, usize)> = vec![(ix, 0)];
+    m.root_done.insert(ix);
+    while let Some((i, next)) = stack.last().copied() {
+        match m.plan.modules[i as usize].imports.get(next).copied() {
+            Some(j) => {
+                stack.last_mut().expect("a module").1 += 1;
+                if !m.affected.get(j as usize).copied().unwrap_or(true) && m.root_done.insert(j) {
+                    stack.push((j, 0));
+                }
+            }
+            None => {
+                order.push(i);
+                stack.pop();
+            }
+        }
+    }
+    let jobs: Vec<Obj> = order
+        .iter()
+        .flat_map(|i| m.root_regs.get(i).into_iter().flatten())
+        .map(|j| j.get().clone())
+        .collect();
+    // A key of the module that runs anyway registers its jobs uncounted (`drained`).
+    for j in &jobs {
+        m.registered_addrs.insert(j.addr());
+        let caption = LString::cast_ref(field(j, 2)).as_str().to_string();
+        *m.pending.entry(caption).or_default() += 1;
+    }
+    drop(guard);
+    if jobs.is_empty() {
+        return Some(job);
+    }
+    // The plan this build records keeps them as the module's.
+    if RECORDING.load(Ordering::Acquire)
+        && let Some(r) = rec().as_mut()
+        && let Some(name) = module_of(key)
+    {
+        for j in &jobs {
+            r.hooked.insert(j.addr(), true);
+            r.modules.insert(j.addr(), Shared::new(name.clone()));
+            r.regs.push(Shared::new(j.clone()));
+        }
+    }
+    ANSWERED_REGS.fetch_add(jobs.len(), Ordering::Relaxed);
+    let queue = field(ctx, crate::build::register::REGISTERED_JOBS);
+    let mut arr = LArray::<Obj>::from_obj(st_ref_take_j(queue));
+    for j in jobs {
+        arr = arr.push(j);
+    }
+    let _ = st_ref_put_j(queue, arr.into_obj());
+    Some(job)
 }
+
+/// How many jobs [`memo`] registered for the root modules whose keys it answered.
+static ANSWERED_REGS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// spec 031 FR112: the jobs the monitor takes from the queue, but those a job outside the root
 /// package registered again when it ran anyway (a boundary key the reused plan lacks: its
@@ -1455,6 +2139,10 @@ pub fn drained(new: LArray<Obj>) -> LArray<Obj> {
     };
     let mut kept = LArray::<Obj>::new();
     for j in new.iter() {
+        if !m.root_other.is_empty() {
+            m.seen
+                .insert(LString::cast_ref(field(j, 2)).as_str().to_string());
+        }
         if !m.registered_addrs.contains(&j.addr()) {
             let caption = LString::cast_ref(field(j, 2)).as_str();
             if let Some(n) = m.pending.get_mut(caption)
@@ -1467,6 +2155,54 @@ pub fn drained(new: LArray<Obj>) -> LArray<Obj> {
         kept = kept.push(j.clone());
     }
     kept
+}
+
+/// spec 031 FR112, root keys: once every job of the build is done and none is queued, the
+/// recorded build's jobs of the root package (its package's, its libraries') that no key of this
+/// build registered, registered finished on `queue` (the build context's registered jobs): stock
+/// registers them when a module's key fetches them, and every module's key this build answered
+/// fetched nothing. Whether it registered any (the monitor then takes them).
+pub fn ending(queue: &Obj) -> bool {
+    if !active() {
+        return false;
+    }
+    let jobs: Vec<Obj> = {
+        let mut guard = memo_guard();
+        let Some(m) = guard.as_mut() else {
+            return false;
+        };
+        if m.ended || m.root_other.is_empty() {
+            return false;
+        }
+        m.ended = true;
+        let jobs: Vec<Obj> = m
+            .root_other
+            .iter()
+            .map(|j| j.get().clone())
+            .filter(|j| !m.seen.contains(LString::cast_ref(field(j, 2)).as_str()))
+            .collect();
+        for j in &jobs {
+            m.registered_addrs.insert(j.addr());
+        }
+        jobs
+    };
+    if jobs.is_empty() {
+        return false;
+    }
+    if RECORDING.load(Ordering::Acquire)
+        && let Some(r) = rec().as_mut()
+    {
+        for j in &jobs {
+            r.hooked.insert(j.addr(), true);
+            r.regs.push(Shared::new(j.clone()));
+        }
+    }
+    let mut arr = LArray::<Obj>::from_obj(st_ref_take_j(queue));
+    for j in jobs {
+        arr = arr.push(j);
+    }
+    let _ = st_ref_put_j(queue, arr.into_obj());
+    true
 }
 
 /// spec 031 FR112: as the build starts, the jobs the recorded build registered outside the root
@@ -1499,6 +2235,88 @@ pub fn preregister(bctx: &Obj) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR112, root keys: a reusing build runs the root modules a changed source's module
+    /// reaches through the recorded imports, and those the recorded run built; it answers the
+    /// rest (A ← B ← C, D alone, E importing C and D: B changed runs B, C, E; D built runs D, E).
+    #[test]
+    fn the_root_modules_a_change_reaches_run() {
+        let m = |imports: &[u32], built: bool| ModRec {
+            name: Vec::new(),
+            imports: imports.to_vec(),
+            built,
+        };
+        let headers: Vec<(Vec<u8>, Vec<u8>)> = ["A", "B", "C", "D", "E"]
+            .iter()
+            .map(|p| (p.as_bytes().to_vec(), Vec::new()))
+            .collect();
+        let modules = [
+            m(&[], false),
+            m(&[0], false),
+            m(&[1], false),
+            m(&[], false),
+            m(&[2, 3], false),
+        ];
+        assert_eq!(
+            to_run(&modules, &headers, &[b"B".to_vec()]),
+            [false, true, true, false, true]
+        );
+        assert_eq!(to_run(&modules, &headers, &[]), [false; 5]);
+        let mut built = modules.clone();
+        built[3].built = true;
+        assert_eq!(
+            to_run(&built, &headers, &[]),
+            [false, false, false, true, true]
+        );
+        // A module without its header (a plan cut short) runs.
+        assert_eq!(
+            to_run(&modules, &headers[..4], &[]),
+            [false, false, false, false, true]
+        );
+    }
+
+    /// spec 031 FR112, root keys: a table started as a plan's (its objects decoded) writes the
+    /// objects it holds as they were, and only new ones again; every node kind is read back.
+    #[test]
+    fn a_table_started_as_a_plans_writes_only_new_objects() {
+        let refs = WsRefs {
+            by_addr: HashMap::new(),
+            cdn: None,
+        };
+        let shared = LString::new("/work/Mathlib/Order/Basic.lean").into_obj();
+        let objs = LArray::from_vec(vec![
+            shared.clone(),
+            Obj::new_ctor(1, [shared.clone(), Obj::boxed(7)], 0).finish(),
+            lean_obj::LByteArray::from_slice(&[1, 2, 3]).into_obj(),
+        ])
+        .into_obj();
+        let mut t = Table::new(&refs);
+        let mut w = Vec::new();
+        t.put(&objs, &mut w).unwrap();
+        let bytes = t.finish();
+        let nodes = decode_table(&bytes, &Obj::boxed(0), None).expect("decodes");
+        let mut s = Table::seeded(&refs, &bytes, &nodes).expect("seeded");
+        let before = s.len();
+        // The decoded objects are its nodes: written again, nothing is added.
+        let mut w2 = Vec::new();
+        s.put(nodes.last().unwrap(), &mut w2).unwrap();
+        assert_eq!(s.len(), before);
+        // An equal object built anew is found by its bytes; a new one is added.
+        s.put(
+            &LString::new("/work/Mathlib/Order/Basic.lean").into_obj(),
+            &mut Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(s.len(), before);
+        s.put(&LString::new("new").into_obj(), &mut Vec::new())
+            .unwrap();
+        assert_eq!(s.len(), before + 1);
+        let all = s.finish();
+        let back = decode_table(&all, &Obj::boxed(0), None).expect("decodes");
+        assert_eq!(back.len() as u32, before + 1);
+        // A table of another length than its objects is not seeded.
+        assert!(Table::seeded(&refs, &bytes, &nodes[1..]).is_none());
+    }
 
     fn strings(table: &[u8], root: Option<&str>) -> Vec<String> {
         let nodes = decode_table(table, &Obj::boxed(0), root).expect("the table decodes");
