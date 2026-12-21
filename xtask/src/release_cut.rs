@@ -8,7 +8,8 @@ use crate::util::Args;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,...] [--platforms linux,windows,...]
+pub const USAGE: &str =
+    "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,...] [--platforms linux,windows,...]
               [--local-platforms linux] [--pgo-profile-url URL | --pgo-profiles-from X.Y.Z]
               [--repo OWNER/NAME] [--no-watch] [--dry-run]
       spec 035 FR25: starts the release workflow (release.yml) of each Lean version (--leans,
@@ -26,15 +27,16 @@ pub const USAGE: &str = "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,..
       so they skip their instrumented build and training (FR29); --pgo-profiles-from X.Y.Z gives
       each Lean version's run the profiles its X.Y.Z release made (`release ship` keeps them in the
       CDN repository's pgo-profiles release). --dry-run prints the dispatches instead.
-  release ship --version X.Y.Z [--leans 4.36.0,...] [--platforms linux,windows,...] [--repo OWNER/NAME]
-               [--work DIR] [--local DIR] [--dry-run]
-      spec 035 FR26: for each Lean version (--leans as for cut), downloads into DIR (default
+  release ship --version X.Y.Z --notes FILE [--leans 4.36.0,...] [--platforms linux,windows,...]
+               [--repo OWNER/NAME] [--work DIR] [--local DIR] [--dry-run]
+      spec 035 FR26, FR31: for each Lean version (--leans as for cut), downloads into DIR (default
       target/slean-ship/X.Y.Z) the archives and bootstrappers of the newest successful release
       workflow run of its branch that has one for each of --platforms (default: the first four;
       the Intel Mac's is taken when present), each archive's from --local DIR instead when the run
       lacks it (a local `release build`), then publishes the version's release: `release publish`
-      --draft at the archives' commit, --attach of each, --finalize. --dry-run downloads, then
-      passes --dry-run to every `release publish`.
+      --draft at the archives' commit with FILE's release notes (Markdown: what changed since the
+      previous release, from `git log --oneline <previous tag>..<commit>`; required), --attach of
+      each, --finalize. --dry-run downloads, then passes --dry-run to every `release publish`.
 ";
 
 /// The release workflow's file (`.github/workflows/release.yml`, spec 035 FR1, DEC-7).
@@ -789,6 +791,16 @@ pub fn ship(args: &Args) -> Result<(), String> {
     });
     let local = args.value("local").map(PathBuf::from);
     let dry = args.has("dry-run");
+    // spec 035 FR31: every release ships with its release notes.
+    let notes = args.value("notes").ok_or(
+        "release ship: --notes FILE (what changed since the previous release, from `git log \
+         --oneline <previous tag>..<commit>`: spec 035 FR31)",
+    )?;
+    if std::fs::read_to_string(notes).map_or(true, |t| t.trim().is_empty()) {
+        return Err(format!(
+            "release ship: --notes {notes}: no release notes in it (spec 035 FR31)"
+        ));
+    }
     for lean in &leans {
         let tag = Tag {
             lean: lean.clone(),
@@ -878,7 +890,7 @@ pub fn ship(args: &Args) -> Result<(), String> {
             }
             crate::release::publish_argv(argv)
         };
-        publish(&["--draft", "--commit", &commit])?;
+        publish(&["--draft", "--commit", &commit, "--notes", notes])?;
         // GitHub lists a release created a moment ago only after a while (Dec 20: 1.7.0's first
         // `--attach` found no draft): the attachments wait for the draft to be listed.
         if !dry {
