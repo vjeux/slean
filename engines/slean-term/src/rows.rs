@@ -244,13 +244,20 @@ impl<'a> ExprSection<'a> {
 
     /// Expression `i` (`None` for an unused id, a row no node has, or an entry in the cold table
     /// where its kind has none, or none where it has): its fields as the row says, its ids
-    /// checked by whoever reads them.
+    /// checked by whoever reads them. Inlined into the reader, so that its checks fold into the
+    /// decoding's one match.
+    #[inline]
     pub fn view(&self, i: u32) -> Option<ExprView> {
+        self.view_checked(i, &crate::node::Unchecked).ok()
+    }
+
+    /// [`ExprSection::view`] with each id the row holds checked by `c` as it is decoded
+    /// ([`ExprNode::view_row_checked`]); no row is `c`'s malformed one.
+    #[inline]
+    pub fn view_checked<C: RowCheck>(&self, i: u32, c: &C) -> Result<ExprView, C::Error> {
         let o = ROW * i as usize;
-        join_view(
-            self.rows.get(o..o + ROW)?.try_into().expect("a row"),
-            self.cold.get(i),
-        )
+        let row = self.rows.get(o..o + ROW).ok_or_else(|| c.malformed())?;
+        ExprNode::view_row_checked(row.try_into().expect("a row"), self.cold.get(i), c)
     }
 }
 

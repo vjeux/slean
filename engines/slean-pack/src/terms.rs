@@ -642,11 +642,17 @@ impl<'a> ExprRows<'a> {
         Ok((rows, n32))
     }
 
-    /// Expression `i`'s view as its row says (`None` for a row no expression has).
-    fn view(&self, i: u32) -> Option<ExprView> {
+    /// Expression `i`'s view as its row says, each id it holds checked by `c` as it is decoded
+    /// (a row of the old layout decoded, then its view's split row: [`slean_term::rows::split_view`]).
+    #[inline]
+    fn view_checked<C: slean_term::RowCheck>(&self, i: u32, c: &C) -> Result<ExprView, C::Error> {
         match self {
-            ExprRows::Split(s) => s.view(i),
-            ExprRows::V2(b) => slean_term::rows_v2::row_view(row(b, i)),
+            ExprRows::Split(s) => s.view_checked(i, c),
+            ExprRows::V2(b) => {
+                let v = slean_term::rows_v2::row_view(row(b, i)).ok_or_else(|| c.malformed())?;
+                let (r, cold) = slean_term::rows::split_view(&v);
+                slean_term::ExprNode::view_row_checked(&r, cold, c)
+            }
         }
     }
 }
@@ -816,53 +822,8 @@ impl<'a> TermTables<'a> {
     /// Expression `id`: its subexpressions earlier expressions, its other indices in their
     /// tables' ranges.
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
-        let t = SectionKind::Expr;
-        Self::check_row(t, id, self.n_exprs)?;
-        let v = self.exprs.view(id).ok_or_else(|| Self::bad(t, id, 0))?;
-        let earlier = |e: ExprId| {
-            if e.0 >= id {
-                Err(Self::bad(t, id, e.0 as u64))
-            } else {
-                Ok(())
-            }
-        };
-        let name = |n: NameId| Self::check_row(SectionKind::Name, n.0, self.n_names);
-        match v {
-            ExprView::BVar(_) | ExprView::NatSmall(_) => {}
-            ExprView::FVar(f) => name(NameId(f.0))?,
-            ExprView::MVar(n) => name(n)?,
-            ExprView::Sort(l) => Self::check_row(SectionKind::Level, l.0, self.n_levels)?,
-            ExprView::Const(n, ls) => {
-                name(n)?;
-                Self::check_row(SectionKind::Levels, ls.0, self.lists.len)?;
-            }
-            ExprView::App(f, a) => {
-                earlier(f)?;
-                earlier(a)?;
-            }
-            ExprView::Lam(n, ty, b, _) | ExprView::Pi(n, ty, b, _) => {
-                name(n)?;
-                earlier(ty)?;
-                earlier(b)?;
-            }
-            ExprView::Let(n, ty, val, b, _) => {
-                name(n)?;
-                earlier(ty)?;
-                earlier(val)?;
-                earlier(b)?;
-            }
-            ExprView::NatBig(k) => Self::check_row(SectionKind::Nat, k.0, self.nats.len)?,
-            ExprView::Str(s) => Self::check_row(SectionKind::Str, s.0, self.strs.len)?,
-            ExprView::MData(m, b) => {
-                Self::check_row(SectionKind::MData, m.0, self.mdatas.len)?;
-                earlier(b)?;
-            }
-            ExprView::Proj(s, _, b) => {
-                name(s)?;
-                earlier(b)?;
-            }
-        }
-        Ok(v)
+        Self::check_row(SectionKind::Expr, id, self.n_exprs)?;
+        self.exprs.view_checked(id, &ExprChecks { id, t: self })
     }
 
     /// How many names, strings and expressions the pack holds.
@@ -1216,6 +1177,51 @@ impl<'a> TermTables<'a> {
             m.exprs.push(id);
         }
         Ok(m)
+    }
+}
+
+/// The checks of expression `id`'s row ([`TermTables::expr`]): its subterms earlier expressions,
+/// its other ids in their tables' ranges.
+struct ExprChecks<'t, 'a> {
+    id: u32,
+    t: &'t TermTables<'a>,
+}
+
+impl slean_term::RowCheck for ExprChecks<'_, '_> {
+    type Error = Error;
+    fn malformed(&self) -> Error {
+        TermTables::bad(SectionKind::Expr, self.id, 0)
+    }
+    #[inline(always)]
+    fn expr(&self, x: u32) -> Result<(), Error> {
+        if x >= self.id {
+            return Err(TermTables::bad(SectionKind::Expr, self.id, x as u64));
+        }
+        Ok(())
+    }
+    #[inline(always)]
+    fn name(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Name, x, self.t.n_names)
+    }
+    #[inline(always)]
+    fn level(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Level, x, self.t.n_levels)
+    }
+    #[inline(always)]
+    fn levels(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Levels, x, self.t.lists.len)
+    }
+    #[inline(always)]
+    fn nat(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Nat, x, self.t.nats.len)
+    }
+    #[inline(always)]
+    fn str(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::Str, x, self.t.strs.len)
+    }
+    #[inline(always)]
+    fn mdata(&self, x: u32) -> Result<(), Error> {
+        TermTables::check_row(SectionKind::MData, x, self.t.mdatas.len)
     }
 }
 

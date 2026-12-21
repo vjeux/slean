@@ -77,7 +77,7 @@ pub use mdata::{
 pub use node::{
     Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
-    SUPPORT_MAX_RANGE, Shape,
+    RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
 pub use renumber::{Renumber, Renumbering};
