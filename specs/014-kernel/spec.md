@@ -382,3 +382,23 @@ Sessions of 2^18 a worker cost no complexity and save the instructions (453.4 G 
 **Bugs the build found, which a revival must keep fixed:**
 - Every table keyed by a substitution id (`sub_level`, `sub_levels`) or by a session's set of slots (a trim past 64 slots, `wide_sets`) must go at a reset that hands those ids out again.
 - A worker's buffers handed to the next worker must keep none of its tier 0.
+
+### DEC-23 — Checking terms, an argument evaluated only where its function's codomain reads it (rejected)
+
+**Status: rejected on measurement, Dec 21, 2026** (drafted and built by perf-kernel on the coordinator's ask, after hyperlean's lead on the arena's Lean 4.38 Mathlib export: 284.4 G against slean's 358.7 G at `-j 1`, both non-PGO x86-64-v3 on one machine). hyperlean infers the types of terms, evaluating an argument only when the codomain reads it; slean checks values (DEC-21), so every proof argument is a value first. The question was whether that evaluation is slean's extra cost.
+
+**What was built.** A term checker in place of the value checker at every entry (a declaration's type and value, an inductive block's terms, `Kernel.check`'s queries): an application's head checked, each argument term checked against its domain and evaluated only where the Pi chain's body reads its binder; a lambda checked against a Pi by term; checked types kept by term (a memo and a direct-mapped cache for closed terms, a cache by (term, environment) for open ones, and a cache by term answering an environment that agrees on the term's support), under DEC-21's universe tags and FR15's mode rule. Its verdicts matched on the arena's 244 tests.
+
+**Measurements** (cachegrind, `-j 1`; Init at 2^21-value sessions, near hyperlean's 1.55 M):
+
+| | main (DEC-21) | term checking |
+|---|---|---|
+| p11 | 31.79 G | 34.83 G (+9.6%) |
+| Init | 15.74 G | 17.89 G (+13.7%) |
+| Init: evaluation misses | 15.05 M | 13.49 M |
+| Init: checking misses | 2.38 M | 3.48 M |
+| Init: definitional-equality calls | 2.62 M | 2.97 M |
+
+**Why.** Init's evaluation misses on main, by where the evaluation started: definitional equality 5.56 M (37%; 3.83 M of them in `apply`, a definition's value applied to its arguments), lambda and Pi bodies under a local 4.52 M (30%: the part term checking avoids), the Pi chains of application checks 3.66 M (24%), binder domains 0.52 M, the rest 0.8 M. Term checking cut the bodies' 4.52 M to 1.81 M of dependent arguments, but argument types inferred from terms are the domain's value less often than a value's memoized type, so definitional equality ran more and its evaluations grew by 0.8 M; a check by term costs a hash, a probe and an environment test where DEC-21's per-value memo costs one load (`check_t_slow` 3.75 G against `check_v_miss` 2.08 G on p11, against 1.1 G of evaluation saved). DEC-21 stays.
+
+Two narrower forms measured the same day: an open application's value kept by term and answered for an environment that agrees on its support, behind the exact cache (p11: evaluation misses −19%, instructions −0.44%), and a definition's arguments its body does not read bound as the placeholder when it is applied (p11 +0.3%, Init +0.2%).
