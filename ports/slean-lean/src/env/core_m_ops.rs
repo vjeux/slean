@@ -1109,7 +1109,8 @@ pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Except
 
 /// `wrapAsyncAsSnapshot`'s isolated action (`_lam_2`, given `act` and the trace message, on `a`):
 /// `IO.FS.withIsolatedStreams (isolateStderr := stderrAsMessages.get opts)` of `_lam_1`, the
-/// output and the final state.
+/// output and the final state; the bodies the proof cache stored in it not written when it
+/// printed (spec 017 FR48, `slean_base::printed`: a hit prints nothing).
 #[lean_obj::lean_export(
     "Lean.Core.wrapAsyncAsSnapshot._redArg._lam_2",
     via = "Lean.Core.CoreM",
@@ -1120,10 +1121,13 @@ pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, 
     let opts = checked_options(m.ctx());
     let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
     let isolate = crate::core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
-    let (out, st) = crate::env::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
+    let mark = slean_base::printed::mark();
+    let r = crate::env::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
         wans_lam_1(m, &act, a, &msg)
-    })?;
-    Ok(lean_types::Prod::new(out.into_obj(), st).into_obj())
+    });
+    let printed = matches!(&r, Ok((out, _)) if !out.as_str().is_empty());
+    slean_base::printed::since(mark, printed);
+    r.map(|(out, st)| lean_types::Prod::new(out.into_obj(), st).into_obj())
 }
 
 crate::static_name! {

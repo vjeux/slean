@@ -2838,6 +2838,13 @@ impl Probe {
         };
         // The terms the proof may share objects with, and those objects (spec 017 DEC-8: a hit
         // shares them again). `roots` keeps them alive while the map's addresses are used.
+        let mut terms: Vec<&Expr> = vec![&body];
+        for a in &aux {
+            if let Aux::Thm { ty, val, .. } = a {
+                terms.push(ty);
+                terms.push(val);
+            }
+        }
         let (sources, roots) = {
             use crate::core::rt::CoreOps as _;
             let own: std::collections::HashSet<String> = aux
@@ -2847,13 +2854,6 @@ impl Probe {
                     _ => None,
                 })
                 .collect();
-            let mut terms: Vec<&Expr> = vec![&body];
-            for a in &aux {
-                if let Aux::Thm { ty, val, .. } = a {
-                    terms.push(ty);
-                    terms.push(val);
-                }
-            }
             // The header's type with its metavariables instantiated: the objects the theorem's type
             // is made of (`instantiateMVars` gives the instantiation each assigned metavariable
             // holds, which the elaboration's terms share).
@@ -2865,16 +2865,7 @@ impl Probe {
             let env = m.inner_mut().inner_mut().env();
             slean_record::unrecorded(|| entry_sources(&env, &header, &terms, &own))
         };
-        let foreign = {
-            let mut terms: Vec<&Expr> = vec![&body];
-            for a in &aux {
-                if let Aux::Thm { ty, val, .. } = a {
-                    terms.push(ty);
-                    terms.push(val);
-                }
-            }
-            foreign_map(&roots, &terms)
-        };
+        let foreign = foreign_map(&roots, &terms);
         let encoded = encode_entry(
             &Entry {
                 aux,
@@ -2892,7 +2883,8 @@ impl Probe {
             log("skip-encode", &self.decl, us);
             return;
         };
-        // Written once the command's linters have run (`after_linters`).
+        // Written once the command's linters have run (`after_linters`), unless it printed.
+        slean_base::printed::note(self.key.0);
         let path = self.key.path(dir);
         if register(
             m,
@@ -4212,6 +4204,10 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
             }
             if unreported.iter().skip(mark).any(|msg| in_decl(msg, p)) {
                 unstored("unstored-linter");
+                continue;
+            }
+            if slean_base::printed::printed(key) {
+                unstored("unstored-printed");
                 continue;
             }
             // The body's references, from the command's complete info trees.
