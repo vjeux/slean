@@ -194,6 +194,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// Definitional equality.
+    #[inline(always)]
     pub(super) fn def_eq(&mut self, t: V, s: V) -> R<bool> {
         if t == s {
             return Ok(true);
@@ -205,10 +206,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Ok(r);
         }
+        self.def_eq_miss(t, s, key)
+    }
+
+    /// [`Vk::def_eq`] of two values neither identical nor remembered as equal: the comparison,
+    /// out of line, so that the callers' code keeps only the identity and memo tests.
+    #[inline(never)]
+    fn def_eq_miss(&mut self, t: V, s: V, key: (u32, u32)) -> R<bool> {
         stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
-        let r = self.def_eq_core(t, s)?;
+        let r = self.def_eq_core_in(t, s, true)?;
         if !self.eager {
             self.deq_memo.insert(key, r);
             self.log(super::region::Undo::DeqMemo(key));
@@ -223,6 +231,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
             return Ok(Some(true));
         }
+        self.quick_shapes(t, s)
+    }
+
+    /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts or two literals.
+    fn quick_shapes(&mut self, t: V, s: V) -> R<Option<bool>> {
         // No structural comparison of the two values (Lean's `==` with its equivalence
         // manager): applications go to lazy delta, which compares the arguments of a
         // common definition and meets the forms it unfolded through ([`Vk::met_past`]),
@@ -333,7 +346,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     fn def_eq_core(&mut self, t: V, s: V) -> R<bool> {
-        if let Some(r) = self.quick(t, s)? {
+        self.def_eq_core_in(t, s, false)
+    }
+
+    /// [`Vk::def_eq_core`]; `missed`: the two values are not identical and the memo of
+    /// definitional equality was asked of them ([`Vk::def_eq_miss`]), which is not asked again.
+    fn def_eq_core_in(&mut self, t: V, s: V, missed: bool) -> R<bool> {
+        let q = if missed {
+            self.quick_shapes(t, s)?
+        } else {
+            self.quick(t, s)?
+        };
+        if let Some(r) = q {
             return Ok(r);
         }
         // `Bool.true` without universe levels: a constant of that name with levels is another
@@ -350,15 +374,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 return Ok(true);
             }
         }
+        // What lazy delta's first step asks of the two sides' heads, when found here (FR73).
+        let mut sides = Sides::new();
         // Two applications of the same definition: their arguments first, within a budget
         // (nano-lean's early argument probe), before reducing either side.
         if let (Some((a, la, ka)), Some((b, lb, kb))) = (self.const_head(t), self.const_head(s))
             && a == b
             && ka == kb
             && ka > 0
-            && let Some((_, h)) = self.delta_info(t)
+            && let Some(info) = self.delta_info(t)
             && self.levels_equiv(la, lb)
         {
+            // The same constant at levels of the same number: the same answer for both.
+            sides = Sides {
+                left: (t, Some(info)),
+                right: (s, Some(info)),
+            };
+            let h = info.1;
             let key = pair(t, s);
             if !self.deq_fail.contains_key(&key) && !self.cases_alike(t, s)? {
                 let budget = match h {
@@ -396,7 +428,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let Some(r) = self.proof_irrel(t_n, s_n)? {
             return Ok(r);
         }
-        if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n)? {
+        if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n, sides)? {
             return Ok(r);
         }
         let (nt, ns) = (self.node(t_n), self.node(s_n));
@@ -1216,10 +1248,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
-    fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
+    /// Lazy delta on `t_n` and `s_n`; `sides`: what the caller found of their heads ([`Sides`]).
+    fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V, mut sides: Sides<'a>) -> R<Option<bool>> {
         let mut past = Past::new();
         let mut streak = 0i32;
-        let mut sides = Sides::new();
         // The side FR34 last left unevaluated, once FR42 evaluated it.
         let mut checked = V::NONE;
         loop {

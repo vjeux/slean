@@ -24,6 +24,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
     /// structure of a projection is brought to `whnf` (see [`Vk::whnf_core_cheap`] for Lean's
     /// `cheap_proj`).
+    #[inline(always)]
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -39,6 +40,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !m.is_none() {
             return Ok(m);
         }
+        self.whnf_core_fill(v)
+    }
+
+    /// [`Vk::whnf_core`] of a value whose memo has none: out of line, so that the callers' code
+    /// keeps only the tag and memo tests.
+    #[inline(never)]
+    fn whnf_core_fill(&mut self, v: V) -> R<V> {
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         self.memo_mut(v).whnf_core = r;
@@ -133,6 +141,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.whnf_core_again(r, cheap)
             }
             Tag::Const => {
+                // Only a recursor or the quotient package's eliminators reduce at the head
+                // ([`Vk::reduce_recursor`]): any other constant's application is in `whnf_core`,
+                // with no probe set up for a major premise.
+                if !matches!(
+                    self.decl(NameId(hn.a)),
+                    Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
+                ) {
+                    return Ok(v);
+                }
                 // A recursor's major premise likewise (spec 014 FR37): to `whnf` when that takes
                 // under [`PROJ_PROBE`] steps, else the application waits (`Bool.and
                 // (enumOK 1100 …) … =?= cjOK`, where `cjOK` unfolds to the left side, ran a
@@ -315,12 +332,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn delta_info(&self, v: V) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
         let (c, ls, _) = self.const_head(v)?;
         let d = self.decl(c)?;
-        let hints = match d {
-            ConstantInfo::Defn(x) => x.hints,
-            ConstantInfo::Thm(_) => ReducibilityHints::Opaque,
+        let (hints, params) = match d {
+            ConstantInfo::Defn(x) => (x.hints, x.cval.level_params.len()),
+            ConstantInfo::Thm(x) => (ReducibilityHints::Opaque, x.cval.level_params.len()),
             _ => return None,
         };
-        (self.st.levels(ls).len() == d.cval().level_params.len()).then_some((d, hints))
+        let levels = if ls == LevelsId::EMPTY {
+            0
+        } else {
+            self.st.levels(ls).len()
+        };
+        (levels == params).then_some((d, hints))
     }
 
     /// Delta: the value with its head definition unfolded (`unfold_definition`).
