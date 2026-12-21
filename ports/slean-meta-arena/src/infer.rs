@@ -78,7 +78,7 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
 /// `inferConstType c us`: `instantiateTypeLevelParams`, Meta's (its `max` and `imax` simplified,
 /// `Level.instantiateParams`); `getConstInfo`'s unknown constant and the levels' count are Meta's
 /// errors.
-fn infer_const_type<C: ArenaCtx>(
+pub(crate) fn infer_const_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     c: NameId,
