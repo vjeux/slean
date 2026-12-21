@@ -517,6 +517,44 @@ fn nested_versions_stay_within_their_budget() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR49: a box of a small number made before a `case` unboxes to what it boxed in the
+/// case's alternatives too: `Tpkg.step`'s index `i.toNat`, boxed before its comparison and swapped
+/// in its alternative (qsort's `partitionAux`), is never shifted back from its box (`(i << 1 | 1)
+/// >> 1`, x86-64's `shl`, `or` and `shr` of one register). Read in the alternative, the variable
+/// was another value (the block's parameter until it is sealed), which the box's fact missed.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn a_box_made_before_a_case_unboxes_in_its_alternatives() {
+    use object::{Object, ObjectSection, ObjectSymbol};
+    let src = "@[noinline] def Tpkg.step (a : Array UInt32) (i j p : UInt32) : Array UInt32 :=\n  let k := i.toNat\n  if a[k]! < p then a.swapIfInBounds k j.toNat else a\n";
+    let (dir, exe) = module_object_of("unbox", src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let sym = file
+        .symbols()
+        .find(|s| s.name().is_ok_and(|n| n.ends_with("Tpkg_step")))
+        .expect("Tpkg.step's symbol");
+    let section = file.section_by_index(sym.section_index().unwrap()).unwrap();
+    let data = section.data().unwrap();
+    let code = &data[sym.address() as usize..(sym.address() + sym.size()) as usize];
+    // `shl $1, r; or $1, r; shr $1, r` of one 64-bit register `r`.
+    let round_trip = code.windows(10).any(|w| {
+        let r = w[2] & 7;
+        matches!(w[0], 0x48 | 0x49)
+            && w[1] == 0xd1
+            && w[2] & 0xf8 == 0xe0
+            && w[3] == w[0]
+            && w[4] == 0x83
+            && w[5] == 0xc8 | r
+            && w[6] == 1
+            && w[7] == w[0]
+            && w[8] == 0xd1
+            && w[9] == 0xe8 | r
+    });
+    assert!(!round_trip, "Tpkg.step shifts its index back from its box");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.

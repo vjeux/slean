@@ -2282,6 +2282,10 @@ struct Facts {
     /// spec 015 FR49: the small numbers this code boxed, each with the value it boxed, which their
     /// unboxing ([`Translator::unbox_small`]) gives back rather than shifting the box.
     unboxed: HashMap<ir::Value, ir::Value>,
+    /// spec 015 FR49: the declared variables whose value is such a box, with the value it boxed:
+    /// read in another block, a variable comes back as a new value (the block's parameter until
+    /// the block is sealed), which [`Translator::get`] makes known as the same box.
+    boxed_vars: HashMap<VarId, ir::Value>,
 }
 
 /// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
@@ -2403,7 +2407,20 @@ impl Translator<'_, '_> {
             return v;
         }
         let (v, _) = self.vars[&x];
-        self.b.use_var(v)
+        let r = self.b.use_var(v);
+        if let Some(&n) = self.facts.boxed_vars.get(&x) {
+            self.facts.unboxed.insert(r, n);
+        }
+        r
+    }
+
+    /// spec 015 FR49: notes that the declaration of `x` (bound once, read only where its
+    /// declaration dominates) made `v`, a box of a known small number, for its reads in other
+    /// blocks ([`Translator::get`]).
+    fn note_boxed(&mut self, x: VarId, v: ir::Value) {
+        if let Some(&n) = self.facts.unboxed.get(&v) {
+            self.facts.boxed_vars.insert(x, n);
+        }
     }
 
     fn set(&mut self, x: VarId, val: ir::Value) {
@@ -2876,10 +2893,12 @@ impl Translator<'_, '_> {
                     }
                     if let Some(v) = self.small_nat_op(*x, e) {
                         self.set(*x, v);
+                        self.note_boxed(*x, v);
                         continue;
                     }
                     let v = self.expr(*x, e, t)?;
                     self.set(*x, v);
+                    self.note_boxed(*x, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
                     {
