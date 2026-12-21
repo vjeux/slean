@@ -524,13 +524,18 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         if r.k {
             major = self.ctor_when_k_syntactic(r, major)?;
         }
-        major = self.whnf(major)?;
+        // spec 036 FR3: Lean v4.37.0 (`src/kernel/inductive.h:109`, GitHub #25): do not `whnf` a
+        // proof major premise before recursor reduction.
+        let mt = self.infer(major)?;
+        if !self.is_prop_expr(mt)? {
+            major = self.whnf(major)?;
+        }
         if !matches!(
             self.vk.st.expr_view(major),
             ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
         ) && let Some(induct) = self.vk.major_induct(r)
         {
-            major = self.ctor_when_structure_syntactic(induct, major)?;
+            major = self.ctor_when_structure_syntactic(r, induct, major)?;
         }
         let mut nat_pred: Option<Option<ExprId>> = None;
         match self.vk.st.expr_view(major) {
@@ -627,7 +632,12 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         Ok(new_ctor)
     }
 
-    fn ctor_when_structure_syntactic(&mut self, induct: NameId, e: ExprId) -> R<ExprId> {
+    fn ctor_when_structure_syntactic(
+        &mut self,
+        r: &slean_term::decl::RecursorVal,
+        induct: NameId,
+        e: ExprId,
+    ) -> R<ExprId> {
         self.vk.ensure_const(induct)?;
         let Some((ctor, np, nf)) = self
             .vk
@@ -636,6 +646,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         else {
             return Ok(e);
         };
+        let large = self.vk.recursor_large_elim(r, induct);
         let (eh, _) = self.split_app_spine(e);
         if let ExprView::Const(c, _) = self.vk.st.expr_view(eh) {
             self.vk.ensure_const(c)?;
@@ -649,7 +660,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         let ExprView::Const(i, ls) = self.vk.st.expr_view(th) else {
             return Ok(e);
         };
-        if i != induct || self.is_prop_expr(e_type)? {
+        if i != induct || (!large && self.is_prop_expr(e_type)?) {
             return Ok(e);
         }
         let c = self.vk.st.mk_const(ctor, ls);

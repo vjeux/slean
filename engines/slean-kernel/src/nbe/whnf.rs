@@ -39,6 +39,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !m.is_none() {
             return Ok(m);
         }
+        self.whnf_core_fill(v)
+    }
+
+    /// [`Vk::whnf_core`] of a value whose memo has none: out of line, so that the callers' code
+    /// keeps only the tag and memo tests.
+    #[inline(never)]
+    fn whnf_core_fill(&mut self, v: V) -> R<V> {
+        self.count_step()?;
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         self.memo_mut(v).whnf_core = r;
@@ -199,6 +207,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(m);
         }
         stat!(self.whnf_misses);
+        self.count_step()?;
         self.guard()?;
         // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
         // (Only where regions open: below, nothing is rolled back to forget.)
@@ -245,6 +254,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The values the loop passes through: they all have the same normal form.
         let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
+            self.count_step()?;
             let t1 = match self.whnf_core(t) {
                 Ok(x) => x,
                 Err(e) => {
@@ -687,13 +697,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Exact structural check for whether `r` is `induct`'s own large-eliminating recursor
-    /// (Lean's `inductive.cpp:init_elim_level`, spec 014 DEC-13, FR20):
+    /// (Lean v4.37.0 `src/kernel/inductive.h:84` + `inductive.cpp:init_elim_level`, spec 036 FR3,
+    /// spec 014 FR20):
     /// - `r` must be `induct`'s sole recursor (`r.all == [induct]`, `r.num_motives >= 1`);
     /// - walking `r.num_params` parameter binders in `r.cval.ty`, every motive's codomain must be
     ///   `Sort(Param(u))` where `u` is a universe parameter of `r` NOT belonging to `induct`'s own
     ///   `level_params` (eliminating into a fresh polymorphic universe, never `Prop` = `Sort 0`,
     ///   and never fooled by outer-inductive or unused `level_params` counts).
-    fn recursor_large_elim(&mut self, r: &RecursorVal, induct: NameId) -> bool {
+    pub(super) fn recursor_large_elim(&mut self, r: &RecursorVal, induct: NameId) -> bool {
         if r.all.len() != 1 || r.all[0] != induct || r.num_motives == 0 {
             return false;
         }
@@ -747,11 +758,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         true
     }
 
-    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type. A
-    /// proposition is expanded too when the recursor eliminates into every universe (its
-    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
-    /// form (arena corner-cases/eta-struct-major-and-no-whnf), and by proof irrelevance it
-    /// is its expansion.
+    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type, matching stock
+    /// Lean v4.37.0 (`src/kernel/inductive.h:to_cnstr_when_structure`, spec 036 FR3): propositions
+    /// are expanded only when the recursor eliminates into all universes (`recursor_large_elim`).
     fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
