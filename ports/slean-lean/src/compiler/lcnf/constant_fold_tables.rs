@@ -1178,14 +1178,6 @@ fn table(i: usize) -> Obj {
 pub fn arithmetic_folders_entry() -> Obj {
     table(0)
 }
-/// `relationFolders`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
-pub fn relation_folders_entry() -> Obj {
-    table(1)
-}
 /// `conversionFolders`.
 #[lean_obj::lean_export(
     "Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders",
@@ -1201,38 +1193,6 @@ pub fn conversion_folders_entry() -> Obj {
 )]
 pub fn higher_order_literal_folders_entry() -> Obj {
     table(3)
-}
-/// `stringFolders`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
-pub fn string_folders_entry() -> Obj {
-    table(4)
-}
-/// `hashFolders`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
-pub fn hash_folders_entry() -> Obj {
-    table(5)
-}
-/// `charFolders`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.charFolders",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
-pub fn char_folders_entry() -> Obj {
-    table(6)
-}
-/// `taskFolders`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
-pub fn task_folders_entry() -> Obj {
-    table(7)
 }
 /// `builtinFolders`.
 #[lean_obj::lean_export(

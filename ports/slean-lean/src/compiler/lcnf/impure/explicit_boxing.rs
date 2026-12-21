@@ -151,10 +151,6 @@ pub fn add_boxed_versions(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LAr
 }
 
 /// `Lean.Compiler.LCNF.typesEqvForBoxing`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing",
-    boxed
-)]
 pub fn types_eqv_for_boxing(t1: &Expr, t2: &Expr) -> bool {
     expr_is_scalar(t1) == expr_is_scalar(t2) && (!expr_is_scalar(t1) || t1 == t2)
 }
@@ -778,15 +774,6 @@ pub fn run(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
 #[allow(dead_code)]
 fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
-}
-
-/// `Lean.Compiler.LCNF.mkBoxedVersion` (private; owned signature).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion",
-    boxed
-)]
-pub fn mk_boxed_version_entry(m: &mut CompilerM<'_>, sig: Signature) -> Res<Decl> {
-    mk_boxed_version(m, &sig)
 }
 
 /// `Lean.Compiler.LCNF.run` (private, `ExplicitBoxing`; borrowed declarations).

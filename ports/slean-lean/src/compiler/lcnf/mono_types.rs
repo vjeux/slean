@@ -194,16 +194,6 @@ pub fn get_param_types_entry(ty: Expr) -> LArray<Expr> {
     LArray::from_vec(get_param_types(&ty))
 }
 
-/// `getParamTypes.go type r`: `r` with the binder types of `type`'s leading `forallE`s pushed.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.getParamTypes.go"
-)]
-pub fn get_param_types_go(ty: Expr, r: LArray<Expr>) -> LArray<Expr> {
-    let mut v: Vec<Expr> = r.iter().cloned().collect();
-    v.extend(get_param_types(&ty));
-    LArray::from_vec(v)
-}
-
 /// `toMonoType.visitApp f args`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.toMonoType.visitApp",

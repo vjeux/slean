@@ -71,7 +71,6 @@ pub fn register_eqns_info(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `registerEqnsInfo preDefs declNameNonRec fixedParamPerms argsPacker`.
-#[lean_obj::lean_export("Lean.Elab.WF.registerEqnsInfo", boxed)]
 pub fn entry_register_eqns_info(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,

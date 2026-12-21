@@ -336,26 +336,6 @@ pub fn intro_n(s: &mut SymM<'_>, mvar_id: MVarId, num: usize, hygienic: bool) ->
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `introCore mvarId max names hygienic`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore", boxed)]
-pub fn entry_intro_core(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    max: Nat,
-    names: LArray<Name>,
-    hygienic: bool,
-) -> Res<lean_types::Prod<LArray<FVarId>, MVarId>> {
-    use lean_types::ProdApi;
-    let (decls, goal) = intro_core(
-        s,
-        mvar_id,
-        crate::sym::loose_bvars_s::small(&max),
-        &names,
-        hygienic,
-    )?;
-    Ok(lean_types::Prod::new(LArray::from_vec(decls), goal))
-}
-
 /// `introN mvarId num hygienic`.
 #[lean_obj::lean_export("Lean.Meta.Sym.introN", boxed)]
 pub fn entry_intro_n(

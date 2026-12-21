@@ -108,15 +108,6 @@ fn push_projs(m: &mut CompilerM<'_>, c: Cases, decls: Vec<CodeDecl>) -> Res<Code
     Ok(attach(&bs, Code::cases(c)))
 }
 
-/// `Lean.Compiler.LCNF.Cases.pushProjs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs",
-    boxed
-)]
-pub fn cases_push_projs(m: &mut CompilerM<'_>, c: Cases, decls: LArray<CodeDecl>) -> Res<Code> {
-    push_projs(m, c, decls.iter().cloned().collect())
-}
-
 /// `FunDecl.updateValue` (`updateFunDeclImp`, which records a changed declaration in the local
 /// context).
 fn update_value(m: &mut CompilerM<'_>, decl: &FunDecl, value: Code) -> Res<FunDecl> {
@@ -216,15 +207,6 @@ fn push_proj_go(m: &mut CompilerM<'_>, mut c: Code, mut decls: Vec<CodeDecl>) ->
     }
 }
 
-/// `Lean.Compiler.LCNF.Code.pushProj`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj",
-    boxed
-)]
-pub fn code_push_proj(m: &mut CompilerM<'_>, code: Code) -> Res<Code> {
-    push_proj_go(m, code, Vec::new())
-}
-
 /// `Lean.Compiler.LCNF.Decl.pushProj`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Decl.pushProj",
@@ -249,51 +231,6 @@ pub fn decl_push_proj(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 }
 
 // C entry signatures of `PushProj`'s forwarded declarations.
-
-/// `Cases.pushProjs.go`'s C entry signature (Lean's `go` runs in `CompilerM` but calls none of
-/// it).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs.go",
-    boxed
-)]
-pub fn entry_cases_push_projs_go(
-    _m: &mut CompilerM<'_>,
-    decls: LArray<CodeDecl>,
-    alts: LArray<Alt>,
-    alts_used: LArray<crate::compiler::lcnf::basic::FVarIdHashSet>,
-    ctx: LArray<CodeDecl>,
-    ctx_used: crate::compiler::lcnf::basic::FVarIdHashSet,
-) -> Res<lean_types::Prod<LArray<CodeDecl>, LArray<Alt>>> {
-    use slean_rt::containers::hash_set::HashSetExt as _;
-    // (the sets are only asked what they hold)
-    let of_lean = |s: &crate::compiler::lcnf::basic::FVarIdHashSet| {
-        s.fold(IdSet::default(), |mut acc, x| {
-            acc.add(x);
-            acc
-        })
-    };
-    let (bs, alts) = push_projs_go(
-        decls.iter().cloned().collect(),
-        alts,
-        alts_used.iter().map(of_lean).collect(),
-        ctx.iter().cloned().collect(),
-        of_lean(&ctx_used),
-    );
-    Ok(lean_types::Prod::new(LArray::from_vec(bs), alts))
-}
-
-/// `Code.pushProj.go`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj.go",
-    boxed
-)]
-pub fn entry_code_push_proj_go(
-    m: &mut CompilerM<'_>,
-    c: Code,
-    decls: LArray<CodeDecl>,
-) -> Res<Code> {
-    push_proj_go(m, c, decls.iter().cloned().collect())
-}
 
 lean_obj::import! {
     pap fn decl_push_proj_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PushProj_0__Lean_Compiler_LCNF_Decl_pushProj___boxed" / 6;

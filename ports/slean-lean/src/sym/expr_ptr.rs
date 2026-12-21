@@ -7,13 +7,11 @@
 use lean_types::lean::expr::Expr;
 
 /// `isSameExpr a b`: pointer equality (all expressions in the e-graph are hash-consed).
-#[lean_obj::lean_export("Lean.Meta.Sym.isSameExpr", boxed)]
 pub fn is_same_expr(a: &Expr, b: &Expr) -> bool {
     a.ptr_eq(b)
 }
 
 /// `hashPtrExpr e`: the address shifted right by 3.
-#[lean_obj::lean_export("Lean.Meta.Sym.hashPtrExpr", boxed)]
 pub fn hash_ptr_expr(e: &Expr) -> u64 {
     (e.obj().addr() >> 3) as u64
 }

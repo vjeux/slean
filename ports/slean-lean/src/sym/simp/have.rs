@@ -662,15 +662,6 @@ pub fn simp_have_core(
     }
 }
 
-/// `simpHave e simpBody`.
-pub fn simp_have(
-    d: &mut SimpM<'_>,
-    e: &Expr,
-    simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
-) -> Res<SResult> {
-    Ok(simp_have_core(d, e, simp_body)?.result)
-}
-
 /// `simpHaveAndZetaUnused e₁ simpBody`: `simpHave`, then the unused bindings removed.
 pub fn simp_have_and_zeta_unused(
     d: &mut SimpM<'_>,
@@ -739,61 +730,6 @@ pub fn simp_let_prime(
 }
 
 /// `simpLet e` (`simpLet' simpLambda`).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLet", boxed)]
 pub fn simp_let(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_let_prime(d, &mut simp_lambda, &e)
-}
-
-/// `simpHave e simpBody` for a compiled `simpBody`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpHave", boxed)]
-pub fn entry_simp_have(d: &mut SimpM<'_>, e: Expr, simp_body: lean_obj::Obj) -> Res<SResult> {
-    let c = simp_body;
-    simp_have(d, &e, &mut |d, b| {
-        crate::sym::simp::simp_m::call_simproc(d, &c, b)
-    })
-}
-
-/// `simpHaveAndZetaUnused e simpBody` for a compiled `simpBody`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpHaveAndZetaUnused", boxed)]
-pub fn entry_simp_have_and_zeta_unused(
-    d: &mut SimpM<'_>,
-    e: Expr,
-    simp_body: lean_obj::Obj,
-) -> Res<SResult> {
-    let c = simp_body;
-    simp_have_and_zeta_unused(d, &e, &mut |d, b| {
-        crate::sym::simp::simp_m::call_simproc(d, &c, b)
-    })
-}
-
-/// `simpLet' simpBody e` for a compiled `simpBody`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLet'", boxed)]
-pub fn entry_simp_let_prime(d: &mut SimpM<'_>, simp_body: lean_obj::Obj, e: Expr) -> Res<SResult> {
-    let c = simp_body;
-    simp_let_prime(
-        d,
-        &mut |d, b| crate::sym::simp::simp_m::call_simproc(d, &c, b),
-        &e,
-    )
-}
-
-/// `toBetaApp haveExpr` (compiled `Cbv` calls it).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.toBetaApp", boxed)]
-pub fn entry_to_beta_app(
-    s: &mut SymM<'_>,
-    have_expr: Expr,
-) -> Res<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> {
-    use lean_types::lean::meta::sym::simp::have::ToBetaAppResultApi;
-    let r = to_beta_app(s, &have_expr)?;
-    let var_deps = lean_obj::LArray::from_vec(
-        r.var_deps
-            .into_iter()
-            .map(|d| lean_obj::LArray::from_vec(d.into_iter().map(lean_obj::Nat::small).collect()))
-            .collect(),
-    );
-    Ok(
-        lean_types::lean::meta::sym::simp::have::ToBetaAppResult::mk(
-            r.alpha, r.u, r.e, r.h, var_deps, r.f_type,
-        ),
-    )
 }

@@ -401,44 +401,6 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
 // ---------------------------------------------------------------------------------------------
 // Entries
 
-/// `pushNewCnf prevCnfSize current`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf",
-    boxed
-)]
-pub fn entry_push_new_cnf(
-    d: &mut CegarM<'_>,
-    prev_cnf_size: Nat,
-    current: lean_types::lean_std::sat::cnf::basic::CNF<Nat>,
-) -> Res<()> {
-    let prev = prev_cnf_size.to_u64().map_or(usize::MAX, |n| n as usize);
-    push_new_cnf(d, prev, &current)
-}
-
-/// `getAssignment aigSize`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.getAssignment",
-    boxed
-)]
-pub fn entry_get_assignment(
-    d: &mut CegarM<'_>,
-    aig_size: &Nat,
-) -> Res<LArray<Prod<Boxed<bool>, Nat>>> {
-    let n = aig_size
-        .to_u64()
-        .expect("an AIG size that fits a machine word") as usize;
-    get_assignment(d, n)
-}
-
-/// `runSatSolver solver`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver", boxed, ret_repr = u8)]
-pub fn entry_run_sat_solver(
-    d: &mut CegarM<'_>,
-    solver: lean_types::lean::cadical::basic::Solver,
-) -> Res<lean_types::lean::cadical::basic::Status> {
-    run_sat_solver(d, &solver)
-}
-
 /// `Cegar.checkBitVec`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec", boxed)]
 pub fn entry_check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {

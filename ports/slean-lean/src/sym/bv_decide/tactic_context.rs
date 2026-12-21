@@ -131,7 +131,6 @@ pub fn tactic_context_new(
 }
 
 /// `TacticContext.new lratPath config restrictedTypes`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.new", boxed)]
 pub fn entry_tactic_context_new(
     t: &mut TermM<'_>,
     lrat_path: FilePath,
@@ -139,10 +138,4 @@ pub fn entry_tactic_context_new(
     restricted_types: lean_types::Option<LArray<Name>>,
 ) -> Res<TacticContext> {
     tactic_context_new(t, lrat_path, config, restricted_types)
-}
-
-/// `TacticContext.new.determineSolver`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.TacticContext.new.determineSolver", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-pub fn entry_determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
-    determine_solver(c)
 }

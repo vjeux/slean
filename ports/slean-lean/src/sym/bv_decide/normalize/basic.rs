@@ -46,16 +46,6 @@ pub fn target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
     }
 }
 
-/// `Target.isGrind target`.
-pub fn target_is_grind(t: &Target) -> bool {
-    matches!(t.view(), TargetView::GrindTarget { .. })
-}
-
-/// `Target.isMVar target`.
-pub fn target_is_mvar(t: &Target) -> bool {
-    matches!(t.view(), TargetView::MvarIdTarget { .. })
-}
-
 /// `MatchKind.getEnumInfo kind`.
 pub fn match_kind_get_enum_info(k: &MatchKind) -> lean_types::lean::declaration::InductiveVal {
     match k.view() {
@@ -426,22 +416,6 @@ pub fn map_simp_hyps(
     })
 }
 
-/// `PreProcessM.mapDSimpHyps methods config`.
-pub fn map_dsimp_hyps(
-    m: &mut PreProcessM<'_>,
-    methods: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
-    config: &lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
-) -> Res<bool> {
-    use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
-    let mut cache = empty_phash();
-    map_hyps(m, |m, hyp| {
-        let state = State::mk(Nat::small(0), std::mem::replace(&mut cache, empty_phash()));
-        let (res, s) = run_dsimp(m, methods, config, state, hyp.r#type().clone())?;
-        cache = s.cache().clone();
-        Ok(hyp_apply_dsimp_result(hyp, &res))
-    })
-}
-
 /// `pass.run`: the pass under a `Running pass: …` trace node; `true` when it closed the goal.
 pub fn pass_run(
     m: &mut PreProcessM<'_>,
@@ -515,29 +489,8 @@ fn fixpoint_go(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `Target.mvarId target`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarId", boxed)]
 pub fn entry_target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
     target_mvar_id(t)
-}
-
-/// `Target.isGrind target`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Target.isGrind", boxed)]
-pub fn entry_target_is_grind(t: &Target) -> bool {
-    target_is_grind(t)
-}
-
-/// `Target.isMVar target`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Target.isMVar", boxed)]
-pub fn entry_target_is_mvar(t: &Target) -> bool {
-    target_is_mvar(t)
-}
-
-/// `MatchKind.getEnumInfo kind`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.getEnumInfo", boxed)]
-pub fn entry_match_kind_get_enum_info(
-    k: &MatchKind,
-) -> lean_types::lean::declaration::InductiveVal {
-    match_kind_get_enum_info(k)
 }
 
 /// `instToMessageDataHypSource.go s`.
@@ -546,35 +499,7 @@ pub fn entry_hyp_source_msg(s: HypSource) -> MessageData {
     hyp_source_msg(&s)
 }
 
-/// `instToMessageDataHypSource.stripFlatten s`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten",
-    boxed
-)]
-pub fn entry_hyp_source_strip_flatten(s: &HypSource) -> HypSource {
-    hyp_source_strip_flatten(s)
-}
-
-/// `Mode.isPush mode`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Mode.isPush", boxed)]
-pub fn entry_mode_is_push(m: &Mode) -> bool {
-    mode_is_push(m)
-}
-
-/// `Mode.restrictedTypes mode`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Mode.restrictedTypes", boxed)]
-pub fn entry_mode_restricted_types(m: &Mode) -> lean_types::Option<LArray<Name>> {
-    mode_restricted_types(m)
-}
-
-/// `Mode.adjustConfig mode config`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Mode.adjustConfig", boxed)]
-pub fn entry_mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideConfig {
-    mode_adjust_config(m, config)
-}
-
 /// `PreProcessContext.new mode config keepCaches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.new", boxed)]
 pub fn entry_pre_process_context_new(
     mode: Mode,
     config: BVDecideConfig,
@@ -584,108 +509,10 @@ pub fn entry_pre_process_context_new(
 }
 
 /// `TacticContext.preProcessContext ctx`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.preProcessContext")]
 pub fn entry_tactic_context_pre_process_context(
     ctx: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
 ) -> PreProcessContext {
     tactic_context_pre_process_context(&ctx)
-}
-
-/// `SimpCacheId.get id caches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.get", boxed, repr(x0 = u8))]
-pub fn entry_simp_cache_get(id: SimpCacheId, caches: &Caches) -> Obj {
-    simp_cache_get(id, caches)
-}
-
-/// `SimpCacheId.set id cache caches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.set", boxed, repr(x0 = u8))]
-pub fn entry_simp_cache_set(id: SimpCacheId, cache: Obj, caches: Caches) -> Caches {
-    simp_cache_set(id, cache, caches)
-}
-
-/// `DSimpCacheId.get id caches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.get", boxed, repr(x0 = u8))]
-pub fn entry_dsimp_cache_get(id: DSimpCacheId, caches: &Caches) -> Obj {
-    dsimp_cache_get(id, caches)
-}
-
-/// `DSimpCacheId.set id cache caches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.set", boxed, repr(x0 = u8))]
-pub fn entry_dsimp_cache_set(id: DSimpCacheId, cache: Obj, caches: Caches) -> Caches {
-    dsimp_cache_set(id, cache, caches)
-}
-
-/// `Hyp.applySimpResult hyp result`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Hyp.applySimpResult", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn entry_hyp_apply_simp_result(
-    s: &mut SymM<'_>,
-    hyp: Hyp,
-    result: lean_types::lean::meta::sym::simp::simp_m::Result,
-) -> Res<Hyp> {
-    hyp_apply_simp_result(s, &hyp, &result)
-}
-
-/// `Hyp.applyDSimpResult hyp result`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Hyp.applyDSimpResult", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_hyp_apply_dsimp_result(
-    _s: &mut SymM<'_>,
-    hyp: Hyp,
-    result: &lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
-) -> Res<Hyp> {
-    Ok(hyp_apply_dsimp_result(&hyp, result))
-}
-
-/// `PreProcessM.simpHyp cacheId methods config hyp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpHyp", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-pub fn entry_simp_hyp(
-    m: &mut PreProcessM<'_>,
-    cache_id: SimpCacheId,
-    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
-    config: lean_types::lean::meta::sym::simp::simp_m::Config,
-    hyp: Hyp,
-) -> Res<Hyp> {
-    simp_hyp(m, cache_id, &methods, &config, &hyp)
-}
-
-/// `PreProcessM.dsimpHyp cacheId methods config hyp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dsimpHyp", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-pub fn entry_dsimp_hyp(
-    m: &mut PreProcessM<'_>,
-    cache_id: DSimpCacheId,
-    methods: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
-    config: lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
-    hyp: Hyp,
-) -> Res<Hyp> {
-    dsimp_hyp(m, cache_id, &methods, &config, &hyp)
-}
-
-/// `PreProcessM.mapSimpHyps methods config`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapSimpHyps", boxed)]
-pub fn entry_map_simp_hyps(
-    m: &mut PreProcessM<'_>,
-    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
-    config: lean_types::lean::meta::sym::simp::simp_m::Config,
-) -> Res<bool> {
-    map_simp_hyps(m, &methods, &config)
-}
-
-/// `PreProcessM.mapDSimpHyps methods config`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapDSimpHyps", boxed)]
-pub fn entry_map_dsimp_hyps(
-    m: &mut PreProcessM<'_>,
-    methods: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
-    config: lean_types::lean::meta::sym::d_simp::d_simp_m::Config,
-) -> Res<bool> {
-    map_dsimp_hyps(m, &methods, &config)
-}
-
-/// `Pass.fixpointPipeline passes`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Pass.fixpointPipeline", boxed)]
-pub fn entry_fixpoint_pipeline(
-    m: &mut PreProcessM<'_>,
-    passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
-) -> Res<bool> {
-    fixpoint_pipeline(m, passes)
 }
 
 /// `mvarId.withContext x` in `PreProcessM`: `x` with the goal's local context and instances,
@@ -820,18 +647,6 @@ pub fn drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
         set_caches(m, empty_caches());
     }
     Ok(())
-}
-
-/// `PreProcessM.closeTarget`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.closeTarget", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()> {
-    close_target(m, false_proof)
-}
-
-/// `PreProcessM.dropPassCaches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dropPassCaches", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
-    drop_pass_caches(m)
 }
 
 // ----- Simprocs (`Sym.Simp.Simproc` values built by the passes' lemma sets)

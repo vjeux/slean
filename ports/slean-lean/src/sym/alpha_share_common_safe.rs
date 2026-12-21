@@ -10,7 +10,7 @@ use lean_obj::{HashEq, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView, kinds as expr_kinds};
-use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context, SymState};
+use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
@@ -43,10 +43,6 @@ fn is_atom(e: &Expr) -> bool {
 }
 
 /// `hashChild e` (private): an atom's structural hash, a compound's pointer hash.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.hashChild",
-    boxed
-)]
 pub fn hash_child(e: &Expr) -> u64 {
     if is_atom(e) {
         expr_hash(e)
@@ -190,7 +186,6 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
 }
 
 /// `isGrindGadget declName`: the grind gadgets `unfoldReducible` keeps.
-#[lean_obj::lean_export("Lean.Meta.Sym.isGrindGadget", boxed)]
 pub fn is_grind_gadget(decl_name: &Name) -> bool {
     decl_name.key_eq(EQ_MATCH.get())
         || decl_name.key_eq(MATCH_COND.get())
@@ -215,55 +210,12 @@ pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name
         && !crate::core::proj_fns::is_projection_fn(env.clone(), decl_name.clone())
 }
 
-/// `isReducible ctx declName` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible",
-    boxed
-)]
-pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
-    is_reducible_ref(&ctx, &decl_name)
-}
-
 pub(crate) fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
     ctx.check_reducible() && is_unfold_reducible_candidate_ref(ctx.env(), decl_name)
 }
 
-/// `go e` (private), on its `EStateM Unit State` result.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go", boxed)]
-pub fn go(e: Expr, ctx: &Context, s: SymState) -> EResult<lean_obj::Obj, SymState, Expr> {
-    let cache = s.map().clone();
-    let mut set_obj = s.set().clone();
-    drop(s);
-    let (res, cache) = crate::sym::sym_store::alpha_share_go_obj(&mut set_obj, ctx, cache, &e);
-    let st = SymState::mk(cache, set_obj);
-    match res {
-        Some(r) => EResult::ok(r, st),
-        None => EResult::error(lean_obj::Obj::boxed(0), st),
-    }
-}
-
-/// `save e r` (private), on its `EStateM Unit State` result.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.save",
-    boxed,
-    red_arg(x0, x1, x3)
-)]
-pub fn save(
-    e: Expr,
-    r: Expr,
-    _ctx: &Context,
-    s: SymState,
-) -> EResult<lean_obj::Obj, SymState, Expr> {
-    let cache = s.map().clone();
-    let mut set_obj = s.set().clone();
-    drop(s);
-    let (r, cache) = crate::sym::sym_store::alpha_save_st_obj(&mut set_obj, cache, &e, r);
-    EResult::ok(r, SymState::mk(cache, set_obj))
-}
-
 /// `shareCommonAlpha e cache`: `e` maximally shared up to alpha-equivalence; on a failed check,
 /// the cache accumulated so far.
-#[lean_obj::lean_export("Lean.Meta.Sym.shareCommonAlpha", boxed)]
 pub fn share_common_alpha(
     e: Expr,
     cache: Cache,
@@ -283,28 +235,7 @@ pub fn share_common_alpha(
     }
 }
 
-/// `saveInc e` (private), on its `AlphaShareCommonM` result.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.saveInc",
-    boxed,
-    red_arg(x0, x2)
-)]
-pub fn save_inc(
-    e: Expr,
-    _ctx: &Context,
-    s: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    let mut set_obj = s.set().clone();
-    drop(s);
-    let r = crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e);
-    EResult::ok(r, AlphaShareCommonState::mk(set_obj))
-}
-
 /// `shareCommonAlphaInc.go e` (private), on its `AlphaShareCommonM` result.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.shareCommonAlphaInc.go",
-    boxed
-)]
 pub fn share_common_alpha_inc_go(
     e: Expr,
     ctx: &Context,
@@ -324,7 +255,6 @@ pub fn share_common_alpha_inc_go(
 }
 
 /// `shareCommonAlphaInc e`: incremental hash-consing for terms built around shared subterms.
-#[lean_obj::lean_export("Lean.Meta.Sym.shareCommonAlphaInc", boxed)]
 pub fn share_common_alpha_inc(
     e: Expr,
     ctx: &Context,

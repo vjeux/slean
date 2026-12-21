@@ -34,7 +34,6 @@ pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `instantiateMVarsIfMVarAppS e`: only when the head of `e` is a metavariable.
-#[lean_obj::lean_export("Lean.Meta.Sym.instantiateMVarsIfMVarAppS", boxed)]
 pub fn instantiate_mvars_if_mvar_app_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let mut f = &e;
     while let ExprView::App { r#fn, .. } = f.view() {

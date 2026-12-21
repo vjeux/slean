@@ -5,19 +5,13 @@
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
 
-use crate::sym::alpha_share_builder::{Builder, ShareCommon, lift_builder, mk_bvar_s};
+use crate::sym::alpha_share_builder::{ShareCommon, lift_builder, mk_bvar_s};
 use crate::sym::replace_s::replace_s_prime;
 use lean_obj::Nat;
-use lean_types::init::prelude::Result as EResult;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
-
-type Cache = HashMap<ExprPtr, Expr>;
 
 /// A Nat argument as a `usize`: indices and offsets past `usize` cannot occur (they would
 /// exceed memory), and saturate.
@@ -91,21 +85,6 @@ pub fn lift_loose_bvars_s(
     lift_builder(s, |b| lift_loose_bvars_s_prime(b, e, start, d))
 }
 
-/// The C entry of `lowerLooseBVarsS'` (`AlphaShareBuilderM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.lowerLooseBVarsS'", boxed)]
-pub fn entry_lower_loose_bvars_s_prime(
-    e: Expr,
-    s: &Nat,
-    d: &Nat,
-    debug: bool,
-    _ctx: &ShareCtx,
-    st: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    Builder::run(debug, st, |b| {
-        lower_loose_bvars_s_prime(b, &e, small(s), small(d))
-    })
-}
-
 /// The C entry of `lowerLooseBVarsS` (`SymM`).
 #[lean_obj::lean_export("Lean.Meta.Sym.lowerLooseBVarsS", boxed)]
 pub fn entry_lower_loose_bvars_s(
@@ -115,21 +94,6 @@ pub fn entry_lower_loose_bvars_s(
     d: Nat,
 ) -> Result<Expr, Exception> {
     lower_loose_bvars_s(s, &e, small(&start), small(&d))
-}
-
-/// The C entry of `liftLooseBVarsS'` (`AlphaShareBuilderM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.liftLooseBVarsS'", boxed)]
-pub fn entry_lift_loose_bvars_s_prime(
-    e: Expr,
-    s: &Nat,
-    d: &Nat,
-    debug: bool,
-    _ctx: &ShareCtx,
-    st: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    Builder::run(debug, st, |b| {
-        lift_loose_bvars_s_prime(b, &e, small(s), small(d))
-    })
 }
 
 /// The C entry of `liftLooseBVarsS` (`SymM`).

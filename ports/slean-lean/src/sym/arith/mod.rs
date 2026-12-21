@@ -6,7 +6,6 @@ pub mod eval_num;
 pub mod functions;
 pub mod insts;
 pub mod monad;
-pub mod monad_insts;
 
 pub mod norm;
 pub mod norm_startup;

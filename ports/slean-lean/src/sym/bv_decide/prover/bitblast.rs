@@ -85,20 +85,6 @@ fn mk_aux_decl_core(
     )
 }
 
-/// `mkAuxDecl name value type`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl",
-    boxed
-)]
-pub fn entry_mk_aux_decl(
-    c: &mut lean_types::monad::CoreM<'_>,
-    name: Name,
-    value: Expr,
-    ty: Expr,
-) -> Res<()> {
-    mk_aux_decl_core(c, &name, value, ty)
-}
-
 /// `LratCert.toReflectionProof cert ctx reflectionResult` (private): the expression and the
 /// certificate as auxiliary definitions, and `unsat_of_verifyBVExpr_eq_true` over the native
 /// evaluation of `verifyBVExpr`.
@@ -226,20 +212,6 @@ pub fn lrat_checker(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `LratCert.toReflectionProof cert ctx reflectionResult`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof",
-    boxed
-)]
-pub fn entry_to_reflection_proof(
-    m: &mut MetaM<'_>,
-    cert: LString,
-    ctx: TacticContext,
-    rr: ReflectionResult,
-) -> Res<Expr> {
-    to_reflection_proof(m, &cert, &ctx, &rr)
-}
 
 /// `lratChecker ctx goal reflectionResult`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratChecker", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]

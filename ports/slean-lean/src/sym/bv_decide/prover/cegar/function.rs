@@ -593,68 +593,6 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
 // ---------------------------------------------------------------------------------------------
 // Entries
 
-use lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::{
-    Entry as FnEntry, FunModel,
-};
-
-/// `FunModel.Entry.new`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.new"
-)]
-pub fn entry_entry_new(args: LArray<PackedBitVec>, value: PackedBitVec, fun_expr: Expr) -> FnEntry {
-    FnEntry::from_obj(entry_new(args, value, fun_expr))
-}
-
-/// `FunModel.Entry.insert`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.insert"
-)]
-pub fn entry_entry_insert(
-    entry: FnEntry,
-    args: LArray<PackedBitVec>,
-    value: PackedBitVec,
-    fun_expr: Expr,
-) -> FnEntry {
-    FnEntry::from_obj(entry_insert(entry.into_obj(), args, value, fun_expr))
-}
-
-/// `FunModel.findConflictWith?`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.findConflictWith?",
-    boxed
-)]
-pub fn entry_find_conflict_with(
-    model: &FunModel,
-    f: &Expr,
-    args: &LArray<PackedBitVec>,
-    value: &PackedBitVec,
-) -> lean_types::Option<Expr> {
-    match find_conflict_with(model.obj(), f, args, value) {
-        Some(e) => lean_types::Option::some(e),
-        None => lean_types::Option::none(),
-    }
-}
-
-/// `FunModel.insert`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.insert"
-)]
-pub fn entry_fun_model_insert(
-    model: FunModel,
-    f: Expr,
-    args: LArray<PackedBitVec>,
-    value: PackedBitVec,
-    fun_expr: Expr,
-) -> FunModel {
-    FunModel::from_obj(fun_model_insert(
-        model.into_obj(),
-        &f,
-        args,
-        value,
-        fun_expr,
-    ))
-}
-
 /// `addFunctionCongruenceLemma`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma",

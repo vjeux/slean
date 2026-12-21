@@ -165,14 +165,6 @@ pub fn ensure_has_default(alts: &LArray<Alt>) -> LArray<Alt> {
 pub mod entries {
     use super::*;
 
-    /// `Code.simpCase`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Code.simpCase",
-        boxed
-    )]
-    pub fn code_simp_case(m: &mut CompilerM<'_>, code: Code) -> Res<Code> {
-        super::code_simp_case(m, &code)
-    }
     /// `Decl.simpCase`.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Decl.simpCase",
@@ -184,14 +176,6 @@ pub mod entries {
     /// `ensureHasDefault`.
     pub fn ensure_has_default(alts: LArray<Alt>) -> LArray<Alt> {
         super::ensure_has_default(&alts)
-    }
-    /// `filterUnreachable`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.filterUnreachable",
-        boxed
-    )]
-    pub fn filter_unreachable(alts: &LArray<Alt>) -> LArray<Alt> {
-        LArray::from_vec(super::filter_unreachable(alts))
     }
 }
 

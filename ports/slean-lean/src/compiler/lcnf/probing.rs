@@ -246,19 +246,6 @@ filter_by!(
     "filterByUnreach"
 );
 
-/// `Probe.sum`: `#[data.foldl (· + ·) 0]`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Probe.sum",
-    boxed,
-    red_arg(x0, void),
-    red_arg_boxed
-)]
-pub fn sum(_m: &mut CompilerM<'_>, data: LArray<Nat>) -> Res<LArray<Nat>> {
-    Ok(LArray::from_vec(vec![
-        data.iter().fold(Nat::from_u64(0), |a, b| a.add(b)),
-    ]))
-}
-
 lean_obj::import! {
     /// `Probe.toPass`'s `run` (its lambda, over the probe and the `ToString` instance; the other
     /// fixed arguments are the compiled code's monad instances, which the port does not use).

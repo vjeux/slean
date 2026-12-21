@@ -95,9 +95,6 @@ fn with_key_ops<T>(f: impl FnOnce(&slean_rt::containers::key::Instances<'_>) -> 
 /// holds then leaves its map unique, and the insert updates it in place. Inserting into the map
 /// while the structure still held it copied the whole bucket array per insert, quadratic in an
 /// SCC's declarations (a 1,000-entry list literal makes 3,001 after `extractClosed`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert"
-)]
 pub fn param_map_insert(pm: ParamMap, k: Key, ps: LArray<Param>) -> ParamMap {
     let (map, annotated) = (pm.map().as_obj().clone(), pm.annotated_borrows().clone());
     drop(pm);
@@ -109,9 +106,6 @@ pub fn param_map_insert(pm: ParamMap, k: Key, ps: LArray<Param>) -> ParamMap {
 
 /// `ParamMap.erase pm k` (private, `@[inline]`): `{ pm with map := pm.map.erase k }`, in place as
 /// [`param_map_insert`] is.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.erase"
-)]
 pub fn param_map_erase(pm: ParamMap, k: Key) -> ParamMap {
     let (map, annotated) = (pm.map().as_obj().clone(), pm.annotated_borrows().clone());
     drop(pm);
@@ -1164,17 +1158,6 @@ fn infer_core(m: &mut CompilerM<'_>, decls: LArray<Decl>, keep_lean: bool) -> Re
     Ok(pm)
 }
 
-/// `Lean.Compiler.LCNF.infer`: the parameter map of the SCC `decls`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer",
-    boxed
-)]
-pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
-    Ok(infer_core(m, decls, true)?
-        .lean
-        .expect("infer_core(keep_lean=true) builds lean ParamMap"))
-}
-
 /// Apply inferred borrow annotations from a Rust index directly (spec 023 FR71).
 fn apply_index(
     m: &mut CompilerM<'_>,
@@ -1203,26 +1186,6 @@ fn apply_index(
         );
     }
     Ok(LArray::from_vec(out))
-}
-
-/// `Lean.Compiler.LCNF.apply`: the inferred borrow flags applied to the SCC.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply",
-    boxed
-)]
-pub fn apply(m: &mut CompilerM<'_>, decls: LArray<Decl>, map: ParamMap) -> Res<LArray<Decl>> {
-    let index: HashMap<RKey, LArray<Param>> = slean_rt::containers::hash_map::raw::fold(
-        map.map().as_obj(),
-        HashMap::default(),
-        |mut acc, k, v| {
-            acc.insert(
-                RKey::of_lean(Key::cast_ref(k)),
-                LArray::<Param>::cast_ref(v).clone(),
-            );
-            acc
-        },
-    );
-    apply_index(m, decls, &index)
 }
 
 /// `apply.updateParams` (zipped: the shorter length).

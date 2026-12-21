@@ -22,7 +22,6 @@ fn int(n: i64) -> Int {
 }
 
 /// `Mon.sharesVar m₁ m₂`: whether the monomials share a variable.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.sharesVar", boxed)]
 pub fn mon_shares_var(mut m1: &Mon, mut m2: &Mon) -> bool {
     loop {
         let (MonView::Mult { p: pw1, m: r1 }, MonView::Mult { p: pw2, m: r2 }) =
@@ -57,7 +56,6 @@ pub fn mon_lcm(m1: &Mon, m2: &Mon) -> Mon {
 }
 
 /// `Mon.divides m₁ m₂`: whether `m₁` divides `m₂`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.divides", boxed)]
 pub fn mon_divides(mut m1: &Mon, mut m2: &Mon) -> bool {
     loop {
         match (m1.view(), m2.view()) {
@@ -98,33 +96,6 @@ pub fn mon_div(m1: &Mon, m2: &Mon) -> Mon {
                 Ordering::Greater => Mon::unit(),
             }
         }
-    }
-}
-
-/// `Mon.coprime m₁ m₂`: whether the monomials have no variable in common.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.coprime", boxed)]
-pub fn mon_coprime(mut m1: &Mon, mut m2: &Mon) -> bool {
-    loop {
-        let (MonView::Mult { p: pw1, m: r1 }, MonView::Mult { p: pw2, m: r2 }) =
-            (m1.view(), m2.view())
-        else {
-            return true;
-        };
-        match pw1.x().cmp(pw2.x()) {
-            Ordering::Equal => return false,
-            Ordering::Less => m1 = r1,
-            Ordering::Greater => m2 = r2,
-        }
-    }
-}
-
-/// `Poly.mulConst' p k char?`.
-pub fn poly_mul_const_c(p: Poly, k: &Int, char: &LOption<Nat>) -> Poly {
-    match char.get() {
-        Some(c) => {
-            slean_init::tactics::init::grind::ring::comm_solver::mul_const_c(k, p, c.clone())
-        }
-        None => slean_init::tactics::init::grind::ring::comm_solver::mul_const(k, p),
     }
 }
 
@@ -178,7 +149,6 @@ pub fn poly_spol(p1: &Poly, p2: &Poly, char: &LOption<Nat>) -> SPolResult {
 }
 
 /// `Poly.degree p`: the degree of the leading monomial.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.degree", boxed)]
 pub fn poly_degree(p: &Poly) -> Nat {
     match p.view() {
         PolyView::Num { .. } => nat(0),
@@ -201,13 +171,11 @@ fn terms(mut p: &Poly) -> (Vec<(&Int, &Mon)>, &Int) {
 }
 
 /// `Poly.numTerms p`: the number of monomials.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.numTerms", boxed)]
 pub fn poly_num_terms(p: &Poly) -> Nat {
     nat(terms(p).0.len())
 }
 
 /// `Poly.divides p m`: whether `p`'s leading monomial divides `m`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.divides", boxed)]
 pub fn poly_divides(p: &Poly, m: &Mon) -> bool {
     match p.view() {
         PolyView::Num { .. } => true,
@@ -216,7 +184,6 @@ pub fn poly_divides(p: &Poly, m: &Mon) -> bool {
 }
 
 /// `Poly.lc p`: the leading coefficient.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.lc", boxed)]
 pub fn poly_lc(p: &Poly) -> Int {
     match p.view() {
         PolyView::Num { k } | PolyView::Add { k, .. } => k.clone(),
@@ -224,7 +191,6 @@ pub fn poly_lc(p: &Poly) -> Int {
 }
 
 /// `Poly.lm p`: the leading monomial.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.lm", boxed)]
 pub fn poly_lm(p: &Poly) -> Mon {
     match p.view() {
         PolyView::Num { .. } => Mon::unit(),
@@ -233,63 +199,27 @@ pub fn poly_lm(p: &Poly) -> Mon {
 }
 
 /// `Poly.isZero p`: whether `p` is `.num 0`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.isZero", boxed)]
 pub fn poly_is_zero(p: &Poly) -> bool {
     matches!(p.view(), PolyView::Num { k } if *k == int(0))
 }
 
 /// `Poly.getConst p`: the constant term.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.getConst", boxed)]
 pub fn poly_get_const(p: &Poly) -> Int {
     terms(p).1.clone()
 }
 
 /// `Poly.checkCoeffs p`: whether no monomial has coefficient 0.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.checkCoeffs", boxed)]
 pub fn poly_check_coeffs(p: &Poly) -> bool {
     let zero = int(0);
     terms(p).0.iter().all(|(k, _)| **k != zero)
 }
 
 /// `Poly.checkNoUnitMon p`: whether no monomial is `.unit`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.checkNoUnitMon", boxed)]
 pub fn poly_check_no_unit_mon(p: &Poly) -> bool {
     terms(p)
         .0
         .iter()
         .all(|(_, m)| !matches!(m.view(), MonView::Unit))
-}
-
-/// `Mon.size m`: the number of powers.
-fn mon_len(mut m: &Mon) -> usize {
-    let mut n = 0;
-    while let MonView::Mult { p: _, m: rest } = m.view() {
-        n += 1;
-        m = rest;
-    }
-    n
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.size", boxed)]
-pub fn mon_size(m: &Mon) -> Nat {
-    nat(mon_len(m))
-}
-
-/// `Poly.size p`: one per power and per term, plus one for the constant.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.size", boxed)]
-pub fn poly_size(p: &Poly) -> Nat {
-    nat(terms(p)
-        .0
-        .iter()
-        .map(|(_, m)| mon_len(m) + 1)
-        .sum::<usize>()
-        + 1)
-}
-
-/// `Poly.length p`: the number of monomials.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.length", boxed)]
-pub fn poly_length(p: &Poly) -> Nat {
-    nat(terms(p).0.len())
 }
 
 /// `Power.toExpr pw`: `x` or `x ^ k`.
@@ -348,24 +278,8 @@ pub fn entry_mon_lcm(m1: Mon, m2: Mon) -> Mon {
     mon_lcm(&m1, &m2)
 }
 
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.div")]
 pub fn entry_mon_div(m1: Mon, m2: Mon) -> Mon {
     mon_div(&m1, &m2)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConst'", boxed)]
-pub fn entry_poly_mul_const_c(p: Poly, k: &Int, char: LOption<Nat>) -> Poly {
-    poly_mul_const_c(p, k, &char)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon'", boxed)]
-pub fn entry_poly_mul_mon_c(p: Poly, k: &Int, m: Mon, char: LOption<Nat>) -> Poly {
-    poly_mul_mon_c(p, k, m, &char)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine'")]
-pub fn entry_poly_combine_c(p1: Poly, p2: Poly, char: LOption<Nat>) -> Poly {
-    poly_combine_c(p1, p2, &char)
 }
 
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.spol")]
@@ -373,79 +287,4 @@ pub fn entry_poly_spol(p1: Poly, p2: Poly, char: LOption<Nat>) -> SPolResult {
     poly_spol(&p1, &p2, &char)
 }
 
-#[lean_obj::lean_export("Lean.Grind.CommRing.Power.toExpr")]
-pub fn entry_power_to_expr(pw: Power) -> Expr {
-    power_to_expr(&pw)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.toExpr")]
-pub fn entry_mon_to_expr(m: Mon) -> Expr {
-    mon_to_expr(&m)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr")]
-pub fn entry_poly_to_expr(p: Poly) -> Expr {
-    poly_to_expr(&p)
-}
-
 // ----- The `where` helpers' entries.
-
-/// `Poly.numTerms.go p acc`: `acc` plus the number of monomials of `p`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.numTerms.go",
-    boxed
-)]
-pub fn poly_num_terms_go(p: &Poly, acc: Nat) -> Nat {
-    acc.add(&poly_num_terms(p))
-}
-
-/// `Mon.toExpr.go m acc`: `acc` times the powers of `m`, left-nested.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Mon.toExpr.go")]
-pub fn mon_to_expr_go(m: Mon, acc: Expr) -> Expr {
-    let mut acc = acc;
-    let mut m = m;
-    loop {
-        let next = match m.view() {
-            MonView::Unit => return acc,
-            MonView::Mult { p: pw, m: rest } => {
-                acc = Expr::mul(acc, power_to_expr(pw));
-                rest.clone()
-            }
-            _ => unreachable!("Mon has two constructors"),
-        };
-        m = next;
-    }
-}
-
-/// `Poly.toExpr.goTerm k m`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm"
-)]
-pub fn poly_to_expr_go_term(k: Int, m: Mon) -> Expr {
-    term_to_expr(&k, &m)
-}
-
-/// `Poly.toExpr.go p acc`: `acc` plus the terms of `p`, left-nested, the constant last unless it
-/// is `0`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.go")]
-pub fn poly_to_expr_go(p: Poly, acc: Expr) -> Expr {
-    let mut acc = acc;
-    let mut p = p;
-    loop {
-        let next = match p.view() {
-            PolyView::Num { k } => {
-                return if *k == int(0) {
-                    acc
-                } else {
-                    Expr::add(acc, Expr::num(k.clone()))
-                };
-            }
-            PolyView::Add { k, v: m, p: rest } => {
-                acc = Expr::add(acc, term_to_expr(k, m));
-                rest.clone()
-            }
-            _ => unreachable!("Poly has two constructors"),
-        };
-        p = next;
-    }
-}

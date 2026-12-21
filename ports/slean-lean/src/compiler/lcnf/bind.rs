@@ -313,8 +313,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_instMonadCodeBindStateRefT_x27OfSTWorld___redArg___lam__0" / 3;
     pub pap fn state_ref_t_lam_1_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l_Lean_Compiler_LCNF_instMonadCodeBindStateRefT_x27OfSTWorld___redArg___lam__1___boxed" / 5;
-    pub pap fn compiler_m_code_bind_pap() -> lean_obj::closure::Closure =
-        "l_Lean_Compiler_LCNF_CompilerM_codeBind___boxed" / 8;
 }
 
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).
@@ -345,16 +343,6 @@ pub mod entries {
 
     pub fn decl_eta_expand(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         super::decl_eta_expand(m, decl)
-    }
-
-    /// `instMonadCodeBindReaderT`: `codeBind c f ctx := c.bind fun fvarId => f fvarId ctx`.
-    /// `instMonadCodeBindCompilerM`: `CompilerM.codeBind` (a closed term).
-    #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.instMonadCodeBindCompilerM",
-        module = "Lean.Compiler.LCNF.Bind"
-    )]
-    pub fn inst_monad_code_bind_compiler_m() -> MonadCodeBind<Obj> {
-        MonadCodeBind::from_obj(compiler_m_code_bind_pap().into_obj())
     }
 
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindReaderT", erased = [0, 1], red_arg(x2))]

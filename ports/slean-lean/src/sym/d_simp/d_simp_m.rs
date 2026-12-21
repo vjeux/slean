@@ -84,14 +84,7 @@ pub fn throw_error<T>(d: &mut DSimpM<'_>, msg: MessageData) -> Res<T> {
     Err(Exception::error(r, msg))
 }
 
-/// `getMethods`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.getMethods", boxed)]
-pub fn get_methods(d: &mut DSimpM<'_>) -> Res<Methods> {
-    Ok(d.ctx().clone())
-}
-
 /// `getConfig`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.getConfig", boxed)]
 pub fn get_config(d: &mut DSimpM<'_>) -> Res<Config> {
     Ok(d.inner().ctx().config().clone())
 }
@@ -105,14 +98,12 @@ pub fn call_dsimproc(d: &mut DSimpM<'_>, f: &lean_obj::Obj, e: Expr) -> Res<DRes
 }
 
 /// `pre e`: the `pre` method on `e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.pre", boxed)]
 pub fn pre(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     let f = d.ctx().pre().clone();
     call_dsimproc(d, &f, e)
 }
 
 /// `post e`: the `post` method on `e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.post", boxed)]
 pub fn post(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     let f = d.ctx().post().clone();
     call_dsimproc(d, &f, e)
@@ -211,21 +202,6 @@ pub fn with_let_decl_s<R>(
     with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
 }
 
-/// `getConfig._redArg ctx`: the compiler's reduced form of [`get_config`] (only the
-/// `DSimpM` context is read).
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.getConfig._redArg", world, boxed)]
-pub fn get_config_red_arg(ctx: &lean_obj::Obj) -> lean_obj::Obj {
-    // `Context` has one field, so the context is its `Config`.
-    lean_obj::closure::est_out(Ok(ctx.clone()))
-}
-
-/// `getMethods._redArg methodsRef`: the compiler's reduced form of [`get_methods`] (the
-/// methods reference is the methods).
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.getMethods._redArg", world, boxed)]
-pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::closure::est_out(Ok(methods_ref.clone()))
-}
-
 // ----- `MethodsRef` (`MethodsRefPointed`, `Methods.toMethodsRef`, `MethodsRef.toMethods`):
 // a `Methods` behind an opaque type, converted by `unsafeCast` both ways.
 
@@ -236,18 +212,6 @@ pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
 )]
 pub fn methods_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
-}
-
-/// `Methods.toMethodsRefImpl m` (`Methods.toMethodsRef`'s implementation): `unsafeCast m`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl", boxed)]
-pub fn methods_to_methods_ref_impl(m: &Methods) -> lean_obj::Obj {
-    m.clone().into_obj()
-}
-
-/// `MethodsRef.toMethodsImpl m` (`MethodsRef.toMethods`'s implementation): `unsafeCast m`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl", boxed)]
-pub fn methods_ref_to_methods_impl(m: &lean_obj::Obj) -> Methods {
-    Methods::from_obj(m.clone())
 }
 
 // ----- `DSimpM.run`, `DSimpM.run'` and `Sym.dsimp`: a `DSimpM` computation run from `SymM`.
@@ -297,19 +261,6 @@ pub fn d_simp_m_run_prime<R>(
     d_simp_m_run(s, methods, config, st, f).map(|(r, _)| r)
 }
 
-/// `Sym.dsimp e methods config`: `e` simplified in a fresh `DSimpM` run (`e` itself when it is
-/// unchanged).
-pub fn sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: &Methods, config: Config) -> Res<Expr> {
-    use lean_types::lean::meta::sym::d_simp::d_simp_m::ResultView;
-    let r = d_simp_m_run_prime(s, methods, config, |d| {
-        crate::sym::d_simp::main::dsimp_impl(d, e.clone())
-    })?;
-    Ok(match r.view() {
-        ResultView::Step { e_prime, .. } => e_prime.clone(),
-        ResultView::Rfl { .. } | ResultView::_Phantom(..) => e,
-    })
-}
-
 /// `DSimpM.run x methods config s` for a compiled `x`.
 #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimpM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_d_simp_m_run(
@@ -338,34 +289,6 @@ pub fn entry_d_simp_m_run_prime(
     d_simp_m_run_prime(s, &methods, config, |d| {
         x.call(d, Vec::new()).map_err(Exception::from_obj)
     })
-}
-
-/// `Sym.dsimp e methods config`.
-#[lean_obj::lean_export("Lean.Meta.Sym.dsimp", boxed)]
-pub fn entry_sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<Expr> {
-    sym_dsimp(s, e, &methods, config)
-}
-
-/// `instance : Inhabited (DSimpM α) where default := throwError "<default>"`
-/// (`Lean/Meta/Sym/DSimp/DSimpM.lean`), its `_redArg` (the type erased): the action that throws it.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg", world, boxed)]
-pub fn inst_inhabited_d_simp_m_red_arg() -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(vec![], 0, |d, _, _| {
-        crate::sym::sym_m::throw_error::<lean_obj::Obj>(
-            d.inner_mut().inner_mut(),
-            crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_obj::LString::new(
-                "<default>",
-            ))),
-        )
-        .map_err(lean_obj::Value::into_obj)
-    })
-    .into_obj()
-}
-
-/// `instInhabitedDSimpM α`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instInhabitedDSimpM", erased = [0])]
-pub fn inst_inhabited_d_simp_m() -> lean_obj::Obj {
-    inst_inhabited_d_simp_m_red_arg()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

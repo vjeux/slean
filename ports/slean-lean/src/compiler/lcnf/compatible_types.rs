@@ -213,22 +213,6 @@ pub fn compatible_types(
 pub mod entries {
     use super::*;
 
-    /// `compatibleTypesFull.etaExpand? e`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.CompatibleTypes.0.Lean.Compiler.LCNF.InferType.Pure.compatibleTypesFull.etaExpand?",
-        boxed
-    )]
-    pub fn eta_expand_q(
-        r: &mut lean_types::monad::LcnfInferTypeM<'_>,
-        e: Expr,
-    ) -> Res<lean_types::Option<Expr>> {
-        let l = r.ctx().clone();
-        Ok(lean_types::Option::from_option(super::eta_expand_q(
-            r.inner_mut(),
-            &l,
-            &e,
-        )?))
-    }
     #[allow(dead_code)]
     fn _e() -> LocalContext {
         empty_lctx()

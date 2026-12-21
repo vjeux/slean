@@ -405,25 +405,11 @@ fn split<'b, 'a>(m: &'b mut PolyM<'a>) -> (PolyConfig, &'b mut SymM<'a>) {
     (cfg, m.inner_mut())
 }
 
-/// `addConst p k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.addConst", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_add_const(m: &mut PolyM<'_>, p: Poly, k: &Int) -> Res<LOption<Poly>> {
-    let (cfg, _) = split(m);
-    Ok(LOption::some(add_const(&cfg, p, k)))
-}
-
 /// `mulConst k p`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.mulConst", boxed, red_arg(x0 borrowed, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_mul_const(m: &mut PolyM<'_>, k: &Int, p: Poly) -> Res<LOption<Poly>> {
     let (cfg, _) = split(m);
     Ok(LOption::some(mul_const(&cfg, k, p)))
-}
-
-/// `mulMon k m p`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.mulMon", boxed, red_arg(x0 borrowed, x1, x2, x3 borrowed, void), red_arg_boxed)]
-pub fn entry_mul_mon(m: &mut PolyM<'_>, k: &Int, mon: Mon, p: Poly) -> Res<LOption<Poly>> {
-    let (cfg, _) = split(m);
-    Ok(LOption::some(mul_mon(&cfg, k, mon, p)))
 }
 
 /// `combine p₁ p₂`.
@@ -438,13 +424,6 @@ pub fn entry_combine(m: &mut PolyM<'_>, p1: Poly, p2: Poly) -> Res<LOption<Poly>
 pub fn entry_mul(m: &mut PolyM<'_>, p1: Poly, p2: Poly) -> Res<LOption<Poly>> {
     let (cfg, s) = split(m);
     Ok(LOption::from_option(mul(s, &cfg, &p1, &p2)?))
-}
-
-/// `pow p k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.pow", boxed)]
-pub fn entry_pow(m: &mut PolyM<'_>, p: Poly, k: &Nat) -> Res<LOption<Poly>> {
-    let (cfg, s) = split(m);
-    Ok(LOption::from_option(pow(s, &cfg, &p, k)?))
 }
 
 /// `numNode n`.
@@ -466,18 +445,4 @@ pub fn entry_pow_node(m: &mut PolyM<'_>, a: RingExpr, pa: Poly, k: Nat) -> Res<L
 pub fn entry_to_poly_q(m: &mut PolyM<'_>, e: RingExpr) -> Res<LOption<Poly>> {
     let (cfg, s) = split(m);
     Ok(LOption::from_option(to_poly_q(s, &cfg, &e)?))
-}
-
-/// `PolyM.run x cfg`: the `PolyM` action `x` (a compiled closure) run with the configuration
-/// `cfg`, `none` when it fails.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.PolyM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_poly_m_run(
-    s: &mut SymM<'_>,
-    x: lean_obj::Obj,
-    cfg: PolyConfig,
-) -> Res<LOption<lean_obj::Obj>> {
-    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-        .call(s, vec![cfg.into_obj()])
-        .map(LOption::from_obj)
-        .map_err(Exception::from_obj)
 }

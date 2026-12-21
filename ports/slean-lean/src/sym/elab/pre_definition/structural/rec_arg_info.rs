@@ -3,8 +3,6 @@
 
 use crate::sym::elab::pre_definition::util::NatExt;
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::Name;
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
@@ -58,28 +56,9 @@ pub fn pick_indices_major(info: &RecArgInfo, xs: &[Expr]) -> (Vec<Expr>, Vec<Exp
 
 pub(crate) use crate::sym::elab::pre_definition::util::get_bang;
 
-/// `RecArgInfo.indName! info`.
-pub fn ind_name_bang(info: &RecArgInfo) -> Name {
-    let all = info.ind_group_inst().to_ind_group_info().all().clone();
-    match info.ind_idx().to_usize().and_then(|i| all.get(i).cloned()) {
-        Some(n) => n,
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            Name::anonymous()
-        }
-    }
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `RecArgInfo.indicesAndRecArgPos info`.
-#[lean_obj::lean_export("Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos")]
-pub fn entry_indices_and_rec_arg_pos(info: RecArgInfo) -> LArray<Nat> {
-    indices_and_rec_arg_pos(&info)
-}
-
 /// `RecArgInfo.pickIndicesMajor info xs`.
-#[lean_obj::lean_export("Lean.Elab.Structural.RecArgInfo.pickIndicesMajor")]
 pub fn entry_pick_indices_major(
     info: RecArgInfo,
     xs: LArray<Expr>,
@@ -87,12 +66,6 @@ pub fn entry_pick_indices_major(
     let v: Vec<Expr> = xs.iter().cloned().collect();
     let (a, b) = pick_indices_major(&info, &v);
     lean_types::Prod::new(LArray::from_vec(a), LArray::from_vec(b))
-}
-
-/// `RecArgInfo.indName! info`.
-#[lean_obj::lean_export("Lean.Elab.Structural.RecArgInfo.indName!", boxed)]
-pub fn entry_ind_name_bang(info: &RecArgInfo) -> Name {
-    ind_name_bang(info)
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

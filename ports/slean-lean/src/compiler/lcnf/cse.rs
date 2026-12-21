@@ -325,44 +325,6 @@ pub mod entries {
     use lean_obj::{Obj, Value};
     use lean_types::monad::CseM;
 
-    /// Lean's map and substitution, taken out of the cell (so their updates are in place).
-    fn take(m: &mut CseM<'_>) -> (LMap, HashMap<FVarId, Arg>) {
-        let mut out = None;
-        m.state().update(|s| {
-            out = Some((s.map().clone(), s.subst().clone()));
-            s.with_map(Obj::boxed(0)).with_subst(Obj::boxed(0))
-        });
-        let (map, subst) = out.expect("CSE: the state");
-        (LMap::from_obj(map), HashMap::from_obj(subst))
-    }
-
-    /// The map and substitution back in the cell.
-    fn put(m: &mut CseM<'_>, map: LMap, subst: HashMap<FVarId, Arg>) {
-        m.state()
-            .update(|s| s.with_map(map.into_obj()).with_subst(subst.into_obj()));
-    }
-
-    /// `f` on a [`Cse`] over Lean's state.
-    fn with_cse<T>(
-        m: &mut CseM<'_>,
-        should_elim_fun_decls: bool,
-        f: impl FnOnce(&mut Cse, &mut CompilerM<'_>) -> Res<T>,
-    ) -> Res<T> {
-        let (map, subst) = take(m);
-        let mut cse = Cse {
-            should_elim_fun_decls,
-            map: CseMap::Lean(map),
-            subst,
-        };
-        let r = f(&mut cse, m.inner_mut());
-        let map = match cse.map {
-            CseMap::Lean(map) => map,
-            CseMap::Native { .. } => unreachable!("CSE: Lean's map"),
-        };
-        put(m, map, cse.subst);
-        r
-    }
-
     /// `instMonadFVarSubstStateMPure`'s `modifySubst f` (its `_lam_0`, LCNF/CSE.lean):
     /// `modify fun s => { s with subst := f s.subst }`.
     #[lean_obj::lean_export(
@@ -377,28 +339,6 @@ pub mod entries {
             s.with_subst(subst)
         });
         Ok(Obj::boxed(0))
-    }
-
-    /// `Code.cse.go code` (its `shouldElimFunDecls` captured).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.Code.cse.go",
-        boxed
-    )]
-    pub fn code_cse_go(m: &mut CseM<'_>, should_elim_fun_decls: bool, code: Code) -> Res<Code> {
-        with_cse(m, should_elim_fun_decls, |cse, m| cse.go(m, &code))
-    }
-
-    /// `Code.cse.goFunDecl decl` (its `shouldElimFunDecls` captured).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.Code.cse.goFunDecl",
-        boxed
-    )]
-    pub fn code_cse_go_fun_decl(
-        m: &mut CseM<'_>,
-        should_elim_fun_decls: bool,
-        decl: FunDecl,
-    ) -> Res<FunDecl> {
-        with_cse(m, should_elim_fun_decls, |cse, m| cse.fun_decl(m, &decl))
     }
 }
 

@@ -701,49 +701,6 @@ fn _uses(_: ConstantInfoView<'_>, _: bool) {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.elimMutualRecursion",
-    boxed
-)]
-pub fn entry_elim_mutual_recursion(
-    m: &mut MetaM<'_>,
-    pre_defs: LArray<PreDefinition>,
-    fixed_param_perms: FixedParamPerms,
-    xs: LArray<Expr>,
-    rec_arg_infos: LArray<RecArgInfo>,
-) -> Res<LArray<PreDefinition>> {
-    let p: Vec<_> = pre_defs.iter().cloned().collect();
-    let x: Vec<_> = xs.iter().cloned().collect();
-    let r: Vec<_> = rec_arg_infos.iter().cloned().collect();
-    Ok(LArray::from_vec(elim_mutual_recursion(
-        m,
-        &p,
-        &fixed_param_perms,
-        &x,
-        &r,
-    )?))
-}
-
-/// `inferRecArgPos preDefs termMeasure?s`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.inferRecArgPos",
-    boxed
-)]
-pub fn entry_infer_rec_arg_pos(
-    m: &mut MetaM<'_>,
-    pre_defs: LArray<PreDefinition>,
-    term_measure_qs: LArray<lean_types::Option<TerminationMeasure>>,
-) -> Res<lean_types::Prod<LArray<Nat>, lean_types::Prod<LArray<PreDefinition>, FixedParamPerms>>> {
-    let p: Vec<_> = pre_defs.iter().cloned().collect();
-    let t: Vec<_> = term_measure_qs.iter().cloned().collect();
-    let (a, b, f) = infer_rec_arg_pos(m, &p, &t)?;
-    Ok(lean_types::Prod::new(
-        LArray::from_vec(a),
-        lean_types::Prod::new(LArray::from_vec(b), f),
-    ))
-}
-
 /// `structuralRecursion docCtx preDefs termMeasure?s`: the recursive block compiled to
 /// `.brecOn`, added with its smart unfolding definitions and equation information.
 pub fn structural_recursion(
@@ -871,7 +828,6 @@ fn structural_recursion_v436(
 }
 
 /// `structuralRecursion docCtx preDefs termMeasure?s`.
-#[lean_obj::lean_export("Lean.Elab.Structural.structuralRecursion", boxed)]
 pub fn entry_structural_recursion(
     m: &mut lean_types::monad::TermM<'_>,
     doc_ctx: lean_types::Prod<
@@ -892,7 +848,6 @@ crate::name! {
 
 /// `reportTermMeasure preDef recArgPos`: with `termination_by?`, the `termination_by structural`
 /// clause of the argument found, as a "Try this:" suggestion.
-#[lean_obj::lean_export("Lean.Elab.Structural.reportTermMeasure", boxed)]
 pub fn report_term_measure(m: &mut MetaM<'_>, pre_def: PreDefinition, rec_arg_pos: Nat) -> Res<()> {
     use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
     use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasureApi;

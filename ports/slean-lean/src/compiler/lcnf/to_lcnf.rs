@@ -51,10 +51,6 @@ pub fn visit_m_data(
 
 /// `toLCNF.visitProj`: a runtime builtin structure's projection becomes its projection
 /// function's application (`Meta.mkProjection` on the field's name, visited as an application).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProj",
-    boxed
-)]
 pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
     if crate::compiler::lcnf::util::is_runtime_builtin_type(&s) {
         use lean_types::lean::structure::StructureInfoApi as _;
@@ -86,10 +82,6 @@ pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
 }
 
 /// `toLCNF.mkOverApplication`: `app` applied to the arguments past `arity`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.mkOverApplication",
-    boxed
-)]
 pub fn mk_over_application(
     m: &mut ToLcnfM<'_>,
     app: Arg,
@@ -117,31 +109,8 @@ pub fn mk_over_application(
     }
 }
 
-/// `toLCNF.etaIfUnderApplied`: eta-expanded and visited when `e` has fewer than `arity`
-/// arguments, else `k` (an `M (Arg .pure)` action).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.etaIfUnderApplied",
-    boxed
-)]
-pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -> Res<Arg> {
-    let num_args = Nat::small(e.get_app_num_args());
-    if num_args < *arity {
-        let n = arity.sub(&num_args);
-        let e = crate::compiler::lcnf::to_lcnf::eta_expand_n(m, e, n)?;
-        return crate::compiler::lcnf::to_lcnf::visit(m, e);
-    }
-    Closure::from_obj(k)
-        .call(m, Vec::new())
-        .map(Arg::from_obj)
-        .map_err(Exception::from_obj)
-}
-
 /// `toLCNF.visitAppDefaultConst`: `.const declName us args'`, the arguments visited without the
 /// expected type; a `never_extract` constant turns caching off.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppDefaultConst",
-    boxed
-)]
 pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>) -> Res<Arg> {
     let env = m.inner().inner().env();
     let ExprView::Const { decl_name, us } = f.view() else {
@@ -205,10 +174,6 @@ fn lc_proof_name() -> Name {
 }
 
 /// `isLCProof e` (ToLCNF.lean): `e.isAppOfArity ``lcProof 1`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.isLCProof",
-    boxed
-)]
 pub fn is_lc_proof(e: &Expr) -> bool {
     use slean_rt::containers::key::Key;
     match e.view() {
@@ -232,9 +197,6 @@ pub fn mk_lc_proof(p: Expr) -> Expr {
 
 /// `etaReduceImplicit e`: an implicit lambda `fun {x} => f x`, `x` not free in `f`, becomes `f`,
 /// under any nesting of implicit lambdas. `bi.isImplicit` is `.implicit` only.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.etaReduceImplicit"
-)]
 pub fn eta_reduce_implicit(e: Expr) -> Expr {
     use crate::core::rt::views::ExprUpdate;
     use lean_types::lean::expr::BinderInfo;
@@ -301,10 +263,6 @@ pub fn is_type_former_type_quick(
 /// `mustEtaExpand env e`: whether `e`'s head constant is a recursor, constructor or quotient, a
 /// `casesOn`-like or `noConfusion` declaration, a projection function or `Eq.ndrec` (Lean's `||`
 /// order).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mustEtaExpand",
-    boxed
-)]
 pub fn must_eta_expand(env: lean_types::lean::environment::LeanEnvironment, e: &Expr) -> bool {
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_rt::containers::key::Key;
@@ -572,10 +530,6 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
 /// `lambdaTelescopeImp e true false true false none k`), how many of its body's leading `∀`
 /// binders (`forallTelescope`, i.e. `forallTelescopeReducingAuxAux (reducing := false) none`), at
 /// most `maxArgs`, are proofs before the first that is not.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.countProofOverApp",
-    boxed
-)]
 pub fn count_proof_over_app(
     m: &mut lean_types::monad::MetaM<'_>,
     motive: Expr,
@@ -658,10 +612,6 @@ pub fn constant_replacer_replace_unsafe_rec_name(
 
 /// `constantReplacer.macroInline fn args`: a `@[macro_inline]` constant's value, its level
 /// parameters instantiated, beta-reduced with the arguments.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.macroInline",
-    boxed
-)]
 pub fn constant_replacer_macro_inline(
     m: &mut ToLcnfM<'_>,
     f: Expr,
@@ -719,10 +669,6 @@ pub fn constant_replacer_csimp(
 
 /// `constantReplacer e`: the first of `replaceUnsafeRecName`, `inlineMatcher`, `csimp`
 /// and `macroInline` that applies to `e`'s head and arguments.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer",
-    boxed
-)]
 pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option<Expr>> {
     let f = e.get_app_fn().clone();
     let args = LArray::from_vec(e.get_app_args());
@@ -763,10 +709,6 @@ fn get_num_head_foralls(e: &Expr) -> u64 {
 /// `mkProofOverApp.go type n vars`: `n` more proofs, each `lcProof` of the next binder type
 /// instantiated with the proofs so far, then `e.beta vars`; `throwFunctionExpected` when the type
 /// runs out of binders.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp.go",
-    boxed
-)]
 pub fn mk_proof_over_app_go(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -810,10 +752,6 @@ pub fn mk_proof_over_app_go(
 /// `mkProofOverApp e n`: `e` applied to `n` proofs. A type with fewer head foralls than `n` is
 /// first put through `forallBoundedTelescope type n mkForallFVars` (exposing foralls behind
 /// definitions).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp",
-    boxed
-)]
 pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
     use crate::meta::basic::MetaOps as _;
     let mut ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
@@ -840,10 +778,6 @@ pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) 
 /// declaration, or a computable one. The two errors (a noncomputable declaration or its
 /// `_unsafe_rec` implementation; an axiom, quotient, inductive or theorem) come from the original,
 /// whose messages are Lean's `m!`/`f!` interpolations.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.checkComputable",
-    boxed
-)]
 pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
     use lean_types::lean::environment::{
         ConstantKind, EnvExtensionApi as _, PersistentEnvExtensionApi as _,
@@ -948,10 +882,6 @@ pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
 
 /// `toLCNF.visitAppArg`: proofs and predicates erased, types and type formers as `.type`, the
 /// rest visited.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppArg",
-    boxed
-)]
 pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     if is_lc_proof(&e) {
         return Ok(Arg::erased());
@@ -972,10 +902,6 @@ pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 
 /// `toLCNF.visitLet`: the `let` spine, proofs and type formers substituted, the other values
 /// bound (iteratively; Lean recurses on the body).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLet",
-    boxed
-)]
 pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
     let (mut e, mut xs) = (e, xs);
     loop {
@@ -1015,10 +941,6 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
 }
 
 /// `toLCNF.visitApp`: a replaced constant is visited again, the rest by `visitAppCore`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp",
-    boxed
-)]
 pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     match constant_replacer(m, e.clone())?.get() {
         Some(e) => crate::compiler::lcnf::to_lcnf::visit_core(m, e.clone()),
@@ -1051,10 +973,6 @@ fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
 /// `toLCNF.visitAppCore`: an application by its head: the recursors and constructs with their
 /// own translation (Lean's visitors), cases, constructors, `noConfusion`, projection functions,
 /// else a constant's application, or an application of a visited head.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppCore",
-    boxed
-)]
 pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     let f = e.get_app_fn().clone();
     if let ExprView::Const { decl_name, .. } = f.view() {
@@ -1144,10 +1062,6 @@ fn f_name() -> Name {
 /// `toLCNF.visitLambda`: an eta-reducible implicit lambda's body visited (unless it must be
 /// eta-expanded), else an auxiliary function declaration (built in a new scope) bound in the
 /// sequence.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLambda",
-    boxed
-)]
 pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     let b = eta_reduce_implicit(e.clone());
     let env = m.inner().inner().env();
@@ -1201,10 +1115,6 @@ fn at<T: Value + Clone>(xs: &LArray<T>, i: usize) -> T {
 /// `toLCNF.visitCases`: a `casesOn` application. Lean runs `isInductivePredicateVal` and the
 /// constructor telescope with `MetaM.run'` (the default context); `liftMetaM` differs only by the
 /// local context, which those closed terms and the telescope's own variables do not depend on.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCases",
-    boxed
-)]
 pub fn visit_cases(
     m: &mut ToLcnfM<'_>,
     cases_info: lean_types::lean::meta::cases_info::CasesInfo,
@@ -1397,10 +1307,6 @@ fn name_prefix(n: &Name) -> Name {
 }
 
 /// `toLCNF.visitEqRec`: the minor premise, over-applied to the extra arguments.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitEqRec",
-    boxed
-)]
 pub fn visit_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, &e, 6, |m| {
@@ -1420,10 +1326,6 @@ pub fn visit_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 }
 
 /// `toLCNF.visitHEqRec`: as `visitEqRec`, for `HEq`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitHEqRec",
-    boxed
-)]
 pub fn visit_h_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, &e, 7, |m| {
@@ -1454,29 +1356,17 @@ fn unreachable_at(m: &mut ToLcnfM<'_>, e: &Expr, arity: usize) -> Res<Arg> {
 }
 
 /// `toLCNF.visitFalseRec`
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitFalseRec",
-    boxed
-)]
 pub fn visit_false_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     unreachable_at(m, &e, 2)
 }
 
 /// `toLCNF.visitLcUnreachable`
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLcUnreachable",
-    boxed
-)]
 pub fn visit_lc_unreachable(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     unreachable_at(m, &e, 1)
 }
 
 /// `toLCNF.visitAndIffRecCore`: the minor premise applied to proofs of both sides, then to the
 /// extra arguments.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAndIffRecCore",
-    boxed
-)]
 pub fn visit_and_iff_rec_core(m: &mut ToLcnfM<'_>, e: Expr, minor_pos: &Nat) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, &e, 5, |m| {
@@ -1498,10 +1388,6 @@ pub fn visit_and_iff_rec_core(m: &mut ToLcnfM<'_>, e: Expr, minor_pos: &Nat) -> 
 }
 
 /// `toLCNF.visitQuotLift`: `f` applied to `Quot.lcInv`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitQuotLift",
-    boxed
-)]
 pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, &e, 6, |m| {
@@ -1540,10 +1426,6 @@ pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 
 /// `toLCNF.visitProjFn`: a runtime builtin structure's projection function stays a constant's
 /// application; the others are unfolded (their value, beta-reduced) and visited.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProjFn",
-    boxed
-)]
 pub fn visit_proj_fn(
     m: &mut ToLcnfM<'_>,
     proj_info: &lean_types::lean::proj_fns::ProjectionFunctionInfo,
@@ -1588,10 +1470,6 @@ pub fn visit_proj_fn(
 
 /// `toLCNF.visitCtor`: a constructor's application, its parameters visited with
 /// `ignoreNoncomputable` on.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCtor",
-    boxed
-)]
 pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
     use lean_types::lean::declaration::ConstructorValApi;
     let arity = idx(arity);
@@ -1677,10 +1555,6 @@ fn with_inc_rec_depth(
 }
 
 /// `toLCNF.visit`: proofs and type formers erased, the rest through `visitCore`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visit",
-    boxed
-)]
 pub fn visit(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     with_inc_rec_depth(m, |m| {
         if is_lc_proof(&e) {
@@ -1699,10 +1573,6 @@ pub fn visit(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 
 /// `toLCNF.visitCore`: cached by expression, expected type and `ignoreNoncomputable` (Lean's
 /// `PHashMap` with the key's own instances), unless a `never_extract` constant turned caching off.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCore",
-    boxed
-)]
 pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     use lean_types::lean::compiler::lcnf::to_lcnf::{CacheKey, CacheKeyApi, StateApi};
     use slean_rt::containers::phash_map::raw;
@@ -1919,10 +1789,6 @@ pub fn visit_bounded_lambda_go(
 
 /// `ToLCNF.visitLambda`: the leading binders of `e` as parameters (borrowed also when the expected
 /// type's binder is), the body, and the body's expected type.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitLambda",
-    boxed
-)]
 pub fn visit_lambda_top(
     m: &mut ToLcnfM<'_>,
     e: Expr,
@@ -1939,10 +1805,6 @@ pub fn visit_lambda_top(
 
 /// `ToLCNF.visitLambda.go e xs ps eType?`: from parameters `ps` (as expressions `xs`) and the
 /// remaining expected type.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitLambda.go",
-    boxed
-)]
 pub fn visit_lambda_go(
     m: &mut ToLcnfM<'_>,
     e: Expr,
@@ -2006,10 +1868,6 @@ pub fn visit_lambda_go(
 
 /// `toLCNF.visitAlt`: a `casesOn` alternative, built in a new scope (Lean's `withNewScope` running
 /// a Rust closure), with its LCNF type.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAlt",
-    boxed
-)]
 pub fn visit_alt(
     m: &mut ToLcnfM<'_>,
     info: lean_types::lean::meta::cases_info::CasesAltInfo,
@@ -2376,10 +2234,6 @@ fn bind_go(
 
 /// `bindCases`: `cases` jumping to `jpDecl` at each exit, its `_alt.<idx>` pre join points
 /// promoted to proper join points.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.bindCases",
-    boxed
-)]
 pub fn bind_cases(
     m: &mut lean_types::monad::CompilerM<'_>,
     jp_decl: lean_types::lean::compiler::lcnf::basic::FunDecl,
@@ -2414,88 +2268,9 @@ pub fn bind_cases(
     Ok(Code::jp(jp_decl, result))
 }
 
-/// Port entries of `bindCases`' `BindCasesM` functions: Lean's `FVarIdMap (FunDecl .pure)` state
-/// read into [`AltJps`] in its order, and rebuilt with `Name.quickCmp` afterwards, also after an
-/// error.
-pub mod bind_cases_entries {
-    use super::*;
-    use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Code, FunDecl};
-    use lean_types::lean::expr::FVarId;
-    use lean_types::monad::BindCasesM;
-    use slean_rt::containers::tree_map::TreeMapExt;
-
-    type LMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, FunDecl>;
-
-    fn cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
-
-    /// The state, taken out of the cell, in its order.
-    fn take(m: &mut BindCasesM<'_>) -> AltJps {
-        let mut out = Vec::new();
-        m.state().update(|s| {
-            out = s.foldl(Vec::new(), |mut acc, k, v| {
-                acc.push((k.clone(), v.clone()));
-                acc
-            });
-            LMap::empty()
-        });
-        AltJps(out)
-    }
-
-    /// The state back in the cell.
-    fn put(m: &mut BindCasesM<'_>, s: AltJps) {
-        let map =
-            s.0.into_iter()
-                .fold(LMap::empty(), |acc, (k, v)| acc.insert(cmp, k, v));
-        m.state().update(|_| map);
-    }
-
-    /// `bindCases.go code` (its `jpDecl` captured).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.bindCases.go",
-        boxed
-    )]
-    pub fn go(m: &mut BindCasesM<'_>, jp_decl: &FunDecl, code: Code) -> Res<Code> {
-        let mut s = take(m);
-        let r = bind_go(m.inner_mut(), jp_decl, &mut s, code);
-        put(m, s);
-        r
-    }
-
-    /// `bindCases.visitAlts alts`: `go` on each alternative's code (its `jpDecl` captured).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.bindCases.visitAlts",
-        boxed
-    )]
-    pub fn visit_alts(
-        m: &mut BindCasesM<'_>,
-        jp_decl: FunDecl,
-        alts: LArray<Alt>,
-    ) -> Res<LArray<Alt>> {
-        let mut s = take(m);
-        let r = crate::compiler::lcnf::basic::map_mono_m(&alts, |alt| {
-            let code = match alt.view() {
-                AltView::Alt { code, .. }
-                | AltView::Default { code }
-                | AltView::CtorAlt { code, .. } => code.clone(),
-                _ => unreachable!("bindCases: an alternative"),
-            };
-            let k = bind_go(m.inner_mut(), &jp_decl, &mut s, code)?;
-            Ok::<_, Exception>(crate::compiler::lcnf::basic::alt_update_code(alt, k))
-        });
-        put(m, s);
-        r
-    }
-}
-
 /// `seqToCode`: the sequence's elements wrapped around `k`, last innermost. An `unreach`
 /// element discards the rest; a `cases` element whose result `k` returns becomes the code itself,
 /// one producing a function becomes a local function, any other gets a join point for `k`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.seqToCode",
-    boxed
-)]
 pub fn seq_to_code(
     m: &mut lean_types::monad::CompilerM<'_>,
     seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
@@ -2506,10 +2281,6 @@ pub fn seq_to_code(
 }
 
 /// `seqToCode.go seq i c`: the first `i` elements of `seq` around `c`, the last innermost.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.seqToCode.go",
-    boxed
-)]
 pub fn seq_to_code_go(
     m: &mut lean_types::monad::CompilerM<'_>,
     seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
@@ -2724,9 +2495,6 @@ pub fn to_code(
 }
 
 /// `ToLCNF.litToValue`
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.litToValue"
-)]
 pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::LitValue {
     use lean_types::lean::compiler::lcnf::basic::LitValue;
     use lean_types::lean::expr::LiteralView;
@@ -2748,10 +2516,6 @@ fn with_ptr_eq_unsafe() -> Name {
 /// `toLCNF.visitWithPtrEq`: the type at which `withPtrEq` is used checked, then `withPtrEqUnsafe`
 /// at the same universes over the same arguments visited. Expanding only the implicit type
 /// argument would be undone by `etaReduceImplicit`, hence the full arity 5.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitWithPtrEq",
-    boxed
-)]
 pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     eta_or(m, &e, 5, |m| {
         let ExprView::Const { us, .. } = e.get_app_fn().view() else {
@@ -2796,10 +2560,6 @@ pub fn expand_no_confusion_major(m: &mut ToLcnfM<'_>, major: Expr, num_fields: N
 /// `toLCNF.visitNoConfusion`: a `noConfusion` application, its major premise expanded over the
 /// non-propositional fields when both sides are the same constructor (or per constructor),
 /// `unreachable` when they are different constructors.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitNoConfusion",
-    boxed
-)]
 pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     use lean_types::lean::aux_recursor::NoConfusionInfoView;
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};

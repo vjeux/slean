@@ -5,7 +5,6 @@ pub mod basic;
 pub mod bit_vec;
 pub mod function;
 pub mod lemmas;
-pub mod red_args;
 
 // ----- `Lean/Meta/Tactic/BVDecide/Prover/Cegar.lean`: the lemmas-on-demand solver of
 // `bv_decide`.
@@ -195,34 +194,4 @@ pub fn entry_cegar_blaster(
     reflection: ReflectionResult,
 ) -> Res<Except<BvCounterExample, CegarCert>> {
     cegar_blaster(l, &ctx, g, reflection)
-}
-
-/// `cegarBlaster.checkTermination`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.checkTermination",
-    boxed
-)]
-pub fn entry_check_termination(d: &mut CegarM<'_>) -> Res<()> {
-    check_termination(d)
-}
-
-/// `cegarBlaster.configureSolver`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.configureSolver", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_configure_solver(d: &mut CegarM<'_>) -> Res<()> {
-    configure_solver(d);
-    Ok(())
-}
-
-/// `cegarBlaster.cegarLoop ctx g reflectionResult`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop",
-    boxed
-)]
-pub fn entry_cegar_loop(
-    l: &mut LemmaM<'_>,
-    ctx: TacticContext,
-    g: MVarId,
-    reflection: &ReflectionResult,
-) -> Res<Except<BvCounterExample, CegarCert>> {
-    cegar_loop(l, &ctx, g, reflection)
 }

@@ -247,29 +247,6 @@ pub fn rw_fix_eq_with(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `deltaLHSUntilFix declName declNameNonRec mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix",
-    boxed
-)]
-pub fn entry_delta_lhs_until_fix(
-    m: &mut MetaM<'_>,
-    decl_name: Name,
-    decl_name_non_rec: Name,
-    mvar_id: MVarId,
-) -> Res<MVarId> {
-    delta_lhs_until_fix(m, &decl_name, &decl_name_non_rec, &mvar_id)
-}
-
-/// `rwFixUnder lhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixUnder",
-    boxed
-)]
-pub fn entry_rw_fix_under(m: &mut MetaM<'_>, lhs: Expr) -> Res<Expr> {
-    rw_fix_under(m, &lhs)
-}
-
 /// `rwFixEq mvarId`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq",

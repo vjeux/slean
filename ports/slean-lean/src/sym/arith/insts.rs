@@ -221,7 +221,6 @@ pub fn mk_is_linear_preorder_inst_q(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `getIsCharInst? u type semiringInst`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIsCharInst?", boxed)]
 pub fn entry_get_is_char_inst_q(
     s: &mut SymM<'_>,
     u: Level,
@@ -233,27 +232,7 @@ pub fn entry_get_is_char_inst_q(
     ))
 }
 
-/// `getPowIdentityInst? u type`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowIdentityInst?", boxed)]
-pub fn entry_get_pow_identity_inst_q(
-    s: &mut SymM<'_>,
-    u: Level,
-    ty: Expr,
-) -> Res<LOption<lean_types::Prod<Expr, lean_types::Prod<Expr, Nat>>>> {
-    Ok(LOption::from_option(
-        get_pow_identity_inst_q(s, &u, &ty)?
-            .map(|(a, b, n)| lean_types::Prod::new(a, lean_types::Prod::new(b, n))),
-    ))
-}
-
-/// `getNoZeroDivInst? u type`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNoZeroDivInst?", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn entry_get_no_zero_div_inst_q(s: &mut SymM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
-    Ok(LOption::from_option(get_no_zero_div_inst_q(s, &u, &ty)?))
-}
-
 /// `mkLawfulOrderLTInst? u type ltInst? leInst?`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkLawfulOrderLTInst?", boxed)]
 pub fn entry_mk_lawful_order_lt_inst_q(
     s: &mut SymM<'_>,
     u: Level,
@@ -271,7 +250,6 @@ pub fn entry_mk_lawful_order_lt_inst_q(
 }
 
 /// `mkIsPreorderInst? u type leInst?`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIsPreorderInst?", boxed)]
 pub fn entry_mk_is_preorder_inst_q(
     s: &mut SymM<'_>,
     u: Level,
@@ -287,7 +265,6 @@ pub fn entry_mk_is_preorder_inst_q(
 }
 
 /// `mkIsPartialOrderInst? u type leInst?`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIsPartialOrderInst?", boxed)]
 pub fn entry_mk_is_partial_order_inst_q(
     s: &mut SymM<'_>,
     u: Level,
@@ -303,7 +280,6 @@ pub fn entry_mk_is_partial_order_inst_q(
 }
 
 /// `mkIsLinearOrderInst? u type leInst?`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIsLinearOrderInst?", boxed)]
 pub fn entry_mk_is_linear_order_inst_q(
     s: &mut SymM<'_>,
     u: Level,
@@ -311,22 +287,6 @@ pub fn entry_mk_is_linear_order_inst_q(
     le_inst: LOption<Expr>,
 ) -> Res<LOption<Expr>> {
     Ok(LOption::from_option(mk_is_linear_order_inst_q(
-        s,
-        &u,
-        &ty,
-        le_inst.get(),
-    )?))
-}
-
-/// `mkIsLinearPreorderInst? u type leInst?`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIsLinearPreorderInst?", boxed)]
-pub fn entry_mk_is_linear_preorder_inst_q(
-    s: &mut SymM<'_>,
-    u: Level,
-    ty: Expr,
-    le_inst: LOption<Expr>,
-) -> Res<LOption<Expr>> {
-    Ok(LOption::from_option(mk_is_linear_preorder_inst_q(
         s,
         &u,
         &ty,

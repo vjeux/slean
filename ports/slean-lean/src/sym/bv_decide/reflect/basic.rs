@@ -229,45 +229,12 @@ pub fn mk_bool_atom_wrapper(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
     crate::sym::sym_m::share(s, Expr::app(c(BITVEC_OF_BOOL.get()), e.clone()))
 }
 
-/// `FunAtom.atomExpr funAtom`.
-pub fn fun_atom_atom_expr(
-    s: &mut SymM<'_>,
-    fa: &lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom,
-) -> Res<Expr> {
-    if fa.is_bool_atom() {
-        mk_bool_atom_wrapper(s, fa.fun_expr())
-    } else {
-        Ok(fa.fun_expr().clone())
-    }
-}
-
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `instToExprBVExpr.go x`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go")]
-pub fn entry_bv_expr_go(_w: Nat, x: BVExpr) -> Expr {
-    bv_expr_go(&x)
-}
 
 /// `instToExprBVPred.go x`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVPred.go")]
 pub fn entry_bv_pred_go(x: BVPred) -> Expr {
     bv_pred_go(&x)
-}
-
-/// `mkBoolAtomWrapper e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.mkBoolAtomWrapper", boxed)]
-pub fn entry_mk_bool_atom_wrapper(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
-    mk_bool_atom_wrapper(s, &e)
-}
-
-/// `FunAtom.atomExpr funAtom`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.FunAtom.atomExpr", boxed)]
-pub fn entry_fun_atom_atom_expr(
-    s: &mut SymM<'_>,
-    fa: lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom,
-) -> Res<Expr> {
-    fun_atom_atom_expr(s, &fa)
 }
 
 /// Version-neutral access to `SymM` inside `ReifyM` (`GrindM`-stacked in >= v4.36, `SymM`-stacked in <= v4.35).
@@ -399,14 +366,7 @@ pub fn atoms_assignment_map(m: &mut ReifyM<'_>) -> AssignmentMap {
     map
 }
 
-/// `ReifyM.isAtom e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.isAtom", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_is_atom(m: &mut ReifyM<'_>, e: &Expr) -> Res<bool> {
-    Ok(is_atom(m, e))
-}
-
 /// `ReifyM.getAtomNumber e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.getAtomNumber", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_get_atom_number(m: &mut ReifyM<'_>, e: &Expr) -> Res<lean_types::Option<Nat>> {
     Ok(match get_atom_number(m, e) {
         Some(n) => lean_types::Option::some(n),
@@ -414,25 +374,7 @@ pub fn entry_get_atom_number(m: &mut ReifyM<'_>, e: &Expr) -> Res<lean_types::Op
     })
 }
 
-/// `ReifyM.lookup e width synthetic`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.lookup", boxed)]
-pub fn entry_lookup(m: &mut ReifyM<'_>, e: Expr, width: Nat, synthetic: bool) -> Res<Nat> {
-    lookup(m, &e, &width, synthetic)
-}
-
-/// `ReifyM.atoms`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.atoms", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-pub fn entry_atoms(m: &mut ReifyM<'_>) -> Res<LArray<lean_types::Prod<Nat, Expr>>> {
-    Ok(LArray::from_vec(
-        atoms(m)
-            .into_iter()
-            .map(|(w, e)| lean_types::Prod::new(w, e))
-            .collect(),
-    ))
-}
-
 /// `ReifyM.atomsAssignmentMap`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentMap", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn entry_atoms_assignment_map(m: &mut ReifyM<'_>) -> Res<AssignmentMap> {
     Ok(atoms_assignment_map(m))
 }
@@ -446,36 +388,6 @@ use lean_types::monad::LemmaM;
 pub fn lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) {
     m.state()
         .update(|s| s.update_lemmas(|lemmas| lemmas.push(lemma)));
-}
-
-/// `LemmaM.resetLemmas`.
-pub fn lemma_reset_lemmas(m: &mut LemmaM<'_>) {
-    m.state().update(|s| s.with_lemmas(LArray::new()));
-}
-
-/// `LemmaM.getLemmas`.
-pub fn lemma_get_lemmas(m: &mut LemmaM<'_>) -> LArray<SatAtBVLogical> {
-    m.with_state(|s| s.lemmas().clone())
-}
-
-/// `LemmaM.addLemma lemma`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LemmaM.addLemma", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) -> Res<()> {
-    lemma_add_lemma(m, lemma);
-    Ok(())
-}
-
-/// `LemmaM.resetLemmas`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LemmaM.resetLemmas", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-pub fn entry_lemma_reset_lemmas(m: &mut LemmaM<'_>) -> Res<()> {
-    lemma_reset_lemmas(m);
-    Ok(())
-}
-
-/// `LemmaM.getLemmas`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LemmaM.getLemmas", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-pub fn entry_lemma_get_lemmas(m: &mut LemmaM<'_>) -> Res<LArray<SatAtBVLogical>> {
-    Ok(lemma_get_lemmas(m))
 }
 
 // ----- Running `ReifyM` and `LemmaM`, and the atoms' assignment
@@ -609,32 +521,6 @@ pub fn entry_reify_m_run(
             .call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
-}
-
-/// `LemmaM.run x state`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LemmaM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_lemma_m_run(
-    m: &mut ReifyM<'_>,
-    x: lean_obj::Obj,
-    state: lean_types::lean::meta::tactic::bv_decide::reflect::basic::LemmaState,
-) -> Res<
-    lean_types::Prod<
-        lean_obj::Obj,
-        LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical>,
-    >,
-> {
-    let (r, lemmas) = lemma_m_run(m, state, |l| {
-        lean_obj::closure::Closure::from_obj(x)
-            .call(l, Vec::new())
-            .map_err(Exception::from_obj)
-    })?;
-    Ok(lean_types::Prod::new(r, lemmas))
-}
-
-/// `atomsAssignmentExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr", boxed)]
-pub fn entry_atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
-    atoms_assignment_expr(m)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -818,12 +704,6 @@ pub fn bool_expr_go(
     }
 }
 
-/// `instToExprBoolExpr.go` (its type argument erased).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go._redArg")]
-pub fn inst_to_expr_bool_expr_go_red_arg(inst: lean_obj::Obj, x: lean_obj::Obj) -> Expr {
-    bool_expr_go(&ToExprInst::from_obj(inst), &Value::from_obj(x))
-}
-
 /// `instToExprBoolExpr._redArg._lam_0 inst x`: `go x`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg._lam_0")]
 pub fn inst_to_expr_bool_expr_lam_0(inst: lean_obj::Obj, x: lean_obj::Obj) -> Expr {
@@ -843,15 +723,6 @@ pub fn inst_to_expr_bool_expr_red_arg(inst: lean_obj::Obj) -> ToExprInst {
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr", erased = [0])]
 pub fn inst_to_expr_bool_expr(inst: ToExprInst) -> ToExprInst {
     inst_to_expr_bool_expr_red_arg(inst.into_obj())
-}
-
-/// `instToExprBoolExpr.go` (`α` erased).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go", erased = [0])]
-pub fn inst_to_expr_bool_expr_go(
-    inst: ToExprInst,
-    x: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_obj::Obj>,
-) -> Expr {
-    bool_expr_go(&inst, &x)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1003,42 +874,4 @@ pub fn modify_theory_state(
         let ts = f(s.theory_state().clone());
         s.with_theory_state(ts)
     });
-}
-
-/// `ReifyM.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`
-/// (src/Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean), its export: both proofs when either is
-/// present, the missing one `mkFRefl fst` or `mkSRefl snd`; none when both are missing. (Written
-/// by runtime in kernel-perf's crate, new functions only.)
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof'")]
-pub fn entry_simplify_binary_proof_prime(
-    mk_f_refl: lean_obj::Obj,
-    fst: Expr,
-    fproof: lean_types::Option<Expr>,
-    mk_s_refl: lean_obj::Obj,
-    snd: Expr,
-    sproof: lean_types::Option<Expr>,
-) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
-    use lean_types::{Option as LOption, Prod};
-    let refl = |f: lean_obj::Obj, e: Expr| {
-        Expr::from_obj(lean_obj::closure::Closure::from_obj(f).apply1(e.into_obj()))
-    };
-    match (fproof.get().cloned(), sproof.get().cloned()) {
-        (Some(f), Some(s)) => LOption::some(Prod::new(f, s)),
-        (Some(f), None) => LOption::some(Prod::new(f, refl(mk_s_refl, snd))),
-        (None, Some(s)) => LOption::some(Prod::new(refl(mk_f_refl, fst), s)),
-        (None, None) => LOption::none(),
-    }
-}
-
-/// `ReifyM.simplifyBinaryProof mkRefl fst fproof snd sproof`, its export: `simplifyBinaryProof'`
-/// with `mkRefl` for both.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof")]
-pub fn entry_simplify_binary_proof(
-    mk_refl: lean_obj::Obj,
-    fst: Expr,
-    fproof: lean_types::Option<Expr>,
-    snd: Expr,
-    sproof: lean_types::Option<Expr>,
-) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
-    entry_simplify_binary_proof_prime(mk_refl.clone(), fst, fproof, mk_refl, snd, sproof)
 }

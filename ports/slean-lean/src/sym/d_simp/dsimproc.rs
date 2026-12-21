@@ -6,7 +6,6 @@
 //! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::d_simp::d_simp_m::{Res, call_dsimproc};
-use lean_obj::except::LeanException;
 use lean_obj::{Obj, Value};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};
@@ -59,39 +58,12 @@ pub fn or_else(d: &mut DSimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<DResult> {
     }
 }
 
-/// `DSimproc.tryCatch f e`: `f e`, or `.rfl` when it throws (interrupts and runtime
-/// exceptions, which `tryCatch` does not catch, propagate).
-pub fn try_catch(d: &mut DSimpM<'_>, f: &Obj, e: Expr) -> Res<DResult> {
-    match call_dsimproc(d, f, e) {
-        Ok(r) => Ok(r),
-        Err(ex) => {
-            if ex.is_interrupt() || ex.is_runtime() {
-                Err(ex)
-            } else {
-                Ok(DResult::rfl(false))
-            }
-        }
-    }
-}
-
 // ----- entries (the compiled signatures' argument forms)
 
 /// `DSimproc.andThen f g e₁`.
 #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.andThen", boxed)]
 pub fn entry_and_then(d: &mut DSimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<DResult> {
     and_then(d, &f, &g, e1)
-}
-
-/// `DSimproc.orElse f g e₁`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.orElse", boxed)]
-pub fn entry_or_else(d: &mut DSimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<DResult> {
-    or_else(d, &f, &g, e1)
-}
-
-/// `DSimproc.tryCatch f e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.tryCatch", boxed)]
-pub fn entry_try_catch(d: &mut DSimpM<'_>, f: Obj, e: Expr) -> Res<DResult> {
-    try_catch(d, &f, e)
 }
 
 // ----- `instAndThenDSimproc`, `instOrElseDSimproc`: `⟨fun f g => f.andThen (g ())⟩` and its

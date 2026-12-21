@@ -156,7 +156,6 @@ pub fn mk_discr_tree_keys(p: Pattern) -> LArray<Key> {
 
 /// `insertPattern d p v`.
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Sym.insertPattern", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn insert_pattern(inst: BEq<Obj>, d: DiscrTree<Obj>, p: Pattern, v: Obj) -> DiscrTree<Obj> {
     // spec 036 FR4: v4.37's `DiscrTree.Trie` gains compact `.suffix` nodes and its retrieval
     // changed (Lean/Meta/DiscrTree/Util.lean): Sym's DiscrTree ports are held there and Rust
@@ -367,7 +366,6 @@ fn app_fn(e: &Expr) -> &Expr {
 /// `getMatchWithExtra mctx d e`: the values of the patterns matching a prefix of `e`'s
 /// application, with the number of extra arguments.
 #[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Sym.getMatchWithExtra", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn get_match_with_extra(
     mctx: &MetavarContext,
     d: &DiscrTree<Obj>,

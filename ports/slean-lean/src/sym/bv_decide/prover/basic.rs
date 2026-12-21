@@ -101,12 +101,6 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
     })
 }
 
-/// `reflectBV g`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reflectBV", boxed)]
-pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> {
-    reflect_bv(m, &g)
-}
-
 // ----- `UnsatProver.map` and `closeWithBVReflection`.
 
 crate::name! {
@@ -193,27 +187,4 @@ pub fn entry_close_with_bv_reflection(
     unsat_prover: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     close_with_bv_reflection(m, &g, &lean_obj::closure::Closure::from_obj(unsat_prover))
-}
-
-/// `UnsatProver.map f x g r`: `x g r`, its `.ok` value mapped by `f`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.UnsatProver.map", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
-pub fn entry_unsat_prover_map(
-    l: &mut lean_types::monad::LemmaM<'_>,
-    f: lean_obj::Obj,
-    x: lean_obj::Obj,
-    g: MVarId,
-    r: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult,
-) -> Res<lean_obj::Obj> {
-    use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
-    let res = lean_obj::closure::Closure::from_obj(x)
-        .call(l, vec![g.into_obj(), r.into_obj()])
-        .map_err(Exception::from_obj)?;
-    let res: Except<lean_obj::Obj, lean_obj::Obj> = lean_obj::Value::from_obj(res);
-    Ok(match res.view() {
-        ExceptView::Ok { a0 } => {
-            let v = lean_obj::closure::Closure::from_obj(f).apply1(a0.clone());
-            Except::<lean_obj::Obj, lean_obj::Obj>::ok(v).into_obj()
-        }
-        ExceptView::Error { .. } | ExceptView::_Phantom(..) => res.into_obj(),
-    })
 }

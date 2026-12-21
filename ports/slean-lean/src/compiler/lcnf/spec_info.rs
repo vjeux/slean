@@ -293,21 +293,8 @@ pub mod entries {
         SpecState::mk(m.into_obj())
     }
 
-    /// `declLt a b`: `Name.quickLt` on the declaration names.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.declLt",
-        boxed
-    )]
-    pub fn decl_lt(a: &SpecEntry, b: &SpecEntry) -> bool {
-        slean_rt::containers::name::quick_cmp(a.decl_name(), b.decl_name())
-            == std::cmp::Ordering::Less
-    }
-
     /// `sortEntries entries`: `entries.qsort declLt` (the extension's entries have distinct
     /// names, so every sort agrees with Lean's).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.sortEntries"
-    )]
     pub fn sort_entries(entries: LArray<SpecEntry>) -> LArray<SpecEntry> {
         let mut v: Vec<SpecEntry> = entries.iter().cloned().collect();
         v.sort_by(|a, b| slean_rt::containers::name::quick_cmp(a.decl_name(), b.decl_name()));
@@ -353,60 +340,6 @@ pub mod entries {
                 return lean_types::Option::some(a.clone());
             }
         }
-    }
-
-    /// `isNoSpecType env type`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.isNoSpecType",
-        boxed
-    )]
-    pub fn is_no_spec_type(env: LeanEnvironment, ty: &Expr) -> bool {
-        head_const_satisfies(ty, |n| {
-            crate::compiler_ir::compiler::specialize::has_nospecialize_attribute(
-                env.clone(),
-                n.clone(),
-            )
-        })
-    }
-
-    /// `isWeakSpecType env type`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.isWeakSpecType",
-        boxed
-    )]
-    pub fn is_weak_spec_type(env: LeanEnvironment, ty: &Expr) -> bool {
-        head_const_satisfies(ty, |n| {
-            crate::compiler_ir::compiler::specialize::has_weak_specialize_attribute(
-                env.clone(),
-                n.clone(),
-            )
-        })
-    }
-
-    /// `hasFwdDeps decl paramsInfo j` (`paramsInfo[k]!` past its end: the default `.fixedInst
-    /// false`).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.hasFwdDeps",
-        boxed
-    )]
-    pub fn has_fwd_deps(
-        decl: &Decl,
-        params_info: &LArray<SpecParamInfo>,
-        j: &lean_obj::Nat,
-    ) -> bool {
-        let params = decl.to_signature().params();
-        let Some(j) = j.to_u64().map(|v| v as usize).filter(|&j| j < params.len()) else {
-            return false;
-        };
-        let infos: Vec<Info> = (0..params.len())
-            .map(|k| {
-                params_info
-                    .get(k)
-                    .map(info_of)
-                    .unwrap_or(Info::FixedInst(false))
-            })
-            .collect();
-        super::has_fwd_deps(params, &infos, j)
     }
 
     /// `saveSpecEntries._lam_0 _ specArgs?`: `specArgs? == some #[]`.

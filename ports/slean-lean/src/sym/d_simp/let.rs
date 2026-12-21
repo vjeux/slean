@@ -16,7 +16,6 @@ use lean_types::prelude::*;
 const IMPLICIT: u8 = 1;
 
 /// `dsimpLet e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpLet", boxed)]
 pub fn dsimp_let(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     go(d, e, Vec::new(), false)
 }

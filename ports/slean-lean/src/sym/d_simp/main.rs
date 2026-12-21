@@ -23,10 +23,6 @@ use slean_rt::containers::PersistentHashMapExt;
 type Cache = PersistentHashMap<ExprPtr, DResult>;
 
 /// `dsimpStep e`: the structural step, on `e`'s children.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpStep",
-    boxed
-)]
 pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     match e.view() {
         ExprView::Lit { .. }

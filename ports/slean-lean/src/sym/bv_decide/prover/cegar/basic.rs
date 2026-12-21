@@ -40,11 +40,6 @@ pub fn set_did_change(d: &mut CegarM<'_>, v: bool) {
     d.state().update(|s| s.with_did_change(v));
 }
 
-/// `CegarM.getTheoryState`.
-pub fn get_theory_state(d: &mut CegarM<'_>) -> TheoryState {
-    d.with_state(|s| s.theory_state().clone())
-}
-
 /// `CegarM.pushNewHyp hyp`.
 pub fn push_new_hyp(d: &mut CegarM<'_>, hyp: CegarHyp) {
     d.state().update(|s| s.update_hyp_queue(|q| q.push(hyp)));
@@ -73,11 +68,6 @@ pub fn get_tactic_context(
     d: &mut CegarM<'_>,
 ) -> lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext {
     d.ctx().tactic_context().clone()
-}
-
-/// `CegarM.hasRefinementProcedures`: the `uf` option.
-pub fn has_refinement_procedures(d: &mut CegarM<'_>) -> bool {
-    get_tactic_context(d).config().view().uf
 }
 
 /// `CegarM.consumeSolverTime ms`.
@@ -173,115 +163,6 @@ pub fn theory_state_new() -> TheoryState {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `CegarM.getReflectionResult`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getReflectionResult", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_get_reflection_result(d: &mut CegarM<'_>) -> Res<ReflectionResult> {
-    Ok(get_reflection_result(d))
-}
-
-/// `CegarM.getDidChange`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getDidChange", boxed)]
-pub fn entry_get_did_change(d: &mut CegarM<'_>) -> Res<bool> {
-    Ok(get_did_change(d))
-}
-
-/// `CegarM.setDidChange v`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.setDidChange", boxed)]
-pub fn entry_set_did_change(d: &mut CegarM<'_>, v: bool) -> Res<()> {
-    set_did_change(d, v);
-    Ok(())
-}
-
-/// `CegarM.getTheoryState`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getTheoryState", boxed)]
-pub fn entry_get_theory_state(d: &mut CegarM<'_>) -> Res<TheoryState> {
-    Ok(get_theory_state(d))
-}
-
-/// `CegarM.pushNewHyp hyp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.pushNewHyp", boxed)]
-pub fn entry_push_new_hyp(d: &mut CegarM<'_>, hyp: CegarHyp) -> Res<()> {
-    push_new_hyp(d, hyp);
-    Ok(())
-}
-
-/// `CegarM.getUsedHyps`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getUsedHyps", boxed)]
-pub fn entry_get_used_hyps(d: &mut CegarM<'_>) -> Res<LArray<CegarHyp>> {
-    Ok(get_used_hyps(d))
-}
-
-/// `CegarM.drainNewHyps`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.drainNewHyps", boxed)]
-pub fn entry_drain_new_hyps(d: &mut CegarM<'_>) -> Res<LArray<CegarHyp>> {
-    Ok(drain_new_hyps(d))
-}
-
-/// `CegarM.getTacticContext`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getTacticContext", boxed)]
-pub fn entry_get_tactic_context(
-    d: &mut CegarM<'_>,
-) -> Res<lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext> {
-    Ok(get_tactic_context(d))
-}
-
-/// `CegarM.hasRefinementProcedures`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.hasRefinementProcedures", boxed)]
-pub fn entry_has_refinement_procedures(d: &mut CegarM<'_>) -> Res<bool> {
-    Ok(has_refinement_procedures(d))
-}
-
-/// `CegarM.consumeSolverTime ms`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.consumeSolverTime", boxed)]
-pub fn entry_consume_solver_time(d: &mut CegarM<'_>, ms: &Nat) -> Res<()> {
-    consume_solver_time(d, ms);
-    Ok(())
-}
-
-/// `CegarM.getSolverTime`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getSolverTime", boxed)]
-pub fn entry_get_solver_time(d: &mut CegarM<'_>) -> Res<Nat> {
-    Ok(get_solver_time(d))
-}
-
-/// `CegarM.consumeRound`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.consumeRound", boxed)]
-pub fn entry_consume_round(d: &mut CegarM<'_>) -> Res<()> {
-    consume_round(d);
-    Ok(())
-}
-
-/// `CegarM.getRounds`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getRounds", boxed)]
-pub fn entry_get_rounds(d: &mut CegarM<'_>) -> Res<Nat> {
-    Ok(get_rounds(d))
-}
-
-/// `CegarM.setPreProcessCaches caches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.setPreProcessCaches", boxed)]
-pub fn entry_set_pre_process_caches(
-    d: &mut CegarM<'_>,
-    caches: lean_types::lean::meta::tactic::grind::bv_decide::types::Caches,
-) -> Res<()> {
-    set_pre_process_caches(d, caches);
-    Ok(())
-}
-
-/// `CegarM.getSatSolver`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.getSatSolver", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-pub fn entry_get_sat_solver(d: &mut CegarM<'_>) -> Res<lean_types::lean::cadical::basic::Solver> {
-    Ok(get_sat_solver(d))
-}
-
-/// `CegarM.CounterExample.ofArray arr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray", boxed)]
-pub fn entry_counter_example_of_array(
-    m: &mut ReifyM<'_>,
-    arr: &LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>,
-) -> Res<CounterExample> {
-    counter_example_of_array(m, arr)
-}
-
 /// `CegarCert.solvedWithPreProcessing`.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing",
@@ -289,18 +170,6 @@ pub fn entry_counter_example_of_array(
 )]
 pub fn entry_solved_with_pre_processing() -> CegarCert {
     solved_with_pre_processing()
-}
-
-/// `CegarCert.ofLratCert cert`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarCert.ofLratCert")]
-pub fn entry_of_lrat_cert(cert: LString) -> CegarCert {
-    of_lrat_cert(cert)
-}
-
-/// `CegarM.createCert cert`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.createCert", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_create_cert(d: &mut CegarM<'_>, cert: lean_types::Option<LString>) -> Res<CegarCert> {
-    Ok(create_cert(d, cert))
 }
 
 // ----- `TheoryState.new` and its `{}` defaults, `clearCaches`, `takePreProcessCaches`,
@@ -405,65 +274,7 @@ pub fn take_pre_process_caches(
     caches.expect("the state was read")
 }
 
-/// `CegarM.run ctx x goal reflectionResult`: `x` over the goal, its unused hypotheses and the
-/// tactic context, from a state with the reflected expression, a fresh theory state and the
-/// configured budgets.
-pub fn cegar_m_run(
-    l: &mut lean_types::monad::LemmaM<'_>,
-    ctx: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
-    x: impl for<'b> FnOnce(&mut CegarM<'b>) -> Res<lean_obj::Obj>,
-    goal: lean_types::lean::expr::MVarId,
-    rr: &ReflectionResult,
-) -> Res<lean_obj::Obj> {
-    use lean_obj::monad::MonadHandle as _;
-    use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
-    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
-        Context, ContextApi, State, StateApi,
-    };
-    use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
-    let config = ctx.config().view();
-    let budget = Nat::from_u64(
-        config
-            .timeout
-            .to_u64()
-            .unwrap_or(u64::MAX / 1000)
-            .saturating_mul(1000),
-    );
-    let state = State::mk(
-        rr.sat_expr().clone(),
-        LArray::from_vec(Vec::new()),
-        LArray::from_vec(Vec::new()),
-        true,
-        theory_state_new_rs(),
-        budget,
-        config.cegar_rounds.clone(),
-    );
-    let cctx = Context::mk(goal, rr.unused_hypotheses().clone(), ctx.clone());
-    let (r, _) = lean_obj::monad::Layer::run(&cctx, state, l.reborrow(), |c| x(&mut c.reborrow()));
-    r
-}
-
-/// `TheoryState.new`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new",
-    world,
-    boxed
-)]
-pub fn entry_theory_state_new() -> TheoryState {
-    theory_state_new_rs()
-}
-
-/// `CegarM.modifyTheoryState f` for a compiled `f`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.modifyTheoryState", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_modify_theory_state(d: &mut CegarM<'_>, f: lean_obj::Obj) -> Res<()> {
-    use lean_obj::Value;
-    let f = lean_obj::closure::Closure::from_obj(f);
-    modify_theory_state(d, |s| TheoryState::from_obj(f.apply1(s.into_obj())));
-    Ok(())
-}
-
 /// `CegarM.clearCaches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.clearCaches", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn entry_clear_caches(d: &mut CegarM<'_>) -> Res<()> {
     clear_caches(d);
     Ok(())
@@ -475,26 +286,6 @@ pub fn entry_take_pre_process_caches(
     d: &mut CegarM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::grind::bv_decide::types::Caches> {
     Ok(take_pre_process_caches(d))
-}
-
-/// `CegarM.run ctx x goal reflectionResult` for a compiled `x`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed)]
-pub fn entry_cegar_m_run(
-    l: &mut lean_types::monad::LemmaM<'_>,
-    ctx: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
-    x: lean_obj::Obj,
-    goal: lean_types::lean::expr::MVarId,
-    rr: &ReflectionResult,
-) -> Res<lean_obj::Obj> {
-    use lean_obj::Value;
-    let x = lean_obj::closure::Closure::from_obj(x);
-    cegar_m_run(
-        l,
-        ctx,
-        |c| x.call(c, Vec::new()).map_err(Exception::from_obj),
-        goal,
-        rr,
-    )
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

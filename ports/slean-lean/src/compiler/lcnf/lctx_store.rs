@@ -189,22 +189,6 @@ impl MirrorMap {
         None
     }
 
-    /// Mutable reference to an existing entry's value, for in-place updates without re-probing or
-    /// cloning the key.
-    #[inline]
-    pub fn get_mut(&mut self, k: &FVarId) -> Option<&mut Obj> {
-        let hash = k.key_hash();
-        let mut i = self.heads[mk_idx(hash, self.heads.len())];
-        while i != EMPTY {
-            let c = &self.cells[i as usize];
-            if c.hash == hash && c.key.key_eq(k) {
-                return Some(&mut self.cells[i as usize].val);
-            }
-            i = c.next;
-        }
-        None
-    }
-
     /// `m.insert k v`: an existing key's cell gets the new key and value in place; a new key goes
     /// at the head of its bucket, and the buckets double once the size passes three quarters of
     /// their count (`expandIfNecessary`).
@@ -569,47 +553,6 @@ pub(crate) fn find_let_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option
 #[inline]
 pub(crate) fn find_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option<FunDecl> {
     find(m, Kind::Fun, pu, f).map(FunDecl::from_obj)
-}
-
-/// Simp's `findFunDecl'?` (`findFunDecl?`, else through a `let` whose value is a variable with no
-/// arguments, again): every hop's two lookups in one visit of the store, borrowing intermediate
-/// `LetDecl`s without refcount churn.
-pub(crate) fn follow_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option<FunDecl> {
-    use lean_types::lean::compiler::lcnf::basic::LetValueView;
-    if !crate::compiler::lcnf::arena::active()
-        && let Some(r) = with_maps_ref(m, |maps| {
-            let funs = &maps.0[slot(Kind::Fun, pu)];
-            let lets = &maps.0[slot(Kind::Let, pu)];
-            let mut cur: &FVarId = f;
-            loop {
-                if let Some(d) = funs.get(cur) {
-                    return Some(FunDecl::cast_ref(d).clone());
-                }
-                let d = LetDecl::cast_ref(lets.get(cur)?);
-                match d.value().view() {
-                    LetValueView::Fvar { fvar_id, args } if args.is_empty() => cur = fvar_id,
-                    _ => return None,
-                }
-            }
-        })
-    {
-        return r;
-    }
-    let mut owned_f;
-    let mut cur: &FVarId = f;
-    loop {
-        if let Some(d) = find(m, Kind::Fun, pu, cur) {
-            return Some(FunDecl::from_obj(d));
-        }
-        let d = LetDecl::from_obj(find(m, Kind::Let, pu, cur)?);
-        match d.value().view() {
-            LetValueView::Fvar { fvar_id, args } if args.is_empty() => {
-                owned_f = fvar_id.clone();
-                cur = &owned_f;
-            }
-            _ => return None,
-        }
-    }
 }
 
 /// Whether `m`'s run has an active store.

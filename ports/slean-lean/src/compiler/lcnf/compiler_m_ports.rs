@@ -486,12 +486,7 @@ pub mod entries {
     ) -> Res<FunDecl> {
         Ok(super::mk_fun_decl(m, pu, binder_name, ty, params, value))
     }
-    /// `mkLetDeclErased`.
-    pub fn mk_let_decl_erased(m: &mut CompilerM<'_>, pu: Purity) -> Res<LetDecl> {
-        Ok(super::mk_let_decl_erased(m, pu))
-    }
     /// `mkReturnErased`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkReturnErased", boxed, repr(x0 = u8))]
     pub fn mk_return_erased(m: &mut CompilerM<'_>, pu: Purity) -> Res<Code> {
         Ok(super::mk_return_erased(m, pu))
     }

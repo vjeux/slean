@@ -9,23 +9,18 @@
 
 use crate::core::rt::views::ExprExt;
 use crate::sym::alpha_share_builder::{
-    Builder, ShareCommon, lift_builder, mk_app_rev_range_s, mk_bvar_s, update_app_s,
-    update_forall_s, update_lambda_s, update_let_s, update_mdata_s, update_proj_s,
+    ShareCommon, lift_builder, mk_app_rev_range_s, mk_bvar_s, update_app_s, update_forall_s,
+    update_lambda_s, update_let_s, update_mdata_s, update_proj_s,
 };
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::loose_bvars_s::{lift_loose_bvars_s_prime, small};
 use crate::sym::replace_s::{ReplaceCache, replace_s, replace_s_prime};
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::Result as EResult;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 
-type Cache = HashMap<ExprPtr, Expr>;
 type Res<T> = Result<T, Exception>;
 
 /// `.bvar idx`'s index.
@@ -430,12 +425,6 @@ pub fn entry_instantiate_rev_range_s(
     instantiate_rev_range_s(s, &e, small(&begin_idx), small(end_idx), &subst)
 }
 
-/// `instantiateRevS e subst` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevS", boxed)]
-pub fn entry_instantiate_rev_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
-    instantiate_rev_s(s, &e, &subst)
-}
-
 /// `instantiateS e subst` (`SymM`).
 #[lean_obj::lean_export("Lean.Meta.Sym.instantiateS", boxed)]
 pub fn entry_instantiate_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
@@ -446,77 +435,4 @@ pub fn entry_instantiate_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Re
 #[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevBetaS", boxed)]
 pub fn entry_instantiate_rev_beta_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
     instantiate_rev_beta_s(s, &e, &subst)
-}
-
-/// `betaRevS f revArgs` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.betaRevS", boxed)]
-pub fn entry_beta_rev_s(s: &mut SymM<'_>, f: Expr, rev_args: LArray<Expr>) -> Res<Expr> {
-    beta_rev_s(s, &f, &rev_args)
-}
-
-/// `betaS f args` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.betaS", boxed)]
-pub fn entry_beta_s(s: &mut SymM<'_>, f: Expr, args: LArray<Expr>) -> Res<Expr> {
-    beta_s(s, &f, &args)
-}
-
-/// `instantiateRangeS' e beginIdx endIdx subst` (`AlphaShareBuilderM`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRangeS'",
-    boxed
-)]
-pub fn entry_instantiate_range_s_prime(
-    e: Expr,
-    begin_idx: &Nat,
-    end_idx: &Nat,
-    subst: &LArray<Expr>,
-    debug: bool,
-    _ctx: &ShareCtx,
-    st: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    Builder::run(debug, st, |b| {
-        instantiate_range_s_prime(b, &e, small(begin_idx), small(end_idx), subst)
-    })
-}
-
-/// `instantiateS' e subst` (`AlphaShareBuilderM`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateS'",
-    boxed
-)]
-pub fn entry_instantiate_s_prime(
-    e: Expr,
-    subst: &LArray<Expr>,
-    debug: bool,
-    _ctx: &ShareCtx,
-    st: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    Builder::run(debug, st, |b| instantiate_s_prime(b, &e, subst))
-}
-
-/// `betaRevS' f revArgs` (`AlphaShareBuilderM`).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.betaRevS'", boxed)]
-pub fn entry_beta_rev_s_prime(
-    f: Expr,
-    rev_args: &LArray<Expr>,
-    debug: bool,
-    _ctx: &ShareCtx,
-    st: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    Builder::run(debug, st, |b| beta_rev_s_prime(b, &f, rev_args))
-}
-
-/// `instantiateRevBetaS' e subst` (`AlphaShareBuilderM`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS'",
-    boxed
-)]
-pub fn entry_instantiate_rev_beta_s_prime(
-    e: Expr,
-    subst: &LArray<Expr>,
-    debug: bool,
-    _ctx: &ShareCtx,
-    st: AlphaShareCommonState,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    Builder::run(debug, st, |b| instantiate_rev_beta_s_prime(b, &e, subst))
 }

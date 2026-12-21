@@ -135,22 +135,6 @@ pub fn get_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
     Ok(info)
 }
 
-/// The C entry of `isFixedPrefix? argKinds`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.isFixedPrefix?",
-    boxed
-)]
-pub fn entry_is_fixed_prefix_q(arg_kinds: &LArray<Boxed<CongrArgKind>>) -> LOption<Nat> {
-    let kinds: Vec<usize> = arg_kinds.iter().map(kind).collect();
-    LOption::from_option(is_fixed_prefix_q(&kinds).map(Nat::small))
-}
-
-/// The C entry of `mkCongrInfo f`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.mkCongrInfo", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
-    mk_congr_info(s, &f)
-}
-
 /// `CongrInfo.toMessageData info` (private): its constructor and fields, for traces.
 pub fn congr_info_to_message_data(info: &CongrInfo) -> crate::core::rt::message::MessageData {
     use crate::core::rt::message::{MessageData, of_expr, of_list, of_str, of_text_string};
@@ -197,17 +181,4 @@ pub fn congr_info_to_message_data(info: &CongrInfo) -> crate::core::rt::message:
 )]
 pub fn entry_congr_info_to_message_data(info: CongrInfo) -> crate::core::rt::message::MessageData {
     congr_info_to_message_data(&info)
-}
-
-lean_obj::import! {
-    pap fn to_message_data_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_CongrInfo_toMessageData" / 1;
-}
-
-/// `instToMessageDataCongrInfo` (private): `⟨CongrInfo.toMessageData⟩`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo",
-    module = "Lean.Meta.Sym.Simp.CongrInfo"
-)]
-pub fn inst_to_message_data_congr_info() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(to_message_data_pap())
 }

@@ -4,7 +4,7 @@
 //! run on the flat arena (compiler/lcnf/arena/: spec 023 FR86); this module keeps the entries Lean
 //! code calls, the helpers they share, and `DiscrM`'s maps on object code (JpCases').
 
-use crate::compiler::lcnf::basic::{FKey, alt_code};
+use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::compiler_m::{CompilerTrace, throw_error};
 // This crate's own ports, called in place.
 use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
@@ -15,7 +15,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, Code, CodeView, Decl, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
+    Arg, Decl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 use lean_types::lean::exception::Exception;
@@ -26,21 +26,14 @@ use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_rt::containers::key::Key;
 
-pub mod default_alt;
 pub mod discr_m;
 pub mod fun_decl_info;
-pub mod inline_proj;
 pub(crate) mod jp_cases;
-pub(crate) mod lean_api;
 mod main;
 pub mod simp_m;
-pub mod simp_value;
-pub mod used;
 pub use main::decl_simp;
 
 type Res<T> = Result<T, Exception>;
-
-const PURE: u8 = Purity::Pure as u8;
 
 /// `Simp.CtorInfo`: a constructor application, or a natural number literal (morally one).
 #[derive(Clone)]
@@ -106,11 +99,6 @@ impl std::hash::Hash for ExprKey {
     }
 }
 
-/// The trace class (or any name) of `parts`.
-pub(crate) fn trace_class(parts: &[&str]) -> Name {
-    cls(parts)
-}
-
 pub(crate) fn cls(parts: &[&str]) -> Name {
     crate::data::names::name(parts)
 }
@@ -138,21 +126,6 @@ pub(crate) fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<Let
         Purity::Pure,
         f,
     ))
-}
-
-/// `Simp.findFunDecl'?`: `findFunDecl?`, following aliases `let _x.i := _x.j`.
-pub(crate) fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
-    find_fun_decl_follow_pu(m, PURE, f)
-}
-
-/// `findFunDecl'? fvarId` (Simp/Basic.lean): `findFunDecl?`, following `let _x.i := _x.j` aliases.
-fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Option<FunDecl>> {
-    let pu = if pu == PURE {
-        Purity::Pure
-    } else {
-        Purity::Impure
-    };
-    Ok(crate::compiler::lcnf::lctx_store::follow_fun_decl(m, pu, f))
 }
 
 /// `env.find? n` as a constructor.
@@ -366,22 +339,4 @@ pub(crate) fn get_ind_info(
         })
         .collect();
     Ok(Some((us.clone(), params)))
-}
-
-/// Entries for the generated exports of Simp/Basic.lean, Simp/DiscrM.lean and
-/// Simp/InlineCandidate.lean's plain functions (`ports.txt`, tactic-do's section).
-pub mod tdo_entries {
-    use super::*;
-    use lean_types::lean::compiler::lcnf::basic::Purity;
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findFunDecl'?", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-    pub fn find_fun_decl_follow(
-        m: &mut CompilerM<'_>,
-        pu: Purity,
-        f: FVarId,
-    ) -> Res<lean_types::Option<FunDecl>> {
-        Ok(lean_types::Option::from_option(
-            super::find_fun_decl_follow_pu(m, pu as u8, &f)?,
-        ))
-    }
 }

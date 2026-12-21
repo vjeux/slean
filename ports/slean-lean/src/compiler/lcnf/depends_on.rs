@@ -219,24 +219,7 @@ pub(crate) fn code_depends_on<S: FVarMembership + ?Sized>(s: &S, mut c: &Code) -
 /// the set Lean's `FVarIdSet`.
 pub mod entries {
     use super::*;
-    use lean_types::lean::compiler::lcnf::basic::LetDecl;
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.fvarDepOn",
-        boxed
-    )]
-    pub fn fvar_dep_on(f: &FVarId, s: &TreeSet<FVarId>) -> u8 {
-        super::fvar_dep_on(&LeanFVarIdSet(s), f) as u8
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.typeDepOn",
-        boxed
-    )]
-    pub fn type_dep_on(e: &Expr, s: &TreeSet<FVarId>) -> u8 {
-        super::type_dep_on(&LeanFVarIdSet(s), e) as u8
-    }
 
     pub fn arg_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
@@ -252,14 +235,6 @@ pub mod entries {
         s: &TreeSet<FVarId>,
     ) -> bool {
         super::let_value_dep_on(&LeanFVarIdSet(s), e)
-    }
-
-    pub fn let_decl_depends_on(
-        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        decl: &LetDecl,
-        s: &TreeSet<FVarId>,
-    ) -> bool {
-        super::let_decl_dep_on(&LeanFVarIdSet(s), decl)
     }
 
     pub fn code_decl_depends_on(

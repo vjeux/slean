@@ -9,8 +9,7 @@
 use crate::sym::alpha_share_builder::mk_app_n_s;
 use crate::sym::instantiate_s::{beta_rev_s, instantiate_rev_s};
 use crate::sym::sym_m::{share, share_common};
-use lean_obj::closure::Closure;
-use lean_obj::{LArray, Value};
+use lean_obj::LArray;
 use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
@@ -145,7 +144,6 @@ pub fn reduce_proj_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 
 /// `reduceMatcherApp? e`: a `match` or recursor application on constructors, iota-reduced
 /// (with the kernel projections that struct-eta exposes folded).
-#[lean_obj::lean_export("Lean.Meta.Sym.reduceMatcherApp?", boxed)]
 pub fn reduce_matcher_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut(), e)?
         .get()
@@ -158,34 +156,3 @@ pub fn reduce_matcher_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `reduceZetaDelta? e unfold`, `unfold` a Lean closure `FVarId → Bool`.
-#[lean_obj::lean_export("Lean.Meta.Sym.reduceZetaDelta?", boxed)]
-pub fn entry_reduce_zeta_delta_q(
-    s: &mut SymM<'_>,
-    e: Expr,
-    unfold: lean_obj::Obj,
-) -> Res<LOption<Expr>> {
-    let unfold = Closure::from_obj(unfold);
-    reduce_zeta_delta_q(s, &e, |fvar_id| {
-        unfold.apply1(fvar_id.clone().into_obj()).unbox() == Some(1)
-    })
-}
-
-/// `reduceBeta? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.reduceBeta?", boxed)]
-pub fn entry_reduce_beta_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    reduce_beta_q(s, &e)
-}
-
-/// `reduceZeta? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.reduceZeta?", boxed)]
-pub fn entry_reduce_zeta_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    reduce_zeta_q(s, &e)
-}
-
-/// `reduceProjApp? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.reduceProjApp?", boxed)]
-pub fn entry_reduce_proj_app_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    reduce_proj_app_q(s, &e)
-}

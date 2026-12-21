@@ -200,17 +200,7 @@ pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
     Ok(())
 }
 
-/// `mvarId.checkMaxShared msg`: [`expr_check_max_shared`] on the goal's type.
-pub fn mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: &str) -> Res<()> {
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id)?;
-    expr_check_max_shared(s, decl.r#type(), msg)
-}
-
 /// `levelsAlreadyNormalized e` (private): no constant's or sort's level needs normalizing.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.levelsAlreadyNormalized",
-    boxed
-)]
 pub fn levels_already_normalized(e: &Expr) -> bool {
     // A borrowed walk that records by address only the subterms that may be shared
     // (`is_likely_unshared`: a node with one reference has one parent here, so the walk reaches it
@@ -274,18 +264,6 @@ pub fn entry_expr_check_max_shared(s: &mut SymM<'_>, e: Expr, msg: LString) -> R
     expr_check_max_shared(s, &e, msg.as_str())
 }
 
-/// `mvarId.checkMaxShared msg`.
-#[lean_obj::lean_export("Lean.MVarId.checkMaxShared", boxed)]
-pub fn entry_mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: LString) -> Res<()> {
-    mvar_id_check_max_shared(s, mvar_id, msg.as_str())
-}
-
-/// `preprocessLCtx lctx`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.preprocessLCtx", boxed)]
-pub fn entry_preprocess_lctx(s: &mut SymM<'_>, lctx: LocalContext) -> Res<LocalContext> {
-    preprocess_lctx(s, &lctx)
-}
-
 /// `normalizeLevels e`: the levels of `e`'s constants and sorts normalized (`Core.transform`
 /// rewriting each one in place and not visiting inside it).
 pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
@@ -324,7 +302,6 @@ pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Ex
 }
 
 /// `normalizeLevels e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.normalizeLevels", boxed)]
 pub fn entry_normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     normalize_levels(c, e)
 }

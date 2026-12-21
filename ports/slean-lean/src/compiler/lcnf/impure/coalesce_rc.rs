@@ -111,15 +111,6 @@ pub fn code_coalesce_rc(m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
     go(m, &mut State::default(), code)
 }
 
-/// `Lean.Compiler.LCNF.Code.coalesceRC` (owned code).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC",
-    boxed
-)]
-pub fn code_coalesce_rc_entry(m: &mut CompilerM<'_>, code: Code) -> Res<Code> {
-    code_coalesce_rc(m, &code)
-}
-
 /// `Lean.Compiler.LCNF.Decl.coalesceRC`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC",

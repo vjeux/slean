@@ -16,7 +16,6 @@ use slean_rt::containers::HashMapExt;
 type VariantMap = HashMap<Name, SymDSimpVariant>;
 
 /// `getSymDSimpVariant? env name`: `(symDSimpVariantExtension.getState env)[name]?`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.getSymDSimpVariant?", boxed)]
 pub fn get_sym_d_simp_variant_q(
     env: LeanEnvironment,
     name: &Name,

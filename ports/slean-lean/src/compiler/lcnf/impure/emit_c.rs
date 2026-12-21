@@ -2170,12 +2170,3 @@ pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
     let decls = crate::compiler::lcnf::phase_ext::get_local_impure_decls(m)?;
     emit_c_for_decls(m, mod_name, &decls)
 }
-
-/// `Lean.Compiler.LCNF.quoteString`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString",
-    boxed
-)]
-pub fn quote_string_entry(s: &LString) -> LString {
-    LString::new(&quote_string(s.as_str()))
-}
