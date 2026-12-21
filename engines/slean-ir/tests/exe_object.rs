@@ -558,9 +558,10 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
 
 /// spec 046 FR14: a case on an object tests whether it is a scalar first, then among the
 /// constructors of its kind: `Shape.area`'s two fieldless shapes by their value, its three others
-/// by their tag; `count`'s list, whose one constructor with fields needs no tag, reads none (on
-/// x86-64, no byte load at the tag's offset 7, which the code read before for every element);
-/// the program prints what the C-built one prints.
+/// by their tag; with a default, the constructors it names of each kind (`Shape.sides`,
+/// `Shape.isDot`), the rest going to the default; `count`'s list, whose one constructor with
+/// fields needs no tag, reads none (on x86-64, no byte load at the tag's offset 7, which the code
+/// read before for every element); the program prints what the C-built one prints.
 #[test]
 fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -579,6 +580,10 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
          def Shape.area : Shape → Nat\n  \
            | .dot => 0 | .line => 1 | .tri a => a | .quad a b => a * b\n  \
            | .poly n s => n + s.length\n\
+         def Shape.sides : Shape → Nat\n  \
+           | .tri _ => 3 | .quad .. => 4 | _ => 0\n\
+         def Shape.isDot : Shape → Bool\n  \
+           | .dot => true | _ => false\n\
          @[noinline] def count : List Nat → Nat → Nat\n  \
            | [], n => n\n  \
            | _ :: t, n => count t (n + 1)\n\
@@ -588,9 +593,12 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
          def main (args : List String) : IO Unit := do\n  \
            let n := (args.head? >>= String.toNat?).getD 200\n  \
            let mut a := 0\n  \
+           let mut d := 0\n  \
            for i in [0:n] do\n    \
-             a := a + (shape i).area\n  \
-           IO.println s!\"{a} {count (List.range n) 0}\"\n",
+             let s := shape i\n    \
+             a := a + s.area + s.sides\n    \
+             if s.isDot then d := d + 1\n  \
+           IO.println s!\"{a} {d} {count (List.range n) 0}\"\n",
     );
     let path = format!(
         "{}:{}",

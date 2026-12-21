@@ -3264,16 +3264,14 @@ impl Translator<'_, '_> {
                     .iter()
                     .map(|&r| own[r].expect("a representative's block"))
                     .collect();
-                // spec 046 FR14: a case on an object that names every constructor tests whether
-                // it is a scalar first (a constructor without fields is `lean_box(cidx)`, one
-                // with fields an object whose tag is `cidx`), then the scalar's value or the
-                // object's tag among that kind's alternatives only: a kind with one alternative
-                // tests nothing more, and a kind no alternative has is not tested for.
-                if object
-                    && version.is_none()
-                    && !alts.is_empty()
-                    && alts.iter().all(|a| matches!(a, Alt::Ctor(..)))
-                {
+                // spec 046 FR14: a case on an object tests whether it is a scalar first (a
+                // constructor without fields is `lean_box(cidx)`, one with fields an object whose
+                // tag is `cidx`), then the scalar's value or the object's tag among that kind's
+                // alternatives only, the others going to the default: a kind with one
+                // alternative and no default reads nothing more, a kind with none goes to the
+                // default, and when there is no default (every constructor named) a kind no
+                // alternative has is not tested for.
+                if object && version.is_none() && !alts.is_empty() {
                     let v = self.get(*x);
                     let kind = |refs: bool| -> Vec<(u128, ir::Block)> {
                         alts.iter()
@@ -3286,19 +3284,23 @@ impl Translator<'_, '_> {
                             })
                             .collect()
                     };
+                    let default = alts
+                        .iter()
+                        .zip(&blocks)
+                        .find_map(|(a, &blk)| matches!(a, Alt::Default(_)).then_some(blk));
                     let (objects, scalars) = (kind(true), kind(false));
-                    if objects.is_empty() {
-                        self.dispatch_kind(v, true, &scalars);
-                    } else if scalars.is_empty() {
-                        self.dispatch_kind(v, false, &objects);
-                    } else {
-                        let (sb, ob) = (self.b.create_block(), self.b.create_block());
-                        let scalar = self.b.ins().band_imm_u(v, 1);
-                        self.b.ins().brif(scalar, sb, &[], ob, &[]);
-                        self.b.switch_to_block(sb);
-                        self.dispatch_kind(v, true, &scalars);
-                        self.b.switch_to_block(ob);
-                        self.dispatch_kind(v, false, &objects);
+                    match default {
+                        None if objects.is_empty() => self.dispatch_kind(v, true, &scalars, None),
+                        None if scalars.is_empty() => self.dispatch_kind(v, false, &objects, None),
+                        _ => {
+                            let (sb, ob) = (self.b.create_block(), self.b.create_block());
+                            let scalar = self.b.ins().band_imm_u(v, 1);
+                            self.b.ins().brif(scalar, sb, &[], ob, &[]);
+                            self.b.switch_to_block(sb);
+                            self.dispatch_kind(v, true, &scalars, default);
+                            self.b.switch_to_block(ob);
+                            self.dispatch_kind(v, false, &objects, default);
+                        }
                     }
                 } else {
                     let tag = if let Some(t) = held {
@@ -3434,12 +3436,25 @@ impl Translator<'_, '_> {
     }
 
     /// spec 046 FR14: the branch of a case on the object `v` among the alternatives of one kind
-    /// (`entries`, every constructor of that kind, the last its default): scalars (`scalar`,
-    /// told apart by their value) or objects (by their tag, read only when it tells something).
-    fn dispatch_kind(&mut self, v: ir::Value, scalar: bool, entries: &[(u128, ir::Block)]) {
-        let (&(_, last), rest) = entries.split_last().expect("a kind with an alternative");
-        if rest.iter().all(|&(_, b)| b == last) {
-            self.b.ins().jump(last, &[]);
+    /// (`entries`): scalars (`scalar`, told apart by their value) or objects (by their tag, read
+    /// only when it tells something), the others going to `default`; without one, `entries` are
+    /// every constructor of that kind, the last taking what the others do not.
+    fn dispatch_kind(
+        &mut self,
+        v: ir::Value,
+        scalar: bool,
+        entries: &[(u128, ir::Block)],
+        default: Option<ir::Block>,
+    ) {
+        let (rest, otherwise) = match default {
+            Some(d) => (entries, d),
+            None => {
+                let (&(_, last), rest) = entries.split_last().expect("a kind with an alternative");
+                (rest, last)
+            }
+        };
+        if rest.iter().all(|&(_, b)| b == otherwise) {
+            self.b.ins().jump(otherwise, &[]);
             return;
         }
         let tag = if scalar {
@@ -3447,7 +3462,7 @@ impl Translator<'_, '_> {
         } else {
             self.b.ins().uload8(types::I64, NOTRAP, v, 7)
         };
-        self.dispatch(tag, rest, last);
+        self.dispatch(tag, rest, otherwise);
     }
 
     /// `lean_obj_tag`.
