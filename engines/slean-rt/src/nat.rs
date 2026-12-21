@@ -7,7 +7,7 @@
 
 use lean_obj::{Int, Nat, Value};
 use slean_rt_core::nat::{
-    Big, bit_length, cmp_mag, divrem_mag, gcd_mag, mul_mag, pow_mag, shl_mag, shr_mag,
+    Big, bit_length, cmp_mag, divrem_mag, gcd_mag, mpz_len, mul_mag, pow_mag, shl_mag, shr_mag,
 };
 use std::cmp::Ordering;
 
@@ -64,6 +64,13 @@ fn of(m: &[u64]) -> Nat {
     Nat::from_limbs(m)
 }
 
+/// Stops the process when a result of at least `bits` bits has more words than a number may have
+/// ([`mpz_len`]), before computing it: GMP refuses the room such a result asks for, where computing
+/// it first could take days, and more memory than the machine has.
+fn check_bits(bits: usize) {
+    mpz_len(bits.div_ceil(64));
+}
+
 fn bitop(a: &[u64], b: &[u64], op: fn(u64, u64) -> u64) -> Vec<u64> {
     (0..a.len().max(b.len()))
         .map(|i| {
@@ -111,6 +118,7 @@ pub fn big_mul(a: &Nat, b: &Nat) -> Nat {
     if x.is_empty() || y.is_empty() {
         return Nat::small(0);
     }
+    check_bits(bit_length(&x) + bit_length(&y) - 1);
     build(x.len() + y.len(), |o| {
         slean_rt_core::nat::mul_mag_into(&x, &y, o)
     })
@@ -194,7 +202,11 @@ pub fn shiftl(a: &Nat, b: &Nat) -> Nat {
         return Nat::small(0);
     }
     match b.to_small() {
-        Some(s) if s <= u32::MAX as usize => of(&shl_mag(&mag(a), s)),
+        Some(s) if s <= u32::MAX as usize => {
+            let m = mag(a);
+            check_bits(bit_length(&m) + s);
+            of(&shl_mag(&m, s))
+        }
         _ => slean_rt_core::object::internal_panic(b"Nat.shiftl exponent is too big"),
     }
 }
@@ -240,6 +252,8 @@ pub fn pow(a: &Nat, b: &Nat) -> Nat {
     if m.is_empty() {
         return Nat::small(if e == 0 { 1 } else { 0 });
     }
+    // `m` is at least 2^(bits - 1), so its power at least 2^((bits - 1) · e)
+    check_bits((bit_length(&m) - 1).saturating_mul(e).saturating_add(1));
     of(&pow_mag(&m, e))
 }
 
@@ -351,7 +365,9 @@ pub fn int_big_sub(a: &Int, b: &Int) -> Int {
 
 /// `a * b` (`lean_int_big_mul`).
 pub fn int_big_mul(a: &Int, b: &Int) -> Int {
-    of_int(&int_big(a).mul(&int_big(b)))
+    let (x, y) = (int_big(a), int_big(b));
+    check_bits((bit_length(&x.mag) + bit_length(&y.mag)).saturating_sub(1));
+    of_int(&x.mul(&y))
 }
 
 /// `Int.div a b` (T-division, rounding toward zero), 0 for `b = 0` (`lean_int_big_div`).

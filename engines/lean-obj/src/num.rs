@@ -304,6 +304,7 @@ fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
         n > 0 && mag[n - 1] != 0,
         "alloc_mpz: limbs must be trimmed and nonzero"
     );
+    let len = slean_rt::nat::mpz_len(n);
     let header = std::mem::size_of::<MpzObject>();
     let sz = header + 8 * n;
     // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
@@ -321,8 +322,8 @@ fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
         let m = o as *mut MpzObject;
         let digits = (o as *mut u8).add(header) as *mut u64;
         std::ptr::copy_nonoverlapping(mag.as_ptr(), digits, n);
-        (*m).alloc = n as i32;
-        (*m).size = if neg { -(n as i32) } else { n as i32 };
+        (*m).alloc = len;
+        (*m).size = if neg { -len } else { len };
         (*m).digits = digits;
         Obj::from_raw(o)
     }
