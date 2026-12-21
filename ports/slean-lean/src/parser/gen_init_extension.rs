@@ -84,6 +84,9 @@ pub fn init_fn_4234069478_2() -> Result<(), lean_types::init::system::io_error::
             .clone(),
     )?;
     crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
+        crate::parser::safe::basic::byte_str_lit_kind(),
+    )?;
+    crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
         slean_init::lean_globals::init::prelude::NAME_LIT_KIND
             .get()
             .clone(),
