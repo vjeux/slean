@@ -569,12 +569,6 @@ struct Lazy<T> {
 /// [`Shared`] chunk, keeping sparse imports compact.
 const CHUNK: usize = 512;
 
-impl<T> Default for Lazy<T> {
-    fn default() -> Self {
-        Lazy::new(0)
-    }
-}
-
 impl<T> Lazy<T> {
     fn new(len: usize) -> Lazy<T> {
         Lazy {
@@ -627,19 +621,6 @@ impl<T> Lazy<T> {
             .flatten()
             .flat_map(|c| c.into_vec())
             .flatten()
-    }
-}
-
-impl<T> std::ops::Index<usize> for Lazy<T> {
-    type Output = Option<T>;
-    fn index(&self, i: usize) -> &Option<T> {
-        self.get(i).expect("a row of the pack's table")
-    }
-}
-
-impl<T> std::ops::IndexMut<usize> for Lazy<T> {
-    fn index_mut(&mut self, i: usize) -> &mut Option<T> {
-        self.get_mut(i).expect("a row of the pack's table")
     }
 }
 
