@@ -1892,7 +1892,7 @@ mod reparametrize {
             mvar_ty,
             false,
             false, // usedLetOnly := false
-            false,
+            true,  // generalizeNondepLet := true (Lean default)
             BinderInfo::Default,
         )?;
         let body = crate::meta::binding::elim_mvar_deps(

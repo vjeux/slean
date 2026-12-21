@@ -413,12 +413,21 @@ pub mod handler {
                     ]),
                     Some(idx) => {
                         let i = idx.to_small().unwrap_or(usize::MAX);
+                        let header = crate::env::environment::header(&env);
                         let md = lean_types::lean::environment::EnvironmentHeaderApi::module_names(
-                            &crate::env::environment::header(&env),
+                            &header,
                         )
                         .get(i)
                         .cloned()
                         .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
+                        let mod_exported =
+                            lean_types::lean::environment::EnvironmentHeaderApi::modules(&header)
+                                .get(i)
+                                .is_some_and(|im| {
+                                    use lean_types::lean::environment::EffectiveImportApi as _;
+                                    use lean_types::lean::setup::ImportApi as _;
+                                    im.to_import().is_exported()
+                                });
                         let md = crate::data::vocab::message::message_of_name(md);
                         if crate::core::private_name::is_private_name(&n) {
                             cat(vec![
@@ -427,6 +436,18 @@ pub mod handler {
                                 text("` (from `"),
                                 md,
                                 text("`) exists but would need to be public to access here."),
+                            ])
+                        } else if mod_exported {
+                            cat(vec![
+                                text("A declaration `"),
+                                c,
+                                text("` exists in the private scope of `"),
+                                md.clone(),
+                                text("`, which is accessible here through `import all`, but `"),
+                                md,
+                                text(
+                                    "` does not export it, so it cannot be accessed in a public scope.",
+                                ),
                             ])
                         } else {
                             cat(vec![

@@ -82,7 +82,7 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
         let exporting = crate::env::environment::set_exporting(env, true);
         let exported: Vec<Obj> = all
             .iter()
-            .filter(|p| crate::env::environment::contains(exporting.clone(), pair_name(p), false))
+            .filter(|p| crate::env::environment::contains(exporting.clone(), pair_name(p), true))
             .cloned()
             .collect();
         let exported = LArray::from_iter(exported);

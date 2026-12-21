@@ -90,6 +90,14 @@ pub fn mk_unknown_identifier_message_core(
                 .cloned()
                 .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
             let mod_msg = crate::data::vocab::message::message_of_name(m);
+            let mod_exported =
+                lean_types::lean::environment::EnvironmentHeaderApi::modules(&header)
+                    .get(i)
+                    .is_some_and(|im| {
+                        use lean_types::lean::environment::EffectiveImportApi as _;
+                        use lean_types::lean::setup::ImportApi as _;
+                        im.to_import().is_exported()
+                    });
             if crate::core::private_name::is_private_name(hint) {
                 comp(
                     comp(
@@ -100,6 +108,23 @@ pub fn mk_unknown_identifier_message_core(
                         mod_msg,
                     ),
                     str_msg("`) exists but would need to be public to access here."),
+                )
+            } else if mod_exported {
+                comp(
+                    comp(
+                        comp(
+                            comp(
+                                comp(
+                                    comp(str_msg("A declaration `"), c),
+                                    str_msg("` exists in the private scope of `"),
+                                ),
+                                mod_msg.clone(),
+                            ),
+                            str_msg("`, which is accessible here through `import all`, but `"),
+                        ),
+                        mod_msg,
+                    ),
+                    str_msg("` does not export it, so it cannot be accessed in a public scope."),
                 )
             } else {
                 comp(

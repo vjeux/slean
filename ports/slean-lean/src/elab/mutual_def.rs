@@ -2657,14 +2657,55 @@ pub fn command_elab_mutual_def(
         ),
         false,
     );
-    let post_body_snap = lean_types::lean::language::basic::SnapshotTask::mk(
+    let mut post_body_promise_q: LOption<
+        lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
+    > = LOption::none();
+    let dflt_tree =
+        crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+            .get()
+            .clone();
+    let mut post_body_snap = lean_types::lean::language::basic::SnapshotTask::mk(
         LOption::none(),
         lean_types::lean::language::basic::ReportingRange::inherit(),
         LOption::none(),
-        lean_obj::LTask::pure(
-            <lean_types::lean::language::basic::SnapshotTree as lean_types::derive::Inhabited>::default_value(),
-        ),
+        lean_obj::LTask::pure(dflt_tree.clone()),
     );
+    if let Some(snap) = snap_q.get() {
+        // Lean v4.38 (`MutualDef.lean`): the new version redoes all work after the body even if
+        // it reuses the body itself, so cancel the previous version's `postBodySnap` immediately.
+        if let Some(old) = snap.old_q().get() {
+            let typed = crate::elab::language::basic::entry_to_typed_q_as(
+                &defs_parsed_type_name,
+                &crate::elab::language::basic::get_as(old.val().clone()),
+            );
+            if let Some(old_defs) = typed.get() {
+                let id_inst = Closure::from_fn(1, |args| args[0].clone()).into_obj();
+                crate::elab::language::basic::cancel_rec(
+                    id_inst,
+                    ::lean_obj::retype(old_defs.post_body_snap().clone()),
+                );
+            }
+        }
+        let post_body_promise: lean_types::init::system::promise::Promise<
+            lean_types::lean::language::basic::SnapshotTree,
+        > = lean_types::externs::init::system::promise::new();
+        let range_opt = ds.get(0).and_then(|d0| {
+            use lean_types::lean::syntax::{Range, RangeApi as _};
+            crate::data::vocab::syntax::get_range_q(&arg(d0, 1), false)
+                .get()
+                .map(|r| Range::mk(r.start().clone(), r.start().clone()))
+        });
+        let reporting_range =
+            crate::elab::language::basic::of_option_inheriting(LOption::from_option(range_opt));
+        let task = promise_result_d(&post_body_promise, dflt_tree);
+        post_body_snap = lean_types::lean::language::basic::SnapshotTask::mk(
+            LOption::none(),
+            reporting_range,
+            LOption::none(),
+            task,
+        );
+        post_body_promise_q = LOption::some(post_body_promise);
+    }
     let defs_parsed_snap = DefsParsedSnapshot::mk(snapshot, LArray::from_vec(defs), post_body_snap);
     if let Some(snap) = snap_q.get() {
         // `.ofTyped defsParsedSnap` (the generic declaration on the snapshot's `TypeName` and
@@ -2691,7 +2732,13 @@ pub fn command_elab_mutual_def(
             let vars =
                 LArray::<Expr>::from_obj(args.into_iter().next().expect("the section variables"));
             (|| -> Result<()> {
-                term_elab_mutual_def(m, vars, sc.clone(), views.clone(), LOption::none())?;
+                term_elab_mutual_def(
+                    m,
+                    vars,
+                    sc.clone(),
+                    views.clone(),
+                    post_body_promise_q.clone(),
+                )?;
                 log_goals_accomplished_snapshot_task(m, views.clone(), defs_parsed_snap.clone())?;
                 Ok(())
             })()
@@ -2948,7 +2995,7 @@ pub fn elab_mutual_def_go(
     vars: LArray<Expr>,
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
-    _post_body_snap_q: LOption<
+    post_body_snap_q: LOption<
         lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
     >,
 ) -> Result<()> {
@@ -3025,6 +3072,7 @@ pub fn elab_mutual_def_go(
                 &expanded,
                 body_promises,
                 tac_promises,
+                post_body_snap_q,
             )
         })
     })?;
@@ -3032,6 +3080,7 @@ pub fn elab_mutual_def_go(
 }
 
 /// `elabMutualDef.go`'s body inside `withExporting` and `withSaveInfoContext`.
+#[allow(clippy::too_many_arguments)]
 fn elab_mutual_def_go_body(
     m: &mut TermM<'_>,
     vars: &LArray<Expr>,
@@ -3047,6 +3096,9 @@ fn elab_mutual_def_go_body(
         lean_types::init::system::promise::Promise<
             lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
         >,
+    >,
+    post_body_snap_q: LOption<
+        lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
     >,
 ) -> Result<()> {
     use lean_types::lean::data::options::OptionApi;
@@ -3124,6 +3176,7 @@ fn elab_mutual_def_go_body(
     let opt_bool = |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
         crate::elab::options::get_bool_option(&opts, o.name(), o.def_value().get())
     };
+    let mut num_pre_body_tasks: usize = 0;
     if views.len() == 1 && expanded.len() == 1 {
         let view = views.get(0).cloned().expect("a view");
         let decl_id = expanded.get(0).cloned().expect("a declaration id");
@@ -3137,16 +3190,18 @@ fn elab_mutual_def_go_body(
             && !opt_bool(crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS.get())
             && !crate::data::vocab::expr::has_mvar(&header_type(&header0))
         {
-            crate::elab::mutual_def::elab_mutual_def_elab_async(
+            num_pre_body_tasks = crate::elab::mutual_def::elab_mutual_def_elab_async(
                 m,
                 vars.clone(),
                 sc.clone(),
                 views.clone(),
-                LOption::none(),
+                post_body_snap_q.clone(),
                 header0,
                 view,
                 decl_id,
-            )?;
+            )?
+            .to_small()
+            .unwrap_or(0);
         } else {
             elab_mutual_def_elab_sync(m, vars.clone(), sc.clone(), views.clone(), headers.clone())?;
         }
@@ -3211,6 +3266,48 @@ fn elab_mutual_def_go_body(
             )),
             view.r#ref().clone(),
         )?;
+    }
+    if let Some(post_body_snap) = post_body_snap_q.get() {
+        use lean_types::lean::core_m::StateApi as CoreStateApi;
+        use lean_types::lean::language::basic::{
+            Snapshot, SnapshotApi, SnapshotTree, SnapshotTreeApi,
+        };
+        use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+        let tasks = m.inner().inner().with_state(|s| s.snapshot_tasks().clone());
+        let pre: Vec<_> = tasks.iter().take(num_pre_body_tasks).cloned().collect();
+        let post: Vec<_> = tasks.iter().skip(num_pre_body_tasks).cloned().collect();
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .update(|s| s.with_snapshot_tasks(LArray::from_vec(pre)));
+        let empty_snap = Snapshot::mk(
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                name_of(&[
+                    "_private",
+                    "Lean",
+                    "Elab",
+                    "MutualDef",
+                    "0",
+                    "Lean",
+                    "Elab",
+                    "Term",
+                    "elabMutualDef",
+                    "go",
+                ]),
+                true,
+            ),
+            crate::elab::language::basic::diagnostics_empty(),
+            LOption::none(),
+            TraceState::mk(
+                0,
+                slean_rt::containers::persistent_array::PersistentArrayExt::empty(),
+            ),
+            false,
+        );
+        lean_types::externs::init::system::promise::resolve(
+            SnapshotTree::mk(empty_snap, LArray::from_vec(post)),
+            post_body_snap,
+        );
     }
     Ok(())
 }
@@ -3988,13 +4085,13 @@ pub fn elab_mutual_def_elab_async(
     vars: LArray<Expr>,
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
-    _post_body_snap_q: LOption<
+    post_body_snap_q: LOption<
         lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
     >,
     header: DefViewElabHeader,
     view: DefView,
     decl_id: lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult,
-) -> Result<()> {
+) -> Result<Nat> {
     use crate::core::rt::CoreOps;
     use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
@@ -4097,30 +4194,45 @@ pub fn elab_mutual_def_elab_async(
         slean_init::core_data::init::data::to_string::name::name_to_string(decl_name.clone(), true)
             .as_str()
     ));
+    let has_post_body = post_body_snap_q.get().is_some();
+    let async_post_body_promise: lean_types::init::system::promise::Promise<
+        lean_types::lean::language::basic::SnapshotTree,
+    > = lean_types::externs::init::system::promise::new();
     // the body runs on another thread: what it captures is shared
-    let (h2, ar2, vars2, sc2, views2, ip) = (
+    let (h2, ar2, vars2, sc2, views2, ip, apbp) = (
         lean_obj::Shared::new(header.clone()),
         lean_obj::Shared::new(async_res.clone()),
         lean_obj::Shared::new(vars.clone()),
         lean_obj::Shared::new(sc.clone()),
         lean_obj::Shared::new(views.clone()),
         lean_obj::Shared::new(info_promise.clone()),
+        lean_obj::Shared::new(async_post_body_promise.clone()),
     );
     let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
-        let (h, ar, vars, sc, views, ip) = (
+        let (h, ar, vars, sc, views, ip, apbp) = (
             h2.get().clone(),
             ar2.get().clone(),
             vars2.get().clone(),
             sc2.get().clone(),
             views2.get().clone(),
             ip.get().clone(),
+            apbp.get().clone(),
         );
         let (act, _scope_act) = crate::elab::scoped::scoped_monadic_fn::<
             lean_types::monad::TermFamily,
         >(0, move |m, _| {
-            elab_async_body(m, &h, &ar, &vars, &sc, &views, &ip)
-                .map(|_| lean_obj::Obj::boxed(0))
-                .map_err(|e| e.into_obj())
+            elab_async_body(
+                m,
+                &h,
+                &ar,
+                &vars,
+                &sc,
+                &views,
+                &ip,
+                if has_post_body { Some(&apbp) } else { None },
+            )
+            .map(|_| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
         });
         let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
         profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
@@ -4139,7 +4251,7 @@ pub fn elab_mutual_def_elab_async(
                 )
             })
         })?;
-    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
+    use lean_types::lean::language::basic::{ReportingRange, SnapshotTask, SnapshotTaskApi};
     let unit_act =
         lean_obj::closure::Closure::from_obj(act.into_obj()).apply1(lean_obj::Obj::boxed(0));
     let task = lean_types::externs::init::system::io::base_io_as_task::<
@@ -4154,6 +4266,26 @@ pub fn elab_mutual_def_elab_async(
             task,
         ),
     )?;
+    // excluded from `postBodySnap` as it also elaborates the body, which a new version may reuse
+    let num_pre_body_tasks = {
+        use lean_types::lean::core_m::StateApi as CoreStateApi;
+        m.inner().inner().with_state(|s| s.snapshot_tasks().len())
+    };
+    if has_post_body {
+        let dflt_tree =
+            crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+                .get()
+                .clone();
+        crate::env::core_m_ops::log_snapshot_task(
+            m.inner_mut().inner_mut(),
+            SnapshotTask::mk(
+                LOption::none(),
+                ReportingRange::skip(),
+                LOption::none(),
+                promise_result_d(&async_post_body_promise, dflt_tree),
+            ),
+        )?;
+    }
     // kernel checking's progress
     let checked = m.inner().inner().env().checked().clone();
     // runs on the kernel task's thread: no capture (spec 003 FR13)
@@ -4194,7 +4326,7 @@ pub fn elab_mutual_def_elab_async(
             lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
         )
     })?;
-    Ok(())
+    Ok(Nat::from_u64(num_pre_body_tasks as u64))
 }
 
 /// `elabAsync`'s signature: the theorem's type over the section variables it uses, its level
@@ -4295,6 +4427,11 @@ fn elab_async_body(
     info_promise: &lean_types::init::system::promise::Promise<
         lean_types::lean::elab::info_tree::types::InfoTree,
     >,
+    async_post_body_promise: Option<
+        &lean_types::init::system::promise::Promise<
+            lean_types::lean::language::basic::SnapshotTree,
+        >,
+    >,
 ) -> Result<()> {
     use crate::core::rt::CoreOps;
     use lean_types::lean::elab::info_tree::types::{
@@ -4349,6 +4486,46 @@ fn elab_async_body(
     let env = m.inner().inner().env();
     crate::env::environment::commit_check_env(async_res.clone(), env)
         .map_err(|e| crate::elab::port_util::io_err_t(m, e))?;
+    if let Some(apbp) = async_post_body_promise {
+        use lean_types::lean::core_m::StateApi as CoreStateApi;
+        use lean_types::lean::language::basic::{
+            Snapshot, SnapshotApi, SnapshotTree, SnapshotTreeApi,
+        };
+        use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+        let tasks = m.inner().inner().with_state(|s| s.snapshot_tasks().clone());
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .update(|s| s.with_snapshot_tasks(LArray::new()));
+        let empty_snap = Snapshot::mk(
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                name_of(&[
+                    "_private",
+                    "Lean",
+                    "Elab",
+                    "MutualDef",
+                    "0",
+                    "Lean",
+                    "Elab",
+                    "Term",
+                    "elabMutualDef",
+                    "elabAsync",
+                ]),
+                true,
+            ),
+            crate::elab::language::basic::diagnostics_empty(),
+            LOption::none(),
+            TraceState::mk(
+                0,
+                slean_rt::containers::persistent_array::PersistentArrayExt::empty(),
+            ),
+            false,
+        );
+        lean_types::externs::init::system::promise::resolve(
+            SnapshotTree::mk(empty_snap, tasks),
+            apbp,
+        );
+    }
     Ok(())
 }
 

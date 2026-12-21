@@ -1189,7 +1189,7 @@ pub fn rta_export_entries_lam(env: Obj, es: Obj) -> Obj {
     let exporting = crate::env::environment::set_exporting(env, true);
     let exported: Vec<Name> = all
         .iter()
-        .filter(|n| crate::env::environment::contains(exporting.clone(), (*n).clone(), false))
+        .filter(|n| crate::env::environment::contains(exporting.clone(), (*n).clone(), true))
         .cloned()
         .collect();
     let exported = if exported.is_empty() {
@@ -1736,7 +1736,7 @@ pub fn rea_export_entries_lam(env: Obj, m: &Obj) -> Obj {
             crate::env::environment::contains(
                 exporting.clone(),
                 Prod::<Name, Obj>::cast_ref(e).fst().clone(),
-                false,
+                true,
             )
         })
         .cloned()

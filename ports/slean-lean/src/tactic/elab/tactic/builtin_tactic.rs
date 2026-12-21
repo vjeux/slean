@@ -1527,7 +1527,7 @@ fn sep_go_even_body(
         Some(snap) => snap.clone(),
     };
     let mut reusable: Option<(
-        (),
+        lean_types::Option<lean_types::lean::exception::Exception>,
         lean_types::lean::elab::term::term_elab_m::TacticSavedState,
     )> = None;
     let mut old_next: Option<SyntaxGuarded<SnapshotTask<ParsedSnap>>> = None;
@@ -1538,7 +1538,7 @@ fn sep_go_even_body(
             old_parsed.finished().clone().into_obj(),
         ));
         if let Some(state) = finished.state_q().get() {
-            reusable = Some(((), state.clone()));
+            reusable = Some((finished.exception_q().clone(), state.clone()));
             old_next = old_val
                 .next()
                 .iter()
@@ -1608,11 +1608,26 @@ fn sep_go_even_body(
     let inner_bundle = SnapshotBundle::mk(lean_types::Option::from_option(old_inner), inner);
     let tac2 = tac.clone();
     let r: TacticResult<()> = (|| {
-        let (_, state) = crate::tactic::elab::tactic::basic::with_restore_or_save_full(
+        let (exception_q, state) = crate::tactic::elab::tactic::basic::with_restore_or_save_full(
             t,
             reusable,
             lean_types::Option::some(inner_bundle),
-            move |t| with_reuse_context(t, &tac2, |t| eval_tactic(t, tac2.clone())),
+            move |t| {
+                with_reuse_context(t, &tac2, |t| match eval_tactic(t, tac2.clone()) {
+                    Ok(()) => Ok(lean_types::Option::none()),
+                    Err(ex) => {
+                        // Lean v4.38 (`BuiltinTactic.lean`): save non-interrupt exceptions for
+                        // reuse as well (`tryCatchRuntimeEx`), keeping state at the throw point.
+                        if crate::env::exception::is_interrupt(&ex)
+                            || crate::env::core_m::is_runtime(ex.clone())
+                        {
+                            Err(ex)
+                        } else {
+                            Ok(lean_types::Option::some(ex))
+                        }
+                    }
+                })
+            },
         )?;
         let log = meta(t).inner().with_state(|s| s.messages().clone());
         meta(t).inner_mut().state().update(|s| {
@@ -1629,10 +1644,13 @@ fn sep_go_even_body(
         let fin = TacticFinishedSnapshot::mk(
             snapshot_with(diagnostics, info_tree),
             lean_types::Option::some(state),
-            lean_types::Option::none(),
+            exception_q.clone(),
             more,
         );
         let _ = lean_types::externs::init::system::promise::resolve(fin, &finished);
+        if let Some(ex) = exception_q.get() {
+            return Err(ex.clone());
+        }
         Ok(())
     })();
     // finally
