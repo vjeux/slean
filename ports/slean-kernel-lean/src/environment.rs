@@ -146,9 +146,26 @@ impl Environment {
     }
 
     /// `add_core`.
-    pub(crate) fn add_core(&mut self, info: &ConstantInfo) {
+    fn add_core(&mut self, info: &ConstantInfo) {
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 = lean_environment_add(old, info.obj().clone());
+    }
+
+    /// A constant a checked inductive block or quotient package generated (spec 014 FR9), with
+    /// the check's acceptance (spec 014 FR80).
+    pub(crate) fn add_generated(
+        &mut self,
+        info: &ConstantInfo,
+        _accepted: &slean_kernel::Accepted,
+    ) {
+        self.add_core(info);
+    }
+
+    /// A constant for a kernel exception's environment alone (spec 014 FR31): Lean's exception
+    /// holds the environment at the rejection, where the names it prints are resolved. Never
+    /// the environment a check returns.
+    pub(crate) fn add_for_exception(&mut self, info: &ConstantInfo) {
+        self.add_core(info);
     }
 
     /// `add(constant_info)`.
@@ -156,11 +173,35 @@ impl Environment {
         Environment(lean_environment_add(self.0.clone(), info.obj().clone()))
     }
 
+    /// `add(declaration, check)` for a declaration slean-kernel's check accepted: the check's
+    /// acceptance, which only slean-kernel makes (spec 014 FR80), is what lets it in.
+    pub(crate) fn add_checked(
+        &self,
+        d: &Declaration,
+        _accepted: slean_kernel::Accepted,
+    ) -> R<Environment> {
+        self.add_declaration(d)
+    }
+
+    /// `add(declaration, false)`, for one of the additions without a check (spec 014 FR80):
+    /// `addDeclWithoutChecking` ([`crate::ffi::WithoutChecking`]) or a speculative environment
+    /// ([`crate::spec::Pending`]), which only their modules make.
+    pub(crate) fn add_unchecked(&self, d: &Declaration, _why: impl Unchecked) -> R<Environment> {
+        self.add_declaration(d)
+    }
+
+    /// `d` with the declaration added, for a kernel exception's environment alone (spec 014
+    /// FR31): Lean's exception for a value checked with its own declaration visible holds that
+    /// environment. Never the environment a check returns.
+    pub(crate) fn with_declaration_for_exception(&self, d: &Declaration) -> R<Environment> {
+        self.add_declaration(d)
+    }
+
     /// `add(declaration, false)`: `d` added without checking, as Lean's kernel's `add_axiom` ...
     /// `add_mutual` add it with `check` false (a mutual block's own shape is checked all the same).
     /// An inductive block and the quotient package, which Lean's kernel checks and generates the
     /// constants of either way, are slean-kernel's ([`crate::nbe_bridge::add_unchecked`]).
-    pub(crate) fn add_unchecked(&self, d: &Declaration) -> R<Environment> {
+    fn add_declaration(&self, d: &Declaration) -> R<Environment> {
         match d.view() {
             DeclarationView::MutualDefnDecl { defns } => self.add_mutual_unchecked(defns),
             DeclarationView::QuotDecl | DeclarationView::InductDecl { .. } => Err(exception(
@@ -217,3 +258,7 @@ pub(crate) fn names_eq(a: &List<Name>, b: &List<Name>) -> bool {
         }
     }
 }
+
+/// Why a declaration is added without a check (spec 014 FR80): a reason only the module that adds
+/// one makes, so that no check's verdict turns into an unchecked addition.
+pub(crate) trait Unchecked {}

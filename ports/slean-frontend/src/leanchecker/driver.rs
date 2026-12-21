@@ -290,13 +290,14 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
             println("Lean default kernel accepts the solution", silent)?;
             Ok(0)
         }
-        Err(e) if e.error.failure == slean_kernel::Failure::Reject => {
+        Err(e) if e.error.failure() == slean_kernel::Failure::Reject => {
             // Stock's first two lines (its `replay`'s and its exception's first; the rest of the
             // exception, its terms, slean-kernel's checks of an export do not build).
             println(
                 &format!(
                     "Lean default kernel rejects the solution: while replaying declaration '{}':\n(kernel) {}",
-                    e.name, e.error.msg
+                    e.name,
+                    e.error.msg()
                 ),
                 silent,
             )?;
@@ -305,7 +306,8 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         Err(e) => {
             eprintln!(
                 "slean: unsupported: slean-kernel cannot check '{}' ({})",
-                e.name, e.error.msg
+                e.name,
+                e.error.msg()
             );
             Ok(2)
         }

@@ -4398,9 +4398,9 @@ mod tests {
             let err = propagate_expected_type(chk, &mut es, &[], f_type, 1, &[], 0, false, t_ty)
                 .expect_err("omitted autoParam must decline during propagate_expected_type");
             assert!(
-                err.msg.contains("omitted autoParam/optParam"),
+                err.msg().contains("omitted autoParam/optParam"),
                 "unexpected error: {}",
-                err.msg
+                err.msg()
             );
         });
     }

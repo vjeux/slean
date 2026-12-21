@@ -272,7 +272,7 @@ fn a_declaration_its_loader_holds_is_declared_already() {
                     let d = ExportDecl::Constant(c.clone());
                     vec![d.clone(), d]
                 })
-                .map_err(|e| e.msg)
+                .map_err(|e| e.msg().to_string())
             })
             .expect("spawn")
             .join()
@@ -948,9 +948,9 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
             let r = check_export_nbe(&frozen, &decls, &opts).result;
             let err = r.expect_err("ExprId::NONE declaration must be rejected");
             assert!(
-                err.error.msg.contains("missing a required expression"),
+                err.error.msg().contains("missing a required expression"),
                 "expected clean rejection without panic, got: {}",
-                err.error.msg
+                err.error.msg().to_string()
             );
         }
     }
@@ -2392,10 +2392,10 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
                 .expect_err("mismatched universe level arity must be rejected without panicking");
             assert!(
                 err.error
-                    .msg
+                    .msg()
                     .contains("incorrect number of universe levels parameters"),
                 "unexpected error message: {}",
-                err.error.msg
+                err.error.msg().to_string()
             );
         }
     }
@@ -2587,11 +2587,12 @@ fn inductive_with_loose_bvar_is_rejected() {
             Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
         let err = w
             .add_inductive_decoded(|_| decl)
+            .map(|(cs, _)| cs)
             .expect_err("loose bvar in inductive declaration must be rejected");
         assert!(
-            err.msg.contains("loose bound variable"),
+            err.msg().contains("loose bound variable"),
             "unexpected error: {}",
-            err.msg
+            err.msg()
         );
     }
 }

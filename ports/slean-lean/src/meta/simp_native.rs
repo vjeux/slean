@@ -1130,7 +1130,7 @@ impl SimpHost for MetaCtx<'_> {
         let heartbeats = slean_leanobj::abi::heartbeats();
         match synth_shadow::synth_instance_outside(chk, ty) {
             Err(e)
-                if matches!(e.failure, slean_kernel::Failure::Decline)
+                if matches!(e.failure(), slean_kernel::Failure::Decline)
                     && slean_meta_arena::thrown(&e).is_none() =>
             {
                 chk.ctx.arena.rollback(cp);
@@ -2319,12 +2319,12 @@ fn run(
                             };
                             THROWN_RECORD.with(|r| *r.borrow_mut() = Some(Box::new(t)));
                         }
-                        Out::Declined(format!("thrown: {}", err.msg))
+                        Out::Declined(format!("thrown: {}", err.msg()))
                     }
                     // not a Lean exception: the engine's own decline (`slean_kernel::R`)
                     Err(err) => {
                         stop = native_stop(chk);
-                        Out::Declined(err.msg.clone())
+                        Out::Declined(err.msg().to_string())
                     }
                     Ok(res) => match promoted(chk, &mut s, res, cache_start) {
                         Ok(p) => Out::Promoted(p),

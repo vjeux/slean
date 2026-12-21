@@ -212,7 +212,7 @@ fn infer_throw(
 ) -> Option<InferThrow> {
     use slean_meta_arena::{ArenaCtx as _, InferFailure as F};
     let (f, why) = chk.ctx.mctx().infer_failure?;
-    if e.msg != why {
+    if e.msg() != why {
         return None;
     }
     let mut memo = FxHashMap::default();
@@ -5674,7 +5674,7 @@ pub(super) fn note_unknown_constant(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &slean_kernel::KernelError,
 ) {
-    if let Some(r) = &e.detail
+    if let Some(r) = e.detail()
         && let slean_kernel::error::Detail::UnknownConstant(n) = r.detail
         && chk.ctx.unknown_const.is_none()
     {
@@ -7746,7 +7746,7 @@ fn shadow_question_on(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => Promotion::Fallback(e.msg().to_string()),
         };
         return Outcome::Native {
             decode_ns,
@@ -7788,7 +7788,7 @@ fn shadow_question_on(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => Promotion::Fallback(e.msg().to_string()),
         };
         return Outcome::Native {
             decode_ns,
@@ -7817,7 +7817,7 @@ fn shadow_question_on(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Ok(false) => Promotion::Fallback("a type error: Meta's check reports it".to_string()),
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => Promotion::Fallback(e.msg().to_string()),
         };
         return Outcome::Native {
             decode_ns,
@@ -7949,10 +7949,10 @@ fn shadow_question_on(
             Err(e) => match class.infer_family() {
                 true => match infer_throw(chk, &e) {
                     Some(t) => Promotion::InferFailed(Box::new(t)),
-                    None => Promotion::Fallback(e.msg.clone()),
+                    None => Promotion::Fallback(e.msg().to_string()),
                 },
                 // not a Lean exception: the native engine's.
-                false => Promotion::Fallback(e.msg.clone()),
+                false => Promotion::Fallback(e.msg().to_string()),
             },
         };
         return Outcome::Native {
@@ -7996,7 +7996,7 @@ fn shadow_question_on(
             Err(why) => Promotion::Fallback(why.to_string()),
         },
         Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-        Err(e) => Promotion::Fallback(e.msg.clone()),
+        Err(e) => Promotion::Fallback(e.msg().to_string()),
     };
     Outcome::Native {
         decode_ns,

@@ -177,7 +177,10 @@ fn verdicts(
                 let holding = Loading::new(slean_kernel::NoLoader);
                 let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
                 w.set_stack_room(64 << 20);
-                let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                let want = w
+                    .check(&ex.decls, k)
+                    .map(drop)
+                    .map_err(|e| (e.failure(), e.msg().to_string()));
                 let mut env = Env::new();
                 for c in own {
                     env.add(c, k as u32);
@@ -197,7 +200,10 @@ fn verdicts(
                     &loading,
                 );
                 w.set_stack_room(64 << 20);
-                let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                let got = w
+                    .check(&ex.decls, k)
+                    .map(drop)
+                    .map_err(|e| (e.failure(), e.msg().to_string()));
                 let asked = loading.loader().asked.borrow().clone();
                 let values = loading.loader().values.borrow().clone();
                 out.push((want, got, asked, values));
@@ -285,7 +291,10 @@ fn unsafe_check(lazy: bool) -> (Verdict, Verdict, usize) {
             let holding = Loading::new(slean_kernel::NoLoader);
             let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
             w.set_stack_room(64 << 20);
-            let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+            let want = w
+                .check(&ex.decls, k)
+                .map(drop)
+                .map_err(|e| (e.failure(), e.msg().to_string()));
             let ExportDecl::Constant(c) = &ex.decls[k] else {
                 unreachable!()
             };
@@ -306,7 +315,10 @@ fn unsafe_check(lazy: bool) -> (Verdict, Verdict, usize) {
                 &loading,
             );
             w.set_stack_room(64 << 20);
-            let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+            let got = w
+                .check(&ex.decls, k)
+                .map(drop)
+                .map_err(|e| (e.failure(), e.msg().to_string()));
             (want, got, loading.loader().values.borrow().len())
         })
         .expect("spawn")
@@ -333,7 +345,10 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
             let holding = Loading::new(slean_kernel::NoLoader);
             let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
             w.set_stack_room(64 << 20);
-            let want = w.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let want = w
+                .add_quot()
+                .map(|_| ())
+                .map_err(|e| (e.failure(), e.msg().to_string()));
             let mut env = Env::new();
             env.add(eq, 0);
             let loading = Loading::new(Copying {
@@ -351,7 +366,10 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
                 &loading,
             );
             w.set_stack_room(64 << 20);
-            let got = w.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let got = w
+                .add_quot()
+                .map(|_| ())
+                .map_err(|e| (e.failure(), e.msg().to_string()));
             (want, got)
         })
         .expect("spawn")
@@ -454,7 +472,8 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
                     }
                     out
                 })
-                .map_err(|e| (e.failure, e.msg));
+                .map(drop)
+                .map_err(|e| (e.failure(), e.msg().to_string()));
             (r, calls)
         })
         .expect("spawn")
@@ -569,7 +588,9 @@ fn a_value_the_loader_cannot_serve_declines() {
                 &loading,
             );
             w.set_stack_room(64 << 20);
-            w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg))
+            w.check(&ex.decls, k)
+                .map(drop)
+                .map_err(|e| (e.failure(), e.msg().to_string()))
         })
         .expect("spawn")
         .join()
@@ -606,7 +627,10 @@ fn a_worker_loads_values_when_it_unfolds() {
                     let mut w =
                         Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
                     w.set_stack_room(64 << 20);
-                    let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                    let want = w
+                        .check(&ex.decls, k)
+                        .map(drop)
+                        .map_err(|e| (e.failure(), e.msg().to_string()));
                     let mut env = Env::new();
                     env.add(c.clone(), k as u32);
                     let loading = Loading::new(Copying {
@@ -624,7 +648,10 @@ fn a_worker_loads_values_when_it_unfolds() {
                         &loading,
                     );
                     w.set_stack_room(64 << 20);
-                    let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                    let got = w
+                        .check(&ex.decls, k)
+                        .map(drop)
+                        .map_err(|e| (e.failure(), e.msg().to_string()));
                     values += loading.loader().values.borrow().len();
                     out.push((want, got));
                 }
@@ -746,11 +773,17 @@ fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
                     &loading,
                 );
                 w.set_stack_room(64 << 20);
-                let got = w.add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor));
+                let got = w
+                    .add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor))
+                    .map(|(cs, _)| cs);
                 if break_ctor {
                     let got = got.expect_err("rejected");
-                    assert_eq!(got.failure, Failure::Reject);
-                    assert!(got.detail.is_some(), "Lean's exception: {}", got.msg);
+                    assert_eq!(got.failure(), Failure::Reject);
+                    assert!(
+                        got.detail().is_some(),
+                        "Lean's exception: {}",
+                        got.msg().to_string()
+                    );
                 } else {
                     let got = got.expect("accepted");
                     let st = w.block_terms();
@@ -900,7 +933,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                             }],
                         }],
                         is_unsafe: false,
-                    })
+                    }).map(|(cs, _)| cs)
                     .expect("Bar inductive accepted");
                 let bar_rec = bar_res
                     .iter()
@@ -1073,7 +1106,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                             ],
                         }],
                         is_unsafe: false,
-                    })
+                    }).map(|(cs, _)| cs)
                     .expect("Foo inductive accepted");
                 let foo_rec = foo_res
                     .iter()
@@ -1407,6 +1440,7 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
         let res = w
             .add_inductive_decoded(|_| decl)
+            .map(|(cs, _)| cs)
             .unwrap_or_else(|e| panic!("{label}: inductive rejected: {e:?}"));
         let rec = res
             .iter()

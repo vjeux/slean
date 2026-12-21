@@ -51,8 +51,8 @@ fn verdict(decls: &[String]) -> Option<String> {
     match check_export_nbe(&ex.store, &ex.decls, &opts).result {
         Ok(()) => None,
         Err(e) => {
-            assert_eq!(e.error.failure, Failure::Reject, "{e}");
-            Some(e.error.msg)
+            assert_eq!(e.error.failure(), Failure::Reject, "{e}");
+            Some(e.error.msg().to_string())
         }
     }
 }

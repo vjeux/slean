@@ -1200,7 +1200,7 @@ pub(crate) fn native_main(
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
-                        return Out::Declined(e.msg.clone());
+                        return Out::Declined(e.msg().to_string());
                     }
                 };
                 let Some(enc) = encode_result(chk, &r) else {

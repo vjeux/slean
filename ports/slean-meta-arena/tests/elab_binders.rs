@@ -565,7 +565,11 @@ fn a_let_with_class_type_declines() {
         };
         let before = chk.ctx.mctx().created_mark();
         let err = elab_term(chk, &term, None, true).expect_err("class-typed let must decline");
-        assert!(err.msg.contains("class"), "unexpected error: {}", err.msg);
+        assert!(
+            err.msg().contains("class"),
+            "unexpected error: {}",
+            err.msg()
+        );
         assert_eq!(chk.ctx.mctx().created_mark(), before);
     });
 }

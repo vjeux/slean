@@ -54,8 +54,8 @@ fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
 fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
     for threads in [1, 2, 4] {
         let err = check(NAMES_OWN_CTOR, threads).expect_err("the block must be rejected");
-        assert_eq!(err.error.failure, Failure::Reject, "{err}");
-        assert!(err.error.msg.contains("T.a"), "{err}");
+        assert_eq!(err.error.failure(), Failure::Reject, "{err}");
+        assert!(err.error.msg().contains("T.a"), "{err}");
         check(NAMES_A_FIELD, threads).expect("the valid block must be accepted");
     }
 }

@@ -62,16 +62,57 @@ pub struct Rejection {
     pub declared: Vec<ConstantInfo>,
 }
 
-/// A kernel error.
+/// A kernel error (spec 014 FR80): a rejection or a decline, read and never changed outside the
+/// kernel. Its fields are the kernel's own: elsewhere an error is made by [`reject`],
+/// [`reject_other`], [`reject_as`], [`reject_with`] or [`decline`], and only the kernel's checks
+/// turn a rejection into a decline ([`KernelError::after_missed_lookup`]). So no caller can launder a
+/// rejection into a decline, which slean reports as unsupported, nor rewrite its message or its
+/// exception.
 #[derive(Clone, Debug)]
 pub struct KernelError {
+    pub(crate) failure: Failure,
+    pub(crate) msg: String,
+    pub(crate) detail: Option<Box<Rejection>>,
+}
+
+impl KernelError {
     /// Rejection or decline.
-    pub failure: Failure,
+    pub fn failure(&self) -> Failure {
+        self.failure
+    }
+
     /// What went wrong.
-    pub msg: String,
+    pub fn msg(&self) -> &str {
+        &self.msg
+    }
+
     /// Lean's exception for a rejection whose report is Lean's (spec 014 FR31); `None` when the
     /// rejection is slean's own or not yet reported as Lean reports it.
-    pub detail: Option<Box<Rejection>>,
+    pub fn detail(&self) -> Option<&Rejection> {
+        self.detail.as_deref()
+    }
+
+    /// spec 014 FR15: a rejection that followed a lookup the loader did not answer is no verdict
+    /// yet. It is a decline, which the check makes again once the constant is loaded. This is the
+    /// only way an error changes its kind.
+    pub(crate) fn after_missed_lookup(mut self: Box<Self>) -> Box<Self> {
+        self.failure = Failure::Decline;
+        self
+    }
+}
+
+/// What only an accepting check gives (spec 014 FR80): [`crate::nbe::Worker`]'s checks return one
+/// on success, and nothing else makes one (no public constructor). A caller that adds a checked
+/// declaration to an environment holds one, never a rejection or a decline rewritten.
+#[derive(Debug)]
+#[must_use = "an acceptance is what lets a checked declaration in"]
+pub struct Accepted(());
+
+impl Accepted {
+    /// The acceptance of a check that succeeded.
+    pub(crate) fn of_check() -> Accepted {
+        Accepted(())
+    }
 }
 
 impl std::fmt::Display for KernelError {
@@ -110,6 +151,16 @@ pub fn reject_as<T>(msg: impl Into<String>, detail: Detail, in_value: bool) -> R
             in_value,
             declared: Vec::new(),
         })),
+    }))
+}
+
+/// A rejection Lean's kernel reports as `rejection` says: its kind and terms, and the local context
+/// then (spec 014 FR31; the meta arena's checker reports its binders).
+pub fn reject_with<T>(msg: impl Into<String>, rejection: Rejection) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Reject,
+        msg: msg.into(),
+        detail: Some(Box::new(rejection)),
     }))
 }
 

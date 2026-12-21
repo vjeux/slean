@@ -1205,10 +1205,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A rejection Lean's kernel reports as `detail` says, with the local context of the binders
     /// being checked (spec 014 FR31).
     pub fn reject_at<T>(&self, msg: impl Into<String>, detail: Detail) -> R<T> {
-        Err(Box::new(KernelError {
-            failure: Failure::Reject,
-            msg: msg.into(),
-            detail: Some(Box::new(Rejection {
+        slean_kernel::error::reject_with(
+            msg,
+            Rejection {
                 detail,
                 lctx: self
                     .ambient
@@ -1218,8 +1217,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     .collect(),
                 in_value: self.in_value,
                 declared: self.overlay.values().map(|c| (**c).clone()).collect(),
-            })),
-        }))
+            },
+        )
     }
 
     /// The local declaration of a checker-own (non-foreign) free variable.

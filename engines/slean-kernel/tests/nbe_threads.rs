@@ -79,7 +79,7 @@ fn nbe_verdict_does_not_depend_on_threads() {
                 (Ok(()), false) => {}
                 (Err(e), true) => {
                     assert!(
-                        matches!(e.error.failure, slean_kernel::Failure::Reject),
+                        matches!(e.error.failure(), slean_kernel::Failure::Reject),
                         "{threads} threads: {e:?}"
                     );
                 }
@@ -172,7 +172,7 @@ fn nbe_rejects_a_forward_reference_at_any_number_of_threads() {
             };
             let report = check_export_nbe(&ex.store, &ex.decls, &opts);
             match &report.result {
-                Err(e) if matches!(e.error.failure, slean_kernel::Failure::Reject) => {}
+                Err(e) if matches!(e.error.failure(), slean_kernel::Failure::Reject) => {}
                 r => panic!("{threads} threads: {r:?}"),
             }
         }
@@ -279,7 +279,7 @@ fn nbe_backward_steal_forgets_later_constants() {
         };
         let report = check_export_nbe(&ex.store, &ex.decls, &opts);
         match &report.result {
-            Err(e) if matches!(e.error.failure, slean_kernel::Failure::Reject) => {}
+            Err(e) if matches!(e.error.failure(), slean_kernel::Failure::Reject) => {}
             r => panic!("{r:?}"),
         }
     }

@@ -523,7 +523,7 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
 }
 
 fn is_decline(e: &slean_kernel::KernelError) -> bool {
-    matches!(e.failure, slean_kernel::Failure::Decline)
+    matches!(e.failure(), slean_kernel::Failure::Decline)
 }
 
 /// `withNewLocalInstancesImp fvars j`: each of `fvars[j..]` whose type is a class becomes a

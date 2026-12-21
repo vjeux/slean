@@ -263,6 +263,14 @@ pub(crate) fn record_quot(b: bool) {
     });
 }
 
+/// The reason a declaration is added without a check that only this module makes (spec 014 FR80):
+/// a speculative environment, in which the declarations still pending are added for the
+/// speculative checks of the ones after them. Such an environment is never the result of a real
+/// check: [`consume`] adds the declaration with its speculation's acceptance.
+pub(crate) struct Pending(());
+
+impl crate::environment::Unchecked for Pending {}
+
 /// A speculative check that accepted its declaration.
 struct Spec {
     /// Immutable imported-constants identity (`constants.map₁`) of the speculative environment.
@@ -277,6 +285,9 @@ struct Spec {
     ticks: usize,
     /// The stack the worker allowed the check (bytes above its stack-check threshold).
     stack: usize,
+    /// The check's acceptance (spec 014 FR80), which lets the declaration in when the speculation
+    /// stands in for the real check.
+    accepted: slean_kernel::Accepted,
 }
 
 enum State {
@@ -514,7 +525,7 @@ impl SpecEnv {
             if !keep(&env, &s) || env.find(&s.name()).is_some() {
                 continue;
             }
-            if let Ok(e) = env.add_unchecked(Declaration::cast_ref(s.decl.get())) {
+            if let Ok(e) = env.add_unchecked(Declaration::cast_ref(s.decl.get()), Pending(())) {
                 env = e;
                 kept.push_back(s);
             }
@@ -588,7 +599,7 @@ impl SpecEnv {
         if cur.find(&slot.name()).is_some() {
             return;
         }
-        if let Ok(e) = cur.add_unchecked(Declaration::cast_ref(slot.decl.get())) {
+        if let Ok(e) = cur.add_unchecked(Declaration::cast_ref(slot.decl.get()), Pending(())) {
             self.env = Some(share_mt(e.obj()));
             self.pending.push_back(slot);
             if self.pending.len() > MAX_PENDING {
@@ -943,7 +954,7 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
     let rec = RECORDER.with(|r| std::mem::take(&mut *r.borrow_mut()));
     drop(scopes);
     match (accepted, rec.poisoned) {
-        (true, false) => Ok(Spec {
+        (Some(accepted), false) => Ok(Spec {
             imports_id: share_mt(&env.imports_identity()),
             header_id: share_mt(&env.header_identity()),
             reads: rec.reads,
@@ -951,9 +962,10 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
             allocs,
             ticks,
             stack,
+            accepted,
         }),
-        (true, true) => Err(Why::Poisoned),
-        (false, _) => Err(Why::Rejected(String::new())),
+        (Some(_), true) => Err(Why::Poisoned),
+        (None, _) => Err(Why::Rejected(String::new())),
     }
 }
 
@@ -1036,7 +1048,9 @@ pub(crate) fn consume(
         log(d, "miss: environment differs");
         return None;
     }
-    let env = kenv.add_unchecked(Declaration::cast_ref(d)).ok()?;
+    let env = kenv
+        .add_checked(Declaration::cast_ref(d), spec.accepted)
+        .ok()?;
     add_heartbeats(spec.allocs);
     crate::interrupt::set_ticks(spec.ticks);
     if logging() {
@@ -1242,6 +1256,38 @@ mod tests {
     /// spec 014 FR41: the real check takes a declaration no worker started (and checks it
     /// itself), uses a finished speculation only when it accepted the declaration, and never uses
     /// one twice.
+    /// An acceptance, made as every acceptance is: by slean-kernel's check of a declaration (an
+    /// axiom `p : Prop`), spec 014 FR80.
+    fn an_acceptance() -> slean_kernel::Accepted {
+        use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl};
+        use slean_term::{LevelId, NameId, TermsMut as _};
+        let store = slean_term::Store::new();
+        let decls = {
+            let mut b = store.builder();
+            let n = b.mk_name_str(NameId::ANONYMOUS, "p");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let ax = ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: n,
+                    level_params: Vec::new(),
+                    ty: prop,
+                },
+                is_unsafe: false,
+            }));
+            vec![ax]
+        };
+        let store = store.freeze();
+        let env = slean_kernel::build_env(&store, &decls).expect("the environment");
+        let loading = slean_kernel::Loading::new(slean_kernel::NoLoader);
+        let mut w: slean_kernel::nbe::Worker<'_> = slean_kernel::nbe::Worker::with_loader(
+            &store,
+            &env,
+            slean_kernel::nbe::Buffers::small(),
+            &loading,
+        );
+        w.check(&decls, 0).expect("an axiom of type Prop")
+    }
+
     #[test]
     fn take_spec_states() {
         let s = slot(State::Submitted);
@@ -1260,6 +1306,7 @@ mod tests {
             allocs: 3,
             ticks: 5,
             stack: 0,
+            accepted: an_acceptance(),
         })));
         assert!(take_spec(&s).is_ok_and(|sp| sp.allocs == 3 && sp.ticks == 5));
         assert!(take_spec(&s).is_err());
