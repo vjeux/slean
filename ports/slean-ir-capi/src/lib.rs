@@ -607,6 +607,13 @@ impl<O: Objects> Env for LeanEnv<O> {
         self.find(f, true)
     }
 
+    fn describe_lookup(&self, f: FnId) -> String {
+        slean_lean::compiler_ir::compiler::ir::compiler_m::describe_interp_lookup(
+            self.env(),
+            &name_obj(f),
+        )
+    }
+
     fn symbol_stem(&self, f: &Name) -> String {
         slean_lean::compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
             self.env().clone(),

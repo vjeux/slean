@@ -257,6 +257,49 @@ fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     )
 }
 
+/// spec 044 FR33: how `env` looks `decl_name` up for the interpreter (`findInterpDecl`), for
+/// `SLEAN_LOG=interp-env`'s line about a declaration no environment holds: the module the
+/// environment says declares it and its base (`g` for `g._boxed`), that module's IR and `.olean`
+/// entries, and whether they hold it.
+pub fn describe_interp_lookup(env: &LeanEnvironment, decl_name: &Name) -> String {
+    let base = match decl_name.view() {
+        NameView::Str { pre, str } if str.as_str() == "_boxed" => pre.clone(),
+        _ => decl_name.clone(),
+    };
+    let idx = |n: &Name| {
+        crate::env::environment::get_module_idx_for_q(env, n)
+            .get()
+            .cloned()
+    };
+    let (of_name, of_base) = (idx(decl_name), idx(&base));
+    let num = |i: &Option<Nat>| i.as_ref().and_then(|i| i.to_u64());
+    let mut out = format!(
+        "module of the name {:?}, of its base {:?}",
+        num(&of_name),
+        num(&of_base)
+    );
+    if let Some(i) = of_base.or(of_name) {
+        let names = crate::env::environment::all_imported_module_names(env);
+        let module = names
+            .get(i.to_u64().unwrap_or(u64::MAX) as usize)
+            .map(crate::env::module_data::name_string)
+            .unwrap_or_default();
+        let ir = module_ir_entries(env, &i);
+        let olean = module_entries(env, &i);
+        out += &format!(
+            "; {module} ({} modules): {} IR entries (the name {}, the base {}), {} .olean entries (the name {}, the base {})",
+            names.len(),
+            ir.len(),
+            module_ir_decl(env, &i, decl_name).is_some(),
+            module_ir_decl(env, &i, &base).is_some(),
+            olean.len(),
+            find_at_sorted_q_ref(&olean, decl_name).is_some(),
+            find_at_sorted_q_ref(&olean, &base).is_some(),
+        );
+    }
+    out
+}
+
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).
 fn decl_map(env: LeanEnvironment) -> PersistentHashMap<Name, Decl> {
     let ext = crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get();

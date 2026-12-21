@@ -283,6 +283,11 @@ pub trait Env {
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
         self.code(intern(&name_of(f).str("_boxed")))
     }
+    /// spec 044 FR33: how this environment looks `f` up, for `SLEAN_LOG=interp-env`'s line about
+    /// a declaration no environment holds ([`log_no_holder`]).
+    fn describe_lookup(&self, _f: FnId) -> String {
+        String::new()
+    }
     /// `getSymbolStem`: the C symbol of `f` without the boxed suffix.
     fn symbol_stem(&self, f: &Name) -> String;
     /// The symbol stem of `f` and, when `boxed`, its boxed version (`get_symbol_stem` then
@@ -1090,7 +1095,12 @@ pub fn log_no_holder(site: &str, f: FnId) {
         format!("{:?} holds {}", e.identity(), holds(e, f))
     };
     let session = match session_env() {
-        Some(e) => format!("{:?} holds {}", e.identity(), holds(&*e, f)),
+        Some(e) => format!(
+            "{:?} holds {} ({})",
+            e.identity(),
+            holds(&*e, f),
+            e.describe_lookup(f)
+        ),
         None => "none".to_string(),
     };
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
