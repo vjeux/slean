@@ -25,8 +25,11 @@ const HEARTBEATS_PER_TERM: u64 = 4;
 
 /// Heartbeats charged per step besides those for its terms: a search whose terms are all shared
 /// (e.g. an infinite typeclass loop like `tcloop.lean`) meets `synthInstance.maxHeartbeats`
-/// natively in linear time without needing an Obj fallback (spec 023 FR39, spec 001 FR5).
-const HEARTBEATS_PER_STEP: u64 = 500;
+/// natively in linear time without needing an Obj fallback (spec 023 FR39, spec 001 FR5). Below
+/// what a Lean step allocates besides its terms: in a chain of instance applications (`A 20050`
+/// from `instance [A n] : A n.succ`, two steps a link) Lean spends about 528 heartbeats a link,
+/// and 500 a step made the native search twice as dear, a timeout where Lean fails cleanly.
+const HEARTBEATS_PER_STEP: u64 = 150;
 
 crate::static_name! {
     TR_SYNTH = "Meta.synthInstance";
