@@ -112,18 +112,16 @@ impl Graph {
         g
     }
 
-    /// `info.toList`: the reverse of the map's traversal order.
+    /// `info.toList` (`Std.HashMap.toList`: `foldRev` consing each entry, so the map's traversal
+    /// order).
     fn to_list(&self) -> Vec<(EMatchDiagNode, usize)> {
-        let mut v =
-            slean_rt::containers::hash_map::raw::fold(&self.map, Vec::new(), |mut acc, k, x| {
-                acc.push((
-                    EMatchDiagNode::cast_ref(k).clone(),
-                    Nat::cast_ref(x).to_small().unwrap_or(0),
-                ));
-                acc
-            });
-        v.reverse();
-        v
+        slean_rt::containers::hash_map::raw::fold(&self.map, Vec::new(), |mut acc, k, x| {
+            acc.push((
+                EMatchDiagNode::cast_ref(k).clone(),
+                Nat::cast_ref(x).to_small().unwrap_or(0),
+            ));
+            acc
+        })
     }
 
     /// `info.keysArray`: the map's traversal order.

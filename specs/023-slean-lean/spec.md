@@ -237,6 +237,7 @@ memos, saved indexes and native engines beyond a faithful port are spec 027.
 | FR90 | slean-lean tests/unit `a_shared_collector_is_applied_once_per_collect` (a kinds collector three parts reach is applied once; applied directly, or collecting tokens, three times); `xtask oracle lean-tests --strict` (tests/pkg/user_attr: the modules' parserExtension entries are stock's) and `xtask oracle slean-tests --strict` (tests/lean/parser/token_and_category_tables: the token table is stock's); `xtask elab-smoke`; `xtask aot-bench` (Lean's compile_bench parser program parses Init/Prelude.lean as stock Lean's build does) | unit, integration |
 | FR91 | slean-lean tests/unit `combinators_hand_on_their_closures_and_context` (the last parser andthenFn and nodeFn run holds the caller's only reference to the context, andthenFn's first one a second; each runs once, in order); `xtask aot-bench` (the parser program's output) | unit, integration |
 | FR92 | `xtask oracle slean-tests --strict` (tests/lean/elab/guard_msgs_diff_order: six guard_msgs diffs of swapped and moved lines, stock Lean's) | integration |
+| FR92 | `oracle slean-tests` (tests/lean/tactic/grind_ematch_diag_order.lean: grind's E-matching diagnostics, the ties of their cost and branching sorts in Lean's order) | integration |
 
 ## Decision log
 
