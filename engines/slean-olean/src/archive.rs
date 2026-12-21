@@ -767,6 +767,12 @@ impl std::ops::Deref for ReadOnlyMap {
     }
 }
 
+impl AsRef<[u8]> for ReadOnlyMap {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 /// The file at `path` mapped read-only, whole (`None` when it cannot be opened or mapped, or is
 /// empty), for a file its writers replace only by renaming a new one into place: spec 017 FR22's
 /// validated-record index, read by every process, binary-searched over a few of its pages.
@@ -780,6 +786,55 @@ pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     // truncated under readers (a mapping keeps the replaced file's pages).
     let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(&file) }.ok()?;
     Some(ReadOnlyMap(map))
+}
+
+/// A whole file mapped shared and writable ([`map_writable`]): its bytes, written through to the
+/// file.
+pub struct WritableMap(memmap2::MmapMut);
+
+impl std::ops::Deref for WritableMap {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for WritableMap {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        &mut self.0
+    }
+}
+
+impl AsRef<[u8]> for WritableMap {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl AsMut<[u8]> for WritableMap {
+    fn as_mut(&mut self) -> &mut [u8] {
+        &mut self.0
+    }
+}
+
+impl WritableMap {
+    /// Writes the mapping's changed pages back to its file and waits for them.
+    pub fn flush(&self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// `file` mapped shared and writable, whole: a file this process created under a name of its own,
+/// opened to read and write and already of the length mapped, renamed into place only once the
+/// mapping is dropped (spec 017 FR67: a compact pack decoded into the file it is unpacked to, its
+/// raw bytes the page cache's to write back rather than the process's memory).
+pub fn map_writable(file: &std::fs::File) -> std::io::Result<WritableMap> {
+    // SAFETY: a shared writable mapping (MAP_SHARED, PROT_READ | PROT_WRITE) of the whole file. Its
+    // callers create the file new under a name no other process uses and rename it into place
+    // only after dropping the mapping, so nothing else writes or truncates it while it is mapped:
+    // the bytes read through the mapping are the ones written through it.
+    let map = unsafe { memmap2::MmapOptions::new().map_mut(file) }?;
+    Ok(WritableMap(map))
 }
 
 /// Writes `<dir>/.slean-regions` with every region file under `dir` (a temporary file renamed
