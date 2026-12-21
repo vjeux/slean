@@ -292,7 +292,8 @@ fn where_differs(cmp: &Cmp, a: &Obj, b: &Obj, depth: usize) -> String {
     )
 }
 
-/// `text` with generated ids numbered by first appearance, each kind on its own (DEC-9).
+/// `text` with generated ids numbered by first appearance, each kind on its own (DEC-9); a child
+/// generator's id is its whole path (`_uniq.7.12`, a proof elaborated on its own thread).
 fn normalize_ids(text: &str) -> String {
     const KINDS: [&str; 4] = ["?m.", "?u.", "_uniq.", "_fvar."];
     let mut maps: [HashMap<String, usize>; 4] = Default::default();
@@ -301,12 +302,18 @@ fn normalize_ids(text: &str) -> String {
     'outer: while !rest.is_empty() {
         for (k, kind) in KINDS.iter().enumerate() {
             if let Some(after) = rest.strip_prefix(kind) {
-                let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
-                if !digits.is_empty() {
+                let number = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+                let mut len = number(after);
+                if len > 0 {
+                    while let Some(child) = after[len..].strip_prefix('.')
+                        && number(child) > 0
+                    {
+                        len += 1 + number(child);
+                    }
                     let n = maps[k].len();
-                    let id = *maps[k].entry(digits.clone()).or_insert(n);
+                    let id = *maps[k].entry(after[..len].to_owned()).or_insert(n);
                     let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{kind}#{id}"));
-                    rest = &after[digits.len()..];
+                    rest = &after[len..];
                     continue 'outer;
                 }
             }
@@ -416,6 +423,8 @@ struct Snapshot {
     aux_ngen: Obj,
     messages: Vec<String>,
     infos: Vec<String>,
+    /// The new trees' `TermInfo.expectedType?`s, which `InfoTree.format` leaves out.
+    expected_types: Vec<String>,
     /// The module's `extraModUses` so far.
     extra_mod_uses: Vec<String>,
 }
@@ -529,13 +538,24 @@ impl Snapshot {
                 lean_obj::LArray::new(),
             )
         };
+        let mut expected_types = Vec::new();
+        for t in parray_elems(core.info_state().trees().as_obj())
+            .iter()
+            .skip(base.infos)
+        {
+            term_expected_types(
+                lean_types::lean::elab::info_tree::types::InfoTree::cast_ref(t),
+                &mctx,
+                &mut expected_types,
+            );
+        }
         let infos: Vec<String> = parray_elems(core.info_state().trees().as_obj())
             .iter()
             .skip(base.infos)
             .map(|t| {
                 let tree = lean_types::lean::elab::info_tree::types::InfoTree::cast_ref(t);
                 match crate::elab::info_tree::main::info_tree_format(
-                    tree.clone(),
+                    instantiate_completions(tree, &mctx),
                     LOption::some(ctx.clone()),
                 ) {
                     Ok(f) => normalize_ids(
@@ -564,6 +584,7 @@ impl Snapshot {
             aux_ngen: core.aux_decl_n_gen().as_obj().clone(),
             messages,
             infos,
+            expected_types,
             extra_mod_uses: crate::env::extra_mod_uses::local_uses(core.env()),
         };
         let outcome = match outcome {
@@ -594,6 +615,95 @@ fn locate(m: &TermM<'_>, stx: &Syntax) -> (String, String) {
     (at, text.chars().take(160).collect())
 }
 
+/// `t` with its completions' expected types instantiated in `mctx`. `InfoTree.format` prints them
+/// raw: the native elaborator records an assigned metavariable as its value, Lean as itself, which
+/// a reader instantiates by the same context.
+fn instantiate_completions(
+    t: &lean_types::lean::elab::info_tree::types::InfoTree,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+) -> lean_types::lean::elab::info_tree::types::InfoTree {
+    use lean_types::lean::elab::info_tree::types::{
+        CompletionInfo, CompletionInfoApi as _, CompletionInfoView, Info, InfoApi as _, InfoTree,
+        InfoTreeApi as _, InfoTreeView, InfoView,
+    };
+    match t.view() {
+        InfoTreeView::Context { i, t } => {
+            InfoTree::context(i.clone(), instantiate_completions(t, mctx))
+        }
+        InfoTreeView::Node { i, children } => {
+            let info = match i.view() {
+                InfoView::OfCompletionInfo { i: completion } => match completion.view() {
+                    CompletionInfoView::Id {
+                        stx,
+                        id,
+                        dangling_dot,
+                        lctx,
+                        expected_type_q,
+                    } => Info::of_completion_info(CompletionInfo::id(
+                        stx.clone(),
+                        id.clone(),
+                        dangling_dot,
+                        lctx.clone(),
+                        instantiated(expected_type_q, mctx),
+                    )),
+                    _ => i.clone(),
+                },
+                _ => i.clone(),
+            };
+            let mut pa = crate::data::data::persistent_array::empty();
+            for c in crate::data::data::persistent_array::to_array(children).iter() {
+                let c = instantiate_completions(c, mctx);
+                pa = crate::data::data::persistent_array::push(pa, c.into_obj());
+            }
+            InfoTree::node(info, lean_obj::retype(pa))
+        }
+        InfoTreeView::Hole { .. } => t.clone(),
+    }
+}
+
+/// `instantiateMVars` in `mctx` of an optional expected type.
+fn instantiated(
+    e: &LOption<Expr>,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+) -> LOption<Expr> {
+    use lean_types::ProdApi as _;
+    LOption::from_option(e.get().map(|e| {
+        crate::meta::imports::instantiate_mvars_core(mctx.clone(), e.clone())
+            .fst()
+            .clone()
+    }))
+}
+
+/// The `expectedType?` of every `TermInfo` in `t`, in preorder (`none` when it has none),
+/// instantiated in `mctx` (an assignment the other elaborator did not make shows), its remaining
+/// metavariables named as in the state (the comparison renames them all together).
+fn term_expected_types(
+    t: &lean_types::lean::elab::info_tree::types::InfoTree,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    out: &mut Vec<String>,
+) {
+    use lean_types::lean::elab::info_tree::types::{InfoTreeView, InfoView, TermInfoApi as _};
+    match t.view() {
+        InfoTreeView::Context { t, .. } => term_expected_types(t, mctx, out),
+        InfoTreeView::Node { i, children } => {
+            if let InfoView::OfTermInfo { i } = i.view() {
+                out.push(match instantiated(i.expected_type_q(), mctx).get() {
+                    Some(e) => crate::core::rt::imports::message_data_to_string(
+                        crate::data::vocab::message_format::of_expr_port(e.clone()),
+                    )
+                    .as_str()
+                    .to_owned(),
+                    None => "none".into(),
+                });
+            }
+            for c in crate::data::data::persistent_array::to_array(children).iter() {
+                term_expected_types(c, mctx, out);
+            }
+        }
+        InfoTreeView::Hole { .. } => {}
+    }
+}
+
 fn report(m: &TermM<'_>, stx: &Syntax, kind: &Name, part: &str, detail: &str) {
     let (at, text) = locate(m, stx);
     let kind =
@@ -622,6 +732,10 @@ pub(crate) fn shadow_elab_term(
             catch_ex_postpone,
         )
     };
+    // Both runs record every info leaf. A batch run elides the completions no linter reads, by a
+    // flag of the command the main thread is at: a proof elaborated on its own thread saw it
+    // change between its two runs.
+    let _full_info = crate::elab::info_tree::batch::enter_full_info();
     let s0 = crate::elab::term::term_elab_m::save_state(m)?;
     let trace0 = m.inner().inner().with_state(|st| st.trace_state().clone());
     let b = base(&s0);
@@ -780,6 +894,11 @@ fn compare(m: &TermM<'_>, stx: &Syntax, kind: &Name, a: &Snapshot, b: &Snapshot)
         format!("{:?}", b.messages),
     );
     check("info trees", a.infos.join("\n"), b.infos.join("\n"));
+    check(
+        "info expected types",
+        normalize_ids(&a.expected_types.join("\n")),
+        normalize_ids(&b.expected_types.join("\n")),
+    );
     check(
         "extraModUses",
         format!("{:?}", a.extra_mod_uses),
