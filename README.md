@@ -19,15 +19,15 @@ Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.8.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.9.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.8.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.8.0) and run:
+Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.9.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.9.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.8.0
+./slean-install-linux --tag v4.36.0-slean.1.9.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
@@ -48,16 +48,16 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.8.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.9.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.8.0
+  elan override set vjeux/slean:v4.36.0-slean.1.9.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.8.0
+  vjeux/slean:v4.36.0-slean.1.9.0
   ```
 - **Verify `slean` is active:**
   ```bash
