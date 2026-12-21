@@ -900,15 +900,20 @@ pub unsafe extern "C-unwind" fn slean_aot_session_const(name: *const std::ffi::c
         if !cur.is_null() && unsafe { &*cur }.knows(f) {
             return run(unsafe { &*cur });
         }
+        // spec 044 FR33: then every environment the process keeps ([`holder_of`]).
         match recorded_session_envs()
             .into_iter()
             .find(|e| e.code(f).is_some())
+            .or_else(|| holder_of(f))
         {
             Some(e) => with_interpreter_of(e, Some(f), run),
-            None => throw(format!(
-                "(interpreter) unknown declaration '{}'",
-                name_of(f).display_cpp()
-            )),
+            None => {
+                log_no_holder("a session's constant read by object code", f);
+                throw(format!(
+                    "(interpreter) unknown declaration '{}'",
+                    name_of(f).display_cpp()
+                ))
+            }
         }
     })
 }
@@ -1329,6 +1334,24 @@ pub fn with_active_interpreter<R>(
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
     enter(env, true, true, decl, f)
+}
+
+/// spec 044 FR33: [`with_active_interpreter`] without recording `env` as the bound session's: for
+/// compiled code's call back, whose environment is derived (the compiling session's, another
+/// session's), not the session's own.
+pub fn with_active_unrecorded<R>(
+    env: Arc<dyn Env>,
+    decl: Option<FnId>,
+    f: impl FnOnce(&Interp) -> R,
+) -> R {
+    enter(env, true, false, decl, f)
+}
+
+/// spec 044 FR33: `f` on the thread's active interpreter when it finds `g`'s code, else nothing.
+pub fn with_active_if_it_knows<R>(g: FnId, f: impl FnOnce(&Interp) -> R) -> Option<R> {
+    let cur = CURRENT.with(|c| c.get());
+    // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+    (!cur.is_null() && unsafe { &*cur }.knows(g)).then(|| f(unsafe { &*cur }))
 }
 
 /// [`with_interpreter`], or with `any_active` [`with_active_interpreter`]. `decl` is the function
