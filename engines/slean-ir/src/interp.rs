@@ -349,12 +349,22 @@ pub trait Env {
     /// `o` is a value [`Env::closure_decl`] of this environment returned.
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         let f = abi::lean_unbox(o) as FnId;
-        self.code(f).unwrap_or_else(|| {
-            throw(format!(
-                "(interpreter) unknown declaration '{}'",
-                name_of(f).display_cpp()
-            ))
-        })
+        self.code(f)
+            // spec 044 FR27, FR33: `g._boxed` through `g`, as this environment's interpreter finds it
+            // ([`boxed_via_base`]).
+            .or_else(|| {
+                let name = name_of(f);
+                (name.last_str() == Some("_boxed"))
+                    .then(|| self.code_boxed(intern(&name.prefix())))
+                    .flatten()
+            })
+            .unwrap_or_else(|| {
+                log_no_holder("a stub closure's environment", f);
+                throw(format!(
+                    "(interpreter) unknown declaration '{}'",
+                    name_of(f).display_cpp()
+                ))
+            })
     }
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
@@ -1109,6 +1119,70 @@ pub fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
     let mut out: Vec<Arc<SharedEnv>> = session_envs().read().unwrap().values().cloned().collect();
     out.extend(any_session_env());
     out
+}
+
+/// spec 044 FR33: an environment holding `f` ([`holds`]) among every one this process keeps: the
+/// bound session's, those the sessions recorded, those the sessions' stub closures hold (FR32) and
+/// those registered for the rest of the process ([`register_env`]). For compiled code's call back
+/// and a stub closure's call once the environment they would use lacks `f`: they then raised
+/// `unknown declaration` inside compiled code, which nothing unwinds, and the process ended (a
+/// cold in-process Lake build of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
+pub fn holder_of(f: FnId) -> Option<Arc<SharedEnv>> {
+    let stubs: Vec<Arc<SharedEnv>> = stub_envs()
+        .read()
+        .unwrap()
+        .by_number
+        .values()
+        .map(|(_, e)| e.clone())
+        .collect();
+    let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
+    session_env()
+        .into_iter()
+        .chain(recorded_session_envs())
+        .chain(stubs)
+        .chain(registered)
+        .find(|e| holds(&**e, f))
+}
+
+/// spec 044 FR33: `SLEAN_LOG=interp-env`: what `site` searched when no environment held `f` and it
+/// raised `unknown declaration`: the bound session, the thread's active interpreter, the session's
+/// recorded environment, and how many of the recorded, stub-closure and registered environments
+/// there were and how many of them held `f`.
+pub fn log_no_holder(site: &str, f: FnId) {
+    let Some(t) = slean_base::log("interp-env") else {
+        return;
+    };
+    let count = |es: &[Arc<SharedEnv>]| (es.len(), es.iter().filter(|e| holds(&***e, f)).count());
+    let cur = CURRENT.with(|c| c.get());
+    let active = if cur.is_null() {
+        "none".to_string()
+    } else {
+        // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+        let e = unsafe { &*(*cur).env };
+        format!("{:?} holds {}", e.identity(), holds(e, f))
+    };
+    let session = match session_env() {
+        Some(e) => format!("{:?} holds {}", e.identity(), holds(&*e, f)),
+        None => "none".to_string(),
+    };
+    let stubs: Vec<Arc<SharedEnv>> = stub_envs()
+        .read()
+        .unwrap()
+        .by_number
+        .values()
+        .map(|(_, e)| e.clone())
+        .collect();
+    let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
+    let (r, rh) = count(&recorded_session_envs());
+    let (s, sh) = count(&stubs);
+    let (g, gh) = count(&registered);
+    t.write(&format!(
+        "{site}: no environment holds {} (session {}): active interpreter {active}; session's \
+         environment {session}; recorded {r} ({rh} hold it); stub closures' {s} ({sh}); \
+         registered {g} ({gh})\n",
+        name_of(f).display_cpp(),
+        abi::session_id(),
+    ));
 }
 
 /// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
@@ -2800,17 +2874,21 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                     Some(e)
                 }
                 None => {
-                    if !cur.is_null() && holds(&*(*cur).env, (*cur).env.stub_code(d).id) {
+                    // spec 044 FR33: the declaration is the closure's own number (`closure_decl`),
+                    // asked of each environment without a lookup that raises where it is missing:
+                    // `stub_code` raised `unknown declaration` at the first environment lacking it.
+                    let f = abi::lean_unbox(d) as FnId;
+                    if !cur.is_null() && holds(&*(*cur).env, f) {
                         return run(&*cur);
                     }
-                    session_env()
-                        .into_iter()
-                        .chain(recorded_session_envs())
-                        .find(|e| holds(&**e, e.stub_code(d).id))
-                        .map(|e| e as Arc<dyn Env>)
+                    holder_of(f).map(|e| e as Arc<dyn Env>)
                 }
             };
             let Some(env) = env else {
+                log_no_holder(
+                    "a stub closure whose session ended",
+                    abi::lean_unbox(d) as FnId,
+                );
                 throw("(interpreter) a closure's environment ended with its session");
             };
             let decl = env.stub_code(d).id;
@@ -2963,12 +3041,13 @@ mod session_stub_tests {
     unsafe fn hold(_: usize) {}
 
     /// An environment whose environment and options objects are two objects of the test, holding
-    /// references to them when `owning` (its shared copy); its declarations take one parameter and
-    /// return it.
+    /// references to them when `owning` (its shared copy); its declarations, every one or those
+    /// whose names begin with `only`, take one parameter and return it.
     struct ObjEnv {
         env: usize,
         opts: usize,
         owning: bool,
+        only: Option<&'static str>,
     }
 
     impl Drop for ObjEnv {
@@ -2985,6 +3064,12 @@ mod session_stub_tests {
 
     impl Env for ObjEnv {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            if self
+                .only
+                .is_some_and(|p| !name_of(f).to_string().starts_with(p))
+            {
+                return None;
+            }
             let d = Decl::Fdecl {
                 name: name_of(f),
                 params: vec![Param {
@@ -3047,6 +3132,7 @@ mod session_stub_tests {
                 env: self.env,
                 opts: self.opts,
                 owning: true,
+                only: self.only,
             }))
         }
     }
@@ -3068,6 +3154,7 @@ mod session_stub_tests {
                 env: e as usize,
                 opts: o as usize,
                 owning: false,
+                only: None,
             });
             let i = Interp::new(env.clone());
             let f = intern(&Name::from_dotted("fr32SessionStub.unary"));
@@ -3100,6 +3187,54 @@ mod session_stub_tests {
             assert_eq!((*e).m_rc, 1);
             abi::lean_dec(e);
             abi::lean_dec(o);
+        }
+    }
+
+    /// spec 044 FR33: a stub closure whose session ended runs on an environment that holds its
+    /// declaration (here one registered for the process), past the caller's, which lacks it: each
+    /// environment was asked through `stub_code`, which raised `unknown declaration` at the first
+    /// one lacking the declaration, inside the compiled code that called the closure (the process
+    /// ended: Mathlib's `declTypeLinter._lam_0._boxed`, a cold in-process Lake build).
+    #[test]
+    fn a_stub_closure_whose_session_ended_runs_where_its_declaration_is() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        abi::set_session_hooks(abi::SessionHooks { id: session, hold });
+        // SAFETY: fresh objects standing for two environments and their options, and a stub
+        // closure of an interpreter over the first, applied to an owned argument.
+        unsafe {
+            let obj = || abi::lean_alloc_ctor(0, 0, 0);
+            let (e, o, e2, o2) = (obj(), obj(), obj(), obj());
+            let holder = Arc::new(ObjEnv {
+                env: e as usize,
+                opts: o as usize,
+                owning: false,
+                only: Some("fr33Holder."),
+            });
+            let caller = Arc::new(ObjEnv {
+                env: e2 as usize,
+                opts: o2 as usize,
+                owning: false,
+                only: Some("fr33Nothing."),
+            });
+            let i = Interp::new(holder.clone());
+            let f = intern(&Name::from_dotted("fr33Holder.unary"));
+            let (code, _) = i.slot(f).unwrap();
+            SESSION.with(|s| s.set(9));
+            let c = i.stub_closure(code, &mut []);
+            forget_session(9);
+            SESSION.with(|s| s.set(0));
+            register_env(holder.shared().unwrap());
+            let r = catch(|| {
+                with_interpreter(caller.clone(), None, |j| {
+                    j.apply(c, &mut [abi::lean_box(5)])
+                })
+            });
+            assert_eq!(r, Ok(abi::lean_box(5)), "an environment holding it ran it");
+            abi::lean_dec(c);
+            for x in [e, o, e2, o2] {
+                abi::lean_dec(x);
+            }
         }
     }
 }
@@ -3335,5 +3470,16 @@ mod boxed_lookup_tests {
         let other = intern(&Name::from_dotted("M.g").str("_boxed"));
         assert!(!holds(&BoxedViaBase, other), "M.g has no boxed version");
         assert!(!holds(&BoxedViaBase, intern(&Name::from_dotted("M.f"))));
+    }
+
+    /// spec 044 FR33: a stub closure over `M.f._boxed` runs in an environment that finds it through
+    /// `M.f`, as that environment's interpreter does ([`Env::stub_code`]): it was looked up under
+    /// the boxed name alone, and raised `unknown declaration`.
+    #[test]
+    fn a_stub_closures_boxed_declaration_is_found_through_its_base() {
+        let boxed = intern(&Name::from_dotted("M.f").str("_boxed"));
+        // SAFETY: the boxed number a stub closure stores (`closure_decl`).
+        let code = catch(|| Ok(unsafe { BoxedViaBase.stub_code(abi::lean_box(boxed as usize)) }));
+        assert_eq!(code.map(|c| c.params.len()), Ok(1), "found through M.f");
     }
 }
