@@ -4276,6 +4276,20 @@ fn with_parents_go(
                 return throw_error_at(m, &ty_stx, msg);
             }
         };
+        // Lean v4.38 (`Structure.lean`, lean4#16714): register level-mvar error info on parent.
+        crate::elab::term::term_elab_m::register_level_mvar_error_expr_info(
+            m,
+            parent_type.clone(),
+            parent_view.r#ref().clone(),
+            lean_types::Option::some(crate::m!(
+                "Failed to infer universe levels for parent `",
+                crate::data::vocab::message_format::of_const_name_port(
+                    parent_struct_name.clone(),
+                    false
+                ),
+                "`"
+            )),
+        )?;
         let p = struct_parent_view_mk_to_parent_names(&parent_view, &parent_struct_name);
         let (raw_to_parent_name, to_parent_name) = (p.fst().clone(), p.snd().clone());
         if s.parents().iter().any(|q| {

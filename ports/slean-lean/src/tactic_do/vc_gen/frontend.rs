@@ -1447,6 +1447,19 @@ pub fn eval_sym_vcgen(
     t: &mut lean_types::monad::GrindTacticM<'_>,
     stx: &lean_types::init::prelude::Syntax,
 ) -> Result<(), lean_types::lean::exception::Exception> {
+    let kw = slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(0));
+    let stx_cl = stx.clone();
+    // Lean v4.38 (`VCGen/Frontend.lean`): show goal before & after VC generation on the `vcgen`
+    // keyword so the goals remain visible when a `with` clause discharges them.
+    crate::tactic_meta::grind_elab::basic::with_tactic_info_context(t, &kw, move |t| {
+        eval_sym_vcgen_inner(t, &stx_cl)
+    })
+}
+
+fn eval_sym_vcgen_inner(
+    t: &mut lean_types::monad::GrindTacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> Result<(), lean_types::lean::exception::Exception> {
     use crate::m;
     use lean_obj::Value;
     use lean_obj::closure::Closure;

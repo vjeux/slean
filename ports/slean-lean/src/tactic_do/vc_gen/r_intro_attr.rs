@@ -118,15 +118,7 @@ pub fn get_rintros(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
         lean_types::init::prelude::Inhabited::mk(lean_obj::retype::<_, DiscrTree<RIntroEntry>>(
             crate::meta::discr_tree::basic::empty(),
         ));
-    let mut d =
-        crate::env::typed::scoped_ext_get_state(&inst, &ext, env.clone(), &async_mode, false);
-    for decl_name in builtin_rintros() {
-        if !crate::env::environment::contains(env.clone(), decl_name.clone(), false) {
-            continue;
-        }
-        let e = mk_rintro_entry(m, &decl_name, Nat::small(PRIO_DEFAULT))?;
-        d = insert_entry(d, e);
-    }
+    let d = crate::env::typed::scoped_ext_get_state(&inst, &ext, env, &async_mode, false);
     Ok(d)
 }
 

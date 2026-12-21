@@ -761,7 +761,19 @@ impl Mk<'_> {
         self.st.ngen =
             slean_init::core_data::init::meta::defs::name_generator_next(self.st.ngen.clone());
         if mdecl.kind() != MetavarKind::SyntheticOpaque {
-            let mctx = take_mctx(&mut self.st.mctx);
+            let mut mctx = take_mctx(&mut self.st.mctx);
+            // Lean v4.38 (`MetavarContext.lean`, lean4#15776): `newMVar` replaces `mvarId`,
+            // so it inherits the instance-typed mark.
+            {
+                use slean_rt::containers::PersistentHashMapExt as _;
+                if mctx.instance_typed_m_vars().contains(m) {
+                    let itm = mctx
+                        .instance_typed_m_vars()
+                        .clone()
+                        .insert(new_id.clone(), Obj::boxed(0));
+                    mctx = mctx.with_instance_typed_m_vars(itm);
+                }
+            }
             self.st.mctx =
                 crate::data::vocab::metavar_context::assign_exp(mctx, m.clone(), result.clone());
         } else {

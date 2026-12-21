@@ -115,6 +115,59 @@ pub fn mk_backward_rule_for_split_cached(
     Ok(rule)
 }
 
+/// `mkBackwardRuleForAssertionSplitCached splitInfo rel numStates inPre` (Lean v4.38
+/// `VCGen/RuleCache.lean`): cached under `(splitter name, inPre, inst, numStates)` in field 2.
+pub fn mk_backward_rule_for_assertion_split_cached(
+    v: &mut VCGenM<'_>,
+    split_info: &SplitInfo,
+    rel: &Expr,
+    num_states: usize,
+    in_pre: bool,
+) -> MetaResult<BackwardRule> {
+    let cache_key: Name = match split_info.view() {
+        SplitInfoView::Ite { .. } => ITE.get().clone(),
+        SplitInfoView::Dite { .. } => DITE.get().clone(),
+        SplitInfoView::Cond { .. } => COND.get().clone(),
+        SplitInfoView::Matcher { matcher_app } => matcher_app.matcher_name().clone(),
+        _ => unreachable!(),
+    };
+    let inst = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
+        rel,
+        &Nat::small(1),
+        &crate::data::vocab::expr::get_app_num_args(rel),
+    );
+    let key = Prod::new(
+        cache_key,
+        Prod::new(
+            lean_types::Boxed::new(in_pre),
+            Prod::new(expr_ptr(&inst), Nat::small(num_states)),
+        ),
+    );
+    if let Some(rule) = v.with_state(|s| s.assertion_split_backward_rule_cache().get(&key).cloned())
+    {
+        return Ok(rule);
+    }
+    let rule = super::rule_construction::mk_backward_rule_for_assertion_split(
+        meta_v(v),
+        split_info,
+        rel,
+        num_states,
+        in_pre,
+    )?;
+    let rule = backward_rule_share_common(sym_v(v), &rule)?;
+    let r2 = rule.clone();
+    v.state().update(|st| {
+        // In place: the cache (a `Std.HashMap`, field 2) taken out of the exclusive state.
+        crate::core::rt::fields::modify_field_as(
+            st,
+            2,
+            |st| st.assertion_split_backward_rule_cache(),
+            |c| c.insert(key, r2),
+        )
+    });
+    Ok(rule)
+}
+
 /// `mkLatticeOpRuleCached rhs op`: the lattice split's backward rule for the operator heading
 /// `rhs`, cached under the `head … cₙ` prefix of its constant arguments (which the rule bakes in) and
 /// the argument count.
@@ -135,10 +188,10 @@ pub fn mk_lattice_op_rule_cached(
     let rule = backward_rule_share_common(sym_v(v), &rule)?;
     let r2 = rule.clone();
     v.state().update(|st| {
-        // In place: the cache (a `Std.HashMap`, field 2) taken out of the exclusive state.
+        // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
         crate::core::rt::fields::modify_field_as(
             st,
-            2,
+            3,
             |st| st.lattice_backward_rule_cache(),
             |c| c.insert(key, r2),
         )
@@ -162,10 +215,10 @@ pub fn mk_frame_backward_rule_cached(
     let frule = frule.with_rule(shared);
     let r2 = frule.clone();
     v.state().update(|st| {
-        // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
+        // In place: the cache (a `Std.HashMap`, field 4) taken out of the exclusive state.
         crate::core::rt::fields::modify_field_as(
             st,
-            3,
+            4,
             |st| st.frame_backward_rule_cache(),
             |c| c.insert(key, r2),
         )

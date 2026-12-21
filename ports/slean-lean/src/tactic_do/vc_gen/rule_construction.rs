@@ -815,6 +815,252 @@ tactic_do_name! {
     CONGR_ARG = "congrArg",
 }
 
+/// `mkBackwardRuleForAssertionSplit splitInfo rel numStates inPre` (Lean v4.38
+/// `VCGen/RuleConstruction.lean`): a reusable backward rule splitting `ite`/`dite`/`cond`/match in
+/// `e s₁ … sₙ ⊑ rhs` (`in_pre = true`) or `pre ⊑ e s₁ … sₙ` (`in_pre = false`), where `rel` is
+/// `PartialOrder.rel α inst`.
+pub fn mk_backward_rule_for_assertion_split(
+    m: &mut MetaM<'_>,
+    split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+    rel: &Expr,
+    num_states: usize,
+    in_pre: bool,
+) -> MetaResult<BackwardRule> {
+    use lean_obj::Value;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfoView;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
+    let mut state_types: Vec<Expr> = Vec::with_capacity(num_states);
+    for _ in 0..num_states {
+        let u = crate::meta::meta_basic::mk_fresh_level_mvar(m);
+        let ty = fresh_mvar(
+            m,
+            Expr::sort(lean_types::lean::level::Level::succ(u)),
+            S_SPLIT.get(),
+        )?;
+        state_types.push(ty);
+    }
+    let rel_args = get_app_args(rel);
+    let alpha = rel_args[0].clone();
+    let mut res_ty = alpha.clone();
+    for sigma in state_types.iter().rev() {
+        res_ty = crate::env::core_m_ops::mk_arrow(m.inner_mut(), sigma.clone(), res_ty)?;
+    }
+    let prf = crate::tactic_do::do_::vc_gen::split::with_abstract(
+        m,
+        split_info,
+        &res_ty,
+        |m, abstract_info, split_fvars| {
+            let abstract_term = match abstract_info.view() {
+                SplitInfoView::Ite { e }
+                | SplitInfoView::Dite { e }
+                | SplitInfoView::Cond { e } => e.clone(),
+                SplitInfoView::Matcher { matcher_app } => {
+                    let alts: Vec<Expr> = matcher_app
+                        .alts()
+                        .iter()
+                        .map(|x| crate::data::vocab::expr3::eta(x.clone()))
+                        .collect();
+                    crate::meta_match::match_::matcher_app::basic::exports::to_expr(
+                        matcher_app.clone().with_alts(LArray::from_vec(alts)),
+                    )
+                }
+                _ => unreachable!(),
+            };
+            let named_states: Vec<(Name, Expr)> = state_types
+                .iter()
+                .map(|ty| (S_SPLIT.get().clone(), ty.clone()))
+                .collect();
+            crate::tactic_do::do_::proof_mode::revert::with_local_decls_dnd(
+                m,
+                &named_states,
+                |m, ss| {
+                    let other_name = if in_pre {
+                        crate::core::rt::names::name(&["rhs"])
+                    } else {
+                        crate::core::rt::names::name(&["pre"])
+                    };
+                    with_local_decl_d(m, other_name, alpha.clone(), |m, other| {
+                        let arg_idx = if in_pre { 2 } else { 3 };
+                        let mk_goal = |e: &Expr| -> Expr {
+                            let applied = mk_app_n(e.clone(), &ss);
+                            if in_pre {
+                                Expr::app(Expr::app(rel.clone(), applied), other.clone())
+                            } else {
+                                Expr::app(Expr::app(rel.clone(), other.clone()), applied)
+                            }
+                        };
+                        let alt_count =
+                            crate::tactic_do::do_::vc_gen::split::alt_infos(split_info).len();
+                        let mut subgoals: Vec<Expr> = Vec::with_capacity(alt_count);
+                        for _ in 0..alt_count {
+                            subgoals.push(calls::mk_fresh_expr_synthetic_opaque_mvar(
+                                m,
+                                Expr::sort(lean_types::lean::level::Level::zero()),
+                                Name::anonymous(),
+                            )?);
+                        }
+                        let named_subgoals: Vec<(Name, Expr)> = subgoals
+                            .iter()
+                            .enumerate()
+                            .map(|(i, mv)| {
+                                (
+                                    calls::name_append_index_after(H_SPLIT.get(), i + 1),
+                                    mv.clone(),
+                                )
+                            })
+                            .collect();
+                        crate::tactic_do::do_::proof_mode::revert::with_local_decls_dnd(
+                            m,
+                            &named_subgoals,
+                            |m, subgoal_hyps| {
+                                let (subgoals2, hyps2, rel2, other2, ss2, res_ty2) = (
+                                    subgoals.clone(),
+                                    subgoal_hyps.clone(),
+                                    rel.clone(),
+                                    other.clone(),
+                                    ss.clone(),
+                                    res_ty.clone(),
+                                );
+                                let on_alt = lean_obj::closure::Closure::from_monadic_fn_local::<
+                                    lean_types::monad::MetaFamily,
+                                >(
+                                    4,
+                                    move |m, args| {
+                                        let mut it = args.into_iter();
+                                        let _name = it.next();
+                                        let body_type =
+                                            Expr::from_obj(it.next().expect("bodyType"));
+                                        let idx = Nat::from_obj(it.next().expect("idx"));
+                                        let alt_fvars = lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
+                                            it.next().expect("altFVars"),
+                                        );
+                                        let mk_goal_inner = |e: &Expr| -> Expr {
+                                            let applied = mk_app_n(e.clone(), &ss2);
+                                            if in_pre {
+                                                Expr::app(
+                                                    Expr::app(rel2.clone(), applied),
+                                                    other2.clone(),
+                                                )
+                                            } else {
+                                                Expr::app(
+                                                    Expr::app(rel2.clone(), other2.clone()),
+                                                    applied,
+                                                )
+                                            }
+                                        };
+                                        let mut term =
+                                            crate::data::vocab::expr_odb::more_entries::get_arg_bang(
+                                                &body_type,
+                                                &Nat::small(arg_idx),
+                                                &crate::data::vocab::expr::get_app_num_args(
+                                                    &body_type,
+                                                ),
+                                            );
+                                        for _ in 0..ss2.len() {
+                                            if let ExprView::App { r#fn, .. } = term.view() {
+                                                term = r#fn.clone();
+                                            }
+                                        }
+                                        split_alt_with_term(
+                                            m,
+                                            &term,
+                                            &idx,
+                                            alt_fvars,
+                                            &subgoals2,
+                                            &hyps2,
+                                            &res_ty2,
+                                            &mk_goal_inner,
+                                        )
+                                        .map(Value::into_obj)
+                                        .map_err(Value::into_obj)
+                                    },
+                                );
+                                let on_alt = on_alt.into_obj();
+                                let prf = crate::tactic_do::do_::vc_gen::split::split_with(
+                                    m,
+                                    &abstract_info,
+                                    &mk_goal(&abstract_term),
+                                    &|m, name, ty, idx, fvars| {
+                                        lean_obj::closure::Closure::cast_ref(&on_alt)
+                                            .call(
+                                                m,
+                                                vec![
+                                                    name.into_obj(),
+                                                    ty.into_obj(),
+                                                    Nat::small(idx).into_obj(),
+                                                    fvars.into_obj(),
+                                                ],
+                                            )
+                                            .map(Expr::from_obj)
+                                            .map_err(
+                                                lean_types::lean::exception::Exception::from_obj,
+                                            )
+                                    },
+                                    true,
+                                )?;
+                                let prf = m.instantiate_mvars(prf);
+                                let mut xs: Vec<Expr> = split_fvars.iter().cloned().collect();
+                                xs.extend(ss.iter().cloned());
+                                xs.push(other.clone());
+                                xs.extend(subgoal_hyps.iter().cloned());
+                                calls::mk_lambda_fvars(m, &xs, prf)
+                            },
+                        )
+                    })
+                },
+            )
+        },
+    )?;
+    let prf = m.instantiate_mvars(prf);
+    let res = crate::meta::abstract_mvars::abstract_mvars(m, prf, true)?;
+    let names: Vec<Name> = res.param_names().iter().cloned().collect();
+    mk_backward_rule_from_expr(m, res.expr(), &List::from_vec(names))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn split_alt_with_term(
+    m: &mut MetaM<'_>,
+    term: &Expr,
+    idx: &Nat,
+    alt_fvars: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+    subgoals: &[Expr],
+    subgoal_hyps: &[Expr],
+    res_ty: &Expr,
+    mk_goal: &dyn Fn(&Expr) -> Expr,
+) -> MetaResult<Expr> {
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
+    let res = crate::tactic_do::do_::vc_gen::split::rw_if_or_matcher(m, idx, term)?;
+    let Some(proof) = res.proof_q().get().cloned() else {
+        let idx_text = crate::core::rt::message::of_text(
+            slean_init::core_data::init::data::repr::nat_repr_fast(idx.clone()).as_str(),
+        );
+        return throw_error(
+            m,
+            m!(
+                "mkBackwardRuleForSplit: rwIfOrMatcher failed for alt ",
+                idx_text
+            ),
+        );
+    };
+    let alt_params: Vec<Expr> =
+        crate::meta_match::match_::matcher_app::transform::exports::all(alt_fvars)
+            .iter()
+            .cloned()
+            .collect();
+    let idx_u = idx.to_small().unwrap_or(usize::MAX);
+    let sg_ty = calls::mk_forall_fvars(m, &alt_params, mk_goal(res.expr()))?;
+    calls::assign(m, &mvar_id_bang(&subgoals[idx_u]), sg_ty);
+    let context = with_local_decl_d(m, X_SPLIT.get().clone(), res_ty.clone(), |m, x| {
+        calls::mk_lambda_fvars(m, &[x.clone()], mk_goal(&x))
+    })?;
+    let eq_proof = calls::mk_app_m(m, CONGR_ARG.get(), &[context, proof])?;
+    crate::meta::app_builder::mk_eq_mpr(
+        m,
+        eq_proof,
+        mk_app_n(subgoal_hyps[idx_u].clone(), &alt_params),
+    )
+}
+
 /// `mkBackwardRuleForSplit splitInfo info`: a reusable backward rule splitting an `ite`, `dite`,
 /// `cond` or matcher program. `SplitInfo.withAbstract` introduces abstract fvars for the split's
 /// components, `SplitInfo.splitWith` builds the splitting proof, and each alternative's hypothesis

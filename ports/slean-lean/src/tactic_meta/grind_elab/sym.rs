@@ -324,26 +324,28 @@ name! {
     N_REFINE = "refine",
 }
 
-/// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
+/// `mkBackwardRuleFromTerm term` (Lean v4.38 `Grind/Sym.lean`): leave implicit arguments for the
+/// backward rule by resolving identifiers directly via `Term.resolveId?`.
 pub fn get_or_create_backward_rule_from_term(
     t: &mut GrindTacticM<'_>,
     term: Syntax,
 ) -> Res<BackwardRule> {
-    let term = &term;
-    use lean_types::init::prelude::PosRawApi;
-    let pos_of = |p: lean_types::Option<lean_types::init::prelude::PosRaw>| {
-        p.get()
-            .map(|p| p.byte_idx().clone())
-            .unwrap_or_else(|| Nat::small(0))
-    };
-    let start = pos_of(slean_init::core_data::init::prelude::syntax_get_pos_q(
-        term, false,
-    ));
-    let end = pos_of(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
-        term, false,
-    ));
-    let term = term.clone();
     let e = crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
+        let e_q = if is_ident(&term) {
+            crate::elab::term::term_elab_m::resolve_id_q(
+                crate::tactic_meta::grind_elab::runtime::term(t),
+                term.clone(),
+                lean_obj::LString::new("term"),
+                true,
+            )?
+            .get()
+            .cloned()
+        } else {
+            None
+        };
+        if let Some(e) = e_q {
+            return Ok(e);
+        }
         let e = crate::elab::term::term_elab_m::elab_term(
             crate::tactic_meta::grind_elab::runtime::term(t),
             term,

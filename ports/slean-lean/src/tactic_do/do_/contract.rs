@@ -940,10 +940,28 @@ pub fn expand_def_contract(
             vec![q.atom("("), grind_seq(&q, try_finish), q.atom(")")],
         )],
     );
+    // Lean v4.38 (`Do/Contract.lean`): info view shows `vcgen` goals at the first contract keyword.
+    let clause_kw = if !is_none(&requires) {
+        arg(&arg(&requires, 0), 0)
+    } else if !is_none(&ensures) {
+        arg(&arg(&ensures, 0), 0)
+    } else if slean_init::core_data::init::prelude::syntax_get_num_args(&throws)
+        .to_small()
+        .unwrap_or(0)
+        > 0
+    {
+        arg(&arg(&throws, 0), 0)
+    } else {
+        arg(&arg(&given, 0), 0)
+    };
+    let vcgen_atom = Syntax::atom(
+        slean_init::core_data::init::prelude::source_info_from_ref(&clause_kw, false),
+        lean_obj::LString::new("vcgen"),
+    );
     let vcgen = q.node(
         KIND_TACTIC_VCGEN_C.get(),
         vec![
-            q.atom("vcgen"),
+            vcgen_atom,
             q.node(KIND_OPT_CONFIG_C.get(), vec![e()]),
             q.null(vec![
                 q.atom("["),
