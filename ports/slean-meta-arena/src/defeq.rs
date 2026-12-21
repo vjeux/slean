@@ -1869,86 +1869,35 @@ fn is_def_eq_delta_step<C: ArenaCtx>(
     };
     let ti = delta_candidate(chk, t)?;
     let si = delta_candidate(chk, s)?;
-    let tr = C::defeq_tracing(chk);
     match (ti, si) {
         (None, None) => Ok(DeltaStep::Unknown),
-        (Some((tn, _)), None) => {
-            if tr {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::DeltaUnfold {
-                        kind: crate::trace::DeltaUnfoldKind::Left,
-                        name: tn,
-                    },
-                );
-            }
-            match unfold_definition(chk, t)? {
+        (Some(_), None) => match unfold_definition(chk, t)? {
+            None => Ok(DeltaStep::Unknown),
+            Some(t) => k(chk, t, s),
+        },
+        (None, Some(_)) => match unfold_definition(chk, s)? {
+            None => Ok(DeltaStep::Unknown),
+            Some(s) => k(chk, t, s),
+        },
+        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
+            std::cmp::Ordering::Less => match unfold_definition(chk, t)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(t) => k(chk, t, s),
-            }
-        }
-        (None, Some((sn, _))) => {
-            if tr {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::DeltaUnfold {
-                        kind: crate::trace::DeltaUnfoldKind::Right,
-                        name: sn,
-                    },
-                );
-            }
-            match unfold_definition(chk, s)? {
+            },
+            std::cmp::Ordering::Greater => match unfold_definition(chk, s)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(s) => k(chk, t, s),
-            }
-        }
-        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
-            std::cmp::Ordering::Less => {
-                if tr {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::Left,
-                            name: tn,
-                        },
-                    );
-                }
-                match unfold_definition(chk, t)? {
-                    None => Ok(DeltaStep::Unknown),
-                    Some(t) => k(chk, t, s),
-                }
-            }
-            std::cmp::Ordering::Greater => {
-                if tr {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::Right,
-                            name: sn,
-                        },
-                    );
-                }
-                match unfold_definition(chk, s)? {
-                    None => Ok(DeltaStep::Unknown),
-                    Some(s) => k(chk, t, s),
-                }
-            }
+            },
             std::cmp::Ordering::Equal => {
+                // `if t.isApp && s.isApp && (← tryHeuristic t s)`: do-notation runs the nested
+                // action before the condition, so `tryHeuristic` runs on two constants too (its
+                // universe level unification stays), and only applications take its answer.
                 if tn == sn
+                    && try_heuristic(chk, t, s)?
                     && matches!(chk.st.expr_view(t), ExprView::App(..))
                     && matches!(chk.st.expr_view(s), ExprView::App(..))
-                    && try_heuristic(chk, t, s)?
                 {
                     return Ok(DeltaStep::Eq);
-                }
-                if tr {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::LeftRight,
-                            name: tn,
-                        },
-                    );
                 }
                 unfold_both(chk, t, s)
             }
