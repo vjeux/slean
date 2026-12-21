@@ -503,9 +503,10 @@ pub unsafe extern "C-unwind" fn lean_dec_ref_cold(mut o: *mut lean_object) {
 // Persistent and multi-threaded marks
 
 /// A work stack that stays on the C stack for small graphs (like Lean's `buffer<object*>`), so
-/// marking a small object graph allocates nothing.
+/// marking a small object graph allocates nothing. Its slots are left uninitialized until pushed
+/// (spec 010 FR63): a mark of one object zeroed all 32 of them.
 pub(crate) struct Todo {
-    inline: [*mut lean_object; 32],
+    inline: [core::mem::MaybeUninit<*mut lean_object>; 32],
     len: usize,
     spill: Vec<*mut lean_object>,
 }
@@ -514,7 +515,7 @@ impl Todo {
     #[inline(always)]
     pub(crate) fn new(o: *mut lean_object) -> Todo {
         let mut t = Todo {
-            inline: [core::ptr::null_mut(); 32],
+            inline: [const { core::mem::MaybeUninit::uninit() }; 32],
             len: 0,
             spill: Vec::new(),
         };
@@ -524,7 +525,7 @@ impl Todo {
     #[inline(always)]
     pub(crate) fn push(&mut self, o: *mut lean_object) {
         if self.len < self.inline.len() {
-            self.inline[self.len] = o;
+            self.inline[self.len].write(o);
             self.len += 1;
         } else {
             self.spill.push(o);
@@ -539,7 +540,8 @@ impl Todo {
             return None;
         }
         self.len -= 1;
-        Some(self.inline[self.len])
+        // SAFETY: the slots below `len` were written by `push`, the only way `len` grows.
+        Some(unsafe { self.inline[self.len].assume_init() })
     }
 }
 
@@ -624,6 +626,24 @@ unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
+    // spec 010 FR63: a constructor whose object fields are all scalars or persistent (one built
+    // bottom-up from persistent parts, as a pack's terms are, each marked as it is stored) takes
+    // the persistent count alone, without the walk and its stack.
+    // SAFETY: O1: `o` is a scalar or live (the caller's), and so is each field of a live
+    // constructor; zeroing its count makes it persistent, which nothing frees afterwards.
+    unsafe {
+        if !lean_is_scalar(o) && lean_has_rc(o) && lean_ptr_tag(o) <= LeanMaxCtorTag {
+            let it = lean_ctor_obj_cptr(o);
+            let fields = lean_ctor_num_objs(o) as usize;
+            if (0..fields).all(|i| {
+                let c = *it.add(i);
+                lean_is_scalar(c) || !lean_has_rc(c)
+            }) {
+                lean_internal_set_rc(o, 0);
+                return;
+            }
+        }
+    }
     let mut todo = Todo::new(o);
     while let Some(o) = todo.pop() {
         // SAFETY: O1, O3: every object reached from the live `o` is live; zeroing its count makes
