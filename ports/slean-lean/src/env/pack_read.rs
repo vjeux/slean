@@ -35,7 +35,7 @@ use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_olean::decode as od;
 use slean_pack::format::{Ref, value_kind};
-use slean_pack::raw::{Error, Pack, ValueView};
+use slean_pack::raw::{Consts, Error, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -309,7 +309,7 @@ fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32
     use slean_rt::containers::name::{hash_of, quick_cmp, quick_cmp_aux};
     use std::cmp::Ordering::{Equal, Greater, Less};
     let key = hash_of(name.as_obj());
-    let values = b.pack.values()?;
+    let values = b.tables.0;
     let arr = values.get(row)?;
     let (mut lo, mut hi) = (0usize, arr.len());
     while lo < hi {
@@ -860,7 +860,7 @@ impl PackMat {
         let mut memo = self.memo.borrow_mut();
         let mut b = Builder {
             tt: TermTables::of(&self.pack)?,
-            pack: &self.pack,
+            tables: (self.pack.values()?, self.pack.consts()?, self.pack.lists()?),
             m: &mut memo,
             scratch: Default::default(),
             vscratch: Default::default(),
@@ -918,7 +918,7 @@ impl PackMat {
             .map(|&i| &infos[i as usize])
             .collect();
         self.with(|b| {
-            let lists = b.pack.lists()?;
+            let lists = b.tables.2;
             let mut parts = LArray::new();
             for p in chosen.iter().copied() {
                 let mut const_names = Vec::with_capacity((p.consts.1 - p.consts.0) as usize);
@@ -1333,9 +1333,7 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
 
 /// The little-endian `N`-byte words of `b`, each read by `f` (a scalar array's, a number's limbs).
 fn le<const N: usize, T>(b: &[u8], f: fn([u8; N]) -> T) -> Vec<T> {
-    b.chunks_exact(N)
-        .map(|c| f(c.try_into().unwrap_or([0; N])))
-        .collect()
+    b.as_chunks::<N>().0.iter().map(|&c| f(c)).collect()
 }
 
 /// The widest loose bound variable range a Lean term has (`Expr.mkData`'s bound).
@@ -1344,7 +1342,7 @@ const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
 /// Builds the objects of a pack's rows into its memo, each once, children first.
 struct Builder<'a> {
     tt: TermTables<'a>,
-    pack: &'a Pack,
+    tables: (Values<'a>, Consts<'a>, Lists<'a>),
     m: &'a mut Memo,
     /// [`Builder::expr`]'s steps and results, [`Builder::name`]'s chain: kept across rows.
     scratch: ((Vec<ExprJob>, Vec<Expr>), Vec<(u32, slean_term::NameView)>),
@@ -1391,7 +1389,7 @@ impl Builder<'_> {
     /// but the entries of a [`DEFERRED_EXTS`] extension: a fresh empty array stands for them,
     /// recorded with the row that holds them, built when first read ([`deferred_entries`]).
     fn entries(&mut self, row: u32, path: &Path, id: [u8; 32]) -> Result<Obj, Error> {
-        let values = self.pack.values()?;
+        let values = self.tables.0;
         let arr = values.get(row)?;
         if arr.kind != value_kind::ARRAY {
             return self.value(row);
@@ -1805,7 +1803,7 @@ impl Builder<'_> {
         if let Some(o) = self.m.values.get(id as usize) {
             return Ok(o);
         }
-        let values = self.pack.values()?;
+        let values = self.tables.0;
         let (mut stack, mut refs, mut fields) = std::mem::take(&mut self.vscratch);
         stack.clear();
         stack.push((id, None));
@@ -1835,8 +1833,8 @@ impl Builder<'_> {
                 }
             };
             fields.clear();
-            for i in start..refs.len() {
-                fields.push(self.obj(refs[i])?);
+            for &r in &refs[start..] {
+                fields.push(self.obj(r)?);
             }
             refs.truncate(start);
             let o = match row.kind {
@@ -1884,12 +1882,12 @@ impl Builder<'_> {
 
     /// Constant row `id`: its name and its `ConstantInfo`.
     fn constant(&mut self, id: u32) -> Result<(Name, ConstantInfo), Error> {
-        let row = self.pack.consts()?.get(id)?;
+        let row = self.tables.1.get(id)?;
         let name = self.name(row.name)?;
         if let Some(ci) = self.m.consts.get(id as usize) {
             return Ok((name, ci));
         }
-        let ci = slean_pack::adapter::const_info(&row, &self.pack.lists()?, &self.pack.values()?)
+        let ci = slean_pack::adapter::const_info(&row, &self.tables.2, &self.tables.0)
             .map_err(|e| bad(e.to_string()))?;
         let built = self.constant_info(&ci)?;
         Ok((name, self.m.consts.set(id as usize, built)))
