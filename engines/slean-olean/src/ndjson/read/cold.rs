@@ -90,6 +90,10 @@ const NONE: u32 = u32::MAX;
 /// pages, read back by the build of later expressions and by the check of later proofs.
 const FAR: u64 = 1 << 16;
 
+/// Bytes from the end of a scan's buffer within which a line's end is looked for before it is
+/// read ([`scan_chunk`]): a chunk is read with this much past its end.
+const LINE_MARGIN: usize = 1 << 16;
+
 /// What one chunk's scan found.
 #[derive(Default)]
 struct Scan {
@@ -261,7 +265,7 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
     let mut s = Scan::default();
     let read_start = start.saturating_sub(1);
     rb.len = 0;
-    let want = (end - read_start) as usize + (1 << 16);
+    let want = (end - read_start) as usize + LINE_MARGIN;
     if read_range(src, rb, read_start, want).is_err() {
         s.unsupported = true;
         return s;
@@ -279,19 +283,36 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
     let mut roots: Vec<u64> = Vec::new();
     // Every expression's children, until the chunk's own marks are set.
     let mut all: Vec<[u32; 3]> = Vec::new();
+    // A line running past the buffer: read on (true), or the file ends there.
+    let read_on = |rb: &mut ReadBuf, pos: usize| -> Result<bool, ()> {
+        if memchr(b'\n', rb.bytes(), pos).is_some() || read_start + (rb.len as u64) >= size {
+            return Ok(false);
+        }
+        let have = read_start + rb.len as u64;
+        read_range(src, rb, have, 1 << 20)
+            .map(|_| true)
+            .map_err(|_| ())
+    };
     while pos < end_rel && (read_start + pos as u64) < size {
-        // A line running past the buffer: read on.
-        if memchr(b'\n', rb.bytes(), pos).is_none() && read_start + (rb.len as u64) < size {
-            let have = read_start + rb.len as u64;
-            if read_range(src, rb, have, 1 << 20).is_err() {
-                s.unsupported = true;
-                return s;
+        // Only a line starting within a margin of the buffer's end can run past it, but for one
+        // longer than the margin, which fails to read below: looking for every line's end first
+        // was a tenth of the scan (Dec 20, the Mathlib export at -j 4).
+        if rb.len.saturating_sub(pos) < LINE_MARGIN {
+            match read_on(rb, pos) {
+                Ok(true) => continue,
+                Ok(false) => {}
+                Err(()) => {
+                    s.unsupported = true;
+                    return s;
+                }
             }
-            continue;
         }
         ar.text.clear();
         ar.nums.clear();
         let Ok((rec, nl)) = line_record(rb.bytes(), pos, &mut ar) else {
+            if read_on(rb, pos) == Ok(true) {
+                continue;
+            }
             s.unsupported = true;
             return s;
         };

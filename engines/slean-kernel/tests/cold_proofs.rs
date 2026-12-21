@@ -368,6 +368,46 @@ fn a_proof_expression_named_from_afar_stays_in_memory() {
     }
 }
 
+/// spec 014 FR26: a line longer than the margin a scan of the held expressions reads past its
+/// chunk (a name of 100 KB here, one every 4,000 theorems, so that some run past a chunk's end) is
+/// read whole: the proofs still go to the file, on one thread or several.
+#[test]
+fn lines_longer_than_a_scans_margin_are_read_whole() {
+    let mut text = String::new();
+    let long = "n".repeat(100_000);
+    for (i, line) in export(None).lines().enumerate() {
+        if i % 12_000 == 11_999 {
+            writeln!(
+                text,
+                "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{long}\"}}}}",
+                1_000_000 + i
+            )
+            .unwrap();
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    for threads in [1, 3, 8] {
+        let dir =
+            std::env::temp_dir().join(format!("slean-cold-long-{}-{threads}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let path = dir.join("export.ndjson");
+        std::fs::write(&path, &text).expect("write the export");
+        let opts = ReadOptions {
+            cold_proofs: true,
+            ..ReadOptions::default()
+        };
+        let ex = read_file_with(&path, threads, opts).expect("read the export");
+        let _ = std::fs::remove_dir_all(&dir);
+        let held = ex.slab.as_ref().expect("proofs in a file")[0];
+        assert!(
+            held < 10,
+            "{threads} threads: the store holds {held} in memory"
+        );
+        check(ex, 4).expect("accepted");
+    }
+}
+
 /// An export whose reader chunks alternate between lines with no expression the store holds
 /// (theorems whose value is one proof written before) and lines of one definition's value (a
 /// chain of `idT` applications, which the store holds), `rounds` times.
