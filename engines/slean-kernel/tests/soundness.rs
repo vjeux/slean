@@ -2399,9 +2399,10 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
     let _ = LevelsId::EMPTY;
 }
 
-/// spec 014 FR20: `Worker::query(Query::Check)` skips universe-parameter scope checks (`self.query`)
-/// and must never write `Memo::checked` (in either `check_v_miss` or `check_against_v`), so a
-/// subsequent `Worker::check` on the same worker still rejects undefined universe parameters.
+/// spec 014 FR20, FR79: `Worker::query(Query::Check)` skips universe-parameter scope checks
+/// (`self.query`), so the memo tag it writes (in `check_v_miss` and `check_against_v`) is a
+/// query's, which a declaration's check never accepts: a later `Worker::check` on the same worker
+/// still rejects undefined universe parameters.
 #[test]
 fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
     use slean_kernel::loader::{Loading, NoLoader};
@@ -2485,6 +2486,48 @@ fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
         w_atk.check(&decls_lam, 1).is_err(),
         "Query::Check must not poison Memo::checked for lambda with Sort u domain"
     );
+}
+
+/// spec 014 FR29, FR79: a kernel query's check answers from its memo for a subterm it met
+/// before, as a declaration's check does, under a tag of its own that a declaration's check never
+/// accepts (`query_check_does_not_poison_memo_checked_for_undef_uvar`). `t₀ := Prop` and
+/// `tₖ₊₁ := (fun (a b : Type) => a) tₖ tₖ`: the tree of `t₄₀` has 2^40 leaves and its DAG 41
+/// nodes, so `Kernel.check` of it is done within a few thousand steps. Without the memo every
+/// path was checked again (tests/elab_bench/cbv_decide.lean's proof: 1.3 s became a timeout).
+#[test]
+fn a_query_checks_each_shared_subterm_once() {
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::{Buffers, Query, QueryTerms, Worker};
+    use slean_term::{BinderInfo, LevelId};
+
+    let store = Store::new();
+    let t40 = {
+        let mut b = store.builder();
+        let prop = b.mk_sort(LevelId::ZERO);
+        let l1 = b.mk_succ(LevelId::ZERO);
+        let type0 = b.mk_sort(l1);
+        let a = b.mk_bvar(1);
+        let inner = b.mk_lam(NameId::ANONYMOUS, type0, a, BinderInfo::Default);
+        let k = b.mk_lam(NameId::ANONYMOUS, type0, inner, BinderInfo::Default);
+        let mut t = prop;
+        for _ in 0..40 {
+            let f = b.mk_app(k, t);
+            t = b.mk_app(f, t);
+        }
+        t
+    };
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+    let mut w: Worker<'_, false, false, NoLoader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+    w.set_limits(Some(100_000), None);
+    let r = w.query(Query::Check, |_| QueryTerms {
+        locals: vec![],
+        outside: vec![],
+        args: vec![t40],
+    });
+    assert!(r.is_ok(), "Kernel.check of a 41-node DAG: {r:?}");
 }
 
 /// spec 014 FR20: an inductive type or constructor whose type contains a loose bound variable
