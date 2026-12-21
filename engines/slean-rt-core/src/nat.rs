@@ -23,6 +23,20 @@ pub struct mpz_object {
 
 const MPZ_HEADER: usize = core::mem::size_of::<mpz_object>();
 
+/// The length field of the object of a number of `n` 64-bit words (`m_size` and `m_alloc`, `int`s
+/// as GMP's `_mp_size` and `_mp_alloc`). A number of more than 2^31 - 1 words has none, and a
+/// length cut to 32 bits would make it another number: the process stops before there is one, as
+/// Lean's does (GMP's `_mpz_realloc` raises `SIGFPE` past `INT_MAX` words). spec 010 FR66.
+#[inline]
+pub fn mpz_len(n: usize) -> i32 {
+    #[cold]
+    #[inline(never)]
+    fn too_long() -> ! {
+        crate::object::internal_panic(b"a number of more than 2^31 - 1 64-bit words (16 GiB)")
+    }
+    i32::try_from(n).unwrap_or_else(|_| too_long())
+}
+
 // ---------------------------------------------------------------------------------------------
 // Magnitudes: little-endian u64 limbs without leading zeros.
 
@@ -642,6 +656,7 @@ pub fn alloc_mpz(b: &Big) -> lean_obj_res {
     // are written before it is returned.
     unsafe {
         let n = b.mag.len();
+        let len = mpz_len(n);
         let sz = MPZ_HEADER + 8 * n;
         let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
             lean_alloc_small_object(sz as u32)
@@ -651,8 +666,8 @@ pub fn alloc_mpz(b: &Big) -> lean_obj_res {
         };
         set_heap_mpz_header(o);
         let m = o as *mut mpz_object;
-        (*m).m_alloc = n as i32;
-        (*m).m_size = if b.neg { -(n as i32) } else { n as i32 };
+        (*m).m_alloc = len;
+        (*m).m_size = if b.neg { -len } else { len };
         (*m).m_digits = (o as *mut u8).add(MPZ_HEADER) as *mut u64;
         core::ptr::copy_nonoverlapping(b.mag.as_ptr(), (*m).m_digits, n);
         o
