@@ -208,6 +208,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     let summary = crate::elab::linter::info_summary::get_or_build(&trees);
     for ts in &summary.per_tree {
         let decls = &ts.new_decls;
+        let decls_set: std::collections::HashSet<Name> = decls.iter().cloned().collect();
         for decl_name in decls {
             if !seen.insert(decl_name.clone()) {
                 continue;
@@ -216,18 +217,24 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
             let Some(info) = found.get().cloned() else {
                 continue;
             };
-            let mut self_names: std::collections::HashSet<Name> = decls.iter().cloned().collect();
-            if let ConstantInfoView::InductInfo { val } = info.view() {
-                self_names.extend(val.all().iter().cloned());
-            }
+            let owned_induct;
+            let self_names: &std::collections::HashSet<Name> =
+                if let ConstantInfoView::InductInfo { val } = info.view() {
+                    let mut s = decls_set.clone();
+                    s.extend(val.all().iter().cloned());
+                    owned_induct = s;
+                    &owned_induct
+                } else {
+                    &decls_set
+                };
             let ty = crate::data::vocab::declaration::ci_type(&info);
-            let mut grouped = univ_params_grouped(&ty, &self_names, raw::empty(8));
+            let mut grouped = univ_params_grouped(&ty, self_names, raw::empty(8));
             if let ConstantInfoView::InductInfo { val } = info.view() {
                 for ctor in val.ctors().iter() {
                     let found = crate::env::environment::find_q(env.clone(), ctor.clone(), false);
                     if let Some(cv) = found.get() {
                         let cty = crate::data::vocab::declaration::ci_type(cv);
-                        let g = univ_params_grouped(&cty, &self_names, raw::empty(8));
+                        let g = univ_params_grouped(&cty, self_names, raw::empty(8));
                         for a in set_to_array(&g) {
                             grouped = set_insert(grouped, a);
                         }

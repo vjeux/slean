@@ -935,7 +935,7 @@ pub fn init_fn_wait_for_cancel_once_attr() -> Result<Obj, lean_types::init::syst
         core,
         add.into_obj(),
         nop_erase.into_obj(),
-        lean_obj::LArray::<Obj>::new().into_obj(),
+        crate::env::attributes::default_forwarded_attrs(),
     );
     crate::env::attributes::register_builtin_attribute(attr)
 }
