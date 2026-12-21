@@ -249,10 +249,15 @@ const T_FOREIGN: u8 = 21;
 
 const MAGIC: &[u8] = b"slean-fr6-v7\n";
 
-/// spec 017 FR48: the imports, which a cached body may have read anything of: each imported
-/// module's file by its path, size, modification time and inode as this process read it (the
-/// cache is the machine's, DEC-8: a build and the language server read the same files), once a
-/// session. `None` when a file has no identity.
+/// spec 017 FR48: the imports, which a cached body may have read anything of, once a session:
+/// each imported module, in the header's order, by its content where the pack holding it records
+/// it (Lake's hashes of its part files, `slean_pack::held::contents`: a pack's merge or compaction
+/// rewrites its file and keeps them; a module's own pack first, as an import reads it); each other
+/// file by its path, size, modification time and inode as this process read it (the cache is the
+/// machine's, DEC-8: a build and the language server read the same files). Named by its file, every
+/// entry a full `lake build` of Mathlib stored named its imports' packs before the build merged
+/// them into its package pack, and no later build hit one (Dec 21). `None` when a file has no
+/// identity.
 fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u128> {
     static MEMO: lean_obj::session::SessionLocal<std::sync::Mutex<Option<u128>>> =
         lean_obj::session::SessionLocal::new();
@@ -263,15 +268,56 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
+    use slean_pack::held::Contents;
     let header = crate::env::environment::header(env);
     let regions = header.regions();
     let ids = crate::elab::import::module_files(env);
-    let mut h = blake3::Hasher::new();
+    // Each file once (a pack's modules each have regions named after it): its contents, else its
+    // identity.
+    let mut seen = rustc_hash::FxHashSet::default();
+    let mut content: rustc_hash::FxHashMap<String, Vec<u8>> = rustc_hash::FxHashMap::default();
+    let mut packages = Vec::new();
+    let mut files = Vec::new();
     for (r, id) in regions.iter().zip(&ids) {
         let id = id.as_ref()?;
-        h.update(r.file_path().to_string().as_str().as_bytes());
+        let path = r.file_path().to_string().as_str().to_owned();
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        let ident = [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino];
+        match slean_pack::held::contents(std::path::Path::new(&path), ident) {
+            Some(Contents::Module { name, hashes }) => {
+                content.insert(name, hashes);
+            }
+            Some(Contents::Package(map)) => packages.push(map),
+            None => files.push((path, ident)),
+        }
+    }
+    let mut h = blake3::Hasher::new();
+    h.update(b"modules\0");
+    for n in header.module_names().iter() {
+        let name = crate::env::native_slean::dotted(n)?;
+        h.update(name.as_bytes());
         h.update(&[0]);
-        for x in [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino] {
+        let hashes = content
+            .get(&name)
+            .or_else(|| packages.iter().find_map(|m| m.get(&name)));
+        match hashes {
+            Some(b) => {
+                h.update(&[1]);
+                h.update(&(b.len() as u64).to_le_bytes());
+                h.update(b);
+            }
+            None => {
+                h.update(&[0]);
+            }
+        }
+    }
+    h.update(b"files\0");
+    for (path, ident) in files {
+        h.update(path.as_bytes());
+        h.update(&[0]);
+        for x in ident {
             h.update(&x.to_le_bytes());
         }
     }
