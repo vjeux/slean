@@ -325,19 +325,10 @@ pub fn elab_by_tactic(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::data::options::OptionApi as _;
     use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi};
     match expected_type_q.get() {
         Some(expected_type) => {
-            let core = m.inner().inner();
-            let env = core.with_state(|s| s.env().clone());
-            let delay = env.is_exporting() && {
-                let opts = crate::env::core_m_ops::checked_options(core.ctx());
-                let decl =
-                    crate::lean_globals::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
-                !crate::elab::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
-            };
+            let delay = by_tactic_delay(m);
             tem::mk_tactic_mvar(m, expected_type.clone(), stx, TacticMVarKind::term(), delay)
         }
         None => {
@@ -348,6 +339,44 @@ pub fn elab_by_tactic(
             )
         }
     }
+}
+
+/// `elabByTactic`'s `delayOnMVars`: `(← getEnv).isExporting && !proofs_in_public`.
+fn by_tactic_delay(m: &TermM<'_>) -> bool {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::data::options::OptionApi as _;
+    let core = m.inner().inner();
+    let env = core.with_state(|s| s.env().clone());
+    env.is_exporting() && {
+        let opts = crate::env::core_m_ops::checked_options(core.ctx());
+        let decl = crate::lean_globals::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
+        !crate::elab::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
+    }
+}
+
+/// `mkTacticMVar`'s registration of the block `stx` (`.tactic stx (← saveContext) .term delay`),
+/// for the native elaborator's tactic blocks (spec 027 FR28).
+pub(crate) fn by_tactic_kind(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+) -> Result<lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind> {
+    use lean_types::lean::elab::term::term_elab_m::{
+        SyntheticMVarKind, SyntheticMVarKindApi as _, TacticMVarKind, TacticMVarKindApi as _,
+    };
+    let delay = by_tactic_delay(m);
+    let saved = tem::save_context(m)?;
+    Ok(SyntheticMVarKind::tactic(
+        stx,
+        saved,
+        TacticMVarKind::term(),
+        delay,
+    ))
+}
+
+/// Whether `debug.byAsSorry` is set (`mkTacticMVar` makes a proposition's block a `sorry`).
+pub(crate) fn by_as_sorry(m: &TermM<'_>) -> bool {
+    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
+    crate::elab::options::get_bool_option(&opts, tem::DEBUG_BY_AS_SORRY.get(), false)
 }
 
 /// `elabNoImplicitLambda`: the term elaborated with implicit lambdas off for its expected type.

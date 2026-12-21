@@ -196,10 +196,15 @@ fn elab_let_go<C: ArenaCtx>(
     ref_idx: u32,
     expected_ty: Option<ExprId>,
 ) -> R<ExprId> {
-    // `withSynthesize (mayPostpone := .partial) (elabType typeStx)` outside the binding's scope.
+    // `withSynthesize (mayPostpone := .partial) (elabType typeStx)` outside the binding's scope,
+    // which runs the tactic blocks made in it.
     let ty_insts = es.inst_mvar_count();
     let outer_scope = es.enter_synth_scope();
+    let tactic_blocks = es.tactic_blocks();
     let ty = elab_type(chk, es, ty_term)?;
+    if es.tactic_blocks() != tactic_blocks {
+        return decline("let: a tactic block in the type, which withSynthesize runs");
+    }
     crate::elab::synthesize_inst_mvars_fixpoint(chk, es, ty_insts)?;
     crate::elab::synthesize_pending_insts(chk, es, es.scope_from(), true)?;
     es.leave_synth_scope(outer_scope);

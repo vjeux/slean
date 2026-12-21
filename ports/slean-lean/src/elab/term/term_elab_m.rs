@@ -436,9 +436,6 @@ pub fn mk_term_info(
 ) -> TermResult<lean_types::init::core::Sum<lean_types::lean::elab::info_tree::types::Info, MVarId>>
 {
     use lean_types::init::core::SumApi;
-    use lean_types::lean::elab::info_tree::types::{
-        ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
-    };
     if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
         // version-diff 4.34..4.35 (V4_35): before v4.35 the hole is returned even when a nested
         // elaboration emitted it already.
@@ -446,20 +443,39 @@ pub fn mk_term_info(
             return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
         }
     }
+    let info = term_info(m, elaborator, stx, e, expected_type_q, lctx_q, is_binder);
+    Ok(lean_types::init::core::Sum::inl(info(is_displayable_term)))
+}
+
+/// `mkTermInfo`'s ordinary node, by whether the term is displayable.
+pub(crate) fn term_info(
+    m: &TermM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    e: Expr,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+    is_binder: bool,
+) -> impl FnOnce(bool) -> lean_types::lean::elab::info_tree::types::Info + use<> {
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
+    };
     let e = remove_save_info_annotation(e);
     let lctx = match lctx_q.get() {
         Some(l) => l.clone(),
         None => m.inner().ctx().lctx().clone(),
     };
-    let info = TermInfo::mk(
-        ElabInfo::mk(elaborator, stx),
-        lctx,
-        expected_type_q,
-        e,
-        is_binder,
-        is_displayable_term,
-    );
-    Ok(lean_types::init::core::Sum::inl(Info::of_term_info(info)))
+    move |displayable| {
+        let elab = ElabInfo::mk(elaborator, stx);
+        Info::of_term_info(TermInfo::mk(
+            elab,
+            lctx,
+            expected_type_q,
+            e,
+            is_binder,
+            displayable,
+        ))
+    }
 }
 
 /// `ensureType e`: `e` when it is a type, or unifies with a sort, or coerces to one; otherwise
@@ -1114,7 +1130,7 @@ pub fn throw_mvar_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<Obj> 
     crate::elab::term::term_elab_m::throw_error_spec(m, msg)
 }
 
-static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
+pub(crate) static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
     LeanLazy::new(|| crate::elab::options::name_of(&["debug", "byAsSorry"]));
 
 /// `mkTacticMVar type tacticCode kind delayOnMVars`: a synthetic opaque metavariable a tactic

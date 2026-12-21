@@ -144,6 +144,12 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission and the hole's error context.
         info_idx: u32,
     },
+    /// A tactic block `by tac` (`elabByTactic`'s `mkTacticMVar`): a synthetic opaque metavariable
+    /// of the expected type, which Lean's `synthesizeSyntheticMVars` fills by running the block.
+    ByTactic {
+        /// Caller-assigned syntax slot for `TermInfo` emission and the block's registration.
+        info_idx: u32,
+    },
     /// Parenthesized or macro-expanded wrapper: preserves the outer syntax span for `TermInfo`
     /// (`plainTermGoal` / `interactiveTermGoals`).
     Paren {
@@ -417,7 +423,8 @@ pub enum ElabErrInfo {
         name: NameId,
     },
     /// A literal's instance `mkInstMVar` could not synthesize yet, left pending at the literal's
-    /// syntax slot (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`).
+    /// syntax slot (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`); at a tactic
+    /// block's ([`ElabTerm::ByTactic`]), the block's metavariable (`.tactic`).
     PendingInst {
         /// The instance metavariable.
         mvar: ExprId,
@@ -476,6 +483,9 @@ pub struct ElabState {
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
     skipped_hole_scopes: u32,
+    /// The tactic blocks elaborated ([`ElabTerm::ByTactic`]): a `withSynthesize` scope that runs
+    /// tactics declines when one was made inside it.
+    tactic_blocks: u32,
     locals: Vec<ElabLocal>,
     scope: u32,
     bound: Vec<ExprId>,
@@ -515,6 +525,7 @@ impl ElabState {
             info_stack: Vec::new(),
             errs: Vec::new(),
             skipped_hole_scopes: 0,
+            tactic_blocks: 0,
             locals: Vec::new(),
             scope: NO_SCOPE,
             bound: Vec::new(),
@@ -538,6 +549,7 @@ impl ElabState {
             info_stack: Vec::new(),
             errs: Vec::new(),
             skipped_hole_scopes: 0,
+            tactic_blocks: 0,
             locals: Vec::new(),
             scope: NO_SCOPE,
             bound: Vec::new(),
@@ -642,6 +654,11 @@ impl ElabState {
     /// Where the innermost `withSynthesize` scope's pending instances start.
     pub(crate) fn scope_from(&self) -> usize {
         self.scope_from
+    }
+
+    /// The tactic blocks elaborated so far ([`ElabState::tactic_blocks`]).
+    pub(crate) fn tactic_blocks(&self) -> u32 {
+        self.tactic_blocks
     }
 
     /// Closes the scope [`ElabState::enter_synth_scope`] opened: its pending instances join the
@@ -1002,6 +1019,7 @@ fn blocks_implicit_lambda(term: &ElabTerm) -> bool {
         | ElabTerm::AppNamed { explicit: true, .. }
         | ElabTerm::Hole { .. }
         | ElabTerm::SyntheticHole { .. }
+        | ElabTerm::ByTactic { .. }
         | ElabTerm::TypeAscription { .. }
         | ElabTerm::Expr { .. } => true,
         ElabTerm::Fun { binders, .. } => binders
@@ -1045,12 +1063,15 @@ fn expects_implicit_lambda<C: ArenaCtx>(
 }
 
 /// `shouldPropagateExpectedTypeFor` (`src/Lean/Elab/App.lean:516-523`): do not propagate expected
-/// type before an already-elaborated expression, `_` hole, or `?_` synthetic hole.
+/// type before an already-elaborated expression, `_` hole, `?_` synthetic hole or tactic block.
 #[inline]
 fn should_propagate_expected_type_for(arg: &ElabTerm) -> bool {
     !matches!(
         arg,
-        ElabTerm::Expr { .. } | ElabTerm::Hole { .. } | ElabTerm::SyntheticHole { .. }
+        ElabTerm::Expr { .. }
+            | ElabTerm::Hole { .. }
+            | ElabTerm::SyntheticHole { .. }
+            | ElabTerm::ByTactic { .. }
     )
 }
 
@@ -1240,6 +1261,29 @@ fn elab_term_inner<C: ArenaCtx>(
         }
         ElabTerm::SyntheticHole { info_idx } => {
             let m = mk_hole(chk, es, MVarKind::SyntheticOpaque, *info_idx, expected_ty);
+            Ok(m)
+        }
+        ElabTerm::ByTactic { info_idx } => {
+            // `elabByTactic`: with no expected type Lean postpones (`tryPostpone`) or fails.
+            let Some(ty) = expected_ty else {
+                return decline("by: no expected type");
+            };
+            // `mkTacticMVar`: `mkFreshExprMVar type .syntheticOpaque`, registered at the current
+            // reference (`registerSyntheticMVar ref mvarId (.tactic …)`).
+            let lctx = chk.ctx.mctx().current_lctx();
+            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                &mut chk.st,
+                ty,
+                MVarKind::SyntheticOpaque,
+                lctx,
+                0,
+            );
+            es.errs.push(ElabErrInfo::PendingInst {
+                mvar: m,
+                slot: *info_idx,
+            });
+            es.tactic_blocks += 1;
+            es.record(*info_idx, m, expected_ty);
             Ok(m)
         }
         ElabTerm::Paren { inner, .. } => elab_term_go(chk, es, inner, expected_ty),

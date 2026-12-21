@@ -63,6 +63,8 @@ static KIND_UNOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", 
 static KIND_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
 static KIND_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
+static KIND_BY_TACTIC: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "byTactic"]));
 static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
 static KIND_TYPE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "type"]));
 static KIND_SORT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "sort"]));
@@ -191,6 +193,9 @@ enum LoweredTerm {
         info_idx: u32,
     },
     SyntheticHole {
+        info_idx: u32,
+    },
+    ByTactic {
         info_idx: u32,
     },
     Paren {
@@ -368,6 +373,9 @@ impl LoweredTerm {
                 info_idx: *info_idx,
             },
             LoweredTerm::SyntheticHole { info_idx } => ElabTerm::SyntheticHole {
+                info_idx: *info_idx,
+            },
+            LoweredTerm::ByTactic { info_idx } => ElabTerm::ByTactic {
                 info_idx: *info_idx,
             },
             LoweredTerm::Paren { inner, info_idx } => ElabTerm::Paren {
@@ -827,6 +835,7 @@ impl LoweredTerm {
             | Self::QuotedName { .. }
             | Self::Hole { .. }
             | Self::SyntheticHole { .. }
+            | Self::ByTactic { .. }
             | Self::Prop { .. }
             | Self::Type0 { .. }
             | Self::Bound { .. } => false,
@@ -916,6 +925,54 @@ impl Lowered {
                 .inner_mut()
                 .state()
                 .set(st.with_next_macro_scope(next));
+        }
+
+        // The metavariables' error contexts, in the order Lean registers them (one assigned since is
+        // never reported: its encoding is no longer a metavariable), before the info trees: a tactic
+        // block's `TermInfo` is a hole for its metavariable (`mkTermInfo`'s `.tactic`).
+        for err in errs {
+            use crate::meta::whnf_shadow::ArenaErr;
+            let mvar = match &err {
+                ArenaErr::Hole { mvar, .. }
+                | ArenaErr::ImplicitArg { mvar, .. }
+                | ArenaErr::ArgName { mvar, .. }
+                | ArenaErr::PendingInst { mvar, .. } => mvar,
+            };
+            let ExprView::Mvar { mvar_id } = mvar.view() else {
+                continue;
+            };
+            let mvar_id = mvar_id.clone();
+            match err {
+                ArenaErr::Hole { slot, .. } => {
+                    let stx = lctx.info_stxs[slot as usize].clone();
+                    tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
+                }
+                ArenaErr::ImplicitArg { slot, app, .. } => {
+                    // A numeral's names its own syntax (`elabNumLit`'s `stx`); an application's,
+                    // the current reference (`getRef`).
+                    let own = &lctx.info_stxs[slot as usize];
+                    let stx = if get_kind(own.clone()) == *KIND_NUM.get() {
+                        own.clone()
+                    } else {
+                        lctx.slot_refs[slot as usize].clone()
+                    };
+                    tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
+                }
+                ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
+                ArenaErr::PendingInst { slot, .. } => {
+                    use lean_types::lean::elab::term::term_elab_m::{
+                        SyntheticMVarKind, SyntheticMVarKindApi as _,
+                    };
+                    let stx = lctx.slot_refs[slot as usize].clone();
+                    let own = &lctx.info_stxs[slot as usize];
+                    let kind = if get_kind(own.clone()) == *KIND_BY_TACTIC.get() {
+                        crate::elab::builtin_term::by_tactic_kind(m, own.clone())?
+                    } else {
+                        SyntheticMVarKind::type_class(LOption::none())
+                    };
+                    tem::register_synthetic_mvar(m, stx, mvar_id, kind)?;
+                }
+            }
         }
 
         if lctx.info_enabled {
@@ -1020,7 +1077,9 @@ impl Lowered {
                         Some(l) => LOption::some(l),
                         None => LOption::none(),
                     };
-                    // `addLocalVarInfo` (`isBinder`), or `elabTermAux`'s `TermInfo`.
+                    // `addLocalVarInfo` (`isBinder`), or `elabTermAux`'s `TermInfo`; a tactic
+                    // block's hole once, as `hasInfoHoleFor` finds a node inside emitted it.
+                    let node_args = (elaborator.clone(), et_opt.clone(), lctx_opt.clone());
                     let sum = tem::mk_term_info(
                         m,
                         elaborator,
@@ -1031,6 +1090,20 @@ impl Lowered {
                         info.binder,
                         false,
                     )?;
+                    let sum = match sum.view() {
+                        SumView::Inr { val }
+                            if my_children
+                                .iter()
+                                .any(|c| tem::has_info_hole_for_go(val, c)) =>
+                        {
+                            let (elab, et, lc) = node_args;
+                            let e = info.expr.clone();
+                            let node =
+                                tem::term_info(m, elab, sub_stx.clone(), e, et, lc, info.binder);
+                            lean_types::init::core::Sum::inl(node(false))
+                        }
+                        _ => sum,
+                    };
                     let mut pa = crate::data::data::persistent_array::empty();
                     for ch in my_children {
                         pa = crate::data::data::persistent_array::push(pa, ch.into_obj());
@@ -1095,52 +1168,6 @@ impl Lowered {
             }
             for root in roots.into_iter().rev() {
                 crate::elab::info_tree::main::push_info_tree(m, root);
-            }
-        }
-
-        // The metavariables' error contexts, in the order Lean registers them (one assigned since is
-        // never reported: its encoding is no longer a metavariable).
-        for err in errs {
-            use crate::meta::whnf_shadow::ArenaErr;
-            let mvar = match &err {
-                ArenaErr::Hole { mvar, .. }
-                | ArenaErr::ImplicitArg { mvar, .. }
-                | ArenaErr::ArgName { mvar, .. }
-                | ArenaErr::PendingInst { mvar, .. } => mvar,
-            };
-            let ExprView::Mvar { mvar_id } = mvar.view() else {
-                continue;
-            };
-            let mvar_id = mvar_id.clone();
-            match err {
-                ArenaErr::Hole { slot, .. } => {
-                    let stx = lctx.info_stxs[slot as usize].clone();
-                    tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
-                }
-                ArenaErr::ImplicitArg { slot, app, .. } => {
-                    // A numeral's names its own syntax (`elabNumLit`'s `stx`); an application's,
-                    // the current reference (`getRef`).
-                    let own = &lctx.info_stxs[slot as usize];
-                    let stx = if get_kind(own.clone()) == *KIND_NUM.get() {
-                        own.clone()
-                    } else {
-                        lctx.slot_refs[slot as usize].clone()
-                    };
-                    tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
-                }
-                ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
-                ArenaErr::PendingInst { slot, .. } => {
-                    use lean_types::lean::elab::term::term_elab_m::{
-                        SyntheticMVarKind, SyntheticMVarKindApi as _,
-                    };
-                    let stx = lctx.slot_refs[slot as usize].clone();
-                    tem::register_synthetic_mvar(
-                        m,
-                        stx,
-                        mvar_id,
-                        SyntheticMVarKind::type_class(LOption::none()),
-                    )?;
-                }
             }
         }
 
@@ -2015,6 +2042,12 @@ fn lower_syntax_expanded(
         }
         let info_idx = ctx.info_slot(&cur_stx);
         return Ok(Some(LoweredTerm::SyntheticHole { info_idx }));
+    }
+
+    // `elabByTactic`: a tactic block, run later; under `debug.byAsSorry`, Lean's path.
+    if cur_kind == *KIND_BY_TACTIC.get() && !crate::elab::builtin_term::by_as_sorry(m) {
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::ByTactic { info_idx }));
     }
 
     if cur_kind == *KIND_PROP.get() {
