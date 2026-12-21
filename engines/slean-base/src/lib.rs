@@ -15,6 +15,7 @@ pub mod hash;
 pub mod lean_release;
 pub mod lru;
 pub mod mem;
+pub mod modname;
 pub mod natives;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;
@@ -318,4 +319,3 @@ mod pack_tests {
         assert!(!super::packs_off(None));
     }
 }
-pub mod modname;
