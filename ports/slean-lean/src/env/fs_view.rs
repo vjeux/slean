@@ -72,11 +72,30 @@ struct Imports {
 
 static IMPORTS: lean_obj::session::SessionLocal<Imports> = lean_obj::session::SessionLocal::new();
 
-/// An import begins on the calling thread, finding its modules in the search-path directories
-/// `roots`: the facts its session (or its process) saw before are checked again when it asks.
+/// spec 044 FR8: resolves relative paths against the session cwd and maps `""` to `"."`.
+pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
+    let p = if p.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        p
+    };
+    if !p.is_absolute()
+        && let Some(r) = slean_rt::session::resolve(p)
+    {
+        return std::borrow::Cow::Owned(r);
+    }
+    std::borrow::Cow::Borrowed(p)
+}
+
+/// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
     static READER: std::sync::Once = std::sync::Once::new();
     READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
+    let roots = roots
+        .into_iter()
+        .filter(|r| !r.as_os_str().is_empty())
+        .map(|r| resolve_path(&r).into_owned())
+        .collect();
     let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
@@ -192,18 +211,22 @@ static DIRS: Facts<Arc<Dir>> = Facts::new();
 /// The directory `d` as import `e` sees it: listed again only when its identity changed, and
 /// verified against the file system at most once per [`IMPORT_CLOCK`] advance.
 fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
+    let d = resolve_path(d);
+    let d = d.as_ref();
     let held = DIRS.get(d);
     if let Some(h) = &held
         && h.checked_at.load(Ordering::Acquire) >= e.since
     {
         return h.clone();
     }
-    // Capture the clock BEFORE any file-system probe so an import started concurrently after a
-    // subsequent file write has `since > now` and will never observe a stale `checked_at`.
-    let now = IMPORT_CLOCK.load(Ordering::Acquire);
+    let mut checked_at = IMPORT_CLOCK.load(Ordering::Acquire);
+    let mut absent = false;
     // under a search-path directory, a directory its parent lacks is not there
     if let (Some(parent), Some(name)) = (d.parent(), d.file_name())
-        && roots(e).iter().any(|r| parent.starts_with(r))
+        && !parent.as_os_str().is_empty()
+        && roots(e)
+            .iter()
+            .any(|r| !r.as_os_str().is_empty() && parent.starts_with(r))
     {
         let p = dir(parent, e);
         if !p
@@ -211,32 +234,23 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
             .as_ref()
             .is_some_and(|n| n.contains(&name_key(name)))
         {
-            let checked = p.checked_at.load(Ordering::Acquire);
-            if let Some(h) = &held
-                && h.identity.is_none()
-                && h.names.is_none()
-            {
-                h.checked_at.fetch_max(checked, Ordering::Release);
-                return h.clone();
-            }
-            let none = Arc::new(Dir {
-                checked_at: AtomicU64::new(checked),
-                identity: None,
-                names: None,
-            });
-            DIRS.put(d, none.clone());
-            return none;
+            checked_at = p.checked_at.load(Ordering::Acquire);
+            absent = true;
         }
     }
-    DIR_STATS.fetch_add(1, Ordering::Relaxed);
-    let identity = std::fs::metadata(d)
-        .ok()
-        .filter(|m| m.is_dir())
-        .map(|m| identity_of(&m));
+    let identity = if absent {
+        None
+    } else {
+        DIR_STATS.fetch_add(1, Ordering::Relaxed);
+        std::fs::metadata(d)
+            .ok()
+            .filter(|m| m.is_dir())
+            .map(|m| identity_of(&m))
+    };
     if let Some(h) = &held
         && h.identity == identity
     {
-        h.checked_at.fetch_max(now, Ordering::Release);
+        h.checked_at.fetch_max(checked_at, Ordering::Release);
         return h.clone();
     }
     let names = identity.and_then(|_| {
@@ -245,7 +259,7 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
             .map(|rd| Arc::new(rd.flatten().map(|e| name_key(&e.file_name())).collect()))
     });
     let seen = Arc::new(Dir {
-        checked_at: AtomicU64::new(now),
+        checked_at: AtomicU64::new(checked_at),
         identity,
         names,
     });
@@ -263,10 +277,11 @@ pub(crate) fn dir_identity(d: &Path) -> Option<(u64, Option<FileIdentity>)> {
 
 /// Whether `path` is a directory (following symbolic links): from [`DIRS`] within an import.
 pub fn is_dir(path: &Path) -> bool {
+    let path = resolve_path(path);
     let Some(e) = epoch() else {
         return path.is_dir();
     };
-    dir(path, e).identity.is_some()
+    dir(&path, e).identity.is_some()
 }
 
 /// Whether the file system (or the process-local in-memory build store, spec 017 DEC-13) has
@@ -275,6 +290,7 @@ pub fn exists(path: &Path) -> bool {
     if slean_pack::mem_store::is_enabled() && slean_pack::mem_store::global().contains_path(path) {
         return true;
     }
+    let path = resolve_path(path);
     let Some(e) = epoch() else {
         return path.exists();
     };
@@ -335,6 +351,8 @@ fn known<T: Clone>(
     path: &Path,
     ask: impl Fn(&Path) -> Option<T>,
 ) -> Option<T> {
+    let path = resolve_path(path);
+    let path = path.as_ref();
     let Some(e) = epoch() else {
         return ask(path);
     };
@@ -364,17 +382,20 @@ fn known<T: Clone>(
 /// in-place slot write (such as `lake_traces::fill_pack`) grew a pack file without changing its
 /// parent directory's identity.
 pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
+    let path = resolve_path(path);
+    let path = path.as_ref();
     let meta = std::fs::metadata(path).ok()?;
     let id = identity_of(&meta);
-    if let Some(d) = path.parent()
-        && let Ok(dm) = std::fs::metadata(d)
-    {
-        let d_identity = identity_of(&dm);
-        STAMP_FILES.put(path, (d_identity, id));
-        FILE_IDS.put(
-            path,
-            (d_identity, slean_olean::archive::FileId::of_metadata(&meta)),
-        );
+    if let Some(d) = path.parent() {
+        let d = resolve_path(d);
+        if let Ok(dm) = std::fs::metadata(d.as_ref()) {
+            let d_identity = identity_of(&dm);
+            STAMP_FILES.put(path, (d_identity, id));
+            FILE_IDS.put(
+                path,
+                (d_identity, slean_olean::archive::FileId::of_metadata(&meta)),
+            );
+        }
     }
     Some(id)
 }
@@ -409,6 +430,8 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
             id: Some(pack.content_id),
         });
     }
+    let path = resolve_path(path);
+    let path = path.as_ref();
     static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();
     let identity = stamp(path)?;
     if let Some((held, h)) = HEADERS.get(path)
@@ -464,6 +487,8 @@ pub(crate) fn of_dir<V: Clone>(
     d: &Path,
     make: impl FnOnce() -> (V, bool),
 ) -> V {
+    let d = resolve_path(d);
+    let d = d.as_ref();
     let e = epoch();
     let held = facts.get(d);
     if let Some(h) = &held

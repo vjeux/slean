@@ -240,30 +240,26 @@ pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
     fp(&add_extension(&p, ext.as_str()))
 }
 fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
-    let base = std::path::Path::new(base_str);
-    let d = join(base_str, pkg);
-    let d_path = std::path::Path::new(&d);
-    if crate::env::fs_view::is_dir(d_path) {
+    // spec 044 FR8: resolve relative/empty search-path entries against the session's cwd.
+    let base = crate::env::fs_view::resolve_path(std::path::Path::new(base_str));
+    let d_path = base.join(pkg);
+    if crate::env::fs_view::is_dir(&d_path) {
         return true;
     }
-    let f = add_extension(&d, ext);
+    let f = add_extension(&d_path.to_string_lossy(), ext);
     let f_path = std::path::Path::new(&f);
-    if crate::env::fs_view::exists(f_path) {
-        return true;
-    }
-    match ext {
-        "slean" => crate::env::pack_read::package_holds_root(base, pkg),
-        "olean" | "olean.server" | "olean.private" | "ir" | "ir.sig" => {
-            crate::env::pack_read::package_holds_root(base, pkg)
-                && crate::env::pack_read::part_holder(f_path).is_some()
+    crate::env::fs_view::exists(f_path)
+        || match ext {
+            "slean" => crate::env::pack_read::package_holds_root(&base, pkg),
+            "olean" | "olean.server" | "olean.private" | "ir" | "ir.sig" => {
+                crate::env::pack_read::package_holds_root(&base, pkg)
+                    && crate::env::pack_read::part_holder(f_path).is_some()
+            }
+            _ => false,
         }
-        _ => false,
-    }
 }
 
-/// Process-wide `fs_view`-validated root-package lookup cache so concurrent in-process sessions
-/// sharing a `LEAN_PATH` skip linearly scanning dozens of search-path directories per root package
-/// (while remaining exact whenever any directory in the scanned prefix changes).
+/// Process-wide `fs_view`-validated root-package cache across concurrent sessions sharing a `LEAN_PATH`.
 struct RootCacheEntry {
     checked_at: std::sync::atomic::AtomicU64,
     ext: String,
@@ -273,114 +269,91 @@ struct RootCacheEntry {
     found: String,
 }
 
-fn root_cache_key(sp: &List<FilePath>, ext: &str, pkg: &str) -> u128 {
-    use std::hash::{Hash as _, Hasher as _};
-    let mut h1 = rustc_hash::FxHasher::default();
-    ext.hash(&mut h1);
-    0xffu8.hash(&mut h1);
-    pkg.hash(&mut h1);
-    0xfeu8.hash(&mut h1);
-    for p in sp.iter() {
-        p.to_string().as_str().hash(&mut h1);
-        0u8.hash(&mut h1);
-    }
-    let lo = h1.finish();
-    let mut h2 = rustc_hash::FxHasher::default();
-    pkg.hash(&mut h2);
-    ext.hash(&mut h2);
-    for p in sp.iter() {
-        p.to_string().as_str().len().hash(&mut h2);
-    }
-    ((h2.finish() as u128) << 64) | (lo as u128)
-}
-
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::sync::{Arc, RwLock};
-    static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u128, Arc<RootCacheEntry>>>> =
+    use std::hash::{Hash as _, Hasher as _};
+    use std::sync::{
+        Arc, RwLock,
+        atomic::{AtomicU64, Ordering},
+    };
+    static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u64, Arc<RootCacheEntry>>>> =
         RwLock::new(None);
-
     let pkg = root_string(m);
-    if !slean_pack::mem_store::is_enabled()
+    let all_abs = sp
+        .iter()
+        .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
+    if all_abs
+        && !slean_pack::mem_store::is_enabled()
         && let Some(e_since) = crate::env::fs_view::current_epoch()
     {
-        let k = root_cache_key(sp, ext, &pkg);
-        let held = {
-            let guard = ROOT_CACHE.read().unwrap_or_else(|e| e.into_inner());
-            guard.as_ref().and_then(|m| m.get(&k).cloned())
-        };
-        if let Some(entry) = held {
-            let same_key = entry.ext == ext
-                && entry.pkg == pkg
-                && entry.sp.len() == sp.iter().count()
-                && entry
+        let mut h = rustc_hash::FxHasher::default();
+        (ext, &pkg).hash(&mut h);
+        for p in sp.iter() {
+            (p.to_string().as_str(), 0u8).hash(&mut h);
+        }
+        let k = h.finish();
+        let held = ROOT_CACHE
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|m| m.get(&k).cloned());
+        if let Some(entry) = held
+            && entry.ext == ext
+            && entry.pkg == pkg
+            && entry.sp.len() == sp.iter().count()
+            && entry
+                .sp
+                .iter()
+                .zip(sp.iter())
+                .all(|(a, b)| a == b.to_string().as_str())
+        {
+            if entry.checked_at.load(Ordering::Acquire) >= e_since {
+                return Some(fp(&entry.found));
+            }
+            if let Some(min_at) =
+                entry
                     .sp
                     .iter()
-                    .zip(sp.iter())
-                    .all(|(a, b)| a == b.to_string().as_str());
-            if same_key {
-                if entry.checked_at.load(Ordering::Acquire) >= e_since {
-                    return Some(fp(&entry.found));
-                }
-                let mut min_checked = u64::MAX;
-                let mut all_same = true;
-                for (dir_s, prev_id) in entry.sp.iter().zip(entry.prefix_ids.iter()) {
-                    match crate::env::fs_view::dir_identity(std::path::Path::new(dir_s)) {
-                        Some((at, id)) if id == *prev_id => {
-                            min_checked = min_checked.min(at);
-                        }
-                        _ => {
-                            all_same = false;
-                            break;
-                        }
-                    }
-                }
-                if all_same && min_checked != u64::MAX {
-                    entry.checked_at.fetch_max(min_checked, Ordering::Release);
-                    return Some(fp(&entry.found));
-                }
+                    .zip(&entry.prefix_ids)
+                    .try_fold(u64::MAX, |acc, (d, prev)| {
+                        let (at, id) = crate::env::fs_view::dir_identity(std::path::Path::new(d))?;
+                        (id == *prev).then_some(acc.min(at))
+                    })
+                && min_at != u64::MAX
+            {
+                entry.checked_at.fetch_max(min_at, Ordering::Release);
+                return Some(fp(&entry.found));
             }
         }
         let sp_vec: Vec<String> = sp
             .iter()
             .map(|p| p.to_string().as_str().to_owned())
             .collect();
-        for (idx, base_str) in sp_vec.iter().enumerate() {
-            if dir_holds_root(base_str, &pkg, ext) {
-                let mut prefix_ids = Vec::with_capacity(idx + 1);
-                let mut min_checked = u64::MAX;
-                for dir_s in &sp_vec[..=idx] {
-                    if let Some((at, id)) =
-                        crate::env::fs_view::dir_identity(std::path::Path::new(dir_s))
-                    {
-                        min_checked = min_checked.min(at);
-                        prefix_ids.push(id);
-                    } else {
-                        min_checked = 0;
-                        break;
-                    }
-                }
-                let found = base_str.clone();
-                if min_checked > 0 && min_checked != u64::MAX {
-                    let entry = Arc::new(RootCacheEntry {
-                        checked_at: AtomicU64::new(min_checked),
-                        ext: ext.to_owned(),
-                        pkg: pkg.clone(),
-                        sp: sp_vec,
-                        prefix_ids,
-                        found: found.clone(),
-                    });
-                    let mut guard = ROOT_CACHE.write().unwrap_or_else(|e| e.into_inner());
-                    guard
-                        .get_or_insert_with(rustc_hash::FxHashMap::default)
-                        .insert(k, entry);
-                }
-                return Some(fp(&found));
-            }
+        let idx = sp_vec.iter().position(|b| dir_holds_root(b, &pkg, ext))?;
+        let found = sp_vec[idx].clone();
+        let mut prefix_ids = Vec::with_capacity(idx + 1);
+        if let Some(min_at) = sp_vec[..=idx].iter().try_fold(u64::MAX, |acc, d| {
+            let (at, id) = crate::env::fs_view::dir_identity(std::path::Path::new(d))?;
+            prefix_ids.push(id);
+            Some(acc.min(at))
+        }) && min_at > 0
+            && min_at != u64::MAX
+        {
+            let entry = Arc::new(RootCacheEntry {
+                checked_at: AtomicU64::new(min_at),
+                ext: ext.to_owned(),
+                pkg,
+                found: found.clone(),
+                sp: sp_vec,
+                prefix_ids,
+            });
+            ROOT_CACHE
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert_with(Default::default)
+                .insert(k, entry);
         }
-        return None;
+        return Some(fp(&found));
     }
-
     sp.iter()
         .find(|p| dir_holds_root(p.to_string().as_str(), &pkg, ext))
         .cloned()
