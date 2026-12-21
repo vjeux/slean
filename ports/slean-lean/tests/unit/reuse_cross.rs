@@ -70,9 +70,10 @@ mod tests {
             &[(100, &[(10, 7), (11, 9)])],
         );
         let c = delta(&old, &new).unwrap();
-        let reads = |rs: &[Read]| ReadsList {
-            reads: rs.to_vec(),
-            ..Default::default()
+        // as a check reads them: what a reads file keeps of them, written and read back
+        let reads = |rs: &[Read]| {
+            let l = ReadsList::of(rs.iter().copied(), None, vec![]);
+            ReadsList::decode(&l.encode()).expect("decodes")
         };
         let iface = Read::Const {
             name: 10,
@@ -89,6 +90,18 @@ mod tests {
         assert_eq!(conflict(&reads(&[k10]), &c), None);
         assert_eq!(conflict(&reads(&[k11]), &c), Some(k11));
         assert!(conflict(&reads(&[Read::Ext { ext: 100 }]), &c).is_some());
+        assert!(conflict(&reads(&[Read::Ext { ext: 101 }]), &c).is_none());
+        let index = Read::IndexAll {
+            index: 100,
+            path: 5,
+        };
+        assert!(conflict(&reads(&[index]), &c).is_some());
+        let realized = Read::Realized {
+            for_const: 10,
+            name: 12,
+        };
+        assert!(conflict(&reads(&[realized]), &c).is_some());
+        assert!(conflict(&reads(&[Read::ConstSet { scope: 1 }]), &c).is_none());
         let mut p = reads(&[iface, Read::Volatile]);
         p.poisoned = Some("it spawned a process or read the clock".into());
         assert_eq!(conflict(&p, &Changed::default()), Some(Read::Volatile));
