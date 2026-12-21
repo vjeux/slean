@@ -39,8 +39,8 @@ Nothing Lean code can see changes: the IR, the `.olean` files and LCNF stay byte
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | slean-ir `facts::kernel_type_tests::fin_and_bitvec_bound_parameters_and_results`, `facts::kernel_type_tests::subtype_predicates_bound_values`, `fileenv::tests::kernel_types_give_facts_from_oleans_and_packs` (`Fin.add`'s facts from its `.olean`, and the same from a pack); `typed_bounds_drop_the_tests_of_small_numbers` (facts read from an environment) | unit, integration |
-| FR2 | slean-ir `facts::tests::primitives_bound_their_results`, `facts::tests::join_points_take_the_hull_of_their_jumps_and_widen`, `facts::tests::calls_take_their_callees_result_facts` | unit |
+| FR1 | slean-ir `facts::kernel_type_tests::fin_and_bitvec_bound_parameters_and_results`, `facts::kernel_type_tests::subtype_predicates_bound_values`, `facts::kernel_type_tests::custom_lt_le_and_ofnat_instances_are_ignored`, `fileenv::tests::kernel_types_give_facts_from_oleans_and_packs` (`Fin.add`'s facts from its `.olean`, and the same from a pack); `typed_bounds_drop_the_tests_of_small_numbers` (facts read from an environment) | unit, integration |
+| FR2 | slean-ir `facts::tests::primitives_bound_their_results`, `facts::tests::unbounded_ranges_stay_unbounded_through_primitives_and_refine`, `facts::tests::join_points_take_the_hull_of_their_jumps_and_widen`, `facts::tests::calls_take_their_callees_result_facts` | unit |
 | FR3 | slean-ir `typed_bounds_drop_the_tests_of_small_numbers` (with the facts no big-number fallback runs; without them, the positive control, it does), `literal_divisors_drop_the_zero_test`, `array_reads_at_known_small_indices_keep_their_bounds_test`; `oracle lean-tests` (the JIT and the AOT on) | integration |
 | FR4 | slean-ir `typed_bounds_drop_the_tests_of_small_numbers` (a big number where the type says below 256 gives a scalar) | integration |
 | FR5 | slean-ir `a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test` | integration |

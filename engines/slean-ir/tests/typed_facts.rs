@@ -271,7 +271,7 @@ fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
             below(1000),
             ValFact::Range(Range {
                 lo: 1,
-                hi: u128::MAX >> 66,
+                hi: Some(u128::MAX >> 66),
             }),
         ],
         ret: ValFact::Any,
