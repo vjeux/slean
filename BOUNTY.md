@@ -14,7 +14,7 @@ Submit a **single standalone `.lean` file** using the **standard `Init` prelude*
 ## Not eligible
 
 - Files that disable the standard prelude (must use the standard `Init` prelude — no `prelude` keyword).
-- Valid proofs that official Lean 4 rejects only due to `maxHeartbeats`, `maxRecDepth`, warnings/linters, or syntax/elaborator differences.
+- Valid proofs that official Lean 4 rejects only due to `maxHeartbeats`, `maxRecDepth`, kernel evaluation-limit refusals (e.g., `Nat.pow` or `Nat.shiftLeft` exponent `> 2^32`), warnings/linters, or syntax/elaborator differences.
 - False rejections (`slean` rejecting valid code), crashes, panics, hangs, timeouts, performance differences, or diagnostic-text differences (still welcome as regular GitHub issues).
 - Anything using `unsafe`, `implemented_by`, `csimp`, `extern` / C FFI, `IO`, `import Lean` / metaprogramming `Environment` hacks, or non-default `--trust` flags.
 - Duplicates of the same underlying root cause, already-reported issues, bugs already fixed on `main`, or soundness bugs also present in official Lean 4 itself.
