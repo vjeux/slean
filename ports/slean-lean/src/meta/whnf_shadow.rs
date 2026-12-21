@@ -609,6 +609,8 @@ struct MetaCtx<'a> {
     pub(crate) diag_instances: RefCell<Vec<NameId>>,
     /// Whether `Meta.Context.trackZetaDelta` is enabled for this question.
     track_zeta_delta: bool,
+    /// `Meta.Context.cacheInferType` for this question.
+    cache_infer_type: bool,
     /// Foreign free-variable ordinals whose `let` value unfolded while `track_zeta_delta` was true.
     tracked_zeta_delta: RefCell<Vec<u32>>,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
@@ -1059,6 +1061,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
 
     fn follows_lean_caches(&self) -> bool {
         self.meta_tiers.is_some()
+    }
+
+    fn cache_infer_type(&self) -> bool {
+        self.cache_infer_type
     }
 
     fn lean_infer_cached(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId) -> bool {
@@ -6645,6 +6651,7 @@ fn new_meta_ctx<'a>(
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),
+        cache_infer_type: m.context().cache_infer_type(),
         tracked_zeta_delta: RefCell::new(Vec::new()),
         unknown_const: None,
         custom_can_unfold: m

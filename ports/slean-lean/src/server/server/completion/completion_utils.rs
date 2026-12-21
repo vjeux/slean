@@ -249,7 +249,7 @@ fn dot_id_visit(m: &mut MetaM<'_>, r#type: Expr, names: &mut Vec<Name>) -> Resul
         |m| {
             let ty = try_catch(
                 m,
-                |m| crate::meta::whnf::exports::whnf_core_unfolding_annotations(m, r#type.clone()),
+                |m| crate::meta::whnf::whnf_core_unfolding_annotations(m, r#type.clone()),
                 |_, _| Ok(r#type.clone()),
             )?;
             if matches!(ty.view(), ExprView::ForallE { .. }) {

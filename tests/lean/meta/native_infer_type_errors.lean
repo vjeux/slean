@@ -1,3 +1,5 @@
+import Lean
+
 /-!
 spec 027 FR41: a native `inferType` that fails where Meta's does throws Meta's error: function
 expected, invalid projection (an index past the fields, and a structure not the projection's),
@@ -8,7 +10,6 @@ Positive control: the engine's own declines report "internal error: the native `
 declined" instead.
 -/
 
-import Lean
 open Lean Meta
 
 structure P where

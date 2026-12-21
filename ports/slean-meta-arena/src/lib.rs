@@ -2326,6 +2326,12 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// `Meta.Context.cacheInferType`: whether `checkInferTypeCache` reads and files Meta's
+    /// inference cache at all (`Sym`'s inference turns it off).
+    fn cache_infer_type(&self) -> bool {
+        true
+    }
+
     /// Whether Meta's `inferType` cache holds `e` under the current configuration
     /// (`checkInferTypeCache`'s lookup), as the question found it.
     fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {

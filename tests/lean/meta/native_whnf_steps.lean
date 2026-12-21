@@ -1,3 +1,5 @@
+import Lean
+
 /-!
 spec 027 FR42: Meta's `unfoldDefinition?`, `reduceMatcher?`, `reduceRecMatcher?`, `reduceProj?`
 and `checkedAssign` answered natively, as reference Lean answers them (and `reduceNat?`): smart unfolding
@@ -9,7 +11,6 @@ builds it, a stuck matcher declined as a term the encoding cannot express, and b
 `mapLetDecl`'s `nondep` was kept the unfolding printed `let`.
 -/
 
-import Lean
 open Lean Meta Elab Command
 
 def s (i j : Nat) : Nat :=

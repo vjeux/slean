@@ -2841,10 +2841,10 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                         crate::meta::whnf::exports::whnf_imp(meta, rhs.clone())
                     })?;
                     let lhs = lift_meta(m, move |meta| {
-                        crate::meta::whnf::exports::to_ctor_if_lit(meta, lhs.clone())
+                        crate::meta::whnf::to_ctor_if_lit(meta, lhs.clone())
                     })?;
                     let rhs = lift_meta(m, move |meta| {
-                        crate::meta::whnf::exports::to_ctor_if_lit(meta, rhs.clone())
+                        crate::meta::whnf::to_ctor_if_lit(meta, rhs.clone())
                     })?;
                     let lc = lift_meta(m, move |meta| {
                         crate::meta::dec_level::exports::is_constructor_app_q(meta, lhs.clone())

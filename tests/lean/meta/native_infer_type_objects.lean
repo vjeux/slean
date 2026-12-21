@@ -1,3 +1,5 @@
+import Lean
+
 /-!
 spec 027 FR41: a native `inferType` answers with Meta's objects: an application's type holds
 the very argument objects (for two objects of one term with a metavariable, each its own), a
@@ -6,7 +8,6 @@ variable's type is its declaration's object. `grind` keys its E-graph by address
 reference Lean's.
 -/
 
-import Lean
 open Lean Meta
 
 unsafe def sameObj (a b : Expr) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b

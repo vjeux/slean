@@ -5149,7 +5149,7 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
     ty: Expr,
     k: Obj,
 ) -> Result<Obj> {
-    let ty = crate::meta::whnf::exports::whnf_core_unfolding_annotations(m.inner_mut(), ty)?;
+    let ty = crate::meta::whnf::whnf_core_unfolding_annotations(m.inner_mut(), ty)?;
     if !matches!(ty.view(), lean_types::lean::expr::ExprView::ForallE { .. }) {
         return Closure::cast_ref(&k)
             .call(m, vec![ty.into_obj()])

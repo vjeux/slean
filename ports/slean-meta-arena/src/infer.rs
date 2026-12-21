@@ -550,6 +550,11 @@ fn check_cache<C: ArenaCtx>(
     if chk.st.expr(e).has_mvar() {
         return k(chk);
     }
+    // `cacheInferType := false`: Meta's cache is neither read nor filed, and every inference
+    // takes its telescopes' names again (the engine's own memo replays them).
+    if chk.ctx.follows_lean_caches() && !chk.ctx.cache_infer_type() {
+        return engine_cache(chk, e, k);
+    }
     // A telescope's inference takes the generator's names (`mkFreshFVarId`) when Meta computes
     // it, on a miss of Meta's cache (`checkInferTypeCache`): a hit there takes none, the type
     // worked out from the engine's own caches or again without names.

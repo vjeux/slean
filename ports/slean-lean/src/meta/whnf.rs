@@ -806,9 +806,6 @@ pub mod exports {
         };
         Ok(r)
     }
-    pub fn mk_smart_unfolding_name_for(n: Name) -> Name {
-        super::mk_smart_unfolding_name_for(&n)
-    }
     pub fn has_smart_unfolding_decl(
         env: lean_types::lean::environment::LeanEnvironment,
         n: Name,
@@ -904,11 +901,6 @@ pub mod exports {
         super::whnf_until(m, e, decl_name).map(opt)
     }
 
-    /// `whnfCoreUnfoldingAnnotations e`.
-    pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::whnf_core_unfolding_annotations(m, e)
-    }
-
     /// `projectCore? e i`.
     pub fn project_core_q(
         m: &mut MetaM<'_>,
@@ -927,10 +919,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.expandLet", boxed)]
     pub fn expand_let(e: &Expr, vs: LArray<Expr>, zeta_have: bool) -> Expr {
         super::expand_let(e, vs.iter().cloned().collect(), zeta_have)
-    }
-
-    /// `e.toCtorIfLit`.
-    pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::to_ctor_if_lit(m, e)
     }
 }

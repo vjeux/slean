@@ -281,7 +281,7 @@ fn is_dot_id_completion_method_visit(
     let t0 = ty.clone();
     let ty = lean_obj::except::try_catch(
         m,
-        |m| crate::meta::whnf::exports::whnf_core_unfolding_annotations(m, ty),
+        |m| crate::meta::whnf::whnf_core_unfolding_annotations(m, ty),
         |_, _| Ok(t0),
     )?;
     if matches!(ty.view(), ExprView::ForallE { .. }) {
