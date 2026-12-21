@@ -1685,7 +1685,6 @@ pub fn handle_query_module(
 // ---------------------------------------------------------------------------------------------
 // Starting, terminating and writing to workers.
 
-use lean_types::lean::data::json_rpc::{Notification, Request as JRequest};
 use lean_types::lean::data::lsp::extra::{
     DependencyBuildMode, LeanDidOpenTextDocumentParams, LeanFileProgressKind,
 };
@@ -1949,9 +1948,6 @@ pub fn notify_about_stale_dependency(
         ctx,
     )
 }
-
-#[allow(dead_code)]
-fn _unused_watchdog(_: Notification<Obj>, _: JRequest<Obj>) {}
 
 // ---------------------------------------------------------------------------------------------
 // Reference requests (`ReaderT ReferenceRequestContext IO`).
@@ -4176,9 +4172,7 @@ pub mod hashed {
         CallHierarchyOutgoingCall, CallHierarchyOutgoingCallApi, CallHierarchyOutgoingCallsParams,
         CallHierarchyOutgoingCallsParamsApi,
     };
-    pub(crate) use lean_types::lean::server::references::{
-        DocumentRefInfo, DocumentRefInfoApi, ParentDecl, ParentDeclApi,
-    };
+    pub(crate) use lean_types::lean::server::references::{DocumentRefInfoApi, ParentDeclApi};
     pub(crate) use lean_types::lean::server::watchdog::{
         CallHierarchyItemData, CallHierarchyItemDataApi, ReferenceRequestContext,
         ReferenceRequestContextApi,
@@ -4597,9 +4591,6 @@ pub mod hashed {
             LOption::none(),
         ))
     }
-
-    #[allow(dead_code)]
-    pub(crate) fn _wd_types(_: &DocumentRefInfo, _: &ParentDecl) {}
 
     /// `BEq String` (`decEq`) and `Hashable String` (`String.hash`).
     pub(crate) struct StrKeyOps {

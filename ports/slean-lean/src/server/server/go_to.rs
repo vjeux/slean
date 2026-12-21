@@ -782,9 +782,6 @@ pub fn location_links_of_info(
     ))
 }
 
-#[allow(dead_code)]
-fn _unused(_: LspPosition) {}
-
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

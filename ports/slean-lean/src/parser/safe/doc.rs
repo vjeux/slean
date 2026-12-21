@@ -1017,7 +1017,7 @@ fn atomic_alternatives(alts: Vec<Closure>, c: &ParserContext, s: ParserState) ->
             Closure::from_fn_local(2, move |args| {
                 let c = ParserContext::from_obj(args[0].clone());
                 let s = ParserState::from_obj(args[1].clone());
-                b::orelse_fn(&atomic_first, &rest, &c, s).into_obj()
+                b::orelse_fn(atomic_first.clone(), rest.clone(), c, s).into_obj()
             })
         }
     }
@@ -1144,7 +1144,7 @@ fn atomic(p: impl Fn(&ParserContext, ParserState) -> ParserState + 'static) -> C
 fn alternatives(mut alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
     let last = alts.pop().expect("at least one alternative");
     let chain = alts.into_iter().rev().fold(last, |rest, p| {
-        rs(move |c, s| b::orelse_fn(&p, &rest, c, s))
+        rs(move |c, s| b::orelse_fn(p.clone(), rest.clone(), c.clone(), s))
     });
     run(&chain, c, s)
 }
@@ -2455,7 +2455,7 @@ fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> Pars
             )
         }
     });
-    b::orelse_fn(&atomic_ticks, &other, c, s)
+    b::orelse_fn(atomic_ticks, other, c.clone(), s)
 }
 
 /// `codeFn.codeLine maxCount`.
@@ -3955,7 +3955,7 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                         });
                         name_and_args_fn(&tail, &rs_char_pred(|_| false), c, s)
                     });
-                    b::optional_fn(&opt, c, s)
+                    b::optional_fn(opt, c.clone(), s)
                 };
                 let s = ok_then(s, |s| {
                     let colv = colv.clone();
@@ -4009,7 +4009,8 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                         atomic_fn_prime(&line, c, s)
                     });
                     let from = rs(move |c, s| code_from(&ctxt2, &colv_b, width, c, s));
-                    let line = rs(move |c, s| b::orelse_fn(&blank, &from, c, s));
+                    let line =
+                        rs(move |c, s| b::orelse_fn(blank.clone(), from.clone(), c.clone(), s));
                     let s = b::many_fn(&line, c, s);
                     mk_node(s, super::doc_syntax::verso_code_block_kind().clone(), lsz)
                 });
@@ -4811,7 +4812,7 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
             }
         });
         let para = rs(move |c, s| para_fn(&l, c, s));
-        let s = b::orelse_fn(&openers, &para, c, s);
+        let s = b::orelse_fn(openers, para, c.clone(), s);
         if !block_record_trailing(ctxt) || has_error(&s) {
             s
         } else {
@@ -5195,7 +5196,7 @@ pub fn after_marker_lam_0(contents: Obj, c: Obj, s: Obj) -> Obj {
 pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
     let (p, q) = (Closure::from_obj(p), Closure::from_obj(q));
     let c = ParserContext::from_obj(c);
-    b::andthen_fn(&p, &q, &c, ParserState::from_obj(s)).into_obj()
+    b::andthen_fn(p, q, c, ParserState::from_obj(s)).into_obj()
 }
 
 /// `afterMarker`'s `_lam_2 ws k c s`: `withPositionHere (withTrailing ws >> k) c s`.

@@ -2118,19 +2118,6 @@ pub fn register_parser_category(
     )
 }
 
-/// `resolveParserName id` at `CoreM`.
-pub fn resolve_parser_name_core_m(
-    m: &mut lean_types::monad::CoreM<'_>,
-    id: &Syntax,
-) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let env = slean_core_free::env_of(m);
-    let opts = crate::env::core_m_ops::checked_options(m.ctx());
-    let cold = m.ctx().to_cold();
-    let r = resolve_parser_name_core(&env, &opts, cold.curr_namespace(), cold.open_decls(), id);
-    Ok(List::from_vec(r))
-}
-
 /// Port entries of the elaborator-facing Extension functions.
 pub mod token_entries {
     use super::*;
@@ -3112,7 +3099,7 @@ pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
         )
         && crate::env::environment::contains(mctx.env().clone(), decl_name.clone(), true);
     if !go {
-        return super::types::run(&f, &c, s).into_obj();
+        return super::types::run_owned(f, c, s).into_obj();
     }
     super::types::with_reset_cache_fn(
         |c, s| {

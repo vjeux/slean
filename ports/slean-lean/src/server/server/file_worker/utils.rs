@@ -5,7 +5,6 @@
 //! `Std.Mutex.atomically` at `BaseIO` is [`atomically`]: lock, run with the state reference,
 //! unlock.
 
-use crate::server::server::async_list::of_list;
 use crate::server::server::rpc::basic as rpc_basic;
 use crate::server::server::server_task::{bind_cheap, map_cheap};
 use crate::server::server::utils::mk_publish_diagnostics_notification;
@@ -31,7 +30,7 @@ use lean_types::lean::widget::interactive_diagnostic::MsgEmbed;
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::lean_std::sync::mutex::Mutex;
 use lean_types::prelude::*;
-use lean_types::{Boxed, List, Option as LOption, Prod};
+use lean_types::{Boxed, Option as LOption, Prod};
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 
 type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
@@ -385,11 +384,6 @@ pub fn rpc_session_kept_alive(mono_ms_now: &Nat, s: RpcSession) -> RpcSession {
 #[lean_obj::lean_export("Lean.Server.FileWorker.RpcSession.hasExpired", io, boxed)]
 pub fn rpc_session_has_expired(s: &RpcSession) -> Result<bool, IoError> {
     Ok(*s.expire_time() <= lean_types::externs::init::system::io::mono_ms_now())
-}
-
-#[allow(dead_code)]
-fn _unused(_: List<Obj>) -> Cmds {
-    Cmds::from_obj(of_list(List::nil()).into_obj())
 }
 
 /// `Lean.Server.FileWorker.RpcSession.keepAliveTimeMs`: 30 s.

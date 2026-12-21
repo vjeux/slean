@@ -711,10 +711,10 @@ static INLINE_ANTIQUOT: LeanLazy<Parser> =
 /// alternatives.
 pub fn inline_quot(c: &ParserContext, st: ParserState) -> ParserState {
     with_antiquot_fn(
-        &Closure::from_obj(INLINE_ANTIQUOT.get().r#fn().clone()),
-        &Closure::from_obj(INLINE_ALTS.get().r#fn().clone()),
+        Closure::from_obj(INLINE_ANTIQUOT.get().r#fn().clone()),
+        Closure::from_obj(INLINE_ALTS.get().r#fn().clone()),
         OrElseOnAntiquotBehavior::AcceptLhs,
-        c,
+        c.clone(),
         st,
     )
 }
@@ -957,10 +957,10 @@ static BLOCK_ANTIQUOT: LeanLazy<Parser> =
 /// alternatives.
 pub fn block_quot(c: &ParserContext, st: ParserState) -> ParserState {
     with_antiquot_fn(
-        &Closure::from_obj(BLOCK_ANTIQUOT.get().r#fn().clone()),
-        &Closure::from_obj(BLOCK_ALTS.get().r#fn().clone()),
+        Closure::from_obj(BLOCK_ANTIQUOT.get().r#fn().clone()),
+        Closure::from_obj(BLOCK_ALTS.get().r#fn().clone()),
         OrElseOnAntiquotBehavior::AcceptLhs,
-        c,
+        c.clone(),
         st,
     )
 }

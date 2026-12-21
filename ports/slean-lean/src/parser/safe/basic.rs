@@ -198,9 +198,10 @@ pub fn check_stack_top(p: Closure, msg: LString) -> Parser {
 }
 
 /// `andthenFn p q c s`.
-pub fn andthen_fn(p: &Closure, q: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let s = run(p, c, s);
-    if has_error(&s) { s } else { run(q, c, s) }
+/// spec 023 FR91: closures and context handed on as compiled Lean does (callers that keep clone).
+pub fn andthen_fn(p: Closure, q: Closure, c: ParserContext, s: ParserState) -> ParserState {
+    let s = run_owned(p, c.clone(), s);
+    if has_error(&s) { s } else { run_owned(q, c, s) }
 }
 
 /// `andthenInfo p q`: the collectors composed as compiled Lean's two lambdas (`q`'s first).
@@ -229,17 +230,17 @@ pub fn andthen(p: &Parser, q: &Parser) -> Parser {
 }
 
 /// `nodeFn n p c s`.
-pub fn node_fn(n: &Name, p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
-    mk_node(s, n.clone(), ini_sz)
+    let s = run_owned(p, c, s);
+    mk_node(s, n, ini_sz)
 }
 
 /// `trailingNodeFn n p c s`.
-pub fn trailing_node_fn(n: &Name, p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn trailing_node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
-    mk_trailing_node(s, n.clone(), ini_sz)
+    let s = run_owned(p, c, s);
+    mk_trailing_node(s, n, ini_sz)
 }
 
 /// `nodeInfo n p`.
@@ -459,19 +460,19 @@ pub fn node_args(stx: &Syntax) -> lean_obj::LArray<Syntax> {
 
 /// `orelseFnCore p q antiquotBehavior c s`.
 pub fn orelse_fn_core(
-    p: &Closure,
-    q: &Closure,
+    p: Closure,
+    q: Closure,
     behavior: OrElseOnAntiquotBehavior,
-    c: &ParserContext,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = state_pos(&s);
-    let s = run(p, c, s);
+    let s = run_owned(p, c.clone(), s);
     if let Some(error_msg) = s.error_msg().get() {
         if state_pos(&s) == ini_pos {
             let error_msg = error_msg.clone();
-            let s = run(q, c, restore(s, ini_sz, ini_pos));
+            let s = run_owned(q, c, restore(s, ini_sz, ini_pos));
             return merge_or_else_errors(s, &error_msg, ini_pos, true);
         }
         return s;
@@ -485,7 +486,7 @@ pub fn orelse_fn_core(
     }
     let p_pos = state_pos(&s);
     let s = restore(s, ini_sz, ini_pos);
-    let s = run(q, c, s);
+    let s = run_owned(q, c, s);
     if has_error(&s) {
         return push_syntax(restore(s, ini_sz, p_pos), p_back);
     }
@@ -521,7 +522,7 @@ pub fn orelse_fn_core(
 }
 
 /// `orelseFn p q c s`.
-pub fn orelse_fn(p: &Closure, q: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn orelse_fn(p: Closure, q: Closure, c: ParserContext, s: ParserState) -> ParserState {
     orelse_fn_core(p, q, OrElseOnAntiquotBehavior::Merge, c, s)
 }
 
@@ -621,10 +622,10 @@ pub fn recover(parser: &Parser, handler: Parser) -> Parser {
 }
 
 /// `optionalFn p c s`.
-pub fn optional_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn optional_fn(p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = state_pos(&s);
-    let s = run(p, c, s);
+    let s = run_owned(p, c, s);
     let s = if has_error(&s) && state_pos(&s) == ini_pos {
         restore(s, ini_sz, ini_pos)
     } else {
@@ -2769,7 +2770,7 @@ pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> Parser
             ListView::Nil => run(&pfn(head), c, s),
             ListView::Cons { .. } => {
                 let q = imp::any_of_fn_pap(tail.clone().into_obj());
-                orelse_fn(&pfn(head), &q, c, s)
+                orelse_fn(pfn(head), q, c.clone(), s)
             }
         },
     }
@@ -3005,7 +3006,7 @@ pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) ->
         false,
     );
     let f = Closure::from_obj(f);
-    ParserState::from_obj(f.apply3(
+    ParserState::from_obj(f.into_apply3(
         cat_name.clone().into_obj(),
         c.clone().into_obj(),
         s.into_obj(),
@@ -3067,12 +3068,6 @@ pub fn set_expected(expected: List<LString>, p: Parser) -> Parser {
         |f| imp::set_expected_fn_pap(expected.into_obj(), f.into_obj()),
         p,
     )
-}
-
-/// `pushNone`'s function.
-pub fn push_none_fn(s: ParserState) -> ParserState {
-    let none = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new());
-    push_syntax(s, none)
 }
 
 /// The `antiquotExpr` parser.
@@ -3179,19 +3174,19 @@ pub fn mk_antiquot(nm: &LString, kind: &Name, anonymous: bool, is_pseudo_kind: b
 
 /// `withAntiquotFn antiquotP p antiquotBehavior c s`.
 pub fn with_antiquot_fn(
-    antiquot_p: &Closure,
-    p: &Closure,
+    antiquot_p: Closure,
+    p: Closure,
     behavior: OrElseOnAntiquotBehavior,
-    c: &ParserContext,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
     // fast check that is false in most cases
-    if cx(c).get(state_pos(&s)) == b'$' as u32 {
+    if cx(&c).get(state_pos(&s)) == b'$' as u32 {
         // `antiquotBehavior` should not be `.merge`: antiquotation choice nodes are not useful here as
         // `antiquotP` is the strictly more general antiquotation than any in `p`.
         orelse_fn_core(antiquot_p, p, behavior, c, s)
     } else {
-        run(p, c, s)
+        run_owned(p, c, s)
     }
 }
 
@@ -3395,10 +3390,10 @@ pub fn leading_parser(
             Obj::boxed(behavior as usize),
         );
         orelse_fn_core(
-            antiquot_parser,
-            &aux,
+            antiquot_parser.clone(),
+            aux,
             OrElseOnAntiquotBehavior::AcceptLhs,
-            c,
+            c.clone(),
             s,
         )
     } else {

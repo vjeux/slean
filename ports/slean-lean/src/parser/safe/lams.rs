@@ -178,7 +178,7 @@ pub fn token_with_antiquot_lam_0(fun: Obj, c: Obj, s: Obj) -> Obj {
         Some(ic) => ic.field(0).clone(),
         None => unreachable!("an InputContext"),
     };
-    let s = app2(&fun, c.clone(), s);
+    let s = Closure::from_obj(fun).into_apply2(c.clone(), s);
     let pos = ParserState::cast_ref(&s).pos().clone();
     use lean_types::init::prelude::PosRawApi as _;
     let ch = slean_rt::string::utf8_get(LString::cast_ref(&input), pos.byte_idx());
@@ -209,7 +209,7 @@ pub fn whitespace_lam_0(c: u32) -> u8 {
 /// s else if s.stxStack.back.isAntiquots then withAntiquotSuffixSpliceFn kind suffix c s else s`.
 #[lean_obj::lean_export("Lean.Parser.withAntiquotSuffixSplice._lam_0")]
 pub fn with_antiquot_suffix_splice_lam_0(fun: Obj, kind: Obj, suffix: Obj, c: Obj, s: Obj) -> Obj {
-    let s = app2(&fun, c.clone(), s);
+    let s = Closure::from_obj(fun).into_apply2(c.clone(), s);
     let (no_error, antiquots) = {
         let st = ParserState::cast_ref(&s);
         let no_error = st.error_msg().get().is_none();
@@ -245,7 +245,6 @@ pub fn with_forbidden_lam_0(tk: Obj, c: Obj) -> Obj {
     }
 }
 /// `mergeForbiddenTks init tks`: `init` with each token of `tks` not among `init`'s own appended.
-#[allow(dead_code)]
 fn merge_forbidden_tks(init: LArray<LString>, tks: &LArray<LString>) -> LArray<LString> {
     let size = init.len();
     let mut ts = init;

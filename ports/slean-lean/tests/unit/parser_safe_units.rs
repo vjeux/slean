@@ -71,7 +71,6 @@ fn placeholder_context() -> lean_types::lean::parser::types::ParserContext {
 #[test]
 fn adapt_context_fns_release_their_function_before_the_parser() {
     use lean_obj::closure::Closure;
-    use lean_types::lean::parser::types::ParserState;
     use std::cell::Cell;
     use std::rc::Rc;
     for uncacheable in [false, true] {
@@ -87,19 +86,7 @@ fn adapt_context_fns_release_their_function_before_the_parser() {
             seen_in_p.set(probe_in_p.rc());
             args.into_iter().nth(1).expect("the state")
         });
-        let s = {
-            use lean_types::init::prelude::PosRawApi;
-            use lean_types::lean::parser::types::ParserStateApi;
-            use lean_types::{Option as LOption, OptionApi};
-            ParserState::mk(
-                SyntaxStack::mk(LArray::new(), Nat::small(0)),
-                Nat::small(0),
-                lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
-                slean_lean::parser::safe::types::init_cache_for_input(&lean_obj::LString::new("")),
-                LOption::none(),
-                LArray::new(),
-            )
-        };
+        let s = empty_state();
         let _ = if uncacheable {
             entries::adapt_uncacheable_context_fn(
                 f.into_obj(),
@@ -117,6 +104,49 @@ fn adapt_context_fns_release_their_function_before_the_parser() {
         };
         assert_eq!(seen.get(), 2, "uncacheable: {uncacheable}");
     }
+}
+
+/// A parser state at the start of an empty input.
+fn empty_state() -> lean_types::lean::parser::types::ParserState {
+    use lean_types::init::prelude::PosRawApi;
+    use lean_types::lean::parser::types::{ParserState, ParserStateApi};
+    use lean_types::{Option as LOption, OptionApi};
+    ParserState::mk(
+        SyntaxStack::mk(LArray::new(), Nat::small(0)),
+        Nat::small(0),
+        lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
+        slean_lean::parser::safe::types::init_cache_for_input(&lean_obj::LString::new("")),
+        LOption::none(),
+        LArray::new(),
+    )
+}
+
+/// spec 023 FR91: `andthenFn` and `nodeFn` hand their context on as compiled Lean does: the last
+/// parser to run holds the caller's only reference to it (`andthenFn`'s first parser a second one,
+/// the copy its second parser gets), and each parser runs once, in order.
+#[test]
+fn combinators_hand_on_their_closures_and_context() {
+    use lean_obj::closure::Closure;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let probe = |tag: &'static str| {
+        let seen = seen.clone();
+        Closure::from_fn_local(2, move |args| {
+            seen.borrow_mut().push((tag, args[0].rc()));
+            args.into_iter().nth(1).expect("the state")
+        })
+    };
+    let (p, q, n) = (probe("p"), probe("q"), probe("n"));
+    let _ = entries::andthen_fn(
+        p.into_obj(),
+        q.into_obj(),
+        placeholder_context(),
+        empty_state(),
+    );
+    let kind = <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous();
+    let _ = entries::node_fn(kind, n.into_obj(), placeholder_context(), empty_state());
+    assert_eq!(*seen.borrow(), vec![("p", 2), ("q", 1), ("n", 1)]);
 }
 
 /// spec 023 FR90: `collect` applies each collector a parser's info composes once: a collector that

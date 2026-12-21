@@ -6,7 +6,7 @@
 
 use crate::meta::basic::MetaOps;
 use lean_obj::except::try_catch;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
 use lean_types::lean::exception::Exception;
@@ -343,6 +343,3 @@ pub fn get_dot_id_completion_type_names(
     dot_id_visit(m, r#type, &mut names)?;
     Ok(LArray::from_vec(names))
 }
-
-#[allow(dead_code)]
-fn _unused(_: Nat) {}

@@ -5,6 +5,7 @@ use crate::server::server::server_task::{io_as_task, wait};
 use crate::server::support;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io::{Child, SpawnArgs, Stdio, StdioConfig};
@@ -14,7 +15,6 @@ use lean_types::lean::server::file_worker::setup_file::{FileSetupResult, LakeSet
 use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::setup::ModuleHeader;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
 
 /// `Char.isWhitespace`.
 fn is_whitespace(c: char) -> bool {
@@ -194,6 +194,3 @@ pub fn setup_file(
         )))),
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: List<Obj>, _: Prod<Obj, Obj>) {}

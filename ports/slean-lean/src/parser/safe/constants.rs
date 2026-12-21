@@ -347,14 +347,14 @@ pub mod lam_entries {
     pub fn inst_and_then_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
         let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
         let c = ParserContext::from_obj(c);
-        andthen_fn(&Closure::from_obj(p), &q, &c, ParserState::from_obj(s)).into_obj()
+        andthen_fn(Closure::from_obj(p), q, c, ParserState::from_obj(s)).into_obj()
     }
     /// `instOrElseParserFn`'s `fun p1 p2 => orelseFn p1 (p2 ())`, applied to `c s`.
     #[lean_obj::lean_export("Lean.Parser.instOrElseParserFn._lam_0")]
     pub fn inst_or_else_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
         let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
         let c = ParserContext::from_obj(c);
-        orelse_fn(&Closure::from_obj(p), &q, &c, ParserState::from_obj(s)).into_obj()
+        orelse_fn(Closure::from_obj(p), q, c, ParserState::from_obj(s)).into_obj()
     }
     /// `epsilonInfo`'s first collector: `id`.
     #[lean_obj::lean_export("Lean.Parser.epsilonInfo._lam_0", boxed)]

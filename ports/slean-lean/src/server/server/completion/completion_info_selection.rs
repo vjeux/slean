@@ -6,7 +6,7 @@
 
 use crate::server::support;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_obj::{LArray, LString, Nat, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
@@ -258,11 +258,6 @@ pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: Comple
         _ => {}
     }
     crate::elab::info_tree::util::occurs_in_or_on_boundary(&Info::of_completion_info(i), hover_pos)
-}
-
-#[allow(dead_code)]
-fn _unused(_: Obj) {
-    let _ = support::world;
 }
 
 /// `computePrioritizedCompletionPartitions items` (inlined into its caller by Lean's compiler):

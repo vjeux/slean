@@ -663,6 +663,16 @@ impl Closure {
         }
     }
 
+    /// `f a b` (`lean_apply_2`), this reference to the closure consumed: a caller done with it
+    /// saves the increment and the decrement of its reference count around the application, as
+    /// compiled Lean passes an owned closure on.
+    #[inline]
+    pub fn into_apply2(self, a: Obj, b: Obj) -> Obj {
+        // SAFETY: `lean_apply_2` consumes the closure reference (this handle's, given up) and the
+        // arguments.
+        unsafe { Obj::from_raw(lean_apply_2(self.0.into_raw(), a.into_raw(), b.into_raw())) }
+    }
+
     /// `f a b c` (`lean_apply_3`).
     #[inline]
     pub fn apply3(&self, a: Obj, b: Obj, c: Obj) -> Obj {
@@ -670,6 +680,21 @@ impl Closure {
         unsafe {
             Obj::from_raw(lean_apply_3(
                 self.0.clone().into_raw(),
+                a.into_raw(),
+                b.into_raw(),
+                c.into_raw(),
+            ))
+        }
+    }
+
+    /// `f a b c` (`lean_apply_3`), this reference to the closure consumed ([`Closure::into_apply2`]).
+    #[inline]
+    pub fn into_apply3(self, a: Obj, b: Obj, c: Obj) -> Obj {
+        // SAFETY: `lean_apply_3` consumes the closure reference (this handle's, given up) and the
+        // arguments.
+        unsafe {
+            Obj::from_raw(lean_apply_3(
+                self.0.into_raw(),
                 a.into_raw(),
                 b.into_raw(),
                 c.into_raw(),

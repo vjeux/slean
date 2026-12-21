@@ -20,7 +20,7 @@ use lean_types::lean::server::completion::completion_utils::{
     ContextualizedCompletionInfo, ContextualizedCompletionInfoApi as _, HoverInfo,
     HoverInfoApi as _,
 };
-use lean_types::lean::syntax::{Range, RangeApi as _};
+use lean_types::lean::syntax::RangeApi as _;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
@@ -1113,6 +1113,3 @@ pub mod exports {
         ))
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: List<Name>, _: Range) {}
