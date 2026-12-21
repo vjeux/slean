@@ -750,10 +750,9 @@ pub(crate) fn try_elab_term(
     // application (and pipeline, `∀`, dependent arrow) it elaborates, over every universe
     // constraint postponed so far: one postponed before the term (an auto-bound binder's
     // `?u+1 =?= max (?v+1) ?w`) may be solved inside it, before its later arguments are unified
-    // (`eposts : (ε → Pred) × EPosts`'s universe `max (max u ?v) ?w`, Std/WP/Monad/Lemmas.lean).
-    // The native elaborator sees only its own postponed constraints, and processes them at the
-    // term's end.
-    if lowered.term.has_inner_univ_checkpoint() && lean_postponed(m) > 0 {
+    // (`eposts : (ε → Pred) × EPosts`'s universe `max (max u ?v) ?w`, Std/WP/Monad/Lemmas.lean),
+    // or at its end. The native elaborator sees only its own postponed constraints.
+    if lowered.term.has_univ_checkpoint() && lean_postponed(m) > 0 {
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     }
@@ -798,34 +797,8 @@ fn lean_postponed(m: &TermM<'_>) -> usize {
 }
 
 impl LoweredTerm {
-    /// Whether a proper subterm would run `universeConstraintsCheckpoint` (its own `elabApp`,
-    /// `elabPipeProj`, `elabForall`, `elabDepArrow` or `let`) before the rest of the term is
-    /// elaborated.
-    fn has_inner_univ_checkpoint(&self) -> bool {
-        match self {
-            Self::App { f, args, .. } => {
-                f.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
-            }
-            Self::AppNamed {
-                f,
-                named_args,
-                args,
-                ..
-            } => {
-                f.has_univ_checkpoint()
-                    || named_args.iter().any(|(_, t)| t.has_univ_checkpoint())
-                    || args.iter().any(Self::has_univ_checkpoint)
-            }
-            Self::LVals { base, args, .. } => {
-                base.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
-            }
-            Self::Forall { binders, body, .. } => {
-                body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
-            }
-            other => other.has_univ_checkpoint(),
-        }
-    }
-
+    /// Whether Lean runs `universeConstraintsCheckpoint` in the term (`elabApp`, `elabPipeProj`,
+    /// `elabForall`, `elabDepArrow` or `let`, its own or a subterm's).
     fn has_univ_checkpoint(&self) -> bool {
         match self {
             Self::App { f, args, .. } => !args.is_empty() || f.has_univ_checkpoint(),
@@ -997,10 +970,33 @@ impl Lowered {
                     ::lean_obj::retype(crate::data::data::persistent_array::empty()),
                 )
             };
+            // The operator trees' own nodes: `Op.toExprCore`'s, for an operator or for a macro of
+            // the tree, with no expected type (`withTermInfoContext' .anonymous ref`).
+            let mut tree_nodes = vec![false; n];
+            // The operators resolved since the last leaf, by the record of the leaf after them:
+            // `Op.toTree` keeps the trees recorded so far with each leaf (`getResetInfoTrees`),
+            // the operators' `CompletionInfo.id`s (`resolveId?`) among them.
+            let mut op_heads: Vec<usize> = Vec::new();
+            let mut leaf_op_heads = rustc_hash::FxHashMap::<usize, Vec<usize>>::default();
+            for (i, info) in encoded_infos.iter().enumerate() {
+                tree_nodes[i] = lctx.op_slots.contains(&info.slot)
+                    || lctx.macro_slots.contains_key(&info.slot)
+                        && tree_nodes[..i].get(info.parent as usize) == Some(&true);
+                if info.head && info.transparent {
+                    op_heads.extend(completions.then_some(i));
+                } else if !op_heads.is_empty() && !tree_nodes[i] {
+                    leaf_op_heads.insert(i, std::mem::take(&mut op_heads));
+                }
+            }
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
+                let op_completions = leaf_op_heads.remove(&i).into_iter().flatten().rev();
+                let op_completions = op_completions.filter_map(|h| {
+                    let stx = lctx.info_stxs.get(encoded_infos[h].slot as usize)?;
+                    Some(completion_id(stx, encoded_infos[h].scope, &None))
+                });
                 if info.transparent || (!info.head && lctx.transparent_slots.contains(&info_idx)) {
                     // Its children, in their order, in its place among its parent's.
                     let siblings = if parent != u32::MAX && (parent as usize) < i {
@@ -1009,10 +1005,7 @@ impl Lowered {
                         &mut roots
                     };
                     siblings.extend(my_children);
-                    // An operator's head (`resolveId?`): its completion leaf only.
-                    let head_stx = lctx.info_stxs.get(info_idx as usize);
-                    let op_head = head_stx.filter(|_| info.head && completions);
-                    siblings.extend(op_head.map(|stx| completion_id(stx, info.scope, &None)));
+                    siblings.extend(op_completions);
                     continue;
                 }
                 my_children.reverse();
@@ -1025,15 +1018,31 @@ impl Lowered {
                 } else {
                     None
                 };
-                let node_stx = match &expansion {
+                let elab_stx = match &expansion {
                     Some((ident, _)) if info.head => Some(ident.clone()),
                     Some((_, app)) => Some(app.clone()),
                     None => lctx.info_stxs.get(info_idx as usize).cloned(),
                 };
+                let head_ident = elab_stx
+                    .as_ref()
+                    .filter(|stx| info.head && matches!(stx.view(), SyntaxView::Ident { .. }));
+                // A head identifier's node (`elabAppFnId`'s `addTermInfo fIdent`) has
+                // `resolveName'`'s syntax: the identifier's first component
+                // (`Syntax.identComponents`), its macro scopes erased.
+                let node_stx = match head_ident {
+                    Some(stx) => crate::data::vocab::syntax::ident_components(
+                        stx.clone(),
+                        &LOption::some(Nat::small(0)),
+                    )
+                    .iter()
+                    .next()
+                    .cloned(),
+                    None => elab_stx.clone(),
+                };
                 let tree_opt = if let Some(sub_stx) = node_stx.as_ref() {
                     let et_opt = match &info.expected {
-                        Some(t) => LOption::some(t.clone()),
-                        None => LOption::none(),
+                        Some(t) if !tree_nodes[i] => LOption::some(t.clone()),
+                        _ => LOption::none(),
                     };
                     // Match `elabUsingElabFnsAux` -> `withTermInfoContext'` (`TermElabM.lean`):
                     // non-binder nodes record the syntax kind's registered term elaborator name
@@ -1123,12 +1132,10 @@ impl Lowered {
                 } else {
                     None
                 };
-                // `resolveName`'s `CompletionInfo.id` before an identifier's own node, where the
-                // info tree keeps LSP-only leaves.
-                let completion = (info.head && completions)
-                    .then_some(node_stx.as_ref())
-                    .flatten()
-                    .filter(|stx| matches!(stx.view(), SyntaxView::Ident { .. }))
+                // `resolveName`'s `CompletionInfo.id` (of the identifier as elaborated) before an
+                // identifier's own node, where the info tree keeps LSP-only leaves.
+                let completion = head_ident
+                    .filter(|_| completions)
                     .map(|stx| completion_id(stx, info.scope, &info.expected));
                 if let Some(tree) = tree_opt {
                     let siblings = if parent != u32::MAX && (parent as usize) < i {
@@ -1136,9 +1143,10 @@ impl Lowered {
                     } else {
                         &mut roots
                     };
-                    // Built back to front: the completion leaf, pushed after, comes first.
+                    // Built back to front: the completion leaves, pushed after, come first.
                     siblings.push(tree);
                     siblings.extend(completion);
+                    siblings.extend(op_completions);
                 }
             }
             for root in roots.into_iter().rev() {
@@ -1255,10 +1263,7 @@ pub(crate) fn lower_term(
     if skipped {
         return Ok(None);
     }
-    if m.ctx().in_pattern()
-        || crate::elab::info_tree::batch::in_full_info()
-        || !crate::meta::arena::arena_elab_ready(m.inner())
-    {
+    if m.ctx().in_pattern() || !crate::meta::arena::arena_elab_ready(m.inner()) {
         return Ok(None);
     }
 
@@ -1657,6 +1662,13 @@ fn lower_syntax_expanded(
             return Ok(None);
         }
         let info_idx = ctx.info_slot(&cur_stx);
+        if bump {
+            // `elabTerm t expectedType? (implicitLambda := false)`: `t`'s own elaboration.
+            return Ok(Some(LoweredTerm::Paren {
+                inner: Box::new(f),
+                info_idx,
+            }));
+        }
         return Ok(Some(LoweredTerm::App {
             f: Box::new(f),
             args: Vec::new(),
@@ -1687,10 +1699,14 @@ fn lower_syntax_expanded(
         {
             let inner = arg_at(&fn_stx, 1);
             let ik = get_kind(inner.clone());
-            let bump = ik != *KIND_IDENT.get()
+            if ik != *KIND_IDENT.get()
                 && ik != *KIND_EXPLICIT_UNIV.get()
-                && ik != *KIND_DOT_IDENT.get();
-            let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
+                && ik != *KIND_DOT_IDENT.get()
+            {
+                // `elabAppFn`: an invalid occurrence of `@` (or `@e.f`).
+                return Ok(None);
+            }
+            let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, false)? else {
                 return Ok(None);
             };
             if matches!(f, LoweredTerm::LVals { .. }) {

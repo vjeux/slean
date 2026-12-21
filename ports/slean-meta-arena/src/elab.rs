@@ -344,8 +344,6 @@ pub struct ElabLocal {
 pub struct ElabNames {
     /// `Nat`
     pub nat: NameId,
-    /// `String`
-    pub string: NameId,
     /// `Char.ofNat`
     pub char_of_nat: NameId,
     /// `OfNat`
@@ -358,6 +356,8 @@ pub struct ElabNames {
     pub opt_param: NameId,
     /// `outParam`
     pub out_param: NameId,
+    /// `Lean.Internal.coeM`
+    pub coe_m: NameId,
     /// `semiOutParam`
     pub semi_out_param: NameId,
     /// `a._@._internal._hyg.0` — Lean's exact arrow binder name (`addMacroScope `_internal `a 0`).
@@ -374,13 +374,13 @@ impl ElabNames {
         let arrow_binder = st.mk_name_num(ab, 0);
         ElabNames {
             nat: st.mk_name_from_dotted("Nat"),
-            string: st.mk_name_from_dotted("String"),
             char_of_nat: st.mk_name_from_dotted("Char.ofNat"),
             of_nat: st.mk_name_from_dotted("OfNat"),
             of_nat_of_nat: st.mk_name_from_dotted("OfNat.ofNat"),
             auto_param: st.mk_name_from_dotted("autoParam"),
             opt_param: st.mk_name_from_dotted("optParam"),
             out_param: st.mk_name_from_dotted("outParam"),
+            coe_m: st.mk_name_from_dotted("Lean.Internal.coeM"),
             semi_out_param: st.mk_name_from_dotted("semiOutParam"),
             arrow_binder,
         }
@@ -726,8 +726,8 @@ impl ElabState {
     }
 
     /// An operator's head identifier (`binop% f …`), which `resolveId?` resolves: its
-    /// `CompletionInfo.id` only, first in the tree's node (a [`ElabInfoRecord::head`] that is
-    /// [`ElabInfoRecord::transparent`]).
+    /// `CompletionInfo.id` only, which goes with the tree's next leaf (a
+    /// [`ElabInfoRecord::head`] that is [`ElabInfoRecord::transparent`]).
     pub(crate) fn record_op_head(&mut self, info_idx: u32, expr: ExprId) {
         if self.record_info && info_idx != NO_INFO {
             let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
@@ -1237,15 +1237,10 @@ fn elab_term_inner<C: ArenaCtx>(
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
+        // `elabStrLit`, `elabCharLit`, `elabSort`/`elabProp`/`elabTypeStx` and `elabQuotedName`
+        // return their term without consulting the expected type: what elaborated them checks it.
         ElabTerm::StrLit { val, info_idx } => {
             let e = chk.st.intern_expr(ExprView::Str(*val));
-            if let Some(et) = expected_ty {
-                let empty_ls = chk.st.intern_levels(&[]);
-                let str_ty = chk.st.mk_const(es.names.string, empty_ls);
-                if !defeq::is_def_eq(chk, str_ty, et)? {
-                    return decline("elab_str_lit: type mismatch or coercion");
-                }
-            }
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -1255,20 +1250,17 @@ fn elab_term_inner<C: ArenaCtx>(
                 .mk_const(es.names.char_of_nat, slean_term::LevelsId::EMPTY);
             let nat_lit = chk.st.intern_expr(ExprView::NatSmall(*val as u64));
             let e = chk.st.mk_app(c_fn, nat_lit);
-            ensure_has_type(chk, e, expected_ty)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
         ElabTerm::Sort { level, info_idx } => {
             let l = eval_elab_level(chk, level);
             let e = chk.st.mk_sort(l);
-            ensure_has_type(chk, e, expected_ty)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
         ElabTerm::QuotedName { name, info_idx } => {
             let e = name_to_expr(chk, *name)?;
-            ensure_has_type(chk, e, expected_ty)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -1286,25 +1278,22 @@ fn elab_term_inner<C: ArenaCtx>(
             // default instances (`synthesizeUsingDefaultLoop`) the native elaborator does not
             // apply: one left pending there is declined.
             let outer_scope = es.enter_synth_scope();
-            let ty_expr = elab_term_go(chk, es, ty, None)?;
-            ensure_is_type(chk, ty_expr)?;
+            let ty_expr = crate::elab_binders::elab_type(chk, es, ty)?;
             synthesize_pending_insts(chk, es, es.scope_from, true)?;
             es.leave_synth_scope(outer_scope);
+            // `ensureHasType type e`: the ascribed type, not the expected one.
             let e = elab_term_go(chk, es, term, Some(ty_expr))?;
             ensure_has_type(chk, e, Some(ty_expr))?;
-            ensure_has_type(chk, e, expected_ty)?;
             Ok(e)
         }
         ElabTerm::Arrow { domain, body, .. } => {
-            let dom = elab_term_go(chk, es, domain, None)?;
-            ensure_is_type(chk, dom)?;
-            let bod = elab_term_go(chk, es, body, None)?;
-            ensure_is_type(chk, bod)?;
-            let e = chk
+            // `elabArrow`: `elabType` on each side, each against its own `Sort ?u`; the expected
+            // type is not consulted.
+            let dom = crate::elab_binders::elab_type(chk, es, domain)?;
+            let bod = crate::elab_binders::elab_type(chk, es, body)?;
+            Ok(chk
                 .st
-                .mk_pi(es.names.arrow_binder, dom, bod, BinderInfo::Default);
-            ensure_has_type(chk, e, expected_ty)?;
-            Ok(e)
+                .mk_pi(es.names.arrow_binder, dom, bod, BinderInfo::Default))
         }
         ElabTerm::AnonymousCtor { args, info_idx } => {
             let Some(et) = expected_ty else {
@@ -1346,7 +1335,8 @@ fn elab_term_inner<C: ArenaCtx>(
             // `elabStructInst`: `withSynthesize (postpone := .yes) <| elabStructInstView ..`.
             let outer_scope = es.enter_synth_scope();
             let et = if let Some(ty_term) = explicit_ty {
-                let ty_expr = elab_term_go(chk, es, ty_term, None)?;
+                // `{ .. : T }` is `({ .. } : T)` (`expandStructInstExpectedType`): `elabType T`.
+                let ty_expr = crate::elab_binders::elab_type(chk, es, ty_term)?;
                 if let Some(outer_et) = expected_ty {
                     let outer_inst = inst(chk, outer_et);
                     let ty_inst = inst(chk, ty_expr);
@@ -1517,11 +1507,16 @@ fn elab_term_inner<C: ArenaCtx>(
                 return decline("binrel: operand types Lean's analyze compares through hasCoe");
             }
             // `analyze` finds no maximal type when both sides' types are unknown: the default
-            // path applies the relation to the two sides with no operator tree node.
-            if is_unknown_type(chk, lt) && is_unknown_type(chk, rt) {
+            // path applies the relation to the two sides with no operator tree node, against the
+            // expected type (`elabAppArgs f … expectedType?`). Otherwise `toExprCore`'s `mkBinOp`
+            // applies it with none (`expectedType? := none`), and nothing unifies the result with
+            // the expected type.
+            let default_path = is_unknown_type(chk, lt) && is_unknown_type(chk, rt);
+            if default_path {
                 es.make_open_transparent(*info_idx);
             }
-            let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
+            let app_et = if default_path { expected_ty } else { None };
+            let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], app_et, *info_idx)?;
             synthesize_pending_insts(chk, es, pending_from, true)?;
             es.tree_owned = outer_owned;
             es.leave_synth_scope(outer_scope);
@@ -1819,7 +1814,6 @@ fn elab_op_operand<C: ArenaCtx>(
     r
 }
 
-/// Whether `Op.toTree`'s `go` takes `t` into the tree it is in (`binop%`, `unop%`, parenthesized).
 /// `Op.toTree`'s `resolveId? f`: the operator's head, with its `CompletionInfo.id` and no
 /// `TermInfo` ([`ElabState::record_op_head`]).
 fn elab_op_head<C: ArenaCtx>(
@@ -1840,6 +1834,7 @@ fn elab_op_head<C: ArenaCtx>(
     Ok(e)
 }
 
+/// Whether `Op.toTree`'s `go` takes `t` into the tree it is in (`binop%`, `unop%`, parenthesized).
 fn is_op_tree_node(t: &ElabTerm) -> bool {
     match t {
         ElabTerm::BinOp { .. } | ElabTerm::UnOp { .. } => true,
@@ -2673,7 +2668,11 @@ fn elab_app_args_core<C: ArenaCtx>(
                 // this argument, an output parameter of a later instance argument (`γ` of
                 // `HShiftLeft.hShiftLeft`): the expected type is not propagated (it would assign
                 // the output parameter before its instance, e.g. as `@& Nat`'s `mdata`).
-                if result_out_param.is_none() && is_next_out_param_result(chk, &es.names, body) {
+                // `resultIsOutParamSupport`: once `Lean.Internal.coeM` is declared.
+                if result_out_param.is_none()
+                    && chk.find_or_load_const(es.names.coe_m).is_some()
+                    && is_next_out_param_result(chk, &es.names, body)
+                {
                     result_out_param = Some(m);
                     propagated = true;
                 }

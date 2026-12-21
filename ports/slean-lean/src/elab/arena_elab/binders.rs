@@ -234,6 +234,16 @@ pub(super) fn lower_forall(
     r
 }
 
+/// The identifier a `let` binds: `mkFreshIdent id (canonical := true)` for a hole, named `name`.
+fn let_ident(id: Syntax, name: &Name) -> Syntax {
+    if get_kind(id.clone()) != *KIND_HOLE.get() {
+        return id;
+    }
+    slean_init::core_data::init::meta::defs::mk_ident_from(&id, name.clone(), true)
+        .raw()
+        .clone()
+}
+
 /// `elabLetDecl` / `elabHaveDecl` on binderless `let x [: ty] := val; body` and
 /// `have x [: ty] := val; body` (`letIdDecl` without config flags or parameters).
 pub(super) fn lower_let(
@@ -274,7 +284,12 @@ pub(super) fn lower_let(
         } else {
             return Ok(None);
         };
-        (id, id_name, view.r#type().clone(), view.value().clone())
+        (
+            let_ident(id, &id_name),
+            id_name,
+            view.r#type().clone(),
+            view.value().clone(),
+        )
     } else if decl_kind == *KIND_LET_PAT_DECL.get() {
         let pat = arg_at(&let_decl, 0);
         if get_kind(pat.clone()) != *KIND_HOLE.get() {
@@ -284,7 +299,7 @@ pub(super) fn lower_let(
         let val = arg_at(&let_decl, 4);
         let id_name = fresh_binder_name(m, ctx);
         let ty = crate::elab::binders_util::expand_opt_type(&pat, &opt_type);
-        (pat, id_name, ty, val)
+        (let_ident(pat, &id_name), id_name, ty, val)
     } else {
         return Ok(None);
     };
