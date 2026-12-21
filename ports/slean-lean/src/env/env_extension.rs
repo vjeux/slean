@@ -368,7 +368,6 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
 }
 
 /// `TagDeclarationExtension.isTagged ext env declName asyncMode`.
-#[lean_obj::lean_export("Lean.TagDeclarationExtension.isTagged", boxed)]
 pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &AsyncMode) -> bool {
     is_tagged_ref(ext, &environment, &decl, mode)
 }
@@ -512,20 +511,6 @@ pub fn map_find<T: lean_obj::Value>(
         level,
         |v| lean_types::Option::from_option(v.cloned().map(lean_obj::retype)),
     )
-}
-
-pub fn map_find_obj(
-    inst: impl std::borrow::Borrow<Inhabited<Obj>>,
-    ext: &MapDeclarationExtension<Obj>,
-    environment: LeanEnvironment,
-    decl: Name,
-    mode: &AsyncMode,
-    level: OLeanLevel,
-) -> lean_types::Option<Obj> {
-    drop(inst);
-    map_find_with(ext, &environment, &decl, mode, level, |v| {
-        lean_types::Option::from_option(v.cloned())
-    })
 }
 
 /// [`map_find`] for Rust callers, the environment and the name borrowed: `f` gets the value found,

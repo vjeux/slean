@@ -146,7 +146,6 @@ fn run<R>(
 }
 
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
-#[lean_obj::lean_export("_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect", boxed)]
 pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     let ((), s) = run(ext_find, env, s, |m| m.collect(&c));
     Prod::new(Obj::boxed(0), s).into_obj()
@@ -283,15 +282,6 @@ pub mod generic {
         let r = run_m(env2, act.into_obj());
         Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
     }
-}
-
-/// `CollectAxioms.insertArray s axs` (private): the compiled entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray",
-    boxed
-)]
-pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
-    insert_array(s, axs)
 }
 
 // ----- `builtin_initialize exportedAxiomsExt …` (its `initFn` and lambdas) -----

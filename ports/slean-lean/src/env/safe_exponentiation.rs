@@ -50,16 +50,3 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
     }
     Ok(false)
 }
-
-/// v4.37's `isSafeBitVecWidth w`: `w < 2^32`. Most bit-vector operations compute `2^w`, and the
-/// runtime's `Nat.pow` aborts the process past a 32-bit exponent, so a procedure evaluating
-/// bit-vector literals builds no `BitVec w` value of a wider `w`.
-pub fn is_safe_bit_vec_width(w: &Nat) -> bool {
-    *w < Nat::from_u64(1 << 32)
-}
-
-/// v4.37's `isSafeShiftLeft a n maxShift`: `a` is `0`, or `n ≤ maxShift` and `n` fits in 32 bits
-/// (the runtime's `Nat.shiftLeft` aborts on a nonzero value shifted past that).
-pub fn is_safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
-    *a == Nat::from_u64(0) || (n <= max_shift && *n < Nat::from_u64(1 << 32))
-}

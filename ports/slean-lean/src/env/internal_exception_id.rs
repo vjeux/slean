@@ -8,7 +8,6 @@ fn idx(id: &InternalExceptionId) -> &Nat {
 }
 
 /// `InternalExceptionId.toString id`: `internal exception #<idx>`.
-#[lean_obj::lean_export("Lean.InternalExceptionId.toString")]
 pub fn to_string(id: InternalExceptionId) -> LString {
     LString::new(&format!("internal exception #{}", idx(&id)))
 }

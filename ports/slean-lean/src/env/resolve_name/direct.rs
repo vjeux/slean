@@ -446,21 +446,6 @@ pub fn unresolve_name_global_q<'a, H: TraceM<'a>>(
     unresolve_name_core(h, n0, filter, Some(&view), root_namespace_append(&n1))
 }
 
-/// `unresolveNameGlobal n₀ fullNames allowHorizAliases filter`: `unresolveNameGlobal?`'s name,
-/// else `n₀`.
-pub fn unresolve_name_global<'a, H: TraceM<'a>>(
-    h: &mut H,
-    n0: &Name,
-    full_names: bool,
-    allow_horiz_aliases: bool,
-    filter: Filter<'_, H>,
-) -> CoreResult<Name> {
-    Ok(
-        unresolve_name_global_q(h, n0, full_names, allow_horiz_aliases, filter)?
-            .unwrap_or_else(|| n0.clone()),
-    )
-}
-
 /// `unresolveNameGlobalAvoidingLocals? n₀ fullNames` with `lctx` as the `MonadLCtx`:
 /// `unresolveNameGlobal?` keeping only names no local declaration takes
 /// (`Option.isNone <$> resolveLocalName n`).

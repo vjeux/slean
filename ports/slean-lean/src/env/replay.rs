@@ -11,7 +11,7 @@ use lean_types::lean::declaration::{
     DeclarationApi, InductiveType, InductiveTypeApi, InductiveValApi, RecursorValApi,
     TheoremValApi,
 };
-use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
+use lean_types::lean::environment::KernelEnvironment;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
@@ -337,16 +337,6 @@ pub fn kernel_replay(
     r.check_postponed(false)?;
     r.check_postponed(true)?;
     Ok(r.env)
-}
-/// `Environment.replay newConstants env` (deprecated): through the kernel environment.
-#[lean_obj::lean_export("Lean.Environment.replay", io, boxed)]
-pub fn environment_replay(
-    new_constants: &HashMap<Name, ConstantInfo>,
-    env: LeanEnvironment,
-) -> Result<LeanEnvironment, IoError> {
-    let kenv = crate::env::environment::to_kernel_env(env);
-    let kenv = kernel_replay(new_constants, kenv)?;
-    Ok(crate::env::environment::of_kernel_env(kenv))
 }
 
 #[allow(dead_code)]
