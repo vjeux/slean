@@ -396,18 +396,21 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             crate::tactic_meta::grind_elab::basic::try_catch_restore(
                 t,
                 |t| {
-                    let decl_name =
-                        crate::meta::reserved_name_action::realize_global_const_no_overload(
-                            crate::tactic_meta::grind_elab::runtime::core(t),
-                            term.clone(),
-                        )?;
-                    let rule = get_or_create_backward_rule(t, decl_name.clone())?;
-                    crate::tactic_meta::grind_elab::param::check_deprecated_at(
-                        meta(t),
-                        &term,
-                        &decl_name,
+                    // Lean v4.38 (`Grind/Sym.lean`): respect local shadowing via `Term.resolveId?`.
+                    let resolved = crate::elab::term::term_elab_m::resolve_id_q(
+                        crate::tactic_meta::grind_elab::runtime::term(t),
+                        term.clone(),
+                        lean_obj::LString::new("term"),
+                        true,
                     )?;
-                    Ok(rule)
+                    let Some(expr) = resolved.get() else {
+                        return throw_error(t, m!("not resolved"));
+                    };
+                    let lean_types::lean::expr::ExprView::Const { decl_name, .. } = expr.view()
+                    else {
+                        return throw_error(t, m!("not a constant"));
+                    };
+                    get_or_create_backward_rule(t, decl_name.clone())
                 },
                 move |t, _| get_or_create_backward_rule_from_term(t, term2),
             )?

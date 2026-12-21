@@ -2260,6 +2260,11 @@ pub fn mk_remaining_projections(
                         parent.fvar().clone(),
                     )?;
                     let ty = term::instantiate_mvars(m.inner_mut(), ty);
+                    // Lean v4.38 (`Structure.lean`, lean4#16714): skip parent projection when
+                    // metavariables remain (already reported by `checkOtherParents`).
+                    if crate::data::vocab::expr::has_mvar(&ty) {
+                        continue;
+                    }
                     let parent_type = replace(&fvar_to_const, &ty);
                     let parent_type = field_normalize_expr(m, parent_type, false, s2.clone())?
                         .fst()

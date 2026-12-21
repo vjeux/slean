@@ -165,71 +165,69 @@ pub fn init_fn_lam_3(
     }
     if let Some(new_name) = &new_name_q {
         crate::env::extra_mod_uses::record_extra_mod_use_from_decl(c, new_name, b)?;
+        let env = c.env();
         let lo = crate::core::rt::log::get_linter_options(c);
+        let target = names(&["linter", "deprecated", "deprecatedTarget"]);
+        let opts = crate::env::core_m_ops::checked_options(c.ctx());
         if crate::elab::linter::init::get_linter_value(&names(&["linter", "deprecated"]), true, &lo)
+            && crate::core::rt::options::get_bool(&opts, &target, true)
         {
-            let env = c.env();
-            let target = names(&["linter", "deprecated", "deprecatedTarget"]);
-            let opts = crate::env::core_m_ops::checked_options(c.ctx());
-            if crate::core::rt::options::get_bool(&opts, &target, true) {
-                let disable_note = crate::data::vocab::message::message_note(cat(vec![
-                    m("This warning can be disabled with `set_option "),
-                    crate::data::vocab::message::message_of_name(target.clone()),
-                    m(" false`"),
-                ]));
-                let ext = lean_types::lean::environment::PersistentEnvExtension::cast_ref(ext);
-                let entry = crate::env::attributes::get_param_from_ext_q(
-                    lean_types::init::prelude::Inhabited::mk(default_entry.clone()),
-                    ext,
-                    b,
-                    env.clone(),
-                    new_name.clone(),
-                );
-                if let Some(entry) = entry.get() {
-                    let entry = DeprecationEntry::cast_ref(entry);
-                    match entry.new_name_q().get() {
-                        None => {
-                            crate::core::rt::log::log_warning(
-                                c,
-                                cat(vec![
-                                    m("`"),
-                                    cn(new_name),
-                                    m(
-                                        "` is itself deprecated, but without an explicit replacement; `",
-                                    ),
-                                    cn(&decl_name),
-                                    m("` is being deprecated in favor of a deprecated declaration"),
-                                    disable_note,
-                                ]),
-                            )?;
-                        }
-                        Some(next) if next != new_name => {
-                            let next_msg = cn(next);
-                            let mut msg = cat(vec![
+            let disable_note = crate::data::vocab::message::message_note(cat(vec![
+                m("This warning can be disabled with `set_option "),
+                crate::data::vocab::message::message_of_name(target.clone()),
+                m(" false`"),
+            ]));
+            let ext = lean_types::lean::environment::PersistentEnvExtension::cast_ref(ext);
+            let entry = crate::env::attributes::get_param_from_ext_q(
+                lean_types::init::prelude::Inhabited::mk(default_entry.clone()),
+                ext,
+                b,
+                env.clone(),
+                new_name.clone(),
+            );
+            if let Some(entry) = entry.get() {
+                let entry = DeprecationEntry::cast_ref(entry);
+                match entry.new_name_q().get() {
+                    None => {
+                        crate::core::rt::log::log_warning(
+                            c,
+                            cat(vec![
                                 m("`"),
                                 cn(new_name),
-                                m("` is itself deprecated in favor of `"),
-                                next_msg.clone(),
-                                m("`; consider deprecating `"),
+                                m("` is itself deprecated, but without an explicit replacement; `"),
                                 cn(&decl_name),
-                                m("` in favor of `"),
-                                next_msg.clone(),
-                                m("` instead"),
+                                m("` is being deprecated in favor of a deprecated declaration"),
                                 disable_note,
-                            ]);
-                            if let Some(id) = &id_q
-                                && crate::data::vocab::syntax::get_range_q(id, true)
-                                    .get()
-                                    .is_some()
-                            {
-                                let next = next.clone();
-                                let replacement = run_meta_defaults(c, |mm| {
-                                    crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
+                            ]),
+                        )?;
+                    }
+                    Some(next) if next != new_name => {
+                        let next_msg = cn(next);
+                        let mut msg = cat(vec![
+                            m("`"),
+                            cn(new_name),
+                            m("` is itself deprecated in favor of `"),
+                            next_msg.clone(),
+                            m("`; consider deprecating `"),
+                            cn(&decl_name),
+                            m("` in favor of `"),
+                            next_msg.clone(),
+                            m("` instead"),
+                            disable_note,
+                        ]);
+                        if let Some(id) = &id_q
+                            && crate::data::vocab::syntax::get_range_q(id, true)
+                                .get()
+                                .is_some()
+                        {
+                            let next = next.clone();
+                            let replacement = run_meta_defaults(c, |mm| {
+                                crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
                                         mm, &next, b,
                                     )
-                                })?;
-                                if let Some(replacement) = replacement.as_ref() {
-                                    let sugg = crate::elab::linter::deprecated::hint_suggestion(
+                            })?;
+                            if let Some(replacement) = replacement.as_ref() {
+                                let sugg = crate::elab::linter::deprecated::hint_suggestion(
                                         slean_init::core_data::init::data::to_string::name::name_to_string(
                                             replacement.clone(),
                                             true,
@@ -239,98 +237,95 @@ pub fn init_fn_lam_3(
                                         None,
                                         lean_types::lean::meta::hint::DiffGranularity::Auto,
                                     );
-                                    let hint = crate::meta::hint::message_data_hint(
-                                        c,
-                                        cat(vec![
-                                            m("Deprecate in favor of `"),
-                                            next_msg,
-                                            m("` instead:"),
-                                        ]),
-                                        &lean_obj::LArray::from_vec(vec![sugg]),
-                                        Some(id.clone()),
-                                        LOption::none(),
-                                        b,
-                                    )?;
-                                    msg = cat(vec![msg, hint]);
-                                }
+                                let hint = crate::meta::hint::message_data_hint(
+                                    c,
+                                    cat(vec![
+                                        m("Deprecate in favor of `"),
+                                        next_msg,
+                                        m("` instead:"),
+                                    ]),
+                                    &lean_obj::LArray::from_vec(vec![sugg]),
+                                    Some(id.clone()),
+                                    LOption::none(),
+                                    b,
+                                )?;
+                                msg = cat(vec![msg, hint]);
                             }
-                            crate::core::rt::log::log_warning(c, msg)?;
                         }
-                        Some(_) => {}
+                        crate::core::rt::log::log_warning(c, msg)?;
                     }
+                    Some(_) => {}
                 }
             }
-            let old = crate::env::environment::find_const_val_q(env.clone(), decl_name.clone(), b);
-            let new = crate::env::environment::find_const_val_q(env, new_name.clone(), b);
-            if let (Some(old_decl), Some(new_decl)) = (old.get().cloned(), new.get().cloned()) {
-                let same = run_meta_defaults(c, |mm| {
-                    crate::elab::linter::deprecated::are_types_reducibly_def_eq(
-                        mm, &old_decl, &new_decl,
-                    )
-                })?;
-                if same {
-                    if type_changed_q.is_some() {
-                        crate::core::rt::log::log_warning(
-                            c,
-                            t(
-                                "The `+typeChanged` marker is not needed because the updated constant has the same type.",
-                            ),
-                        )?;
-                    }
-                } else if type_changed_q.is_none() {
-                    let tail = |s: &Option<Syntax>| {
-                        s.as_ref().and_then(|s| {
-                            slean_init::core_data::init::prelude::syntax_get_tail_pos_q(s, true)
-                                .get()
-                                .cloned()
-                        })
-                    };
-                    let hint = match tail(&text_q).or_else(|| tail(&id_q)) {
-                        Some(pos) => {
-                            let span = crate::data::vocab::syntax::of_range(
-                                Range::mk(pos.clone(), pos),
-                                true,
-                            );
-                            let sugg = crate::elab::linter::deprecated::hint_suggestion(
-                                LString::new(" +typeChanged"),
-                                Some(t("+typeChanged")),
-                                Some(lam_0.clone()),
-                                Some(span),
-                                lean_types::lean::meta::hint::DiffGranularity::None,
-                            );
-                            crate::meta::hint::message_data_hint(
-                                c,
-                                t("Add `+typeChanged`:"),
-                                &lean_obj::LArray::from_vec(vec![sugg]),
-                                None,
-                                LOption::none(),
-                                b,
-                            )?
-                        }
-                        None => crate::data::vocab::message::message_hint_prime(t(
-                            "Add `+typeChanged` to silence this warning.",
-                        )),
-                    };
+        }
+        let old = crate::env::environment::find_const_val_q(env.clone(), decl_name.clone(), b);
+        let new = crate::env::environment::find_const_val_q(env, new_name.clone(), b);
+        if let (Some(old_decl), Some(new_decl)) = (old.get().cloned(), new.get().cloned()) {
+            let same = run_meta_defaults(c, |mm| {
+                crate::elab::linter::deprecated::are_types_reducibly_def_eq(
+                    mm, &old_decl, &new_decl,
+                )
+            })?;
+            if same {
+                if type_changed_q.is_some() {
                     crate::core::rt::log::log_warning(
                         c,
-                        cat(vec![
-                            m("The updated constant has a different type:"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                lean_types::lean::declaration::ConstantValApi::r#type(&new_decl)
-                                    .clone(),
-                            ),
-                            m("\ninstead of"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                lean_types::lean::declaration::ConstantValApi::r#type(&old_decl)
-                                    .clone(),
-                            ),
-                            m(
-                                "\n\nThis suggests that addressing the deprecation might be more involved than simply replacing the old name with the new name. This is often expected, but sometimes it indicates that the deprecation is in favor of the wrong declaration, or that there is a mistake in one of the statements.\n\nIf the type difference is intentional, use `+typeChanged` to silence this warning.",
-                            ),
-                            hint,
-                        ]),
+                        t(
+                            "The `+typeChanged` marker is not needed because the updated constant has the same type.",
+                        ),
                     )?;
                 }
+            } else if type_changed_q.is_none() {
+                let tail = |s: &Option<Syntax>| {
+                    s.as_ref().and_then(|s| {
+                        slean_init::core_data::init::prelude::syntax_get_tail_pos_q(s, true)
+                            .get()
+                            .cloned()
+                    })
+                };
+                let hint = match tail(&text_q).or_else(|| tail(&id_q)) {
+                    Some(pos) => {
+                        let span =
+                            crate::data::vocab::syntax::of_range(Range::mk(pos.clone(), pos), true);
+                        let sugg = crate::elab::linter::deprecated::hint_suggestion(
+                            LString::new(" +typeChanged"),
+                            Some(t("+typeChanged")),
+                            Some(lam_0.clone()),
+                            Some(span),
+                            lean_types::lean::meta::hint::DiffGranularity::None,
+                        );
+                        crate::meta::hint::message_data_hint(
+                            c,
+                            t("Add `+typeChanged`:"),
+                            &lean_obj::LArray::from_vec(vec![sugg]),
+                            None,
+                            LOption::none(),
+                            b,
+                        )?
+                    }
+                    None => crate::data::vocab::message::message_hint_prime(t(
+                        "Add `+typeChanged` to silence this warning.",
+                    )),
+                };
+                crate::core::rt::log::log_warning(
+                    c,
+                    cat(vec![
+                        m("The updated constant has a different type:"),
+                        crate::data::vocab::message_format::indent_expr_port(
+                            lean_types::lean::declaration::ConstantValApi::r#type(&new_decl)
+                                .clone(),
+                        ),
+                        m("\ninstead of"),
+                        crate::data::vocab::message_format::indent_expr_port(
+                            lean_types::lean::declaration::ConstantValApi::r#type(&old_decl)
+                                .clone(),
+                        ),
+                        m(
+                            "\n\nThis suggests that addressing the deprecation might be more involved than simply replacing the old name with the new name. This is often expected, but sometimes it indicates that the deprecation is in favor of the wrong declaration, or that there is a mistake in one of the statements.\n\nIf the type difference is intentional, use `+typeChanged` to silence this warning.",
+                        ),
+                        hint,
+                    ]),
+                )?;
             }
         }
     }

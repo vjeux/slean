@@ -2641,6 +2641,27 @@ pub fn elab_do_with(
             lean_obj::monad::ReaderLayer::new(&ctx, lean_obj::monad::MonadHandle::reborrow(m));
         elab_do_seq(&mut d, do_seq, cont, true)
     })?;
+    // Lean v4.38 (`Lean/Elab/Do/Basic.lean`, lean4#12826): verify no out-of-scope fvars escaped.
+    {
+        use lean_types::lean::meta::basic::ContextApi as _;
+        let r_inst = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            res.clone(),
+        )?);
+        let lctx = m.inner().ctx().lctx().clone();
+        if let Some((x, x_id)) = find_unscoped_fvar(&lctx, &r_inst) {
+            let encl = enclosing_closed_term(&x, &x_id, &r_inst);
+            return term_throw_error(
+                m,
+                msg(vec![
+                    text("Bug in a `do` elaborator. The free variable `"),
+                    dm::of_expr(&x),
+                    text("` is not in scope in"),
+                    crate::data::vocab::message_format::indent_expr_port(encl),
+                ]),
+            );
+        }
+    }
     if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_DO.get()) {
         let r = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
             m,
