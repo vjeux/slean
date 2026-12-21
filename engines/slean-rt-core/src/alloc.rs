@@ -29,15 +29,30 @@ pub const MEDIUM_MAX: usize = 32 * 1024;
 const NBINS: usize = 128 + 8 * 5;
 
 #[inline(always)]
-fn bin_of(sz: usize) -> usize {
+const fn bin_of(sz: usize) -> usize {
     if sz <= 1024 {
-        (sz.max(1) - 1) >> 3
+        sz.saturating_sub(1) >> 3
     } else {
         // sz in (2^k, 2^(k+1)] with k >= 10: 8 classes of 2^(k-3) bytes
         let k = (usize::BITS - 1 - (sz - 1).leading_zeros()) as usize;
         128 + (k - 10) * 8 + (((sz - 1) >> (k - 3)) & 7)
     }
 }
+
+/// The bin of each small object's size by its 8-byte slot (`sz / 8`, up to `lean.h`'s
+/// `LEAN_MAX_SMALL_OBJECT_SIZE`; a class boundary is a multiple of 8, so every size of a slot is in
+/// one bin): [`bin_of`] at compile time, so that [`alloc_small`] looks its bin up in one load
+/// instead of computing it (`lean.h`'s `lean_get_slot_idx`).
+#[cfg(feature = "runtime")]
+static SMALL_BINS: [u8; LEAN_MAX_SMALL_OBJECT_SIZE / 8 + 1] = {
+    let mut t = [0u8; LEAN_MAX_SMALL_OBJECT_SIZE / 8 + 1];
+    let mut i = 1;
+    while i < t.len() {
+        t[i] = bin_of(i * 8) as u8;
+        i += 1;
+    }
+    t
+};
 
 const fn bin_size(bin: usize) -> usize {
     if bin < 128 {
@@ -1747,27 +1762,47 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
 #[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
-    // SAFETY: as `alloc_block_now`; the header's size field is written into the fresh block of at
-    // least 8 bytes.
+    // SAFETY: as `alloc_block_now`; `sz / 8` is a slot of `SMALL_BINS` (`sz` is at most
+    // `LEAN_MAX_SMALL_OBJECT_SIZE`, the caller's contract), whose bins are below `NBINS`; the
+    // header's size field is written into the fresh block of at least 8 bytes.
     unsafe {
-        let o = TLS.with(|t| {
+        TLS.with(|t| {
             t.heartbeat.set(t.heartbeat.get().wrapping_add(1));
-            let bin = bin_of(sz);
-            let pg = (*t.heap.get()).direct[bin];
+            let bin = *SMALL_BINS.get_unchecked(sz >> 3) as usize;
+            let pg = *(*t.heap.get()).direct.get_unchecked(bin);
             let b = (*pg).free;
-            if !b.is_null() {
-                (*pg).free = (*b).next;
-                (*pg).used += 1;
-                b as *mut lean_object
-            } else {
-                alloc_slow(bin) as *mut lean_object
+            if b.is_null() {
+                return alloc_small_slow(bin, sz);
             }
-        });
-        #[cfg(feature = "memcheck")]
-        crate::memcheck::on_alloc(o as *mut u8);
-        (*o).m_cs_sz = sz as u16;
-        o
+            (*pg).free = (*b).next;
+            (*pg).used += 1;
+            small_object(b as *mut lean_object, sz)
+        })
     }
+}
+
+/// [`alloc_small`] when its bin's page has no free block: out of line, so that the inlined fast
+/// path keeps nothing across a call.
+#[cfg(feature = "runtime")]
+#[cold]
+#[inline(never)]
+unsafe fn alloc_small_slow(bin: usize, sz: usize) -> *mut lean_object {
+    // SAFETY: as `alloc_small`.
+    unsafe { small_object(alloc_slow(bin) as *mut lean_object, sz) }
+}
+
+/// The fresh block `o` as a small object of `sz` bytes: its header's size field written.
+///
+/// # Safety
+/// `o` is a block of at least 8 bytes this allocator just handed out.
+#[cfg(feature = "runtime")]
+#[inline(always)]
+unsafe fn small_object(o: *mut lean_object, sz: usize) -> *mut lean_object {
+    #[cfg(feature = "memcheck")]
+    crate::memcheck::on_alloc(o as *mut u8);
+    // SAFETY: the header of a block of at least 8 bytes (the caller's contract).
+    unsafe { (*o).m_cs_sz = sz as u16 };
+    o
 }
 
 /// Frees an object allocated by `alloc_small`. Does not read `m_cs_sz`.
@@ -2427,9 +2462,13 @@ mod tests {
         }
     }
 
-    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
+    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse; a small
+    /// object's bin looked up by its 8-byte slot is its size's.
     #[test]
     fn bins_cover_sizes() {
+        for sz in 1..=LEAN_MAX_SMALL_OBJECT_SIZE {
+            assert_eq!(SMALL_BINS[sz.div_ceil(8)] as usize, bin_of(sz), "size {sz}");
+        }
         for sz in 1..=MEDIUM_MAX {
             let b = bin_of(sz);
             assert!(b < NBINS, "size {sz}");
@@ -2455,8 +2494,9 @@ mod tests {
         // list, as `free_remote` puts them there, the rest by `free_small`); the page header and
         // the heap's remote page stack are written as `free_remote` writes them.
         unsafe {
+            // the largest blocks pages serve (`alloc_block`'s, past small objects' sizes)
             let size = MEDIUM_MAX;
-            let blocks: Vec<*mut u8> = (0..8).map(|_| alloc_small(size) as *mut u8).collect();
+            let blocks: Vec<*mut u8> = (0..8).map(|_| alloc_block(size)).collect();
             // two blocks of one page that is full: the allocations moved on to another page
             let page = |p: *mut u8| page_of(segment_of(p), p);
             let k = (0..blocks.len() - 2)
