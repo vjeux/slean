@@ -33,6 +33,27 @@ pub(crate) fn shard_of(hash: u64) -> usize {
     ((hash >> 32) as usize) & (SHARDS - 1)
 }
 
+/// spec 014 FR26: a new file of `dir` that no name reaches (`O_TMPFILE`: gone with its last
+/// descriptor); `None` on another system than Linux, or when the directory refuses it.
+fn unnamed_file(dir: &std::path::Path) -> Option<std::fs::File> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_TMPFILE | libc::O_CLOEXEC)
+            .mode(0o600)
+            .open(dir)
+            .ok()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = dir;
+        None
+    }
+}
+
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub(crate) struct StrEntry {
@@ -580,25 +601,119 @@ impl Store {
         self.data.file_from.store(from, Ordering::Relaxed);
         self.data.bulk_written_file.store(from, Ordering::Relaxed);
         self.data.bulk_built_file.store(from, Ordering::Relaxed);
-        #[cfg(target_os = "linux")]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            let Ok(file) = std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .custom_flags(libc::O_TMPFILE | libc::O_CLOEXEC)
-                .mode(0o600)
-                .open(dir)
-            else {
-                return false;
-            };
-            self.data.exprs.attach_file(from, n, file)
+        match unnamed_file(dir) {
+            Some(file) => self.data.exprs.attach_file(from, n, file),
+            None => false,
         }
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = (from, dir);
-            false
+    }
+
+    /// spec 014 FR26: renumbers the bulk load's expressions `0..n` (all built, none indexed yet,
+    /// all in the block [`Store::reserve_exprs`] reserved) by `new_id`, which numbers `held` of
+    /// them first (`0..held`) and the others after them (`held..n`), and gives the latter to a
+    /// file of `dir` that no name reaches (gone with the store), whose pages
+    /// [`Frozen::evict_exprs`] drops from memory: the terms an expression holds, its cold fields
+    /// and the leaves the deferred index takes ([`Store::freeze_deferring_expr_index`], not those
+    /// in the file) follow. The old block's pages are freed as the renumbering passes them, and
+    /// the file's as it takes them. False, the store as it was, if no file takes them (another
+    /// system than Linux, a directory that refuses the file).
+    pub fn split_exprs_to_file(
+        &mut self,
+        n: u32,
+        held: u32,
+        new_id: &(impl Fn(u32) -> u32 + Sync),
+        dir: &std::path::Path,
+        threads: usize,
+    ) -> bool {
+        let d = &mut self.data;
+        if held > n || d.exprs.contiguous(n).is_none() {
+            return false;
         }
+        let Some(file) = unnamed_file(dir) else {
+            return false;
+        };
+        let fresh = Chunked::new();
+        fresh.reserve_contiguous(n);
+        if fresh.contiguous(n).is_none() || !fresh.attach_file(held, n, file) {
+            return false;
+        }
+        let old = std::mem::replace(&mut d.exprs, fresh);
+        let colds = std::mem::take(d.bulk_colds.get_mut().unwrap_or_else(|p| p.into_inner()));
+        // Without binder names no binder has cold fields (spec 014 DEC-20).
+        let binders = d.bulk_binders.load(Ordering::Relaxed);
+        let Some(olds) = old.as_slice(n) else {
+            d.exprs = old;
+            return false;
+        };
+        let (fresh, old, colds) = (&d.exprs, &old, &colds);
+        // The ranges of old ids the threads take in turn, each renumbered in order: the old
+        // block's pages a range covers leave memory once it is done.
+        const RANGE: u32 = 1 << 18;
+        let next = std::sync::atomic::AtomicU32::new(0);
+        let renumbered: Vec<(u32, Cold)> = std::thread::scope(|sc| {
+            let parts: Vec<_> = (0..threads.max(1))
+                .map(|_| {
+                    let next = &next;
+                    sc.spawn(move || {
+                        let mut out = Vec::new();
+                        loop {
+                            let lo = next.fetch_add(RANGE, Ordering::Relaxed);
+                            if lo >= n {
+                                break out;
+                            }
+                            let hi = lo.saturating_add(RANGE).min(n);
+                            // A range's held expressions take consecutive ids, and so do its
+                            // others: each part written as one run.
+                            let (mut keep, mut cold) = (Vec::new(), Vec::new());
+                            let (mut keep_at, mut cold_at) = (u32::MAX, u32::MAX);
+                            for (i, node) in (lo..hi).zip(&olds[lo as usize..hi as usize]) {
+                                let j = new_id(i);
+                                let kind = node.kind();
+                                if node.has_cold()
+                                    && (binders || !matches!(kind, ExprKind::Lam | ExprKind::Pi))
+                                    && let Some(&c) = colds.get(&i)
+                                {
+                                    out.push((j, c.renumbered(kind, new_id)));
+                                }
+                                let (run, at) = if j < held {
+                                    (&mut keep, &mut keep_at)
+                                } else {
+                                    (&mut cold, &mut cold_at)
+                                };
+                                if run.is_empty() {
+                                    *at = j;
+                                }
+                                run.push(node.renumbered(new_id));
+                            }
+                            if !keep.is_empty() {
+                                fresh.write_run(keep_at, keep.into_iter());
+                            }
+                            if !cold.is_empty() {
+                                fresh.write_run(cold_at, cold.into_iter());
+                            }
+                            old.discard(lo..hi);
+                        }
+                    })
+                })
+                .collect();
+            parts
+                .into_iter()
+                .flat_map(|p| p.join().expect("a renumbering thread"))
+                .collect()
+        });
+        if fresh.move_to_file(u32::MAX) {
+            fresh.evict(held..n);
+        }
+        *d.bulk_colds.get_mut().unwrap_or_else(|p| p.into_inner()) =
+            renumbered.into_iter().collect();
+        let leaves = d.bulk_leaves.get_mut().unwrap_or_else(|p| p.into_inner());
+        for id in leaves.iter_mut() {
+            *id = new_id(*id);
+        }
+        leaves.retain(|&id| id < held);
+        d.file_from.store(held, Ordering::Relaxed);
+        d.bulk_written_file.store(n, Ordering::Release);
+        d.bulk_built_file.store(n, Ordering::Release);
+        true
     }
 
     /// spec 014 FR26: drops from memory the expressions of `range` the file holds

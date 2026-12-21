@@ -405,6 +405,19 @@ impl Cold {
     pub(crate) fn proj(s: NameId) -> Cold {
         Cold { x: s.0, y: 0 }
     }
+
+    /// spec 014 FR26: the cold fields of a node of kind `kind` with the expression they hold (a
+    /// `let`'s body) renumbered by `f`.
+    #[inline(always)]
+    pub(crate) fn renumbered(self, kind: ExprKind, f: &impl Fn(u32) -> u32) -> Cold {
+        match kind {
+            ExprKind::Let => Cold {
+                x: self.x,
+                y: f(self.y),
+            },
+            _ => self,
+        }
+    }
 }
 
 /// [`ExprNode::bits`]: a natural number literal's value is a [`NatId`] (at least 2^64); a
@@ -812,6 +825,23 @@ impl ExprNode {
     #[inline(always)]
     pub fn is_hole(&self) -> bool {
         self.kind == ExprKind::Hole
+    }
+
+    /// spec 014 FR26: the node with the expressions it holds in its fields renumbered by `f` (a
+    /// `let`'s body is a cold field: [`Cold::renumbered`]). Its cached data does not depend on
+    /// the ids.
+    #[inline(always)]
+    pub(crate) fn renumbered(&self, f: &impl Fn(u32) -> u32) -> ExprNode {
+        let mut n = *self;
+        match self.kind {
+            ExprKind::App | ExprKind::Lam | ExprKind::Pi | ExprKind::Let => {
+                n.a = f(self.a);
+                n.b = f(self.b);
+            }
+            ExprKind::Proj | ExprKind::MData => n.b = f(self.b),
+            _ => {}
+        }
+        n
     }
 
     /// Whether the node has cold fields (a `Lam`, `Pi`, `Let` or `Proj`).
