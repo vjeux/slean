@@ -51,11 +51,6 @@ fn exit_code(status: c_int) -> u32 {
     }
 }
 
-unsafe fn io_error(err: c_int) -> lean_obj_res {
-    // SAFETY: a fresh `IO` error result decoded from an errno value, without a file name.
-    unsafe { lean_io_result_mk_error(lean_decode_io_error(err, core::ptr::null_mut())) }
-}
-
 /// On Windows, `IO.Process.Child` carries only `pid: u32`; keep each spawned child's Win32 process
 /// handle here until `wait` / `tryWait` reaps it.
 #[cfg(windows)]
@@ -232,13 +227,62 @@ fn setup_stdio(mode: u8) -> Result<Option<Pipe>, c_int> {
     }))
 }
 
-/// The C string Lean's `string.data()` denotes: the bytes up to the first NUL.
+/// `IO.Process.SpawnArgs` as `spawn` reads it: its stdio config's three modes, the command, its
+/// arguments, the working directory, the environment's entries (`none`: the variable unset), and
+/// the `inheritEnv` and `setsid` flags. A string is its bytes up to its first NUL: what the C
+/// library sees of Lean's `string.data()`.
+struct SpawnArgs {
+    modes: [u8; 3],
+    cmd: Vec<u8>,
+    args: Vec<Vec<u8>>,
+    cwd: Option<Vec<u8>>,
+    env: Vec<(Vec<u8>, Option<Vec<u8>>)>,
+    inherit_env: bool,
+    setsid: bool,
+}
+
+impl SpawnArgs {
+    /// The `SpawnArgs` object `a`: its five object fields (the stdio config, `cmd`, `args`, `cwd`,
+    /// `env`), then its two `Bool`s.
+    fn read(a: Borrowed<'_>) -> SpawnArgs {
+        let cfg = a.field(0);
+        SpawnArgs {
+            modes: [cfg.ctor_u8(0), cfg.ctor_u8(1), cfg.ctor_u8(2)],
+            cmd: c_text(a.field(1)),
+            args: a
+                .field(2)
+                .array_items()
+                .iter()
+                .map(|s| c_text(*s))
+                .collect(),
+            cwd: some(a.field(3)).map(c_text),
+            env: a
+                .field(4)
+                .array_items()
+                .iter()
+                .map(|kv| (c_text(kv.field(0)), some(kv.field(1)).map(c_text)))
+                .collect(),
+            inherit_env: a.ctor_u8(5 * 8) != 0,
+            setsid: a.ctor_u8(5 * 8 + 1) != 0,
+        }
+    }
+}
+
+/// A `String`'s bytes up to its first NUL.
+fn c_text(s: Borrowed<'_>) -> Vec<u8> {
+    let b = s.str_bytes().expect("a String");
+    b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())].to_vec()
+}
+
+/// An `Option`'s value (`none` is a scalar).
+fn some(o: Borrowed<'_>) -> Option<Borrowed<'_>> {
+    o.ctor_tag().map(|_| o.field(0))
+}
+
+/// A NUL-free string's C string.
 #[cfg(unix)]
-unsafe fn cstring(s: b_lean_obj_arg) -> CString {
-    // SAFETY: `s` is a borrowed Lean string, whose bytes live as long as the borrow.
-    let b = unsafe { lean_string_bytes(s) };
-    let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
-    CString::new(&b[..end]).unwrap()
+fn cstring(b: &[u8]) -> CString {
+    CString::new(b).expect("no NUL (`c_text`)")
 }
 
 /// A path as the C string `posix_spawn` and `chdir` take (spec 044 FR8: a session's directory).
@@ -429,76 +473,58 @@ unsafe fn posix_spawn_child(
 }
 
 #[cfg(unix)]
-#[allow(clippy::too_many_arguments)]
-unsafe fn spawn(
-    cmd: b_lean_obj_arg,
-    args: b_lean_obj_arg,
-    modes: [u8; 3],
-    cwd: b_lean_obj_arg,
-    env: b_lean_obj_arg,
-    inherit_env: bool,
-    do_setsid: bool,
-) -> Result<lean_obj_res, c_int> {
-    // SAFETY: the borrowed `SpawnArgs` fields are read as Lean lays them out (arrays of strings,
-    // `Option String`s, pairs). Every C string and argv pointer is built before `posix_spawnp` or
-    // `fork`; a forked child only sets up its signals, environment, descriptors, directory and
-    // session, then `execvp`s or `_exit`s. The parent closes its pipe ends and wraps the others in
-    // fresh handles, and the `Child` cell it returns is fresh, with every field set.
+fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
+    let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
+    let pipes = [
+        setup_stdio(modes[0])?,
+        setup_stdio(modes[1])?,
+        setup_stdio(modes[2])?,
+    ];
+    // Everything the child needs is prepared before `fork`.
+    let mut argv_c = vec![cstring(&a.cmd)];
+    argv_c.extend(a.args.iter().map(|s| cstring(s)));
+    let mut argv: Vec<*const c_char> = argv_c.iter().map(|s| s.as_ptr()).collect();
+    argv.push(core::ptr::null());
+    let mut env_c = Vec::new();
+    // spec 044 FR8: a child inheriting the environment sees the bound session's env overrides
+    // before any explicit `SpawnArgs.env` entries.
+    if inherit_env {
+        for (k, v) in crate::session::current_env_overrides() {
+            if let Ok(kc) = CString::new(k) {
+                let vc = v.and_then(|s| CString::new(s).ok());
+                env_c.push((kc, vc));
+            }
+        }
+    }
+    for (k, v) in &a.env {
+        env_c.push((cstring(k), v.as_deref().map(cstring)));
+    }
+    // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
+    // in it), once the session set one
+    let cwd_c = match &a.cwd {
+        None => crate::session::current_dir().map(|d| cstring_of_path(&d)),
+        Some(given) => match crate::session::resolve(std::path::Path::new(
+            String::from_utf8_lossy(given).as_ref(),
+        )) {
+            Some(d) => Some(cstring_of_path(&d)),
+            None => Some(cstring(given)),
+        },
+    };
+    if slean_base::observe::on() {
+        let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
+        slean_base::observe::emit(&slean_base::observe::Event::Spawn {
+            argv: &argv_b,
+            cwd: cwd_c.as_ref().map(|c| c.as_bytes()),
+        });
+    }
+    // SAFETY: every C string and argv pointer is built (above) before `posix_spawnp` or `fork`;
+    // a forked child only sets up its signals, environment, descriptors, directory and session,
+    // then `execvp`s or `_exit`s. The parent closes its pipe ends and wraps the others in fresh
+    // handles, and the `Child` cell it returns is fresh, with every field set.
     unsafe {
-        let pipes = [
-            setup_stdio(modes[0])?,
-            setup_stdio(modes[1])?,
-            setup_stdio(modes[2])?,
-        ];
-        // Everything the child needs is prepared before `fork`.
-        let mut argv_c = vec![cstring(cmd)];
-        for i in 0..lean_array_size(args) {
-            argv_c.push(cstring(lean_array_get_core(args, i)));
+        if modes[0] == INHERIT {
+            libc::fflush(crate::io::stdio_out());
         }
-        let mut argv: Vec<*const c_char> = argv_c.iter().map(|s| s.as_ptr()).collect();
-        argv.push(core::ptr::null());
-        let mut env_c = Vec::new();
-        // spec 044 FR8: a child inheriting the environment sees the bound session's env overrides
-        // before any explicit `SpawnArgs.env` entries.
-        if inherit_env {
-            for (k, v) in crate::session::current_env_overrides() {
-                if let Ok(kc) = CString::new(k) {
-                    let vc = v.and_then(|s| CString::new(s).ok());
-                    env_c.push((kc, vc));
-                }
-            }
-        }
-        for i in 0..lean_array_size(env) {
-            let pair = lean_array_get_core(env, i);
-            let (k, v) = (lean_ctor_get(pair, 0), lean_ctor_get(pair, 1));
-            let val = if lean_is_scalar(v) {
-                None
-            } else {
-                Some(cstring(lean_ctor_get(v, 0)))
-            };
-            env_c.push((cstring(k), val));
-        }
-        // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
-        // in it), once the session set one
-        let cwd_c = if lean_is_scalar(cwd) {
-            crate::session::current_dir().map(|d| cstring_of_path(&d))
-        } else {
-            let given = cstring(lean_ctor_get(cwd, 0));
-            match crate::session::resolve(std::path::Path::new(
-                String::from_utf8_lossy(given.as_bytes()).as_ref(),
-            )) {
-                Some(d) => Some(cstring_of_path(&d)),
-                None => Some(given),
-            }
-        };
-        if slean_base::observe::on() {
-            let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
-            slean_base::observe::emit(&slean_base::observe::Event::Spawn {
-                argv: &argv_b,
-                cwd: cwd_c.as_ref().map(|c| c.as_bytes()),
-            });
-        }
-
         // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes).
         // It cannot reproduce a failed child: a program that does not run, a directory that
         // cannot be entered, or a session it cannot express (macOS): the forked child below
@@ -563,21 +589,12 @@ unsafe fn spawn(
         }
         lean_ctor_set_uint32(r, 3 * 8, pid as u32);
         lean_ctor_set_uint8(r, 3 * 8 + 4, do_setsid as u8);
-        Ok(lean_io_result_mk_ok(r))
+        Ok(Owned::from_raw(lean_io_result_mk_ok(r)))
     }
 }
 
 #[cfg(windows)]
-#[allow(clippy::too_many_arguments)]
-unsafe fn spawn(
-    cmd: b_lean_obj_arg,
-    args: b_lean_obj_arg,
-    modes: [u8; 3],
-    cwd: b_lean_obj_arg,
-    env: b_lean_obj_arg,
-    inherit_env: bool,
-    do_setsid: bool,
-) -> Result<lean_obj_res, c_int> {
+fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
     use std::os::windows::io::IntoRawHandle;
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
@@ -587,28 +604,27 @@ unsafe fn spawn(
     }
     const O_BINARY: c_int = 0x8000;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
     let to_stdio = |m: u8| match m {
         PIPED => Stdio::piped(),
         INHERIT => Stdio::inherit(),
         _ => Stdio::null(),
     };
-    let read_str = |o: b_lean_obj_arg| -> String {
-        // SAFETY: `o` is a borrowed Lean string.
-        let b = unsafe { lean_string_bytes(o) };
-        let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
-        String::from_utf8_lossy(&b[..end]).into_owned()
-    };
-    // SAFETY: reads borrowed `SpawnArgs` fields per Lean's layout, spawns via `Command`, wraps
-    // owned Win32 pipe handles into UCRT `FILE *` streams, and builds a fresh `Child` object.
+    let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+    // SAFETY: spawns via `Command`, wraps owned Win32 pipe handles into UCRT `FILE *` streams, and
+    // builds a fresh `Child` object.
     unsafe {
-        let mut c = Command::new(read_str(cmd));
-        for i in 0..lean_array_size(args) {
-            c.arg(read_str(lean_array_get_core(args, i)));
+        if modes[0] == INHERIT {
+            libc::fflush(crate::io::stdio_out());
+        }
+        let mut c = Command::new(text(&a.cmd));
+        for arg in &a.args {
+            c.arg(text(arg));
         }
         // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
         // in it), once the session set one
-        if !lean_is_scalar(cwd) {
-            let given = read_str(lean_ctor_get(cwd, 0));
+        if let Some(given) = &a.cwd {
+            let given = text(given);
             match crate::session::resolve(std::path::Path::new(&given)) {
                 Some(d) => c.current_dir(d),
                 None => c.current_dir(given),
@@ -631,14 +647,14 @@ unsafe fn spawn(
                 }
             }
         }
-        for i in 0..lean_array_size(env) {
-            let pair = lean_array_get_core(env, i);
-            let k = read_str(lean_ctor_get(pair, 0));
-            let v = lean_ctor_get(pair, 1);
-            if lean_is_scalar(v) {
-                c.env_remove(k);
-            } else {
-                c.env(k, read_str(lean_ctor_get(v, 0)));
+        for (k, v) in &a.env {
+            match v {
+                Some(v) => {
+                    c.env(text(k), text(v));
+                }
+                None => {
+                    c.env_remove(text(k));
+                }
             }
         }
         c.stdin(to_stdio(modes[0]))
@@ -687,43 +703,24 @@ unsafe fn spawn(
         }
         lean_ctor_set_uint32(r, 3 * 8, pid);
         lean_ctor_set_uint8(r, 3 * 8 + 4, do_setsid as u8);
-        Ok(lean_io_result_mk_ok(r))
+        Ok(Owned::from_raw(lean_io_result_mk_ok(r)))
     }
 }
 
 /// `spawn (args : SpawnArgs) : IO (Child args.toStdioConfig)`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the owned `SpawnArgs`: its stdio config's three `UInt8` modes, its five object
-    // fields (borrowed by `spawn`) and two `UInt8` flags at scalar offset 5 * 8; released after.
-    unsafe {
-        let cfg = lean_ctor_get(args, 0);
-        let modes = [
-            lean_ctor_get_uint8(cfg, 0),
-            lean_ctor_get_uint8(cfg, 1),
-            lean_ctor_get_uint8(cfg, 2),
-        ];
-        if modes[0] == INHERIT {
-            libc::fflush(crate::io::stdio_out());
-        }
-        // spec 031 FR105: a process a lake worker's run spawned.
-        crate::observe::spawn(
-            crate::io::c_path(lean_ctor_get(args, 1))
-                .map_or(&[][..], |p| core::ffi::CStr::from_ptr(p).to_bytes()),
-        );
-        let r = spawn(
-            lean_ctor_get(args, 1),
-            lean_ctor_get(args, 2),
-            modes,
-            lean_ctor_get(args, 3),
-            lean_ctor_get(args, 4),
-            lean_ctor_get_uint8(args, 5 * 8) != 0,
-            lean_ctor_get_uint8(args, 5 * 8 + 1) != 0,
-        );
-        lean_dec(args);
-        match r {
-            Ok(r) => r,
-            Err(e) => io_error(e),
-        }
+#[abi(frame)]
+pub fn lean_io_process_spawn(args: Owned) -> Owned {
+    let a = SpawnArgs::read(args.borrow());
+    // the command as a path (`io::c_path`'s: none when it holds a NUL byte)
+    let cmd = args.borrow().field(1).c_str().map(|c| c.to_bytes());
+    if let Some(cmd) = cmd {
+        // spec 035 FR21: a program under a build directory being installed waits for it.
+        slean_base::fsgate::wait_bytes(cmd);
+    }
+    // spec 031 FR105: a process a lake worker's run spawned.
+    crate::observe::spawn(cmd.unwrap_or_default());
+    match spawn(&a) {
+        Ok(r) => r,
+        Err(e) => Owned::io_os_error(e, None),
     }
 }

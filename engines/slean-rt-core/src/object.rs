@@ -170,10 +170,9 @@ pub extern "C-unwind" fn lean_set_exit_on_panic(flag: bool) {
 }
 
 /// `setExitOnPanic (exit : Bool) : BaseIO Unit`
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_exit_on_panic(exit: u8) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_exit_on_panic(exit: u8) {
     EXIT_ON_PANIC.store(exit != 0, Ordering::Relaxed);
-    lean_box(0)
 }
 
 #[abi]
@@ -270,65 +269,39 @@ pub unsafe extern "C-unwind" fn lean_panic(msg: *const c_char, force_stderr: boo
     )
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_panic_fn(
-    default_val: lean_obj_arg,
-    msg: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: O2: `msg` is an owned string, read then released; `default_val` passes on owned.
-    unsafe {
-        lean_panic_impl(lean_string_bytes(msg), false);
-        lean_dec(msg);
-    }
+/// `panicCore msg` with the default value `default_val`: the panic reported (and the process
+/// ended, as configured), `default_val` returned.
+fn panic_fn(default_val: Owned, msg: Owned) -> Owned {
+    lean_panic_impl(msg.borrow().str_bytes().unwrap_or_default(), false);
     default_val
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_panic_fn_borrowed(
-    default_val: b_lean_obj_arg,
-    msg: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: O2: the borrowed `default_val` gets the reference `lean_panic_fn` returns.
-    unsafe {
-        lean_inc(default_val);
-        lean_panic_fn(default_val, msg)
-    }
+#[abi(frame)]
+pub fn lean_panic_fn(default_val: Owned, msg: Owned) -> Owned {
+    panic_fn(default_val, msg)
 }
 
-#[abi]
-pub extern "C-unwind" fn lean_sorry(_: u8) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_panic_fn_borrowed(default_val: Borrowed<'_>, msg: Owned) -> Owned {
+    panic_fn(default_val.to_owned(), msg)
+}
+
+#[abi(frame)]
+pub fn lean_sorry(_unit: u8) -> Owned {
     internal_panic(b"executed 'sorry'")
 }
 
 // ---------------------------------------------------------------------------------------------
 // Object sizes and deallocation
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_object_byte_size(o: *mut lean_object) -> usize {
-    // SAFETY: O1: `o` is a live object; its tag picks the size function of its layout.
-    unsafe {
-        match lean_ptr_tag(o) {
-            LeanArray => lean_array_byte_size(o),
-            LeanScalarArray => lean_sarray_byte_size(o),
-            LeanString => lean_string_byte_size(o),
-            LeanClosure => lean_closure_byte_size(o),
-            _ => (*o).m_cs_sz as usize,
-        }
-    }
+#[abi(frame)]
+pub fn lean_object_byte_size(o: Borrowed<'_>) -> usize {
+    o.byte_size().0
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_object_data_byte_size(o: *mut lean_object) -> usize {
-    // SAFETY: as `lean_object_byte_size`.
-    unsafe {
-        match lean_ptr_tag(o) {
-            LeanArray => lean_array_data_byte_size(o),
-            LeanScalarArray => lean_sarray_data_byte_size(o),
-            LeanString => lean_string_data_byte_size(o),
-            LeanClosure => lean_closure_data_byte_size(o),
-            _ => (*o).m_cs_sz as usize,
-        }
-    }
+#[abi(frame)]
+pub fn lean_object_data_byte_size(o: Borrowed<'_>) -> usize {
+    o.byte_size().1
 }
 
 #[abi]
@@ -1564,9 +1537,9 @@ unsafe fn st_ref_swap_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     }
 }
 
-#[abi]
-pub extern "C-unwind" fn lean_st_ref_ptr_eq(r1: b_lean_obj_arg, r2: b_lean_obj_arg) -> u8 {
-    (r1 == r2) as u8
+#[abi(frame)]
+pub fn lean_st_ref_ptr_eq(r1: Borrowed<'_>, r2: Borrowed<'_>) -> bool {
+    r1.same_object(r2)
 }
 
 #[abi(frame)]
@@ -1588,12 +1561,10 @@ pub fn lean_runtime_mark_persistent(a: Owned) -> Owned {
 /// and releases it when it ends, as a forked child's exit gave its memory back (each session of a
 /// `lake build` worker kept its module's snapshot tree and environment, 17.4 MiB for an empty
 /// module).
-#[abi]
-pub extern "C-unwind" fn lean_runtime_forget(o: lean_obj_arg) -> lean_obj_res {
-    // the caller's owned reference (`lean_obj_arg`), which the bound session (or, with none,
-    // nobody) takes
-    crate::session::take(o as usize);
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_runtime_forget(o: Owned) {
+    // the caller's owned reference, which the bound session (or, with none, nobody) takes
+    crate::session::take(o.into_raw() as usize);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 //! `libuv.cpp`, `openssl.cpp` and `debug.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
-use crate::frame::Owned;
+use crate::frame::{Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::c_char;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -260,10 +260,9 @@ fn set_thread_stack_size(sz: usize) {
 }
 
 /// `setThreadStackSize (sz : USize) : BaseIO Unit`
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_thread_stack_size(sz: usize) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_thread_stack_size(sz: usize) {
     set_thread_stack_size(sz);
-    lean_box(0)
 }
 
 pub(crate) fn set_thread_stack_size_from_env() {
@@ -315,25 +314,25 @@ pub unsafe extern "C-unwind" fn lean_run_main(
 // ---------------------------------------------------------------------------------------------
 // Platform and build information
 
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_nbits(_: lean_obj_arg) -> lean_obj_res {
-    lean_box(usize::BITS as usize)
+#[abi(frame)]
+pub fn lean_system_platform_nbits(_unit: Owned) -> Owned {
+    Owned::boxed(usize::BITS as usize)
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_windows(_: lean_obj_arg) -> u8 {
-    cfg!(windows) as u8
+#[abi(frame)]
+pub fn lean_system_platform_windows(_unit: Owned) -> bool {
+    cfg!(windows)
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_osx(_: lean_obj_arg) -> u8 {
-    cfg!(target_os = "macos") as u8
+#[abi(frame)]
+pub fn lean_system_platform_osx(_unit: Owned) -> bool {
+    cfg!(target_os = "macos")
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_linux(_: lean_obj_arg) -> u8 {
-    cfg!(target_os = "linux") as u8
+#[abi(frame)]
+pub fn lean_system_platform_linux(_unit: Owned) -> bool {
+    cfg!(target_os = "linux")
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_system_platform_emscripten(_unit: Owned) -> bool {
+    false
 }
 
 /// The commit of Lean v4.36.0.
@@ -343,57 +342,53 @@ pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
 pub fn lean_get_githash(_unit: Owned) -> Owned {
     Owned::string(LEAN_GITHASH.as_bytes())
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_has_llvm_backend(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_internal_has_llvm_backend(_unit: Owned) -> bool {
+    false
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_has_address_sanitizer(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_internal_has_address_sanitizer(_unit: Owned) -> bool {
+    false
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_is_multi_thread(_: lean_obj_arg) -> u8 {
-    1
+#[abi(frame)]
+pub fn lean_internal_is_multi_thread(_unit: Owned) -> bool {
+    true
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_internal_is_debug(_unit: Owned) -> bool {
+    false
 }
 #[abi(frame)]
 pub fn lean_internal_get_build_type(_unit: Owned) -> Owned {
     Owned::string(b"Release")
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_internal_get_default_max_heartbeat() -> Owned {
+    Owned::boxed(0)
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_internal_get_default_max_memory() -> Owned {
+    Owned::boxed(0)
 }
 
 static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
 static MAX_MEMORY: AtomicUsize = AtomicUsize::new(0);
 
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_max_heartbeat(max: usize) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_max_heartbeat(max: usize) {
     MAX_HEARTBEAT.store(max, Ordering::Relaxed);
-    lean_box(0)
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_max_memory(max: usize) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_max_memory(max: usize) {
     MAX_MEMORY.store(max, Ordering::Relaxed);
-    lean_box(0)
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg) -> u32 {
+#[abi(frame)]
+pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
     slean_base::concurrency::processors() as u32
 }
 /// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
-#[abi]
-pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
-    lean_box(0)
-}
+#[abi(frame)]
+pub fn lean_internal_enable_debug(_tag: Borrowed<'_>) {}
 /// The libuv version Lean v4.36.0 bundles: 1.48.0.
 const LIBUV_VERSION: u32 = 0x013000;
 /// The OpenSSL version Lean v4.36.0 bundles: 3.6.0.
@@ -456,37 +451,37 @@ pub fn get_max_heartbeat() -> usize {
 // exported under their names too, so Rust ports can import them like any extern (`Lean.version.*`,
 // `System.Platform.target`, `Lean.Internal.isStage0`, `Lean.manualRoot`).
 
-#[abi]
-pub extern "C-unwind" fn lean_version_get_major(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_major(u)
+#[abi(frame)]
+pub fn lean_version_get_major(_unit: Owned) -> Owned {
+    Owned::boxed(LEAN_VERSION_MAJOR)
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_minor(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_minor(u)
+#[abi(frame)]
+pub fn lean_version_get_minor(_unit: Owned) -> Owned {
+    Owned::boxed(LEAN_VERSION_MINOR)
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_patch(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_patch(u)
+#[abi(frame)]
+pub fn lean_version_get_patch(_unit: Owned) -> Owned {
+    Owned::boxed(LEAN_VERSION_PATCH)
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_is_release(u: lean_obj_arg) -> u8 {
-    crate::lean::lean_version_get_is_release(u)
+#[abi(frame)]
+pub fn lean_version_get_is_release(_unit: Owned) -> bool {
+    LEAN_VERSION_IS_RELEASE != 0
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_special_desc(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_special_desc(u)
+#[abi(frame)]
+pub fn lean_version_get_special_desc(_unit: Owned) -> Owned {
+    Owned::string(LEAN_SPECIAL_VERSION_DESC.as_bytes())
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_target(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_system_platform_target(u)
+#[abi(frame)]
+pub fn lean_system_platform_target(_unit: Owned) -> Owned {
+    Owned::string(LEAN_PLATFORM_TARGET.as_bytes())
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_is_stage0(u: lean_obj_arg) -> u8 {
-    crate::lean::lean_internal_is_stage0(u)
+#[abi(frame)]
+pub fn lean_internal_is_stage0(_unit: Owned) -> bool {
+    false
 }
-#[abi]
-pub extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_manual_get_root(u)
+#[abi(frame)]
+pub fn lean_manual_get_root(_unit: Owned) -> Owned {
+    Owned::string(LEAN_MANUAL_ROOT.as_bytes())
 }
 
 /// How many file descriptors [`reserve_fd_table`] sizes a process's table for.

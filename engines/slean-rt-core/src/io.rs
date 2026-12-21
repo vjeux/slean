@@ -4,7 +4,7 @@
 //! (the libuv version Lean v4.36.0 bundles).
 
 use crate::abi;
-use crate::frame::{Borrowed, Owned, errno_of};
+use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
 use std::cell::RefCell;
@@ -22,61 +22,61 @@ use std::sync::atomic::{AtomicBool, Ordering};
 //      sizes passed with them.
 
 unsafe extern "C-unwind" {
-    // Defined in Lean's `Init` (`@[export]`); the runtime builds IO errors and streams with them.
+    // Defined in Lean's `Init` (`@[export]`): the stream of a handle (an external object of
+    // `IO_HANDLE_CLASS`) and an `IO.Error`'s text.
     fn lean_stream_of_handle(h: lean_obj_arg) -> lean_obj_res;
     fn lean_io_error_to_string(err: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_already_exists(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_already_exists_file(
-        f: lean_obj_arg,
+}
+
+// SAFETY: Init's `IO.Error` constructors (`@[export]`, spec 003 FR19): each makes a fresh error of
+// its owned arguments, for any values of these types: an `OwnedString` is a `String` object by
+// construction (what each constructor's Lean signature declares), and the `Owned` result an
+// object (owned by the caller).
+unsafe extern "C-unwind" {
+    safe fn lean_mk_io_error_already_exists(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_already_exists_file(f: OwnedString, e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_hardware_fault(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_illegal_operation(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_inappropriate_type(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_inappropriate_type_file(
+        f: OwnedString,
         e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    fn lean_mk_io_error_hardware_fault(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_illegal_operation(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_inappropriate_type(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_inappropriate_type_file(
-        f: lean_obj_arg,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_interrupted(f: OwnedString, e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_invalid_argument(e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_invalid_argument_file(
+        f: OwnedString,
         e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    fn lean_mk_io_error_interrupted(f: lean_obj_arg, e: u32, d: lean_obj_arg) -> lean_obj_res;
-    pub(crate) fn lean_mk_io_error_invalid_argument(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_invalid_argument_file(
-        f: lean_obj_arg,
+        d: OwnedString,
+    ) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_no_file_or_directory(
+        f: OwnedString,
         e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    pub(crate) fn lean_mk_io_error_no_file_or_directory(
-        f: lean_obj_arg,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_no_such_thing(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_no_such_thing_file(f: OwnedString, e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_error_other_error(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_permission_denied(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_permission_denied_file(
+        f: OwnedString,
         e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    fn lean_mk_io_error_no_such_thing(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_no_such_thing_file(
-        f: lean_obj_arg,
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_protocol_error(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_resource_busy(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_resource_exhausted(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_resource_exhausted_file(
+        f: OwnedString,
         e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    pub(crate) fn lean_mk_io_error_other_error(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_permission_denied(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_permission_denied_file(
-        f: lean_obj_arg,
-        e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    fn lean_mk_io_error_protocol_error(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_resource_busy(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_resource_exhausted(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_resource_exhausted_file(
-        f: lean_obj_arg,
-        e: u32,
-        d: lean_obj_arg,
-    ) -> lean_obj_res;
-    fn lean_mk_io_error_resource_vanished(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_time_expired(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_unsatisfied_constraints(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_unsupported_operation(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    pub(crate) fn lean_mk_io_user_error(s: lean_obj_arg) -> lean_obj_res;
+        d: OwnedString,
+    ) -> Owned;
+    safe fn lean_mk_io_error_resource_vanished(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_time_expired(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_unsatisfied_constraints(e: u32, d: OwnedString) -> Owned;
+    safe fn lean_mk_io_error_unsupported_operation(e: u32, d: OwnedString) -> Owned;
+    pub(crate) safe fn lean_mk_io_user_error(s: OwnedString) -> Owned;
 }
 
 #[cfg(unix)]
@@ -319,100 +319,81 @@ fn crt_to_uv_err(err: c_int) -> c_int {
     }
 }
 
-unsafe fn decode_uv_error_impl(code: c_int, posix: c_int, fname: b_lean_obj_arg) -> lean_obj_res {
+/// The `IO.Error` of the libuv error `code` (a negated `errno`) about the file `fname`, if any,
+/// with the `errno` `posix` (io.cpp's `decode_uv_error`).
+fn decode(code: c_int, posix: c_int, fname: Option<Borrowed<'_>>) -> Owned {
     use libc::*;
-    // SAFETY: O2: the borrowed file name (or null) gets a reference for each error built with it;
-    // the details string is fresh and passes on owned to Lean's error constructors.
-    unsafe {
-        let details = crate::string::mk_string(&uv_strerror(code));
-        let e = posix as u32;
-        let has_f = !fname.is_null();
-        let f = || {
-            lean_inc(fname);
-            fname
-        };
-        let f_or_empty = || {
-            if fname.is_null() {
-                crate::string::mk_string("")
-            } else {
-                f()
+    let details = OwnedString::new(uv_strerror(code).as_bytes());
+    let e = posix as u32;
+    // the file name, a `String` as the Lean signature declares it (any other object: none)
+    let fname = fname.and_then(Borrowed::to_owned_string);
+    let or_empty = |f: Option<OwnedString>| f.unwrap_or_else(|| OwnedString::new(b""));
+    match -code {
+        EINTR => lean_mk_io_error_interrupted(or_empty(fname), e, details),
+        ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK => {
+            match fname {
+                Some(f) => lean_mk_io_error_invalid_argument_file(f, e, details),
+                None => lean_mk_io_error_invalid_argument(e, details),
             }
-        };
-        match -code {
-            EINTR => lean_mk_io_error_interrupted(f_or_empty(), e, details),
-            ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK => {
-                if has_f {
-                    lean_mk_io_error_invalid_argument_file(f(), e, details)
-                } else {
-                    lean_mk_io_error_invalid_argument(e, details)
-                }
-            }
-            ENOENT => lean_mk_io_error_no_file_or_directory(f_or_empty(), e, details),
-            EACCES | EROFS | ECONNABORTED | EFBIG | EPERM => {
-                if has_f {
-                    lean_mk_io_error_permission_denied_file(f(), e, details)
-                } else {
-                    lean_mk_io_error_permission_denied(e, details)
-                }
-            }
-            EMFILE | ENFILE | ENOSPC | E2BIG | EAGAIN | EMLINK | EMSGSIZE | ENOBUFS | ENOMEM => {
-                if has_f {
-                    lean_mk_io_error_resource_exhausted_file(f(), e, details)
-                } else {
-                    lean_mk_io_error_resource_exhausted(e, details)
-                }
-            }
-            EISDIR | ENOTDIR => {
-                if has_f {
-                    lean_mk_io_error_inappropriate_type_file(f(), e, details)
-                } else {
-                    lean_mk_io_error_inappropriate_type(e, details)
-                }
-            }
-            ENXIO | EHOSTUNREACH | ENETUNREACH | ECONNREFUSED | ENODATA | ESRCH => {
-                if has_f {
-                    lean_mk_io_error_no_such_thing_file(f(), e, details)
-                } else {
-                    lean_mk_io_error_no_such_thing(e, details)
-                }
-            }
-            EEXIST | EISCONN => {
-                if has_f {
-                    lean_mk_io_error_already_exists_file(f(), e, details)
-                } else {
-                    lean_mk_io_error_already_exists(e, details)
-                }
-            }
-            EIO => lean_mk_io_error_hardware_fault(e, details),
-            ENOTEMPTY => lean_mk_io_error_unsatisfied_constraints(e, details),
-            ENOTTY => lean_mk_io_error_illegal_operation(e, details),
-            ECONNRESET | ENETDOWN | EPIPE => lean_mk_io_error_resource_vanished(e, details),
-            EPROTO | EPROTONOSUPPORT | EPROTOTYPE => lean_mk_io_error_protocol_error(e, details),
-            ETIMEDOUT => lean_mk_io_error_time_expired(e, details),
-            EADDRINUSE | EBUSY | ETXTBSY => lean_mk_io_error_resource_busy(e, details),
-            EADDRNOTAVAIL | EAFNOSUPPORT | ENODEV | ENOPROTOOPT | ENOSYS | ENOTSUP | ERANGE
-            | ESPIPE | EXDEV => lean_mk_io_error_unsupported_operation(e, details),
-            _ => lean_mk_io_error_other_error(e, details),
         }
+        ENOENT => lean_mk_io_error_no_file_or_directory(or_empty(fname), e, details),
+        EACCES | EROFS | ECONNABORTED | EFBIG | EPERM => match fname {
+            Some(f) => lean_mk_io_error_permission_denied_file(f, e, details),
+            None => lean_mk_io_error_permission_denied(e, details),
+        },
+        EMFILE | ENFILE | ENOSPC | E2BIG | EAGAIN | EMLINK | EMSGSIZE | ENOBUFS | ENOMEM => {
+            match fname {
+                Some(f) => lean_mk_io_error_resource_exhausted_file(f, e, details),
+                None => lean_mk_io_error_resource_exhausted(e, details),
+            }
+        }
+        EISDIR | ENOTDIR => match fname {
+            Some(f) => lean_mk_io_error_inappropriate_type_file(f, e, details),
+            None => lean_mk_io_error_inappropriate_type(e, details),
+        },
+        ENXIO | EHOSTUNREACH | ENETUNREACH | ECONNREFUSED | ENODATA | ESRCH => match fname {
+            Some(f) => lean_mk_io_error_no_such_thing_file(f, e, details),
+            None => lean_mk_io_error_no_such_thing(e, details),
+        },
+        EEXIST | EISCONN => match fname {
+            Some(f) => lean_mk_io_error_already_exists_file(f, e, details),
+            None => lean_mk_io_error_already_exists(e, details),
+        },
+        EIO => lean_mk_io_error_hardware_fault(e, details),
+        ENOTEMPTY => lean_mk_io_error_unsatisfied_constraints(e, details),
+        ENOTTY => lean_mk_io_error_illegal_operation(e, details),
+        ECONNRESET | ENETDOWN | EPIPE => lean_mk_io_error_resource_vanished(e, details),
+        EPROTO | EPROTONOSUPPORT | EPROTOTYPE => lean_mk_io_error_protocol_error(e, details),
+        ETIMEDOUT => lean_mk_io_error_time_expired(e, details),
+        EADDRINUSE | EBUSY | ETXTBSY => lean_mk_io_error_resource_busy(e, details),
+        EADDRNOTAVAIL | EAFNOSUPPORT | ENODEV | ENOPROTOOPT | ENOSYS | ENOTSUP | ERANGE
+        | ESPIPE | EXDEV => lean_mk_io_error_unsupported_operation(e, details),
+        _ => lean_mk_io_error_other_error(e, details),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_decode_io_error(
-    errnum: c_int,
-    fname: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: the borrowed file name (or null) passes on borrowed.
-    unsafe { decode_uv_error_impl(crt_to_uv_err(errnum), errnum, fname) }
+/// The `IO.Error` of the OS error `errnum` (an `errno`) about the file `fname`, if any.
+pub(crate) fn decode_io_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+    decode(crt_to_uv_err(errnum), errnum, fname)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_decode_uv_error(
-    errnum: c_int,
-    fname: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: as `lean_decode_io_error`.
-    unsafe { decode_uv_error_impl(errnum, -errnum, fname) }
+/// The `IO.Error` of the libuv error `errnum` (a negated `errno`) about the file `fname`, if any.
+pub(crate) fn decode_uv_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+    decode(errnum, -errnum, fname)
+}
+
+/// `lean_decode_io_error(errnum, fname)`: the `IO.Error` of an `errno` (the file name may be
+/// null).
+#[abi(frame)]
+pub fn lean_decode_io_error(errnum: i32, fname: Option<Borrowed<'_>>) -> Owned {
+    decode_io_error(errnum, fname)
+}
+
+/// `lean_decode_uv_error(errnum, fname)`: the `IO.Error` of a libuv error (the file name may be
+/// null).
+#[abi(frame)]
+pub fn lean_decode_uv_error(errnum: i32, fname: Option<Borrowed<'_>>) -> Owned {
+    decode_uv_error(errnum, fname)
 }
 
 pub(crate) fn errno() -> c_int {
@@ -474,8 +455,7 @@ pub(crate) fn utf16_path(s: &[u8]) -> Vec<u16> {
 
 /// An `IO` error result with a user error message (`io_result_mk_error` of Lean's `io.cpp`).
 pub fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
-    // SAFETY: a fresh message string, passed on owned.
-    unsafe { lean_io_result_mk_error(lean_mk_io_user_error(crate::string::mk_string(msg))) }
+    Owned::io_user_error(msg).into_raw()
 }
 
 #[abi(frame)]
@@ -692,18 +672,6 @@ pub(crate) unsafe fn initialize_io() {
         // We want to handle SIGPIPE ourselves
         #[cfg(unix)]
         libc::signal(libc::SIGPIPE, libc::SIG_IGN);
-    }
-}
-
-pub(crate) unsafe fn embedded_nul_error(s: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the borrowed name gets the reference the error takes; the details are fresh.
-    unsafe {
-        lean_inc(s);
-        lean_io_result_mk_error(lean_mk_io_error_invalid_argument_file(
-            s,
-            libc::EINVAL as u32,
-            crate::string::mk_string("string contains NUL bytes"),
-        ))
     }
 }
 
@@ -1875,10 +1843,10 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
         mutated("rename", lean_string_bytes(from), true);
         mutated("rename", lean_string_bytes(to), true);
         let Some(f) = c_path(from) else {
-            return embedded_nul_error(from);
+            return Owned::io_embedded_nul(Borrowed::from_c(from)).into_raw();
         };
         let Some(t) = c_path(to) else {
-            return embedded_nul_error(to);
+            return Owned::io_embedded_nul(Borrowed::from_c(to)).into_raw();
         };
         // spec 044 FR8: relative paths in the bound session's own directory, once it set one
         let (fr, tr) = (session_c_path(f), session_c_path(t));
@@ -2171,31 +2139,15 @@ pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
 // Windows time zone database (not available elsewhere, as in Lean)
 
 /// `Std.Time.Database.Windows.getNextTransition`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_windows_get_next_transition(
-    _tz: b_lean_obj_arg,
-    _tm: u64,
-    _default_time: u8,
-) -> lean_obj_res {
-    // SAFETY: a fresh error result with a fresh message.
-    unsafe {
-        lean_io_result_mk_error(lean_mk_io_error_invalid_argument(
-            libc::EINVAL as u32,
-            crate::string::mk_string("failed to get timezone, its windows only."),
-        ))
-    }
+#[abi(frame)]
+pub fn lean_windows_get_next_transition(_tz: Borrowed<'_>, _tm: u64, _default_time: u8) -> Owned {
+    Owned::io_invalid_argument("failed to get timezone, its windows only.")
 }
 
 /// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_windows_local_timezone_id_at(_tm: u64) -> lean_obj_res {
-    // SAFETY: a fresh error result with a fresh message.
-    unsafe {
-        lean_io_result_mk_error(lean_mk_io_error_invalid_argument(
-            libc::EINVAL as u32,
-            crate::string::mk_string("timezone retrieval is Windows-only"),
-        ))
-    }
+#[abi(frame)]
+pub fn lean_get_windows_local_timezone_id_at(_tm: u64) -> Owned {
+    Owned::io_invalid_argument("timezone retrieval is Windows-only")
 }
 
 /// Unit tests link without Lean's `Init`: with the `abi` feature every exported function is kept,

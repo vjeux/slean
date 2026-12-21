@@ -11,7 +11,7 @@ use super::{
     promise_resolve, resolve_with_code,
 };
 use crate::abi;
-use crate::frame::{AsObj, Borrowed, Owned};
+use crate::frame::{AsObj, Borrowed, Owned, OwnedString};
 use crate::lean::*;
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
@@ -102,19 +102,9 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TcpObj {
 ///
 /// # Safety
 /// The runtime's allocator is set up.
-pub(crate) unsafe fn recv_size_error(size: u64) -> Option<lean_obj_res> {
-    if size != 0 {
-        return None;
-    }
-    // SAFETY: the runtime's allocator is set up.
-    unsafe {
-        Some(lean_io_result_mk_error(
-            crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string("receive buffer size must be positive"),
-            ),
-        ))
-    }
+pub(crate) fn recv_size_error(size: u64) -> Option<lean_obj_res> {
+    (size == 0)
+        .then(|| Owned::io_invalid_argument("receive buffer size must be positive").into_raw())
 }
 
 pub(crate) unsafe fn send_bufs_error(_data: b_lean_obj_arg) -> Option<lean_obj_res> {
@@ -595,29 +585,24 @@ unsafe fn tcp_listen_raw(socket: b_lean_obj_arg, backlog: i32) -> lean_obj_res {
 }
 
 /// An accept on a socket that is not listening would wait for a connection that never arrives.
-///
-/// # Safety
-/// The runtime's allocator is set up.
-unsafe fn not_listening_error() -> lean_obj_res {
-    unsafe {
-        lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
-            libc::EINVAL as u32,
-            crate::string::mk_string("socket is not listening"),
-        ))
-    }
+fn not_listening_error() -> lean_obj_res {
+    Owned::io_invalid_argument("socket is not listening").into_raw()
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-unsafe fn parallel_accept_error() -> lean_obj_res {
-    unsafe {
-        lean_io_result_mk_error(crate::io::lean_mk_io_error_other_error(
-            libc::EALREADY as u32,
-            crate::string::mk_string(
-                "parallel accept is not allowed! consider binding multiple sockets to the same address and accepting on them instead",
-            ),
-        ))
-    }
+/// The error of an `accept` while another is pending.
+fn parallel_accept_error() -> lean_obj_res {
+    already_error(
+        "parallel accept is not allowed! consider binding multiple sockets to the same address and accepting on them instead",
+    )
+}
+
+/// An `IO` error result of `EALREADY` with the message `msg`.
+fn already_error(msg: &str) -> lean_obj_res {
+    Owned::io_error(crate::io::lean_mk_io_error_other_error(
+        libc::EALREADY as u32,
+        OwnedString::new(msg.as_bytes()),
+    ))
+    .into_raw()
 }
 
 /// `Std.Internal.UV.TCP.Socket.accept (socket : @& Socket) : IO (IO.Promise (Except IO.Error Socket))`
@@ -797,10 +782,7 @@ unsafe fn tcp_shutdown_raw(socket: b_lean_obj_arg) -> lean_obj_res {
             }
             // a second shutdown would fail with `ENOTCONN`: report a meaningful error instead
             if (*s).shutdown_requested {
-                return lean_io_result_mk_error(crate::io::lean_mk_io_error_other_error(
-                    libc::EALREADY as u32,
-                    crate::string::mk_string("shutdown already requested"),
-                ));
+                return already_error("shutdown already requested");
             }
             req = Box::into_raw(Box::new(ShutdownReq {
                 cb: on_shutdown,

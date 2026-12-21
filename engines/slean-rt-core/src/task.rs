@@ -1245,22 +1245,14 @@ pub extern "C-unwind" fn lean_io_check_canceled_core() -> bool {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_cancel_core(t: b_lean_obj_arg) {
-    // SAFETY: T3: the borrowed task's value is read atomically; `cancel` takes the lock.
-    unsafe {
-        if !(*lean_to_task(t)).m_value.load(Ordering::Acquire).is_null() {
-            return;
-        }
-        if let Some(m) = tm() {
-            m.cancel(lean_to_task(t));
-        }
-    }
+#[abi(frame)]
+pub fn lean_io_cancel_core(t: Borrowed<'_>) {
+    t.io_cancel_core()
 }
 
 #[inline(always)]
 unsafe fn io_get_task_state_core_raw(t: b_lean_obj_arg) -> u8 {
-    // SAFETY: as `lean_io_cancel_core`.
+    // SAFETY: T3: the borrowed task's value is read atomically; `get_task_state` takes the lock.
     unsafe {
         let o = lean_to_task(t);
         // the value, not `m_imp`: the resolution clears `m_imp` before it stores the value
@@ -1436,13 +1428,6 @@ unsafe fn io_bind_task_raw(
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
     lean_io_check_canceled_core() as u8
-}
-
-#[inline(always)]
-unsafe fn io_cancel_raw(t: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the borrowed task passes on borrowed.
-    unsafe { lean_io_cancel_core(t) };
-    lean_box(0)
 }
 
 #[inline(always)]
@@ -1704,9 +1689,24 @@ impl<'a> Borrowed<'a> {
     /// [`lean_io_cancel`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn io_cancel(self) -> Owned {
-        // SAFETY: the objects as `lean_io_cancel`'s Lean signature declares them (the frame's contract);
-        // owned ones passed on, an owned result owned, a borrowed one borrowed from the argument.
-        unsafe { Owned::from_raw(io_cancel_raw(self.obj())) }
+        self.io_cancel_core();
+        Owned::boxed(0)
+    }
+
+    /// [`lean_io_cancel_core`] (spec 003 FR19): a task not yet finished is canceled.
+    #[inline(always)]
+    pub(crate) fn io_cancel_core(self) {
+        // SAFETY: T3: a borrowed task (the frame's contract), whose value is read atomically;
+        // `cancel` takes the lock.
+        unsafe {
+            let t = lean_to_task(self.obj());
+            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+                return;
+            }
+            if let Some(m) = tm() {
+                m.cancel(t);
+            }
+        }
     }
 
     /// [`lean_io_get_task_state`] (spec 003 FR19).
