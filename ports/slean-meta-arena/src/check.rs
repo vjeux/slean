@@ -31,9 +31,23 @@ pub fn check<C: ArenaCtx>(
     })
 }
 
-/// `Meta.isTypeCorrect e`: `try check e .all; pure true catch _ => pure false`.
+/// `Meta.isTypeCorrect e`: `try check e .all; pure true catch _ => pure false`: what Meta's
+/// `check` throws there (a stuck `isDefEq`, an inference failure) is a `false`.
 pub(crate) fn is_type_correct<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    check(chk, e, Transparency::All)
+    match check(chk, e, Transparency::All) {
+        Err(err) if crate::is_stuck(&err) => Ok(false),
+        Err(err)
+            if chk
+                .ctx
+                .mctx()
+                .infer_failure
+                .is_some_and(|(_, why)| why == err.msg) =>
+        {
+            chk.ctx.mctx_mut().infer_failure = None;
+            Ok(false)
+        }
+        r => r,
+    }
 }
 
 struct CheckState {
@@ -48,11 +62,12 @@ impl CheckState {
         match chk.st.expr_view(e) {
             ExprView::Pi(..) => self.check_forall(chk, e),
             ExprView::Lam(..) | ExprView::Let(..) => self.check_lambda_let(chk, e),
+            // `checkConstant`: `getConstVal`'s universe parameters.
             ExprView::Const(c, ls) => {
                 let Some(ci) = chk.find_or_load_const(c) else {
                     return Ok(false);
                 };
-                Ok(chk.st.levels(ls).len() == ci.cval().level_params.len())
+                Ok(chk.st.levels(ls).len() == crate::infer::const_val(chk, c, &ci).0.len())
             }
             ExprView::App(f, a) => {
                 if !self.visit(chk, f)? || !self.visit(chk, a)? {

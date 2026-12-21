@@ -494,8 +494,10 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if chk.ctx.mctx().decl(m).is_none() {
         C::decode_mvar(chk, m);
     }
+    // `mvarId.findDecl?`, else `throwUnknownMVar mvarId`.
     let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        return decline("checkAssignment: a metavariable the question did not decode");
+        let why = "checkAssignment: an unknown metavariable";
+        return crate::infer::fail(chk, crate::InferFailure::UnknownMVar(m), why);
     };
     if cc.has_ctx_locals {
         return Ok(Err(CheckFail::Failure));

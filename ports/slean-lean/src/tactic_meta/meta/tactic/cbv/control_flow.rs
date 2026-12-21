@@ -329,7 +329,8 @@ fn reduce_instance(d: &mut SimpM<'_>, inst: &Expr) -> Res<Option<Expr>> {
     let inst = inst.clone();
     with_cbv_opaque_guard(meta(d), |m| {
         m.with_transparency(crate::meta::basic::TransparencyMode::Implicit, |m| {
-            crate::meta::whnf::project_q(m, inst, 0)
+            let inst = crate::meta::whnf::whnf_imp(m, inst)?;
+            crate::meta::whnf::project_core_q(m, inst, 0)
         })
     })
 }

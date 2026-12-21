@@ -473,12 +473,6 @@ pub fn project_core_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option
     }
 }
 
-/// `project? e i`.
-pub fn project_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option<Expr>> {
-    let e = whnf_imp(m, e)?;
-    project_core_q(m, e, i)
-}
-
 /// `reduceProj? e`.
 pub fn reduce_proj_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     crate::meta::arena::reduce_proj_native(m, e)

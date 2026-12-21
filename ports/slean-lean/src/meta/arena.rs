@@ -149,8 +149,8 @@ enum Promotion {
     /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
     /// abstracted term.
     Abstracted(Box<(WriteBack, Expr)>),
-    /// A native `inferType` that failed where Meta's throws ([`InferThrow`]).
-    InferFailed(Box<InferThrow>),
+    /// An inference that failed where Meta's `inferType` throws.
+    InferFailed(Box<InferFailed>),
     /// A native predicate's answer (`false`, `true`, or `LBool.undef` as 2) and what it writes
     /// into Meta's state.
     Truth(u8, Option<WriteBack>),
@@ -169,10 +169,14 @@ enum InferThrow {
     UnknownMVar(Expr),
 }
 
+/// What Meta's `inferType` throws, and the local context it throws in: the question's, and the
+/// engine's binders the message mentions.
+type InferFailed = (InferThrow, lean_types::lean::local_context::LocalContext);
+
 /// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
 /// `throwFunctionExpected`, `throwIncorrectNumberOfLevels`, `inferProjType`'s, `throwTypeExpected`,
 /// `inferTypeImp.infer`'s bound variable, `getConstInfo`'s unknown constant).
-fn throw_infer(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::MetaResult<Expr> {
+fn throw_infer<T>(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::MetaResult<T> {
     use crate::core::rt::message::indent_expr;
     let msg = match t {
         InferThrow::FunctionExpected(f) => crate::m!("function expected", indent_expr(&f)),
@@ -204,21 +208,62 @@ fn throw_infer(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::MetaRe
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
-/// The failure a native `inferType` question declined at, as Lean's terms: the engine's last
-/// recorded one when the question's decline is its own.
+/// An engine error that is not `isDefEqStuck`: where an inference failed, Meta's `inferType`
+/// exception, whatever the question; else the engine's own decline (no Lean exception).
+fn engine_error(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: &slean_kernel::KernelError,
+) -> Promotion {
+    infer_throw(chk, e).map_or_else(
+        || Promotion::Fallback(e.msg.clone()),
+        |t| Promotion::InferFailed(Box::new(t)),
+    )
+}
+
+/// Meta's `inferType` throws where the engine's failed ([`Promotion::InferFailed`]), past the names
+/// its telescopes took and with the entries its cache got.
+fn infer_failed<T>(
+    m: &mut MetaM<'_>,
+    reads: u8,
+    eff: Option<NativeEffects>,
+    (t, lctx): InferFailed,
+) -> crate::meta::imports::MetaResult<T> {
+    settle(m, reads, eff)?;
+    advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+    m.with_lctx(lctx, |m| throw_infer(m, t))
+}
+
+/// What a question leaves in Meta's state however it ends (an answer, an exception it throws):
+/// its search dependencies, the entries its tiers kept for Lean's and Meta's caches, its effects.
+fn settle(
+    m: &mut MetaM<'_>,
+    reads: u8,
+    eff: Option<NativeEffects>,
+) -> crate::meta::imports::MetaResult<()> {
+    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    synth_shadow::LeanTiers::flush_kept(m)?;
+    meta_tiers::MetaTiers::flush_kept(m);
+    flush_native_effects(m, eff)
+}
+
+/// The inference failure a question declined at, as Lean's terms: the engine's last recorded one
+/// when the question's decline is its own.
 fn infer_throw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &slean_kernel::KernelError,
-) -> Option<InferThrow> {
+) -> Option<InferFailed> {
     use slean_meta_arena::{ArenaCtx as _, InferFailure as F};
     let (f, why) = chk.ctx.mctx().infer_failure?;
     if e.msg != why {
         return None;
     }
     let mut memo = FxHashMap::default();
-    let mut enc =
-        |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x| encode(chk, x, &mut memo);
-    Some(match f {
+    let mut lctx = chk.ctx.dec.lctx.clone();
+    let mut enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x| {
+        declare_binders(chk, x, &mut lctx)?;
+        encode(chk, x, &mut memo)
+    };
+    let t = match f {
         F::FunctionExpected(x) => InferThrow::FunctionExpected(enc(chk, x)?),
         F::IncorrectLevels(x) => InferThrow::IncorrectLevels(enc(chk, x)?),
         F::InvalidProjection(p, st) => {
@@ -230,7 +275,60 @@ fn infer_throw(
         F::UnknownConstant(n) => InferThrow::UnknownConstant(chk.ctx.name_obj(&chk.st, n)),
         F::UnknownFVar(x) => InferThrow::UnknownFVar(enc(chk, x)?),
         F::UnknownMVar(x) => InferThrow::UnknownMVar(enc(chk, x)?),
-    })
+    };
+    Some((t, lctx))
+}
+
+/// Declares in `lctx` the binders the engine opened that `e` mentions, so that [`encode`] names
+/// them and an exception shows them by their names, as Meta's telescopes' variables.
+fn declare_binders(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    lctx: &mut lean_types::lean::local_context::LocalContext,
+) -> Option<()> {
+    use crate::elab::arena_elab::binders::{local_context, local_let_context};
+    let (mut own, mut seen) = (std::collections::BTreeSet::new(), FxHashSet::default());
+    let mut stack = vec![e];
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0 && own.insert(i) => {
+                let d = chk.lctx.get(i as usize)?;
+                stack.push(d.ty);
+                stack.extend(d.value);
+            }
+            TExprView::App(a, b) | TExprView::Lam(_, a, b, _) | TExprView::Pi(_, a, b, _) => {
+                stack.extend([a, b]);
+            }
+            TExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
+            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => stack.push(b),
+            _ => {}
+        }
+    }
+    for i in own {
+        if chk.ctx.native_locals.borrow().contains_key(&i) {
+            continue;
+        }
+        let d = &chk.lctx[i as usize];
+        let prefix = Name::str(Name::anonymous(), lean_obj::LString::new("_slean"));
+        let n = Name::num(prefix, lean_obj::Nat::from_u64(i as u64));
+        let id = lean_types::lean::expr::FVarId::mk(n);
+        let obj = id.clone().into_obj();
+        chk.ctx.native_locals.borrow_mut().insert(i, obj);
+        let mut memo = FxHashMap::default();
+        let ty = encode(chk, d.ty, &mut memo)?;
+        let user = chk.ctx.name_obj(&chk.st, d.name);
+        *lctx = match d.value {
+            Some(v) => {
+                let v = encode(chk, v, &mut memo)?;
+                local_let_context(lctx, id, user, ty, v, false)
+            }
+            None => local_context(lctx, id, user, ty, d.bi),
+        };
+    }
+    Some(())
 }
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
@@ -1008,18 +1106,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         c: NameId,
     ) -> slean_kernel::R<bool> {
         // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
-        // constant` for a constant absent from the exporting view (either this module's own
-        // private declaration or a non-private constant from a private `import`).
+        // constant` for a constant the environment's current view lacks.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
-            ConstVis::Absent => {
-                if hidden_by_exporting(chk, c) {
-                    chk.ctx.unknown_const = Some(c);
-                    return slean_meta_arena::decline(
-                        "isDeltaCandidate?: a constant the exporting view hides",
-                    );
-                }
-                Ok(false)
-            }
+            ConstVis::Absent => unknown_constant(chk, c).map(|()| false),
             ConstVis::Defn | ConstVis::Thm => Ok(true),
             ConstVis::Axiom | ConstVis::Other => Ok(false),
         }
@@ -2436,17 +2525,14 @@ impl ReduceCtx for MetaCtx<'_> {
         let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
         // `getUnfoldableConst?` (an application's head; `unfoldDefinition?` looks a bare constant
         // up with `getUnfoldableConstNoEx?`, which does not throw) checks `env.findAsync?` under
-        // the current `is_exporting` view FIRST: a constant absent in `is_exporting` (either this
-        // module's own private decl or a non-private decl from a private `import`, even though
-        // `kenv` = `base.private` still holds it) throws `throwUnknownConstant`; an unexposed
-        // `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
+        // the current `is_exporting` view FIRST: a constant that view lacks (one no import has, or
+        // while exporting this module's own private decl or a non-private decl from a private
+        // `import`, even though `kenv` = `base.private` holds it) throws `throwUnknownConstant`;
+        // an unexposed `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
             ConstVis::Absent => {
-                if has_args && hidden_by_exporting(chk, c) {
-                    chk.ctx.unknown_const = Some(c);
-                    return slean_meta_arena::decline(
-                        "unfoldDefinition?: a constant the exporting view hides",
-                    );
+                if has_args && !ignore {
+                    unknown_constant(chk, c)?;
                 }
                 return Ok(Delta::Stop);
             }
@@ -4297,10 +4383,7 @@ fn native_question(
     match out {
         Some(Promotion::Term(boxed)) => {
             let (wb, term, tag) = *boxed;
-            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-            synth_shadow::LeanTiers::flush_kept(m)?;
-            meta_tiers::MetaTiers::flush_kept(m);
-            flush_native_effects(m, eff)?;
+            settle(m, reads, eff)?;
             match wb {
                 Some(wb) => apply_write_back(m, None, wb),
                 None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
@@ -4308,32 +4391,15 @@ fn native_question(
             Ok(Ok((tag, term.unwrap_or_else(|| e.clone()))))
         }
         Some(Promotion::Truth(b, wb)) => {
-            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-            meta_tiers::MetaTiers::flush_kept(m);
-            flush_native_effects(m, eff)?;
+            settle(m, reads, eff)?;
             match wb {
                 Some(wb) => apply_write_back(m, None, wb),
                 None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
             }
             Ok(Err(b))
         }
-        Some(Promotion::Stuck) => {
-            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-            synth_shadow::LeanTiers::flush_kept(m)?;
-            meta_tiers::MetaTiers::flush_kept(m);
-            flush_native_effects(m, eff)?;
-            advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
-            crate::meta::basic_misc::throw_is_def_eq_stuck()
-        }
-        Some(Promotion::InferFailed(t)) => {
-            // Meta's `inferType` throws there, past the names its telescopes took and with the
-            // entries its cache got.
-            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-            meta_tiers::MetaTiers::flush_kept(m);
-            flush_native_effects(m, eff)?;
-            advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
-            throw_infer(m, *t).map(|t| Ok((0, t)))
-        }
+        Some(Promotion::Stuck) => stuck(m, reads, eff),
+        Some(Promotion::InferFailed(t)) => infer_failed(m, reads, eff, *t),
         Some(Promotion::Fallback(why)) => {
             flush_native_effects(m, eff)?;
             declined(m, class, &why)
@@ -4643,32 +4709,22 @@ pub fn is_def_eq_native(
     });
     match p {
         Some(Promotion::Answer(b, wb)) => {
-            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-            synth_shadow::LeanTiers::flush_kept(m)?;
-            meta_tiers::MetaTiers::flush_kept(m);
-            flush_native_effects(m, eff)?;
+            settle(m, reads, eff)?;
             match wb {
                 Some(wb) => apply_write_back(m, Some((&t, &s)), wb),
                 None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
             }
             Ok(b)
         }
-        Some(Promotion::Stuck) => {
-            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-            synth_shadow::LeanTiers::flush_kept(m)?;
-            meta_tiers::MetaTiers::flush_kept(m);
-            flush_native_effects(m, eff)?;
-            advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
-            crate::meta::basic_misc::throw_is_def_eq_stuck()
-        }
+        Some(Promotion::Stuck) => stuck(m, reads, eff),
         Some(Promotion::Fallback(why)) => {
             flush_native_effects(m, eff)?;
             declined(m, class, &why)
         }
+        Some(Promotion::InferFailed(t)) => infer_failed(m, reads, eff, *t),
         Some(Promotion::Rewritten(_))
         | Some(Promotion::Term(_))
         | Some(Promotion::Abstracted(_))
-        | Some(Promotion::InferFailed(_))
         | Some(Promotion::Truth(..))
         | None => {
             flush_native_effects(m, eff)?;
@@ -4702,9 +4758,7 @@ pub fn check(
     let Some(Promotion::Answer(true, Some(wb))) = p else {
         return f(m);
     };
-    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-    synth_shadow::LeanTiers::flush_kept(m)?;
-    meta_tiers::MetaTiers::flush_kept(m);
+    settle(m, reads, None)?;
     apply_write_back(m, None, wb);
     Ok(())
 }
@@ -4842,6 +4896,7 @@ pub fn kabstract(
     let r = match pr {
         Some(Promotion::Abstracted(r)) => r,
         Some(Promotion::Stuck) => return stuck(m, reads, eff),
+        Some(Promotion::InferFailed(t)) => return infer_failed(m, reads, eff, *t),
         Some(Promotion::Fallback(why)) => {
             flush_native_effects(m, eff)?;
             return Ok(Err(why));
@@ -4849,10 +4904,7 @@ pub fn kabstract(
         Some(_) => return Ok(Err("an answer that is not an abstraction".into())),
         None => return Ok(Err("a question the engine could not set up".into())),
     };
-    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-    synth_shadow::LeanTiers::flush_kept(m)?;
-    meta_tiers::MetaTiers::flush_kept(m);
-    flush_native_effects(m, eff)?;
+    settle(m, reads, eff)?;
     let (wb, r) = *r;
     apply_write_back(m, None, wb);
     Ok(Ok(r))
@@ -4866,10 +4918,7 @@ fn stuck<T>(
     reads: u8,
     eff: Option<NativeEffects>,
 ) -> crate::meta::imports::MetaResult<T> {
-    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-    synth_shadow::LeanTiers::flush_kept(m)?;
-    meta_tiers::MetaTiers::flush_kept(m);
-    flush_native_effects(m, eff)?;
+    settle(m, reads, eff)?;
     advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
     crate::meta::basic_misc::throw_is_def_eq_stuck()
 }
@@ -4917,6 +4966,7 @@ pub fn rewrite(
     let r = match p {
         Some(Promotion::Rewritten(r)) => r,
         Some(Promotion::Stuck) => return stuck(m, reads, eff),
+        Some(Promotion::InferFailed(t)) => return infer_failed(m, reads, eff, *t),
         Some(Promotion::Fallback(why)) => {
             flush_native_effects(m, eff)?;
             return Ok(Err(why));
@@ -5366,7 +5416,7 @@ fn run_arena_term<U, T>(
         }));
         let menv = ctx.env.clone();
         let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), false)
+            crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
                 .map(|c| c.into_obj())
         };
         let _locals_guard = guard_persist_locals(meta_locals);
@@ -5397,6 +5447,8 @@ fn run_arena_term<U, T>(
 
                 let ans = (|| -> Option<(T, WriteBack)> {
                     chk.ctx.dec.begin(lctx.clone(), Some(mctx.clone()));
+                    // A type may name a variable the context lost, as in [`shadow_question`].
+                    chk.ctx.dec.allow_foreign_fvars = true;
                     chk.ctx.dec.fresh_limit = Some(NATIVE_FRESH_MAX);
                     let expected_id = match expected_ty {
                         Some(et) => Some(chk.ctx.dec.expr(&mut chk.st, et.as_obj())?),
@@ -5566,9 +5618,7 @@ fn run_arena_term<U, T>(
         if let Some(t) = meta_out {
             t.keep();
         }
-        synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-        synth_shadow::LeanTiers::flush_kept(m)?;
-        meta_tiers::MetaTiers::flush_kept(m);
+        settle(m, reads, None)?;
         apply_write_back(m, None, wb);
         Ok(Some(out))
     } else {
@@ -5613,6 +5663,8 @@ struct NativeEffects {
     exponent_warnings: Vec<Vec<u64>>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     unknown_const: Option<Name>,
+    /// What Meta's `inferType` throws where a native `simp` run's inference failed.
+    infer_throw: Option<InferFailed>,
 }
 
 fn flush_native_effects(
@@ -5631,6 +5683,9 @@ fn flush_native_effects(
     }
     if let Some(c) = eff.unknown_const {
         return crate::core::rt::monad_env::throw_unknown_constant(m, c);
+    }
+    if let Some((t, lctx)) = eff.infer_throw {
+        return m.with_lctx(lctx, |m| throw_infer(m, t));
     }
     if let Some(stop) = eff.defeq_stop {
         match stop {
@@ -5702,9 +5757,40 @@ pub(super) fn note_unknown_constant(
     }
 }
 
+/// The unfoldings a question counts by constant, when the diagnostics are on.
+type Unfolds = Option<rustc_hash::FxHashMap<NameId, u64>>;
+
+/// Starts a native question: the unfoldings it counts are its own ([`finish_native`]).
+fn begin_native(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Unfolds {
+    let diag = chk.ctx.diag_on;
+    diag.then(|| chk.unfolds.replace(Default::default()))
+        .flatten()
+}
+
+/// Ends the native question that answered `res`: a constant Meta's environment lacks noted, the
+/// unfoldings its caller's again (`prev`), and the options read, the names taken and the effects
+/// left for its caller.
+fn finish_native<T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    res: &slean_kernel::R<T>,
+    prev: Unfolds,
+) {
+    if let Err(e) = res {
+        note_unknown_constant(chk, e);
+    }
+    let diag = chk.ctx.diag_on;
+    let unfolds = diag
+        .then(|| std::mem::replace(&mut chk.unfolds, prev))
+        .flatten();
+    use slean_meta_arena::ArenaCtx as _;
+    NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+    NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+    stash_native_effects(chk, unfolds);
+}
+
 fn stash_native_effects(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    unfolds_map: Option<rustc_hash::FxHashMap<NameId, u64>>,
+    unfolds_map: Unfolds,
 ) {
     let defeq_stop = chk.ctx.defeq_stop.take();
     let custom_unfold_err = chk
@@ -5808,6 +5894,7 @@ fn stash_native_effects(
                 exponent_warnings,
                 custom_unfold_err,
                 unknown_const,
+                infer_throw: None,
             });
         });
     }
@@ -6860,7 +6947,7 @@ fn shadow_at(
         // checked yet) is decoded from Meta's.
         let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
         let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), true)
+            crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
                 .map(|c| c.into_obj())
         };
         let _locals_guard = guard_persist_locals(meta_locals);
@@ -7724,28 +7811,9 @@ fn shadow_question(
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
     if let Want::KAbstract(_, occs) = want {
-        let prev_unfolds = if chk.ctx.diag_on {
-            chk.unfolds.replace(Default::default())
-        } else {
-            None
-        };
+        let prev = begin_native(chk);
         let res = slean_meta_arena::rewrite::kabstract(chk, id, rid, occs);
-        if let Err(e) = &res {
-            note_unknown_constant(chk, e);
-        }
-        let unfolds_map = if chk.ctx.diag_on {
-            let cur = chk.unfolds.take();
-            chk.unfolds = prev_unfolds;
-            cur
-        } else {
-            None
-        };
-        {
-            use slean_meta_arena::ArenaCtx as _;
-            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-        }
-        stash_native_effects(chk, unfolds_map);
+        finish_native(chk, &res, prev);
         // not a Lean exception: the native engine's.
         let promotion = match res {
             Ok(r) => match write_back(chk, Some(&[r])) {
@@ -7756,7 +7824,7 @@ fn shadow_question(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => engine_error(chk, &e),
         };
         return Outcome::Native {
             decode_ns,
@@ -7769,28 +7837,9 @@ fn shadow_question(
         };
     }
     if let Want::Rewrite(_, cfg, symm) = want {
-        let prev_unfolds = if chk.ctx.diag_on {
-            chk.unfolds.replace(Default::default())
-        } else {
-            None
-        };
+        let prev = begin_native(chk);
         let res = slean_meta_arena::rewrite::rewrite(chk, id, rid, symm, cfg);
-        if let Err(e) = &res {
-            note_unknown_constant(chk, e);
-        }
-        let unfolds_map = if chk.ctx.diag_on {
-            let cur = chk.unfolds.take();
-            chk.unfolds = prev_unfolds;
-            cur
-        } else {
-            None
-        };
-        {
-            use slean_meta_arena::ArenaCtx as _;
-            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-        }
-        stash_native_effects(chk, unfolds_map);
+        finish_native(chk, &res, prev);
         // not a Lean exception: the native engine's.
         let promotion = match res {
             Ok(r) => match rewritten(chk, r) {
@@ -7798,7 +7847,7 @@ fn shadow_question(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => Promotion::Fallback(e.msg.clone()),
+            Err(e) => engine_error(chk, &e),
         };
         return Outcome::Native {
             decode_ns,
@@ -7840,11 +7889,7 @@ fn shadow_question(
         };
     }
     if let Want::NativeTerm(_, arg) = want {
-        let prev_unfolds = if chk.ctx.diag_on {
-            chk.unfolds.replace(Default::default())
-        } else {
-            None
-        };
+        let prev = begin_native(chk);
         // A term (a reduction, a type, `getLevel`'s universe as its sort), or a predicate's answer.
         use slean_meta_arena::infer as inf;
         let some = |r: Option<ExprId>| r.map(|r| (0, r)).ok_or(0);
@@ -7884,22 +7929,7 @@ fn shadow_question(
             Class::Infer => slean_meta_arena::infer::infer_type(chk, id).map(|r| Ok((0, r))),
             _ => chk.whnf_core(id, false, false).map(|r| Ok((0, r))),
         };
-        if let Err(e) = &res {
-            note_unknown_constant(chk, e);
-        }
-        let unfolds_map = if chk.ctx.diag_on {
-            let cur = chk.unfolds.take();
-            chk.unfolds = prev_unfolds;
-            cur
-        } else {
-            None
-        };
-        {
-            use slean_meta_arena::ArenaCtx as _;
-            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-        }
-        stash_native_effects(chk, unfolds_map);
+        finish_native(chk, &res, prev);
         let promotion = match res {
             Ok(Err(b)) => {
                 let a = &chk.ctx.arena;
@@ -7956,14 +7986,7 @@ fn shadow_question(
             }
             // not a Lean exception: the native engine's.
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => match class.infer_family() {
-                true => match infer_throw(chk, &e) {
-                    Some(t) => Promotion::InferFailed(Box::new(t)),
-                    None => Promotion::Fallback(e.msg.clone()),
-                },
-                // not a Lean exception: the native engine's.
-                false => Promotion::Fallback(e.msg.clone()),
-            },
+            Err(e) => engine_error(chk, &e),
         };
         return Outcome::Native {
             decode_ns,
@@ -7976,28 +7999,9 @@ fn shadow_question(
         };
     }
     // `Want::Native`: the native engine answers for Meta, its effects written back on `true`.
-    let prev_unfolds = if chk.ctx.diag_on {
-        chk.unfolds.replace(Default::default())
-    } else {
-        None
-    };
+    let prev = begin_native(chk);
     let res = slean_meta_arena::defeq::is_def_eq_question(chk, id, rid);
-    if let Err(e) = &res {
-        note_unknown_constant(chk, e);
-    }
-    let unfolds_map = if chk.ctx.diag_on {
-        let cur = chk.unfolds.take();
-        chk.unfolds = prev_unfolds;
-        cur
-    } else {
-        None
-    };
-    {
-        use slean_meta_arena::ArenaCtx as _;
-        NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-        NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-    }
-    stash_native_effects(chk, unfolds_map);
+    finish_native(chk, &res, prev);
     // not a Lean exception: the native engine's.
     let promotion = match res {
         Ok(false) => Promotion::Answer(false, None),
@@ -8006,7 +8010,7 @@ fn shadow_question(
             Err(why) => Promotion::Fallback(why.to_string()),
         },
         Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-        Err(e) => Promotion::Fallback(e.msg.clone()),
+        Err(e) => engine_error(chk, &e),
     };
     Outcome::Native {
         decode_ns,
@@ -9952,27 +9956,29 @@ pub(crate) mod meta_tiers;
 #[path = "simp_native.rs"]
 pub(crate) mod simp_native;
 
-/// Whether constant `c` is absent from the exporting view (`env.is_exporting()`) while present in
-/// the private view — either one of this module's own `_private.` declarations or a non-private
-/// declaration from a private `import` (e.g. `import Foo` rather than `public import Foo`).
-/// Imported `_private.` declarations (exported as-is under `backward.privateInPublic` in Lean, e.g.
-/// `IO.PromisePointed`) are excluded while slean's exporting view omits them.
-fn hidden_by_exporting(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) -> bool {
-    if !chk.ctx.env.is_exporting() {
-        return false;
-    }
+/// `getUnfoldableConst? c` for a constant the environment's current view lacks: Lean's `Unknown
+/// constant`. An imported `_private.` declaration only the private view has is let through: Lean's
+/// exporting view has it as it is (`backward.privateInPublic`, e.g. `IO.PromisePointed`), slean's
+/// omits it.
+fn unknown_constant(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    c: NameId,
+) -> slean_kernel::R<()> {
+    use crate::core::private_name::{is_private_name, private_prefix_q};
+    use crate::env::environment as env;
     let n = chk.ctx.name_obj(&chk.st, c);
-    if crate::core::private_name::is_private_name(&n) {
-        let own_prefix = crate::core::modifiers::mk_private_name(
-            &chk.ctx.env,
-            lean_types::init::prelude::Name::anonymous(),
-        );
-        if crate::core::private_name::private_prefix_q(&n).get() != Some(&own_prefix) {
-            return false;
+    let e = &chk.ctx.env;
+    if e.is_exporting() && is_private_name(&n) {
+        let anonymous = lean_types::init::prelude::Name::anonymous();
+        let own = crate::core::modifiers::mk_private_name(e, anonymous);
+        if private_prefix_q(&n).get() != Some(&own)
+            && env::find(&env::set_exporting(e.clone(), false), &n, false).is_some()
+        {
+            return Ok(());
         }
     }
-    let private = crate::env::environment::set_exporting(chk.ctx.env.clone(), false);
-    crate::env::environment::find(&private, &n, false).is_some()
+    chk.ctx.unknown_const = Some(c);
+    slean_meta_arena::decline("getUnfoldableConst?: an unknown constant")
 }
 
 /// The compiled entries of Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean` that answer natively.

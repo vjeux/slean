@@ -4,9 +4,8 @@ import Lean
 spec 027 FR41: a `have`'s variable is no `let` variable to Meta (`whnfEasyCases` unfolds only a
 declaration with `nondep := false`), in the native engine's own telescopes too: inferType of
 `have T := Nat → Nat; fun (f : T) => f 0` fails as stock's (function expected, `T` not unfolded),
-while its `let` version answers; `isTypeCorrect` agrees. The output is reference Lean's. (The
-failure's message is not compared: the engine's inference errors under its own telescope's
-variables are not yet reported with Meta's message.)
+while its `let` version answers; `isTypeCorrect` agrees. The output is reference Lean's, the
+error naming the telescope's variable `f` too.
 -/
 
 open Lean Meta
@@ -19,6 +18,6 @@ open Lean Meta
     let e := mkLet `T (mkSort Level.one) natToNat body (nondep := nondep)
     try
       logInfo m!"nondep := {nondep}: inferType: {← inferType e}"
-    catch _ =>
-      logInfo m!"nondep := {nondep}: inferType threw"
+    catch ex =>
+      logInfo m!"nondep := {nondep}: inferType threw: {ex.toMessageData}"
     logInfo m!"nondep := {nondep}: isTypeCorrect: {← isTypeCorrect e}"
