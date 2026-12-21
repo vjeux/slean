@@ -468,6 +468,9 @@ impl ConstOrders {
     /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
+        if e == ExprId::NONE {
+            return u32::MAX;
+        }
         if self.table.is_empty() {
             return self.walk(store, env, e, &mut FxHashMap::<u32, u32>::default());
         }

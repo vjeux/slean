@@ -207,6 +207,12 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
     n: NameId,
     e: ExprId,
 ) -> R<()> {
+    if e == ExprId::NONE {
+        return crate::error::reject(format!(
+            "declaration '{}' is missing a required expression",
+            tc.st().name_to_string(n)
+        ));
+    }
     let node = *tc.st().expr(e);
     if node.has_mvar() {
         let msg = format!(
