@@ -1,0 +1,1086 @@
+//! The release gate (spec 035 DEC-19, FR34–FR37): what must hold before `release cut` starts a
+//! release's builds and before `release publish` creates or publishes its GitHub release.
+//!
+//! - FR34: the gate workflow (`release-gate.yml`) passed on the release's Linux archive, at the
+//!   release's commit: the kernel and pack crates' tests, Lean's tests with no unexplained failure,
+//!   the adversarial soundness corpus against stock Lean, and stock Lean's `leanchecker` on the
+//!   archive's library. `release gate` runs each check and writes its verdict; `--merge` joins the
+//!   gate jobs' verdicts into the one `release publish --finalize` reads.
+//! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
+//! - FR36: the release notes claim only issues the release's commit fixes.
+//! - FR37: post-merge CI (`ci.yml`) is green at the release's commit.
+
+use crate::release::{Tag, gh, git, parse_archive_name};
+use crate::util::{self, Args};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Instant;
+
+pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
+  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,lean-tests] [--shard I/N]
+               [--stock DIR] [--out DIR]
+  release gate --merge DIR --tag TAG --commit SHA [--out DIR]
+      spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
+      target/slean-gate). --tests runs `cargo test` of the kernel and pack crates
+      (slean-kernel, slean-kernel-lean, slean-meta-arena, slean-olean, slean-pack). ARCHIVE (a
+      Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
+      of its core.slean written as .olean files (stock-leanchecker), the adversarial soundness
+      corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), and Lean's tests
+      pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
+      --landing-gate --full-corpus`, --shard I/N for one part). --stock DIR names stock Lean of the
+      archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
+      into OUT/slean-gate-TAG.json and fails unless every check ran at SHA and passed: the verdict
+      `release publish --finalize` requires (release-gate.yml uploads it as an artifact).
+";
+
+/// spec 035 FR34: the crates whose tests the gate runs.
+pub const GATE_CRATES: [&str; 5] = [
+    "slean-kernel",
+    "slean-kernel-lean",
+    "slean-meta-arena",
+    "slean-olean",
+    "slean-pack",
+];
+
+/// spec 035 FR34: the checks a release's verdict must hold, each passed.
+pub const REQUIRED_CHECKS: [&str; 4] = [
+    "crate-tests",
+    "stock-leanchecker",
+    "soundness-corpus",
+    "lean-tests",
+];
+
+/// The checks of an archive (`release gate ARCHIVE`), in the order they run.
+const ARCHIVE_CHECKS: [&str; 3] = ["stock-leanchecker", "soundness-corpus", "lean-tests"];
+
+/// The gate workflow, which `release publish --finalize` finds by its runs' names.
+pub const WORKFLOW: &str = "release-gate.yml";
+
+/// Post-merge CI (spec 035 FR37).
+pub const CI_WORKFLOW: &str = "ci.yml";
+
+/// One check's outcome.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub name: String,
+    pub ok: bool,
+    pub seconds: u64,
+    pub detail: String,
+}
+
+/// A gate job's checks of a release's commit (spec 035 FR34).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Verdict {
+    pub tag: String,
+    pub commit: String,
+    pub checks: Vec<Check>,
+}
+
+/// The name of the merged verdict's file (without `.json`) and of its artifact.
+pub fn verdict_name(tag: &str) -> String {
+    format!("slean-gate-{tag}")
+}
+
+/// The name of the gate workflow's run for `tag` at `commit` (release-gate.yml's `run-name`).
+pub fn run_name(tag: &str, commit: &str) -> String {
+    format!("gate {tag} at {commit}")
+}
+
+/// spec 035 FR34: whether `v` lets `tag` be published at `commit`: it names them, and each of
+/// `required` ran and passed.
+pub fn verdict_holds(
+    v: &Verdict,
+    tag: &str,
+    commit: &str,
+    required: &[&str],
+) -> Result<(), String> {
+    if v.tag != tag {
+        return Err(format!("the gate's verdict is {}'s, not {tag}'s", v.tag));
+    }
+    if v.commit != commit {
+        return Err(format!(
+            "the gate checked {}, not {tag}'s commit {commit}",
+            v.commit
+        ));
+    }
+    for r in required {
+        match v.checks.iter().find(|c| c.name == *r) {
+            None => return Err(format!("the gate did not run {r} at {commit}")),
+            Some(c) if !c.ok => {
+                return Err(format!("the gate's {r} failed at {commit}: {}", c.detail));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// spec 035 FR34: the gate jobs' verdicts joined into one for `tag` at `commit`: every check of
+/// each (a verdict of another tag or commit fails it), and Lean's tests' parts (`lean-tests
+/// I/N`) as one `lean-tests` check, passed when every part of the split ran and passed.
+pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
+    let mut checks: Vec<Check> = Vec::new();
+    let mut shards: BTreeMap<u32, Check> = BTreeMap::new();
+    let mut total: Option<u32> = None;
+    let mut problems = Vec::new();
+    for p in parts {
+        if p.tag != tag || p.commit != commit {
+            problems.push(format!("a verdict of {} at {}", p.tag, p.commit));
+            continue;
+        }
+        for c in &p.checks {
+            match parse_shard(&c.name) {
+                Some((i, n)) => {
+                    if total.is_some_and(|t| t != n) {
+                        problems.push(format!("parts of {n} and of {} splits", total.unwrap()));
+                    }
+                    total = Some(n);
+                    shards.insert(i, c.clone());
+                }
+                None => checks.push(c.clone()),
+            }
+        }
+    }
+    if let Some(n) = total {
+        let missing: Vec<String> = (1..=n)
+            .filter(|i| !shards.contains_key(i))
+            .map(|i| format!("{i}/{n}"))
+            .collect();
+        let failed: Vec<String> = shards
+            .values()
+            .filter(|c| !c.ok)
+            .map(|c| format!("{}: {}", c.name, c.detail))
+            .collect();
+        let ok = missing.is_empty() && failed.is_empty() && problems.is_empty();
+        let mut detail = if ok {
+            format!("{n} part(s) passed")
+        } else {
+            String::new()
+        };
+        if !missing.is_empty() {
+            detail.push_str(&format!("part(s) {} did not run; ", missing.join(", ")));
+        }
+        detail.push_str(&failed.join("; "));
+        checks.push(Check {
+            name: "lean-tests".into(),
+            ok,
+            seconds: shards.values().map(|c| c.seconds).max().unwrap_or(0),
+            detail: detail.trim_end_matches("; ").to_string(),
+        });
+    }
+    if !problems.is_empty() {
+        for c in &mut checks {
+            c.ok = false;
+        }
+        checks.push(Check {
+            name: "verdicts".into(),
+            ok: false,
+            seconds: 0,
+            detail: problems.join("; "),
+        });
+    }
+    Verdict {
+        tag: tag.into(),
+        commit: commit.into(),
+        checks,
+    }
+}
+
+/// `lean-tests 2/4` → `(2, 4)`.
+fn parse_shard(name: &str) -> Option<(u32, u32)> {
+    let (i, n) = name.strip_prefix("lean-tests ")?.split_once('/')?;
+    let (i, n) = (i.parse().ok()?, n.parse().ok()?);
+    (1..=n).contains(&i).then_some((i, n))
+}
+
+/// The trailer a soundness fix's commit carries on main (spec 035 FR35): `Soundness-Fix: #12`;
+/// `Soundness-Fix: none` says a kernel bug fix is not one (`cargo xtask submit` asks every bug fix
+/// of the kernel crates for one or the other).
+pub const TRAILER: &str = "Soundness-Fix:";
+
+/// The id of a [`TRAILER`] that names no soundness fix.
+pub const NO_FIX: &str = "none";
+
+/// The trailer that marks a soundness fix inapplicable to a version branch, with why.
+pub const INAPPLICABLE: &str = "Soundness-Fix-Inapplicable:";
+
+/// The words of a release-notes line about an issue the release does not fix (spec 035 FR36).
+pub const NOT_FIXED: &str = "not fixed in this release";
+
+/// spec 035 FR35: the soundness fixes main held before the trailer existed (soundness-redteam's
+/// list, Dec 21: a GitHub issue, else a key), by the subjects of the commits that make each (a
+/// version branch's cherry-pick keeps them). A fix is on a branch whose history holds every one
+/// of its subjects.
+pub const SEEDED: &[(&str, &str)] = &[
+    (
+        "S-arg-masks",
+        "slean-kernel (spec 014 FR17, FR20): isolate overlay and own arg_masks from cross-session cache",
+    ),
+    (
+        "S-meta-nat-bounds",
+        "slean-meta-arena (spec 027 FR20, FR27): fix Nat.shiftLeft zero/large shift false rejections and Nat.pow/Int.pow u32 truncation and hang",
+    ),
+    (
+        "#9",
+        "slean-kernel (spec 014 FR20, FR23): reject overlay NameIds and LevelsIds as ClosedValues keys",
+    ),
+    (
+        "S-exprid-none",
+        "slean-kernel (spec 014 FR20): reject ExprId::NONE in declaration types and values without panicking",
+    ),
+    (
+        "S-pack-bounds",
+        "slean-pack, slean-frontend (spec 017 FR51): validate term table indices in pack constant, value, and list rows",
+    ),
+    (
+        "#10",
+        "slean-kernel (spec 014 FR20): fix premature Pi binder close in type_of and nested Prop aux recursor large-elim check",
+    ),
+    (
+        "#11",
+        "slean-kernel (spec 014 FR20): fix premature Pi binder close in type_of and nested Prop aux recursor large-elim check",
+    ),
+    (
+        "#13",
+        "slean-kernel-lean, slean-kernel (spec 014 FR20, FR23, FR41): isolate speculative ClosedValues, block SpecEnv overwrites, and fix ANONYMOUS_STAND_IN prefix stripping",
+    ),
+    (
+        "#14",
+        "slean-kernel-lean, slean-kernel (spec 014 FR20, FR23, FR41): isolate speculative ClosedValues, block SpecEnv overwrites, and fix ANONYMOUS_STAND_IN prefix stripping",
+    ),
+    (
+        "#4",
+        "slean-kernel (spec 014 FR15, FR42): fix BlockTc::whnf MData/eta order, anonymous placeholder missed-lookup decline, and unused-arg Nat.pow refusal",
+    ),
+    (
+        "#16",
+        "slean-kernel (spec 014 FR15, FR42): fix BlockTc::whnf MData/eta order, anonymous placeholder missed-lookup decline, and unused-arg Nat.pow refusal",
+    ),
+    (
+        "#17",
+        "slean-kernel (spec 014 FR15, FR42): fix BlockTc::whnf MData/eta order, anonymous placeholder missed-lookup decline, and unused-arg Nat.pow refusal",
+    ),
+    (
+        "#18",
+        "slean-kernel (spec 014 FR15, FR42): fix BlockTc::whnf MData/eta order, anonymous placeholder missed-lookup decline, and unused-arg Nat.pow refusal",
+    ),
+    (
+        "#6",
+        "slean-meta-arena, slean-lean (spec 027 FR20): refuse oversized Nat.shiftLeft shifts cleanly instead of recursively unfolding",
+    ),
+    (
+        "S-compile-kernel",
+        "slean-kernel (spec 014 FR20, FR23, DEC-13): enforce base-store cache keys, scoped binder variables, and structural large-elim at compile time",
+    ),
+    (
+        "S-compile-bridge",
+        "slean-kernel-lean, slean-lean (spec 014 FR15, FR20, FR23, FR41): compile-time speculative cache isolation and collision-free NUL-escaping Name bijection",
+    ),
+    (
+        "#24",
+        "slean-kernel (spec 014 FR20): validate universe-level arity in Vk::mk_sub before subst_level",
+    ),
+    (
+        "#19",
+        "slean-kernel-lean (spec 014 FR15, FR20, FR31, FR41): stop swallowing rejections via synthetic_sorry and validate speculative environment/imported-const identities",
+    ),
+    (
+        "#20",
+        "slean-kernel-lean (spec 014 FR15, FR20, FR31, FR41): stop swallowing rejections via synthetic_sorry and validate speculative environment/imported-const identities",
+    ),
+    (
+        "#28",
+        "slean-kernel (spec 014 FR20): forbid Query mode from writing Memo::checked",
+    ),
+    (
+        "#26",
+        "slean-kernel, slean-kernel-lean (spec 014 FR15, FR20): syntactic MData-preserving BlockTc::whnf and MData-exact expr_eqv/KvTable",
+    ),
+    (
+        "#27",
+        "slean-kernel, slean-kernel-lean (spec 014 FR15, FR20): syntactic MData-preserving BlockTc::whnf and MData-exact expr_eqv/KvTable",
+    ),
+    (
+        "F6",
+        "slean-kernel, slean-kernel-lean (spec 014 FR15, FR20): syntactic MData-preserving BlockTc::whnf and MData-exact expr_eqv/KvTable",
+    ),
+];
+
+/// A commit as the gate reads it: its subject and the rest of its message.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Commit {
+    pub subject: String,
+    pub body: String,
+}
+
+/// `git log`'s format for [`parse_log`].
+pub const LOG_FORMAT: &str = "--format=%s%x1f%b%x1e";
+
+/// The commits of `git log` [`LOG_FORMAT`] output.
+pub fn parse_log(text: &str) -> Vec<Commit> {
+    text.split('\x1e')
+        .filter_map(|r| {
+            let (subject, body) = r.trim_start_matches(['\n', '\r']).split_once('\x1f')?;
+            Some(Commit {
+                subject: subject.to_string(),
+                body: body.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// The ids of the commit's `key` trailers (`Soundness-Fix: #12` → `#12`).
+fn trailer_ids<'a>(c: &'a Commit, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    c.body
+        .lines()
+        .filter_map(move |l| l.trim().strip_prefix(key))
+        .filter_map(|rest| rest.split_whitespace().next())
+}
+
+/// spec 035 FR35: the soundness fixes main holds: its commits' trailers, and the seeded ones.
+pub fn soundness_fixes(main: &[Commit]) -> BTreeSet<String> {
+    let mut ids: BTreeSet<String> = SEEDED.iter().map(|(id, _)| id.to_string()).collect();
+    for c in main {
+        ids.extend(
+            trailer_ids(c, TRAILER)
+                .filter(|id| *id != NO_FIX)
+                .map(String::from),
+        );
+    }
+    ids
+}
+
+/// spec 035 FR35: whether `history` (a release commit and its ancestors) holds the soundness fix
+/// `id`: a commit with its trailer, a commit marking it inapplicable, or for a seeded fix every
+/// commit making it.
+pub fn holds_fix(history: &[Commit], id: &str) -> bool {
+    let trailer = |key| history.iter().any(|c| trailer_ids(c, key).any(|i| i == id));
+    if trailer(TRAILER) || trailer(INAPPLICABLE) {
+        return true;
+    }
+    let subjects: Vec<&str> = SEEDED
+        .iter()
+        .filter(|(i, _)| *i == id)
+        .map(|(_, s)| *s)
+        .collect();
+    !subjects.is_empty()
+        && subjects
+            .iter()
+            .all(|s| history.iter().any(|c| c.subject == *s))
+}
+
+/// spec 035 FR35: main's soundness fixes `history` lacks.
+pub fn missing_fixes(main: &[Commit], history: &[Commit]) -> Vec<String> {
+    soundness_fixes(main)
+        .into_iter()
+        .filter(|id| !holds_fix(history, id))
+        .collect()
+}
+
+/// The issue references (`#12`) of `text`: `#` and digits, not inside a word or an HTML entity.
+pub fn issue_refs(text: &str) -> Vec<String> {
+    let b = text.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'#' && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'&')) {
+            let digits = b[i + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+            let end = i + 1 + digits;
+            if digits > 0 && b.get(end).is_none_or(|c| !c.is_ascii_alphanumeric()) {
+                out.push(text[i..end].to_string());
+            }
+            i = end.max(i + 1);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// spec 035 FR36: the issues release notes `notes` name that `history` (the release commit and
+/// its ancestors) does not back: a soundness fix of main ([`soundness_fixes`]) it does not hold,
+/// or another issue none of its commits names. A line that says the issue is [`NOT_FIXED`] claims
+/// nothing.
+pub fn unbacked_issues(notes: &str, main: &[Commit], history: &[Commit]) -> Vec<String> {
+    let fixes = soundness_fixes(main);
+    let named: BTreeSet<String> = history
+        .iter()
+        .flat_map(|c| {
+            issue_refs(&c.subject)
+                .into_iter()
+                .chain(issue_refs(&c.body))
+        })
+        .collect();
+    let mut out = BTreeSet::new();
+    for line in notes.lines() {
+        if line.to_lowercase().contains(NOT_FIXED) {
+            continue;
+        }
+        for r in issue_refs(line) {
+            let backed = if fixes.contains(&r) {
+                holds_fix(history, &r)
+            } else {
+                named.contains(&r)
+            };
+            if !backed {
+                out.insert(r);
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// The commits of `rev` and its ancestors in the checkout at `root`.
+pub fn log(root: &Path, rev: &str) -> Result<Vec<Commit>, String> {
+    Ok(parse_log(&git(root, &["log", LOG_FORMAT, rev])?))
+}
+
+/// spec 035 FR35: refuses `commit` (a release of `tag`) when it lacks one of main's soundness
+/// fixes; main is `main_ref` in the checkout at `root`.
+pub fn soundness_covered(
+    root: &Path,
+    main_ref: &str,
+    tag: &str,
+    commit: &str,
+) -> Result<(), String> {
+    let missing = missing_fixes(&log(root, main_ref)?, &log(root, commit)?);
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{tag} at {commit} lacks main's soundness fix(es) {} (spec 035 FR35): cherry-pick them \
+         onto its branch, or mark one inapplicable there with a commit whose message has \
+         `{INAPPLICABLE} <id> <why>`",
+        missing.join(", ")
+    ))
+}
+
+/// spec 035 FR36: refuses release notes `notes` of `tag` at `commit` that name an issue the
+/// commit does not fix.
+pub fn notes_backed(
+    root: &Path,
+    main_ref: &str,
+    tag: &str,
+    commit: &str,
+    notes: &str,
+) -> Result<(), String> {
+    let unbacked = unbacked_issues(notes, &log(root, main_ref)?, &log(root, commit)?);
+    if unbacked.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{tag}'s release notes name {} that {commit} does not fix (spec 035 FR36): write each \
+         version's notes from its own commits (`git log --oneline <previous release>..{commit}`), \
+         or say on the issue's line that it is {NOT_FIXED}",
+        unbacked.join(", ")
+    ))
+}
+
+/// spec 035 FR34: refuses to publish `tag` at `commit` unless a run of the gate workflow for it
+/// passed and its merged verdict holds every required check.
+pub fn gated(repo: &str, tag: &str, commit: &str) -> Result<(), String> {
+    let name = run_name(tag, commit);
+    let runs: serde_json::Value = serde_json::from_str(&gh(&[
+        "run",
+        "list",
+        "--repo",
+        repo,
+        "--workflow",
+        WORKFLOW,
+        "--limit",
+        "100",
+        "--json",
+        "databaseId,displayTitle,conclusion",
+    ])?)
+    .map_err(|e| format!("gh run list: {e}"))?;
+    let mut why = Vec::new();
+    for r in runs.as_array().into_iter().flatten() {
+        if r["displayTitle"].as_str() != Some(name.as_str()) {
+            continue;
+        }
+        let id = r["databaseId"].as_u64().unwrap_or_default().to_string();
+        if r["conclusion"].as_str() != Some("success") {
+            why.push(format!(
+                "run {id}: {}",
+                r["conclusion"].as_str().unwrap_or("not finished")
+            ));
+            continue;
+        }
+        let dir = std::env::temp_dir().join(format!("slean-gate-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let artifact = verdict_name(tag);
+        let got = gh(&[
+            "run",
+            "download",
+            &id,
+            "--repo",
+            repo,
+            "--name",
+            &artifact,
+            "--dir",
+            &dir.to_string_lossy(),
+        ])
+        .and_then(|_| read_verdict(&dir.join(format!("{artifact}.json"))));
+        let _ = std::fs::remove_dir_all(&dir);
+        match got.and_then(|v| verdict_holds(&v, tag, commit, &REQUIRED_CHECKS)) {
+            Ok(()) => return Ok(()),
+            Err(e) => why.push(format!("run {id}: {e}")),
+        }
+    }
+    Err(format!(
+        "{tag} at {commit} has not passed the release gate (spec 035 FR34){}: the release \
+         workflow's linux job starts {WORKFLOW} when its archive is verified",
+        if why.is_empty() {
+            format!(": no {WORKFLOW} run named \"{name}\"")
+        } else {
+            format!(" ({})", why.join("; "))
+        }
+    ))
+}
+
+/// spec 035 FR37: refuses to publish at `commit` unless a run of post-merge CI there passed.
+pub fn post_merge_green(repo: &str, commit: &str) -> Result<(), String> {
+    let runs: serde_json::Value = serde_json::from_str(&gh(&[
+        "run",
+        "list",
+        "--repo",
+        repo,
+        "--workflow",
+        CI_WORKFLOW,
+        "--commit",
+        commit,
+        "--json",
+        "conclusion",
+    ])?)
+    .map_err(|e| format!("gh run list: {e}"))?;
+    if runs
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|r| r["conclusion"].as_str() == Some("success"))
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "{CI_WORKFLOW} has not passed at {commit} (spec 035 FR37): `release cut` starts it on each \
+         version's branch; `gh workflow run {CI_WORKFLOW} --ref <branch>` starts it again"
+    ))
+}
+
+fn read_verdict(path: &Path) -> Result<Verdict, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn write_verdict(out: &Path, name: &str, v: &Verdict) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let path = out.join(format!("{name}.json"));
+    let text = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path)
+}
+
+/// Runs `cmd`, its output passed through; `Err` with its exit status when it fails.
+fn run_check(mut cmd: Command) -> Result<(), String> {
+    let st = cmd.status().map_err(|e| format!("{cmd:?}: {e}"))?;
+    if st.success() {
+        Ok(())
+    } else {
+        Err(format!("{cmd:?}: {st}"))
+    }
+}
+
+fn timed(name: &str, f: impl FnOnce() -> Result<String, String>) -> Check {
+    let t = Instant::now();
+    println!("release gate: {name}");
+    let r = f();
+    let check = Check {
+        name: name.into(),
+        ok: r.is_ok(),
+        seconds: t.elapsed().as_secs(),
+        detail: r.unwrap_or_else(|e| e),
+    };
+    println!(
+        "release gate: {name}: {} in {} s: {}",
+        if check.ok { "passed" } else { "FAILED" },
+        check.seconds,
+        check.detail
+    );
+    check
+}
+
+/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing.
+fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
+    if let Some(d) = args.value("stock") {
+        return Ok(PathBuf::from(d));
+    }
+    let elan_home = std::env::var_os("ELAN_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))
+        .ok_or("release gate: no ELAN_HOME or HOME for elan's stock Lean")?;
+    let dir = elan_home.join(format!("toolchains/leanprover--lean4---v{lean}"));
+    if !dir.join("bin/lean").exists() {
+        let mut cmd = Command::new("elan");
+        cmd.args(["toolchain", "install", &format!("leanprover/lean4:v{lean}")]);
+        run_check(cmd)?;
+    }
+    Ok(dir)
+}
+
+/// spec 035 FR34: stock Lean's `leanchecker` on the toolchain `tc`'s core: every module of its
+/// `lib/lean/core.slean` written as Lean's `.olean` files (each part) into a directory that is the
+/// checker's own toolchain, beside stock Lean's shared libraries and `leanchecker` binary, so the
+/// checker reads only those files; then `leanchecker` on every module, one at a time, its
+/// constants replayed on stock Lean's kernel over its imports. One process for a whole package
+/// (`leanchecker Lean`) holds over 24 GB with stock Lean's own core (Dec 21), more than a runner
+/// has.
+pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String, String> {
+    let core = tc.join("lib/lean").join(slean_pack::install::CORE);
+    let pack = slean_pack::adapter::open_mapped(&core)
+        .ok_or_else(|| format!("{}: not a readable pack", core.display()))?;
+    let names = slean_pack::adapter::module_names(&pack).map_err(|e| format!("{e}"))?;
+    let root = work.join("stock-checker");
+    let _ = std::fs::remove_dir_all(&root);
+    let lib = root.join("lib/lean");
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    // Stock Lean's shared libraries, which its leanchecker loads (no module file of stock Lean's).
+    let stock_lib = stock.join("lib/lean");
+    for e in std::fs::read_dir(&stock_lib).map_err(|e| format!("{}: {e}", stock_lib.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        let shared = [".so", ".dylib", ".dll"]
+            .iter()
+            .any(|x| name.ends_with(x) || name.contains(&format!("{x}.")));
+        if shared && e.file_type().map_err(|e| e.to_string())?.is_file() {
+            std::fs::copy(e.path(), lib.join(&name)).map_err(|e| format!("{name}: {e}"))?;
+        }
+    }
+    let checker = bin.join("leanchecker");
+    std::fs::copy(stock.join("bin/leanchecker"), &checker)
+        .map_err(|e| format!("{}: {e}", stock.join("bin/leanchecker").display()))?;
+    // Every module's part files at once: one decoding of the pack's tables serves them all.
+    let mut written = 0usize;
+    for (info, bytes) in slean_pack::adapter::module_files(&pack).map_err(|e| format!("{e}"))? {
+        let name = names
+            .get(info.module as usize)
+            .ok_or_else(|| format!("{}: a part of module row {}", core.display(), info.module))?;
+        let Some(ext) = slean_pack::adapter::part_suffix(info.level)
+            .and_then(|x| x.strip_prefix('.'))
+            .filter(|x| x.starts_with("olean"))
+        else {
+            continue;
+        };
+        let to = slean_base::modname::path(&lib, name, ext);
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        written += 1;
+    }
+    // `leanchecker T` checks every module whose name T prefixes: a module with modules under it
+    // (`Init`, `Lean.Elab`) is checked through an alias, its files again under a one-component
+    // name of their own in a directory of the checker's search path, so each module is checked
+    // once, by itself.
+    let alias_dir = root.join("alias");
+    std::fs::create_dir_all(&alias_dir).map_err(|e| format!("{}: {e}", alias_dir.display()))?;
+    let set: BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    let mut targets = Vec::new();
+    for (k, name) in names.iter().enumerate() {
+        let parts = slean_base::modname::split(name);
+        let under = set.range::<str, _>((
+            std::ops::Bound::Excluded(name.as_str()),
+            std::ops::Bound::Unbounded,
+        ));
+        let has_children = under.take_while(|n| n.starts_with(name.as_str())).any(|n| {
+            let p = slean_base::modname::split(n);
+            p.len() > parts.len() && p[..parts.len()] == parts[..]
+        });
+        if !has_children {
+            targets.push(name.clone());
+            continue;
+        }
+        let alias = format!("SleanGateAlias{k}");
+        for ext in ["olean", "olean.server", "olean.private"] {
+            let from = slean_base::modname::path(&lib, name, ext);
+            if from.exists() {
+                std::fs::hard_link(&from, alias_dir.join(format!("{alias}.{ext}")))
+                    .map_err(|e| format!("{}: {e}", from.display()))?;
+            }
+        }
+        targets.push(alias);
+    }
+    // One module a process, a few side by side: stock Lean's leanchecker given two modules one of
+    // which imports the other crashes (`leanchecker Lake.All Lake.Build.Actions`, SIGSEGV with
+    // stock Lean's own core too, Dec 21).
+    let parallel = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(1, 16);
+    let batches: Vec<Vec<String>> = targets.iter().map(|t| vec![t.clone()]).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failed = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..parallel {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(batch) = batches.get(i) else {
+                        break;
+                    };
+                    let out = Command::new(&checker)
+                        .args(batch)
+                        .current_dir(work)
+                        .env("LEAN_SYSROOT", &root)
+                        .env("LEAN_PATH", &alias_dir)
+                        .env_remove("SLEAN_TUNE")
+                        .output();
+                    let problem = match out {
+                        Ok(o) if o.status.success() => None,
+                        Ok(o) => {
+                            let text = format!(
+                                "{}{}",
+                                String::from_utf8_lossy(&o.stdout),
+                                String::from_utf8_lossy(&o.stderr)
+                            );
+                            let tail: Vec<&str> = text.lines().rev().take(5).collect();
+                            Some(format!(
+                                "{}: {}: {}",
+                                batch.join(" "),
+                                o.status,
+                                tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
+                            ))
+                        }
+                        Err(e) => Some(format!("{}: {e}", checker.display())),
+                    };
+                    if let Some(p) = problem {
+                        failed.lock().unwrap_or_else(|e| e.into_inner()).push(p);
+                    }
+                }
+            });
+        }
+    });
+    let failed = failed.into_inner().unwrap_or_else(|e| e.into_inner());
+    if !failed.is_empty() {
+        return Err(format!(
+            "stock leanchecker refused {} of the core's {} modules: {}",
+            failed.len(),
+            batches.len(),
+            failed.join("; ")
+        ));
+    }
+    Ok(format!(
+        "stock leanchecker accepted every module of the core: {} modules ({written} files, {} \
+         through aliases)",
+        names.len(),
+        targets
+            .iter()
+            .filter(|t| t.starts_with("SleanGateAlias"))
+            .count()
+    ))
+}
+
+/// `release gate` (spec 035 FR34).
+pub fn gate(args: &Args) -> Result<(), String> {
+    let root = util::repo_root();
+    let out = PathBuf::from(args.value("out").unwrap_or("target/slean-gate"));
+    if let Some(dir) = args.value("merge") {
+        let tag = args.value("tag").ok_or("release gate --merge: --tag TAG")?;
+        let commit = args
+            .value("commit")
+            .ok_or("release gate --merge: --commit SHA")?;
+        let mut parts = Vec::new();
+        let mut files = Vec::new();
+        util::walk(Path::new(dir), &mut files);
+        files.sort();
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|x| x == "json"))
+        {
+            parts.push(read_verdict(f)?);
+        }
+        let v = merge(tag, commit, &parts);
+        let path = write_verdict(&out, &verdict_name(tag), &v)?;
+        println!("release gate: {}", path.display());
+        return verdict_holds(&v, tag, commit, &REQUIRED_CHECKS);
+    }
+    let commit = git(&root, &["rev-parse", "HEAD"])?;
+    let (tag, checks) = if args.has("tests") {
+        let tag = Tag::parse(args.value("tag").ok_or("release gate --tests: --tag TAG")?)?;
+        let check = timed("crate-tests", || {
+            let mut cmd = Command::new("cargo");
+            cmd.arg("test").current_dir(&root);
+            for c in GATE_CRATES {
+                cmd.args(["-p", c]);
+            }
+            run_check(cmd).map(|_| format!("cargo test of {} passed", GATE_CRATES.join(", ")))
+        });
+        (tag, vec![check])
+    } else {
+        let archive = PathBuf::from(
+            args.positional
+                .first()
+                .ok_or("release gate: name the archive (or --tests, --merge DIR)")?,
+        );
+        let name = archive
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
+        let (tag, platform) = parse_archive_name(&name)
+            .ok_or_else(|| format!("{name}: not a release archive's name (spec 035 FR3)"))?;
+        let wanted: Vec<String> = match args.value("checks") {
+            Some(list) => list.split(',').map(|s| s.trim().to_string()).collect(),
+            None => ARCHIVE_CHECKS.iter().map(|s| s.to_string()).collect(),
+        };
+        if let Some(bad) = wanted
+            .iter()
+            .find(|c| !ARCHIVE_CHECKS.contains(&c.as_str()))
+        {
+            return Err(format!(
+                "release gate: --checks: {bad}? ({})",
+                ARCHIVE_CHECKS.join(", ")
+            ));
+        }
+        let shard = args.value("shard");
+        if let Some(s) = shard
+            && parse_shard(&format!("lean-tests {s}")).is_none()
+        {
+            return Err(format!("release gate: --shard {s}: I/N with 1 <= I <= N"));
+        }
+        let work = out.join(format!("work-{}", tag.name()));
+        let _ = std::fs::remove_dir_all(&work);
+        let dest = work.join("toolchain");
+        std::fs::create_dir_all(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        let mut zstd = Command::new("zstd")
+            .args(["-dc", "--no-progress"])
+            .arg(&archive)
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("zstd: {e}"))?;
+        let unpacked = crate::release::unpack_like_elan(
+            std::io::BufReader::with_capacity(1 << 20, zstd.stdout.take().unwrap()),
+            &dest,
+            &tag.stem(platform),
+        );
+        let st = zstd.wait().map_err(|e| e.to_string())?;
+        unpacked?;
+        if !st.success() {
+            return Err(format!("zstd -d: {st}"));
+        }
+        let stock = stock_lean(args, &tag.lean)?;
+        let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
+        let lean = dest.join("bin/lean");
+        let mut checks = Vec::new();
+        for c in &wanted {
+            checks.push(match c.as_str() {
+                "stock-leanchecker" => timed(c, || stock_leanchecker(&dest, &stock, &work)),
+                "soundness-corpus" => timed(c, || {
+                    let mut cmd = Command::new(&xtask);
+                    cmd.args(["oracle", "soundness-corpus", "--slean"])
+                        .arg(&dest)
+                        .arg("--stock")
+                        .arg(&stock)
+                        .current_dir(&root);
+                    run_check(cmd).map(|_| "the soundness corpus matches stock Lean".into())
+                }),
+                _ => {
+                    let name = match shard {
+                        Some(s) => format!("lean-tests {s}"),
+                        None => "lean-tests 1/1".into(),
+                    };
+                    timed(&name, || {
+                        let mut cmd = Command::new(&xtask);
+                        cmd.args(["oracle", "lean-tests", "--landing-gate", "--full-corpus"])
+                            .arg("--slean")
+                            .arg(&lean)
+                            .current_dir(&root);
+                        if let Some(s) = shard {
+                            cmd.args(["--shard", s]);
+                        }
+                        run_check(cmd).map(|_| {
+                            "every test passed or declined for a standing or documented reason"
+                                .into()
+                        })
+                    })
+                }
+            });
+        }
+        (tag, checks)
+    };
+    let v = Verdict {
+        tag: tag.name(),
+        commit,
+        checks,
+    };
+    let part = match (args.has("tests"), args.value("shard")) {
+        (true, _) => "crate-tests".to_string(),
+        (false, Some(s)) => format!("archive-{}", s.replace('/', "-of-")),
+        (false, None) => "archive".to_string(),
+    };
+    let path = write_verdict(&out, &format!("{}-{part}", verdict_name(&v.tag)), &v)?;
+    println!("release gate: {}", path.display());
+    let failed: Vec<&str> = v
+        .checks
+        .iter()
+        .filter(|c| !c.ok)
+        .map(|c| c.name.as_str())
+        .collect();
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("release gate: {} failed", failed.join(", ")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn commit(subject: &str, body: &str) -> Commit {
+        Commit {
+            subject: subject.into(),
+            body: body.into(),
+        }
+    }
+
+    fn check(name: &str, ok: bool) -> Check {
+        Check {
+            name: name.into(),
+            ok,
+            seconds: 1,
+            detail: if ok { "fine".into() } else { "broke".into() },
+        }
+    }
+
+    /// spec 035 FR35: a branch holds main's soundness fix through its trailer, a commit marking it
+    /// inapplicable, or for a seeded fix the commits making it; 1.9.0's lean-4.34.1 held #9 and
+    /// none of #10, #11, #13, #14.
+    #[test]
+    fn a_release_lacking_one_of_mains_soundness_fixes_is_refused() {
+        let main = vec![
+            commit("slean-kernel: fix a thing", "Why.\n\nSoundness-Fix: #30\n"),
+            commit("slean-kernel: fix another", "Soundness-Fix: #31\n"),
+            commit("README: words", ""),
+            commit("slean-kernel: fix a slow path", "Soundness-Fix: none\n"),
+        ];
+        let seeded = |id: &str| {
+            SEEDED
+                .iter()
+                .filter(|(i, _)| *i == id)
+                .map(|(_, s)| commit(s, ""))
+                .collect::<Vec<_>>()
+        };
+        let mut branch = vec![
+            commit(
+                "slean-kernel: fix a thing (adapted)",
+                "Soundness-Fix: #30\n",
+            ),
+            commit(
+                "slean-kernel: 4.34.1 has no overlay",
+                "Soundness-Fix-Inapplicable: #31 the overlay is newer than this branch\n",
+            ),
+        ];
+        branch.extend(seeded("#9"));
+        let missing = missing_fixes(&main, &branch);
+        assert!(!missing.contains(&"#30".to_string()) && !missing.contains(&"#31".to_string()));
+        assert!(!missing.contains(&"#9".to_string()), "{missing:?}");
+        assert!(!missing.contains(&NO_FIX.to_string()), "{missing:?}");
+        for id in ["#10", "#11", "#13", "#14", "#4", "#16", "#17", "#18"] {
+            assert!(missing.contains(&id.to_string()), "{id}: {missing:?}");
+        }
+        // Main itself holds every fix it has.
+        let mut whole = main.clone();
+        for (_, s) in SEEDED {
+            whole.push(commit(s, ""));
+        }
+        assert!(missing_fixes(&main, &whole).is_empty());
+        // A trailer naming another issue, or a mention in the subject, is not a fix.
+        let near = vec![commit("mention #30 in passing", "Soundness-Fix: #300\n")];
+        assert!(!holds_fix(&near, "#30"));
+    }
+
+    /// spec 035 FR36: release notes may name an issue only when the release's commit fixes it:
+    /// a soundness fix it holds, or an issue one of its commits names; a line saying the issue is
+    /// not fixed in this release claims nothing.
+    #[test]
+    fn release_notes_naming_an_issue_the_commit_does_not_fix_are_refused() {
+        let main = vec![commit("slean-kernel: fix", "Soundness-Fix: #30\n")];
+        let history = vec![
+            commit("lake: a read-only home works (GitHub #3)", ""),
+            commit("slean-kernel: fix", "Soundness-Fix: #30\n"),
+        ];
+        let notes = "### Fixes\n- `lake build` works with a read-only `$HOME` (#3).\n\
+                     - The kernel fix (#30).\n- #10 and #11 are not fixed in this release.\n\
+                     - Colors: &#35; and a#4 are not issues.\n";
+        assert_eq!(
+            unbacked_issues(notes, &main, &history),
+            Vec::<String>::new()
+        );
+        let claims = "- Fixed (#10, #6).\n- Soundness (#30).\n";
+        assert_eq!(
+            unbacked_issues(claims, &main, &history[..1]),
+            vec!["#10", "#30", "#6"]
+        );
+        assert_eq!(issue_refs("(#2, #13) x#4 #5a &#35; #"), vec!["#2", "#13"]);
+    }
+
+    /// spec 035 FR34: a release's verdict lets it be published only when it names the release's tag
+    /// and commit and every required check ran and passed; Lean's tests' parts join into one
+    /// check that passes only when every part ran and passed.
+    #[test]
+    fn a_release_is_published_only_from_a_passing_gate_of_its_commit() {
+        let (tag, sha) = ("v4.36.0-slean.1.10.0", "a".repeat(40));
+        let part = |checks: Vec<Check>| Verdict {
+            tag: tag.into(),
+            commit: sha.clone(),
+            checks,
+        };
+        let parts = vec![
+            part(vec![check("crate-tests", true)]),
+            part(vec![
+                check("stock-leanchecker", true),
+                check("soundness-corpus", true),
+            ]),
+            part(vec![check("lean-tests 1/2", true)]),
+            part(vec![check("lean-tests 2/2", true)]),
+        ];
+        let v = merge(tag, &sha, &parts);
+        assert_eq!(verdict_holds(&v, tag, &sha, &REQUIRED_CHECKS), Ok(()));
+        assert!(verdict_holds(&v, tag, &"b".repeat(40), &REQUIRED_CHECKS).is_err());
+        assert!(verdict_holds(&v, "v4.35.0-slean.1.10.0", &sha, &REQUIRED_CHECKS).is_err());
+        // A missing part, a failed part, a missing check, a verdict of another commit.
+        let v = merge(tag, &sha, &parts[..3]);
+        let e = verdict_holds(&v, tag, &sha, &REQUIRED_CHECKS).unwrap_err();
+        assert!(e.contains("lean-tests") && e.contains("2/2"), "{e}");
+        let mut failing = parts.clone();
+        failing[3] = part(vec![check("lean-tests 2/2", false)]);
+        assert!(verdict_holds(&merge(tag, &sha, &failing), tag, &sha, &REQUIRED_CHECKS).is_err());
+        let v = merge(tag, &sha, &parts[1..]);
+        let e = verdict_holds(&v, tag, &sha, &REQUIRED_CHECKS).unwrap_err();
+        assert!(e.contains("did not run crate-tests"), "{e}");
+        let mut other = parts.clone();
+        other[0].commit = "c".repeat(40);
+        assert!(verdict_holds(&merge(tag, &sha, &other), tag, &sha, &REQUIRED_CHECKS).is_err());
+        assert_eq!(parse_shard("lean-tests 3/2"), None);
+        assert_eq!(run_name(tag, &sha), format!("gate {tag} at {sha}"));
+    }
+
+    /// spec 035 FR35: `git log` [`LOG_FORMAT`] output reads back as its commits, bodies with
+    /// their trailers.
+    #[test]
+    fn a_log_reads_back_as_its_commits() {
+        let text = "first\x1fbody one\n\nSoundness-Fix: #1\n\x1e\nsecond\x1f\x1e\n";
+        let log = parse_log(text);
+        assert_eq!(log.len(), 2);
+        assert_eq!(log[0].subject, "first");
+        assert_eq!(
+            trailer_ids(&log[0], TRAILER).collect::<Vec<_>>(),
+            vec!["#1"]
+        );
+        assert_eq!(log[1], commit("second", ""));
+    }
+}
