@@ -811,7 +811,7 @@ pub fn match_against_query_match_decl_q(
     match crate::data::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
         query.identifier(),
         identifier,
-        0.2,
+        0.1, // `fuzzyMatchScoreWithThreshold?`'s default (`fuzzyMatch`'s is 0.2)
     )
     .get()
     {
@@ -2637,7 +2637,7 @@ pub fn handle_workspace_symbol(
         match crate::data::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
             query.get(),
             &ident,
-            0.2,
+            0.1, // `fuzzyMatchScoreWithThreshold?`'s default (`fuzzyMatch`'s is 0.2)
         )
         .get()
         {

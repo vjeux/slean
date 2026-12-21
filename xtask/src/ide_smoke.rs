@@ -302,6 +302,28 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         }
         Ok(format!("{} items, `double_eq` among them", labels.len()))
     });
+    step(&mut steps, "lsp: workspace symbols", || {
+        // spec 042 FR9: an identifier whose fuzzy score passes `fuzzyMatchScoreWithThreshold?`'s
+        // default threshold, 0.1, is a match: `groundMap`'s 0.164 for `List.map`, which stock Lean
+        // lists. The library's references load in the background: asked until they are there.
+        let want = "Lean.Compiler.LCNF.DetectState.groundMap";
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let id = lsp.request("workspace/symbol", json!({"query": "List.map"}))?;
+            let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+            let names: Vec<&str> = v["result"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|s| s["name"].as_str()).collect())
+                .unwrap_or_default();
+            if names.contains(&want) {
+                return Ok(format!("{} symbols, `{want}` among them", names.len()));
+            }
+            if Instant::now() >= deadline {
+                return Err(format!("no `{want}` among {} symbols", names.len()));
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
     step(&mut steps, "lsp: $/cancelRequest", || {
         // A wait for a version that never comes, cancelled. Lean's server forgets a cancelled
         // request (stock v4.36.0 never answers this one; LSP allows an error -32800 instead), and
