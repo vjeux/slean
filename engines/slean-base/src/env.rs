@@ -162,6 +162,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
     ),
     e(
+        "interp-env",
+        "When compiled code's call back or a stub closure finds no environment holding the declaration it runs and raises `unknown declaration` (spec 044 FR33): the site, the declaration, the bound session, the thread's active interpreter's and the session's recorded environment (whether each holds it), and how many recorded and registered environments there were and how many held it.",
+    ),
+    e(
         "aot",
         "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
     ),
