@@ -2061,7 +2061,7 @@ fn run(
     }
     let fallback = move |n: &Obj| -> Option<Obj> {
         let n = <Name as Value>::cast_ref(n);
-        crate::env::environment::find_for_engine(&menv, n, false)
+        crate::env::environment::find(&menv, n, false)
             .map(|c| c.into_obj())
             .or_else(|| foreign::added(n))
     };
@@ -2323,7 +2323,8 @@ fn run(
                     }
                     // not a Lean exception: the engine's own decline (`slean_kernel::R`)
                     Err(err) => {
-                        stop = native_stop(chk);
+                        let thrown = super::infer_throw(chk, &err);
+                        stop = native_stop(chk, thrown);
                         Out::Declined(err.msg.clone())
                     }
                     Ok(res) => match promoted(chk, &mut s, res, cache_start) {
@@ -2410,16 +2411,20 @@ fn run(
 }
 
 /// The stop the engine recorded before its decline (`DefEqStop`: the maximum recursion depth, the
-/// heartbeats, an interrupt; an unknown constant), as the effects [`flush_native_effects`] throws
-/// as Lean's exception: Meta's run of the call would have thrown it where the engine stopped.
-fn native_stop(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Box<NativeEffects>> {
+/// heartbeats, an interrupt; an unknown constant; a failed inference), as the effects
+/// [`flush_native_effects`] throws as Lean's exception: Meta's run of the call would have thrown it
+/// where the engine stopped.
+fn native_stop(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    infer_throw: Option<super::InferFailed>,
+) -> Option<Box<NativeEffects>> {
     let defeq_stop = chk.ctx.defeq_stop.take();
     let unknown_const = chk
         .ctx
         .unknown_const
         .take()
         .map(|c| chk.ctx.name_obj(&chk.st, c));
-    if defeq_stop.is_none() && unknown_const.is_none() {
+    if defeq_stop.is_none() && unknown_const.is_none() && infer_throw.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2435,6 +2440,7 @@ fn native_stop(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<B
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
         unknown_const,
+        infer_throw,
     }))
 }
 

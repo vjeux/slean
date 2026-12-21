@@ -17,7 +17,7 @@ use crate::{ArenaCtx, InferFailure, beta_rev, decline};
 
 /// Meta's `inferType` failing at `failure`: the question declines with `why`, what Meta throws
 /// there recorded ([`crate::MCtx::infer_failure`]).
-fn fail<C: ArenaCtx, T>(
+pub(crate) fn fail<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     failure: InferFailure,
     why: &'static str,
@@ -91,11 +91,7 @@ fn infer_const_type<C: ArenaCtx>(
             "inferType: an unknown constant",
         );
     };
-    let is_thm = matches!(*info, ConstantInfo::Thm(_));
-    let (mut ps, mut ty) = (info.cval().level_params.clone(), info.cval().ty);
-    if is_thm && let Some(sig) = C::theorem_signature(chk, c) {
-        (ps, ty) = sig;
-    }
+    let (ps, ty) = const_val(chk, c, &info);
     let us = chk.st.levels(ls).to_vec();
     if ps.len() != us.len() {
         return fail(
@@ -108,6 +104,18 @@ fn infer_const_type<C: ArenaCtx>(
         return Ok(ty);
     }
     Ok(crate::level::instantiate_level_params(chk, ty, &ps, &us))
+}
+
+/// `getConstVal c`'s universe parameters and type: a theorem's are Meta's signature
+/// ([`ArenaCtx::theorem_signature`]), the loaded declaration's otherwise.
+pub(crate) fn const_val<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    c: NameId,
+    info: &ConstantInfo,
+) -> (Vec<NameId>, ExprId) {
+    let sig = matches!(info, ConstantInfo::Thm(_)).then(|| C::theorem_signature(chk, c));
+    sig.flatten()
+        .unwrap_or_else(|| (info.cval().level_params.clone(), info.cval().ty))
 }
 
 /// `inferAppType f args`
