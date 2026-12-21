@@ -837,34 +837,83 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
     // the value lives as long as the thunk.
     unsafe {
         let th = lean_to_thunk(t);
-        let c = (*th)
-            .m_closure
-            .swap(core::ptr::null_mut(), Ordering::SeqCst);
-        if !c.is_null() {
-            let r = lean_apply_1(c, lean_box(0));
-            let rc = lean_internal_get_rc(t);
-            if rc <= 0 && lean_is_never_freed(t) {
-                // spec 010 FR36: a thunk never freed (persistent, as the imported environment's lazy
-                // states are, or sticky) keeps its value, and so everything the value reaches,
-                // until the process ends: the value is frozen (no count kept) rather than marked
-                // multi-threaded, so that the threads reading it touch no count (marked, each of
-                // their references costs an atomic operation)
-                freeze_persistent(r);
-            } else {
-                lean_mark_mt(r);
+        loop {
+            let c = (*th)
+                .m_closure
+                .swap(core::ptr::null_mut(), Ordering::SeqCst);
+            if !c.is_null() {
+                return force_thunk(t, th, c);
             }
-            (*th).m_value.store(r, Ordering::SeqCst);
-            r
-        } else {
-            // Another thread is executing the closure.
+            // Another thread is executing the closure: its value, once stored, or the closure
+            // again, put back when its run unwound (spec 010 FR62), which this thread then runs.
             loop {
                 let v = (*th).m_value.load(Ordering::SeqCst);
                 if !v.is_null() {
                     return v;
                 }
+                if !(*th).m_closure.load(Ordering::SeqCst).is_null() {
+                    break;
+                }
                 std::thread::yield_now();
             }
         }
+    }
+}
+
+/// [`lean_thunk_get_core`] on the thread that took the thunk's closure `c` out: runs it and stores
+/// its value.
+///
+/// # Safety
+/// `th` is the live thunk `t`, whose closure `c` (owned) this thread swapped out.
+unsafe fn force_thunk(
+    t: b_lean_obj_arg,
+    th: *mut lean_thunk_object,
+    c: lean_obj_arg,
+) -> b_lean_obj_res {
+    // spec 010 FR62: a closure whose run unwinds (a build that unwinds: dev, test, gate; a release
+    // aborts on a panic, spec 010 DEC-4) is put back, with a reference of its own taken before the
+    // run consumes the thunk's, so that the next force runs it again: the threads waiting for the
+    // value would otherwise wait forever for one that no thread stores any more.
+    #[cfg(panic = "unwind")]
+    struct PutBack {
+        th: *mut lean_thunk_object,
+        c: lean_obj_arg,
+    }
+    #[cfg(panic = "unwind")]
+    impl Drop for PutBack {
+        fn drop(&mut self) {
+            // SAFETY: the guard's own reference to the closure moves into the slot it came from,
+            // which no thread fills meanwhile (it stays empty while a run holds the closure).
+            unsafe { (*self.th).m_closure.store(self.c, Ordering::SeqCst) };
+        }
+    }
+    // SAFETY: the caller's contract; `apply_1` consumes the reference the thunk held.
+    unsafe {
+        #[cfg(panic = "unwind")]
+        let put_back = {
+            lean_inc(c);
+            PutBack { th, c }
+        };
+        let r = lean_apply_1(c, lean_box(0));
+        #[cfg(panic = "unwind")]
+        {
+            let c = put_back.c;
+            core::mem::forget(put_back);
+            lean_dec(c);
+        }
+        let rc = lean_internal_get_rc(t);
+        if rc <= 0 && lean_is_never_freed(t) {
+            // spec 010 FR36: a thunk never freed (persistent, as the imported environment's lazy
+            // states are, or sticky) keeps its value, and so everything the value reaches,
+            // until the process ends: the value is frozen (no count kept) rather than marked
+            // multi-threaded, so that the threads reading it touch no count (marked, each of
+            // their references costs an atomic operation)
+            freeze_persistent(r);
+        } else {
+            lean_mark_mt(r);
+        }
+        (*th).m_value.store(r, Ordering::SeqCst);
+        r
     }
 }
 
