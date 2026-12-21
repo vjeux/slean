@@ -43,6 +43,8 @@ pub enum Error {
     Pack(PackError),
     /// An object a pack cannot hold (a closure, an external object).
     Unstorable(String),
+    /// A part's file could not be written: its path and why ([`for_each_module_file`]).
+    Write(String),
 }
 
 impl fmt::Display for Error {
@@ -51,6 +53,7 @@ impl fmt::Display for Error {
             Error::Olean(e) => write!(f, "{e}"),
             Error::Pack(e) => write!(f, "{e}"),
             Error::Unstorable(m) => write!(f, "cannot be stored in a pack: {m}"),
+            Error::Write(m) => write!(f, "{m}"),
         }
     }
 }
@@ -1069,15 +1072,39 @@ fn check_const_info(tt: &TermTables<'_>, ci: &ConstantInfo<NameId, ExprId>) -> R
 /// The part files of every module of `pack`, in order (each module's data parts, then its IR
 /// parts), as Lean writes them.
 pub fn module_files(pack: &Pack) -> Result<Vec<(PartInfo, Vec<u8>)>> {
-    files_of(pack, &|_| true)
+    let mut out = Vec::new();
+    files_of(pack, &|_| true, &mut |p, b| {
+        out.push((p.clone(), b));
+        Ok(())
+    })?;
+    Ok(out)
 }
 
 /// [`module_files`] of one module of `pack` (its module row): what its own module pack gives back.
 pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8>)>> {
-    files_of(pack, &|p| p.module == module)
+    let mut out = Vec::new();
+    files_of(pack, &|p| p.module == module, &mut |p, b| {
+        out.push((p.clone(), b));
+        Ok(())
+    })?;
+    Ok(out)
 }
 
-fn files_of(pack: &Pack, select: &dyn Fn(&PartInfo) -> bool) -> Result<Vec<(PartInfo, Vec<u8>)>> {
+/// spec 035 FR16: [`module_files`], each file given to `f` once written, in the same order, so
+/// that a caller writing them out holds one at a time (a hydrated Mathlib object held all of them:
+/// 25 GB). An error of `f` stops it.
+pub fn for_each_module_file(
+    pack: &Pack,
+    mut f: impl FnMut(&PartInfo, Vec<u8>) -> Result<()>,
+) -> Result<()> {
+    files_of(pack, &|_| true, &mut f)
+}
+
+fn files_of(
+    pack: &Pack,
+    select: &dyn Fn(&PartInfo) -> bool,
+    give: &mut dyn FnMut(&PartInfo, Vec<u8>) -> Result<()>,
+) -> Result<()> {
     let tt = TermTables::of(pack)?;
     let store = Store::new();
     let mut b = store.builder();
@@ -1088,114 +1115,121 @@ fn files_of(pack: &Pack, select: &dyn Fn(&PartInfo) -> bool) -> Result<Vec<(Part
         .collect();
     let consts = pack.consts()?;
     let lists = pack.lists()?;
-    let values = pack.values()?;
-    let mut enc = Encoder::new(&b);
-    // Every typed reference the value rows hold, encoded ahead: the graph is read-only.
-    let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
-    for v in 0..values.len() {
-        for r in values.get(v)?.fields() {
-            let r = r?;
-            let w = r.encode();
-            if typed.contains_key(&w) {
-                continue;
-            }
-            tt.check_ref(r)?;
-            let c = match r {
-                Ref::Name(n) => enc.name(NameId(n)),
-                Ref::Expr(e) => enc.expr(ExprId(e))?.0,
-                Ref::Level(l) => enc.level(slean_term::LevelId(l))?.0,
-                Ref::Str(s) => enc.str_id(slean_term::StrId(s)),
-                _ => continue,
-            };
-            typed.insert(w, c);
-        }
-    }
-    // Each part's `ModuleData`: its constants and names through the encoder, the rest rows.
-    let mut built: Vec<Node<'static, PId>> = Vec::new();
-    let mut roots = Vec::with_capacity(parts.len());
-    let push = |built: &mut Vec<Node<'static, PId>>, n: Node<'static, PId>| {
-        built.push(n);
-        Child::Obj(PId::Built(built.len() as u32 - 1))
-    };
-    for p in &parts {
-        let (mut cs, mut ns) = (Vec::new(), Vec::new());
-        for id in p.consts.0..p.consts.1 {
-            let row = consts.get(id)?;
-            let ci = const_info(&row, &lists, &values)?;
-            check_const_info(&tt, &ci)?;
-            tt.check_name(row.name)?;
-            cs.push(lift(enc.constant(&ci)?));
-            ns.push(lift(enc.name(NameId(row.name))));
-        }
-        let mut extra = Vec::new();
-        for n in lists.get(p.extra)? {
-            tt.check_name(n)?;
-            extra.push(lift(enc.name(NameId(n))));
-        }
-        let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
-            if v == NONE {
-                push(built, Node::Array(Vec::new()))
-            } else {
-                Child::Obj(PId::Val(v))
-            }
-        };
-        let imports = row_or_empty(&mut built, p.imports);
-        let entries = row_or_empty(&mut built, p.entries);
-        let names = push(&mut built, Node::Array(ns));
-        let constants = push(&mut built, Node::Array(cs));
-        let extra = push(&mut built, Node::Array(extra));
-        let scalars: &'static [u8] = if p.is_module {
-            &[1, 0, 0, 0, 0, 0, 0, 0]
-        } else {
-            &[0; 8]
-        };
-        roots.push(push(
-            &mut built,
-            Node::Ctor {
-                tag: 0,
-                fields: vec![imports, names, constants, extra, entries],
-                scalars,
-            },
-        ));
-    }
-    let graph = PackGraph {
-        enc: &enc,
-        values,
-        typed,
-        built,
-    };
-    let mut out = Vec::with_capacity(parts.len());
     // Each module's data parts are one chain of files and its IR parts another; a package pack
     // holds its modules' parts in order, so a part at the first level of its kind starts a chain.
-    let mut chains: Vec<Vec<usize>> = Vec::new();
-    for (i, p) in parts.iter().enumerate() {
+    let mut chains: Vec<Vec<&PartInfo>> = Vec::new();
+    for p in &parts {
         if chains.is_empty() || p.level == Level::Exported as u8 || p.level == Level::Ir as u8 {
             chains.push(Vec::new());
         }
-        chains.last_mut().expect("a chain").push(i);
+        chains.last_mut().expect("a chain").push(p);
     }
+    // spec 035 FR13: each chain's objects encoded by an encoder of its own, dropped once its files
+    // are written (one encoder of every part's objects held a Mathlib object's: 19 GB).
     for chain in chains {
-        let Some(&first) = chain.first() else {
-            continue;
+        let values = pack.values()?;
+        let mut enc = Encoder::new(&b);
+        // Every typed reference the value rows the chain's parts reach hold, encoded ahead: the
+        // graph is read-only.
+        let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
+        let mut seen = rustc_hash::FxHashSet::default();
+        let mut rows: Vec<u32> = chain.iter().flat_map(|p| [p.imports, p.entries]).collect();
+        while let Some(v) = rows.pop() {
+            if v == NONE || !seen.insert(v) {
+                continue;
+            }
+            for r in values.get(v)?.fields() {
+                let r = r?;
+                if let Ref::Value(c) | Ref::Nat(c) = r {
+                    rows.push(c);
+                    continue;
+                }
+                let w = r.encode();
+                if typed.contains_key(&w) {
+                    continue;
+                }
+                tt.check_ref(r)?;
+                let c = match r {
+                    Ref::Name(n) => enc.name(NameId(n)),
+                    Ref::Expr(e) => enc.expr(ExprId(e))?.0,
+                    Ref::Level(l) => enc.level(slean_term::LevelId(l))?.0,
+                    Ref::Str(s) => enc.str_id(slean_term::StrId(s)),
+                    _ => continue,
+                };
+                typed.insert(w, c);
+            }
+        }
+        // Each part's `ModuleData`: its constants and names through the encoder, the rest rows.
+        let mut built: Vec<Node<'static, PId>> = Vec::new();
+        let mut roots = Vec::with_capacity(chain.len());
+        let push = |built: &mut Vec<Node<'static, PId>>, n: Node<'static, PId>| {
+            built.push(n);
+            Child::Obj(PId::Built(built.len() as u32 - 1))
         };
-        let mut c = Compactor::new(parts[first].base_addr);
+        for p in &chain {
+            let (mut cs, mut ns) = (Vec::new(), Vec::new());
+            for id in p.consts.0..p.consts.1 {
+                let row = consts.get(id)?;
+                let ci = const_info(&row, &lists, &values)?;
+                check_const_info(&tt, &ci)?;
+                tt.check_name(row.name)?;
+                cs.push(lift(enc.constant(&ci)?));
+                ns.push(lift(enc.name(NameId(row.name))));
+            }
+            let mut extra = Vec::new();
+            for n in lists.get(p.extra)? {
+                tt.check_name(n)?;
+                extra.push(lift(enc.name(NameId(n))));
+            }
+            let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
+                if v == NONE {
+                    push(built, Node::Array(Vec::new()))
+                } else {
+                    Child::Obj(PId::Val(v))
+                }
+            };
+            let imports = row_or_empty(&mut built, p.imports);
+            let entries = row_or_empty(&mut built, p.entries);
+            let names = push(&mut built, Node::Array(ns));
+            let constants = push(&mut built, Node::Array(cs));
+            let extra = push(&mut built, Node::Array(extra));
+            let scalars: &'static [u8] = if p.is_module {
+                &[1, 0, 0, 0, 0, 0, 0, 0]
+            } else {
+                &[0; 8]
+            };
+            roots.push(push(
+                &mut built,
+                Node::Ctor {
+                    tag: 0,
+                    fields: vec![imports, names, constants, extra, entries],
+                    scalars,
+                },
+            ));
+        }
+        let graph = PackGraph {
+            enc: &enc,
+            values,
+            typed,
+            built,
+        };
+        let mut c = Compactor::new(chain[0].base_addr);
         // A pack's terms are hash-consed: equal bignums are one, as the files' objects are once
         // every bignum equal by value is shared (Lean writes each heap bignum once per identity).
         c.share_mpz = true;
-        for i in chain {
-            let p = &parts[i];
+        for (p, root) in chain.iter().zip(roots) {
             let bytes = c.write_part(
                 &graph,
-                roots[i],
+                root,
                 &p.lean_version,
                 &p.githash,
                 p.flags,
                 p.version,
             )?;
-            out.push((p.clone(), bytes));
+            give(p, bytes)?;
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The suffix of a part file of `level` (spec 017 DEC-9's levels: the data parts, then the IR
