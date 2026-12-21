@@ -615,6 +615,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             eprintln!("pre-push: documentation only (no spec changed): nothing to check");
         }
+        // spec 004 FR65: the ratchet's table is under perf/, which the documentation lane takes;
+        // a change to it still may not raise or drop a ceiling.
+        if changed.lines().any(|f| f == crate::stage5_ratchet::TSV) {
+            crate::stage5_ratchet::pre_push(&base_ref)?;
+        }
         phases.finish();
         return Ok(());
     }
@@ -628,9 +633,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     phases.start("spec");
     let touched: Vec<String> = changed.lines().map(str::to_string).collect();
     let thread_locals = touches_thread_locals(&base_ref, &touched);
+    let ratchet_base = base_ref.clone();
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
+        // spec 004 FR65: Stage 4–5's line ratchet (a fraction of a second).
+        crate::stage5_ratchet::pre_push(&ratchet_base)?;
         // spec 003 FR1 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
         eprintln!("pre-push: unsafe-report --check");
         crate::unsafe_report::run(&["--check".to_string()])?;

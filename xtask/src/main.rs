@@ -92,6 +92,7 @@ mod shared_lib;
 mod slean_format;
 mod snapshot;
 mod specs;
+mod stage5_ratchet;
 mod startup;
 mod stdlib;
 mod stock_lean;
@@ -125,6 +126,7 @@ fn usage() -> String {
         perf::USAGE,
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
+        stage5_ratchet::USAGE,
         push::USAGE,
         merge_lines::USAGE,
         release::USAGE,
@@ -229,6 +231,7 @@ fn main() {
         Some("push") => push::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
+        Some("stage5-ratchet") => stage5_ratchet::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
         Some("submit") => lander::submit(args),
