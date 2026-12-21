@@ -671,6 +671,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else {
             #[cfg(feature = "nbe-stats")]
             let t = std::time::Instant::now();
+            // A new session for the block checker once the blocks before grew it past its limit,
+            // as for a block `add_inductive_decoded` checks (spec 014 FR17): its overlay and values
+            // otherwise grew with every block the worker checked (the arena Mathlib export at
+            // -j 4: 0.2 GB of the peak).
+            self.blk_with_room();
             let r = self.check_generated(decls, k);
             #[cfg(feature = "nbe-stats")]
             {
@@ -1643,6 +1648,49 @@ mod tests {
         assert_eq!(w.vk.lctx.len(), 0, "no local for an arrow");
         w.check(&decls, 1).expect("a dependent function type");
         assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
+    }
+
+    /// spec 014 FR17: the block checker of an export's check starts a new session once the
+    /// blocks before grew its overlay past its limit, as for a block `add_inductive_decoded`
+    /// checks: its overlay and values otherwise grew with every block a worker checked.
+    #[test]
+    fn an_export_s_block_checker_starts_a_new_session_past_its_limit() {
+        // On a thread with the stack room a check takes.
+        std::thread::Builder::new()
+            .stack_size(256 << 20)
+            .spawn(|| {
+                let text = include_str!("../../tests/data/closed-values.ndjson");
+                let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("the export");
+                let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+                let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+                let mut w: Worker<'_> =
+                    Worker::with_loader(&ex.store, &env, super::super::Buffers::small(), &loading);
+                w.set_stack_room(128 << 20);
+                let blocks: Vec<usize> = (0..ex.decls.len())
+                    .filter(|&k| matches!(ex.decls[k], ExportDecl::Inductive { .. }))
+                    .collect();
+                assert!(blocks.len() >= 2, "two inductive blocks");
+                let limit = w.block_limit();
+                for k in 0..ex.decls.len() {
+                    if k == blocks[1] {
+                        // The blocks before left the block checker's overlay past its limit.
+                        let b = w.blk();
+                        let mut i = 1 << 20;
+                        while b.st.num_local_exprs() <= limit {
+                            b.st.mk_bvar(i);
+                            i += 1;
+                        }
+                    }
+                    w.check(&ex.decls, k).expect("accepted");
+                    if k == blocks[1] {
+                        let held = w.blk().st.num_local_exprs();
+                        assert!(held < limit, "a new session: {held} terms");
+                    }
+                }
+            })
+            .expect("a thread")
+            .join()
+            .expect("the check");
     }
 
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
