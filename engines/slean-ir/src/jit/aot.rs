@@ -76,14 +76,28 @@ pub struct Unit {
 struct LocalConst {
     /// The variable holding its value.
     value: DataId,
-    /// The once-cell guarding its computation and its computing function, unless an `[init]`
-    /// initializer sets it.
-    once: Option<(DataId, FuncId)>,
+    /// The functions computing it once, unless an `[init]` initializer sets it: its once cell is
+    /// in its variable, after the value ([`ONCE_CELL`]).
+    once: Option<Once>,
     ty: IrType,
     closed: bool,
     /// spec 015 FR56: its value when its body builds it from literals alone.
     ground: Option<Ground>,
 }
+
+/// spec 015 FR57: how a constant this object computes once is computed: its initializer (its body),
+/// and its cold function, which the code reading it calls directly the first time and which runs
+/// the initializer under the once cell (`lean_*_once_cold`), so that the code reading it refers to
+/// one address, its variable's.
+#[derive(Clone, Copy)]
+struct Once {
+    init: FuncId,
+    cold: FuncId,
+}
+
+/// spec 015 FR57: the offset of a once-computed constant's once cell (`lean_once_cell_t`, 8 bytes)
+/// in its 16-byte variable, after the value.
+const ONCE_CELL: i32 = 8;
 
 /// spec 015 FR56: the value of a constant whose body builds it from literals, constructors and
 /// other such constants alone (Lean's `SimpleGroundExpr`, which Lean's compiler keeps in no file):
@@ -643,11 +657,11 @@ impl Translator<'_, '_> {
                 Some(Ground::Scalar(b)) => return Ok(self.b.ins().iconst(ty, b as i64)),
                 None => {}
             }
-            let value = self.data_addr(c.value);
-            let Some((cell, init)) = c.once else {
+            let Some(once) = c.once else {
+                let value = self.data_addr(c.value);
                 return Ok(self.b.ins().load(ty, NOTRAP, value, 0));
             };
-            return Ok(self.once(value, cell, init, &c.ty));
+            return Ok(self.once_local(c.value, once, &c.ty));
         }
         let Some(decl) = self.jit.env.decl(f) else {
             // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
@@ -690,9 +704,8 @@ impl Translator<'_, '_> {
     /// here.
     pub(super) fn once_constant_value(&mut self, f: &Name) -> Option<ir::Value> {
         let c = self.jit.unit().consts.get(&intern(f)).cloned()?;
-        let (cell, init) = c.once?;
-        let value = self.data_addr(c.value);
-        Some(self.once(value, cell, init, &c.ty))
+        let once = c.once?;
+        Some(self.once_local(c.value, once, &c.ty))
     }
 
     /// The address of `sym`, which another module of the library defines, through this object's
@@ -750,6 +763,38 @@ impl Translator<'_, '_> {
                 &[value, cell, fp],
             )
             .unwrap();
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// spec 015 FR57: the value of the constant whose variable is `value`, computed once
+    /// ([`Once`]): the value its variable holds once the once cell after it ([`ONCE_CELL`]) says it
+    /// is computed, else the one its cold function computes, called directly: one address for both
+    /// reads, and none other in the code reading it.
+    fn once_local(&mut self, value: DataId, once: Once, t: &IrType) -> ir::Value {
+        let ty = cl_ty(t);
+        let base = self.data_addr(value);
+        let cell = self.b.ins().iadd_imm_s(base, ONCE_CELL as i64);
+        // spec 015 FR38: `lean_once_cell_t.state`, at the cell's start
+        let state = super::acquire_flag(&mut self.b, types::I32, cell);
+        let ready = self
+            .b
+            .ins()
+            .icmp_imm_s(ir::condcodes::IntCC::Equal, state, 1);
+        let fast = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, ty);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(ready, fast, &[], slow, &[]);
+        self.b.switch_to_block(fast);
+        let v = self.b.ins().load(ty, NOTRAP, base, 0);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let fr = self.func_ref(once.cold);
+        let call = self.b.ins().call(fr, &[]);
+        let v = self.b.inst_results(call)[0];
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
@@ -1066,6 +1111,9 @@ fn compile_module_with(
     // Declarations first, so that bodies can refer to any of them.
     let mut funcs = Vec::new();
     let mut consts = Vec::new();
+    // spec 015 FR57: the cold functions of the constants computed once, defined with their
+    // initializers.
+    let mut colds: Vec<(Name, DataId, Once, IrType, ir::Signature)> = Vec::new();
     // spec 015 FR56: the constants whose bodies build them from literals alone, laid out as static
     // data, each once the constants it reads are (a pass over the others until none is added);
     // never one an initializer sets. Not in an executable, whose layout passes (`opt::flat_layout`)
@@ -1139,23 +1187,29 @@ fn compile_module_with(
                 stats.constants += 1;
                 continue;
             }
-            let value = jit.declare_data(&sym, linkage, size_of(&ty), true)?;
             // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
             // when the module is initialized as builtin, else the constant is computed from its
-            // body when used, as the interpreter does for imported modules.
-            let once = if regular_init.contains(n) {
-                None
-            } else {
-                let cell =
-                    jit.declare_data(&format!("_slean_once_{sym}"), Linkage::Local, 8, true)?;
+            // body when used, as the interpreter does for imported modules (its once cell after its
+            // value in its variable, spec 015 FR57).
+            let computed = !regular_init.contains(n);
+            let size = if computed { 16 } else { size_of(&ty) };
+            let value = jit.declare_data(&sym, linkage, size, true)?;
+            let once = if computed {
                 let mut sig = jit.m().make_signature();
                 sig.returns.push(super::abi_param(&ty));
                 let init = jit
                     .m()
                     .declare_function(&format!("_init_{sym}"), Linkage::Local, &sig)
                     .map_err(|e| e.to_string())?;
-                consts.push((d.clone(), init, sig));
-                Some((cell, init))
+                let cold = jit
+                    .m()
+                    .declare_function(&format!("_slean_cold_{sym}"), Linkage::Local, &sig)
+                    .map_err(|e| e.to_string())?;
+                consts.push((d.clone(), init, sig.clone()));
+                colds.push((n.clone(), value, Once { init, cold }, ty.clone(), sig));
+                Some(Once { init, cold })
+            } else {
+                None
             };
             jit.unit().consts.insert(
                 intern(n),
@@ -1502,6 +1556,24 @@ fn compile_module_with(
         let r = jit.define_as(&d_eff, *init, sig.clone());
         jit.flat_ann = Default::default();
         r?;
+    }
+    for (n, value, once, ty, sig) in colds {
+        define_with(&mut jit, once.cold, sig, &n, |t, _| {
+            let base = t.data_addr(value);
+            let cell = t.b.ins().iadd_imm_s(base, ONCE_CELL as i64);
+            let fr = t.func_ref(once.init);
+            let fp = t.b.ins().func_addr(types::I64, fr);
+            let v = t
+                .c_call(
+                    once_fn(&ty),
+                    &[types::I64, types::I64, types::I64],
+                    cl_ty(&ty),
+                    &[base, cell, fp],
+                )
+                .unwrap();
+            t.b.ins().return_(&[v]);
+            Ok(())
+        })?;
     }
     jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
@@ -2230,10 +2302,10 @@ fn init_fn(
                     }
                     // A `[builtin_init]` constant also has a once-cell (its body computes it
                     // when not initialized as builtin): mark it computed.
-                    if let Some((cell, _)) = c.once {
-                        let cell = f.t.data_addr(cell);
+                    if c.once.is_some() {
+                        let base = f.t.data_addr(c.value);
                         let one = f.t.b.ins().iconst(types::I32, 1);
-                        f.t.b.ins().store(NOTRAP, one, cell, 0);
+                        f.t.b.ins().store(NOTRAP, one, base, ONCE_CELL);
                     }
                     f.t.dec(res, false);
                 }
@@ -2261,9 +2333,8 @@ fn init_fn(
                 .collect();
             consts.sort_by_cached_key(|(d, _)| d.to_string());
             for (_, c) in consts {
-                let (cell, init) = c.once.unwrap();
-                let value = f.t.data_addr(c.value);
-                f.t.once(value, cell, init, &c.ty);
+                let once = c.once.unwrap();
+                f.t.once_local(c.value, once, &c.ty);
             }
             let ok = f.ok_unit();
             f.t.b.ins().return_(&[ok]);

@@ -937,11 +937,11 @@ fn a_ground_constant_is_static_data() {
         "Tpkg.small's tree is static data"
     );
     assert!(
-        !has(&names, "_slean_once_", "Tpkg_small"),
+        !has(&names, "_slean_cold_", "Tpkg_small"),
         "no once cell for Tpkg.small"
     );
     assert!(
-        has(&names, "_slean_once_", "Tpkg_computed"),
+        has(&names, "_slean_cold_", "Tpkg_computed"),
         "Tpkg.computed keeps its once cell"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -952,19 +952,20 @@ fn a_ground_constant_is_static_data() {
         "an executable's object lays out no constant"
     );
     assert!(
-        has(&names, "_slean_once_", "Tpkg_small"),
+        has(&names, "_slean_cold_", "Tpkg_small"),
         "Tpkg.small keeps its once cell there"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 015 FR57: a function refers to each symbol once, so that the reads of one address are one
-/// value: compile_bench deriv's `Expr.mul` (a loop, its tail calls jumps) reads the closed term
-/// `Expr.pown._closed_0` (`Int.ofNat 0`) in four places, and its code loads the address of that
-/// term's once cell (through the GOT) twice, once in each of the two branches that read it, where a
-/// reference per read loaded it at each of the four (each address hoisted out of the loop on its
-/// own and kept, spilled, across it in the linked program: 18 at `Expr.mul`'s entry; deriv took 7%
-/// more instructions).
+/// spec 015 FR57: a function refers to each symbol once, and to one per constant it reads: compile_bench
+/// deriv's `Expr.mul` (a loop, its tail calls jumps) reads the closed term `Expr.pown._closed_0`
+/// (`Int.ofNat 0`) in four places, and its code loads the address of that term's variable (its
+/// value, then its once cell) at most twice, once in each of the two branches that read it, and
+/// never its initializer's, which the term's cold function calls. A reference per read loaded the
+/// value's, the once cell's and the initializer's addresses at each read (each hoisted out of the
+/// loop on its own and kept, spilled, across it in the linked program: 18 at `Expr.mul`'s entry;
+/// deriv took 7% more instructions).
 #[test]
 fn a_function_refers_to_each_symbol_once() {
     use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
@@ -978,18 +979,25 @@ fn a_function_refers_to_each_symbol_once() {
         .expect("Expr.mul");
     let section = file.section_by_index(f.section_index().unwrap()).unwrap();
     let (start, end) = (f.address(), f.address() + f.size());
-    let loads = section
-        .relocations()
-        .filter(|(off, r)| {
-            (start..end).contains(off)
-                && matches!(r.target(), RelocationTarget::Symbol(i)
-                    if file.symbol_by_index(i).ok().and_then(|s| s.name().ok())
-                        == Some("_slean_once_lp_tpkg_Expr_pown___closed__0"))
-        })
-        .count();
+    let loads = |sym: &str| {
+        section
+            .relocations()
+            .filter(|(off, r)| {
+                (start..end).contains(off)
+                    && matches!(r.target(), RelocationTarget::Symbol(i)
+                        if file.symbol_by_index(i).ok().and_then(|s| s.name().ok()) == Some(sym))
+            })
+            .count()
+    };
+    let variable = loads("lp_tpkg_Expr_pown___closed__0");
     assert!(
-        (1..=2).contains(&loads),
-        "{loads} loads of the address of Expr.pown._closed_0's once cell in Expr.mul"
+        (1..=2).contains(&variable),
+        "{variable} loads of the address of Expr.pown._closed_0's variable in Expr.mul"
+    );
+    assert_eq!(
+        loads("_init_lp_tpkg_Expr_pown___closed__0"),
+        0,
+        "Expr.mul refers to the term's cold function, not to its initializer"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
