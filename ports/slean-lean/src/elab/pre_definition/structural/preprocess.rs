@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/Preprocess.lean` (Copyright
+//! Port of Lean v4.38.0-rc2's `src/Lean/Elab/PreDefinition/Structural/Preprocess.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): the preprocessing of a structurally recursive definition's
 //! body before `elimRecursion`.
 
@@ -40,36 +40,28 @@ pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
         .is_some()
 }
 
-/// Exported `Lean.Elab.Structural.preprocess` (v4.38 pairs `(recFnName, numFixedParams)`).
+/// `Lean.Elab.Structural.preprocess`.
 #[lean_obj::lean_export("Lean.Elab.Structural.preprocess", boxed)]
 pub fn preprocess_export(
     m: &mut CoreM<'_>,
     e: Expr,
     rec_fns: LArray<lean_types::Prod<Name, Nat>>,
 ) -> CoreResult<Expr> {
-    use lean_types::ProdApi as _;
-    let names = LArray::from_vec(rec_fns.iter().map(|p| p.fst().clone()).collect());
-    let num_fixed = rec_fns
-        .get(0)
-        .map_or_else(|| Nat::small(0), |p| p.snd().clone());
-    preprocess(m, e, names, num_fixed)
+    preprocess(m, e, rec_fns)
 }
 
-/// `preprocess e recFnNames numFixedParams`: auxiliary definitions over the recursive calls
-/// unfolded, redexes of the recursive functions beta-reduced, and the `RecApp` markers floated
-/// out of applications.
+/// `preprocess e recFns`: auxiliary definitions over the recursive calls unfolded
+/// (`unfoldIfArgIsAppOf`, `recFns` pairing each recursive function with its number of section or
+/// captured variables), redexes of the recursive functions beta-reduced, and the `RecApp` markers
+/// floated out of applications.
 pub fn preprocess(
     m: &mut CoreM<'_>,
     e: Expr,
-    rec_fn_names: LArray<Name>,
-    num_fixed_params: Nat,
+    rec_fns: LArray<lean_types::Prod<Name, Nat>>,
 ) -> CoreResult<Expr> {
-    let e = crate::meta::transform::exports::unfold_if_arg_is_app_of(
-        m,
-        rec_fn_names.clone(),
-        num_fixed_params,
-        e,
-    )?;
+    use lean_types::ProdApi as _;
+    let rec_fn_names: LArray<Name> = rec_fns.iter().map(|p| p.fst().clone()).collect();
+    let e = crate::meta::transform::unfold_if_arg_is_app_of(m, &rec_fns, &e)?;
     use crate::meta::transform::Step;
     let mut pre = move |_m: &mut CoreM<'_>, e: &Expr| {
         Ok(if should_beta_reduce(e, rec_fn_names.clone()) {

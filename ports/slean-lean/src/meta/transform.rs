@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Transform.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Transform.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `Core.transform` and `Meta.transformWithCache`/`transform`
 //! as Rust traversals over closures (the compiled versions are specialized at each Lean call site,
 //! so Rust ports call these), and the module's concrete transformations (`Core.betaReduce`,
@@ -612,41 +612,47 @@ fn unfold_decls_from_core(
     let installed = bigger_env.clone();
     m.modify_env(|_| installed);
     let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
-        let ExprView::Const { decl_name, us } = e.view() else {
+        let f = e.get_app_fn();
+        let ExprView::Const { decl_name, us } = f.view() else {
             return Ok(Step::Continue(None));
         };
         if crate::env::environment::contains(env.clone(), decl_name.clone(), true) {
-            return Ok(Step::Done(e.clone()));
+            return Ok(Step::Continue(None));
         }
         let Some(info) = crate::meta::imports::environment_find_q(&bigger_env, decl_name) else {
-            return Ok(Step::Done(e.clone()));
+            return Ok(Step::Continue(None));
         };
         if crate::data::vocab::declaration::has_value(&info, true) {
+            // Beta-reduced, as later passes (e.g. functional induction) expect no redexes here.
             let v =
                 crate::env::core_m_ops::instantiate_value_level_params(m, &info, us.clone(), true)?;
-            Ok(Step::Visit(v))
+            let args: LArray<Expr> = e.get_app_args().iter().cloned().collect();
+            Ok(Step::Visit(crate::data::vocab::expr2::beta(v, args)))
         } else {
-            Ok(Step::Done(e.clone()))
+            Ok(Step::Continue(None))
         }
     };
     core_transform(m, e, &mut pre, &mut core_done)
 }
 
-/// `unfoldIfArgIsAppOf.isInterestingArg fnNames numSectionVars a`: an application of one of
-/// `fnNames` to at most `numSectionVars` arguments.
-pub fn is_interesting_arg(fn_names: &LArray<Name>, num_section_vars: &Nat, a: &Expr) -> bool {
-    let ExprView::Const { decl_name, .. } = a.get_app_fn().view() else {
+/// `unfoldIfArgIsAppOf.isInterestingArg fns a`: an application `f x₁ … xₙ` with `(f, k)` in `fns`
+/// and `n ≤ k` (an unsaturated application of `f`: `k` counts its section variables, or the
+/// variables a lifted `let rec` captures).
+pub fn is_interesting_arg(fns: &LArray<lean_types::Prod<Name, Nat>>, a: &Expr) -> bool {
+    use lean_types::ProdApi as _;
+    let f = a.get_app_fn();
+    let ExprView::Const { decl_name, .. } = f.view() else {
         return false;
     };
-    fn_names.iter().any(|f| decl_name == f) && Nat::small(a.get_app_num_args()) <= *num_section_vars
+    let n = Nat::small(a.get_app_num_args());
+    fns.iter().any(|p| decl_name == p.fst() && n <= *p.snd())
 }
 
-/// `unfoldIfArgIsAppOf fnNames numSectionVars e`, not exporting: each theorem applied to an
-/// interesting argument is unfolded and beta-reduced against its arguments.
+/// `unfoldIfArgIsAppOf fns e`, not exporting: each theorem applied to an interesting argument is
+/// unfolded and beta-reduced against its arguments.
 pub fn unfold_if_arg_is_app_of(
     m: &mut CoreM<'_>,
-    fn_names: &LArray<Name>,
-    num_section_vars: &Nat,
+    fns: &LArray<lean_types::Prod<Name, Nat>>,
     e: &Expr,
 ) -> CoreResult<Expr> {
     core_with_exporting(m, false, |m| {
@@ -654,10 +660,7 @@ pub fn unfold_if_arg_is_app_of(
         let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
             if let ExprView::Const { decl_name, us } = e.get_app_fn().view() {
                 let args = e.get_app_args();
-                if args
-                    .iter()
-                    .any(|a| is_interesting_arg(fn_names, num_section_vars, a))
-                {
+                if args.iter().any(|a| is_interesting_arg(fns, a)) {
                     if let Some(info) = crate::meta::imports::environment_find_q(&env, decl_name) {
                         if matches!(
                             info.view(),
@@ -696,40 +699,22 @@ pub mod exports {
         super::unfold_decls_from(m, bigger_env, &e)
     }
     /// `Lean.Meta.unfoldIfArgIsAppOf`.
-    pub fn unfold_if_arg_is_app_of(
-        m: &mut CoreM<'_>,
-        fn_names: LArray<Name>,
-        num_section_vars: Nat,
-        e: Expr,
-    ) -> CoreResult<Expr> {
-        super::unfold_if_arg_is_app_of(m, &fn_names, &num_section_vars, &e)
-    }
-
-    /// Exported `Lean.Meta.unfoldIfArgIsAppOf` (v4.38 pairs `(fnName, numSectionVars)`).
     #[lean_obj::lean_export("Lean.Meta.unfoldIfArgIsAppOf", boxed)]
-    pub fn unfold_if_arg_is_app_of_export(
+    pub fn unfold_if_arg_is_app_of(
         m: &mut CoreM<'_>,
         fns: LArray<lean_types::Prod<Name, Nat>>,
         e: Expr,
     ) -> CoreResult<Expr> {
-        let names = LArray::from_vec(fns.iter().map(|p| p.fst().clone()).collect());
-        let num = fns
-            .get(0)
-            .map_or_else(|| Nat::small(0), |p| p.snd().clone());
-        super::unfold_if_arg_is_app_of(m, &names, &num, &e)
+        super::unfold_if_arg_is_app_of(m, &fns, &e)
     }
 
-    /// `unfoldIfArgIsAppOf.isInterestingArg` (v4.38 pairs `(fnName, numSectionVars)`).
+    /// `unfoldIfArgIsAppOf.isInterestingArg`.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Transform.0.Lean.Meta.unfoldIfArgIsAppOf.isInterestingArg",
         boxed
     )]
     pub fn is_interesting_arg(fns: &LArray<lean_types::Prod<Name, Nat>>, a: Expr) -> bool {
-        let names = LArray::from_vec(fns.iter().map(|p| p.fst().clone()).collect());
-        let num = fns
-            .get(0)
-            .map_or_else(|| Nat::small(0), |p| p.snd().clone());
-        super::is_interesting_arg(&names, &num, &a)
+        super::is_interesting_arg(fns, &a)
     }
     use super::*;
 

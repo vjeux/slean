@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/ArgsPacker.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/ArgsPacker.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: packing the arguments of (mutually) recursive functions into one
 //! `PSigma` of `PSum`s for well-founded recursion, and unpacking, currying and uncurrying them.
 //! `ArgsPacker` is a trivial structure, so its value is `varNamess` itself. `curryParam` and
@@ -224,10 +224,12 @@ pub mod unary {
         go(0, ty, args)
     }
 
-    /// `Unary.unpack arity e`.
-    pub fn unpack(arity: usize, e: &Expr) -> Option<Vec<Expr>> {
+    /// `Unary.unpack arity e`: the components of a packed argument, from manifest `PSigma.mk`
+    /// applications where possible and otherwise by projections (a tail of proofs is itself a
+    /// proof, so it may have been abstracted into an auxiliary lemma or cast by `simp`).
+    pub fn unpack(arity: usize, e: &Expr) -> Vec<Expr> {
         if arity == 0 {
-            return Some(Vec::new());
+            return Vec::new();
         }
         let mut e = e.clone();
         let mut args = Vec::new();
@@ -237,11 +239,12 @@ pub mod unary {
                 args.push(a[2].clone());
                 e = a[3].clone();
             } else {
-                return None;
+                args.push(Expr::proj(N_PSIGMA.get().clone(), Nat::small(0), e.clone()));
+                e = Expr::proj(N_PSIGMA.get().clone(), Nat::small(1), e);
             }
         }
         args.push(e);
-        Some(args)
+        args
     }
 
     /// `mkTupleElems t arity`.
@@ -797,7 +800,7 @@ pub fn pack(
 /// `ArgsPacker.unpack argsPacker e`.
 pub fn unpack(vn: &[Vec<Name>], e: &Expr) -> Option<(usize, Vec<Expr>)> {
     let (funidx, e) = mutual::unpack(vn.len(), e)?;
-    let args = unary::unpack(vn.get(funidx).map_or(0, |v| v.len()), &e)?;
+    let args = unary::unpack(vn.get(funidx).map_or(0, |v| v.len()), &e);
     Some((funidx, args))
 }
 
@@ -1035,8 +1038,8 @@ pub mod exports {
         unary::pack(ty, &v(args))
     }
     #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.unpack", boxed)]
-    pub fn unary_unpack(arity: &Nat, e: Expr) -> lean_types::Option<LArray<Expr>> {
-        lean_types::Option::from_option(unary::unpack(n(arity), &e).map(LArray::from_vec))
+    pub fn unary_unpack(arity: &Nat, e: Expr) -> LArray<Expr> {
+        LArray::from_vec(unary::unpack(n(arity), &e))
     }
     #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.uncurryType", boxed)]
     pub fn unary_uncurry_type(m: &mut MetaM<'_>, var_names: LArray<Name>, ty: Expr) -> R<Expr> {

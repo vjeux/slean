@@ -794,7 +794,8 @@ pub fn push_let_recs(
             mods,
             to_lift.decl_name().clone(),
             to_lift.binders().clone(),
-            Nat::from_u64(0),
+            // the captured variables are the lifted function's leading parameters
+            crate::data::vocab::expr::get_app_num_args(c.closed()),
             ty,
             value,
             to_lift.termination().clone(),

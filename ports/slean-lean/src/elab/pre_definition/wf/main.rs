@@ -100,21 +100,6 @@ fn decl_names(pre_defs: &LArray<PreDefinition>) -> LArray<Name> {
     LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect())
 }
 
-/// `preDefs[0]!`.
-fn first_pre_def(pre_defs: &LArray<PreDefinition>) -> PreDefinition {
-    match pre_defs.get(0) {
-        Some(p) => p.clone(),
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(
-                crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
-                    .get()
-                    .clone(),
-            ),
-            LString::new("Error: index out of bounds"),
-        ),
-    }
-}
-
 /// `wfRecursion docCtx preDefs termMeasure?s`.
 #[lean_obj::lean_export("Lean.Elab.wfRecursion", boxed)]
 pub fn wf_recursion(
@@ -168,15 +153,17 @@ pub fn wf_recursion(
             }
         }
         let args_packer = ArgsPacker::mk(LArray::from_vec(var_namess));
-        let num_section_vars = first_pre_def(&pre_defs).num_section_vars().clone();
-        let names = decl_names(&pre_defs);
+        use lean_types::ProdApi as _;
+        let fns: LArray<lean_types::Prod<Name, Nat>> = pre_defs
+            .iter()
+            .map(|p| lean_types::Prod::new(p.decl_name().clone(), p.num_section_vars().clone()))
+            .collect();
         let mut unfolded = Vec::with_capacity(pre_defs.len());
         for p in pre_defs.iter() {
-            let value = crate::meta::transform::exports::unfold_if_arg_is_app_of(
+            let value = crate::meta::transform::unfold_if_arg_is_app_of(
                 m.inner_mut().inner_mut(),
-                names.clone(),
-                num_section_vars.clone(),
-                p.value().clone(),
+                &fns,
+                p.value(),
             )?;
             unfolded.push(p.clone().with_value(value));
         }
