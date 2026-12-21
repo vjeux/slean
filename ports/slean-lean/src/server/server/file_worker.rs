@@ -415,8 +415,6 @@ pub fn update_document(
 ) -> Result<Obj, IoError> {
     let r = state_ref(st);
     let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
-    // spec 031 FR99: recording starts with the first change, before the processor elaborates it.
-    fast_report::begin();
     // spec 043 FR12: the later commands taken from the kept version when they read no change.
     fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
@@ -2790,6 +2788,9 @@ pub fn initialize_worker(
 ) -> Result<Prod<WorkerContext, WorkerState>, IoError> {
     use lean_types::lean::server::file_worker::utils::{DiagnosticsState, EditableDocument};
     use slean_rt::containers::persistent_array::PersistentArrayExt;
+    // spec 031 FR99: recording starts when the worker opens its file, before the processor
+    // elaborates it, so that the version it opens with is kept for the first change.
+    fast_report::begin();
     let client_has_widgets = init_params
         .initialization_options_q()
         .get()

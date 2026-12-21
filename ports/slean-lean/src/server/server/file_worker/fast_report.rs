@@ -60,8 +60,8 @@ pub(crate) type IleanInfo = lean_types::lean::data::lsp::internal::LeanIleanInfo
 /// file decided against another file's kept version would publish that file's diagnostics.
 #[derive(Default)]
 struct Fast {
-    /// Whether the worker records every command's reads: from its first change on, so that a
-    /// worker that only opens its file (browsing, go-to-definition) pays nothing.
+    /// Whether the worker records every command's reads: from the opening of its file on, so that
+    /// the version it opens with is kept and its first change can be fast.
     enabled: AtomicBool,
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
@@ -76,8 +76,9 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Starts recording every command's reads, its tasks' included, at the first change (before the
-/// processor elaborates it): that version is recorded and kept, so the next change can be fast.
+/// Starts recording every command's reads, its tasks' included, when the worker opens its file
+/// (before the processor elaborates it): every version is recorded and kept, the one it opens
+/// with included, so that any change can be fast, the first one too.
 pub fn begin() {
     if FAST.with(|f| f.enabled.swap(true, Ordering::Relaxed)) {
         return;
@@ -90,7 +91,7 @@ pub fn begin() {
         release,
     });
     slean_record::collect_commands(true);
-    dlog("recording every command's reads from the first change on");
+    dlog("recording every command's reads from the file's opening on");
 }
 
 /// A line to the `server-fast` log (`SLEAN_LOG=server-fast[=<file>]`; stderr by default).
@@ -98,7 +99,7 @@ fn dlog(what: &str) {
     slean_base::logln!("server-fast", "slean server fast: {what}");
 }
 
-/// Whether the worker's fast path is on: recording since its first change, and not turned off.
+/// Whether the worker's fast path is on: recording since its file opened, and not turned off.
 pub fn on() -> bool {
     FAST.with(|f| f.enabled.load(Ordering::Relaxed) && lock(&f.off).is_none())
 }
