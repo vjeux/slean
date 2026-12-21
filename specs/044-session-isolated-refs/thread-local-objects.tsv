@@ -1,0 +1,35 @@
+# spec 003 FR22, spec 044 FR3: the thread-locals that held Lean objects past the call that made them,
+# outside `slean_rt::session_cache!`, when `global-state --thread-locals` began checking for them
+# (Dec 20). A thread running another session's work keeps such a thread-local's objects: whnf_shadow's
+# PERSIST (`RefCell<Vec<Box<Persist>>>`, classed `immutable`) kept other sessions' arenas. Each line is
+# one to move to `slean_rt::session_cache!`, or to class `thread` when the call that sets it clears it.
+# The list only shrinks: a new holder fails the check, and so does a line that lists none.
+# crate<TAB>path<TAB>name<TAB>the type through which it holds them<TAB>its class
+slean-ir	decode::persistent_name	L1	Name	immutable
+slean-lean	compiler::lcnf::phase_ext	IMPORTED	ImportedCache	immutable
+slean-lean	data::util::fold_consts	SUMMARY_MEMO	Summary	immutable
+slean-lean	env::environment	ENV_MAP1_FIND_MEMO	ConstantInfo	immutable
+slean-lean	env::environment	ENV_STAGE_MEMO	Stage	immutable
+slean-lean	env::environment	MAP1_FIND_MEMO	ConstantInfo	immutable
+slean-lean	env::environment	REALIZE_PARTS	RealizePartsEntry	immutable
+slean-lean	env::environment	SUNFOLD_FIND_MEMO	ConstantInfo	immutable
+slean-lean	env::environment::ext_key	KEYS	Name	immutable
+slean-lean	env::environment::module_names_memo	MEMO	Obj	immutable
+slean-lean	env::pack_read	DEFERRED_OPEN	PackMat	immutable
+slean-lean	env::pack_read	OPEN	PackMat	immutable
+slean-lean	env::pack_read	OPEN_AT	PackMat	immutable
+slean-lean	env::pack_read	WALKED	Walked	immutable
+slean-lean	env::resolve_name	BUILTIN_ONLY	Obj	immutable
+slean-lean	env::resolve_name	GLOBAL_NAME_MEMO	GlobalNameMemo	immutable
+slean-lean	env::resolve_name::direct	LCTX_NAME_CACHE	LctxNameIndex	immutable
+slean-lean	grind::arena_bridge	SYNTH_CACHE	SymSynthCache	immutable
+slean-lean	meta::synth_instance::cache	CLOSURE_MEMO	ClosureMemo	immutable
+slean-lean	meta::unification_hint	NO_HINT_MATCH	Obj	immutable
+slean-lean	meta::whnf_shadow::config_values	LAST	Obj	immutable
+slean-lean	meta::whnf_shadow::option_values	LAST	Obj	immutable
+slean-lean	meta::whnf_shadow::simp_native	METHODS	Obj	immutable
+slean-lean	meta::whnf_shadow::structural_rec_arg_pos	EXT	Obj	immutable
+slean-lean	meta::whnf_shadow::synth_shadow::synth_options	LAST	Obj	immutable
+slean-lean	pp::unresolve	GLOBALS	Globals	immutable
+slean-lean	simp::simp_reject	CONST_CLASSES	ConstClass	immutable
+slean-record	keyed::name_fp	MEMO	Name	immutable
