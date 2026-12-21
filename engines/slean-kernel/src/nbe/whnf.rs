@@ -47,6 +47,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// keeps only the tag and memo tests.
     #[inline(never)]
     fn whnf_core_fill(&mut self, v: V) -> R<V> {
+        self.count_step()?;
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         self.memo_mut(v).whnf_core = r;
@@ -216,6 +217,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(m);
         }
         stat!(self.whnf_misses);
+        self.count_step()?;
         self.guard()?;
         // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
         // (Only where regions open: below, nothing is rolled back to forget.)
@@ -262,6 +264,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The values the loop passes through: they all have the same normal form.
         let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
+            self.count_step()?;
             let t1 = match self.whnf_core(t) {
                 Ok(x) => x,
                 Err(e) => {
@@ -719,78 +722,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// Exact structural check for whether `r` is `induct`'s own large-eliminating recursor
-    /// (Lean's `inductive.cpp:init_elim_level`, spec 014 DEC-13, FR20):
-    /// - `r` must be `induct`'s sole recursor (`r.all == [induct]`, `r.num_motives >= 1`);
-    /// - walking `r.num_params` parameter binders in `r.cval.ty`, every motive's codomain must be
-    ///   `Sort(Param(u))` where `u` is a universe parameter of `r` NOT belonging to `induct`'s own
-    ///   `level_params` (eliminating into a fresh polymorphic universe, never `Prop` = `Sort 0`,
-    ///   and never fooled by outer-inductive or unused `level_params` counts).
-    fn recursor_large_elim(&mut self, r: &RecursorVal, induct: NameId) -> bool {
-        if r.all.len() != 1 || r.all[0] != induct || r.num_motives == 0 {
-            return false;
-        }
-        if r.num_params <= RECURSOR_SCAN {
-            return self.recursor_large_elim_of_type(r, induct);
-        }
-        if let Some(&large) = self.rec_large_elim.get(&r.cval.name) {
-            return large;
-        }
-        let large = self.recursor_large_elim_of_type(r, induct);
-        self.rec_large_elim.insert(r.cval.name, large);
-        large
-    }
-
-    fn recursor_large_elim_of_type(&self, r: &RecursorVal, induct: NameId) -> bool {
-        let Some(ConstantInfo::Induct(v)) = self.decl(induct) else {
-            return false;
-        };
-        let strip_mdata = |mut expr: ExprId| {
-            while let Shape::MData(_, inner) = self.ex(expr).shape() {
-                expr = inner;
-            }
-            expr
-        };
-        let mut t = strip_mdata(r.cval.ty);
-        for _ in 0..r.num_params {
-            match self.ex(t).shape() {
-                Shape::Pi(_, b) => t = strip_mdata(b),
-                _ => return false,
-            }
-        }
-        for _ in 0..r.num_motives {
-            let Shape::Pi(mut motive_ty, rest) = self.ex(t).shape() else {
-                return false;
-            };
-            motive_ty = strip_mdata(motive_ty);
-            while let Shape::Pi(_, b) = self.ex(motive_ty).shape() {
-                motive_ty = strip_mdata(b);
-            }
-            let Shape::Sort(elim_lvl) = self.ex(motive_ty).shape() else {
-                return false;
-            };
-            let LevelView::Param(u) = self.st.level_view(elim_lvl) else {
-                return false;
-            };
-            if !r.cval.level_params.contains(&u) || v.cval.level_params.contains(&u) {
-                return false;
-            }
-            t = strip_mdata(rest);
-        }
-        true
-    }
-
-    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type. A
-    /// proposition is expanded too when the recursor eliminates into every universe (its
-    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
-    /// form (arena corner-cases/eta-struct-major-and-no-whnf), and by proof irrelevance it
-    /// is its expansion.
-    fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
+    /// `to_cnstr_when_structure`: eta-expands a major premise of a non-`Prop` structure type,
+    /// matching stock Lean v4.36.0 (`src/kernel/inductive.h:to_cnstr_when_structure`). Propositions
+    /// (including `And`) are never eta-expanded, so default slean acceptance and generated `.olean`
+    /// files match stock Lean and stock `leanchecker` 100% (spec 014 DEC-13 reverted).
+    fn ctor_when_structure(&mut self, _r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
         };
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
-        let large = self.recursor_large_elim(r, induct);
         if let Some((c, _, _)) = self.const_head(e)
             && matches!(self.decl(c), Some(ConstantInfo::Ctor(_)))
         {
@@ -804,7 +744,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if i != induct {
             return Ok(e);
         }
-        if !large && self.is_prop(e_type)? {
+        if self.is_prop(e_type)? {
             return Ok(e);
         }
         let targs = self.args(e_type);
