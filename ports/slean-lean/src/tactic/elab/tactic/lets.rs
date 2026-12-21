@@ -229,7 +229,6 @@ pub mod exports {
         super::eval_extract_lets(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.extractLetsAddVarInfo", boxed)]
     pub fn extract_lets_add_var_info(
         t: &mut TacticM<'_>,
         ids: lean_obj::LArray<Syntax>,

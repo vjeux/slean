@@ -570,7 +570,6 @@ pub mod exports {
     use super::*;
 
     /// `findMonoThms e` (user code that inlines `solveMonoStep`'s lambda calls it).
-    #[lean_obj::lean_export("Lean.Meta.Monotonicity.findMonoThms", boxed)]
     pub fn find_mono_thms(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -579,13 +578,11 @@ pub mod exports {
         super::find_mono_thms(m, &e).map(lean_obj::LArray::from_vec)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Monotonicity.headBetaUnderLambda")]
     pub fn head_beta_under_lambda(f: Expr) -> Expr {
         crate::tactic::init_ports();
         super::head_beta_under_lambda(&f)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Monotonicity.solveMonoStep", boxed)]
     pub fn solve_mono_step(
         m: &mut MetaM<'_>,
         fail_k: Obj,
@@ -595,7 +592,6 @@ pub mod exports {
         super::solve_mono_step(m, &FailK::Lean(fail_k), &goal)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Monotonicity.solveMono", boxed, types(ret = "()"))]
     pub fn solve_mono(m: &mut MetaM<'_>, fail_k: Obj, goal: MVarId) -> MetaResult<Obj> {
         crate::tactic::init_ports();
         super::solve_mono(m, &FailK::Lean(fail_k), &goal).map(|()| Obj::boxed(0))

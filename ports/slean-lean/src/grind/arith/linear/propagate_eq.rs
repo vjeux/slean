@@ -160,7 +160,6 @@ fn diseq_apply_eq_q(
 }
 
 /// `inSameStruct? a b` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.inSameStruct?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_struct_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(s1) = get_term_struct_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -429,7 +428,6 @@ fn diseq_ignore(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<()> {
 
 /// `DiseqCnstr.applySubsts? c₂`: every eliminated variable substituted, `none` (and the
 /// disequality ignored) when a substitution is impossible.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.applySubsts?", owned_slots = [9], boxed)]
 pub fn diseq_apply_substs_q(m: &mut LinearM<'_>, c2: DiseqCnstr) -> Res<LOption<DiseqCnstr>> {
     with_inc_rec_depth_l(m, |m| {
         let Some(r) = poly_find_var_to_subst(m, c2.p())?.get().cloned() else {
@@ -849,10 +847,6 @@ fn split_result<T: Value>(
 }
 
 /// `splitIneqCnstrs x cs` (private): `split cs (·.p.coeff x)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitIneqCnstrs",
-    boxed
-)]
 pub fn entry_split_ineq_cnstrs(
     x: &Nat,
     cs: &lean_obj::Obj,
@@ -864,10 +858,6 @@ pub fn entry_split_ineq_cnstrs(
 }
 
 /// `splitDiseqs x cs` (private): `split cs (·.p.coeff x)`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitDiseqs",
-    boxed
-)]
 pub fn entry_split_diseqs(
     x: &Nat,
     cs: &lean_obj::Obj,

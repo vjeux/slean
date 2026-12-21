@@ -575,7 +575,6 @@ pub mod exports {
     use lean_types::init::prelude::PUnit;
 
     /// `addCbvSimprocAttrCore declName kind phase` (`CoreM`).
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.addCbvSimprocAttrCore", boxed, repr(x1 = u8, x2 = u8))]
     pub fn add_cbv_simproc_attr_core(
         c: &mut CoreM<'_>,
         decl_name: Name,
@@ -605,7 +604,6 @@ pub mod exports {
     }
 
     /// `getCbvSimprocFromDeclImpl declName` (`ImportM`, `implemented_by` of `getCbvSimprocFromDecl`).
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getCbvSimprocFromDeclImpl", io, boxed)]
     pub fn get_cbv_simproc_from_decl_impl(
         decl_name: Name,
         ctx: &lean_types::lean::environment::Context,
@@ -614,7 +612,6 @@ pub mod exports {
     }
 
     /// `toCbvSimprocEntry e` (`ImportM`): an imported entry with its simproc evaluated.
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.toCbvSimprocEntry", io, boxed)]
     pub fn to_cbv_simproc_entry(
         e: CbvSimprocOLeanEntry,
         ctx: &lean_types::lean::environment::Context,
@@ -622,7 +619,6 @@ pub mod exports {
         super::to_cbv_simproc_entry(e, ctx)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.CbvSimprocs.addCore", boxed, repr(x3 = u8))]
     pub fn cbv_simprocs_add_core(
         s: CbvSimprocs,
         keys: Keys,
@@ -634,7 +630,6 @@ pub mod exports {
         super::cbv_simprocs_add_core(s, keys, decl_name, phase, proc)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.CbvSimprocs.erase")]
     pub fn cbv_simprocs_erase(s: CbvSimprocs, decl_name: Name) -> CbvSimprocs {
         crate::tactic_meta::init_ports();
         super::cbv_simprocs_erase(s, &decl_name)
@@ -655,12 +650,10 @@ pub mod exports {
         super::register_builtin_cbv_simproc(&decl_name, keys, proc).map(|()| PUnit::unit())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.CbvSimprocDecl.lt", boxed)]
     pub fn cbv_simproc_decl_lt(d1: &CbvSimprocDecl, d2: &CbvSimprocDecl) -> bool {
         super::cbv_simproc_decl_lt(d1, d2)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getCbvSimprocDeclKeys?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn get_cbv_simproc_decl_keys_q(
         c: &mut CoreM<'_>,
         decl_name: Name,
@@ -669,19 +662,16 @@ pub mod exports {
         super::get_cbv_simproc_decl_keys_q(c, &decl_name).map(lean_types::Option::from_option)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isCbvSimproc", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_cbv_simproc(c: &mut CoreM<'_>, decl_name: Name) -> CoreResult<bool> {
         crate::tactic_meta::init_ports();
         super::is_cbv_simproc(c, &decl_name)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isBuiltinCbvSimproc", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_builtin_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<bool> {
         crate::tactic_meta::init_ports();
         super::is_builtin_cbv_simproc(c, decl_name)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.registerCbvSimproc", boxed, types(ret = "()"))]
     pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: Name, keys: Keys) -> CoreResult<Obj> {
         crate::tactic_meta::init_ports();
         super::register_cbv_simproc(c, &decl_name, keys).map(|()| Obj::boxed(0))
@@ -693,13 +683,11 @@ pub mod exports {
         super::erase_cbv_simproc_attr(c, &decl_name).map(|()| Obj::boxed(0))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.parseCbvSimprocPhase", boxed, ret_repr = u8)]
     pub fn parse_cbv_simproc_phase(stx: &Syntax) -> CbvSimprocPhase {
         crate::tactic_meta::init_ports();
         super::parse_cbv_simproc_phase(stx)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttrCore", io, boxed, repr(x2 = u8), types(ret = "()"))]
     pub fn add_cbv_simproc_builtin_attr_core(
         r: &Obj,
         decl_name: Name,
@@ -712,7 +700,6 @@ pub mod exports {
             .map(|()| PUnit::unit())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr", io, boxed, repr(x1 = u8), types(ret = "()"))]
     pub fn add_cbv_simproc_builtin_attr(
         decl_name: Name,
         phase: CbvSimprocPhase,
@@ -722,13 +709,11 @@ pub mod exports {
         super::add_cbv_simproc_builtin_attr(&decl_name, phase, proc).map(|()| PUnit::unit())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getCbvSimprocs", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_cbv_simprocs(c: &mut CoreM<'_>) -> CoreResult<CbvSimprocs> {
         crate::tactic_meta::init_ports();
         super::get_cbv_simprocs(c)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvSimprocDispatch", boxed)]
     pub fn cbv_simproc_dispatch(
         d: &mut SimpM<'_>,
         tree: &DiscrTree<CbvSimprocEntry>,
@@ -807,10 +792,6 @@ pub fn inst_beq_cbv_simproc_entry() -> Obj {
 }
 
 /// `instance : ToFormat CbvSimprocEntry where format e := format e.declName`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.Cbv.instToFormatCbvSimprocEntry",
-    module = "Lean.Meta.Tactic.Cbv.CbvSimproc"
-)]
 pub fn inst_to_format_cbv_simproc_entry() -> Obj {
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
         CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntryApi as _,

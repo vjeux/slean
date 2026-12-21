@@ -546,34 +546,18 @@ pub fn lattice_op_meet() -> LOp {
     LATTICE_OP_MEET.get().clone()
 }
 /// `LatticeOp.himp`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.himp",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_himp() -> LOp {
     LATTICE_OP_HIMP.get().clone()
 }
 /// `LatticeOp.ofProp`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.ofProp",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_of_prop() -> LOp {
     LATTICE_OP_OF_PROP.get().clone()
 }
 /// `LatticeOp.top`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.top",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_top() -> LOp {
     LATTICE_OP_TOP.get().clone()
 }
 /// `LatticeOp.and`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.and",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_and() -> LOp {
     LATTICE_OP_AND.get().clone()
 }
@@ -586,18 +570,10 @@ pub fn lattice_op_exists() -> LOp {
     LATTICE_OP_EXISTS.get().clone()
 }
 /// `LatticeOp.upperAdjoint`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.upperAdjoint",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_upper_adjoint() -> LOp {
     LATTICE_OP_UPPER_ADJOINT.get().clone()
 }
 /// `LatticeOp.iInf`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.iInf",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_i_inf() -> LOp {
     LATTICE_OP_I_INF.get().clone()
 }
@@ -610,18 +586,10 @@ pub fn lattice_op_i_sup() -> LOp {
     LATTICE_OP_I_SUP.get().clone()
 }
 /// `LatticeOp.fst`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.fst",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_fst() -> LOp {
     LATTICE_OP_FST.get().clone()
 }
 /// `LatticeOp.snd`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.snd",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn lattice_op_snd() -> LOp {
     LATTICE_OP_SND.get().clone()
 }
@@ -644,10 +612,6 @@ static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
     });
 
 /// `builtinLatticeOps`: the built-in connective splits.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.builtinLatticeOps",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
 pub fn builtin_lattice_ops() -> lean_obj::LArray<LOp> {
     BUILTIN_LATTICE_OPS_V.get().clone()
 }
@@ -699,10 +663,6 @@ pub mod exports {
         )))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.mkLatticeTerminals",
-        boxed
-    )]
     pub fn mk_lattice_terminals(
         m: &mut MetaM<'_>,
         names: &lean_obj::LArray<Name>,
@@ -724,10 +684,6 @@ pub mod exports {
         Ok(out)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.saturateLatticeOp",
-        boxed
-    )]
     pub fn saturate_lattice_op(
         s: &mut lean_types::monad::SymM<'_>,
         rewrites: &lean_obj::LArray<Name>,
@@ -742,7 +698,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(r, lean_types::Option::from_option(p)))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkLatticeOpRule", boxed)]
     pub fn mk_lattice_op_rule(
         s: &mut lean_types::monad::SymM<'_>,
         rhs: Expr,
@@ -760,10 +715,6 @@ pub mod exports {
         super::projects_rewritable_operand(&rhs)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.mkExcessArgsFrameApply",
-        boxed
-    )]
     pub fn mk_excess_args_frame_apply(
         m: &mut MetaM<'_>,
         intro_thm: Name,

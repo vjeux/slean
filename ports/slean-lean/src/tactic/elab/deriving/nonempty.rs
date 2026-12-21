@@ -287,10 +287,6 @@ pub mod exports {
         super::mk_nonempty_instance_handler(c, &names)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Nonempty.0.Lean.Elab.Deriving.mkNonemptyInstance",
-        boxed
-    )]
     pub fn mk_nonempty_instance(
         t: &mut TermM<'_>,
         decl_name: Name,

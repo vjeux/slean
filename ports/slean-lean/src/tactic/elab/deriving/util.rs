@@ -520,7 +520,6 @@ pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.withoutExposeFromCtors", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn without_expose_from_ctors(
         c: &mut lean_types::monad::CommandM<'_>,
         type_name: Name,
@@ -607,7 +606,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstName", boxed)]
     pub fn mk_inst_name(t: &mut TermM<'_>, class_name: Name, ind_name: Name) -> MetaResult<Name> {
         crate::tactic::init_ports();
         super::mk_inst_name(t, &class_name, &ind_name)
@@ -625,7 +623,6 @@ pub mod exports {
         super::mk_context(t, &class_name, fn_prefix.as_str(), &type_name, supports_rec)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkLocalInstanceLetDecls", boxed)]
     pub fn mk_local_instance_let_decls(
         t: &mut TermM<'_>,
         ctx: &Context,
@@ -641,7 +638,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkLet", boxed)]
     pub fn mk_let(
         t: &mut TermM<'_>,
         let_decls: &LArray<lean_types::init::prelude::TSyntax>,
@@ -652,7 +648,6 @@ pub mod exports {
         Ok(tstx(super::mk_let(meta(t), &decls, raw(body))))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
     pub fn mk_instance_cmds(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -670,7 +665,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkDiscr", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
     pub fn mk_discr(
         t: &mut TermM<'_>,
         var_name: Name,

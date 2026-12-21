@@ -879,10 +879,6 @@ pub mod exports {
             .collect()
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkAppNTerm",
-        boxed
-    )]
     pub fn mk_app_n_term(
         m: &mut MetaM<'_>,
         f: lean_types::init::prelude::TSyntax,
@@ -896,10 +892,6 @@ pub mod exports {
         )))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.updateIndType",
-        boxed
-    )]
     pub fn update_ind_type(
         t: &mut TermM<'_>,
         ind_val: InductiveVal,
@@ -913,10 +905,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToTypeExpr",
-        boxed
-    )]
     pub fn mk_to_type_expr(
         t: &mut TermM<'_>,
         ind_val: InductiveVal,
@@ -927,10 +915,6 @@ pub mod exports {
         Ok(tstx(super::mk_to_type_expr(meta(t), &ind_val, &names)?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprBody",
-        boxed
-    )]
     pub fn mk_to_expr_body(
         t: &mut TermM<'_>,
         header: Header,
@@ -948,10 +932,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkLocalInstanceLetDecls",
-        boxed
-    )]
     pub fn mk_local_instance_let_decls(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -969,10 +949,6 @@ pub mod exports {
         Ok(LArray::from_vec(r.into_iter().map(tstx).collect()))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkAuxFunction",
-        boxed
-    )]
     pub fn mk_aux_function(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -982,19 +958,11 @@ pub mod exports {
         Ok(tstx(super::mk_aux_function(meta(t), &ctx, nat(i))?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkAuxFunctions",
-        boxed
-    )]
     pub fn mk_aux_functions(t: &mut TermM<'_>, ctx: Context) -> MetaResult<Syntax> {
         crate::tactic::init_ports();
         super::mk_aux_functions(meta(t), &ctx)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkInstanceCmds",
-        boxed
-    )]
     pub fn mk_instance_cmds(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1010,10 +978,6 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprInstanceCmds",
-        boxed
-    )]
     pub fn mk_to_expr_instance_cmds(
         t: &mut TermM<'_>,
         decl_names: &LArray<Name>,

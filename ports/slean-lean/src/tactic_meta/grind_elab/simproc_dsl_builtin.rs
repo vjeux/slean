@@ -433,10 +433,6 @@ pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
 }
 
 /// The export of `elabOptDischarger`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabOptDischarger",
-    boxed
-)]
 pub fn entry_elab_opt_discharger(
     t: &mut GrindTacticM<'_>,
     discharger: lean_types::Option<lean_types::init::prelude::TSyntax>,

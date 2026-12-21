@@ -762,10 +762,6 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_ord_instance_handler(c, &names)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkOrdInstance",
-        boxed
-    )]
     pub fn mk_ord_instance(
         c: &mut lean_types::monad::CommandM<'_>,
         decl_name: Name,
@@ -782,19 +778,11 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkOrdHeader",
-        boxed
-    )]
     pub fn mk_ord_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
         crate::tactic::init_ports();
         super::mk_ord_header(meta(t), &ind_val)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkMatchOld",
-        boxed
-    )]
     pub fn mk_match_old(
         t: &mut TermM<'_>,
         header: Header,
@@ -804,10 +792,6 @@ pub mod exports {
         Ok(tstx(super::mk_match_old(meta(t), &header, &ind_val)?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkMatchNew",
-        boxed
-    )]
     pub fn mk_match_new(
         t: &mut TermM<'_>,
         header: Header,
@@ -817,10 +801,6 @@ pub mod exports {
         Ok(tstx(super::mk_match_new(meta(t), &header, &ind_val)?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkMatch",
-        boxed
-    )]
     pub fn mk_match(
         t: &mut TermM<'_>,
         header: Header,
@@ -830,10 +810,6 @@ pub mod exports {
         Ok(tstx(super::mk_match(meta(t), &header, &ind_val)?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkAuxFunction",
-        boxed
-    )]
     pub fn mk_aux_function(
         t: &mut TermM<'_>,
         ctx: &Context,
@@ -843,19 +819,11 @@ pub mod exports {
         Ok(tstx(super::mk_aux_function(meta(t), ctx, nat(i))?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkMutualBlock",
-        boxed
-    )]
     pub fn mk_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult<Syntax> {
         crate::tactic::init_ports();
         super::mk_mutual_block(meta(t), ctx)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkOrdInstanceCmds",
-        boxed
-    )]
     pub fn mk_ord_instance_cmds(t: &mut TermM<'_>, decl_name: Name) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
         Ok(LArray::from_vec(super::mk_ord_instance_cmds(
@@ -863,16 +831,11 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkOrdEnumFun", boxed, red_arg(x0 borrowed, x1, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_ord_enum_fun(t: &mut TermM<'_>, ctx: &Context, name: Name) -> MetaResult<Syntax> {
         crate::tactic::init_ports();
         super::mk_ord_enum_fun(meta(t), ctx, &name)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.mkOrdEnumCmd",
-        boxed
-    )]
     pub fn mk_ord_enum_cmd(t: &mut TermM<'_>, name: Name) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
         Ok(LArray::from_vec(super::mk_ord_enum_cmd(t, &name)?))

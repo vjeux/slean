@@ -1210,11 +1210,6 @@ pub fn gen_v_cs(
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     /// `SplitInfo.splitWith` specialized at `genVCs.onSplit` (`spec_20`, at `VCGenM`).
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.SplitInfo.splitWith._at_._private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onSplit.spec_20",
-        via = "Lean.Elab.Tactic.Do.VCGenM",
-        boxed
-    )]
     pub fn split_with_spec(
         v: &mut DoVCGenM<'_>,
         info: lean_obj::Obj,
@@ -1235,7 +1230,6 @@ pub mod exports {
 
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.VCGen.genVCs", boxed)]
     pub fn gen_v_cs(
         m: &mut MetaM<'_>,
         goal: MVarId,
@@ -1274,7 +1268,6 @@ pub mod exports {
         super::elab_mvcgen_hint(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabInvariants", boxed)]
     pub fn elab_invariants(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,
@@ -1292,7 +1285,6 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabVCs", boxed)]
     pub fn elab_vcs(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,
@@ -1303,10 +1295,6 @@ pub mod exports {
         super::elab_vcs(t, stx, &vcs)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.elabVCs.applyPreTac",
-        boxed
-    )]
     pub fn apply_pre_tac(
         t: &mut lean_types::monad::TacticM<'_>,
         vcs: LArray<MVarId>,
@@ -1317,10 +1305,6 @@ pub mod exports {
         super::apply_pre_tac(t, &vcs, tactic.get()).map(LArray::from_vec)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.elabVCs.evalAlts",
-        boxed
-    )]
     pub fn eval_alts(
         t: &mut lean_types::monad::TacticM<'_>,
         vcs: LArray<MVarId>,
@@ -1333,72 +1317,42 @@ pub mod exports {
         super::eval_alts(t, &vcs, &alts)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.patchVCAltIntoCaseTactic"
-    )]
     pub fn patch_vc_alt_into_case_tactic(
         alt: lean_types::init::prelude::TSyntax,
     ) -> lean_types::init::prelude::TSyntax {
         lean_types::init::prelude::TSyntax::mk(super::patch_vc_alt_into_case_tactic(alt.raw()))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.tryGoal",
-        boxed
-    )]
     pub fn try_goal(v: &mut DoVCGenM<'_>, mvar: MVarId) -> MetaResult<lean_types::Option<Expr>> {
         crate::tactic_do::util::init();
         super::try_goal(v, &mvar).map(lean_types::Option::from_option)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.ProofMode.MGoal.withNewProg"
-    )]
     pub fn mgoal_with_new_prog(goal: MGoal, e: Expr) -> MGoal {
         super::mgoal_with_new_prog(&goal, &e)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onFail",
-        boxed
-    )]
     pub fn on_fail(v: &mut DoVCGenM<'_>, goal: MGoal, name: Name) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::on_fail(v, &goal, &name)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.assignMVars",
-        boxed
-    )]
     pub fn assign_mvars(v: &mut DoVCGenM<'_>, mvars: &List<MVarId>) -> MetaResult<()> {
         crate::tactic_do::util::init();
         let mvars: Vec<MVarId> = mvars.iter().cloned().collect();
         super::assign_mvars(v, &mvars)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onGoal",
-        boxed
-    )]
     pub fn on_goal(v: &mut DoVCGenM<'_>, goal: MGoal, name: Name) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::on_goal(v, &goal, &name)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onWPApp",
-        boxed
-    )]
     pub fn on_wp_app(v: &mut DoVCGenM<'_>, goal: MGoal, name: Name) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::on_wp_app(v, &goal, &name)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onSplit",
-        boxed
-    )]
     pub fn on_split(
         v: &mut DoVCGenM<'_>,
         goal: MGoal,
@@ -1410,10 +1364,6 @@ pub mod exports {
         super::on_split(v, &goal, &info, &name, AltCtx::Lean(with_alt_ctx))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJoinPoint",
-        boxed
-    )]
     pub fn on_join_point(
         v: &mut DoVCGenM<'_>,
         fv: Expr,
@@ -1426,10 +1376,6 @@ pub mod exports {
         super::on_join_point(v, &fv, &zetad_val, &goal, &info, &name)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJumpSite",
-        boxed
-    )]
     pub fn on_jump_site(v: &mut DoVCGenM<'_>, goal: MGoal, info: JumpSiteInfo) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::on_jump_site(v, &goal, &info)

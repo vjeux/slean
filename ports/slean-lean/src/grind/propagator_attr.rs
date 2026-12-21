@@ -27,7 +27,6 @@ crate::name! {
 }
 
 /// `PropagatorMap.insert m declName p`: `p` in front of `declName`'s propagators.
-#[lean_obj::lean_export("Lean.Meta.Grind.PropagatorMap.insert")]
 pub fn propagator_map_insert(
     m: HashMap<Name, List<Obj>>,
     decl_name: Name,
@@ -39,11 +38,6 @@ pub fn propagator_map_insert(
 
 /// `registerBuiltinPropagatorCore declName up proc`: `proc` added to the upward or downward
 /// propagators of `declName`, during initialization only.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.registerBuiltinPropagatorCore",
-    io,
-    boxed
-)]
 pub fn register_builtin_propagator_core(
     decl_name: Name,
     up: bool,
@@ -247,10 +241,6 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.addBuiltin",
-        boxed
-    )]
     pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Res<()> {
         super::add_builtin(c, propagator_name, stx)
     }

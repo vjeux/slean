@@ -23,14 +23,12 @@ use slean_rt::containers::phash_map::PersistentHashMapExt;
 use slean_rt::containers::phash_set::PersistentHashSetExt;
 
 /// `CasesTypes.insert s declName eager`.
-#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.insert", boxed)]
 pub fn cases_types_insert(s: CasesTypes, decl_name: Name, eager: bool) -> CasesTypes {
     let map = PersistentHashMap::<Name, Boxed<bool>>::from_obj(s.cases_map().clone());
     CasesTypes::mk(map.insert(decl_name, Boxed::new(eager)).into_obj())
 }
 
 /// `SymbolPriorities.insert s declName prio`.
-#[lean_obj::lean_export("Lean.Meta.Grind.SymbolPriorities.insert")]
 pub fn symbol_priorities_insert(
     s: SymbolPriorities,
     decl_name: Name,
@@ -94,7 +92,6 @@ pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState 
 }
 
 /// `throwNotMarkedWithGrindAttribute declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.throwNotMarkedWithGrindAttribute", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name) -> Res<Obj> {
     let msg = m!(
         "`",

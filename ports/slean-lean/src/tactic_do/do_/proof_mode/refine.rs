@@ -399,7 +399,6 @@ pub mod exports {
         super::elab_m_exists(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.patAsTerm", boxed)]
     pub fn pat_as_term(
         t: &mut TacticM<'_>,
         pat: MRefinePat,
@@ -413,7 +412,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mRefineCore", boxed)]
     pub fn m_refine_core(
         t: &mut TacticM<'_>,
         goal: MGoal,

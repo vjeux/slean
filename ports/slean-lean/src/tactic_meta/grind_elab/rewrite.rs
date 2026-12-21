@@ -37,10 +37,6 @@ fn match_app(e: &Expr, n: &lean_types::init::prelude::Name, k: usize) -> Option<
 
 /// `tryTrivialClose`: the main goal closed when its target is `True` or a reflexive
 /// `Eq`/`Iff`/`HEq` (pointer equality: the target is maximally shared).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.tryTrivialClose",
-    boxed
-)]
 pub fn try_trivial_close(t: &mut GrindTacticM<'_>) -> Res<()> {
     let goal = get_main_goal(t)?;
     let mvar_id = goal.mvar_id().clone();
@@ -146,10 +142,6 @@ pub(crate) fn is_assigned(t: &mut GrindTacticM<'_>, id: &lean_types::lean::expr:
 /// (its statement with reducible constants unfolded, so the target's `sym` normal form matches),
 /// the new target preprocessed back to `sym` normal form; premises that unification or type class
 /// resolution left open become new goals after it.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.rwTarget",
-    boxed
-)]
 pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<()> {
     use lean_types::init::meta::defs::{ApplyNewGoals, Config, ConfigApi};
     use lean_types::init::meta_types::{Occurrences, OccurrencesApi, TransparencyMode};

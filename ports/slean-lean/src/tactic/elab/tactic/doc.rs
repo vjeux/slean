@@ -675,10 +675,6 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown",
-        boxed
-    )]
     pub fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LString> {
         crate::tactic::init_ports();
         super::doc_comment_markdown(c, doc)
@@ -734,7 +730,6 @@ pub mod exports {
         super::all_tactic_docs(m, include_unnamed)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Doc.firstTacticTokens", erased = [0], red_arg(x1, x2))]
     pub fn first_tactic_tokens(
         monad: lean_types::init::prelude::Monad<Obj>,
         menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -743,9 +738,6 @@ pub mod exports {
         super::first_tactic_tokens_generic(monad, menv)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.firstTacticTokens.addFirstTokens"
-    )]
     pub fn add_first_tokens(tactics: ParserCategory, table: Obj, firsts: Obj) -> Obj {
         crate::tactic::init_ports();
         super::add_first_tokens(&tactics, &table, firsts)

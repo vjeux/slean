@@ -25,10 +25,6 @@ crate::name! {
 
 /// `elabDSimpArgs args?`: the local declarations to unfold, `*` (every local definition), and
 /// the global declarations (definitions to unfold and `rfl`-theorems).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpArgs",
-    boxed
-)]
 pub fn elab_d_simp_args(
     t: &mut GrindTacticM<'_>,
     args: &lean_types::Option<LArray<TSyntax>>,
@@ -337,7 +333,6 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// The export of `addDSimpArgs`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.addDSimpArgs", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_add_d_simp_args(
     t: &mut GrindTacticM<'_>,
     methods: DMethods,
@@ -347,16 +342,11 @@ pub fn entry_add_d_simp_args(
 }
 
 /// The export of `mkDSimpDefaultMethods`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.mkDSimpDefaultMethods", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: DSimpArgs) -> Res<DMethods> {
     mk_d_simp_default_methods(t, &args)
 }
 
 /// The export of `elabOptDSimproc`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabOptDSimproc",
-    boxed
-)]
 pub fn entry_elab_opt_d_simproc(
     t: &mut GrindTacticM<'_>,
     stx: lean_types::Option<Syntax>,
@@ -365,10 +355,6 @@ pub fn entry_elab_opt_d_simproc(
 }
 
 /// The export of `elabDSimpVariant`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpVariant",
-    boxed
-)]
 pub fn entry_elab_d_simp_variant(
     t: &mut GrindTacticM<'_>,
     variant_name: Name,

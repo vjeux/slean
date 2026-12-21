@@ -37,7 +37,6 @@ fn is_already_norm_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `preprocessHypothesis e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.preprocessHypothesis", boxed)]
 pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     // v4.37: only a condition whose equations' right-hand sides are patterns stays unsimplified
     // (`isMatchCondHyp`, #15697).
@@ -194,35 +193,22 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `mkBaseName`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.mkBaseName",
-    boxed
-)]
 pub fn entry_mk_base_name(m: &mut lean_types::monad::MetaM<'_>, name: Name, ty: Expr) -> Res<Name> {
     mk_base_name(m, &name, &ty)
 }
 
 /// `mkCleanName`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.mkCleanName",
-    boxed
-)]
 pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name> {
     mk_clean_name(g, name, &ty)
 }
 
 /// `intro1`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.intro1",
-    boxed
-)]
 pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
     // v4.37's change is gated in `intro1` (`if_ge_4_37!`).
     intro1(g)
 }
 
 /// `isAlreadyNorm?`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.isAlreadyNorm?")]
 pub fn entry_is_already_norm_q(e: Expr) -> lean_types::Option<Expr> {
     lean_types::Option::from_option(is_already_norm_q(&e))
 }
@@ -482,10 +468,6 @@ pub fn intro_next(
 }
 
 /// `introNext`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.introNext",
-    boxed
-)]
 pub fn entry_intro_next(
     m: &mut lean_types::monad::GrindM<'_>,
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
@@ -765,7 +747,6 @@ pub fn action_intro(
 }
 
 /// `Action.intro`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.intro", monad = GrindM, boxed)]
 pub fn entry_action_intro(
     m: &mut GrindMH<'_>,
     generation: Nat,
@@ -885,7 +866,6 @@ pub fn assert_next(
 }
 
 /// `Action.assertNext`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.assertNext", monad = GrindM, boxed)]
 pub fn entry_assert_next(
     m: &mut GrindMH<'_>,
     goal: GoalT,
@@ -896,7 +876,6 @@ pub fn entry_assert_next(
 }
 
 /// `Goal.lastDecl? goal`: the last declaration of the goal's local context.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.lastDecl?", boxed)]
 pub fn goal_last_decl_q(
     m: &mut lean_types::monad::MetaM<'_>,
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
@@ -918,10 +897,6 @@ pub fn huge_number() -> lean_obj::Nat {
 }
 
 /// `applyInjection? goal fvarId` (private, `Intro.lean`): `injection?` on the goal's metavariable.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection?",
-    boxed
-)]
 pub fn entry_apply_injection_q(
     m: &mut lean_types::monad::MetaM<'_>,
     goal: lean_types::lean::meta::tactic::grind::types::Goal,

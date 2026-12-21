@@ -280,9 +280,6 @@ fn to_rat_value(a: &Expr) -> Option<Rat> {
 }
 
 /// `toRatValue?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.toRatValue?"
-)]
 pub fn entry_to_rat_value_q(a: Expr) -> LOption<Rat> {
     LOption::from_option(to_rat_value(&a))
 }
@@ -296,7 +293,6 @@ fn get_assignment_ext(s: &Struct, a: &Expr) -> Option<Rat> {
 }
 
 /// `hasTheoryVar e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.hasTheoryVar", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     Ok(crate::grind::solver_ext::entry_has_term_at_root(
         g,
@@ -308,12 +304,6 @@ pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `isInterpreted e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.isInterpreted",
-    boxed,
-    red_arg(x0, void),
-    red_arg_boxed
-)]
 pub fn is_interpreted(_g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     if is_interpreted_term(&e) {
         return Ok(true);
@@ -327,7 +317,6 @@ pub fn is_interpreted(_g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `eqAssignment a b` (private): equal values in the (linearly ordered) structure of `a` or `b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.eqAssignment", boxed, red_arg(x0, x1, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let st = get_prime(g)?;
     let ids = PersistentHashMap::<ExprPtr, Nat>::cast_ref(st.expr_to_struct_id());
@@ -451,10 +440,6 @@ pub fn entry_mk_model(
 }
 
 /// `getAssignmentExt?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.getAssignmentExt?",
-    boxed
-)]
 pub fn entry_get_assignment_ext(s: &Struct, a: Expr) -> LOption<Rat> {
     LOption::from_option(get_assignment_ext(s, &a))
 }

@@ -1004,10 +1004,6 @@ pub mod exports {
     type R<T> = lean_types::init::prelude::Result<MacroException, State, T>;
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.mkConfigElaborator",
-        boxed
-    )]
     pub fn mk_config_elaborator(
         doc: lean_types::Option<TSyntax>,
         elab_name: TSyntax,
@@ -1024,20 +1020,12 @@ pub mod exports {
         R::from_obj(m.result(r))
     }
 
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_configElab_1",
-        boxed
-    )]
     pub fn config_elab_macro(stx: Syntax, ctx: &Context, st: State) -> R<Syntax> {
         let mut m = MacroM::new(ctx, st);
         let r = super::config_elab_macro(&mut m, stx);
         R::from_obj(m.result(r))
     }
 
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_commandConfigElab_1",
-        boxed
-    )]
     pub fn command_config_elab_macro(stx: Syntax, ctx: &Context, st: State) -> R<Syntax> {
         let mut m = MacroM::new(ctx, st);
         let r = super::command_config_elab_macro(&mut m, stx);

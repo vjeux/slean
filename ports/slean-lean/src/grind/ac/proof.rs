@@ -891,19 +891,16 @@ pub fn mk_expr_eq_seq_proof(m: &mut ACProofM<'_>, e: &AcExpr, c: &EqCnstr) -> Re
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `EqCnstr.toExprProof`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.EqCnstr.toExprProof", boxed)]
 pub fn entry_eq_cnstr_to_expr_proof(m: &mut ACProofM<'_>, c: EqCnstr) -> Res<Expr> {
     eq_cnstr_to_expr_proof(m, &c)
 }
 
 /// `DiseqCnstr.toExprProof`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.DiseqCnstr.toExprProof", boxed)]
 pub fn entry_diseq_cnstr_to_expr_proof(m: &mut ACProofM<'_>, c: DiseqCnstr) -> Res<Expr> {
     diseq_cnstr_to_expr_proof(m, &c)
 }
 
 /// `mkExprEqSeqProof`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.mkExprEqSeqProof", boxed)]
 pub fn entry_mk_expr_eq_seq_proof(m: &mut ACProofM<'_>, e: AcExpr, c: EqCnstr) -> Res<Expr> {
     mk_expr_eq_seq_proof(m, &e, &c)
 }
@@ -912,28 +909,16 @@ pub fn entry_mk_expr_eq_seq_proof(m: &mut ACProofM<'_>, e: AcExpr, c: EqCnstr) -
 fn _unused(_: Context, _: State) {}
 
 /// `mkVarDecl`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkVarDecl",
-    boxed
-)]
 pub fn entry_mk_var_decl(m: &mut ACProofM<'_>, x: Nat) -> Res<Expr> {
     mk_var_decl(m, &x)
 }
 
 /// `mkSeqDecl`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkSeqDecl",
-    boxed
-)]
 pub fn entry_mk_seq_decl(m: &mut ACProofM<'_>, s: Seq) -> Res<Expr> {
     mk_seq_decl(m, &s)
 }
 
 /// `mkExprDecl`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.mkExprDecl",
-    boxed
-)]
 pub fn entry_mk_expr_decl(m: &mut ACProofM<'_>, e: AcExpr) -> Res<Expr> {
     mk_expr_decl(m, &e)
 }
@@ -1167,14 +1152,12 @@ pub fn propagate_eq(
 }
 
 /// `DiseqCnstr.setUnsat`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.DiseqCnstr.setUnsat", boxed)]
 pub fn entry_diseq_cnstr_set_unsat(m: &mut ACM<'_>, c: DiseqCnstr) -> Res<()> {
     diseq_cnstr_set_unsat(m, &c)
 }
 
 /// `propagateEq`'s C entry signature.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.propagateEq", boxed)]
 pub fn entry_propagate_eq(
     m: &mut ACM<'_>,
     a: Expr,
@@ -1211,10 +1194,6 @@ pub fn to_context_expr(m: &mut ACM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Ex
 }
 
 /// `toContextExpr`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr",
-    boxed
-)]
 pub fn entry_to_context_expr(m: &mut ACM<'_>, vars: lean_obj::LArray<Expr>) -> Res<Expr> {
     let vars = &vars;
     to_context_expr(m, vars)

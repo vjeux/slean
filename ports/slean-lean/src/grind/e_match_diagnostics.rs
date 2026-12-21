@@ -444,7 +444,6 @@ pub fn mk_ematch_diag_messages(
 }
 
 /// `mkEMatchDiagMessages`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchDiagMessages", boxed)]
 pub fn entry_mk_ematch_diag_messages(
     m: &mut MetaM<'_>,
     trace: &Obj,

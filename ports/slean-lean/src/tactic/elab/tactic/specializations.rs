@@ -140,11 +140,6 @@ pub fn eval_induction_core_fvar_ids(stop: usize, i: usize, targets: Obj) -> Obj 
 /// `simpOnlyBuiltins.foldlM (·.addConst ·) ({} : SimpTheorems)` (`mkSimpContext`): each
 /// declaration of `names` added to the theorems (`SimpTheorems.addConst`, with `post`, not `inv`,
 /// at the default priority 1000), in `MetaM`.
-#[lean_obj::lean_export(
-    "List.foldlM._at_.Lean.Elab.Tactic.mkSimpContext.spec_2._redArg",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
 pub fn mk_simp_context_add_builtins(
     m: &mut MetaM<'_>,
     post: u8,

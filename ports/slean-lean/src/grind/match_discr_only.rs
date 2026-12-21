@@ -97,13 +97,11 @@ pub fn erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> 
 // C entry signatures.
 
 /// `markAsSimpMatchDiscrsOnly`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.markAsSimpMatchDiscrsOnly", boxed)]
 pub fn entry_mark_as_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     mark_as_simp_match_discrs_only(m, e)
 }
 
 /// `isSimpMatchDiscrsOnly`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isSimpMatchDiscrsOnly", boxed)]
 pub fn entry_is_simp_match_discrs_only(e: &Expr) -> bool {
     is_simp_match_discrs_only(e)
 }
@@ -121,13 +119,11 @@ pub fn entry_reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Re
 }
 
 /// `eraseSimpMatchDiscrsOnly`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.eraseSimpMatchDiscrsOnly", boxed)]
 pub fn entry_erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> {
     erase_simp_match_discrs_only(m, e)
 }
 
 /// `addSimpMatchDiscrsOnly s`: `reduceSimpMatchDiscrsOnly` added as a pre simproc.
-#[lean_obj::lean_export("Lean.Meta.Grind.addSimpMatchDiscrsOnly", boxed)]
 pub fn add_simp_match_discrs_only(
     m: &mut lean_types::monad::CoreM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,

@@ -183,7 +183,6 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 
 /// `normLegacy e` (`NormSym.lean`): the legacy `simp`-based normalization step, then the
 /// metadata erasure `preprocess` performs after it.
-#[lean_obj::lean_export("Lean.Meta.Grind.normLegacy", boxed)]
 pub fn norm_legacy(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     let e =
         crate::meta::basic::MetaOps::instantiate_mvars(m.inner_mut().inner_mut().inner_mut(), e);
@@ -452,7 +451,6 @@ pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
 
 /// `normSym e` (`NormSym.lean`): `e` through [`sym_norm`] with the normalizer's `Sym` theorem set
 /// (derived from the legacy one on demand) and methods, from empty simplifier states.
-#[lean_obj::lean_export("Lean.Meta.Grind.normSym", boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     let thms = crate::grind::norm_sym::mk_norm_sym_theorems(m.inner_mut().inner_mut().inner_mut())?;
     let config = crate::grind::grind_m::get_config(m)?;

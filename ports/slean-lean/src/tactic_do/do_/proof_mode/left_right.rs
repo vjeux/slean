@@ -77,7 +77,6 @@ pub fn elab_m_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mLeftRightCore", boxed)]
     pub fn m_left_right_core(m: &mut MetaM<'_>, right: bool, mvar: MVarId) -> MetaResult<MVarId> {
         super::m_left_right_core(m, right, &mvar)
     }

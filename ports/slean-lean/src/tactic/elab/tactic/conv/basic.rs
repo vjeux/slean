@@ -631,7 +631,6 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.convert", boxed)]
     pub fn convert(
         t: &mut TacticM<'_>,
         lhs: Expr,
@@ -646,7 +645,6 @@ pub mod exports {
         })?;
         Ok(Prod::new(rhs, proof))
     }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalSepByIndentConv", boxed)]
     pub fn eval_sep_by_indent_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_sep_by_indent_conv(t, stx)
@@ -712,7 +710,6 @@ pub mod exports {
         super::eval_conv(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getLhsRhs", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn get_lhs_rhs(t: &mut TacticM<'_>) -> TacticResult<Prod<Expr, Expr>> {
         crate::tactic::init_ports();
         let (l, r) = super::get_lhs_rhs(t)?;
@@ -725,13 +722,11 @@ pub mod exports {
         super::get_lhs(t)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getRhs", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn get_rhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
         crate::tactic::init_ports();
         super::get_rhs(t)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.mkLHSGoal", boxed)]
     pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::mk_lhs_goal(m, e)
@@ -748,7 +743,6 @@ pub mod exports {
         Ok(Prod::new(a, b))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.markAsConvGoal", boxed)]
     pub fn mark_as_conv_goal(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::mark_as_conv_goal(m, &g)
@@ -773,13 +767,11 @@ pub mod exports {
         super::change_lhs(t, lhs2)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.convClear", boxed)]
     pub fn conv_clear(m: &mut MetaM<'_>, g: MVarId, f: FVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::conv_clear(m, &g, &f)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.remarkAsConvGoal", boxed)]
     pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::remark_as_conv_goal(t)

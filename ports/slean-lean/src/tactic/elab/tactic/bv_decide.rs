@@ -425,17 +425,14 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.ensureBvDecide", boxed)]
     pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
         super::ensure_bv_decide(c)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir", boxed)]
     pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         super::get_src_dir(m)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.mkContext", boxed)]
     pub fn bv_check_mk_context(
         m: &mut TermM<'_>,
         lrat_path: FilePath,
@@ -445,7 +442,6 @@ pub mod exports {
         super::bv_check_mk_context(m, lrat_path, cfg, types)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck", boxed)]
     pub fn bv_check(
         g: &mut lean_types::monad::GrindM<'_>,
         goal: MVarId,
@@ -455,7 +451,6 @@ pub mod exports {
         super::bv_check(g, goal, hypotheses, ctx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck", boxed)]
     pub fn eval_bv_check(
         g: &mut lean_types::monad::GrindM<'_>,
         target: Target,
@@ -465,12 +460,10 @@ pub mod exports {
         super::eval_bv_check(g, target, ctx, warn)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName", boxed)]
     pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         super::get_lrat_file_name(m)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.mkContext", boxed)]
     pub fn bv_trace_mk_context(
         m: &mut TermM<'_>,
         cfg: BVDecideConfig,
@@ -479,7 +472,6 @@ pub mod exports {
         super::bv_trace_mk_context(m, cfg, types)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.evalBvTrace", boxed)]
     pub fn eval_bv_trace(
         g: &mut lean_types::monad::GrindM<'_>,
         target: Target,

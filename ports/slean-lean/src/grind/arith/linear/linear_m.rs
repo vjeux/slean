@@ -43,7 +43,6 @@ fn ext_id() -> usize {
 }
 
 /// `get'`: linarith's state in the goal (`linearExt.getState`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
@@ -60,7 +59,6 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
 }
 
 /// `modify' f` with a Lean closure `f`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
@@ -79,7 +77,6 @@ pub fn run<R>(
 }
 
 /// `getStructId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getStructId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_struct_id(m: &mut LinearM<'_>) -> Res<Nat> {
     Ok(m.ctx().struct_id().clone())
 }
@@ -113,7 +110,6 @@ pub fn modify_struct_with(m: &mut LinearM<'_>, f: impl FnOnce(Struct) -> Struct)
 }
 
 /// `modifyStruct f` with a Lean closure `f`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.modifyStruct", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_struct(m: &mut LinearM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
@@ -647,7 +643,6 @@ pub fn linear_m_get_ring(
 }
 
 /// `getRingCore?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getRingCore?", boxed)]
 pub fn entry_get_ring_core_q(
     g: &mut GoalM<'_>,
     ring_id: LOption<Nat>,
@@ -659,7 +654,6 @@ pub fn entry_get_ring_core_q(
 }
 
 /// `getRing?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getRing?", boxed)]
 pub fn entry_get_ring_q(
     m: &mut LinearM<'_>,
 ) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
@@ -667,7 +661,6 @@ pub fn entry_get_ring_q(
 }
 
 /// `LinearM.run`'s C entry signature (`x` a Lean `LinearM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.LinearM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     run(g, struct_id, |m| {
         lean_obj::closure::Closure::cast_ref(&x)
@@ -677,7 +670,6 @@ pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lea
 }
 
 /// `throwNotRing` (`LinearM.lean`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.throwNotRing", erased = [0], boxed, red_arg(x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_not_ring(m: &mut LinearM<'_>) -> Res<Obj> {
     throw_not_ring(m)
 }
@@ -691,7 +683,6 @@ pub fn throw_not_comm_ring<T>(m: &mut LinearM<'_>) -> Res<T> {
 }
 
 /// `throwNotCommRing`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.throwNotCommRing", erased = [0], boxed, red_arg(x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_not_comm_ring(m: &mut LinearM<'_>) -> Res<Obj> {
     throw_not_comm_ring(m)
 }

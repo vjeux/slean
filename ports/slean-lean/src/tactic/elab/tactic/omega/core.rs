@@ -1783,7 +1783,6 @@ pub mod exports {
         pub pap fn justification_to_string_pap(s: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_Justification_toString" / 3;
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.instToString")]
     pub fn justification_inst_to_string(
         s: Constraint,
         x: Coeffs,
@@ -1794,7 +1793,6 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.tidy?")]
     pub fn justification_tidy_q(
         s: Constraint,
         c: Coeffs,
@@ -1836,13 +1834,11 @@ pub mod exports {
         .into_obj()
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.tidyProof", boxed)]
     pub fn tidy_proof(s: &Constraint, x: &Coeffs, v: Expr, prf: Expr) -> Expr {
         crate::tactic::init_ports();
         super::tidy_proof(s, x, &v, prf)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.combineProof", boxed)]
     pub fn combine_proof(
         s: &Constraint,
         t: &Constraint,
@@ -1856,7 +1852,6 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.comboProof", boxed)]
     pub fn combo_proof(
         s: &Constraint,
         t: &Constraint,
@@ -1872,7 +1867,6 @@ pub mod exports {
         super::combo_proof(s, t, a, x, b, y, &v, px, py)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.bmodProof", boxed)]
     pub fn bmod_proof(
         mm: &mut MetaM<'_>,
         m: Nat,
@@ -1886,7 +1880,6 @@ pub mod exports {
         super::bmod_proof(mm, &m, r, &i, x, &v, w)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.proof", boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
     pub fn justification_proof(
         m: &mut OmegaM<'_>,
         s: &Constraint,
@@ -1912,13 +1905,11 @@ pub mod exports {
         super::prove_false(m, s, x, &j, assumptions)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.insertConstraint")]
     pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
         crate::tactic::init_ports();
         super::insert_constraint(p, f)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addInequality_proof", boxed)]
     pub fn add_inequality_proof(
         m: &mut OmegaM<'_>,
         c: &Int,
@@ -1929,13 +1920,11 @@ pub mod exports {
         super::add_inequality_proof(m, c, x, &p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addEquality_proof", boxed)]
     pub fn add_equality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: Obj) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::add_equality_proof(m, c, x, &p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.dealWithHardEquality", boxed)]
     pub fn deal_with_hard_equality(
         m: &mut OmegaM<'_>,
         p: Problem,
@@ -1945,7 +1934,6 @@ pub mod exports {
         super::deal_with_hard_equality(m, p, &c)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.fourierMotzkinSelect", boxed)]
     pub fn fourier_motzkin_select(
         m: &mut MetaM<'_>,
         data: &LArray<FourierMotzkinData>,
@@ -1978,49 +1966,41 @@ pub mod exports {
         super::constraint_to_expr(&Constraint::from_obj(s.clone())).into_obj()
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Fact.tidy")]
     pub fn fact_tidy(f: Fact) -> Fact {
         crate::tactic::init_ports();
         super::fact_tidy(f)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Fact.combo")]
     pub fn fact_combo(a: Int, f: Fact, b: Int, g: Fact) -> Fact {
         crate::tactic::init_ports();
         super::fact_combo(&a, &f, &b, &g)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.isEmpty", boxed)]
     pub fn is_empty(p: &Problem) -> bool {
         crate::tactic::init_ports();
         super::is_empty(p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addConstraint")]
     pub fn add_constraint(p: Problem, f: Fact) -> Problem {
         crate::tactic::init_ports();
         super::add_constraint(p, f)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.selectEquality", boxed)]
     pub fn select_equality(p: &Problem) -> lean_types::Option<Prod<Coeffs, Nat>> {
         crate::tactic::init_ports();
         lean_types::Option::from_option(super::select_equality(p).map(|(c, n)| Prod::new(c, n)))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.replayEliminations")]
     pub fn replay_eliminations(p: Problem, f: Fact) -> Fact {
         crate::tactic::init_ports();
         super::replay_eliminations(&p, f)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.solveEasyEquality", boxed)]
     pub fn solve_easy_equality(p: Problem, c: &Coeffs) -> Problem {
         crate::tactic::init_ports();
         super::solve_easy_equality(p, c)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.solveEquality", boxed)]
     pub fn solve_equality(
         m: &mut OmegaM<'_>,
         p: Problem,
@@ -2031,13 +2011,11 @@ pub mod exports {
         super::solve_equality(m, p, &c, n)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.solveEqualities", boxed)]
     pub fn solve_equalities(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
         crate::tactic::init_ports();
         super::solve_equalities(m, p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addInequality")]
     pub fn add_inequality(
         p: Problem,
         r_const: Int,
@@ -2048,7 +2026,6 @@ pub mod exports {
         super::add_inequality(p, r_const, coeffs, prf.get().cloned())
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addEquality")]
     pub fn add_equality(
         p: Problem,
         r_const: Int,
@@ -2059,55 +2036,46 @@ pub mod exports {
         super::add_equality(p, r_const, coeffs, prf.get().cloned())
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addInequalities")]
     pub fn add_inequalities(p: Problem, ineqs: lean_types::List<Entry>) -> Problem {
         crate::tactic::init_ports();
         super::add_inequalities(p, &ineqs)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.addEqualities")]
     pub fn add_equalities(p: Problem, eqs: lean_types::List<Entry>) -> Problem {
         crate::tactic::init_ports();
         super::add_equalities(p, &eqs)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.FourierMotzkinData.isEmpty", boxed)]
     pub fn fm_is_empty(d: &FourierMotzkinData) -> bool {
         crate::tactic::init_ports();
         super::fm_is_empty(d)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.FourierMotzkinData.size", boxed)]
     pub fn fm_size(d: &FourierMotzkinData) -> Nat {
         crate::tactic::init_ports();
         super::fm_size(d)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.FourierMotzkinData.exact", boxed)]
     pub fn fm_exact(d: &FourierMotzkinData) -> bool {
         crate::tactic::init_ports();
         super::fm_exact(d)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.fourierMotzkinData")]
     pub fn fourier_motzkin_data(p: Problem) -> LArray<FourierMotzkinData> {
         crate::tactic::init_ports();
         LArray::from_vec(super::fourier_motzkin_data(&p))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.fourierMotzkin", boxed)]
     pub fn fourier_motzkin(m: &mut MetaM<'_>, p: Problem) -> MetaResult<Problem> {
         crate::tactic::init_ports();
         super::fourier_motzkin(m, &p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.runOmega", boxed)]
     pub fn run_omega(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
         crate::tactic::init_ports();
         super::run_omega(m, p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.elimination", boxed)]
     pub fn elimination(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
         crate::tactic::init_ports();
         super::elimination(m, p)

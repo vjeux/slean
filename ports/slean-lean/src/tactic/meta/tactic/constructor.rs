@@ -138,7 +138,6 @@ pub mod exports {
     use lean_obj::LArray;
     use lean_types::Prod;
 
-    #[lean_obj::lean_export("Lean.MVarId.constructorCore", boxed)]
     pub fn constructor_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -160,7 +159,6 @@ pub mod exports {
         super::constructor(m, &mvar_id, &cfg)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.existsIntro", boxed)]
     pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: MVarId, w: Expr) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::exists_intro(m, &mvar_id, w)

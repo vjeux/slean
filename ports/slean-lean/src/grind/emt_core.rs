@@ -271,7 +271,6 @@ fn pp_patterns(patterns: &List<Expr>) -> lean_types::lean::message::MessageData 
 /// `mkEMatchTheoremCore origin levelParams numParams proof patterns kind cnstrs showInfo
 /// minIndexable`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchTheoremCore", boxed)]
 pub fn mk_ematch_theorem_core(
     m: &mut MetaM<'_>,
     origin: Origin,
@@ -379,10 +378,6 @@ pub fn pp_params_at(
 }
 
 /// `ppParamsAt`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ppParamsAt",
-    boxed
-)]
 pub fn entry_pp_params_at(
     m: &mut MetaM<'_>,
     proof: Expr,

@@ -218,10 +218,6 @@ pub mod exports {
         super::delab_hyp_marker(m)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal.delabHypotheses",
-        boxed
-    )]
     pub fn delab_hypotheses(
         m: &mut DelabM<'_>,
         acc: lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_obj::Obj, LArray<TSyntax>>>,

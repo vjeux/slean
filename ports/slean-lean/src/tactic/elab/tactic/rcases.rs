@@ -1207,9 +1207,6 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.expandRIntroPat"
-    )]
     pub fn expand_rintro_pat(
         pat: lean_types::init::prelude::TSyntax,
         acc: LArray<lean_types::init::prelude::TSyntax>,
@@ -1222,7 +1219,6 @@ pub mod exports {
         LArray::from_vec(v.into_iter().map(to_tstx).collect())
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.RCases.expandRIntroPats", boxed)]
     pub fn expand_rintro_pats(
         pats: &LArray<lean_types::init::prelude::TSyntax>,
         acc: LArray<lean_types::init::prelude::TSyntax>,

@@ -652,7 +652,6 @@ pub mod exports {
         super::rewrite_local_decl(t, &stx, symm, &fvar_id, &config)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.foldRWRulesSeq", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn fold_rw_rules_seq(
         t: &mut TacticM<'_>,
         token: Syntax,
@@ -684,7 +683,6 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabRewrite", boxed)]
     pub fn elab_rewrite(
         t: &mut TacticM<'_>,
         mvar_id: MVarId,
@@ -697,7 +695,6 @@ pub mod exports {
         super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.rewriteLocalDeclCore", boxed)]
     pub fn rewrite_local_decl_core(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -709,7 +706,6 @@ pub mod exports {
         super::rewrite_local_decl_core(t, &stx, symm, &fvar_id, &config)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.finishElabRewrite", boxed)]
     pub fn finish_elab_rewrite(m: &mut MetaM<'_>, r: RewriteResult) -> MetaResult<RewriteResult> {
         crate::tactic::init_ports();
         super::finish_elab_rewrite(m, r)

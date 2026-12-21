@@ -149,7 +149,6 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
 }
 
 /// `pp? goal rings`: the ring solver state of `goal`, one node per ring with something to show.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.pp?", boxed)]
 pub fn pp_q(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -190,7 +189,6 @@ pub fn pp_q(
 }
 
 /// `addThresholdMessage goal c msgs`: the note that the ring step limit was reached.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addThresholdMessage", io, boxed)]
 pub fn add_threshold_message(
     goal: &Goal,
     c: Config,
@@ -222,9 +220,6 @@ pub fn add_threshold_message(
 }
 
 /// The export of `push`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push"
-)]
 pub fn entry_push(
     msgs: LArray<MessageData>,
     msg: lean_types::Option<MessageData>,

@@ -973,7 +973,6 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `getBV? x` (private, `BitVec.lean`): `getBitVecValue? (← getRoot x)`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.BitVec.0.Lean.Meta.Grind.getBV?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_bv_q(g: &mut GoalM<'_>, x: Expr) -> Res<lean_types::Option<Sigma<Nat, Obj>>> {
     let r = crate::grind::goal_types::get_root(g, &x)?;
     crate::meta::lit_values::exports::get_bit_vec_value_q_e(meta(g), r)
