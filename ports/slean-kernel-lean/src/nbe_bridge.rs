@@ -3133,9 +3133,6 @@ pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         let loading = slean_kernel::Loading::new(loader);
         let mut chk = slean_meta_arena::Checker::with_ctx(frozen, &known.env, ctx);
         chk.set_loader(&loading);
-        let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
-        chk.set_stack_room(room);
         let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         f(&mut chk)
     })
@@ -3212,9 +3209,6 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         meta_locals_follow_overlay(kept);
         let mut chk = slean_meta_arena::Checker::with_ctx_on(st, &known.env, ctx, seed);
         chk.set_loader(&loading);
-        let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
-        chk.set_stack_room(room);
         let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         let r = f(&mut chk, kept);
         drop(_kvt_guard);
