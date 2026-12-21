@@ -22,6 +22,7 @@ pub mod lake_workers;
 pub mod library;
 pub mod local_pack;
 pub mod module_artifacts;
+pub mod module_hash;
 pub mod module_imports;
 pub mod module_misc;
 pub mod native_precompile;
