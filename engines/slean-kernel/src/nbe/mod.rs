@@ -1723,10 +1723,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.steps > self.step_budget {
             return decline(OUT_OF_STEPS);
         }
-        // A worker of under 2^18 values, environment nodes and overlay terms, and of big numbers
-        // of under [`heavy::HEAVY_STEP`] bytes, holds well under [`heavy::HEAVY_FROM`].
+        // A worker of under 2^18 values (its session's, when more), environment nodes and overlay
+        // terms, and of big numbers of under [`heavy::HEAVY_STEP`] bytes, holds well under its
+        // heavy threshold ([`heavy::heavy_from`]).
         if self.heavy.is_some()
-            && ((self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 18
+            && ((self.vals.len() | self.envs.len() | self.st.num_local_exprs())
+                >= self.session.max(1 << 18)
                 || self.big_bytes >= heavy::HEAVY_STEP)
         {
             self.heavy_poll()?;
@@ -1734,7 +1736,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(())
     }
 
-    /// spec 014 FR28: registers this worker's growth past [`heavy::HEAVY_FROM`] with the run's
+    /// spec 014 FR28: registers this worker's growth past its heavy threshold
+    /// ([`heavy::heavy_from`] of its session) with the run's
     /// gate, in steps of [`heavy::HEAVY_STEP`]; declines, deferring the declaration, when the
     /// run's heavy workers then hold more than its budget and this declaration is not the
     /// oldest of theirs.
@@ -1742,10 +1745,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(never)]
     fn heavy_poll(&mut self) -> R<()> {
         let held: usize = self.held_bytes().iter().sum();
+        let from = heavy::heavy_from(self.session);
         let Some(claim) = self.heavy.as_deref_mut() else {
             return Ok(());
         };
-        if held < heavy::HEAVY_FROM || held < claim.held + heavy::HEAVY_STEP {
+        if held < from || held < claim.held + heavy::HEAVY_STEP {
             return Ok(());
         }
         let more = held - claim.held;
