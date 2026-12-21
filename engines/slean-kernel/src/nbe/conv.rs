@@ -1343,7 +1343,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// these arguments decides equality when they agree and decides nothing when they
     /// do not.
     pub(super) fn relevant_args(&mut self, c: NameId, k: u32) -> u64 {
-        if let Some(&m) = self.arg_masks.get(&(c.0, k)) {
+        let local = c.0 & LOCAL_BIT != 0 || self.own_consts.contains_key(&c);
+        let masks = if local {
+            &self.arg_masks_local
+        } else {
+            &self.arg_masks
+        };
+        if let Some(&m) = masks.get(&(c.0, k)) {
             return m;
         }
         let k64 = k.min(64);
@@ -1419,7 +1425,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             doms.push(dom);
             ty = b;
         }
-        self.arg_masks.insert((c.0, k), mask);
+        if local {
+            self.arg_masks_local.insert((c.0, k), mask);
+        } else {
+            self.arg_masks.insert((c.0, k), mask);
+        }
         mask
     }
 
@@ -1782,7 +1792,7 @@ mod tests {
     /// terms with `instAddNat`).
     #[test]
     fn a_sum_of_a_literal_compares_as_an_offset() {
-        let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
+        let z = include_bytes!("../../tests/data/arena-438/nat-shift-huge.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
         let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");

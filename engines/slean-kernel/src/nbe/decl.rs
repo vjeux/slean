@@ -101,6 +101,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn check_closed(&self, n: NameId, e: ExprId) -> R<()> {
+        if e == ExprId::NONE {
+            return reject(format!(
+                "declaration '{}' is missing a required expression",
+                self.name_str(n)
+            ));
+        }
         let node = self.ex(e);
         if node.has_mvar() {
             return reject_as(

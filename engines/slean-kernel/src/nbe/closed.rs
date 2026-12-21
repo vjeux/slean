@@ -120,9 +120,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let n = self.node(v);
         debug_assert_eq!(n.tag, Tag::Const);
+        let (name, levels) = (NameId(n.a), LevelsId(n.b));
+        // Overlay ids are reassigned in every session: never keep a value keyed by one
+        // (spec 014 FR20, FR23).
+        if name.is_local() || levels.is_local() {
+            return;
+        }
         self.closed_noted.push(Noted {
-            name: NameId(n.a),
-            levels: LevelsId(n.b),
+            name,
+            levels,
             whnf,
             steps,
         });
@@ -150,6 +156,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return;
         }
         for noted in std::mem::take(&mut self.closed_noted) {
+            if noted.name.is_local() || noted.levels.is_local() {
+                continue;
+            }
             let key = (noted.name, noted.levels);
             if self.closed.entries.contains_key(&key) {
                 continue;
@@ -191,6 +200,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// the constant it is now (a stale one is dropped).
     #[cold]
     pub(super) fn closed_value(&mut self, c: NameId, ls: LevelsId) -> R<Option<V>> {
+        if c.is_local() || ls.is_local() {
+            return Ok(None);
+        }
         let key = (c, ls);
         let Some(entry) = self.closed.entries.get(&key) else {
             return Ok(None);

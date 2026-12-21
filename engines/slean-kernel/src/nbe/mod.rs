@@ -479,6 +479,9 @@ impl ConstOrders {
     /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
+        if e == ExprId::NONE {
+            return u32::MAX;
+        }
         if self.table.is_empty() {
             return self.walk(store, env, e, &mut FxHashMap::<u32, u32>::default());
         }
@@ -804,9 +807,13 @@ pub(crate) struct Vk<
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
-    /// The arguments two applications of a constant must agree on, by (constant,
-    /// number of arguments) ([`Vk::relevant_args`]); kept across sessions.
+    /// The arguments two applications of a base constant must agree on, by (constant,
+    /// number of arguments) ([`Vk::relevant_args`]); kept across sessions (cleared by
+    /// [`Vk::forget_values`] when a block replaces constants).
     arg_masks: FxHashMap<(u32, u32), u64>,
+    /// [`Vk::arg_masks`] for overlay names (`LOCAL_BIT`) and `own_consts`: cleared on every
+    /// session reset and whenever `own_consts` changes (spec 014 FR17, FR20).
+    arg_masks_local: FxHashMap<(u32, u32), u64>,
     /// The type of a `PiTyped` value's lambda body when it mentions no free variable, found
     /// where the lambda was checked (its type for every argument), for the session.
     pi_typed_ty: FxHashMap<u32, V>,
@@ -1222,6 +1229,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             theorem_values: None,
             loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
+            arg_masks_local: FxHashMap::default(),
             pi_typed_ty: FxHashMap::default(),
             closed: b.closed,
             closed_noted: Vec::new(),
@@ -1344,6 +1352,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn forget_values(&mut self) {
         stat!(self.sessions);
         self.epoch += 1;
+        self.arg_masks.clear();
         self.start_session();
     }
 
@@ -1384,6 +1393,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
+        self.arg_masks_local.clear();
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
@@ -1497,6 +1507,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.case_majors, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
+        map(&mut self.arg_masks_local, entries);
         map(&mut self.wide_index, entries);
         map(&mut self.wide_of, entries);
         vec(&mut self.wide_sets, entries);
@@ -1599,6 +1610,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.support_local)
             + map(&self.wide_of)
             + map(&self.arg_masks)
+            + map(&self.arg_masks_local)
             + map(&self.pi_typed_ty)
             + map(&self.const_ty)
             + map(&self.delta)
@@ -1661,7 +1673,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
             ("wide", map(&self.wide_of)),
-            ("arg-masks", map(&self.arg_masks)),
+            (
+                "arg-masks",
+                map(&self.arg_masks) + map(&self.arg_masks_local),
+            ),
             ("pi-typed", map(&self.pi_typed_ty)),
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
@@ -2075,6 +2090,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Forgets the own constants of the last [`Vk::set_own`].
     pub(crate) fn clear_own(&mut self) {
         self.own_consts.clear();
+        self.arg_masks_local.clear();
     }
 
     /// [`Vk::ensure_const`] of a name this session has not seen: a constant `env` holds brings
