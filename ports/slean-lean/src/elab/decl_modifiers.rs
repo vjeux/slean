@@ -42,11 +42,6 @@ pub fn visibility_is_inferred_public(env: &LeanEnvironment, v: Visibility) -> bo
     }
 }
 
-/// The derived `BEq ComputeKind`.
-pub fn compute_kind_beq(a: ComputeKind, b: ComputeKind) -> bool {
-    a == b
-}
-
 /// `Modifiers.isPrivate m`.
 #[lean_obj::lean_export("Lean.Elab.Modifiers.isPrivate", boxed)]
 pub fn modifiers_is_private(m: &Modifiers) -> bool {

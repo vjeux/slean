@@ -9,20 +9,11 @@ use lean_obj::{Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::info_tree::inlay_hints::{InlayHint, InlayHintInfo, InlayHintTextEdit};
+use lean_types::lean::elab::info_tree::inlay_hints::{InlayHint, InlayHintInfo};
 use lean_types::lean::elab::info_tree::types::CustomInfo;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-
-/// The derived `BEq InlayHintTextEdit`: equal ranges (`Syntax.Range`'s derived `BEq`), then equal
-/// texts.
-pub fn inst_beq_inlay_hint_text_edit_beq(a: &InlayHintTextEdit, b: &InlayHintTextEdit) -> bool {
-    ::lean_types::lean::syntax::lean_syntax_inst_beq_range_beq::<crate::data::derive_rt::Rt>(
-        a.range(),
-        b.range(),
-    ) && a.new_text().as_str() == b.new_text().as_str()
-}
 
 /// `InlayHint`'s `TypeName`: the type's name.
 fn type_name() -> &'static Obj {
