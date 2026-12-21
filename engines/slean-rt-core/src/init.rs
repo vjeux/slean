@@ -108,11 +108,31 @@ pub fn thread_stack_size() -> usize {
     THREAD_STACK_SIZE.load(Ordering::Relaxed)
 }
 
-/// The lowest address of the calling thread's stack, `None` when the system does not say:
-/// glibc's thread attributes on Linux, Darwin's pthreads on macOS (spec 035 FR7, as Lean's
-/// stackinfo.cpp), `GetCurrentThreadStackLimits` on Windows (spec 035 FR11). The kernel's stack
-/// check (slean-kernel-lean) stops a recursion this far above it.
+/// The lowest address of the calling thread's stack, `None` when the system does not say
+/// ([`stack_low_of_the_system`]). The kernel's stack check (slean-kernel-lean) stops a recursion
+/// this far above it.
+///
+/// spec 010 FR65: the system is asked once a thread. A thread's stack stays where it is until the
+/// thread ends, and the answer is the thread's own: work that moves to another thread asks there.
 pub fn current_thread_stack_low() -> Option<usize> {
+    thread_local! {
+        static LOW: core::cell::Cell<Option<Option<usize>>> = const { core::cell::Cell::new(None) };
+    }
+    LOW.with(|low| match low.get() {
+        Some(answer) => answer,
+        None => {
+            let answer = stack_low_of_the_system();
+            low.set(Some(answer));
+            answer
+        }
+    })
+}
+
+/// The lowest address of the calling thread's stack as the system gives it: glibc's thread
+/// attributes on Linux (which ask the kernel for the thread's processors too, a system call),
+/// Darwin's pthreads on macOS (spec 035 FR7, as Lean's stackinfo.cpp),
+/// `GetCurrentThreadStackLimits` on Windows (spec 035 FR11).
+fn stack_low_of_the_system() -> Option<usize> {
     #[cfg_attr(any(target_vendor = "apple", windows), allow(unused_assignments))]
     let mut low = None;
     // SAFETY: queries of the calling thread's own attributes, into locals.
@@ -597,6 +617,34 @@ mod stack_tests {
             .join()
             .expect("the thread finishes");
         assert!(spawned);
+    }
+
+    /// spec 010 FR65: the bound kept for a thread is that thread's: on each of a few threads alive
+    /// at once, asked again and again, it is what the system says there, and no two agree.
+    #[test]
+    fn each_thread_keeps_its_own_stack_low_end() {
+        let all_asked = std::sync::Arc::new(std::sync::Barrier::new(4));
+        let threads: Vec<_> = (0..4)
+            .map(|_| {
+                let all_asked = all_asked.clone();
+                std::thread::spawn(move || {
+                    let first = super::current_thread_stack_low();
+                    all_asked.wait();
+                    assert_eq!(super::current_thread_stack_low(), first);
+                    assert_eq!(super::stack_low_of_the_system(), first);
+                    first.expect("the system knows a thread's stack")
+                })
+            })
+            .collect();
+        let mut lows: Vec<usize> = threads
+            .into_iter()
+            .map(|t| t.join().expect("the thread finishes"))
+            .collect();
+        lows.extend(super::current_thread_stack_low());
+        let n = lows.len();
+        lows.sort_unstable();
+        lows.dedup();
+        assert_eq!(lows.len(), n, "two threads share a stack: {lows:x?}");
     }
 
     /// spec 044 FR28: a thread `spawn_lean_thread` starts is on Lean's stack, so a shell it runs
