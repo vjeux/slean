@@ -313,6 +313,9 @@ fn cast_steps<C: SimpHost>(
             let (l, r) = (get(&s, l0), get(&s, r0));
             let eq = mk_eq(chk, l, r)?;
             let h = mk_subsingleton_elim(chk, l, r)?;
+            // `intro1` names the hypothesis afresh (a macro scope), which the substitution
+            // then eliminates.
+            C::simp_take_macro_scope(chk);
             let hn = chk.st.mk_name_str(NameId::ANONYMOUS, "h");
             let hv = open_binder(chk, hn, eq, BinderInfo::Default)?;
             let mut ctx = ctx;

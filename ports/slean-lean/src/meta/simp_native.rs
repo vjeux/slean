@@ -836,6 +836,10 @@ impl SimpHost for MetaCtx<'_> {
         CongrConst::Found(chk.ctx.name_id(&mut chk.st, &thm), ks)
     }
 
+    fn simp_take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        foreign::take_macro_scope(chk);
+    }
+
     fn simp_congr_theorems(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
