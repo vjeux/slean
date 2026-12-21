@@ -79,9 +79,11 @@ mod imp {
     static TABLE_LOCK: AtomicBool = AtomicBool::new(false);
 
     fn table_lock() {
-        while TABLE_LOCK
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
+        // spec 010 FR69: the swap is tried only when the lock reads free
+        while TABLE_LOCK.load(Ordering::Relaxed)
+            || TABLE_LOCK
+                .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
         {
             core::hint::spin_loop();
         }

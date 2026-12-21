@@ -1135,10 +1135,12 @@ impl WordLock {
 
     pub(crate) fn lock(&self) -> WordGuard<'_> {
         let mut spins = 0u32;
-        while self
-            .locked
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
+        // spec 010 FR69: the swap is tried only when the lock reads free
+        while self.locked.load(Ordering::Relaxed)
+            || self
+                .locked
+                .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
         {
             spins += 1;
             if spins < 64 {
@@ -3232,15 +3234,16 @@ mod stress {
         }
     }
 
-    /// spec 010 FR4, spec 035 FR7: the allocator's own locks (the abandoned heaps, the segment
-    /// registry) exclude each other without allocating, as std's `Mutex` does on Darwin.
+    /// spec 010 FR4, FR69, spec 035 FR7: the allocator's own locks (the abandoned heaps, the segment
+    /// registry) exclude each other without allocating, as std's `Mutex` does on Darwin, and every
+    /// one of 64 threads that want one at once gets its turns.
     #[test]
     fn word_locks_exclude_each_other() {
         static LOCK: super::WordLock = super::WordLock::new(0);
-        let threads: Vec<_> = (0..4)
+        let threads: Vec<_> = (0..64)
             .map(|_| {
                 std::thread::spawn(|| {
-                    for _ in 0..10_000 {
+                    for _ in 0..2_000 {
                         let mut g = LOCK.lock();
                         let v = g.get();
                         std::hint::black_box(v);
@@ -3252,7 +3255,7 @@ mod stress {
         for t in threads {
             t.join().unwrap();
         }
-        assert_eq!(LOCK.lock().get(), 40_000);
+        assert_eq!(LOCK.lock().get(), 128_000);
     }
 
     /// Blocks allocated on one thread and freed on others, while the owner keeps allocating.

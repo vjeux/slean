@@ -1109,10 +1109,12 @@ unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
     // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers'
     // contract); only its atomic lock word is touched.
     unsafe {
-        while (*tok)
-            .lock
-            .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
+        let lock = &(*tok).lock;
+        // spec 010 FR69: the swap is tried only when the lock reads free
+        while lock.load(Ordering::Relaxed) != 0
+            || lock
+                .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
         {
             std::thread::yield_now();
         }
