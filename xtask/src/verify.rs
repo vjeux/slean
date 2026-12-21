@@ -561,6 +561,9 @@ fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
     let st = Command::new("cargo")
         .args(args)
         .current_dir(root)
+        // spec 004 FR69: the suites never see the relay to the real repository.
+        .env_remove("SLEAN_GIT_RELAY")
+        .env_remove("SLEAN_GIT_RELAY_REPO")
         .status()
         .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
     if st.success() {
