@@ -547,8 +547,9 @@ pub fn run_in_process(
         return None;
     }
     slean_lake::lake_main::ensure_in_process_frontend();
-    // spec 044 FR35: the Lake process's sessions as one of the build's workers
-    if !slean_lake::build::lake_workers::lake_takes_sessions() {
+    // spec 044 FR35: the build's one budget, which the Lake process's sessions and its workers share
+    use slean_lake::build::lake_workers::{build_anon_mib, build_budget_mib};
+    if build_anon_mib() > build_budget_mib() {
         return None;
     }
     let cwd = std::env::current_dir().ok()?;

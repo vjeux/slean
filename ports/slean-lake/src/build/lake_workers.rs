@@ -356,8 +356,9 @@ pub fn machine_count() -> usize {
 }
 
 /// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
-/// when less), at least 4 GiB, shared by the Lake process's own sessions and its workers, each
-/// holding at most its share ([`session_share_mib`]). Each had half the machine before:
+/// when less), at least 4 GiB, shared by the Lake process's own sessions and its workers. A module
+/// runs as a session of the Lake process while the two hold less ([`build_anon_mib`]); a worker
+/// gets, as it starts, what they leave ([`worker_budget_mib`]). Each had half the machine before:
 /// a Lake process grown to its half started workers budgeted for the other half, and filled the
 /// machine (an OpenAI BSD build: 140 GiB resident and 98 GiB swapped out on a 313 GiB host).
 pub fn build_budget_mib() -> u64 {
@@ -370,37 +371,14 @@ pub fn build_anon_mib() -> u64 {
     slean_base::mem::process_anon_mib(None).unwrap_or(0) + muxed::workers_anon_mib()
 }
 
-/// spec 044 FR35: whether the Lake process runs another module as a session of its own, as one of
-/// the build's workers ([`takes_sessions`]); it cannot retire as a worker does, so past its share
-/// its modules go to workers.
-pub fn lake_takes_sessions() -> bool {
-    let own = slean_base::mem::process_anon_mib(None).unwrap_or(0);
-    takes_sessions(
-        own,
-        build_budget_mib(),
-        build_anon_mib(),
-        count().div_ceil(AT_ONCE),
-    )
-}
-
-/// spec 044 FR35: whether a Lake process holding `own` MiB takes another session, it and its
-/// `workers` holding `held` of the build's `budget`: while it holds no more than its share of the
-/// budget ([`session_share_mib`]). It took sessions up to the whole budget before: sixty of them in
-/// its one process, Mathlib built in 507 s, 440 s once they went to workers (their own address
-/// spaces, allocators and task managers).
-pub fn takes_sessions(own: u64, budget: u64, held: u64, workers: usize) -> bool {
-    held <= budget && own <= session_share_mib(budget, workers)
-}
-
-/// spec 044 FR35: the anonymous memory (MiB) each process running a build's sessions holds at
-/// most, the Lake process and each of its `workers`: the build's `budget` shared among the Lake
-/// process and twice its workers (a worker past its share retires after an answer, and holds its
-/// memory until its sessions end while the worker replacing it starts), at least 4 GiB (a worker
-/// holds up to [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
+/// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
+/// answer: what the build's `budget` leaves past what is `held` (the Lake process and the live
+/// workers), shared among the `slots` workers left to start, at least 4 GiB (a worker holds up to
+/// [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
 /// `SLEAN_TUNE=lake-worker-rss-mib` sets it.
-pub fn session_share_mib(budget: u64, workers: usize) -> u64 {
+pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
     slean_base::tune::<u64>("lake-worker-rss-mib")
-        .unwrap_or_else(|| (budget / (2 * workers as u64 + 1)).max(4096))
+        .unwrap_or_else(|| (budget.saturating_sub(held) / slots.max(1) as u64).max(4096))
 }
 
 /// The machine's memory in MiB (`MemTotal`, or the process's cgroup limit when less).
@@ -657,7 +635,9 @@ mod muxed {
                 .filter(|w| !w.draining.load(Ordering::Acquire))
                 .count();
             if live < max_workers {
-                let budget = super::session_share_mib(super::build_budget_mib(), max_workers);
+                let held = slean_base::mem::process_anon_mib(None).unwrap_or(0) + anon_of(pool);
+                let budget =
+                    super::worker_budget_mib(super::build_budget_mib(), held, max_workers - live);
                 match start(lean, env, budget, at_once) {
                     Some(w) => {
                         w.in_flight.fetch_add(1, Ordering::AcqRel);

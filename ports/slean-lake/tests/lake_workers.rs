@@ -15,29 +15,21 @@ use std::sync::{Arc, Mutex};
 static SLOTS_TAKEN: Mutex<()> = Mutex::new(());
 
 /// spec 044 FR35: the build has one memory budget, which the Lake process's own sessions and its
-/// workers share: each holds at most the budget among the Lake process and twice the workers, at
-/// least 4 GiB; the budget is half the machine's memory (its cgroup's limit when less).
+/// workers share: a worker starting gets what the Lake process and the live workers leave of it,
+/// shared among the workers left to start, at least 4 GiB; the budget is half the machine's memory
+/// (its cgroup's limit when less).
 #[test]
-fn a_process_running_sessions_gets_its_share_of_the_builds_budget() {
-    use lake_workers::{build_budget_mib, session_share_mib};
-    // the Lake process and twice its 4 workers
-    assert_eq!(session_share_mib(72_000, 4), 8_000);
-    assert_eq!(session_share_mib(16_000, 4), 4_096, "never below 4 GiB");
-    assert_eq!(session_share_mib(72_000, 0), 72_000);
+fn a_worker_gets_what_the_builds_budget_leaves() {
+    use lake_workers::{build_budget_mib, worker_budget_mib};
+    assert_eq!(worker_budget_mib(64_000, 40_000, 4), 6_000);
+    assert_eq!(
+        worker_budget_mib(64_000, 70_000, 4),
+        4_096,
+        "never below 4 GiB"
+    );
+    assert_eq!(worker_budget_mib(64_000, 0, 0), 64_000);
     let total = slean_base::mem::total().map_or(u64::MAX, |b| b >> 20);
     assert!(build_budget_mib() <= (total / 2).max(4096));
-}
-
-/// spec 044 FR35: the Lake process takes a session while it holds no more than its share of the
-/// build's budget, and none once the build holds its whole budget.
-#[test]
-fn the_lake_process_takes_sessions_as_one_of_its_workers() {
-    use lake_workers::takes_sessions;
-    // 72,000 MiB among the Lake process and twice its 4 workers: 8,000 each
-    assert!(takes_sessions(8_000, 72_000, 60_000, 4));
-    assert!(!takes_sessions(8_001, 72_000, 20_000, 4));
-    assert!(takes_sessions(4_000, 16_000, 8_000, 4), "at least 4 GiB");
-    assert!(!takes_sessions(1_000, 72_000, 72_001, 4), "the budget held");
 }
 
 /// spec 031 FR115: a module's priority is the length of the longest chain of the build's modules
