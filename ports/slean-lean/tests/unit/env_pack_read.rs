@@ -532,6 +532,101 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR64: the code the interpreter decodes from a pack-held module's pack, no `Decl` object
+/// built, is the code of the declaration built from it: every IR declaration of `Init.Prelude`
+/// decodes from its row of the pack (`pack_decl_code`: its name checked there, an imported
+/// declaration's code) with the same signature and body as from the object the module's deferred
+/// entries build, and a row asked for another name gives none.
+#[test]
+fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
+    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_ir::decode::{Decoder, LiveObj, View as _};
+    use slean_ir::packobj::{PackObj, PackSrc};
+    use slean_pack::format::Ref;
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-decode-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
+        .expect("the pack holds it")
+        .expect("its IR parts");
+    let Some(last) = ir.iter().last() else {
+        eprintln!("skipped: no IR parts in the stock toolchain");
+        return;
+    };
+    let marker = last
+        .fst()
+        .entries()
+        .iter()
+        .map(|e| e.snd().clone())
+        .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
+        .expect("the IR declarations deferred");
+    let src = PackSrc::open(&dir.join(slean_pack::install::CORE)).expect("the pack");
+    let (tt, values) = src.views().unwrap();
+    let at = |r| PackObj {
+        src: &src,
+        tt: &tt,
+        values: &values,
+        r,
+    };
+    let module = src.module_row(&slean_ir::name::Name::from_dotted("Init.Prelude"));
+    let part = src.ir_part(module.expect("the module")).expect("its IR");
+    let decl_map_ext = slean_ir::name::Name::from_dotted("Lean.IR.declMapExt");
+    let decls = at(Ref::Value(part.entries))
+        .array()
+        .unwrap()
+        .into_iter()
+        .find(|p| Decoder::new().name(p.field(0).unwrap()).unwrap() == decl_map_ext)
+        .expect("declMapExt's entries")
+        .field(1)
+        .unwrap()
+        .array()
+        .unwrap();
+    assert!(decls.len() > 1000, "Init.Prelude's declarations");
+    // Each declaration built alone (`deferred_entry`), unless another test built the entries whole:
+    // building them whole here would end their deferral for the tests after this one.
+    let whole = slean_lean::env::pack_read::find_deferred(&marker, &name("Nat.add"))
+        .is_none()
+        .then(|| slean_lean::env::pack_read::deferred_entries(&marker).expect("built"));
+    let lean_name = |n: &slean_ir::name::Name| {
+        n.comps().iter().fold(Name::anonymous(), |p, c| match c {
+            slean_ir::name::Comp::Str(s) => Name::str(p, LString::new(s)),
+            slean_ir::name::Comp::Num(k) => Name::num(p, lean_obj::Nat::from_u64(*k)),
+        })
+    };
+    for (i, row) in decls.iter().enumerate() {
+        let f = Decoder::new().name(row.field(0).unwrap()).unwrap();
+        let d = match &whole {
+            Some(all) => all.get(i).expect("as many declarations").clone(),
+            None => slean_lean::env::pack_read::deferred_entry(&marker, &lean_name(&f))
+                .expect("a deferred marker")
+                .expect("the declaration"),
+        };
+        let live = LiveObj(lean_obj::ffi::as_raw(&d) as slean_ir::abi::Obj);
+        let Ref::Value(r) = row.r else {
+            panic!("{f}: a declaration that is not a value row");
+        };
+        let code = slean_ir::packobj::pack_decl_code(&src, r, f.clone()).unwrap();
+        assert!(code.is_some_and(|c| c.is_imported()), "{f}: its row's code");
+        let from_pack = Decoder::new().decl(*row, Some(f.clone())).unwrap();
+        let from_object = Decoder::new().decl(live, Some(f.clone())).unwrap();
+        assert!(
+            from_pack == from_object,
+            "{f}: decoded from the pack as built"
+        );
+    }
+    let (first, other) = (&decls[0], &decls[1]);
+    let Ref::Value(r) = first.r else { panic!() };
+    let other_name = Decoder::new().name(other.field(0).unwrap()).unwrap();
+    let code = slean_ir::packobj::pack_decl_code(&src, r, other_name).unwrap();
+    assert!(code.is_none(), "a row holds its own declaration only");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR59: the interpreter's lookup of one IR declaration of a pack-held module builds it
 /// alone, by a binary search over the module's deferred entries (`Nat.add`, an `extern` of
 /// `Init.Prelude`), and finds no declaration of a name the module lacks; a reader decoding it from
@@ -566,10 +661,13 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let find = |n: &str| {
         slean_lean::env::pack_read::find_deferred(&marker, &name(n)).expect("a deferred marker")
     };
-    let (at, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
+    let (at, id, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
     assert_eq!(&*at, pack.as_path(), "the pack the import read");
+    let bytes = Arc::new(std::fs::read(&pack).unwrap());
+    let content = slean_pack::raw::Pack::open(bytes).unwrap().content_id;
+    assert!(id == content, "its content id");
     assert_eq!(
-        find("Nat.add").map(|(_, r)| r),
+        find("Nat.add").map(|(_, _, r)| r),
         Some(row),
         "the same row again"
     );

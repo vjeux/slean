@@ -605,8 +605,9 @@ pub struct Code {
     pub is_extern: bool,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
-    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code), or
-    /// 0 for code from IR files.
+    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
+    /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
+    /// or 0 for code from IR files.
     pub origin: usize,
     /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
     /// ran often enough in the interpreter (`calls`).
@@ -620,12 +621,14 @@ pub struct Code {
 }
 
 impl Code {
-    /// Whether this code was compiled from a persistent `Decl` object: an imported declaration's
-    /// (read from its module's file), not one of the module being elaborated.
+    /// Whether this code is an imported declaration's (read from its module's file), not one of the
+    /// module being elaborated: compiled from a persistent `Decl` object, or decoded from its
+    /// module's pack row ([`PACK_ORIGIN`]).
     pub fn is_imported(&self) -> bool {
-        // SAFETY: the code keeps its `Decl` object alive (`origin`).
-        self.origin != 0
-            && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
+        // SAFETY: any other `origin` but 0 is the `Decl` object the code keeps alive.
+        self.origin == PACK_ORIGIN
+            || self.origin != 0
+                && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
     }
 
     /// The native code callers should use: the thoroughly compiled version once there is one, else
@@ -648,6 +651,10 @@ pub struct JitCode {
 
 /// Compiles a body on demand.
 pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+
+/// spec 015 FR64: the [`Code::origin`] of an imported declaration's code decoded from its module's
+/// pack row, which has no `Decl` object (odd: no object's address).
+pub const PACK_ORIGIN: usize = 1;
 
 impl std::fmt::Debug for Code {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

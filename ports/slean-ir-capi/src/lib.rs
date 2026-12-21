@@ -334,6 +334,112 @@ fn found_code(d: &IrDecl, f: FnId, boxed: bool) -> Arc<Code> {
     decl_code(d.as_obj(), (!boxed).then_some(f))
 }
 
+/// spec 015 FR64: the pack at `path` (the deferred entries' own `Arc`, known by its address) as
+/// its import read it (content `id`), mapped once a process for the declarations decoded from it:
+/// opening it again for each lookup (its file's identity read, its raw copy looked for), or
+/// hashing its path, cost more than the `Decl` objects the decoding saves. `None` when the file
+/// there now is another pack (written since the import).
+fn decoded_pack(
+    path: &Arc<std::path::Path>,
+    id: [u8; 32],
+) -> Option<Arc<slean_ir::packobj::PackSrc>> {
+    type Packs = RwLock<FxMap<usize, (Arc<std::path::Path>, Arc<slean_ir::packobj::PackSrc>)>>;
+    static PACKS: OnceLock<Packs> = OnceLock::new();
+    let packs = PACKS.get_or_init(Default::default);
+    let at = Arc::as_ptr(path) as *const u8 as usize;
+    let known = packs.read().unwrap().get(&at).cloned();
+    if let Some((p, src)) = known
+        && Arc::ptr_eq(&p, path)
+    {
+        return (src.content_id() == id).then_some(src);
+    }
+    let src = slean_ir::packobj::PackSrc::open(path).ok()?;
+    if src.content_id() != id {
+        return None;
+    }
+    packs
+        .write()
+        .unwrap()
+        .insert(at, (path.clone(), src.clone()));
+    Some(src)
+}
+
+/// spec 015 FR64: the codes decoded from imported declarations' pack rows, by their pack
+/// ([`slean_ir::packobj::PackSrc::key`]) and row, never dropped (as a persistent `Decl` object is
+/// not).
+fn pack_codes() -> &'static RwLock<FxMap<(usize, u32), Arc<Code>>> {
+    static P: OnceLock<RwLock<FxMap<(usize, u32), Arc<Code>>>> = OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// spec 015 FR64: the code of the IR declaration `name` at value row `d` of the pack at `path`
+/// (content `id` at the import), decoded from the row; `None` when the pack there now is another,
+/// or the row holds another declaration.
+fn pack_code_at(
+    path: &Arc<std::path::Path>,
+    id: [u8; 32],
+    d: u32,
+    name: Name,
+) -> Option<Arc<Code>> {
+    let src = decoded_pack(path, id)?;
+    let key = (src.key(), d);
+    let known = pack_codes().read().unwrap().get(&key).cloned();
+    if known.is_some() {
+        return known;
+    }
+    let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone())
+        .unwrap_or_else(|e| interp::throw(format!("decoding the IR of {name}: {e}")))?;
+    Some(
+        pack_codes()
+            .write()
+            .unwrap()
+            .entry(key)
+            .or_insert(Arc::new(code))
+            .clone(),
+    )
+}
+
+/// spec 015 FR60: the code of the declaration `f` with its body, as module `module`'s IR (its
+/// `.ir`, read now) has it: a module file's import loads its imports' `.olean` alone, whose IR
+/// entries are each declaration's signature (`exportIREntries`: a `def` is `.extern … [.opaque]`
+/// there, whose native code stock's binary has for every `Init`, `Std` and `Lean` declaration and
+/// slean's for some), decoded from its pack row when a pack holds the module (spec 015 FR64).
+/// `None` when that IR holds no body of it (a C function's `@[extern]`) or cannot be read.
+fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read::{deferred_entries, find_deferred};
+    static DECL_MAP_EXT: OnceLock<FnId> = OnceLock::new();
+    let ext = DECL_MAP_EXT.get_or_init(|| intern(&Name::from_dotted("Lean.IR.declMapExt")));
+    let parts = slean_lean::env::module_data::read_ir_parts_of_mod(name_obj(module)).ok()?;
+    let decl_name = name_obj(f);
+    // the `.ir` last (after the `.ir.sig`)
+    let parts: Vec<_> = parts.iter().collect();
+    parts.into_iter().rev().find_map(|p| {
+        let entries = p
+            .fst()
+            .entries()
+            .iter()
+            .find(|e| name_id(e.fst().as_obj()) == *ext)?;
+        let entries = lean_obj::LArray::<LObj>::from_obj(entries.snd().as_obj().clone());
+        let code = match find_deferred(&entries, &decl_name) {
+            Some(found) => {
+                let (path, id, d) = found?;
+                pack_code_at(&path, id, d, name_of(f))?
+            }
+            None => {
+                let built = deferred_entries(&entries).unwrap_or(entries);
+                let decls = lean_obj::LArray::<IrDecl>::from_obj(built.into_obj());
+                let d = slean_lean::compiler_ir::compiler::ir::compiler_m::find_at_sorted_q_ref(
+                    &decls, &decl_name,
+                )?;
+                found_code(d, f, false)
+            }
+        };
+        (!code.is_extern).then_some(code)
+    })
+}
+
 /// How a [`LeanEnv`] holds its `Environment` and `Options` objects (spec 003 FR21): the holder
 /// decides which threads may use the environment, and the compiler holds every use to it.
 pub trait Objects {
@@ -558,10 +664,12 @@ impl<O: Objects> LeanEnv<O> {
             Some(found) => found,
             None => {
                 let found = match self.imported_module(&name_of(f)) {
-                    Some((_, m)) => Found::Imported(
-                        self.find_decl_at(f, boxed, Some(m.idx))
-                            .map(|d| found_code(&d, f, boxed)),
-                    ),
+                    Some((_, m)) => {
+                        Found::Imported(self.pack_code(f, boxed, m.idx).or_else(|| {
+                            self.find_decl_at(f, boxed, Some(m.idx))
+                                .map(|d| found_code(&d, f, boxed))
+                        }))
+                    }
                     None => Found::Local,
                 };
                 FOUND_BY_IMPORTS.with(|c| {
@@ -582,6 +690,24 @@ impl<O: Objects> LeanEnv<O> {
                 .find_decl_at(f, boxed, None)
                 .map(|d| found_code(&d, f, boxed)),
         }
+    }
+
+    /// spec 015 FR64: the code of `f` (or of `f._boxed`) decoded from its pack row, when module `idx`
+    /// (which declares `f`) has its IR entries deferred in a pack (spec 017 FR59) and they hold the
+    /// declaration: no Lean `Decl` object made (building one for each lookup was a third of
+    /// `lean_eval_const`'s time on a cold file). `None` otherwise.
+    fn pack_code(&self, f: FnId, boxed: bool, idx: u64) -> Option<Arc<Code>> {
+        let name = if boxed {
+            name_of(f).str("_boxed")
+        } else {
+            name_of(f)
+        };
+        let (path, id, d) = slean_lean::compiler_ir::compiler::ir::compiler_m::interp_decl_row(
+            self.env(),
+            &name_obj(intern(&name)),
+            &Nat::from_u64(idx),
+        )??;
+        pack_code_at(&path, id, d, name)
     }
 
     /// An `Option Name` query of `f`, decoded.
@@ -617,12 +743,7 @@ impl<O: Objects> Env for LeanEnv<O> {
             name
         };
         let (_, m) = self.imported_module(&base)?;
-        let module = name_obj(m.name);
-        let d = slean_lean::compiler_ir::compiler::ir::compiler_m::module_ir_body(
-            module,
-            &name_obj(f),
-        )?;
-        Some(found_code(&d, f, false))
+        module_ir_body(m.name, f)
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
@@ -759,12 +880,20 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {
+        // spec 015 FR64: a code decoded from its pack row has no `Decl` object: its declaration's
+        // number, as the default `closure_decl` gives (spec 044 FR33's)
+        if code.origin == slean_ir::code::PACK_ORIGIN {
+            return abi::lean_box(code.id as usize);
+        }
         // SAFETY: the code keeps its `Decl` object alive; the closure takes a new reference.
         unsafe { abi::lean_inc(code.origin as Obj) };
         code.origin as Obj
     }
 
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+        if abi::lean_is_scalar(o) {
+            return interp::numbered_stub_code(self, abi::lean_unbox(o) as FnId);
+        }
         let p = o as RawLean;
         // SAFETY: a `Decl` object stored by `closure_decl`, alive while the closure is.
         decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, None)

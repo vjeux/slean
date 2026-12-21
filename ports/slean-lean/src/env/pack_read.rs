@@ -335,14 +335,18 @@ fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32
 }
 
 /// spec 017 FR59: where the entry named `name` of the deferred marker `entries` is (a module's IR
-/// declarations), for a reader decoding it from the pack: the pack's path, as the import found it,
-/// and the entry's value row, found building no name ([`deferred_row`]). `None` when `entries` is
-/// not a deferred marker, its entries were built already (read them), or its pack cannot be read;
+/// declarations), for a reader decoding it from the pack: the pack's path and content id, as the
+/// import found them (spec 015 FR64: a reader mapping the path again checks the id), and the
+/// entry's value row, found building no name ([`deferred_row`]). `None` when `entries` is not a
+/// deferred marker, its entries were built already (read them), or its pack cannot be read;
 /// `Some(None)` when no entry has the name.
-pub fn find_deferred(entries: &LArray<Obj>, name: &Name) -> Option<Option<(Arc<Path>, u32)>> {
+pub fn find_deferred(
+    entries: &LArray<Obj>,
+    name: &Name,
+) -> Option<Option<(Arc<Path>, [u8; 32], u32)>> {
     let (path, held, row) = deferred_unbuilt(entries)?;
     let found = outside_heartbeats(|| held.with(|b| deferred_row(b, row, name)));
-    Some(found.ok()?.map(|d| (path, d)))
+    Some(found.ok()?.map(|d| (path, held.pack.content_id, d)))
 }
 
 /// spec 017 FR59: the entry named `name` of the entries the deferred marker `entries` stands for

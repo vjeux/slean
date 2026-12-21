@@ -240,6 +240,28 @@ fn module_ir_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Opt
     find_ir_entry(&ir, decl_name).cloned()
 }
 
+/// spec 015 FR64: the pack row of module `mod_idx`'s IR declaration `decl_name` when the module's IR
+/// entries are a pack's deferred ones (spec 017 FR59, [`crate::env::pack_read::find_deferred`]):
+/// the pack, its content id and the declaration's value row, `Some(None)` when they lack it. The
+/// declaration is sunk as read (spec 043 FR13).
+pub fn interp_decl_row(
+    env: &LeanEnvironment,
+    decl_name: &Name,
+    mod_idx: &Nat,
+) -> Option<Option<(std::sync::Arc<std::path::Path>, [u8; 32], u32)>> {
+    let imported = slean_record::unrecorded(|| {
+        crate::env::environment::imported_module_ir_entries(
+            crate::compiler_ir::unused_inhabited(),
+            decl_map_ext(),
+            env,
+            mod_idx,
+        )
+    });
+    let found = crate::env::pack_read::find_deferred(&imported, decl_name)?;
+    sink_decl_key(decl_name);
+    Some(found)
+}
+
 fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     LArray::<Decl>::from_obj(
         crate::env::environment::get_module_entries(
@@ -251,34 +273,6 @@ fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
         )
         .into_obj(),
     )
-}
-
-/// spec 015 FR60: the declaration `decl_name` with its body, as module `module`'s IR (its `.ir`,
-/// read now) has it: a module file's import loads its imports' `.olean` alone, whose IR entries
-/// are each declaration's signature (`exportIREntries`: a `def` is `.extern … [.opaque]` there,
-/// whose native code stock's binary has for every `Init`, `Std` and `Lean` declaration and
-/// slean's for some). `None` when that IR holds no body of it (a C function's `@[extern]`) or
-/// cannot be read.
-pub fn module_ir_body(module: Name, decl_name: &Name) -> Option<Decl> {
-    use lean_types::ProdApi as _;
-    use lean_types::lean::environment::ModuleDataApi as _;
-    let parts = crate::env::module_data::read_ir_parts_of_mod(module).ok()?;
-    // the `.ir` last (after the `.ir.sig`)
-    let parts: Vec<_> = parts.iter().collect();
-    parts.into_iter().rev().find_map(|p| {
-        let entries = p.fst().entries().iter().find(|e| {
-            lean_types::externs::init::prelude::name_beq(e.fst(), LEAN_IR_DECL_MAP_EXT.get())
-        })?;
-        let entries = LArray::<Obj>::from_obj(entries.snd().as_obj().clone());
-        // a pack-held module's entries are built when looked up (spec 017 FR59)
-        let found = match crate::env::pack_read::deferred_entry(&entries, decl_name) {
-            Some(found) => found.map(Decl::from_obj),
-            None => {
-                find_ir_entry(&LArray::<Decl>::from_obj(entries.into_obj()), decl_name).cloned()
-            }
-        };
-        found.filter(|d| !crate::compiler_ir::compiler::ir::basic::decl_is_extern(d))
-    })
 }
 
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).

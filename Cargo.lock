@@ -1295,6 +1295,7 @@ dependencies = [
  "slean-cadical",
  "slean-frontend",
  "slean-init",
+ "slean-ir",
  "slean-kernel",
  "slean-kernel-lean",
  "slean-leanobj",

@@ -73,6 +73,17 @@ impl PackSrc {
         }
     }
 
+    /// What tells this pack's objects apart from every other source's (a pack opened again has
+    /// another).
+    pub fn key(&self) -> usize {
+        self.key
+    }
+
+    /// The content id of the pack mapped (`slean_pack::raw::Pack::content_id`).
+    pub fn content_id(&self) -> [u8; 32] {
+        self.pack.content_id
+    }
+
     /// Its term tables and value table, for [`PackObj`]s.
     pub fn views(&self) -> std::result::Result<(TermTables<'_>, Values<'_>), String> {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
@@ -316,6 +327,58 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bo
     ))
 }
 
+/// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
+/// signature decoded now and its body when it first runs, from the pack itself (no Lean object
+/// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
+/// name: the row an import found need not hold it in a pack written at the path since.
+pub fn pack_decl_code(
+    src: &Arc<PackSrc>,
+    d: u32,
+    name: Name,
+) -> std::result::Result<Option<crate::code::Code>, String> {
+    let (tt, values) = src.views()?;
+    let named = matches!(values.get(d).and_then(|v| v.field(0)),
+        Ok(Ref::Name(n)) if name_is(&tt, n, &name)?);
+    if !named {
+        return Ok(None);
+    }
+    let o = PackObj {
+        src,
+        tt: &tt,
+        values: &values,
+        r: Ref::Value(d),
+    };
+    let sig = crate::decode::Decoder::new()
+        .decl_signature(o, Some(name))
+        .map_err(|e| e.to_string())?;
+    let held = src.clone();
+    let decl_name = sig.name.clone();
+    let source: crate::code::BodySource = Box::new(move || {
+        let (tt, values) = held.views()?;
+        let o = PackObj {
+            src: &held,
+            tt: &tt,
+            values: &values,
+            r: Ref::Value(d),
+        };
+        let decl = crate::decode::Decoder::new()
+            .decl(o, Some(decl_name.clone()))
+            .map_err(|e| e.to_string())?;
+        crate::code::compile_body(&decl)
+    });
+    crate::code::Code::lazy(
+        sig.name,
+        &sig.params,
+        &sig.ty,
+        sig.sorry_dep,
+        sig.is_extern,
+        sig.body_is_unreachable,
+        crate::code::PACK_ORIGIN,
+        source,
+    )
+    .map(Some)
+}
+
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it
 /// stands for.
 #[derive(Clone, Copy)]
@@ -473,6 +536,12 @@ impl View for PackObj<'_> {
     }
     fn str_eq(self, s: &str) -> bool {
         matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
+    }
+    /// spec 015 FR64: a pack's object is named by its address while the process lives (its pack's
+    /// key is never reused), as a persistent object of the process is: its names are decoded once
+    /// for every declaration, not once in each.
+    fn persistent(self) -> bool {
+        true
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         let Ref::Nat(id) = self.r else {

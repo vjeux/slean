@@ -357,23 +357,7 @@ pub trait Env {
     /// # Safety
     /// `o` is a value [`Env::closure_decl`] of this environment returned.
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
-        let f = abi::lean_unbox(o) as FnId;
-        self.code(f)
-            // spec 044 FR27, FR33: `g._boxed` through `g`, as this environment's interpreter finds it
-            // ([`boxed_via_base`]).
-            .or_else(|| {
-                let name = name_of(f);
-                (name.last_str() == Some("_boxed"))
-                    .then(|| self.code_boxed(intern(&name.prefix())))
-                    .flatten()
-            })
-            .unwrap_or_else(|| {
-                log_no_holder("a stub closure's environment", f);
-                throw(format!(
-                    "(interpreter) unknown declaration '{}'",
-                    name_of(f).display_cpp()
-                ))
-            })
+        numbered_stub_code(self, abi::lean_unbox(o) as FnId)
     }
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
@@ -3047,6 +3031,28 @@ stubs! {
     l_slean_ir_stub_14: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14;
     l_slean_ir_stub_15: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15;
     l_slean_ir_stub_16: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16;
+}
+
+/// The code of the declaration numbered `f`, the third fixed argument of a stub closure that the
+/// default [`Env::closure_decl`] made (or a code decoded from a pack, spec 015 FR64), as `env`
+/// finds it.
+pub fn numbered_stub_code<E: Env + ?Sized>(env: &E, f: FnId) -> Arc<Code> {
+    env.code(f)
+        // spec 044 FR27, FR33: `g._boxed` through `g`, as this environment's interpreter finds it
+        // ([`boxed_via_base`]).
+        .or_else(|| {
+            let name = name_of(f);
+            (name.last_str() == Some("_boxed"))
+                .then(|| env.code_boxed(intern(&name.prefix())))
+                .flatten()
+        })
+        .unwrap_or_else(|| {
+            log_no_holder("a stub closure's environment", f);
+            throw(format!(
+                "(interpreter) unknown declaration '{}'",
+                name_of(f).display_cpp()
+            ))
+        })
 }
 
 /// Whether `f` is a stub function (of any arity): the closure runs interpreted code. Its first
