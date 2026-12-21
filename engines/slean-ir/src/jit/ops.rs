@@ -324,19 +324,7 @@ impl Translator<'_, '_> {
             "lean_string_uget_byte_fast" => self.string_byte(args[0], args[1], types::I8),
             "lean_string_utf8_get_fast" => self.string_utf8_get_fast(args[0], args[1]),
             "lean_string_utf8_next_fast" => self.string_utf8_next_fast(args[0], args[1]),
-            "lean_string_utf8_at_end" => {
-                // `!lean_is_scalar(i) || lean_unbox(i) >= lean_string_size(s) - 1`, branch free.
-                let tag = self.b.ins().band_imm_u(args[1], 1);
-                let big = self.b.ins().icmp_imm_u(IntCC::Equal, tag, 0);
-                let i = self.unbox_small(args[1]);
-                let size = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
-                let last = self.b.ins().iadd_imm_s(size, -1);
-                let end = self
-                    .b
-                    .ins()
-                    .icmp(IntCC::UnsignedGreaterThanOrEqual, i, last);
-                self.b.ins().bor(big, end)
-            }
+            "lean_string_utf8_at_end" => self.string_at_end(args[0], args[1]),
             "lean_string_dec_eq" => self.string_dec_eq(args[0], args[1]),
             "lean_array_get_borrowed" => self.array_get(
                 ArrayDefault::Value(args[0]),
@@ -724,7 +712,7 @@ impl Translator<'_, '_> {
         }
         self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_sub", |t, a, b| {
             // Boxing preserves order; `box(x - y) == a - b + 1`.
-            let lt = t.b.ins().icmp(IntCC::UnsignedLessThan, a, b);
+            let ge = t.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, a, b);
             let d = t.b.ins().isub(a, b);
             let r = t.b.ins().iadd_imm_s(d, 1);
             // A scalar even for operands only types say are (spec 047 FR4).
@@ -733,8 +721,10 @@ impl Translator<'_, '_> {
             } else {
                 r
             };
+            // spec 015 FR66: the boxed 0 the value a `cmov` replaces, an immediate moved into its
+            // register (as the alternative read, a constant was read from the constant pool).
             let zero = t.b.ins().iconst(types::I64, 1);
-            t.b.ins().select(lt, zero, r)
+            t.b.ins().select(ge, r, zero)
         })
     }
 
@@ -900,6 +890,24 @@ impl Translator<'_, '_> {
         let x = self.unbox_small(a);
         let x = self.b.ins().ireduce(types::I32, x);
         self.b.ins().sextend(types::I64, x)
+    }
+
+    /// spec 015 FR67: `lean_string_utf8_at_end(s, i)`, `!lean_is_scalar(i) || lean_unbox(i) >=
+    /// lean_string_size(s) - 1`, as one comparison of words, which a `case` on it branches on: a
+    /// position `2k + 1` (boxed) is at the end exactly when it is at least `2 * size - 1` (the size
+    /// counts the terminator, so it is at least 1, and an object's size is far below `2^62`), and a
+    /// big position (an even word) with its top bit set is above any such bound. Two conditions
+    /// or-ed together were each materialized (`sete`, `setae`, `or`, `test`).
+    fn string_at_end(&mut self, s: ir::Value, i: ir::Value) -> ir::Value {
+        let even = self.b.ins().bnot(i);
+        let top = self.b.ins().ishl_imm_u(even, 63);
+        let word = self.b.ins().bor(i, top);
+        let size = self.b.ins().load(types::I64, NOTRAP, s, 8);
+        let twice = self.b.ins().iadd(size, size);
+        let bound = self.b.ins().iadd_imm_s(twice, -1);
+        self.b
+            .ins()
+            .icmp(IntCC::UnsignedGreaterThanOrEqual, word, bound)
     }
 
     /// spec 015 FR27: `lean_int_add` / `lean_int_sub` / `lean_int_mul` as `lean.h` inlines them:

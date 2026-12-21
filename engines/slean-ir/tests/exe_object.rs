@@ -1532,6 +1532,35 @@ fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Whether x86-64 `code` holds a `cmovcc` reading its operand from memory at a RIP-relative
+/// address (a constant pool's): REX.W, `0F 4x`, a ModRM byte with mod 00 and r/m 101.
+fn has_cmov_from_pool(code: &[u8]) -> bool {
+    code.windows(4)
+        .any(|w| w[0] & 0xf8 == 0x48 && w[1] == 0x0f && w[2] & 0xf0 == 0x40 && w[3] & 0xc7 == 0x05)
+}
+
+/// spec 015 FR66, FR67: a natural number subtraction's boxed 0 is an immediate (no `cmov` from the
+/// constant pool), and a `case` on a string position's end test branches on one comparison's
+/// flags (no `setcc`, `0F 9x`, materializing a condition).
+#[test]
+fn a_subtraction_s_zero_is_an_immediate_and_an_end_test_is_one_comparison() {
+    let src = "@[noinline] def Tpkg.sub (a b : Nat) : Nat := a - b\n\
+               @[noinline] def Tpkg.notAtEnd (s : String) (p : String.Pos.Raw) : Nat :=\n\
+               \x20 if String.Pos.Raw.atEnd s p then 0 else 1\n";
+    let (dir, exe) = module_object_of("subend", src);
+    let sub = function_code(&exe, "lp_tpkg_Tpkg_sub");
+    assert!(
+        !has_cmov_from_pool(&sub),
+        "a - b: a cmov from the constant pool"
+    );
+    let end = function_code(&exe, "lp_tpkg_Tpkg_notAtEnd");
+    assert!(
+        !end.windows(2).any(|w| w[0] == 0x0f && w[1] & 0xf0 == 0x90),
+        "atEnd: a condition materialized"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR27: `Int` products and negations of small integers are compiled inline: their
 /// functions call neither `lean_int_mul` nor `lean_int_neg`, only the big-integer fallbacks
 /// (`lean_int_big_mul`, `lean_int_big_neg`) on their cold paths.
