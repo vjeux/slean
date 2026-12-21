@@ -32,11 +32,11 @@ use lean_types::lean::expr::{
 };
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_olean::decode as od;
 use slean_pack::format::{Ref, value_kind};
 use slean_pack::raw::{Error, Pack};
 use slean_pack::terms::TermTables;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -860,7 +860,7 @@ impl PackMat {
     /// in order.
     fn chain(&self, module: u32, ir: bool) -> &[u32] {
         let chains = self.chains.get_or_init(|| {
-            let mut by: HashMap<(u32, bool), Vec<u32>> = HashMap::new();
+            let mut by: HashMap<(u32, bool), Vec<u32>> = HashMap::default();
             for (i, p) in self.part_infos().iter().enumerate() {
                 by.entry((p.module, p.level >= 3))
                     .or_default()
@@ -1126,7 +1126,7 @@ pub fn package_modules(dir: &Path) -> Vec<String> {
 pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
     type Packs = Vec<(PathBuf, Option<[u8; 32]>)>;
     // (the packs read, by path and content id, and the roots they hold)
-    static ROOTS: crate::env::fs_view::Facts<(Packs, Arc<std::collections::HashSet<String>>)> =
+    static ROOTS: crate::env::fs_view::Facts<(Packs, Arc<HashSet<String>>)> =
         crate::env::fs_view::Facts::new();
     let packs: Packs = package_packs(dir)
         .into_iter()
@@ -1140,7 +1140,7 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
     {
         return roots.contains(pkg);
     }
-    let mut roots = std::collections::HashSet::new();
+    let mut roots = HashSet::default();
     for (path, _) in &packs {
         let Ok(pack) = PackMat::open(path) else {
             continue;
@@ -1184,7 +1184,7 @@ impl PackMat {
 
 impl PackMat {
     /// Adds the root package of each of the pack's modules to `out`.
-    fn roots(&self, out: &mut std::collections::HashSet<String>) -> Result<(), Error> {
+    fn roots(&self, out: &mut HashSet<String>) -> Result<(), Error> {
         let tt = TermTables::of(&self.pack)?;
         let modules = self.pack.modules()?;
         for row in 0..modules.len() {
@@ -2106,12 +2106,12 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
             level,
         });
     }
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::default();
     // (pack, module row) of each module a pack holds, not built yet.
     let mut jobs: Vec<(PathBuf, u32)> = Vec::new();
     // Each pack's content id, read once a walk: a module an earlier walk found in a pack replaced
     // since is looked up again.
-    let mut ids: HashMap<PathBuf, Option<[u8; 32]>> = HashMap::new();
+    let mut ids: HashMap<PathBuf, Option<[u8; 32]>> = HashMap::default();
     while let Some(m) = todo.pop() {
         let Some(key) = crate::env::native_slean::dotted(&m) else {
             continue;
