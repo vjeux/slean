@@ -451,6 +451,32 @@ mod build_stamp_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 004 FR64: `dev` and `release` (which the other profiles are built on) build procedural
+    /// macros and build scripts optimized, and no profile overrides that.
+    #[test]
+    fn procedural_macros_are_built_optimized() {
+        let manifest = std::fs::read_to_string(repo_root().join("Cargo.toml")).unwrap();
+        for profile in ["dev", "release"] {
+            let header = format!("[profile.{profile}.build-override]");
+            let mut section = manifest.lines().skip_while(|l| l.trim() != header);
+            assert!(section.next().is_some(), "Cargo.toml has no {header}");
+            assert!(
+                section
+                    .take_while(|l| !l.trim_start().starts_with('['))
+                    .any(|l| l.trim() == "opt-level = 3"),
+                "{header} does not set `opt-level = 3`"
+            );
+        }
+        for l in manifest.lines().map(str::trim) {
+            if l.starts_with("[profile.") && l.ends_with(".build-override]") {
+                assert!(
+                    l == "[profile.dev.build-override]" || l == "[profile.release.build-override]",
+                    "{l} overrides spec 004 FR64's optimized macros"
+                );
+            }
+        }
+    }
+
     /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
     /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
     /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
