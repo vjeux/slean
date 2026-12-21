@@ -8,15 +8,20 @@ use lean_types::lean::core_m::State as CoreState;
 use lean_types::lean::meta::basic::State as MetaState;
 use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 
+slean_base::session_cache! {
+    /// Lean's environment once a closure the run called added constants to it (an auxiliary
+    /// definition a simproc made): where the engine's loader finds them ([`added`]). spec 003
+    /// FR22: the bound session's (a plain thread-local kept a session's environment in an idle
+    /// worker until its next run).
+    static ADDED: std::cell::RefCell<Option<lean_types::lean::environment::LeanEnvironment>> =
+        std::cell::RefCell::new(None);
+}
+
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
     /// The constant the run declined for, to realize before running the call again ([`want`]).
     static WANTED: std::cell::RefCell<Option<Realize>> = const { std::cell::RefCell::new(None) };
-    /// Lean's environment once a closure the run called added constants to it (an auxiliary
-    /// definition a simproc made): where the engine's loader finds them ([`added`]).
-    static ADDED: std::cell::RefCell<Option<lean_types::lean::environment::LeanEnvironment>> =
-        const { std::cell::RefCell::new(None) };
     /// An interrupt Lean's code met inside the run, which the engine cannot pass on
     /// ([`realize_here`]).
     static INTERRUPT: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
@@ -133,7 +138,7 @@ pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception>
 /// The constant `n` of the environment the run's closures left ([`ADDED`]), if any.
 pub(super) fn added(n: &Name) -> Option<Obj> {
     ADDED.with(|a| {
-        let a = a.borrow();
+        let a = a.fresh().borrow();
         crate::env::environment::find(a.as_ref()?, n, false).map(|c| c.into_obj())
     })
 }
@@ -141,7 +146,7 @@ pub(super) fn added(n: &Name) -> Option<Obj> {
 /// Forgets the environment an earlier run's closures left (a new run's loader starts from its
 /// own).
 pub(super) fn forget_added() {
-    ADDED.with(|a| *a.borrow_mut() = None);
+    ADDED.with(|a| *a.fresh().borrow_mut() = None);
 }
 
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
@@ -293,7 +298,7 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
     };
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
         ADDED.with(|a| {
-            *a.borrow_mut() = Some(crate::env::environment::set_recording_deps(
+            *a.fresh().borrow_mut() = Some(crate::env::environment::set_recording_deps(
                 env.clone(),
                 false,
             ))
