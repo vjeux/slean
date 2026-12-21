@@ -135,6 +135,75 @@ pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
     crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok()
 }
 
+/// spec 017 FR48: what a pack records of the content of the modules it holds, by their keys
+/// ([`slean_base::modname`]): Lake's hashes of each one's part files ([`part_hashes_bytes`]), as
+/// `lean -o` recorded them. A pack's merge, compaction or move keeps them, so that a proof-term
+/// cache entry naming its imports by them outlives those of the pack's file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Contents {
+    /// A module pack's module.
+    Module {
+        /// Its key.
+        name: String,
+        /// Its part hashes.
+        hashes: Vec<u8>,
+    },
+    /// A package pack's modules (each one's hashes by its key), all of them recorded.
+    Package(std::sync::Arc<rustc_hash::FxHashMap<String, Vec<u8>>>),
+}
+
+/// The part hashes `hashes` as bytes: each part's suffix, a 0, and its hash (little-endian).
+pub fn part_hashes_bytes(hashes: &[(&str, u64)]) -> Vec<u8> {
+    let mut b = Vec::with_capacity(hashes.len() * 24);
+    for (s, h) in hashes {
+        b.extend_from_slice(s.as_bytes());
+        b.push(0);
+        b.extend_from_slice(&h.to_le_bytes());
+    }
+    b
+}
+
+/// [`Contents`] of the pack at `path` whose file has the identity `id` (as its reader read it: its
+/// size, modification time and inode), read once per identity (a pack is renamed into place, never
+/// changed in place); `None` for no pack, or a pack whose modules' records are not all there (a
+/// package pack merged from module packs some of which had none).
+pub fn contents(path: &Path, id: [u64; 5]) -> Option<Contents> {
+    type Memo = rustc_hash::FxHashMap<(PathBuf, [u64; 5]), Option<Contents>>;
+    static MEMO: std::sync::OnceLock<std::sync::Mutex<Memo>> = std::sync::OnceLock::new();
+    // An in-memory module pack (spec 017 DEC-13) is read where it is: it has no file to name.
+    if crate::mem_store::is_enabled()
+        && let Some((_, pack)) = crate::mem_store::global().get_by_path(path)
+    {
+        return contents_in(&pack);
+    }
+    let memo = MEMO.get_or_init(Default::default);
+    let key = (path.to_path_buf(), id);
+    if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return c.clone();
+    }
+    let c = adapter::open_mapped(path).and_then(|pack| contents_in(&pack));
+    memo.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, c.clone());
+    c
+}
+
+fn contents_in(pack: &crate::raw::Pack) -> Option<Contents> {
+    adapter::part_hashes(pack)?;
+    if pack.profile == crate::format::Profile::Module as u8 {
+        let (name, _) = adapter::module_identity(pack).ok()?;
+        let hashes = part_hashes_bytes(&adapter::part_hashes_of(pack, 0)?);
+        return Some(Contents::Module { name, hashes });
+    }
+    let names = adapter::module_names(pack).ok()?;
+    let mut map = rustc_hash::FxHashMap::default();
+    for (row, name) in names.into_iter().enumerate() {
+        let hashes = adapter::part_hashes_of(pack, row as u32)?;
+        map.insert(name, part_hashes_bytes(&hashes));
+    }
+    Some(Contents::Package(std::sync::Arc::new(map)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

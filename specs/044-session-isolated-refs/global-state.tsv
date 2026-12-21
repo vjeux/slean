@@ -62,7 +62,7 @@ slean-lean	compiler_ir::compiler::init_attr	NATIVE_IMPORTS	lock	immutable	the mo
 slean-lean	elab::info_tree::batch	FLAGS	static	session-scoped	a SessionLocal: each run's info-tree batch flags (FR3)
 slean-lean	elab::proof_cache	WRITES_MODULE	atomic	session-scoped	a SessionLocal: whether each run writes its module (spec 017 FR48), its own in a process of sessions (FR3)
 slean-lean	elab::proof_cache::binary_fp	FP	once	immutable	spec 017 FR48: this lean binary's size and modification time, read once: the same whatever ran before
-slean-lean	elab::proof_cache::imports_fp	MEMO	lock	session-scoped	a SessionLocal: each session's imports' file identities, once (spec 017 FR48)
+slean-lean	elab::proof_cache::imports_fp	MEMO	lock	session-scoped	a SessionLocal: each session's imports' contents and file identities, once (spec 017 FR48)
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS	lock	immutable	the direct entries of builtin term elaborators by their persistent closures' addresses, registered at start-up
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS_GEN	atomic	process	the registry's generation, which the threads' copies follow
 slean-lean	env::environment	BUILTIN_MODULE	lock	immutable	the builtin module of each builtin extension, recorded by the pristine phase's initialization
@@ -2563,6 +2563,7 @@ slean-oracle	workers::children_of	SCAN	lock	subprocess-only	the oracle's scan of
 slean-pack	adapter	DIR_PACKS_CACHE	lock	process	package packs by directory, dropped when this process writes one (spec 017 DEC-13) and as their listing ages
 slean-pack	format::schema	CONST	static	immutable	constant data, no interior mutability
 slean-pack	format::schema	VALUE	static	immutable	constant data, no interior mutability
+slean-pack	held::contents	MEMO	lock	immutable	packs' module contents (Lake's hashes of their part files, spec 017 FR48) by path and file identity: the same contents whatever ran before
 slean-pack	ilean	HELD	lock	immutable	the .ilean sections read, by pack path, each with its file's stamp (read again when it changed): the same sections whatever ran before
 slean-pack	ilean::held_of	LOADING	lock	process	one .ilean reader at a time
 slean-pack	install::write_into	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
