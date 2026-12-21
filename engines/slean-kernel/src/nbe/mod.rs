@@ -1961,7 +1961,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::decl`] of a constant the environment does not hold: the one this session loaded
     /// ([`Vk::ensure_const`]). A name never asked for is a lookup the loader did not answer.
+    /// `NameId::ANONYMOUS` is the checker's own dummy placeholder (spec 014 FR20) and never
+    /// resolves, so looking it up must not mark the check as having missed a loadable constant.
     fn loaded_decl(&self, n: NameId) -> Option<&'a ConstantInfo> {
+        if n == NameId::ANONYMOUS {
+            return None;
+        }
         match self.loaded_consts.get(&n) {
             Some(c) => *c,
             None => {
