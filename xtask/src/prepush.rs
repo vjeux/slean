@@ -375,11 +375,13 @@ fn touches_tcb(files: &[&str]) -> bool {
 
 /// spec 004 FR66: the kernel's tests, its adversarial soundness suites among them (`builtins`,
 /// `soundness`, `bad_prelude`, … and slean-kernel-lean's `spec` and `nbe_bridge`: a superset of
-/// fast-gate's `SOUNDNESS_SUITES`), seconds once built.
+/// fast-gate's `SOUNDNESS_SUITES`), seconds once built; first clippy on slean-kernel, whose
+/// denied lints (spec 014 FR82: an index read from the input is checked) fail the push.
 fn tcb_tests() -> Result<(), String> {
     eprintln!(
-        "pre-push: the push touches the trusted kernel: cargo test -p slean-kernel -p slean-kernel-lean (spec 004 FR66)"
+        "pre-push: the push touches the trusted kernel: cargo clippy -p slean-kernel; cargo test -p slean-kernel -p slean-kernel-lean (spec 004 FR66)"
     );
+    cargo(&["clippy", "-q", "-p", "slean-kernel", "--lib", "--tests"])?;
     cargo(&["test", "-p", "slean-kernel", "-p", "slean-kernel-lean"])
 }
 

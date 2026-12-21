@@ -2595,3 +2595,45 @@ fn inductive_with_loose_bvar_is_rejected() {
         );
     }
 }
+
+/// spec 014 FR82: a kernel question carries as many terms as it asks of (`whnf` and `check` one,
+/// `isDefEq` two); any other count is refused, never read past.
+#[test]
+fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
+    use slean_kernel::Failure;
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::{Buffers, Query, QueryTerms, Worker};
+    use slean_term::{ExprId, LevelId};
+
+    let store = Store::new();
+    let prop = store.builder().mk_sort(LevelId::ZERO);
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+    let mut w: Worker<'_, false, false, NoLoader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+    let mut ask = |q: Query, args: Vec<ExprId>| {
+        w.query(q, |_| QueryTerms {
+            locals: vec![],
+            outside: vec![],
+            args,
+        })
+    };
+    for (q, args) in [
+        (Query::Whnf, vec![]),
+        (Query::Whnf, vec![prop, prop]),
+        (Query::Check, vec![]),
+        (Query::IsDefEq, vec![prop]),
+        (Query::IsDefEq, vec![prop, prop, prop]),
+    ] {
+        let n = args.len();
+        let r = ask(q, args);
+        assert!(
+            r.as_ref().is_err_and(|e| e.failure == Failure::Reject),
+            "{n} terms: {r:?}"
+        );
+    }
+    assert!(ask(Query::Whnf, vec![prop]).is_ok());
+    assert!(ask(Query::Check, vec![prop]).is_ok());
+    assert!(ask(Query::IsDefEq, vec![prop, prop]).is_ok());
+}

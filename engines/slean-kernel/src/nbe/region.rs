@@ -31,6 +31,8 @@
 //! after each rollback that no table, cache, memo or node names a value, environment or
 //! substitution past the arenas ([`Vk::verify_after_rollback`]).
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use super::*;
 
 /// The values a region must have made to be rolled back (`SLEAN_TUNE=nbe-region-min`, default 8):
@@ -187,6 +189,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// when it made [`region_min`] values and its result can be carried out. Returns the result,
     /// made again past the rollback if it was new.
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     pub(super) fn region_close(&mut self, m: RegionMark, r: R<V>) -> R<V> {
         let depth = self.regions;
         self.regions -= 1;
@@ -242,6 +245,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// computation) computed the value again, and again for each projection after (a Mathlib
     /// declaration of rational arithmetic, `E₆_qExpansion_coeff_one`, made 41.5 M values for
     /// its 42 k).
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn carry_memos(&self, m: &RegionMark) -> Option<Vec<(u32, u8, Carry)>> {
         let mut out = Vec::new();
         let mut seen: FxHashMap<u32, ()> = FxHashMap::default();
@@ -270,6 +274,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// What of `v` a rollback to `mark` values keeps, if it can.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn carry(&self, v: V, m: &RegionMark) -> Option<Carry> {
         let mark = m.vals;
         if v.0 < mark {
@@ -291,6 +296,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Takes the digits of the big number `c` carries out of the session, before the rollback
     /// drops them.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn take_big(&mut self, c: &Carry, moved: &mut Moved) {
         if let Carry::Big(i) = *c
             && !moved.iter().any(|e| e.0 == i)
@@ -327,6 +333,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Rolls back to `m`: undoes the log newest first, removes the index entries of what was
     /// made since, and truncates the arenas.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn rollback(&mut self, m: &RegionMark) {
         // A write this rollback keeps (it names only what was there before this region) may name
         // what a region around it made: it stays in the log for them.
@@ -393,6 +400,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Whether what write `u` left names a value past `bv` or an environment past `be`.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn names_fresh(&self, u: &Undo, bv: u32, be: u32) -> bool {
         let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= bv;
         match *u {
@@ -441,6 +449,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// that names only what was there before stays (what the region found about older values is
     /// still true, and computing it again is what made checks that roll back many regions
     /// slow); one that names what the region made goes.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn undo_one(&mut self, u: Undo, nv: u32, ne: u32) {
         let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= nv;
         match u {
@@ -544,6 +553,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// spec 014 FR30: after a rollback, nothing names a value, environment, substitution, big
     /// number or local declaration past the arenas.
     #[cfg(debug_assertions)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     pub(super) fn verify_after_rollback(&self) {
         let (nv, ne, ns) = (
             self.vals.len() as u32,
@@ -724,6 +734,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// Records `h` (a node's hash, or an evaluation key's) as forgotten by a rollback.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn forget(&mut self, h: u64) {
         if self.forgotten.is_empty() {
             self.forgotten = vec![0; FORGOTTEN_BITS / 64];
@@ -736,6 +747,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Whether `h` may have been forgotten by a rollback (a Bloom filter: a false positive only
     /// keeps regions).
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn forgotten_has(&self, h: u64) -> bool {
         !self.forgotten.is_empty()
             && [h, h.rotate_left(29).wrapping_mul(0x9e37_79b9_7f4a_7c15)]

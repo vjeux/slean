@@ -1,6 +1,8 @@
 //! Evaluation: terms in an environment of values become values (beta and zeta reduction,
 //! universe substitution), and values are applied to values.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -42,6 +44,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
@@ -70,6 +73,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read, and `slot` its entry's
     /// in the cache it missed (`eval_closed`'s for a closed term, `eval_open`'s otherwise).
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub, slot: usize) -> R<V> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
@@ -137,17 +141,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return None;
         }
         let ri = self.rule_index(r, ctor)?;
-        if r.rules[ri].nfields != cv.num_fields || !self.rule_selects(r, ri) {
+        if r.rules.get(ri)?.nfields != cv.num_fields || !self.rule_selects(r, ri) {
             return None;
         }
         match self.cases_shapes.get(&c) {
-            Some(Some(s)) => Some((s.minors[ri], cv.num_params)),
+            Some(Some(s)) => s.minors.get(ri).map(|&m| (m, cv.num_params)),
             _ => None,
         }
     }
 
     /// The lambdas, recursor and major premise's argument of a definition of the shape of a
     /// `casesOn` ([`super::CasesShape`]), found once a session.
+    #[allow(clippy::indexing_slicing)] // the key was inserted just above
     pub(super) fn cases_shape(&mut self, c: NameId) -> R<Option<(u32, NameId, u32)>> {
         let s = match self.cases_shapes.get(&c) {
             Some(s) => s.as_ref(),
@@ -161,6 +166,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// [`Vk::cases_shape`], read from the definition's value.
+    #[allow(clippy::indexing_slicing)] // the argument count is checked against the recursor's above
     fn cases_shape_of(&mut self, c: NameId) -> R<Option<super::CasesShape>> {
         self.ensure_const(c)?;
         let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
@@ -217,7 +223,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(&s) = self.rule_selects.get(&(r.cval.name, ri as u32)) {
             return s;
         }
-        let rule = &r.rules[ri];
+        let Some(rule) = r.rules.get(ri) else {
+            return false;
+        };
         let (nmin, nf) = (r.num_minors, rule.nfields);
         let binders = r.num_params + r.num_motives + nmin + nf;
         let mut e = rule.rhs;
@@ -245,6 +253,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         selects
     }
 
+    #[allow(clippy::indexing_slicing)] // at most `SPINE` arguments, counted by the walk
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         Ok(match n.shape() {
             Shape::BVar(i) => self.env_get(env, i)?,
@@ -334,6 +343,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
+    #[allow(clippy::indexing_slicing)] // `from <= i <= args.len()`, counted by the walk
     pub(super) fn apply(&mut self, mut f: V, args: &[V]) -> R<V> {
         let mut i = 0;
         while i < args.len() {
@@ -375,6 +385,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `PiTyped`, the type of the lambda's body). The cache lookup is inlined; a miss calls
     /// [`Vk::inst_miss`].
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
         stat!(self.insts);
         let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
@@ -387,6 +398,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn inst_miss(&mut self, clo: V, x: V, slot: usize) -> R<V> {
         let n = self.node(clo);
         if n.tag == Tag::PiTyped
@@ -488,8 +500,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // In `usize`: an export's projection index can be near `u32::MAX` (spec 014 FR20).
             && (cv.num_params as usize) + (i as usize) < k as usize
         {
-            let args = self.args(x);
-            return Some(args[cv.num_params as usize + i as usize]);
+            return self
+                .args(x)
+                .get(cv.num_params as usize + i as usize)
+                .copied();
         }
         None
     }

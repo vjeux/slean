@@ -4,6 +4,8 @@
 //! Inductive blocks and quotient constants go to each worker's block checker, an evaluation-based
 //! kernel of its own on the terms of the constants they generate ([`super::block::BlockTc`]).
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -51,6 +53,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = false;
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` is a position in the list it slices
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
         // A constant the loader holds is declared already, though the check holds its own copy
         // of the declaration (spec 014 FR20).
@@ -500,6 +503,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Checks, on the block checker, the inductive block or quotient constant that is declaration
     /// `k` of `decls` (in the block checker's overlay, or the store's), each constant the kernel
     /// generates checked to be the one `decls` states (spec 014 FR9).
+    #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     fn check_generated(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         let loading = self.vk.loading.expect("a worker's loading");
         let b = self.blk();
@@ -631,6 +635,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Checks declaration `k` of an export whose constants are all in the environment (or
     /// come from the worker's loader, [`Worker::with_loader`]).
+    #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         // A check's session serves declarations' checks alone (spec 014 FR79).
         self.vk.enter_mode(super::SessionMode::Check);
@@ -853,6 +858,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Worker::check_decoded`] of declaration `k` of `decls` (the evaluation-based checker's
     /// copy); `port` is the block checker's copy and the session it is of.
+    #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     fn check_decoded_one(
         &mut self,
         decls: &[ExportDecl],
@@ -1054,6 +1060,7 @@ pub fn check_nbe_with_loader<L: crate::loader::EnvLoader, F: Fn() -> L + Sync>(
     }
 }
 
+#[allow(clippy::indexing_slicing)] // indices of the declarations, workers and chunks this run made
 fn check_nbe_impl<
     const OVERLAY: bool,
     const FLAT: bool,
@@ -1567,7 +1574,9 @@ fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
                             Err(e) if e.failure == Failure::Reject => (Said::Reject, e.msg.clone()),
                             Err(e) => (Said::Nothing, e.msg.clone()),
                         };
-                        let name = crate::decl_name(&decls[k])
+                        let name = decls
+                            .get(k)
+                            .and_then(crate::decl_name)
                             .map_or_else(String::new, |n| store.name_to_string(n));
                         if !verdicts_agree(cached(k), fresh) {
                             panic!(
@@ -1646,6 +1655,7 @@ impl Chunk {
 /// For worker `me`, whose part is done: the second half of the largest part left, whose
 /// first declaration it returns (the owner keeps the first half), or the last
 /// declaration of a part; `None` when every part is done.
+#[allow(clippy::indexing_slicing)] // indices of the declarations, workers and chunks this run made
 fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
     use std::sync::atomic::Ordering;
     // A part after the last declaration checked first (no reset), then the largest.
@@ -1687,6 +1697,7 @@ fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
 
 /// The declarations grouped by the first two components of their namespace, groups in
 /// order of first appearance, file order within a group (gruszka's namespace order).
+#[allow(clippy::indexing_slicing)] // `depth >= 1` names a prefix of the chain; `k` is a declaration of `decls`
 fn namespace_order(store: &Frozen, decls: &[ExportDecl], todo: Vec<usize>) -> Vec<usize> {
     let group = |n: NameId| -> NameId {
         let mut chain: smallvec::SmallVec<[NameId; 8]> = smallvec::SmallVec::new();
@@ -1764,6 +1775,7 @@ fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
 }
 
 /// The terms of a declaration: types, values and recursor rules.
+#[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
 pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
     let mut v = smallvec::SmallVec::new();
     match d {
@@ -1787,6 +1799,7 @@ pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
 /// Whether `d` is a theorem whose value the store left out (spec 014 FR12): what its value
 /// names is not known before it is loaded, so a worker drops what it learnt before checking it
 /// after a later declaration.
+#[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
 fn value_left_out(d: &ExportDecl) -> bool {
     matches!(d, ExportDecl::Constant(ConstantInfo::Thm(t)) if t.value == ExprId::NONE)
 }
@@ -1803,6 +1816,7 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)] // tests index what they built
 mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};

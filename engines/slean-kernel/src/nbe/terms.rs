@@ -6,6 +6,8 @@
 //! written); a neutral application as its head applied to its arguments; a stuck projection, a
 //! literal, a constant or a sort as itself; a local of the query's context as that local's term.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use super::value::{EnvId, Sub, Tag, V};
 use super::{R, Vk, reject};
 use rustc_hash::FxHashMap;
@@ -72,6 +74,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// The term value `v` stands for.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn term_of(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
         if let Some(&e) = rb.done.get(&v) {
             return Ok(e);
@@ -132,6 +135,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The term `e` under environment `env` and substitution `sub`: its loose bound variables the
     /// environment's values read back, its universe parameters substituted.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn closure_term(&mut self, e: ExprId, env: EnvId, sub: Sub, rb: &mut ReadBack) -> R<ExprId> {
         let k = self.st.expr(e).loose_bvar_range();
         let mut subst: Vec<ExprId> = Vec::with_capacity(k as usize);
@@ -156,6 +160,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// A chain of them (the type of `fun a b c => …`) is read back under one local per binder and
     /// abstracted once: abstracting each binder's local over all of the type below it was
     /// quadratic in the chain (a fifth of an inductive block's check on Mathlib's first types).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened; `k <= fvs.len()`
     fn lambda_type_term(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
         // (binder name and info, domain read back, local, its term), outermost first.
         let mut levels: smallvec::SmallVec<[(NameId, BinderInfo, ExprId, V, ExprId); 8]> =
@@ -239,6 +244,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// themselves or through another such `let`, each with the innermost binder whose local it
     /// reads: the last first (a `let` names only `let`s opened before it, of smaller indices, so
     /// binding them in this order nests each inside those it names).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn lets_reading(&mut self, fvs: &[ExprId], rb: &mut ReadBack) -> R<Vec<(u32, usize)>> {
         let mut level: FxHashMap<u32, usize> = FxHashMap::default();
         if rb.lets.is_empty() {
@@ -302,9 +308,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     fn answer_in(&mut self, q: Query, args: &[ExprId], env: EnvId) -> R<QueryAnswer> {
-        match q {
-            Query::Whnf => {
-                let v = self.eval(args[0], env, Sub::ID)?;
+        // A question's terms, as many as it asks of: any other count is no question the kernel
+        // answers (spec 014 FR29), refused, never read past.
+        match (q, args) {
+            (Query::Whnf, &[a]) => {
+                let v = self.eval(a, env, Sub::ID)?;
                 let w = self.whnf(v)?;
                 // The `let` variables a check opened that the form names, bound around it, as
                 // `Kernel.check`'s answer binds them: never a free variable outside the query's
@@ -315,9 +323,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 })?;
                 Ok(QueryAnswer::Term(t))
             }
-            Query::Check => {
+            (Query::Check, &[a]) => {
                 // spec 014 DEC-21: the term's value is checked.
-                let v = self.eval(args[0], env, Sub::ID)?;
+                let v = self.eval(a, env, Sub::ID)?;
                 let t = self.check_v(v)?;
                 let t = self.with_read_back(|k, rb| {
                     let t = k.term_of(t, rb)?;
@@ -325,11 +333,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 })?;
                 Ok(QueryAnswer::Term(t))
             }
-            Query::IsDefEq => {
-                let a = self.eval(args[0], env, Sub::ID)?;
-                let b = self.eval(args[1], env, Sub::ID)?;
+            (Query::IsDefEq, &[a, b]) => {
+                let a = self.eval(a, env, Sub::ID)?;
+                let b = self.eval(b, env, Sub::ID)?;
                 Ok(QueryAnswer::Bool(self.def_eq(a, b)?))
             }
+            _ => reject("a kernel question with the wrong number of terms"),
         }
     }
 
@@ -348,6 +357,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// it names; else (or where a term cannot be read back) the message alone.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn query_reject<T>(
         &mut self,
         msg: &str,
@@ -392,6 +402,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The local context of an exception: the variables of the binders and `let`s its terms name
     /// (and the ones their types and values name), in the order the check opened them.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn exception_lctx(&mut self, rb: &mut ReadBack) -> R<Vec<(u32, crate::error::LocalDecl)>> {
         let mut decls: std::collections::BTreeMap<u32, crate::error::LocalDecl> =
             Default::default();
@@ -447,6 +458,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// type of a `let` (`infer_let`'s `mk_pi(fvars, r, true)`, src/kernel/type_checker.cpp): the
     /// innermost first, each `let` kept only when what it binds names its variable, its type and
     /// value read back (and the `let` variables they name bound in turn).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn with_lets(&mut self, mut t: ExprId, rb: &mut ReadBack) -> R<ExprId> {
         while let Some(i) = rb.lets.pop_last() {
             let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
@@ -480,6 +492,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The name and binder info of the binder `binder` (a `Lam` or `Pi` term) whose variable is the
     /// local `x`, kept in its declaration for the local context of an exception (spec 014 FR31).
     #[inline]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
         let (name, bi) = (self.st.binder_name(binder), self.st.binder_info(binder));
         let i = self.node(x).a as usize;
