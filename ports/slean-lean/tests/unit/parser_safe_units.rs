@@ -149,13 +149,16 @@ fn combinators_hand_on_their_closures_and_context() {
     assert_eq!(*seen.borrow(), vec![("p", 2), ("q", 1), ("n", 1)]);
 }
 
-/// spec 023 FR90: `collect` applies each collector a parser's info composes once: a collector that
-/// composed parts share adds its tokens once, where applying the composition directly applies it at
-/// each of its uses.
+/// spec 023 FR90: `collect` (a parser's kinds) applies each collector its info composes once: a
+/// collector that composed parts share is applied once, where applying the composition directly
+/// applies it at each of its uses; a parser's tokens are collected in full (`tokens_of`), repeats
+/// and order included.
 #[test]
 fn a_shared_collector_is_applied_once_per_collect() {
     use lean_obj::{LString, Obj};
+    use lean_types::lean::parser::types::{ParserInfo, ParserInfoApi};
     use lean_types::{List, ListApi};
+    use slean_lean::parser::safe::imports::{andthen_info_lam_0_pap, andthen_info_lam_1_pap};
     use std::sync::atomic::{AtomicUsize, Ordering};
     static APPLIED: AtomicUsize = AtomicUsize::new(0);
     // `fun tks => "x" :: tks`, counting its applications.
@@ -164,27 +167,31 @@ fn a_shared_collector_is_applied_once_per_collect() {
         let tks = List::<LString>::from_obj(args.pop().expect("the tokens"));
         List::cons(LString::new("x"), tks).into_obj()
     });
-    // `andthenInfo`'s collectTokens over the leaf twice, then over that and the leaf again: the leaf
-    // is reached three times.
-    let pair = slean_lean::parser::safe::imports::andthen_info_lam_0_pap(
-        leaf.clone().into_obj(),
-        leaf.clone().into_obj(),
-    );
-    let root =
-        slean_lean::parser::safe::imports::andthen_info_lam_0_pap(pair.into_obj(), leaf.into_obj());
     let tokens = |o: Obj| {
         List::<LString>::from_obj(o)
             .iter()
             .map(|s| s.as_str().to_string())
             .collect::<Vec<_>>()
     };
-    let direct = tokens(root.apply1(List::<LString>::nil().into_obj()));
+    let nil = || List::<LString>::nil().into_obj();
+    // `andthenInfo`'s collectKinds over the leaf twice, then over that and the leaf again: the leaf
+    // is reached three times.
+    let pair = andthen_info_lam_1_pap(leaf.clone().into_obj(), leaf.clone().into_obj());
+    let root = andthen_info_lam_1_pap(pair.into_obj(), leaf.clone().into_obj());
+    assert_eq!(tokens(root.apply1(nil())), vec!["x", "x", "x"]);
     assert_eq!(APPLIED.swap(0, Ordering::SeqCst), 3);
-    assert_eq!(direct, vec!["x", "x", "x"]);
-    let once = tokens(slean_lean::parser::safe::lams::collect(
-        root.as_obj(),
-        List::<LString>::nil().into_obj(),
-    ));
-    assert_eq!(APPLIED.load(Ordering::SeqCst), 1);
-    assert_eq!(once, vec!["x"]);
+    let once = slean_lean::parser::safe::lams::collect(root.as_obj(), nil());
+    assert_eq!(APPLIED.swap(0, Ordering::SeqCst), 1);
+    assert_eq!(tokens(once), vec!["x"]);
+    // The same over collectTokens: every token, as Lean's walk collects them.
+    let pair = andthen_info_lam_0_pap(leaf.clone().into_obj(), leaf.clone().into_obj());
+    let root = andthen_info_lam_0_pap(pair.into_obj(), leaf.into_obj());
+    let info = ParserInfo::mk(
+        root.into_obj(),
+        Obj::boxed(0),
+        Value::from_obj(Obj::boxed(0)),
+    );
+    let all = slean_lean::parser::safe::lams::tokens_of(&info);
+    assert_eq!(tokens(all.into_obj()), vec!["x", "x", "x"]);
+    assert_eq!(APPLIED.load(Ordering::SeqCst), 3);
 }

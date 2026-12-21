@@ -26,8 +26,8 @@ thread_local! {
     static COLLECTED: std::cell::RefCell<Option<rustc_hash::FxHashSet<usize>>> = Default::default();
 }
 
-/// spec 023 FR90: `collector init`, each collector it composes applied once (a parser reached again
-/// adds what the token list or the kind set already holds; Lean's walk repeats every shared one).
+/// spec 023 FR90: `collectKinds init`, each collector it composes applied once (a parser reached
+/// again adds what the kind set already holds; Lean's walk repeats every shared one).
 pub fn collect(collector: &Obj, init: Obj) -> Obj {
     let outer = COLLECTED.with(|c| c.replace(Some(Default::default())));
     let r = app1(collector, init);
@@ -35,10 +35,12 @@ pub fn collect(collector: &Obj, init: Obj) -> Obj {
     r
 }
 
-/// `info.collectTokens []` ([`collect`]).
+/// `info.collectTokens []`, in full: its repeats and order are Lean's (spec 023 FR90).
 pub fn tokens_of(info: &ParserInfo) -> lean_types::List<LString> {
-    let nil = lean_types::List::<LString>::nil().into_obj();
-    Value::from_obj(collect(info.collect_tokens(), nil))
+    Value::from_obj(app1(
+        info.collect_tokens(),
+        lean_types::List::<LString>::nil().into_obj(),
+    ))
 }
 
 /// `info.collectKinds init` ([`collect`]).
@@ -67,7 +69,7 @@ fn ctx(o: Obj) -> CacheableParserContext {
 /// `andthenInfo`'s `fun s => g (f s)` (collectTokens).
 #[lean_obj::lean_export("Lean.Parser.andthenInfo._lam_0")]
 pub fn andthen_info_lam_0(f: Obj, g: Obj, s: Obj) -> Obj {
-    collect_part(&g, collect_part(&f, s))
+    app1(&g, app1(&f, s))
 }
 /// `andthenInfo`'s `fun s => g (f s)` (collectKinds).
 #[lean_obj::lean_export("Lean.Parser.andthenInfo._lam_1")]

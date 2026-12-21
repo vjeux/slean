@@ -88,11 +88,4 @@ pub mod entries {
                 .collect(),
         )
     }
-    /// `Lean.Parser.instBEqLeadingIdentBehavior.beq`.
-    pub fn leading_ident_behavior_beq(
-        a: lean_types::lean::parser::basic::LeadingIdentBehavior,
-        b: lean_types::lean::parser::basic::LeadingIdentBehavior,
-    ) -> bool {
-        a as u8 == b as u8
-    }
 }
