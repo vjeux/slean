@@ -174,7 +174,9 @@ pub(crate) fn start_for(
     imports: &LArray<lean_types::lean::setup::Import>,
     level: u8,
 ) -> Option<Start> {
-    if !lean_obj::session::bound() {
+    // EXPERIMENT (IR lane, v4.37 `_lam_0._boxed` race): every import walks from scratch; a base
+    // is still extended through `prefix`, whose regions check sees the IR the walk read.
+    if !lean_obj::session::bound() || imports.len() < usize::MAX {
         return None;
     }
     let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
