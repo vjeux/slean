@@ -5215,6 +5215,12 @@ fn flush_native_effects(
                     "definitional equality",
                 )?;
             }
+            slean_meta_arena::DefEqStop::NatShiftLeftTooBig => {
+                let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(
+                    "Nat.shiftLeft exponent is too big",
+                ));
+                return crate::meta::imports::throw_error_meta(m, msg);
+            }
         }
     }
     if !eff.trace.is_empty() {
