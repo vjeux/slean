@@ -1,7 +1,10 @@
 //! Sets `cfg(slean_linked)` when the `slean` binary links Lean's frontend (see
 //! `engines/slean-cli/build.rs` and `cargo xtask stdlib`), so the FFI to it is compiled only then.
 
+include!("../../engines/slean-rt-core/build_support/test_link.rs");
+
 fn main() {
+    test_link("../..");
     println!("cargo::rustc-check-cfg=cfg(slean_linked)");
     println!("cargo::rerun-if-env-changed=SLEAN_INTERNAL_LINK_ARGS");
     // spec 002 FR28/FR29: linked whenever `xtask slean` names the link, and wherever slean-cli

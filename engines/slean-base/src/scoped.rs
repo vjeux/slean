@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(LOG.with(|l| l.borrow().clone()), None);
         assert!(STACK.with(|s| s.borrow().is_empty()));
         // unwinds
-        let r = std::panic::catch_unwind(|| {
+        let r = crate::panic::catching(|| {
             let _a = super::set(&FLAG, true);
             let _c = super::raise(&COUNT);
             let _l = super::replace(&LOG, Some(vec![9]));
@@ -164,7 +164,7 @@ mod tests {
         );
         assert!(STACK.with(|s| s.borrow().is_empty()), "the entry is popped");
         // positive control: by hand, the unwind leaves them set
-        let r = std::panic::catch_unwind(|| {
+        let r = crate::panic::catching(|| {
             FLAG.with(|c| c.set(true));
             COUNT.with(|c| c.set(c.get() + 1));
             panic!("a closure unwinds");
