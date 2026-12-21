@@ -875,3 +875,80 @@ fn closed_values_do_not_cache_overlay_levels() {
             .expect("join")
     });
 }
+
+/// spec 014 FR20: a malformed declaration whose type or value is `ExprId::NONE` must be rejected
+/// cleanly as a `KernelError`, never panicking with an out-of-bounds store lookup.
+#[test]
+fn a_declaration_without_an_expression_is_rejected_without_panicking() {
+    use slean_term::decl::{DefinitionSafety, DefinitionVal, OpaqueVal, ReducibilityHints};
+    use slean_term::{ExprId, LevelId, LevelsId};
+
+    let store = Store::new();
+    let mut b = store.builder();
+    let n_false = b.mk_name_str(NameId::ANONYMOUS, "False");
+    let n_d = b.mk_name_str(NameId::ANONYMOUS, "d_none");
+    let n_o = b.mk_name_str(NameId::ANONYMOUS, "o_none");
+    let n_a = b.mk_name_str(NameId::ANONYMOUS, "a_none");
+    let prop = b.mk_sort(LevelId::ZERO);
+    let false_c = b.mk_const(n_false, LevelsId::EMPTY);
+    drop(b);
+    let frozen = store.freeze();
+
+    let base_ax = ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+        cval: ConstantVal {
+            name: n_false,
+            level_params: vec![],
+            ty: prop,
+        },
+        is_unsafe: false,
+    }));
+
+    let bad_cases = [
+        ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_d,
+                level_params: vec![],
+                ty: false_c,
+            },
+            value: ExprId::NONE,
+            hints: ReducibilityHints::Opaque,
+            safety: DefinitionSafety::Safe,
+            all: vec![n_d],
+        })),
+        ExportDecl::Constant(ConstantInfo::Opaque(OpaqueVal {
+            cval: ConstantVal {
+                name: n_o,
+                level_params: vec![],
+                ty: false_c,
+            },
+            value: ExprId::NONE,
+            is_unsafe: false,
+            all: vec![n_o],
+        })),
+        ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: n_a,
+                level_params: vec![],
+                ty: ExprId::NONE,
+            },
+            is_unsafe: false,
+        })),
+    ];
+
+    for bad in bad_cases {
+        let decls = vec![base_ax.clone(), bad];
+        for threads in [1, 4] {
+            let opts = CheckOptions {
+                threads,
+                ..CheckOptions::default()
+            };
+            let r = check_export_nbe(&frozen, &decls, &opts).result;
+            let err = r.expect_err("ExprId::NONE declaration must be rejected");
+            assert!(
+                err.error.msg.contains("missing a required expression"),
+                "expected clean rejection without panic, got: {}",
+                err.error.msg
+            );
+        }
+    }
+}

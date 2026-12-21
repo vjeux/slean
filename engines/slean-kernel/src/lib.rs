@@ -297,7 +297,7 @@ pub const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 bin
 pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
     if nbe::decl_terms(d)
         .iter()
-        .any(|&e| st.expr(e).loose_bvar_range() == u32::MAX)
+        .any(|&e| e != slean_term::ExprId::NONE && st.expr(e).loose_bvar_range() == u32::MAX)
     {
         return error::decline(TOO_DEEP);
     }
