@@ -532,13 +532,6 @@ pub fn library_note(lib: &Path) -> PathBuf {
     PathBuf::from(p)
 }
 
-/// Whether `s` is a shim's module name as [`build`] makes them (so that a note can only name a
-/// library of the cache).
-fn is_shim_name(s: &str) -> bool {
-    s.strip_prefix("SleanPluginShim_")
-        .is_some_and(|h| h.len() == 32 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
 /// spec 015 FR13 with FR18: when the ahead-of-time library `lib`, just linked, calls functions or
 /// module initializers of Lean's own libraries that this process (`has`, the slean that will load
 /// it) lacks natively, as it does those slean has ported to Rust and dropped from its binary, the
@@ -575,12 +568,17 @@ pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<
 }
 
 /// Before the ahead-of-time library `lib` is loaded: the shim of what this process lacks of what
-/// the library imports, loaded from `cache` and initialized; nothing when it lacks nothing. The
-/// shim the library's note names when it is sealed (spec 003 FR14) and defines all of that, else
-/// one built (or found in `cache`) for this process now (`has`, from the IR in `search_path`), which
-/// the note then names. What the process that linked the library lacked decided its note, and a
-/// process can lack more (bsd-further's library, noted without a shim, failed to load in `lean`:
-/// `undefined symbol: l_System_SearchPath_toString`).
+/// the library imports, loaded from `cache` and initialized; nothing when it lacks nothing. What
+/// it lacks (`has`, of the functions and module initializers the library imports) names the shim
+/// ([`shim_name`]): the one the library's note names serves when it is that one and its seal
+/// holds (spec 003 FR14); otherwise it is built now (or found in `cache`, from the IR in
+/// `search_path`) and the note names it. What the process that linked the library lacked decided
+/// its note, and a process can lack more (bsd-further's library, noted without a shim, failed to
+/// load in `lean`: `undefined symbol: l_System_SearchPath_toString`). The library's symbol table is
+/// read once: a note checked by parsing the shim for every symbol the process could not bind,
+/// those the shim never defines among them (`__gmon_start__`), was never taken, and each `lean`
+/// built the shim's name again, reading the table twice (25 M instructions of a Mathlib-scale
+/// library's 31 M load).
 pub fn load_library_shim(
     lib: &Path,
     search_path: &[PathBuf],
@@ -594,71 +592,30 @@ pub fn load_library_shim(
     // The runtime functions its initializer's run needs, bound to this process's (the first native
     // code of a process may be this library's).
     crate::abi::load_process()?;
-    let lacks: Vec<String> = undefined_symbols(lib)?
-        .into_iter()
-        .filter(|s| !has(s))
-        .collect();
-    if lacks.is_empty() {
+    let undefined = undefined_symbols(lib)?;
+    let Some(name) = shim_name(&undefined, has, "SleanPluginShim") else {
         return Ok(());
-    }
-    let note = library_note(lib);
-    let noted = std::fs::read_to_string(&note)
-        .ok()
-        .map(|t| t.trim().to_string())
-        .filter(|n| is_shim_name(n))
-        .map(|n| {
-            (
-                cache.join(format!("{n}{}", std::env::consts::DLL_SUFFIX)),
-                n,
-            )
-        })
-        .filter(|(shim, _)| {
-            crate::jit::seal::verify_with(key, shim).is_ok()
-                && defines_all(shim, &lacks).unwrap_or(false)
-        });
-    let (shim, name) = match noted {
-        Some(found) => found,
-        None => {
-            let Some(shim) = note_library_shim(lib, search_path, cache, has, key)? else {
-                return Ok(());
-            };
-            let name = std::fs::read_to_string(&note)
-                .map_err(|e| format!("{}: {e}", note.display()))?
-                .trim()
-                .to_string();
-            (shim, name)
-        }
     };
+    let note = library_note(lib);
+    let mut shim = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
+    let noted = std::fs::read_to_string(&note).is_ok_and(|t| t.trim() == name.to_string());
+    if !noted || crate::jit::seal::verify_with(key, &shim).is_err() {
+        let what = lib.display().to_string();
+        let Some((built, _)) = build_for(&undefined, &what, search_path, cache, has, key, None)?
+        else {
+            return Ok(());
+        };
+        std::fs::write(&note, format!("{name}\n"))
+            .map_err(|e| format!("{}: {e}", note.display()))?;
+        shim = built;
+    }
     crate::jit::seal::load_with(key, &shim)?;
-    let init = crate::name::module_init_fn_name(&Name::from_dotted(&name), None, IrPhases::All);
+    let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {
         None => Err(format!("{}: no {init}", shim.display())),
         Some(false) => Err(format!("{}: its initializer failed", shim.display())),
         Some(true) => Ok(()),
     }
-}
-
-/// Whether the shared object `path` defines (exports) every symbol of `names`.
-fn defines_all(path: &Path, names: &[String]) -> Result<bool, String> {
-    use cranelift_object::object::BinaryFormat;
-    use cranelift_object::object::read::{Object, ObjectSymbol};
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file = cranelift_object::object::File::parse(&*data)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    let macho = file.format() == BinaryFormat::MachO;
-    let defined: crate::code::FxSet<String> = if macho {
-        file.symbols()
-            .filter(|s| s.is_definition() && s.is_global())
-            .filter_map(|s| s.name().ok())
-            .map(|n| n.strip_prefix('_').unwrap_or(n).to_string())
-            .collect()
-    } else {
-        file.dynamic_symbols()
-            .filter(|s| s.is_definition())
-            .filter_map(|s| s.name().ok().map(str::to_string))
-            .collect()
-    };
-    Ok(names.iter().all(|n| defined.contains(n)))
 }
 
 /// Before `plugin` is loaded: the SONAME-only stubs of Lean's shared libraries loaded, so that the
