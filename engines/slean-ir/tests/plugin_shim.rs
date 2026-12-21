@@ -33,6 +33,7 @@ fn dynamic_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>)
 /// specializations closed over their callees), imports only what the process has, loads
 /// (`RTLD_NOW`), and is built once per symbol set.
 #[test]
+#[ignore = "stock Lean 4.33.1 ships no Beam plugin (lib/lean-beam)"]
 fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     // Object code calls these, which build.rs exports from this test binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
