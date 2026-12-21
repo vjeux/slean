@@ -987,8 +987,8 @@ pub fn elab_term<C: ArenaCtx>(
         // decline, so Lean elaborates the term (mathlib-flt's `Condensed/Discrete/Colimit.lean`
         // left `max (u+1) ?v =?= u`).
         let postponed = chk.ctx.mctx().engine_postponed().to_vec();
-        for (l, r) in postponed {
-            if crate::level::postponed_is_unsatisfiable(chk, l, r) {
+        for p in postponed {
+            if crate::level::postponed_is_unsatisfiable(chk, p.lhs, p.rhs) {
                 return decline(
                     "elab_term: a postponed universe constraint no assignment satisfies",
                 );

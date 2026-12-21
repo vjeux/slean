@@ -204,6 +204,16 @@ fn const_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, V
 /// `isDefEq t s` (`Meta.isExprDefEq`): `resetDefEqPermCaches`, then
 /// `checkpointDefEq (isExprDefEqAux t s)`.
 pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    // `withReader (fun ctx => { ctx with defEqCtx? := some { lhs := t, rhs := s, .. } })`
+    let outer = chk.ctx.mctx_mut().def_eq_ctx.replace((t, s));
+    let r = is_def_eq_question(chk, t, s);
+    chk.ctx.mctx_mut().def_eq_ctx = outer;
+    r
+}
+
+/// [`is_def_eq`] as a question of its own: a constraint it postpones names no sides
+/// ([`crate::Postponed::ctx`]), the question's own.
+pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     chk.ctx.mctx_mut().def_eq_perm.clear();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }

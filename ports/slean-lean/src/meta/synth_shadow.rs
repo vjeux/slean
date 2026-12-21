@@ -3416,7 +3416,10 @@ pub(super) fn trace_mctx(
         }
     }
     for id in trace_lmvars {
-        trace_mctx = crate::data::vocab::metavar_context::add_level_mvar_decl(trace_mctx, id);
+        use crate::data::vocab::metavar_context::{add_level_mvar_decl, find_level_index_q};
+        if find_level_index_q(&trace_mctx, &id).get().is_none() {
+            trace_mctx = add_level_mvar_decl(trace_mctx, id);
+        }
     }
     trace_mctx
 }
