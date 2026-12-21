@@ -469,6 +469,37 @@ impl<'a> TermTables<'a> {
         Ok(())
     }
 
+    /// Checks that `id` is a valid row of the `Name` table.
+    pub fn check_name(&self, id: u32) -> Result<(), Error> {
+        Self::check_row(SectionKind::Name, id, self.n_names)
+    }
+
+    /// Checks that `id` is a valid row of the `Level` table.
+    pub fn check_level(&self, id: u32) -> Result<(), Error> {
+        Self::check_row(SectionKind::Level, id, self.n_levels)
+    }
+
+    /// Checks that `id` is a valid row of the `Expr` table.
+    pub fn check_expr(&self, id: u32) -> Result<(), Error> {
+        Self::check_row(SectionKind::Expr, id, self.n_exprs)
+    }
+
+    /// Checks that `id` is a valid row of the `Str` table.
+    pub fn check_str(&self, id: u32) -> Result<(), Error> {
+        Self::check_row(SectionKind::Str, id, self.strs.len)
+    }
+
+    /// Checks that any term-table index carried by `r` lies within its table.
+    pub fn check_ref(&self, r: crate::format::Ref) -> Result<(), Error> {
+        match r {
+            crate::format::Ref::Name(n) => self.check_name(n),
+            crate::format::Ref::Level(l) => self.check_level(l),
+            crate::format::Ref::Expr(e) => self.check_expr(e),
+            crate::format::Ref::Str(s) => self.check_str(s),
+            _ => Ok(()),
+        }
+    }
+
     /// Name `id`'s node: its prefix an earlier name, its string a string of the table.
     pub fn name(&self, id: u32) -> Result<NameNode, Error> {
         let t = SectionKind::Name;
