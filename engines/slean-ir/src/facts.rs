@@ -1089,6 +1089,10 @@ pub fn loop_guards(
         .zip(&passed_on)
         .map(|(p, same)| *same && object(&p.ty) && used.contains(&p.x))
         .collect();
+    // An object passed on is the same one, and its fields may still change: a loop whose state is
+    // its only reference writes them in place.
+    let mut written = crate::code::FxSet::default();
+    written_objects(body, &mut written);
     let fields: Vec<FieldGuard> = body
         .instrs
         .iter()
@@ -1096,7 +1100,7 @@ pub fn loop_guards(
             Instr::Vdecl(var, _, Expr::Proj(field, obj)) if used.contains(var) => params
                 .iter()
                 .zip(&passed_on)
-                .any(|(p, same)| *same && p.x == *obj && object(&p.ty))
+                .any(|(p, same)| *same && p.x == *obj && object(&p.ty) && !written.contains(obj))
                 .then_some(FieldGuard {
                     var: *var,
                     obj: *obj,
@@ -1147,6 +1151,25 @@ pub fn loop_guards(
         }
     }
     None
+}
+
+/// The objects a body writes to in place (a field, or its constructor), its join points and alternatives
+/// included.
+fn written_objects(b: &FnBody, out: &mut crate::code::FxSet<VarId>) {
+    for i in &b.instrs {
+        match i {
+            Instr::Set(x, ..) | Instr::SetTag(x, _) => {
+                out.insert(*x);
+            }
+            Instr::Jdecl(_, _, v) => written_objects(v, out),
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            written_objects(a.body(), out);
+        }
+    }
 }
 
 /// The variables a body uses as operands of natural number primitives or comparisons.
@@ -1836,6 +1859,69 @@ mod tests {
             refine(Cmp::Le, false, Range::ANY, Range::exact(7)),
             (Range::at_least(8), Range::exact(7))
         );
+    }
+
+    /// spec 047 FR11: a field the loop writes is not guarded, though every iteration passes its
+    /// object on: the guard is checked before the first iteration alone, and the field's number may
+    /// outgrow it in the next.
+    #[test]
+    fn a_field_the_loop_writes_is_not_guarded() {
+        // loop s := let a := s.0; let b := s.1; if a < b then (s.0 := a * a; loop s) else a - b
+        let f = Name::from_dotted("Test.square");
+        let proj = |x: VarId, i: u32| Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1));
+        let again = |write: bool| {
+            let mut instrs = vec![fap(10, "Nat.mul", &[2, 2])];
+            if write {
+                instrs.push(Instr::Set(1, 0, Arg::Var(10)));
+            }
+            let call = Expr::Fap(f.clone(), vec![Arg::Var(1)]);
+            instrs.push(Instr::Vdecl(11, IrType::TObject, call));
+            FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(11)),
+            }
+        };
+        let body = |write: bool| FnBody {
+            instrs: vec![
+                proj(2, 0),
+                proj(3, 1),
+                Instr::Vdecl(
+                    4,
+                    IrType::UInt8,
+                    Expr::Fap(
+                        Name::from_dotted("Nat.decLt"),
+                        vec![Arg::Var(2), Arg::Var(3)],
+                    ),
+                ),
+            ],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: 4,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    crate::types::Alt::Ctor(
+                        crate::types::CtorInfo {
+                            name: Name::from_dotted("Bool.false"),
+                            cidx: 0,
+                            size: 0,
+                            usize: 0,
+                            ssize: 0,
+                        },
+                        FnBody {
+                            instrs: vec![fap(20, "Nat.sub", &[2, 3])],
+                            term: Terminal::Ret(Arg::Var(20)),
+                        },
+                    ),
+                    crate::types::Alt::Default(again(write)),
+                ],
+            },
+        };
+        let guarded = |write: bool| {
+            let guards = loop_guards(&f, &[param(1)], &[], &body(write), &none);
+            guards.is_some_and(|g| !g.fields.is_empty())
+        };
+        assert!(guarded(false));
+        assert!(!guarded(true));
     }
 
     /// spec 047 FR11: a `for i in [0:n]` loop's bound and step are fields of its range, which
