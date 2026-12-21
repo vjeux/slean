@@ -2054,21 +2054,22 @@ fn elab_nat_lit<C: ArenaCtx>(
     // `synthesizeAppInstMVars` takes only its own instance arguments) nor this term's end
     // synthesizes it: what elaborates on may abstract it over the context first, as `wlog`'s
     // revert does (Mathlib's `RiemannMapping`: the hypothesis it then depends on stays).
-    let inst_ty_i = inst(chk, inst_ty);
-    let synthesized =
-        C::synth_inst_mvar(chk, inst_mvar)? && unassigned_target_mvar(chk, inst_mvar).is_none();
-    if !synthesized {
-        if !chk.st.expr(inst_ty_i).has_expr_mvar() {
-            return decline("elab_nat_lit: no OfNat instance");
+    // A search that fails (`.none`, not stuck: `OfNat (List ?α) 2`, whose only candidate
+    // `Grind.Semiring.ofNat` fails whatever `?α` is) throws `failed to synthesize` there: in an
+    // overloaded notation, that alternative fails.
+    match synthesize_inst_core(chk, inst_mvar)? {
+        InstOutcome::Resolved => {}
+        InstOutcome::Failed => return decline("elab_nat_lit: no OfNat instance"),
+        InstOutcome::Stuck => {
+            es.pending.push(PendingInst {
+                mvar: inst_mvar,
+                arg: None,
+            });
+            es.errs.push(ElabErrInfo::PendingInst {
+                mvar: inst_mvar,
+                slot: info_idx,
+            });
         }
-        es.pending.push(PendingInst {
-            mvar: inst_mvar,
-            arg: None,
-        });
-        es.errs.push(ElabErrInfo::PendingInst {
-            mvar: inst_mvar,
-            slot: info_idx,
-        });
     }
     let of_nat_fn = chk.st.mk_const(es.names.of_nat_of_nat, us);
     let r = chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]);
