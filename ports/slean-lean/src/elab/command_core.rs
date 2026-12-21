@@ -97,8 +97,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     );
     // `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated` turns
     // it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
-    let core_ctx =
-        core_ctx.with_check_deprecated(ctx.check_deprecated());
+    let core_ctx = core_ctx.with_check_deprecated(ctx.check_deprecated());
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),

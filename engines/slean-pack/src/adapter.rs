@@ -293,7 +293,11 @@ fn verify_exprs(
     b: &Builder<'_>,
     candidates: &[(u64, ExprId)],
 ) -> Result<FxHashMap<u64, ExprId>> {
-    let mut encd = Encoder::new(b);
+    let first = img
+        .parts()
+        .first()
+        .ok_or_else(|| slean_olean::error::Error::Corrupt("no part".into()))?;
+    let mut encd = Encoder::new(b, first.header().version);
     let mut ok = FxHashMap::default();
     for &(addr, e) in candidates {
         // An object that decodes as an expression Lean could not have made (more loose bound
@@ -1105,6 +1109,69 @@ pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8
     Ok(out)
 }
 
+/// The `ConstTrie` that `writeModule` stores beside a module's names (lean4 src/Lean/ConstTrie.lean,
+/// `ofArrays` and `ofNames`): a node for each name and each of its prefixes, a node's children
+/// sorted by their keys' hashes, the last of a repeated name's values kept. `names` come with the
+/// values (`Unit`'s for the extra names); `node` builds an object. Built from the deepest names up,
+/// so a long name takes no stack.
+fn const_trie(
+    t: &impl Terms,
+    names: &[(NameId, Child<PId>)],
+    mut key: impl FnMut(NameId) -> Child<PId>,
+    mut node: impl FnMut(Node<'static, PId>) -> Child<PId>,
+) -> Child<PId> {
+    let parent = |n: NameId| match t.name(n).view() {
+        slean_term::NameView::Anonymous => NameId::ANONYMOUS,
+        slean_term::NameView::Str(p, _) | slean_term::NameView::Num(p, _) => p,
+    };
+    let mut values: FxHashMap<NameId, Child<PId>> = FxHashMap::default();
+    // Each prefix with its number of components, once.
+    let mut depth: FxHashMap<NameId, u32> = FxHashMap::default();
+    depth.insert(NameId::ANONYMOUS, 0);
+    let mut order = vec![NameId::ANONYMOUS];
+    let mut path = Vec::new();
+    for &(n, v) in names {
+        values.insert(n, v);
+        let mut cur = n;
+        while !depth.contains_key(&cur) {
+            path.push(cur);
+            cur = parent(cur);
+        }
+        let mut d = depth[&cur];
+        while let Some(p) = path.pop() {
+            d += 1;
+            depth.insert(p, d);
+            order.push(p);
+        }
+    }
+    order.sort_by_key(|n| std::cmp::Reverse(depth[n]));
+    let mut children: FxHashMap<NameId, Vec<(u64, Child<PId>)>> = FxHashMap::default();
+    for n in order {
+        let mut cs = children.remove(&n).unwrap_or_default();
+        cs.sort_by_key(|&(h, _)| h);
+        let cs: Vec<Child<PId>> = cs.into_iter().map(|(_, c)| c).collect();
+        let k = key(n);
+        let (tag, fields) = match values.get(&n) {
+            Some(&v) if cs.is_empty() => (0, vec![k, v]),
+            Some(&v) => (2, vec![k, v, node(Node::Array(cs))]),
+            None => (1, vec![k, node(Node::Array(cs))]),
+        };
+        let c = node(Node::Ctor {
+            tag,
+            fields,
+            scalars: &[],
+        });
+        if n == NameId::ANONYMOUS {
+            return c;
+        }
+        children
+            .entry(parent(n))
+            .or_default()
+            .push((t.name_hash(n), c));
+    }
+    unreachable!("the anonymous name comes last")
+}
+
 /// spec 035 FR16: [`module_files`], each file given to `f` once written, in the same order, so
 /// that a caller writing them out holds one at a time (a hydrated Mathlib object held all of them:
 /// 25 GB). An error of `f` stops it.
@@ -1143,7 +1210,15 @@ fn files_of(
     // are written (one encoder of every part's objects held a Mathlib object's: 19 GB).
     for chain in chains {
         let values = pack.values()?;
-        let mut enc = Encoder::new(&b);
+        // The parts' format says which release's hashes their expressions hold.
+        let version = chain[0].version;
+        if chain.iter().any(|p| p.version != version) {
+            return Err(slean_olean::error::Error::Corrupt(
+                "parts of several `.olean` formats".into(),
+            )
+            .into());
+        }
+        let mut enc = Encoder::new(&b, version);
         // Every typed reference the value rows the chain's parts reach hold, encoded ahead: the
         // graph is read-only.
         let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
@@ -1183,17 +1258,22 @@ fn files_of(
         };
         for p in &chain {
             let (mut cs, mut ns) = (Vec::new(), Vec::new());
+            let mut consts_named: Vec<(NameId, Child<PId>)> = Vec::new();
+            let mut extra_named: Vec<NameId> = Vec::new();
             for id in p.consts.0..p.consts.1 {
                 let row = consts.get(id)?;
                 let ci = const_info(&row, &lists, &values)?;
                 check_const_info(&tt, &ci)?;
                 tt.check_name(row.name)?;
-                cs.push(lift(enc.constant(&ci)?));
+                let c = lift(enc.constant(&ci)?);
+                consts_named.push((NameId(row.name), c));
+                cs.push(c);
                 ns.push(lift(enc.name(NameId(row.name))));
             }
             let mut extra = Vec::new();
             for n in lists.get(p.extra)? {
                 tt.check_name(n)?;
+                extra_named.push(NameId(n));
                 extra.push(lift(enc.name(NameId(n))));
             }
             let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
@@ -1214,9 +1294,24 @@ fn files_of(
                 &[0; 8]
             };
             let mut fields = vec![imports, names, constants, extra, entries];
-            if p.lean_version.starts_with("4.37") {
-                // Lean v4.37's `ModuleData` ends in `constTrie?` and `extraConstTrie?`, both `none`.
-                fields.extend([Child::Scalar(1), Child::Scalar(1)]);
+            if version == 4 {
+                // Format 4 (v4.37) adds `constTrie?` and `extraConstTrie?`, which Lean's import takes
+                // to be there (`data.constTrie?.get!`).
+                let unit = Child::Scalar(1);
+                for named in [
+                    consts_named,
+                    extra_named.iter().map(|&n| (n, unit)).collect(),
+                ] {
+                    let t = const_trie(&b, &named, |n| lift(enc.name(n)), |n| push(&mut built, n));
+                    fields.push(push(
+                        &mut built,
+                        Node::Ctor {
+                            tag: 1,
+                            fields: vec![t],
+                            scalars: &[],
+                        },
+                    ));
+                }
             }
             roots.push(push(
                 &mut built,
@@ -1862,5 +1957,223 @@ mod tests {
             Some(Ref::Scalar(top))
         );
         assert!(matches!(count(top + 1), Err(Error::Unstorable(_))));
+    }
+
+    /// spec 017 FR50: a file of format 4 (v4.37) holds the prefix trees of its constants' and its
+    /// extra names, which stock Lean's import takes to be there (`data.constTrie?.get!` panicked on
+    /// a file without them): a node for each name and prefix, sorted by hash below its parent, whose
+    /// values are the constants' own objects. An earlier format has none.
+    #[test]
+    fn files_of_format_4_hold_their_prefix_trees() {
+        use slean_olean::image::{Image, Part, Ptr};
+        let file = |version: u8| -> Vec<u8> {
+            let store = Store::new();
+            let (names, extra_name, prop) = {
+                let mut b = store.builder();
+                let a = b.mk_name_str(NameId::ANONYMOUS, "A");
+                let ab = b.mk_name_str(a, "b");
+                let ac = b.mk_name_str(a, "c");
+                let acd = b.mk_name_num(ac, 7);
+                let e = b.mk_name_str(ab, "_cstage1");
+                let p = b.mk_sort(slean_term::LevelId::ZERO);
+                b.give_back();
+                ([ab, acd, a], e, p)
+            };
+            let frozen = store.freeze();
+            let mut values = ValueTable::default();
+            let none = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
+            let mut lists = ListTable::new();
+            let empty = lists.intern(&[]).unwrap();
+            let extra = lists.intern(&[extra_name.0]).unwrap();
+            let mut decls = DeclTables::default();
+            for n in names {
+                decls.consts.push(ConstRow {
+                    name: n.0,
+                    kind: const_kind::AXIOM,
+                    flags: 0,
+                    level: 0,
+                    level_params: empty,
+                    ty: prop.0,
+                    value: NONE,
+                    extra: NONE,
+                    module: 0,
+                });
+            }
+            let part = PartInfo {
+                level: 0,
+                version,
+                flags: 0,
+                base_addr: 0x1000_0000,
+                lean_version: "4.37.0".into(),
+                githash: String::new(),
+                is_module: false,
+                imports: none,
+                entries: none,
+                extra,
+                consts: (0, 3),
+                module: 0,
+            };
+            let mut sections =
+                crate::terms::sections(&frozen, frozen.counts(), &Most::PACK).unwrap();
+            sections.extend(write::value_sections(&values).unwrap());
+            sections.push(write::list_section(&lists));
+            sections.extend(write::decl_sections(&decls));
+            sections.push(parts_section(&[part]));
+            let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
+            let pack = Pack::open(std::sync::Arc::new(bytes)).unwrap();
+            module_files(&pack).unwrap().remove(0).1
+        };
+        let image =
+            |b: Vec<u8>| Image::from_parts(vec![Part::from_vec("m".into(), b).unwrap()]).unwrap();
+        // The tree below `p`: `name=value (children)`, the value the index of the constant whose
+        // object it is (`()` for `Unit`).
+        fn show(img: &Image, consts: &[Ptr], p: Ptr) -> String {
+            let o = img.obj(p).unwrap();
+            let f: Vec<Ptr> = o.fields().collect();
+            let (val, kids) = match o.tag() {
+                0 => (Some(f[1]), None),
+                1 => (None, Some(f[1])),
+                2 => (Some(f[1]), Some(f[2])),
+                t => panic!("a ConstTrie's constructor {t}"),
+            };
+            let mut s = if f[0].is_scalar() {
+                "_".into()
+            } else {
+                img.name_string(f[0]).unwrap()
+            };
+            if let Some(v) = val {
+                s += &match consts.iter().position(|&c| c == v) {
+                    Some(i) => format!("={i}"),
+                    None => {
+                        assert_eq!(v.unbox(), Some(0), "a value of its own");
+                        "=()".into()
+                    }
+                };
+            }
+            if let Some(k) = kids {
+                let mut c: Vec<String> = img
+                    .array(k)
+                    .unwrap()
+                    .map(|c| show(img, consts, c))
+                    .collect();
+                c.sort();
+                s += &format!("({})", c.join(" "));
+            }
+            s
+        }
+        let old = image(file(2));
+        assert_eq!(
+            old.obj(old.root()).unwrap().num_objs(),
+            5,
+            "format 2 has no trees"
+        );
+        let img = image(file(4));
+        let root = img.obj(img.root()).unwrap();
+        assert_eq!(root.num_objs(), 7);
+        let consts: Vec<Ptr> = img.array(root.field(2).unwrap()).unwrap().collect();
+        let tree = |i: usize| {
+            let some = img.obj(root.field(i).unwrap()).unwrap();
+            assert_eq!((some.tag(), some.num_objs()), (1, 1), "some tree");
+            show(&img, &consts, some.field(0).unwrap())
+        };
+        assert_eq!(tree(5), "_(A=2(A.b=0 A.c(A.c.7=1)))");
+        assert_eq!(tree(6), "_(A(A.b(A.b._cstage1=())))");
+        // `findChildIdx?` searches a node's children by their names' hashes: in order.
+        let a = img
+            .obj(
+                img.array(
+                    img.obj(img.obj(root.field(5).unwrap()).unwrap().field(0).unwrap())
+                        .unwrap()
+                        .field(1)
+                        .unwrap(),
+                )
+                .unwrap()
+                .next()
+                .unwrap(),
+            )
+            .unwrap();
+        let hashes: Vec<u64> = img
+            .array(a.field(2).unwrap())
+            .unwrap()
+            .map(|c| {
+                let key = img.obj(c).unwrap().field(0).unwrap();
+                img.obj(key).unwrap().scalar_u64(0).unwrap()
+            })
+            .collect();
+        assert_eq!(hashes.len(), 2);
+        assert!(hashes[0] < hashes[1], "sorted by hash");
+    }
+
+    /// spec 017 FR50: the files a pack gives back hold the `Expr.data` hashes of the release whose
+    /// `.olean` format its parts name: v4.37's (`mixHash32`) in format 4, the earlier ones' in
+    /// format 2. (A 4.37 module came back with v4.36's hashes.)
+    #[test]
+    fn files_hold_the_expression_hashes_of_their_format() {
+        let files_of_format = |version: u8| -> (Vec<u8>, u64) {
+            let store = Store::new();
+            let (sort, app) = {
+                let mut b = store.builder();
+                b.mk_name_str(NameId::ANONYMOUS, "Ax");
+                let s = b.mk_sort(slean_term::LevelId::ZERO);
+                let a = b.mk_app(s, s);
+                b.give_back();
+                (s, a)
+            };
+            let frozen = store.freeze();
+            let leaf = Encoder::new(&frozen, version).expr(sort).unwrap().1;
+            let mut values = ValueTable::default();
+            let none = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
+            let mut lists = ListTable::new();
+            let empty = lists.intern(&[]).unwrap();
+            let mut decls = DeclTables::default();
+            decls.consts.push(ConstRow {
+                name: 1,
+                kind: const_kind::AXIOM,
+                flags: 0,
+                level: 0,
+                level_params: empty,
+                ty: app.0,
+                value: NONE,
+                extra: NONE,
+                module: 0,
+            });
+            let part = PartInfo {
+                level: 0,
+                version,
+                flags: 0,
+                base_addr: 0x1000_0000,
+                lean_version: "4.36.0".into(),
+                githash: String::new(),
+                is_module: false,
+                imports: none,
+                entries: none,
+                extra: empty,
+                consts: (0, 1),
+                module: 0,
+            };
+            let mut sections =
+                crate::terms::sections(&frozen, frozen.counts(), &Most::PACK).unwrap();
+            sections.extend(write::value_sections(&values).unwrap());
+            sections.push(write::list_section(&lists));
+            sections.extend(write::decl_sections(&decls));
+            sections.push(parts_section(&[part]));
+            let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
+            let pack = Pack::open(std::sync::Arc::new(bytes)).unwrap();
+            (module_files(&pack).unwrap().remove(0).1, leaf)
+        };
+        let holds = |f: &[u8], data: u64| f.windows(8).any(|w| w == data.to_le_bytes());
+        let app_data = slean_olean::encode::expr_mk_app_data_with;
+        for (version, v4_37) in [(2, false), (4, true)] {
+            let (file, leaf) = files_of_format(version);
+            assert_ne!(app_data(leaf, leaf, true), app_data(leaf, leaf, false));
+            assert!(
+                holds(&file, app_data(leaf, leaf, v4_37)),
+                "format {version}"
+            );
+            assert!(
+                !holds(&file, app_data(leaf, leaf, !v4_37)),
+                "format {version}"
+            );
+        }
     }
 }

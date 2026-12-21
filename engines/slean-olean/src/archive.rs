@@ -803,13 +803,7 @@ pub fn map_at(
     mapped
 }
 
-fn map_at_(
-    fd: RawFile,
-    offset: u64,
-    len: usize,
-    at: u64,
-    anywhere: bool,
-) -> Result<*mut u8, i32> {
+fn map_at_(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Result<*mut u8, i32> {
     #[cfg(unix)]
     {
         let (anon, offset) = if fd < 0 {
