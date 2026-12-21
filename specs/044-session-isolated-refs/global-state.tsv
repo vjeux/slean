@@ -1267,8 +1267,7 @@ slean-lean	meta::whnf_shadow	SETUP_NS	atomic	process	statistics, read only for a
 slean-lean	meta::whnf_shadow	STATS	lock	process	statistics (SLEAN_LOG), read only for a log
 slean-lean	meta::whnf_shadow::native_stats_on	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
 slean-lean	meta::whnf_shadow::simp_native	COUNTS	lock	process	statistics, read only for a log
-slean-lean	meta::whnf_shadow::simp_native::shadow_enabled	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
-slean-lean	meta::whnf_shadow::simp_native::with_counts	HOOKED	once	immutable	registers the statistics' reporter once
+slean-lean	meta::whnf_shadow::simp_native::count	HOOKED	once	immutable	registers the statistics' reporter once
 slean-lean	meta::whnf_shadow::synth_shadow	COUNTS	lock	process	statistics, read only for a log
 slean-lean	meta::whnf_shadow::synth_shadow::stats_enabled	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
 slean-lean	meta::whnf_shadow::synth_shadow::with_counts	HOOKED	once	immutable	registers the statistics' reporter once

@@ -4276,7 +4276,11 @@ pub fn kabstract(
     let eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
     let r = match pr {
         Some(Promotion::Abstracted(r)) => r,
-        Some(Promotion::Fallback(why)) => return Ok(Err(why)),
+        Some(Promotion::Stuck) => return stuck(m, reads, eff),
+        Some(Promotion::Fallback(why)) => {
+            flush_native_effects(m, eff)?;
+            return Ok(Err(why));
+        }
         Some(_) => return Ok(Err("an answer that is not an abstraction".into())),
         None => return Ok(Err("a question the engine could not set up".into())),
     };
@@ -4287,6 +4291,22 @@ pub fn kabstract(
     let (wb, r) = *r;
     apply_write_back(m, None, wb);
     Ok(Ok(r))
+}
+
+/// spec 027 FR21: a native `kabstract` or rewrite whose `isDefEq` met Meta's `isDefEqStuck`
+/// exception (under `isDefEqStuckEx`, a type class resolution's) throws it, as Meta's does: what
+/// the question read and cached kept, its effects flushed, the generator past its names.
+fn stuck<T>(
+    m: &mut MetaM<'_>,
+    reads: u8,
+    eff: Option<NativeEffects>,
+) -> crate::meta::imports::MetaResult<T> {
+    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    synth_shadow::LeanTiers::flush_kept(m)?;
+    meta_tiers::MetaTiers::flush_kept(m);
+    flush_native_effects(m, eff)?;
+    advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+    crate::meta::basic_misc::throw_is_def_eq_stuck()
 }
 
 /// `mkFreshExprMVar d kind n`: each of a native rewrite's telescope metavariables named by its
@@ -4331,7 +4351,11 @@ pub fn rewrite(
     let mut eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
     let r = match p {
         Some(Promotion::Rewritten(r)) => r,
-        Some(Promotion::Fallback(why)) => return Ok(Err(why)),
+        Some(Promotion::Stuck) => return stuck(m, reads, eff),
+        Some(Promotion::Fallback(why)) => {
+            flush_native_effects(m, eff)?;
+            return Ok(Err(why));
+        }
         Some(_) => return Ok(Err("an answer that is not a rewrite".into())),
         None => return Ok(Err("a question the engine could not set up".into())),
     };
@@ -7154,6 +7178,9 @@ fn shadow_question_on(
             None
         };
         let res = slean_meta_arena::rewrite::kabstract(chk, id, rid, occs);
+        if let Err(e) = &res {
+            note_unknown_constant(chk, e);
+        }
         let unfolds_map = if chk.ctx.diag_on {
             let cur = chk.unfolds.take();
             chk.unfolds = prev_unfolds;
@@ -7176,6 +7203,7 @@ fn shadow_question_on(
                 },
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
+            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             Err(e) => Promotion::Fallback(e.msg.clone()),
         };
         return Outcome::Native {
@@ -7195,6 +7223,9 @@ fn shadow_question_on(
             None
         };
         let res = slean_meta_arena::rewrite::rewrite(chk, id, rid, symm, cfg);
+        if let Err(e) = &res {
+            note_unknown_constant(chk, e);
+        }
         let unfolds_map = if chk.ctx.diag_on {
             let cur = chk.unfolds.take();
             chk.unfolds = prev_unfolds;
@@ -7214,6 +7245,7 @@ fn shadow_question_on(
                 Ok(wr) => Promotion::Rewritten(Box::new(wr)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
+            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             Err(e) => Promotion::Fallback(e.msg.clone()),
         };
         return Outcome::Native {

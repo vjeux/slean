@@ -80,7 +80,7 @@ Under `set_option diagnostics true`, Meta's counters of what reductions unfold (
 
 ## `rw` and `kabstract` report a question their engine declines
 
-`rw` and every other caller of `MVarId.rewrite` rewrite on slean's native meta engine, in one question per rewrite, and `kabstract` (which match motives, `▸`, `induction` and `generalize` call) abstracts in one question too (spec 027 FR21); Lean's own steps are not kept beside them. Where the engine declines a rewrite, slean fails it with `Tactic `rewrite` failed: the native rewrite declined: <why>`, and a `kabstract` with the error `the native kabstract declined: <why>`, where stock Lean answers. None is known: every rewrite and `kabstract` in Lean's library (Init, Std) and in Mathlib is answered natively.
+`rw` and every other caller of `MVarId.rewrite` rewrite on slean's native meta engine, in one question per rewrite, and `kabstract` (which match motives, `▸`, `induction` and `generalize` call) abstracts in one question too (spec 027 FR21); Lean's own steps are not kept beside them. Where the engine declines a rewrite, slean fails it with `Tactic `rewrite` failed: the native rewrite declined: <why>`, and a `kabstract` with the error `the native kabstract declined: <why>`, where stock Lean answers; a question that met one of Lean's exceptions (`maxRecDepth`, `maxHeartbeats`, an interruption, `Unknown constant`, `isDefEqStuck`) throws it instead, as stock Lean does. None is known: every rewrite and `kabstract` in Lean's library (Init, Std) and in Mathlib is answered natively.
 
 ## `bv_decide` proofs past 32-bit sizes
 
