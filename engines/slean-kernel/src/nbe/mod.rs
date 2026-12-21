@@ -196,6 +196,9 @@ const SESSION_VALUES: usize = 1 << 16;
 /// faster at 2^16: lp -j 1 22.6 against 23.1 s at 2^15).
 const SESSION_BUDGET: usize = 1 << 17;
 
+/// The slots of [`Vk::decl_cache`]: 64 KiB a worker.
+const DECL_CACHE: usize = 1 << 12;
+
 /// The smallest session a worker gets, however many check.
 const MIN_SESSION_VALUES: usize = 1 << 14;
 
@@ -699,6 +702,9 @@ pub(crate) struct Vk<
     /// Levels, level lists and big numerals made by the checker.
     st: Local<'a>,
     env: &'a Env<'a>,
+    /// The environment's constants by name, as [`Vk::decl`] last found them (spec 014 FR74): a
+    /// direct-mapped cache of (name, order, constant) in front of the environment's index.
+    decl_cache: Box<[std::cell::Cell<(u32, u32, Option<&'a ConstantInfo>)>]>,
     /// Constants of order `< limit` are visible.
     limit: u32,
     /// The inductive types of the declaration of this order are visible too (`u32::MAX`:
@@ -1176,6 +1182,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             flat,
             st,
             env,
+            decl_cache: (0..DECL_CACHE)
+                .map(|_| std::cell::Cell::new((0, 0, None)))
+                .collect(),
             limit: u32::MAX,
             block_types: u32::MAX,
             names,
@@ -1952,17 +1961,34 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 || self.block_defs.contains(&n))
             .then_some(c);
         }
-        let env: &'a Env<'a> = self.env;
-        match env.get(n) {
-            Some(e) if e.order < self.limit => Some(e.info),
-            Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
-                Some(e.info)
+        match self.env_entry(n) {
+            Some((info, order)) if order < self.limit => Some(info),
+            Some((info, order))
+                if order == self.block_types && matches!(info, ConstantInfo::Induct(_)) =>
+            {
+                Some(info)
             }
             // An unsafe or partial definition's block, while its value is checked.
-            Some(e) => self.block_defs.contains(&n).then_some(e.info),
+            Some((info, _)) => self.block_defs.contains(&n).then_some(info),
             None if L::LOADS => self.loaded_decl(n),
             None => None,
         }
+    }
+
+    /// The environment's constant named `n` and its order, through [`Vk::decl_cache`].
+    #[inline(always)]
+    fn env_entry(&self, n: NameId) -> Option<(&'a ConstantInfo, u32)> {
+        let slot = (n.0.wrapping_mul(0x9e37_79b9) >> (32 - DECL_CACHE.ilog2())) as usize;
+        let c = &self.decl_cache[slot];
+        if let (name, order, Some(info)) = c.get()
+            && name == n.0
+        {
+            return Some((info, order));
+        }
+        let env: &'a Env<'a> = self.env;
+        let e = env.get(n)?;
+        c.set((n.0, e.order, Some(e.info)));
+        Some((e.info, e.order))
     }
 
     /// [`Vk::decl`] of a constant the environment does not hold: the one this session loaded
@@ -1995,9 +2021,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Some(c);
         }
-        let env: &'a Env<'a> = self.env;
-        if let Some(e) = env.get(n) {
-            return Some(e.info);
+        if let Some((info, _)) = self.env_entry(n) {
+            return Some(info);
         }
         if L::LOADS {
             return self.loaded_consts.get(&n).copied().flatten();
@@ -3342,6 +3367,49 @@ mod buffers_tests {
         assert_eq!(t0, t1, "slot 5 is not read");
         assert_ne!(t0, t2, "slot 69 is read");
         assert_ne!(t0, envs[0], "a trimmed environment");
+    }
+
+    /// spec 014 FR74: every constant of an environment of more constants than the constants'
+    /// cache has slots is found as itself, the first time and from the cache, whatever names share
+    /// its slot.
+    #[test]
+    fn every_constant_is_found_through_the_cache_as_itself() {
+        use slean_term::{NameView, TermsMut};
+        let store = slean_term::Store::new();
+        let decls: Vec<ExportDecl> = {
+            let mut b = store.builder();
+            let ty = b.intern_expr(ExprView::Sort(LevelId::ZERO));
+            (0..3 * DECL_CACHE)
+                .map(|i| {
+                    let s = b.intern_str(&format!("c{i}"));
+                    let name = b.intern_name(NameView::Str(NameId::ANONYMOUS, s));
+                    ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                        cval: ConstantVal {
+                            name,
+                            level_params: Vec::new(),
+                            ty,
+                        },
+                        is_unsafe: false,
+                    }))
+                })
+                .collect()
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("an environment of axioms");
+        let w: Vk<'_> = Vk::new(&store, &env);
+        for _ in 0..2 {
+            for d in &decls {
+                let ExportDecl::Constant(c) = d else {
+                    unreachable!()
+                };
+                let n = c.name();
+                assert_eq!(w.decl(n).map(|c| c.name()), Some(n));
+            }
+        }
+        assert!(
+            w.decl(NameId::ANONYMOUS).is_none(),
+            "the placeholder never resolves"
+        );
     }
 
     /// spec 014 FR56: pushing many values keeps every run of nodes over a frame at most
