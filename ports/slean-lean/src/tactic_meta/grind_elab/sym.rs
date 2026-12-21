@@ -381,9 +381,7 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     use lean_types::lean::meta::sym::grind::ApplyResultView;
     ensure_sym(t)?;
-    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_SYM_APPLY.get())
-        || num_args(stx) != 2
-    {
+    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_SYM_APPLY.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let term = arg(stx, 1);

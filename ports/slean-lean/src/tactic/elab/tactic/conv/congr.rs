@@ -927,7 +927,7 @@ pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let ea = enter_arg.clone();
         with_tactic_info_context(t, &info_stx, move |t| {
             with_ref(t, &ea.clone(), move |t| {
-                if !syntax::is_of_kind(&ea, KIND_ENTER_ARG.get()) || syntax::num_args(&ea) != 1 {
+                if !syntax::is_of_kind(&ea, KIND_ENTER_ARG.get()) {
                     return Ok(());
                 }
                 let a = syntax::arg(&ea, 0);
