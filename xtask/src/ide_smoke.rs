@@ -324,6 +324,36 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
             std::thread::sleep(Duration::from_millis(200));
         }
     });
+    step(&mut steps, "lsp: interactive goals", || {
+        // spec 016 FR12: `deriving RpcEncodable` omits a structure's `x?` field when it is `none`
+        // (its packet's field is an `Option Json`): a subexpression the next tactic leaves alone
+        // has no `diffStatus` (stock Lean never writes it `null`), one it changes has its tag.
+        let id = lsp.request("$/lean/rpc/connect", json!({"uri": uri}))?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let session = v["result"]["sessionId"].clone();
+        let at = json!({"textDocument": {"uri": uri}, "position": {"line": 3, "character": 2}});
+        let mut call = at.clone();
+        call["sessionId"] = session;
+        call["method"] = json!("Lean.Widget.getInteractiveGoals");
+        call["params"] = at;
+        let id = lsp.request("$/lean/rpc/call", call)?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let goals = v["result"]["goals"].as_array().map_or(0, Vec::len);
+        let text = v["result"].to_string();
+        let (subexprs, tagged) = (
+            text.matches("\"subexprPos\"").count(),
+            text.matches("\"diffStatus\"").count(),
+        );
+        if goals == 0 {
+            return Err(format!("no goal before `unfold double`: {v}"));
+        }
+        if text.contains("\"diffStatus\":null") || tagged >= subexprs {
+            return Err(format!("`diffStatus` where stock Lean omits it: {text}"));
+        }
+        Ok(format!(
+            "{goals} goal, {tagged} of {subexprs} subexpressions with a diff status"
+        ))
+    });
     step(&mut steps, "lsp: $/cancelRequest", || {
         // A wait for a version that never comes, cancelled. Lean's server forgets a cancelled
         // request (stock v4.36.0 never answers this one; LSP allows an error -32800 instead), and
