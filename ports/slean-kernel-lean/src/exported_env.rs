@@ -82,7 +82,8 @@ mod tests {
             std::process::id()
         ));
         let text = format!(
-            r#"{{"in":1,"str":{{"pre":0,"str":"T"}}}}
+            r#"{{"meta":{{}}}}
+{{"in":1,"str":{{"pre":0,"str":"T"}}}}
 {{"in":2,"str":{{"pre":0,"str":"t"}}}}
 {{"in":3,"str":{{"pre":0,"str":"th"}}}}
 {{"ie":0,"sort":0}}

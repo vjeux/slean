@@ -27,7 +27,7 @@ fn export(wrong: Option<usize>) -> String {
 /// [`export`] with `pad` unused expressions first, which move every expression id after them.
 fn export_padded(wrong: Option<usize>, pad: u64) -> String {
     let o = pad;
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n");
     s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"t\"}}\n");
     s.push_str("{\"in\":3,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
@@ -277,7 +277,7 @@ fn a_leaf_only_proofs_hold_is_not_indexed() {
 /// (theorems whose value is one proof written before) and lines of one definition's value (a
 /// chain of `idT` applications, which the store holds), `rounds` times.
 fn alternating(rounds: usize) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n");
     s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"t\"}}\n");
     s.push_str("{\"in\":3,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
