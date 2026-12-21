@@ -446,7 +446,7 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
         let ty = local.mk_apps(eq_c, &[nat_c, d0, d1]);
         let val = local.mk_apps(eq_refl_c, &[nat_c, d0]);
         let mut lv = l1;
-        for _ in 0..70_000 {
+        for _ in 0..300_000 {
             lv = local.mk_succ(lv);
         }
         let _ = lv;
