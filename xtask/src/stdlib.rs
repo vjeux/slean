@@ -673,6 +673,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    let bad = crate::c_math::problems(&toolchain)?;
+    if !bad.is_empty() {
+        return Err(bad.join("\n"));
+    }
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
     link_tools(
         &toolchain.join("bin"),
@@ -1155,18 +1159,27 @@ fn pic_gate_args(lean_version: Option<&str>, jobs: Option<&str>) -> Vec<String> 
 /// compiled around it (three to four registers saved on every allocation and free). The flag is
 /// unstable, so this one build sets RUSTC_BOOTSTRAP, in a target directory of its own
 /// (`target/rt-static`) so that its flags never rebuild the tree's other release builds.
-fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let (mut cmd, target) = rt_static_command(cargo, root);
+pub(crate) fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let (mut cmd, _) = rt_static_command(cargo, root);
     let st = cmd.status().map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
     }
+    let archive = rt_static_archive(root);
+    // spec 010 FR67: the programs linked with it call the C library's math functions
+    crate::c_math::drop_from_archive(&archive)?;
+    Ok(archive)
+}
+
+/// [`build_rt_static`]'s archive in the tree at `root`.
+pub(crate) fn rt_static_archive(root: &Path) -> PathBuf {
+    let target = root.join("target").join("rt-static");
     let out_dir = if cfg!(windows) {
         target.join(HOST_TARGET).join("release")
     } else {
         target.join("release")
     };
-    Ok(out_dir.join(crate::shared_lib::RT_STATIC))
+    out_dir.join(crate::shared_lib::RT_STATIC)
 }
 
 /// [`build_rt_static`]'s cargo command and target directory.

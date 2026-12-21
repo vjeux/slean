@@ -46,12 +46,6 @@ pub fn repr(n: f64, prec: &Nat) -> Format {
     }
 }
 
-/// `Float.abs` (`@[extern "fabs"]`): the sign bit cleared.
-#[lean_obj::lean_export("Float.abs", symbol = "fabs", boxed)]
-pub fn abs(x: f64) -> f64 {
-    x.abs()
-}
-
 /// `instance : Max Float := maxOfLe`'s `max x y` (`_lam_0`): `y` when `x ≤ y`, else `x`.
 #[lean_obj::lean_export("instMaxFloat._lam_0", boxed)]
 pub fn inst_max_lam_0(x: f64, y: f64) -> f64 {
