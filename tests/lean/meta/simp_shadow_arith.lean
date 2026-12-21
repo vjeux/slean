@@ -1,13 +1,11 @@
 /-!
 spec 027 FR27: the native `simp` (Step 4a) gives Meta's result with `arith` (`simpArith`): a file
-elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose
-native result (the expression and the proof) differs from Meta's. Natural number constraints are
+elaborated in a child process with `SLEAN_DEBUG=simp-native-stats` answers every call natively, none declined. Natural number constraints are
 normalized over their atoms (`Nat.Internal.Linear`: `eq_true_of_isValid`, `eq_false_of_isUnsat`,
 `eq_of_toNormPoly_eq`), the atoms sorted by `Expr.lt` (free variables by name), a negated `≤`,
 `<`, `≥` or `>` turned into a `≤` first (`Nat.not_le_eq` …, then `Eq.trans`), linear terms
 normalized (`Expr.eq_of_toNormPoly_eq`), a term whose parent is linear left for the parent
-(uncached), and an already normal constraint kept after `Int`'s instance test gives up. (The
-reference prints no shadow count.)
+(uncached), and an already normal constraint kept after `Int`'s instance test gives up. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_arith_dir"
@@ -33,10 +31,11 @@ example (n : Nat) : ¬ (n + 2 < 1) := by simp +arith
 example (x : Nat) (_h : 3 * x + 1 = x + 2 * x + 1) : True := by simp +arith at _h; trivial
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -45,9 +44,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

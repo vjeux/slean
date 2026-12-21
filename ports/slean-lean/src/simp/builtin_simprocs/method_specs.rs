@@ -65,8 +65,10 @@ fn reduce_method(m: &mut SimpM<'_>, op_name: &str, e: &Expr) -> R<Step> {
         let Some(first) = simp_thms.first() else {
             continue;
         };
-        if let Some(r) = crate::simp::rewrite::try_theorem_q(m, e, first)? {
-            return Ok(Step::visit(r));
+        // `tryTheorem?`, the native engine's step.
+        let r = crate::simp::rewrite::exports::try_theorem_q(m, e.clone(), first.clone())?;
+        if let Some(r) = r.get() {
+            return Ok(Step::visit(r.clone()));
         }
     }
     Ok(Step::r#continue(lean_types::Option::none()))

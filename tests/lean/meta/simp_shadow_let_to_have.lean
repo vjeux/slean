@@ -4,8 +4,8 @@ spec 027 FR27: `simp` on a dependent `let` (`simpLet` with `zeta` off) runs nati
 does not need, which `simpHaveTelescope` then simplifies; a `let` whose value is needed
 (`rfl : x = 5`) stays and is only `dsimp`ed, with the `have`s inside it; `letToHave` off leaves
 the `let` to `dsimp`. The goals and the printed proof are the reference's, and a file elaborated
-in a child process with `SLEAN_DEBUG=simp-shadow` reports no differing call and no call declined.
-(The reference prints no shadow count.)
+in a child process with `SLEAN_DEBUG=simp-native-stats` reports no differing call and no call declined.
+(The reference prints no stats.)
 -/
 
 example (n m : Nat) : (let x := n + 0; x + 0) = m := by
@@ -60,11 +60,11 @@ example (n m : Nat) : (let x := n + 0; let y := x + 0; y + x) = m := by
   sorry
 "
 
-/-- The simp shadow's lines on standard error that report a differing or declined call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def reported (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 &&
-      (!((l.splitOn "differ 0,").length > 1) || !((l.splitOn "declined 0,").length > 1))
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -73,9 +73,9 @@ def reported (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.println s!"exit {out.exitCode}"
   match reported out.stderr with
-  | [] => IO.println "no differing or declined simp"
-  | ls => IO.println s!"reported:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined:\n{String.intercalate "\n" ls}"

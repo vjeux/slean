@@ -129,6 +129,12 @@ pub(super) fn throw(
     }
 }
 
+/// Keeps `ex`, an exception of Lean's code the engine ran (a custom `canUnfold` predicate's), for
+/// the run's caller to throw ([`take_thrown`]).
+pub(super) fn keep_thrown(ex: lean_types::lean::exception::Exception) {
+    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+}
+
 /// The interrupt Lean's code met inside the run ([`INTERRUPT`]), taken: the caller throws it
 /// once the run stops.
 pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception> {
@@ -226,15 +232,18 @@ pub(super) fn realize(
 }
 
 /// `r` realized from inside the run, by Lean, in the run's journal, the engine taking the
-/// environment it leaves ([`take_env`]): where a closure the run called spawned a task, the run's
-/// journal is leaky, and declining for `r` ([`want`]) would leave Meta a state it cannot put back.
-/// Lean's realization runs as a closure's code does (its Meta questions are Meta's). `false`
-/// where the journal is not leaky (the run declines for `r`) or the realization threw.
+/// environment it leaves ([`take_env`]): under `always`, where Lean's call realizes it at each use
+/// (a matcher's equations, [`Realize::MatchEqns`]); otherwise where a closure the run called
+/// spawned a task, the run's journal is leaky, and declining for `r` ([`want`]) would leave Meta a
+/// state it cannot put back. Lean's realization runs as a closure's code does (its Meta questions
+/// are Meta's). `false` where the journal is not leaky and not `always` (the run declines for `r`)
+/// or the realization threw.
 pub(super) fn realize_here(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: &Realize,
+    always: bool,
 ) -> bool {
-    if !slean_rt::refs::leaky() {
+    if !always && !slean_rt::refs::leaky() {
         return false;
     }
     let Some(re) = seed(chk).reentry.clone() else {
@@ -337,9 +346,6 @@ pub(crate) fn in_closure() -> bool {
     IN_CLOSURE.with(|c| c.get() > 0)
 }
 
-/// The states of a `SimpM` (its `Core.State`, `Meta.State` and `Simp.State`).
-pub(crate) type States = (CoreState, MetaState, SimpState);
-
 /// The `SimpM` a native call answers for, to re-enter: its contexts, and new references to its
 /// state cells (`Layer::state_ref`), so that a closure's effects land where Meta's own would.
 pub(crate) struct Reentry {
@@ -389,19 +395,6 @@ impl Reentry {
             core_ctx: core.ctx().clone(),
             core_st: core.state_ref(),
         }
-    }
-
-    /// The states as they are.
-    pub(crate) fn states(&self) -> States {
-        (self.core_st.get(), self.meta_st.get(), self.simp_st.get())
-    }
-
-    /// Puts `s` back.
-    pub(crate) fn set_states(&self, s: States) {
-        let (c, m, p) = s;
-        self.core_st.set(c);
-        self.meta_st.set(m);
-        self.simp_st.set(p);
     }
 
     /// `f` in that `SimpM`, at the Meta context `meta_ctx` and the `Simp.Context` `simp_ctx`.

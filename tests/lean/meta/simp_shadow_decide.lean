@@ -3,9 +3,8 @@ spec 027 FR27: the native `simp` (Step 4a) runs `simp +decide` (`simpUsingDecide
 and post steps: a closed proposition whose `Decidable` instance's `decide` reduces at default
 transparency becomes `True` or `False`; a non-proposition or one without an instance goes on) and
 `+instances` (`dsimp` visits instance arguments too, also under `backward.dsimp.instances`). A
-file elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call
-whose native result (the expression and the proof) differs from Meta's, and none the engine
-declines. (The reference prints no shadow count.)
+file elaborated in a child process with `SLEAN_DEBUG=simp-native-stats` answers every call natively, none declined, and none the engine
+declines. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_decide_dir"
@@ -26,11 +25,11 @@ set_option backward.dsimp.instances true in
 example (f : Nat → Nat) (a : Nat) (h : f a = 0) : f (id a) = 0 := by simp [h]
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing or declined call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 &&
-      !((l.splitOn "differ 0,").length > 1 && (l.splitOn "declined 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -39,9 +38,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

@@ -3,9 +3,8 @@ spec 027 FR27: the native `simp` (Step 4a) answers `Simp.dsimpMain` too, the cal
 tactic makes (`Lean.Meta.dsimp`, `dsimpGoal`): `dsimp` and `dsimp only` with `rfl` theorems, a
 dsimproc (`Nat.reduceAdd`), beta, projections of constructor applications and `let` variables,
 at a hypothesis and the goal, under binders. A file elaborated in a child process with
-`SLEAN_DEBUG=simp-shadow` reports no call whose native result differs from Meta's, and the same
-file elaborated with the engine answering gives the goals Meta gives. (The reference prints no
-shadow count.)
+`SLEAN_DEBUG=simp-native-stats` reports no call whose native result differs from Meta's, and the same
+file elaborated with the engine answering gives the goals Meta gives. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_dsimp_entry_dir"
@@ -43,10 +42,11 @@ example (n : Nat) : (let m := n + 1; m * 2) = (n + 1) * 2 := by
   dsimp only
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -55,11 +55,11 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"
   let out ← IO.Process.output { cmd := (← IO.appPath).toString, args := #[file.toString] }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"

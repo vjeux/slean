@@ -1752,6 +1752,34 @@ pub fn default_step<C: SimpHost>(
     }
 }
 
+/// `dpreDefault s e` (`dpostDefault s e` under `is_post`) as a call's entry point (a tactic's
+/// methods call it on a term): the default methods' `dsimp` step at `e` over the call's simprocs,
+/// `drewritePre` (`drewritePost`) then the `dsimprocs`.
+pub fn default_dstep<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    is_post: bool,
+) -> R<DStep> {
+    // As [`default_step`]: the call's methods answer what the step recurses into.
+    dsimp_dpre_post_default(chk, s, e, is_post)
+}
+
+/// `dischargeDefault? e` (`dischargeGround e` under `ground`) as a call's entry point (a tactic's
+/// discharger, or methods, call it): the proof, if any.
+pub fn discharge_step<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    ground: bool,
+) -> R<Option<ExprId>> {
+    if ground {
+        discharge_ground(chk, s, e)
+    } else {
+        discharge_default(chk, s, e)
+    }
+}
+
 /// `rewrite? e s erased tag rflOnly` as a call's entry point (a tactic's code rewriting with a
 /// theorem tree of its own): [`rewrite`] over the host's extra tree, whose index is
 /// [`SimpHost::simp_tree_count`] (past the call's theorem sets), both its sides that tree.

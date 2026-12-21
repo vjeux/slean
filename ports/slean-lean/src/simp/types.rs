@@ -1,9 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Types.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: `Simp.Result` and `Step` combinators, the theorem usage
-//! records, the congruence steps (`congrArgs`, `simpAppUsingCongr`, `tryAutoCongrTheorem?`) and
-//! the proofs they build.
+//! Apache 2.0) on SAFETY.md's safe API: `Simp.Result` and `Step` combinators and the proofs they
+//! build, the theorem usage records, `mkCongrSimp?`, and `SimpM`'s context and run. The congruence
+//! steps (`congrArgs`, `simpAppUsingCongr`, `tryAutoCongrTheorem?`) are the native engine's (spec
+//! 027 FR27).
 
-use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
 use crate::m;
@@ -13,17 +13,12 @@ use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
 use lean_types::lean::meta::tactic::simp::types::UsedSimps;
 
 crate::static_name! {
-    C_DEBUG_SIMP = "Debug.Meta.Tactic.simp";
-    C_SIMP_CONGR = "Meta.Tactic.simp.congr";
     C_CONGR_THM = "congr.thm";
     N_CAST = "cast";
     N_EQ_REC = "Eq.rec";
     N_EQ_NDREC = "Eq.ndrec";
     N_EQ_REFL = "Eq.refl";
-    N_CONGR_FUN = "congrFun";
-    N_CONGR_FUN_PRIME = "congrFun'";
     N_CONGR_ARG = "congrArg";
-    N_CONGR = "congr";
 }
 
 pub type R<T> = MetaResult<T>;
@@ -91,12 +86,6 @@ fn origin_nat_map(
     o: &lean_obj::Obj,
 ) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<Origin, lean_obj::Nat> {
     lean_obj::Value::from_obj(o.clone())
-}
-
-/// `UsedSimps.insert s thmId`. Rust callers keep the compiled version until the batch's
-/// switch-on (`used_simps_insert_ported` is the port).
-pub fn used_simps_insert(s: UsedSimps, thm_id: Origin) -> UsedSimps {
-    crate::simp::types::exports::used_simps_insert_e(s, thm_id)
 }
 
 /// `UsedSimps.insert s thmId`, ported: a new theorem gets the next insertion index.
@@ -485,78 +474,14 @@ pub fn remove_unnecessary_casts(e: &Expr) -> Expr {
     }
 }
 
-/// `Simp.simp e` (`@[extern "lean_simp"]`): `simpImpl` directly (no round trip through the
-/// exported entry).
+/// `Simp.simp e` (`@[extern "lean_simp"]`): `simpImpl`, the native engine's.
 pub fn simp(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
     crate::simp::main::simp_impl(m, e)
 }
 
-/// `Simp.dsimp e` (`@[extern "lean_dsimp"]`).
+/// `Simp.dsimp e` (`@[extern "lean_dsimp"]`): `dsimpImpl`, the native engine's.
 pub fn dsimp(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
-    crate::simp::dsimp::dsimp_impl(m, e)
-}
-
-fn whnf_d_type_is_arrow(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    let t = m.infer_type(e.clone())?;
-    let t = m.whnf_d(t)?;
-    Ok(crate::data::vocab::expr::is_arrow(&t))
-}
-
-fn trace_app(m: &mut SimpM<'_>, i: usize, n: usize, a: &Expr, fwd: bool) -> R<()> {
-    if is_tracing_enabled_for(m.meta_m().inner(), C_DEBUG_SIMP.get()) {
-        let msg = m!(
-            "app [",
-            i.to_string(),
-            "] ",
-            n.to_string(),
-            " ",
-            a.clone(),
-            " hasFwdDeps: ",
-            if fwd { "true" } else { "false" }
-        );
-        add_trace(m.meta_m(), C_DEBUG_SIMP.get(), msg)?;
-    }
-    Ok(())
-}
-
-/// `congrArgs r args`.
-pub fn congr_args(m: &mut SimpM<'_>, r: SimpResult, args: &[Expr]) -> R<SimpResult> {
-    if args.is_empty() {
-        return Ok(r);
-    }
-    let cfg = m.simp_ctx().config().clone();
-    let infos = crate::meta::fun_info::exports::get_fun_info_n_args(
-        m.meta_m(),
-        r.expr().clone(),
-        Nat::small(args.len()),
-    )?
-    .param_info()
-    .clone();
-    let mut r = r;
-    for (i, arg) in args.iter().enumerate() {
-        if let Some(info) = infos.get(i) {
-            trace_app(m, i, infos.len(), arg, info.has_fwd_deps())?;
-            if info.is_instance() && (!cfg.instances() || cfg.ground()) {
-                r = mk_congr_fun(m.meta_m(), &r, arg.clone())?;
-            } else if !info.has_fwd_deps() {
-                let ra = simp(m, arg.clone())?;
-                r = mk_congr(m.meta_m(), &r, &ra)?;
-            } else if whnf_d_type_is_arrow(m.meta_m(), r.expr())? {
-                let ra = simp(m, arg.clone())?;
-                r = mk_congr(m.meta_m(), &r, &ra)?;
-            } else {
-                let a = dsimp(m, arg.clone())?;
-                r = mk_congr_fun(m.meta_m(), &r, a)?;
-            }
-        } else if whnf_d_type_is_arrow(m.meta_m(), r.expr())? {
-            let ra = simp(m, arg.clone())?;
-            r = mk_congr(m.meta_m(), &r, &ra)?;
-        } else {
-            let a = dsimp(m, arg.clone())?;
-            r = mk_congr_fun(m.meta_m(), &r, a)?;
-        }
-    }
-    Ok(r)
+    crate::simp::dsimp::exports::dsimp_impl(m, e)
 }
 
 fn mk_const2(n: &Name, u: Level, v: Level) -> Expr {
@@ -565,48 +490,6 @@ fn mk_const2(n: &Name, u: Level, v: Level) -> Expr {
 
 fn app_n(f: Expr, args: Vec<Expr>) -> Expr {
     args.into_iter().fold(f, Expr::app)
-}
-
-/// `mkCongrFun' e r a`.
-fn mk_congr_fun_prime(m: &mut MetaM<'_>, e: &Expr, r: &SimpResult, a: Expr) -> R<SimpResult> {
-    let e2 = e.update_app(r.expr().clone(), a.clone());
-    match proof_of(r) {
-        None => Ok(mk_result(e2, None, true)),
-        Some(hf) => {
-            let alpha = m.infer_type(a.clone())?;
-            let u = crate::meta::infer_type::get_level(m, &alpha)?;
-            let te = m.infer_type(e.clone())?;
-            let v = crate::meta::infer_type::get_level(m, &te)?;
-            let f = crate::data::vocab::expr::app_fn_bang(e);
-            let tf = m.infer_type(f.clone())?;
-            let tf = m.whnf_d(tf)?;
-            let ExprView::ForallE {
-                binder_name: x,
-                body: beta_x,
-                ..
-            } = tf.view()
-            else {
-                return crate::meta::imports::throw_error_meta(
-                    m,
-                    m!(
-                        "failed to build congruence proof, function expected",
-                        indent_expr(&f)
-                    ),
-                );
-            };
-            let beta = Expr::lam(
-                x.clone(),
-                alpha.clone(),
-                beta_x.clone(),
-                BinderInfo::Default,
-            );
-            let p = app_n(
-                mk_const2(N_CONGR_FUN.get(), u, v),
-                vec![alpha, beta, f, r.expr().clone(), hf, a],
-            );
-            Ok(mk_result(e2, Some(p), true))
-        }
-    }
 }
 
 /// `mkCongrPrefix declName e`.
@@ -640,120 +523,6 @@ fn mk_congr_arg_prime(m: &mut MetaM<'_>, e: &Expr, f: Expr, r: &SimpResult) -> R
                 true,
             ))
         }
-    }
-}
-
-/// `mkCongr' e r₁ r₂`.
-fn mk_congr_prime(m: &mut MetaM<'_>, e: &Expr, r1: &SimpResult, r2: &SimpResult) -> R<SimpResult> {
-    let e2 = e.update_app(r1.expr().clone(), r2.expr().clone());
-    match (proof_of(r1), proof_of(r2)) {
-        (None, None) => Ok(mk_result(e2, None, true)),
-        (Some(hf), None) => {
-            let h = mk_congr_prefix(m, N_CONGR_FUN_PRIME.get(), e)?;
-            Ok(mk_result(
-                e2,
-                Some(app_n(
-                    h,
-                    vec![
-                        crate::data::vocab::expr::app_fn_bang(e),
-                        r1.expr().clone(),
-                        hf,
-                        r2.expr().clone(),
-                    ],
-                )),
-                true,
-            ))
-        }
-        (None, Some(ha)) => {
-            let h = mk_congr_prefix(m, N_CONGR_ARG.get(), e)?;
-            Ok(mk_result(
-                e2,
-                Some(app_n(
-                    h,
-                    vec![
-                        crate::data::vocab::expr::app_arg_bang(e),
-                        r2.expr().clone(),
-                        r1.expr().clone(),
-                        ha,
-                    ],
-                )),
-                true,
-            ))
-        }
-        (Some(hf), Some(ha)) => {
-            let h = mk_congr_prefix(m, N_CONGR.get(), e)?;
-            Ok(mk_result(
-                e2,
-                Some(app_n(
-                    h,
-                    vec![
-                        crate::data::vocab::expr::app_fn_bang(e),
-                        r1.expr().clone(),
-                        crate::data::vocab::expr::app_arg_bang(e),
-                        r2.expr().clone(),
-                        hf,
-                        ha,
-                    ],
-                )),
-                true,
-            ))
-        }
-    }
-}
-
-/// `simpAppUsingCongr e`.
-pub fn simp_app_using_congr(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
-    let f = e.get_app_fn().clone();
-    let num_args = e.get_app_num_args();
-    let cfg = m.simp_ctx().config().clone();
-    let infos = crate::meta::fun_info::exports::get_fun_info_n_args(
-        m.meta_m(),
-        f.clone(),
-        Nat::small(num_args),
-    )?
-    .param_info()
-    .clone();
-    simp_app_visit(m, &f, &cfg, &infos, e, num_args)
-}
-
-fn simp_app_visit(
-    m: &mut SimpM<'_>,
-    f: &Expr,
-    cfg: &SimpConfig,
-    infos: &LArray<lean_types::lean::meta::basic::ParamInfo>,
-    e: &Expr,
-    i: usize,
-) -> R<SimpResult> {
-    if i == 0 {
-        return simp(m, f.clone());
-    }
-    m.meta_m().check_system("simp")?;
-    let i = i - 1;
-    let Some((fe, a)) = app_parts(e) else {
-        unreachable!("simpAppUsingCongr: an application")
-    };
-    let (fe, a) = (fe.clone(), a.clone());
-    let fr = simp_app_visit(m, f, cfg, infos, &fe, i)?;
-    if let Some(info) = infos.get(i) {
-        trace_app(m, i, infos.len(), &a, info.has_fwd_deps())?;
-        if info.is_instance() && (!cfg.instances() || cfg.ground()) {
-            mk_congr_fun_prime(m.meta_m(), e, &fr, a)
-        } else if !info.has_fwd_deps() {
-            let ra = simp(m, a)?;
-            mk_congr_prime(m.meta_m(), e, &fr, &ra)
-        } else if whnf_d_type_is_arrow(m.meta_m(), &fe)? {
-            let ra = simp(m, a)?;
-            mk_congr_prime(m.meta_m(), e, &fr, &ra)
-        } else {
-            let a2 = dsimp(m, a)?;
-            mk_congr_fun_prime(m.meta_m(), e, &fr, a2)
-        }
-    } else if whnf_d_type_is_arrow(m.meta_m(), &fe)? {
-        let ra = simp(m, a)?;
-        mk_congr_prime(m.meta_m(), e, &fr, &ra)
-    } else {
-        let a2 = dsimp(m, a)?;
-        mk_congr_fun_prime(m.meta_m(), e, &fr, a2)
     }
 }
 
@@ -921,149 +690,6 @@ pub fn mk_congr_simp_q_ported(
         Ok(Some(thm_q))
     })?;
     Ok(r.expect("profileitM: the action's result").get().cloned())
-}
-
-/// `tryAutoCongrTheorem? e`.
-pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpResult>> {
-    use lean_types::lean::meta::congr_theorems::{CongrArgKind as K, CongrTheoremApi};
-    let f = e.get_app_fn().clone();
-    let Some(cgr_thm) = mk_congr_simp_q(m, f.clone())? else {
-        return Ok(None);
-    };
-    let kinds: Vec<K> = cgr_thm.arg_kinds().iter().map(|k| k.get()).collect();
-    if kinds.len() != e.get_app_num_args() {
-        return Ok(None);
-    }
-    let args = e.get_app_args();
-    let infos = crate::meta::fun_info::exports::get_fun_info_n_args(
-        m.meta_m(),
-        f.clone(),
-        Nat::small(args.len()),
-    )?
-    .param_info()
-    .clone();
-    let ground = m.simp_ctx().config().ground();
-    let mut simplified = false;
-    let mut has_proof = false;
-    let mut has_cast = false;
-    let mut args_new: Vec<Expr> = Vec::with_capacity(args.len());
-    let mut arg_results: Vec<SimpResult> = Vec::new();
-    for (i, (arg, kind)) in args.iter().zip(kinds.iter()).enumerate() {
-        if ground && i < infos.len() && infos.get(i).expect("in range").is_instance() {
-            args_new.push(arg.clone());
-            continue;
-        }
-        match kind {
-            K::Fixed => {
-                let arg_new = dsimp(m, arg.clone())?;
-                if arg != &arg_new {
-                    simplified = true;
-                }
-                args_new.push(arg_new);
-            }
-            K::Cast => {
-                has_cast = true;
-                args_new.push(arg.clone());
-            }
-            K::SubsingletonInst => args_new.push(arg.clone()),
-            K::Eq => {
-                let r = simp(m, arg.clone())?;
-                args_new.push(r.expr().clone());
-                if proof_of(&r).is_some() {
-                    has_proof = true;
-                }
-                if arg != r.expr() {
-                    simplified = true;
-                }
-                arg_results.push(r);
-            }
-            _ => {
-                unreachable!("tryAutoCongrTheorem?: an argument kind of a simp congruence theorem")
-            }
-        }
-    }
-    if !simplified {
-        return Ok(Some(result_of(e.clone())));
-    }
-    if !has_proof && !has_cast {
-        return Ok(Some(result_of(app_n(f, args_new))));
-    }
-    let mut proof = cgr_thm.proof().clone();
-    let mut ty = cgr_thm.r#type().clone();
-    let mut j = 0;
-    let mut subst: Vec<Expr> = Vec::new();
-    for ((arg, arg_new), kind) in args.iter().zip(args_new.iter()).zip(kinds.iter()) {
-        proof = Expr::app(proof, arg.clone());
-        ty = crate::data::vocab::expr::binding_body_bang(&ty);
-        match kind {
-            K::Fixed => subst.push(arg_new.clone()),
-            K::Cast => subst.push(arg.clone()),
-            K::SubsingletonInst => {
-                subst.push(arg.clone());
-                let cls_new = slean_leanobj::instantiate::instantiate_rev(
-                    &crate::data::vocab::expr::binding_domain_bang(&ty),
-                    &LArray::from_vec(subst.clone()),
-                );
-                let t_arg = m.meta_m().infer_type(arg.clone())?;
-                let inst_new = if m.meta_m().is_def_eq(t_arg, cls_new.clone())? {
-                    arg.clone()
-                } else {
-                    match crate::meta::synth_instance::exports::try_synth_instance(
-                        m.meta_m(),
-                        cls_new.clone(),
-                        lean_types::Option::from_option(None),
-                    )?
-                    .view()
-                    {
-                        lean_types::lean::data::l_option::LOptionView::Some { a0 } => a0.clone(),
-                        _ => {
-                            if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_CONGR.get()) {
-                                add_trace(
-                                    m.meta_m(),
-                                    C_SIMP_CONGR.get(),
-                                    m!("failed to synthesize instance", indent_expr(&cls_new)),
-                                )?;
-                            }
-                            return Ok(None);
-                        }
-                    }
-                };
-                proof = Expr::app(proof, inst_new.clone());
-                subst.push(inst_new);
-                ty = crate::data::vocab::expr::binding_body_bang(&ty);
-            }
-            K::Eq => {
-                subst.push(arg.clone());
-                let r = arg_results[j].clone();
-                let arg_proof = result_get_proof_prime(m.meta_m(), arg, &r)?;
-                j += 1;
-                proof = Expr::app(Expr::app(proof, r.expr().clone()), arg_proof.clone());
-                subst.push(r.expr().clone());
-                subst.push(arg_proof);
-                ty = crate::data::vocab::expr::binding_body_bang(
-                    &crate::data::vocab::expr::binding_body_bang(&ty),
-                );
-            }
-            _ => {
-                unreachable!("tryAutoCongrTheorem?: an argument kind of a simp congruence theorem")
-            }
-        }
-    }
-    let inst = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(subst));
-    let Some(eq) = crate::data::util::recognizers::eq_q(&inst).get().cloned() else {
-        unreachable!("tryAutoCongrTheorem?: an equality")
-    };
-    let rhs = eq.snd().snd().clone();
-    let rhs = if has_cast {
-        remove_unnecessary_casts(&rhs)
-    } else {
-        rhs
-    };
-    if has_proof {
-        Ok(Some(mk_result(rhs, Some(proof), true)))
-    } else {
-        Ok(Some(result_of(rhs)))
-    }
 }
 
 /// `Result.addExtraArgs r extraArgs`.
@@ -1700,34 +1326,6 @@ pub mod exports {
     pub fn elim_dummy_eq_rec_e(e: Expr) -> Expr {
         super::elim_dummy_eq_rec(&e)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongrFun'",
-        boxed
-    )]
-    pub fn mk_congr_fun_prime_e(m: &mut MetaM<'_>, e: Expr, r: SimpResult, a: Expr) -> Res {
-        super::mk_congr_fun_prime(m, &e, &r, a)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongrPrefix",
-        boxed
-    )]
-    pub fn mk_congr_prefix_e(m: &mut MetaM<'_>, decl_name: Name, e: Expr) -> R<Expr> {
-        super::mk_congr_prefix(m, &decl_name, &e)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongrArg'",
-        boxed
-    )]
-    pub fn mk_congr_arg_prime_e(m: &mut MetaM<'_>, e: Expr, f: Expr, r: SimpResult) -> Res {
-        super::mk_congr_arg_prime(m, &e, f, &r)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongr'",
-        boxed
-    )]
-    pub fn mk_congr_prime_e(m: &mut MetaM<'_>, e: Expr, r1: SimpResult, r2: SimpResult) -> Res {
-        super::mk_congr_prime(m, &e, &r1, &r2)
-    }
     #[lean_obj::lean_export("Lean.Meta.Simp.getContext", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_context(m: &mut SimpM<'_>) -> R<Context> {
         Ok(m.simp_ctx().clone())
@@ -1802,24 +1400,6 @@ pub mod exports {
     use super::*;
     type Res = R<SimpResult>;
 
-    #[lean_obj::lean_export("Lean.Meta.Simp.congrArgs", monad = MetaSimpM, boxed)]
-    pub fn congr_args(m: &mut SimpM<'_>, r: SimpResult, args: &LArray<Expr>) -> Res {
-        let args: Vec<Expr> = args.iter().cloned().collect();
-        super::congr_args(m, r, &args)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.simpAppUsingCongr", monad = MetaSimpM, boxed)]
-    pub fn simp_app_using_congr(m: &mut SimpM<'_>, e: Expr) -> Res {
-        super::simp_app_using_congr(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.tryAutoCongrTheorem?", monad = MetaSimpM, boxed)]
-    pub fn try_auto_congr_theorem_q(
-        m: &mut SimpM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<SimpResult>> {
-        Ok(lean_types::Option::from_option(
-            super::try_auto_congr_theorem_q(m, &e)?,
-        ))
-    }
     #[lean_obj::lean_export("Lean.Meta.Simp.mkEqTransOptProofResult", boxed)]
     pub fn mk_eq_trans_opt_proof_result(
         m: &mut MetaM<'_>,
