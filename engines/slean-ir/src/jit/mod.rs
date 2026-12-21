@@ -3009,6 +3009,7 @@ impl Translator<'_, '_> {
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
                         && !ys.is_empty()
                         && intern(c) == self.self_id
+                        && !self.passes_stack_object(ys)
                     {
                         // Self tail call: evaluate the arguments, then rebind the parameters.
                         let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
@@ -4398,6 +4399,14 @@ impl Translator<'_, '_> {
         let rs = self.b.inst_results(c).to_vec();
         self.multi.insert(x, (rs[0], rs[1..].to_vec()));
         Ok(true)
+    }
+
+    /// spec 015 FR25: whether a call with the arguments `ys` takes an object of this frame's. The
+    /// next turn of a loop builds its own in the same place, so such a self tail call stays a call,
+    /// as in Lean's C, which releases the object after it.
+    fn passes_stack_object(&self, ys: &[Arg]) -> bool {
+        ys.iter()
+            .any(|a| matches!(a, Arg::Var(y) if self.jit.stack_ctors.contains(y)))
     }
 
     /// spec 046 FR10: `let x := f ys; ret x`, the function's last instruction, as a jump to `f`
