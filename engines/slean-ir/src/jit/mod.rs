@@ -3272,7 +3272,7 @@ impl Translator<'_, '_> {
                 // alternatives only, the others going to the default: a kind with one
                 // alternative and no default reads nothing more, a kind with none goes to the
                 // default, and when there is no default (every constructor named) a kind no
-                // alternative has is not tested for.
+                // alternative has is not tested for, nor a kind the discriminant's type excludes.
                 if object && version.is_none() && !alts.is_empty() {
                     let v = self.get(*x);
                     let kind = |refs: bool| -> Vec<(u128, ir::Block)> {
@@ -3292,6 +3292,17 @@ impl Translator<'_, '_> {
                         .find_map(|(a, &blk)| matches!(a, Alt::Default(_)).then_some(blk));
                     let (objects, scalars) = (kind(true), kind(false));
                     match default {
+                        // An `obj` is never a scalar, a `tagged` value always one.
+                        _ if matches!(x_ty, IrType::Object)
+                            && (default.is_some() || !objects.is_empty()) =>
+                        {
+                            self.dispatch_kind(v, false, &objects, default)
+                        }
+                        _ if matches!(x_ty, IrType::Tagged)
+                            && (default.is_some() || !scalars.is_empty()) =>
+                        {
+                            self.dispatch_kind(v, true, &scalars, default)
+                        }
                         None if objects.is_empty() => self.dispatch_kind(v, true, &scalars, None),
                         None if scalars.is_empty() => self.dispatch_kind(v, false, &objects, None),
                         _ => {
@@ -3311,11 +3322,11 @@ impl Translator<'_, '_> {
                     } else if object {
                         let v = self.get(*x);
                         self.obj_tag(v)
-                    } else if cl_ty(x_ty) == types::I64 {
+                    } else if matches!(cl_ty(x_ty), types::I64 | types::I32) {
                         self.get(*x)
                     } else {
                         let v = self.get(*x);
-                        self.b.ins().uextend(types::I64, v)
+                        self.b.ins().uextend(types::I32, v)
                     };
                     // The last alternative is the default when none is (`ensureHasDefault`).
                     let last_is_default =
@@ -3459,10 +3470,12 @@ impl Translator<'_, '_> {
             self.b.ins().jump(otherwise, &[]);
             return;
         }
+        // 32 bits: a `Switch` on a 64-bit value first tests that it fits a jump table's index.
         let tag = if scalar {
-            self.b.ins().ushr_imm_u(v, 1)
+            let u = self.b.ins().ushr_imm_u(v, 1);
+            self.b.ins().ireduce(types::I32, u)
         } else {
-            self.b.ins().uload8(types::I64, NOTRAP, v, 7)
+            self.b.ins().uload8(types::I32, NOTRAP, v, 7)
         };
         self.dispatch(tag, rest, otherwise);
     }

@@ -559,7 +559,8 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
 /// spec 046 FR14: a case on an object tests whether it is a scalar first, then among the
 /// constructors of its kind: `Shape.area`'s two fieldless shapes by their value, its three others
 /// by their tag; with a default, the constructors it names of each kind (`Shape.sides`,
-/// `Shape.isDot`), the rest going to the default; `count`'s list, whose one constructor with
+/// `Shape.isDot`), the rest going to the default; on an `obj` (`Op`, no constructor without
+/// fields), only the tag (`Op.isAdd`); `count`'s list, whose one constructor with
 /// fields needs no tag, reads none (on x86-64, no byte load at the tag's offset 7, which the code
 /// read before for every element); the program prints what the C-built one prints.
 #[test]
@@ -584,6 +585,10 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
            | .tri _ => 3 | .quad .. => 4 | _ => 0\n\
          def Shape.isDot : Shape → Bool\n  \
            | .dot => true | _ => false\n\
+         inductive Op where\n  \
+           | add (a b : Nat) | mul (a b : Nat) | neg (a : Nat)\n\
+         def Op.isAdd : Op → Bool\n  \
+           | .add .. => true | _ => false\n\
          @[noinline] def count : List Nat → Nat → Nat\n  \
            | [], n => n\n  \
            | _ :: t, n => count t (n + 1)\n\
@@ -597,7 +602,9 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
            for i in [0:n] do\n    \
              let s := shape i\n    \
              a := a + s.area + s.sides\n    \
-             if s.isDot then d := d + 1\n  \
+             if s.isDot then d := d + 1\n    \
+             let o : Op := match i % 3 with | 0 => .add i 1 | 1 => .mul i 2 | _ => .neg i\n    \
+             if o.isAdd then d := d + 2\n  \
            IO.println s!\"{a} {d} {count (List.range n) 0}\"\n",
     );
     let path = format!(
