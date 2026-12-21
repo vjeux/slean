@@ -50,10 +50,32 @@ pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> P
         };
         let mut changed = false;
         let constant = |k: &Name| decl(k).and_then(|d| constant_closure(&d));
+        let mut fresh = params
+            .iter()
+            .map(|q| q.x)
+            .chain([max_var(body), info.max_var])
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let mut apply = |h: &Name, ys: &[Arg], x: VarId, t: &IrType| -> Option<Vec<Instr>> {
+            let hd = decl(h)?;
+            if hd.params().len() != ys.len() {
+                return None;
+            }
+            match inlinable(&hd, decl) {
+                Some((ps, hb)) => inline_into(&ps, &hb, ys, x, &mut fresh),
+                None => Some(vec![Instr::Vdecl(
+                    x,
+                    t.clone(),
+                    Expr::Fap(h.clone(), ys.to_vec()),
+                )]),
+            }
+        };
         let new_body = rewrite_calls(
             body,
             &FxMap::default(),
             &constant,
+            &mut apply,
             &mut |g: &Name, i: usize, h: &Name| -> Option<(Name, bool)> {
                 let key = (g.clone(), i, h.clone());
                 if let Some(n) = made.get(&key) {
@@ -76,6 +98,8 @@ pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> P
             &mut changed,
         );
         if changed {
+            let mut info = info.clone();
+            info.max_var = info.max_var.max(fresh - 1);
             plan.rewritten.insert(
                 name.clone(),
                 Decl::Fdecl {
@@ -83,7 +107,7 @@ pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> P
                     params: params.clone(),
                     ty: ty.clone(),
                     body: new_body,
-                    info: info.clone(),
+                    info,
                 },
             );
         }
@@ -99,6 +123,7 @@ fn rewrite_calls(
     body: &FnBody,
     known: &FxMap<VarId, Name>,
     constant: &dyn Fn(&Name) -> Option<Name>,
+    apply: &mut dyn FnMut(&Name, &[Arg], VarId, &IrType) -> Option<Vec<Instr>>,
     copy: &mut dyn FnMut(&Name, usize, &Name) -> Option<(Name, bool)>,
     changed: &mut bool,
 ) -> FnBody {
@@ -116,6 +141,21 @@ fn rewrite_calls(
             {
                 known.insert(*x, h);
                 instrs.push(i.clone());
+            }
+            // An application of a known closure: a direct call of its function (its wrapper
+            // inlined), the closure, which the application consumed, released.
+            Instr::Vdecl(x, t, Expr::Ap(c, ys))
+                if let Some(h) = known.get(c)
+                    && let Some(direct) = apply(h, ys, *x, t) =>
+            {
+                *changed = true;
+                instrs.extend(direct);
+                instrs.push(Instr::Dec {
+                    x: *c,
+                    n: 1,
+                    check: true,
+                    persistent: false,
+                });
             }
             Instr::Vdecl(x, t, Expr::Fap(g, args)) => {
                 let site = args.iter().enumerate().find_map(|(k, a)| match a {
@@ -144,7 +184,7 @@ fn rewrite_calls(
                 instrs.push(Instr::Jdecl(
                     *j,
                     ps.clone(),
-                    rewrite_calls(b, &known, constant, copy, changed),
+                    rewrite_calls(b, &known, constant, apply, copy, changed),
                 ));
             }
             other => instrs.push(other.clone()),
@@ -158,11 +198,12 @@ fn rewrite_calls(
             alts: alts
                 .iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, b) => {
-                        Alt::Ctor(c.clone(), rewrite_calls(b, &known, constant, copy, changed))
-                    }
+                    Alt::Ctor(c, b) => Alt::Ctor(
+                        c.clone(),
+                        rewrite_calls(b, &known, constant, apply, copy, changed),
+                    ),
                     Alt::Default(b) => {
-                        Alt::Default(rewrite_calls(b, &known, constant, copy, changed))
+                        Alt::Default(rewrite_calls(b, &known, constant, apply, copy, changed))
                     }
                 })
                 .collect(),
@@ -210,7 +251,9 @@ fn copy_for(
     decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     local: &crate::code::FxSet<Name>,
 ) -> Option<(Vec<Decl>, bool)> {
-    let arity = decl(h)?.params().len();
+    let hd = decl(h)?;
+    let arity = hd.params().len();
+    let inline = inlinable(&hd, decl);
     let mut todo = vec![(g.clone(), i)];
     let mut seen: Vec<(Name, usize)> = Vec::new();
     let mut found: Vec<(Arc<Decl>, usize)> = Vec::new();
@@ -262,14 +305,24 @@ fn copy_for(
             return None;
         };
         let p = params[*k].x;
+        let mut fresh = params
+            .iter()
+            .map(|q| q.x)
+            .chain([max_var(body), info.max_var])
+            .max()?
+            + 1;
+        let body = specialize(body, p, h, &set, inline.as_ref(), &mut fresh)?;
         let mut ps = params.clone();
         ps.remove(*k);
+        // The inlined bodies' variables are the copy's too: later passes name theirs after them.
+        let mut info = info.clone();
+        info.max_var = info.max_var.max(fresh - 1);
         copies.push(Decl::Fdecl {
             name: copy_name(name, *k, h),
             params: ps,
             ty: ty.clone(),
-            body: specialize(body, p, h, &set)?,
-            info: info.clone(),
+            body,
+            info,
         });
     }
     Some((copies, owned))
@@ -355,18 +408,26 @@ fn uses_ok(b: &FnBody, p: VarId, arity: usize, passes: &mut Vec<(Name, usize)>) 
 /// `b` in a copy on its parameter `p` being a closure of `h`: its applications direct calls of
 /// `h`, its counting gone, and its calls passing it on calls of the copies of `set` (the functions
 /// specialized together, with the closure's index in each).
-fn specialize(b: &FnBody, p: VarId, h: &Name, set: &[(Name, usize)]) -> Option<FnBody> {
+fn specialize(
+    b: &FnBody,
+    p: VarId,
+    h: &Name,
+    set: &[(Name, usize)],
+    inline: Option<&(Vec<Param>, FnBody)>,
+    fresh: &mut VarId,
+) -> Option<FnBody> {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for ins in &b.instrs {
         match ins {
             Instr::Inc { x, .. } | Instr::Dec { x, .. } if *x == p => {}
-            Instr::Vdecl(x, t, Expr::Ap(f, ys)) if *f == p => {
-                instrs.push(Instr::Vdecl(
+            Instr::Vdecl(x, t, Expr::Ap(f, ys)) if *f == p => match inline {
+                Some((ps, hb)) => instrs.extend(inline_into(ps, hb, ys, *x, fresh)?),
+                None => instrs.push(Instr::Vdecl(
                     *x,
                     t.clone(),
                     Expr::Fap(h.clone(), ys.clone()),
-                ));
-            }
+                )),
+            },
             Instr::Vdecl(x, t, Expr::Fap(f, ys))
                 if ys.iter().any(|a| matches!(a, Arg::Var(v) if *v == p)) =>
             {
@@ -402,7 +463,11 @@ fn specialize(b: &FnBody, p: VarId, h: &Name, set: &[(Name, usize)]) -> Option<F
                 ));
             }
             Instr::Jdecl(j, ps, jb) => {
-                instrs.push(Instr::Jdecl(*j, ps.clone(), specialize(jb, p, h, set)?));
+                instrs.push(Instr::Jdecl(
+                    *j,
+                    ps.clone(),
+                    specialize(jb, p, h, set, inline, fresh)?,
+                ));
             }
             other => instrs.push(other.clone()),
         }
@@ -412,8 +477,10 @@ fn specialize(b: &FnBody, p: VarId, h: &Name, set: &[(Name, usize)]) -> Option<F
             let mut new_alts = Vec::with_capacity(alts.len());
             for a in alts {
                 new_alts.push(match a {
-                    Alt::Ctor(c, jb) => Alt::Ctor(c.clone(), specialize(jb, p, h, set)?),
-                    Alt::Default(jb) => Alt::Default(specialize(jb, p, h, set)?),
+                    Alt::Ctor(c, jb) => {
+                        Alt::Ctor(c.clone(), specialize(jb, p, h, set, inline, fresh)?)
+                    }
+                    Alt::Default(jb) => Alt::Default(specialize(jb, p, h, set, inline, fresh)?),
                 });
             }
             Terminal::Case {
@@ -426,4 +493,330 @@ fn specialize(b: &FnBody, p: VarId, h: &Name, set: &[(Name, usize)]) -> Option<F
         other => other.clone(),
     };
     Some(FnBody { instrs, term })
+}
+
+/// A closure's function whose body is a few straight-line instructions (Lean's `_boxed` wrapper:
+/// unbox, call, release, box) naming only what this unit can link, inlined at each application:
+/// its parameters and body.
+fn inlinable(hd: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<(Vec<Param>, FnBody)> {
+    straight_line(hd).filter(|(_, b)| {
+        let mut callees = Vec::new();
+        b.callees(&mut callees);
+        callees
+            .iter()
+            .all(|c| decl(c).is_some() && !is_closed_term(c))
+    })
+}
+
+/// The parameters and body of `d` when its body is at most eight straight-line instructions
+/// (bindings, counting) returning a variable it binds: a closure's function inlinable where the
+/// closure is applied.
+fn straight_line(d: &Decl) -> Option<(Vec<Param>, FnBody)> {
+    let Decl::Fdecl { params, body, .. } = d else {
+        return None;
+    };
+    let Terminal::Ret(Arg::Var(r)) = &body.term else {
+        return None;
+    };
+    let ok = body.instrs.len() <= 8
+        && params.iter().all(|q| !q.borrow)
+        && body
+            .instrs
+            .iter()
+            .all(|i| matches!(i, Instr::Vdecl(..) | Instr::Inc { .. } | Instr::Dec { .. }))
+        && body
+            .instrs
+            .iter()
+            .any(|i| matches!(i, Instr::Vdecl(v, _, _) if v == r));
+    ok.then(|| (params.clone(), body.clone()))
+}
+
+/// The largest variable a body binds (or 0).
+fn max_var(b: &FnBody) -> VarId {
+    let mut m = 0;
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(x, _, _) => m = m.max(*x),
+            Instr::Jdecl(_, ps, jb) => {
+                m = m.max(max_var(jb));
+                for q in ps {
+                    m = m.max(q.x);
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            m = m.max(max_var(a.body()));
+        }
+    }
+    m
+}
+
+/// The instructions of straight-line body `b` (with parameters `ps`, [`straight_line`]) applied to
+/// `args`, binding its result to `result` and its other variables to fresh ones from `fresh`.
+fn inline_into(
+    ps: &[Param],
+    b: &FnBody,
+    args: &[Arg],
+    result: VarId,
+    fresh: &mut VarId,
+) -> Option<Vec<Instr>> {
+    let Terminal::Ret(Arg::Var(r)) = &b.term else {
+        return None;
+    };
+    if ps.len() != args.len() {
+        return None;
+    }
+    let mut map: FxMap<VarId, Arg> = ps.iter().map(|q| q.x).zip(args.iter().cloned()).collect();
+    let mut out = Vec::with_capacity(b.instrs.len());
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(v, t, e) => {
+                let e = subst(e, &map)?;
+                let w = if v == r {
+                    result
+                } else {
+                    *fresh += 1;
+                    *fresh - 1
+                };
+                map.insert(*v, Arg::Var(w));
+                out.push(Instr::Vdecl(w, t.clone(), e));
+            }
+            Instr::Inc {
+                x,
+                n,
+                check,
+                persistent,
+            } => out.push(Instr::Inc {
+                x: var_of(&map, *x)?,
+                n: *n,
+                check: *check,
+                persistent: *persistent,
+            }),
+            Instr::Dec {
+                x,
+                n,
+                check,
+                persistent,
+            } => out.push(Instr::Dec {
+                x: var_of(&map, *x)?,
+                n: *n,
+                check: *check,
+                persistent: *persistent,
+            }),
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
+/// The variable `v` stands for under `map`, if a variable.
+fn var_of(map: &FxMap<VarId, Arg>, v: VarId) -> Option<VarId> {
+    match map.get(&v)? {
+        Arg::Var(w) => Some(*w),
+        Arg::Erased => None,
+    }
+}
+
+/// `e` with its variables replaced as `map` says (every one must be in it).
+fn subst(e: &Expr, map: &FxMap<VarId, Arg>) -> Option<Expr> {
+    let args = |ys: &[Arg]| -> Option<Vec<Arg>> {
+        ys.iter()
+            .map(|a| match a {
+                Arg::Var(v) => map.get(v).cloned(),
+                Arg::Erased => Some(Arg::Erased),
+            })
+            .collect()
+    };
+    let v = |x: VarId| var_of(map, x);
+    Some(match e {
+        Expr::Ctor(c, ys) => Expr::Ctor(c.clone(), args(ys)?),
+        Expr::Reset(n, x) => Expr::Reset(*n, v(*x)?),
+        Expr::Reuse(x, c, u, ys) => Expr::Reuse(v(*x)?, c.clone(), *u, args(ys)?),
+        Expr::Proj(i, x) => Expr::Proj(*i, v(*x)?),
+        Expr::UProj(i, x) => Expr::UProj(*i, v(*x)?),
+        Expr::SProj(n, o, x) => Expr::SProj(*n, *o, v(*x)?),
+        Expr::Fap(f, ys) => Expr::Fap(f.clone(), args(ys)?),
+        Expr::Pap(f, ys) => Expr::Pap(f.clone(), args(ys)?),
+        Expr::Ap(x, ys) => Expr::Ap(v(*x)?, args(ys)?),
+        Expr::Box(t, x) => Expr::Box(t.clone(), v(*x)?),
+        Expr::Unbox(x) => Expr::Unbox(v(*x)?),
+        Expr::Lit(l, o) => Expr::Lit(l.clone(), *o),
+        Expr::IsShared(x) => Expr::IsShared(v(*x)?),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fdecl(name: &str, params: Vec<Param>, ty: IrType, body: FnBody, max_var: u32) -> Decl {
+        Decl::Fdecl {
+            name: Name::from_dotted(name),
+            params,
+            ty,
+            body,
+            info: DeclInfo {
+                max_var,
+                ..Default::default()
+            },
+        }
+    }
+
+    fn param(x: VarId, ty: IrType) -> Param {
+        Param {
+            x,
+            borrow: false,
+            ty,
+        }
+    }
+
+    /// spec 046 FR7: `g f x y := f x y` called as `g eq._boxed`: its copy applies `eq` through the
+    /// inlined `_boxed` wrapper (`eq x y`, then `box`), and declares the inlined body's variables
+    /// in its `max_var`, from which later passes (spec 015 FR23's inlining) name their own; a
+    /// closure applied where it is made is a direct call the same way.
+    #[test]
+    fn a_copy_inlines_the_wrapper_and_counts_its_variables() {
+        let eq = fdecl(
+            "eq",
+            vec![param(1, IrType::Object), param(2, IrType::Object)],
+            IrType::UInt8,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    3,
+                    IrType::UInt8,
+                    Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(0)),
+                )],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+            3,
+        );
+        let wrapper = fdecl(
+            "eq._boxed",
+            vec![param(1, IrType::Object), param(2, IrType::Object)],
+            IrType::Tagged,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::UInt8,
+                        Expr::Fap(Name::from_dotted("eq"), vec![Arg::Var(1), Arg::Var(2)]),
+                    ),
+                    Instr::Vdecl(4, IrType::Tagged, Expr::Box(IrType::UInt8, 3)),
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+            4,
+        );
+        let g = fdecl(
+            "g",
+            vec![
+                param(1, IrType::Object),
+                param(2, IrType::Object),
+                param(3, IrType::Object),
+            ],
+            IrType::Tagged,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    4,
+                    IrType::Tagged,
+                    Expr::Ap(1, vec![Arg::Var(2), Arg::Var(3)]),
+                )],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+            4,
+        );
+        let caller = fdecl(
+            "caller",
+            vec![param(1, IrType::Object), param(2, IrType::Object)],
+            IrType::Tagged,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Pap(Name::from_dotted("eq._boxed"), vec![]),
+                    ),
+                    Instr::Vdecl(
+                        4,
+                        IrType::Tagged,
+                        Expr::Fap(
+                            Name::from_dotted("g"),
+                            vec![Arg::Var(3), Arg::Var(1), Arg::Var(2)],
+                        ),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+            4,
+        );
+        let all: Vec<Arc<Decl>> = [eq, wrapper, g, caller].into_iter().map(Arc::new).collect();
+        let decl = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
+        let plan = plan(&all[3..], &decl);
+        let [copy] = plan.copies.as_slice() else {
+            panic!("one copy: {:?}", plan.copies);
+        };
+        let Decl::Fdecl { body, info, .. } = copy else {
+            panic!("a function");
+        };
+        assert!(
+            body.instrs.iter().any(|i| matches!(
+                i,
+                Instr::Vdecl(_, _, Expr::Fap(f, _)) if f.to_string() == "eq"
+            )),
+            "the wrapper inlined: {body:?}"
+        );
+        assert!(
+            max_var(body) <= info.max_var,
+            "max_var {} below the body's {}",
+            info.max_var,
+            max_var(body)
+        );
+        // Applied where it is made (`g` inlined into the caller): a direct call of `eq`, the
+        // closure released, `max_var` counting the inlined variables.
+        let applies = fdecl(
+            "applies",
+            vec![param(1, IrType::Object), param(2, IrType::Object)],
+            IrType::Tagged,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Pap(Name::from_dotted("eq._boxed"), vec![]),
+                    ),
+                    Instr::Vdecl(
+                        4,
+                        IrType::Tagged,
+                        Expr::Ap(3, vec![Arg::Var(1), Arg::Var(2)]),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+            4,
+        );
+        let plan = super::plan(&[Arc::new(applies)], &decl);
+        let Some(Decl::Fdecl { body, info, .. }) = plan.rewritten.values().next() else {
+            panic!("the application rewritten");
+        };
+        assert!(
+            !body
+                .instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Vdecl(_, _, Expr::Ap(..)))),
+            "no application left: {body:?}"
+        );
+        assert!(body.instrs.iter().any(|i| matches!(
+            i,
+            Instr::Vdecl(_, _, Expr::Fap(f, _)) if f.to_string() == "eq"
+        )));
+        assert!(
+            body.instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Dec { x: 3, .. }))
+        );
+        assert!(max_var(body) <= info.max_var);
+    }
 }

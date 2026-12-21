@@ -274,10 +274,10 @@ fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 046 FR7: a call passing a closure capturing nothing (`allEq strEq`) calls a copy of the
-/// callee specialized on it, whose applications of the closure are direct calls of `strEq` and
-/// whose recursive call calls the copy: the program prints what the reference build's prints,
-/// and the object defines the copy.
+/// spec 046 FR7: a call passing a closure capturing nothing (`allEq strEq`, `strEq` another
+/// module's) calls a copy of the callee specialized on it, whose applications of the closure are
+/// direct calls of `strEq` (its `_boxed` wrapper inlined) and whose recursive call calls the copy:
+/// the program prints what the reference build's prints, and the object defines the copy.
 #[test]
 fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -287,11 +287,12 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
     let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
     write(
         "lakefile.toml",
-        "name = \"specpkg\"\ndefaultTargets = [\"tspec\"]\n\n[[lean_exe]]\nname = \"tspec\"\nroot = \"Main\"\n",
+        "name = \"specpkg\"\ndefaultTargets = [\"tspec\"]\n\n[[lean_lib]]\nname = \"Strs\"\n\n[[lean_exe]]\nname = \"tspec\"\nroot = \"Main\"\n",
     );
+    write("Strs.lean", "def strEq (a b : String) : Bool := a == b\n");
     write(
         "Main.lean",
-        "def strEq (a b : String) : Bool := a == b\n\
+        "import Strs\n\
          def allEq (f : String → String → Bool) : List String → List String → Bool\n  \
            | [], [] => true\n  \
            | a :: as, b :: bs => f a b && allEq f as bs\n  \
@@ -325,6 +326,9 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
         &object,
     )
     .unwrap();
+    let strs = dir.join("Strs.o");
+    slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted("Strs"), &search, &strs)
+        .unwrap();
     {
         use object::{Object, ObjectSymbol};
         let bytes = std::fs::read(&object).unwrap();
@@ -338,12 +342,39 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
             names.iter().any(|n| n.contains("allEq")),
             "allEq specialized on strEq: {names:?}"
         );
+        // The copy calls `strEq` itself: the `_boxed` wrapper of the other module's `strEq` is
+        // inlined.
+        use object::{ObjectSection, RelocationTarget};
+        let wrapper_callers: Vec<String> = file
+            .sections()
+            .flat_map(|sec| sec.relocations().collect::<Vec<_>>())
+            .filter_map(|(at, r)| {
+                let RelocationTarget::Symbol(i) = r.target() else {
+                    return None;
+                };
+                let target = file.symbol_by_index(i).ok()?.name().ok()?.to_string();
+                if !target.contains("strEq___boxed") {
+                    return None;
+                }
+                let from = file
+                    .symbols()
+                    .filter(|s| s.kind() == object::SymbolKind::Text && s.address() <= at)
+                    .max_by_key(|s| s.address())?;
+                let from = from.name().ok()?.to_string();
+                from.contains("slean__spec").then_some(from)
+            })
+            .collect();
+        assert!(
+            wrapper_callers.is_empty(),
+            "copies calling strEq's boxed wrapper: {wrapper_callers:?}"
+        );
     }
     let exe = dir.join("tspec");
     run(Command::new(sysroot.join("bin").join("leanc"))
         .arg("-o")
         .arg(&exe)
         .arg(&object)
+        .arg(&strs)
         .env("PATH", &path));
     let reference = dir.join(".lake").join("build").join("bin").join("tspec");
     for args in [&[][..], &["301"][..]] {
@@ -518,6 +549,74 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
         .env("PATH", &path));
     let reference = dir.join(".lake").join("build").join("bin").join("tarm");
     for args in [&[][..], &["1001"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 046 FR13: a program whose trees share one constant leaf (`make'`'s `.node .nil .nil`, a
+/// closed term) builds, walks and drops millions of references to it with the constant's
+/// counting dropped: it prints what the C-built one prints.
+#[test]
+fn constants_shared_without_counting_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-pers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"perspkg\"\ndefaultTargets = [\"tpers\"]\n\n[[lean_exe]]\nname = \"tpers\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "inductive Tree where\n  | nil\n  | node (l r : Tree)\nderiving Inhabited\n\
+         partial def make' (n d : UInt32) : Tree :=\n  \
+           if d = 0 then .node .nil .nil\n  \
+           else .node (make' n (d - 1)) (make' (n + 1) (d - 1))\n\
+         def check : Tree → UInt32\n  | .nil => 0\n  | .node l r => 1 + check l + check r\n\
+         def leaves : Tree → List Tree → List Tree\n  \
+           | t@(.node .nil .nil), acc => t :: acc\n  \
+           | .node l r, acc => leaves l (leaves r acc)\n  \
+           | .nil, acc => acc\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 12\n  \
+           let mut c : UInt32 := 0\n  \
+           for i in [0:n] do\n    \
+             let t := make' i.toUInt32 (i % 14).toUInt32\n    \
+             c := c + check t + (leaves t []).length.toUInt32\n  \
+           IO.println s!\"{c}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    let exe = dir.join("tpers");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tpers");
+    for args in [&[][..], &["40"][..]] {
         let want = outcome(&reference, args);
         assert_eq!(want.0, Some(0), "the reference program: {want:?}");
         assert_eq!(outcome(&exe, args), want, "{args:?}");

@@ -1230,9 +1230,6 @@ fn compile_module_with(
     // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
     let mut overlay_decls: FxMap<Name, Arc<Decl>> = FxMap::default();
-    // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
-    // its callee specialized on it: before inlining (which may move the closure out of sight, into
-    // a loop's state) and after it (which brings such calls from other modules).
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal.
     for d in funcs.iter_mut() {
@@ -1241,6 +1238,9 @@ fn compile_module_with(
             overlay_decls.insert(d.name().clone(), d.clone());
         }
     }
+    // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
+    // its callee specialized on it: before inlining (which may move the closure out of sight, into
+    // a loop's state) and after it (which brings such calls from other modules).
     let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
     if executable {
         closure_specialize(&mut funcs, &mut overlay_decls, &mut closure_copies, &*env);
@@ -1517,6 +1517,16 @@ fn compile_module_with(
         for pf in &mut prepared {
             if let Some(rw) = fp.rewritten.get(pf.decl.name()) {
                 pf.decl = Arc::new(rw.clone());
+            }
+        }
+    }
+    // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
+    if executable {
+        let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
+        let local = |c: &Name| constants.contains(&intern(c));
+        for pf in &mut prepared {
+            if let Some(d) = crate::conv::persistent::drop_rc(&pf.decl, &local) {
+                pf.decl = Arc::new(d);
             }
         }
     }
