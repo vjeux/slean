@@ -390,27 +390,19 @@ fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
         ANONYMOUS_NAME,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    // Lean's output up to the constant named as slean-kernel names the anonymous one.
+    // Lean's output: every declaration (including `.anonymous` and `\x00anonymous`) is checked
+    // natively by the fast kernel via bijective root-segment NUL escaping with zero declines.
     let lean_out = expected(ANONYMOUS_NAME);
-    let first = |s: &str| s.lines().take(3).map(str::to_string).collect::<Vec<_>>();
-    assert_eq!(first(&nbe), first(&lean_out), "{nbe}");
+    assert_eq!(nbe, lean_out, "{nbe}");
     assert!(nbe.contains("expected identifier"), "{nbe}");
-    assert!(nbe.contains("slean-kernel cannot check"), "{nbe}");
     for n in ["after_the_anonymous_one", "names_the_anonymous_one"] {
         let line = format!("'{n}' does not depend on any axioms");
         assert!(nbe.contains(&line), "{nbe}");
     }
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    // The constant of that name, its fallback axiom (`addDecl` adds a declaration it could not add
-    // as an axiom of type `sorry`, of the same name) and the theorem that names it.
     let left: Vec<&str> = census_lines(&census).collect();
-    assert!(
-        left.iter()
-            .all(|l| l.contains("the name the fast kernel gives")),
-        "{census}"
-    );
-    assert_eq!(left.len(), 3, "{census}");
+    assert!(left.is_empty(), "{census}");
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a literal from 2^63 to 2^64 (a big number
