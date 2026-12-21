@@ -7619,13 +7619,12 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
         })
 }
 
-/// Marker of the top warm `Persist`'s decoded instance tree, for `synth_shadow::native_main`.
-pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthInstanceCacheKey> {
+/// Runs `f` on the instance tree's memo of the thread's top warm [`Persist`], if it has one.
+fn with_top_synth_memo<R>(f: impl FnOnce(&mut synth_shadow::SynthMemo) -> R) -> Option<R> {
     PERSIST.with(|p| {
-        p.fresh().try_borrow().ok().and_then(|g| {
-            g.last()
-                .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
-        })
+        let p = p.fresh();
+        let mut g = p.try_borrow_mut().ok()?;
+        g.last_mut()?.synth_memo.as_mut().map(f)
     })
 }
 

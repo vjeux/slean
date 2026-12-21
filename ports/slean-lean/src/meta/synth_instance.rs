@@ -28,6 +28,7 @@ use crate::core::rt::message::{MessageData, indent_expr};
 use crate::core::rt::trace::{TraceM, add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
 use crate::m;
+use crate::meta::arena::synth_shadow;
 
 crate::static_name! {
     N_TC = "_tc";
@@ -36,15 +37,9 @@ crate::static_name! {
     C_SYNTH_PENDING = "Meta.synthPending";
 }
 
-/// `SynthInstance.getMaxHeartbeats opts`.
-pub fn get_max_heartbeats(opts: &Options) -> Nat {
-    get_max_heartbeats_ported(opts)
-}
-
 /// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`, the
-/// option read as `KVMap.get` does (`ofNat` values only, else the default). Its export; the Rust
-/// callers move to it when its batch switches on.
-pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
+/// option read as `KVMap.get` does (`ofNat` values only, else the default).
+pub fn get_max_heartbeats(opts: &Options) -> Nat {
     use lean_types::lean::data::options::OptionApi as _;
     let opt = crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get();
     let v = match crate::core::rt::imports::options_find(opts, opt.name()).get() {
@@ -475,6 +470,7 @@ fn synth_instance_search(
             exporting,
             LArray::new(),
         );
+        let question = synth_shadow::SynthSeed::next_id();
         let run_search = |m: &mut MetaM<'_>| -> MetaResult<Option<AbstractMVarsResult>> {
             m.with_new_mctx_depth(true, |m| {
                 let t = if kind == PreprocessKind::MvarsNoOutputParams {
@@ -486,8 +482,9 @@ fn synth_instance_search(
                 // search engine is deleted; every resolution runs natively on slean-meta-arena.
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
-                crate::meta::arena::synth_shadow::native_main(
+                synth_shadow::native_main(
                     m,
+                    question,
                     &raw_key,
                     &ty,
                     &t,
@@ -579,7 +576,7 @@ fn synth_instance_search(
         // metavariables (persisted with the answers: it holds nothing of the query's).
         if let (Err(e), Some(_)) = (&searched, &mkey)
             && norm.get().is_some()
-            && crate::meta::arena::synth_shadow::is_lean_stuck(e)
+            && synth_shadow::is_lean_stuck(e)
         {
             let log = m.inner().with_state(|s| s.recorded_deps().clone());
             let value = lean_types::Option::some(cache::stuck_value());
@@ -600,7 +597,7 @@ fn synth_instance_search(
         let keyer = mkey
             .as_ref()
             .map(|k| move |v: &Expr| k.key(mctx.clone(), v));
-        cache::cache_result(
+        let kept = cache::cache_result(
             m,
             cache_key,
             raw_key,
@@ -611,6 +608,9 @@ fn synth_instance_search(
             &abst,
             result,
         )?;
+        if let Some(kept) = kept {
+            synth_shadow::seal_nested(question, kept);
+        }
         Ok(result_opt)
     }
 }
@@ -2007,8 +2007,7 @@ pub mod cache {
         }
     }
 
-    /// `cacheResult cacheKey rawKey norm? log kind abstResult? result?`.
-    #[allow(clippy::too_many_arguments)]
+    /// `cacheResult cacheKey rawKey norm? log kind abstResult? result?`: the raw key's entry.
     #[allow(clippy::too_many_arguments)]
     pub fn cache_result(
         m: &mut MetaM<'_>,
@@ -2020,7 +2019,7 @@ pub mod cache {
         kind: u8,
         abst: &lean_types::Option<AbstractMVarsResult>,
         result: lean_types::Option<Expr>,
-    ) -> MetaResult<()> {
+    ) -> MetaResult<Option<(SynthInstanceCacheKey, SynthInstanceCacheEntry)>> {
         let value = cache_value_q(kind, abst, result);
         // The value under the normalized key: for a query keyed without its metavariables (spec
         // 023 FR84), with them as the key's parameters and holes (no entry if it holds another
@@ -2044,10 +2043,11 @@ pub mod cache {
             // Without a normalized entry, the raw key's (the two keys are one without `norm`).
             None => cache_entries_of(log, Some((raw_key, value)), None, kind),
         };
+        let raw = entries.first().map(|(k, e, _)| (k.clone(), e.clone()));
         for (key, entry, persist) in entries {
             insert_cache_entry(m, key, entry, persist)?;
         }
-        Ok(())
+        Ok(raw)
     }
 
     /// The entries `cacheResult` inserts from its parts: the raw key's entry (its key and
