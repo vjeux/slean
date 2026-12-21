@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023
+//! Port of Lean v4.38.0-rc2's `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023
 //! Joachim Breitner, Apache 2.0): `guessLex`, the search for a lexicographic order of termination
 //! measures: the recursive calls (`withRecApps`, `collectRecCalls`), the candidate measures, the
 //! evaluation of calls by the decreasing tactic, the search (`solve`), the explanations and the
@@ -28,6 +28,7 @@ crate::name! {
     SIZE_OF = "SizeOf",
     SIZE_OF_FN = "SizeOf.sizeOf",
     SIZE_OF_WF_REL = "sizeOfWFRel",
+    WF_REL_REL = "WellFoundedRelation.rel",
     NOT = "Not",
     LT = "LT.lt",
     LE = "LE.le",
@@ -81,25 +82,35 @@ pub fn original_var_names(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Res<LAr
     })
 }
 
-/// `mayOmitSizeOf is_mutual args x`: whether the measure of `x` can be `x` itself rather than
-/// `sizeOf x`.
-pub fn may_omit_size_of(m: &mut MetaM<'_>, is_mutual: bool, args: &[Expr], x: &Expr) -> Res<bool> {
+/// `ParamWFRel`: what the `WellFoundedRelation` instance of a parameter's type means for the
+/// measure `x`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ParamWFRel {
+    /// The instance goes via `SizeOf`, so `x` is the same measure as `sizeOf x`.
+    SizeOf,
+    /// The type has its own instance (e.g. `String.Pos`), so `x` is a measure of its own.
+    Custom,
+    /// `x` cannot be a measure: there is no instance, or the type depends on other varying
+    /// parameters (so `x` cannot be a component of a lexicographic measure).
+    Unusable,
+}
+
+/// `paramWFRel args x`: the `WellFoundedRelation` instance of parameter `x`'s type classified,
+/// given the varying `args`.
+pub fn param_wf_rel(m: &mut MetaM<'_>, args: &[Expr], x: &Expr) -> Res<ParamWFRel> {
     let t = m.infer_type(x.clone())?;
-    if is_mutual {
-        return m.with_reducible(|m| m.is_def_eq(t, cst(NAT.get(), vec![])));
+    let ids: Vec<lean_types::lean::expr::FVarId> = args
+        .iter()
+        .filter_map(|a| match a.view() {
+            ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
+            _ => None,
+        })
+        .collect();
+    let p = crate::sym::elab::pre_definition::util::fvar_set_pred(ids, false);
+    if crate::data::vocab::expr2::has_any_fvar(t.clone(), p.into_obj()) {
+        return Ok(ParamWFRel::Unusable);
     }
-    let r = (|| -> Res<bool> {
-        let ids: Vec<lean_types::lean::expr::FVarId> = args
-            .iter()
-            .filter_map(|a| match a.view() {
-                ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
-                _ => None,
-            })
-            .collect();
-        let p = crate::sym::elab::pre_definition::util::fvar_set_pred(ids, false);
-        if crate::data::vocab::expr2::has_any_fvar(t.clone(), p.into_obj()) {
-            return Ok(false);
-        }
+    let r = (|| -> Res<ParamWFRel> {
         let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
         let wfi = crate::meta::synth_instance::synth_instance(
             m,
@@ -115,12 +126,16 @@ pub fn may_omit_size_of(m: &mut MetaM<'_>, is_mutual: bool, args: &[Expr], x: &E
             Expr::app(cst(SIZE_OF_WF_REL.get(), vec![u]), t.clone()),
             soi,
         );
-        m.is_def_eq(wfi, rhs)
+        Ok(if m.is_def_eq(wfi, rhs)? {
+            ParamWFRel::SizeOf
+        } else {
+            ParamWFRel::Custom
+        })
     })();
     match r {
-        Ok(b) => Ok(b),
+        Ok(r) => Ok(r),
         Err(ex) if !caught(&ex) => Err(ex),
-        Err(_) => Ok(false),
+        Err(_) => Ok(ParamWFRel::Unusable),
     }
 }
 
@@ -143,7 +158,9 @@ fn with_user_names<R>(
 }
 
 /// `simpleMeasures preDefs fixedParamPerms userVarNamess`: one measure per varying parameter
-/// whose size is not a literal.
+/// whose size is not a literal (`sizeOf x`, or `x` when that is the same), and, in a non-mutual
+/// definition, also `x` compared by its type's own `WellFoundedRelation` instance when that one
+/// does not go via `sizeOf` (as for `String.Pos`).
 pub fn simple_measures(
     m: &mut MetaM<'_>,
     pre_defs: &[PreDefinition],
@@ -179,22 +196,38 @@ pub fn simple_measures(
                         LArray::from_vec(vec![x.clone()]),
                     )?;
                     let nat_fn = mk_lambda_fvars(m, params, so2)?;
-                    let f = if may_omit_size_of(m, is_mutual, &xs, x)? {
-                        mk_lambda_fvars(m, params, x.clone())?
-                    } else {
-                        nat_fn.clone()
+                    let x_fn = mk_lambda_fvars(m, params, x.clone())?;
+                    use lean_types::lean::elab::pre_definition::wf::guess_lex::MeasureCmp;
+                    let mk = |f: Expr, cmp: MeasureCmp| {
+                        let tm = TerminationMeasure::mk(
+                            lean_types::init::prelude::Syntax::missing(),
+                            false,
+                            f,
+                        );
+                        BasicMeasure::mk(tm, cmp)
                     };
-                    let tm = TerminationMeasure::mk(
-                        lean_types::init::prelude::Syntax::missing(),
-                        false,
-                        f,
-                    );
-                    ret.push(BasicMeasure::mk(
-                        tm,
-                        lean_types::lean::elab::pre_definition::wf::guess_lex::MeasureCmp::nat(
-                            nat_fn,
-                        ),
-                    ));
+                    if is_mutual {
+                        // Measures of different functions have to line up, so `sizeOf` is only
+                        // omitted for `Nat` (at reducible transparency), and other relations are
+                        // not used.
+                        let t = m.infer_type(x.clone())?;
+                        if m.with_reducible(|m| m.is_def_eq(t, cst(NAT.get(), vec![])))? {
+                            ret.push(mk(x_fn, MeasureCmp::nat(nat_fn)));
+                        } else {
+                            ret.push(mk(nat_fn.clone(), MeasureCmp::nat(nat_fn)));
+                        }
+                    } else {
+                        match param_wf_rel(m, &xs, x)? {
+                            ParamWFRel::SizeOf => ret.push(mk(x_fn, MeasureCmp::nat(nat_fn))),
+                            ParamWFRel::Custom => {
+                                ret.push(mk(nat_fn.clone(), MeasureCmp::nat(nat_fn)));
+                                ret.push(mk(x_fn, MeasureCmp::wf_rel()));
+                            }
+                            ParamWFRel::Unusable => {
+                                ret.push(mk(nat_fn.clone(), MeasureCmp::nat(nat_fn)))
+                            }
+                        }
+                    }
                 }
                 Ok(ret)
             })
@@ -248,9 +281,36 @@ pub fn to_nat_rel(r: GuessLexRel) -> Expr {
         ),
         _ => {
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel Lean.Elab.PreDefinition.WF.GuessLex:440:15: unreachable code has been reached",
+                "PANIC at Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel Lean.Elab.PreDefinition.WF.GuessLex:457:15: unreachable code has been reached",
             );
             crate::sym::elab::pre_definition::util::expr_default()
+        }
+    }
+}
+
+/// `GuessLexRel.toWFRel α r`: the binary relation on `α` that `r` stands for, `<` by the
+/// `WellFoundedRelation` instance of `α` (there is no `≤` for arbitrary relations).
+pub fn to_wf_rel(m: &mut MetaM<'_>, alpha: &Expr, r: GuessLexRel) -> Res<Expr> {
+    match r {
+        GuessLexRel::Lt => crate::meta::app_builder::mk_app_opt_m(
+            m,
+            WF_REL_REL.get(),
+            &[Some(alpha.clone()), None],
+        ),
+        GuessLexRel::Eq => {
+            crate::meta::app_builder::mk_app_opt_m(m, EQ.get(), &[Some(alpha.clone())])
+        }
+        _ => {
+            use lean_types::init::prelude::InhabitedApi as _;
+            crate::sym::sym_m::lean_panic(
+                "PANIC at Lean.Elab.WF.GuessLex.GuessLexRel.toWFRel Lean.Elab.PreDefinition.WF.GuessLex:466:20: unreachable code has been reached",
+            );
+            Err(
+                crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone(),
+            )
         }
     }
 }
@@ -349,17 +409,6 @@ pub fn to_termination_measures(
 #[lean_obj::lean_export("Lean.Elab.WF.GuessLex.originalVarNames", boxed)]
 pub fn entry_original_var_names(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Res<LArray<Name>> {
     original_var_names(m, &pre_def)
-}
-
-/// `mayOmitSizeOf is_mutual args x`.
-pub fn entry_may_omit_size_of(
-    m: &mut MetaM<'_>,
-    is_mutual: bool,
-    args: &LArray<Expr>,
-    x: Expr,
-) -> Res<bool> {
-    let a: Vec<Expr> = args.iter().cloned().collect();
-    may_omit_size_of(m, is_mutual, &a, &x)
 }
 
 /// `simpleMeasures preDefs fixedParamPerms userVarNamess`.
@@ -2230,18 +2279,41 @@ pub fn eval_rec_call(
     let ctxt = rcc.ctxt().clone();
     saved_local_context_run_with(m, &ctxt, |m| {
         use lean_types::lean::elab::pre_definition::wf::guess_lex::MeasureCmpView;
-        let caller_fn = match caller_measure.cmp().view() {
-            MeasureCmpView::Nat { nat_fn } => nat_fn.clone(),
-            MeasureCmpView::WfRel => caller_measure.to_termination_measure().r#fn().clone(),
-            MeasureCmpView::_Phantom(..) => unreachable!(),
+        // `None`: compared as natural numbers; `Some α`: by the `WellFoundedRelation` of `α`.
+        let (param, arg, wf_type) = match (caller_measure.cmp().view(), callee_measure.cmp().view())
+        {
+            (
+                MeasureCmpView::Nat { nat_fn: caller_fn },
+                MeasureCmpView::Nat { nat_fn: callee_fn },
+            ) => (
+                crate::data::vocab::expr2::beta(caller_fn.clone(), rcc.params().clone()),
+                crate::data::vocab::expr2::beta(callee_fn.clone(), rcc.args().clone()),
+                None,
+            ),
+            (MeasureCmpView::WfRel, MeasureCmpView::WfRel) => {
+                let arg = crate::data::vocab::expr2::beta(
+                    callee_measure.to_termination_measure().r#fn().clone(),
+                    rcc.args().clone(),
+                );
+                let alpha = m.infer_type(arg.clone())?;
+                let param = crate::data::vocab::expr2::beta(
+                    caller_measure.to_termination_measure().r#fn().clone(),
+                    rcc.params().clone(),
+                );
+                (param, arg, Some(alpha))
+            }
+            _ => {
+                return crate::sym::elab::pre_definition::util::throw(
+                    m,
+                    of_str("evalRecCall: measures of caller and callee are compared differently"),
+                );
+            }
         };
-        let callee_fn = match callee_measure.cmp().view() {
-            MeasureCmpView::Nat { nat_fn } => nat_fn.clone(),
-            MeasureCmpView::WfRel => callee_measure.to_termination_measure().r#fn().clone(),
-            MeasureCmpView::_Phantom(..) => unreachable!(),
+        let rels: &[GuessLexRel] = if wf_type.is_some() {
+            &[GuessLexRel::Eq, GuessLexRel::Lt]
+        } else {
+            &[GuessLexRel::Eq, GuessLexRel::Lt, GuessLexRel::Le]
         };
-        let param = crate::data::vocab::expr2::beta(caller_fn, rcc.params().clone());
-        let arg = crate::data::vocab::expr2::beta(callee_fn, rcc.args().clone());
         {
             let (caller, callee, p, a) = (
                 rcc.caller().clone(),
@@ -2284,9 +2356,13 @@ pub fn eval_rec_call(
                 )
             })?;
         }
-        for rel in [GuessLexRel::Eq, GuessLexRel::Lt, GuessLexRel::Le] {
+        for &rel in rels {
+            let rel_expr = match &wf_type {
+                None => to_nat_rel(rel),
+                Some(alpha) => to_wf_rel(m, alpha, rel)?,
+            };
             let goal_expr = crate::data::vocab::expr::mk_app_n(
-                to_nat_rel(rel),
+                rel_expr,
                 &LArray::from_vec(vec![arg.clone(), param.clone()]),
             );
             {

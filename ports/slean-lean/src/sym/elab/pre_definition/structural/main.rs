@@ -520,15 +520,17 @@ pub fn infer_rec_arg_pos(
     term_measure_qs: &[lean_types::Option<TerminationMeasure>],
 ) -> Res<(Vec<Nat>, Vec<PreDefinition>, FixedParamPerms)> {
     let fn_names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
-    let num_section_vars = pre_def_bang(pre_defs, 0).num_section_vars().clone();
+    let fns: LArray<lean_types::Prod<Name, Nat>> = pre_defs
+        .iter()
+        .map(|p| lean_types::Prod::new(p.decl_name().clone(), p.num_section_vars().clone()))
+        .collect();
     let pre_defs: Vec<PreDefinition> = with_rec_funs_as_axioms(m, pre_defs, |m| {
         let mut out = Vec::with_capacity(pre_defs.len());
         for p in pre_defs {
             let v = crate::elab::pre_definition::structural::preprocess::preprocess(
                 m.inner_mut(),
                 p.value().clone(),
-                LArray::from_vec(fn_names.clone()),
-                num_section_vars.clone(),
+                fns.clone(),
             )?;
             out.push(p.clone().with_value(v));
         }
