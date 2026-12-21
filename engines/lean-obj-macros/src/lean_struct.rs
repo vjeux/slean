@@ -705,12 +705,15 @@ fn trivial(
         }
 
         impl<#(#gs: ::lean_obj::Value),*> #api<#(#gs),*> for #name<#(#gs),*> {
+            #[inline]
             fn mk(#fid: #ft) -> Self {
                 ::lean_obj::Lean::from_obj(::lean_obj::Value::into_obj(#fid))
             }
+            #[inline]
             fn #fid(&self) -> &#ft {
                 self.view()
             }
+            #[inline]
             fn #into(self) -> #ft {
                 <#ft as ::lean_obj::Value>::from_obj(::lean_obj::Value::into_obj(self))
             }
@@ -875,6 +878,7 @@ fn structure(
         }
 
         impl<#(#gs: ::lean_obj::Value),*> #api<#(#gs),*> for #name<#(#gs),*> {
+            #[inline]
             fn mk(#(#fids: #arg_tys),*) -> Self {
                 #mk_body
             }
@@ -887,7 +891,8 @@ fn structure(
 mod tests {
     use super::*;
 
-    /// spec 016 FR17: a structure's getters inline into their callers (`#[inline]`), their
+    /// spec 016 FR17: a structure's constructor and getters inline into their callers
+    /// (`#[inline]`), the getters'
     /// wrong-shape panic out of line (`lean_obj::obj::not_a`, `#[cold]`), so that inlining them
     /// copies no formatting code.
     #[test]
@@ -915,5 +920,8 @@ mod tests {
             );
             assert!(!body.contains("panic !"), "{body}");
         }
+        // The constructor too (its definition: the trait's declaration comes first).
+        let at = s.rfind("fn mk (").unwrap_or_else(|| panic!("mk: {s}"));
+        assert!(s[..at].trim_end().ends_with("# [inline]"), "mk inline: {s}");
     }
 }

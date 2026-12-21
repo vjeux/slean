@@ -42,6 +42,7 @@ impl Obj {
     }
 
     /// `lean_box n`: a scalar (`n < 2^63`), e.g. a constructor without fields.
+    #[inline]
     pub fn boxed(n: usize) -> Obj {
         assert!(n < (1 << 63), "boxed scalar out of range");
         // SAFETY: a boxed scalar is a valid value and owns nothing.
@@ -566,6 +567,7 @@ impl CtorMut<'_> {
     /// cell for the constructor `tag` of `num_objs` object fields and `scalar_size` scalar bytes,
     /// which must be the cell's own layout (Lean's reset/reuse reuses a cell only for a
     /// constructor of the same shape).
+    #[inline]
     pub fn set_tag(&mut self, tag: u8, num_objs: usize, scalar_size: usize) {
         assert!(tag <= LeanMaxCtorTag);
         assert!(
