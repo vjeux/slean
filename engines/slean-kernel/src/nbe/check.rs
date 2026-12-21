@@ -21,9 +21,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn check_v(&mut self, v: V) -> R<V> {
         stat!(self.infers);
         let m = *self.memo(v);
-        if m.checked != UNCHECKED && (m.checked == LevelsId::EMPTY.0 || m.checked == self.uparams.0)
-        {
-            if m.checked != LevelsId::EMPTY.0 {
+        if let Some(scoped) = m.checked.answers(self.query, self.uparams) {
+            if scoped {
                 self.scoped += 1;
             }
             if m.ty.is_none() {
@@ -44,25 +43,29 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let t = self.check_node(v)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
         // for that declaration alone. A query skips universe-parameter scope checks (`check_level`
-        // returns early when `self.query` is true), so it may cache `mm.ty` (preserving `let`
-        // bindings in `Kernel.check`'s inferred types) but must never write `Memo::checked`
-        // (spec 014 FR15, FR20, FR29).
+        // returns early when `self.query` is true): its check is tagged as a query's, which
+        // answers later queries (each shared subterm checked once) and never a declaration's
+        // check (spec 014 FR15, FR20, FR29, FR79).
         if self.mode_uses == mode_mark {
-            let query = self.query;
-            let tag = if self.scoped == mark {
-                LevelsId::EMPTY.0
-            } else {
-                self.uparams.0
-            };
+            let tag = self.checked_tag(mark);
             let mm = self.memo_mut(v);
             if mm.ty.is_none() {
                 mm.ty = t;
             }
-            if !query {
+            if tag.replaces(mm.checked) {
                 mm.checked = tag;
             }
         }
         Ok(t)
+    }
+
+    /// The tag of a check that ends now, begun when [`Vk::scoped`] was `mark` (spec 014 FR79).
+    fn checked_tag(&self, mark: u64) -> CheckedTag {
+        if self.query {
+            CheckedTag::of_query()
+        } else {
+            CheckedTag::of_check(self.scoped != mark, self.uparams)
+        }
     }
 
     /// Runs `f` with a binder variable for binder term `e` (a `Lam` or `Pi`, its domain `d`) open
@@ -253,9 +256,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// checked type when it fits, so that the next meeting of the value answers from the memo.
     pub(super) fn check_against_v(&mut self, v: V, want: V) -> R<bool> {
         let m = *self.memo(v);
-        if m.checked != UNCHECKED && (m.checked == LevelsId::EMPTY.0 || m.checked == self.uparams.0)
-        {
-            if m.checked != LevelsId::EMPTY.0 {
+        if let Some(scoped) = m.checked.answers(self.query, self.uparams) {
+            if scoped {
                 self.scoped += 1;
             }
             // The lambda's own type fits `want`: so does the lambda. A comparison that does not
@@ -279,17 +281,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.close(x);
         }
         let ok = r?;
-        if ok && !self.query && self.mode_uses == mode_mark {
+        if ok && self.mode_uses == mode_mark {
             // The lambda is well-typed. Only a value's own type is kept for it, never a type it was
             // checked against (the context gave that one, its universe parameters and locals, and a
             // later comparison with another context's expected type need not find the two equal);
             // its own type is made when a later meeting asks for it (most lambdas are met once).
-            let tag = if self.scoped == mark {
-                LevelsId::EMPTY.0
-            } else {
-                self.uparams.0
-            };
-            self.memo_mut(v).checked = tag;
+            // A query's check answers queries alone (spec 014 FR79).
+            let tag = self.checked_tag(mark);
+            let mm = self.memo_mut(v);
+            if tag.replaces(mm.checked) {
+                mm.checked = tag;
+            }
         }
         Ok(ok)
     }
