@@ -154,6 +154,27 @@ struct Past {
     right: smallvec::SmallVec<[V; PAST]>,
 }
 
+/// What [`Vk::delta_info`] says of the two sides of a lazy delta run (spec 014 FR73), each kept
+/// while its side is the same value: a step unfolds one side (or both), and the other's head was
+/// looked up again at every step, and the unfolded one's again by its unfolding.
+#[derive(Clone, Copy)]
+struct Sides<'a> {
+    left: Side<'a>,
+    right: Side<'a>,
+}
+
+/// A side of a lazy delta run and what [`Vk::delta_info`] says of it ([`Sides`]).
+type Side<'a> = (V, Option<(&'a ConstantInfo, ReducibilityHints)>);
+
+impl Sides<'_> {
+    fn new() -> Self {
+        Sides {
+            left: (V::NONE, None),
+            right: (V::NONE, None),
+        }
+    }
+}
+
 impl Past {
     fn new() -> Past {
         Past::default()
@@ -169,7 +190,9 @@ impl Past {
     }
 }
 
-impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    Vk<'a, OVERLAY, FLAT, L>
+{
     /// Definitional equality.
     pub(super) fn def_eq(&mut self, t: V, s: V) -> R<bool> {
         if t == s {
@@ -734,11 +757,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(None)
     }
 
-    fn unfold_whnf_core(&mut self, v: V) -> R<V> {
-        match self.unfold(v)? {
+    /// `v` unfolded and in `whnf_core`'s cheap form; `known`: the declaration of its head, when the
+    /// caller found it ([`Vk::delta_info`]).
+    fn unfold_whnf_core(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<V> {
+        match self.unfold_with(v, known)? {
             Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_cheap(u)),
             None => reject("internal error: a delta head that does not unfold"),
         }
+    }
+
+    /// [`Vk::delta_info`] of `v`, the side `side` of a lazy delta run holds now ([`Sides`]).
+    #[inline]
+    fn side_delta(
+        &self,
+        side: &mut Side<'a>,
+        v: V,
+    ) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
+        if side.0 != v {
+            *side = (v, self.delta_info(v));
+        }
+        side.1
     }
 
     fn lazy_delta_step(
@@ -748,11 +786,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         past: &mut Past,
         wait: Wait,
         streak: &mut i32,
+        sides: &mut Sides<'a>,
     ) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
         }
-        let r = self.lazy_delta_step_in(t_n, s_n, past, wait, streak);
+        let r = self.lazy_delta_step_in(t_n, s_n, past, wait, streak, sides);
         if self.debug {
             self.debug_pairs.pop();
         }
@@ -818,6 +857,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         past: &mut Past,
         wait: Wait,
         streak: &mut i32,
+        sides: &mut Sides<'a>,
     ) -> R<Status> {
         if crate::trace_delta() {
             let h = |c: &Self, v: V| {
@@ -844,8 +884,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 eprintln!("    {}\n    {}", self.pp(*t_n, 6), self.pp(*s_n, 6));
             }
         }
-        let ht = self.delta_info(*t_n).map(|(_, h)| h);
-        let hs = self.delta_info(*s_n).map(|(_, h)| h);
+        let it = self.side_delta(&mut sides.left, *t_n);
+        let is = self.side_delta(&mut sides.right, *s_n);
+        let (ht, hs) = (it.map(|(_, h)| h), is.map(|(_, h)| h));
+        // The declarations of the two heads, for their unfolding.
+        let (dt, ds) = (it.map(|(d, _)| d), is.map(|(d, _)| d));
         if !past.is_empty() && self.met_past(*t_n, *s_n, past)? {
             return Ok(Status::Equal);
         }
@@ -855,33 +898,33 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if let Some(s2) = self.unfold_proj_app(*s_n)? {
                     *s_n = s2;
                 } else {
-                    *t_n = self.unfold_whnf_core(*t_n)?;
+                    *t_n = self.unfold_whnf_core(*t_n, dt)?;
                 }
             }
             (None, Some(_)) => {
                 if let Some(t2) = self.unfold_proj_app(*t_n)? {
                     *t_n = t2;
                 } else {
-                    *s_n = self.unfold_whnf_core(*s_n)?;
+                    *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 }
             }
             (Some(_), Some(hs)) if wait == Wait::Left => {
                 // spec 014 FR34: the left side's `Nat` operation waits for the right side.
                 self.remember(past, true, *s_n, hs);
-                *s_n = self.unfold_whnf_core(*s_n)?;
+                *s_n = self.unfold_whnf_core(*s_n, ds)?;
             }
             (Some(ht), Some(_)) if wait == Wait::Right => {
                 self.remember(past, false, *t_n, ht);
-                *t_n = self.unfold_whnf_core(*t_n)?;
+                *t_n = self.unfold_whnf_core(*t_n, dt)?;
             }
             (Some(ht), Some(hs)) => {
                 let c = fair(compare_hints(ht, hs), streak);
                 if c < 0 {
                     self.remember(past, false, *t_n, ht);
-                    *t_n = self.unfold_whnf_core(*t_n)?;
+                    *t_n = self.unfold_whnf_core(*t_n, dt)?;
                 } else if c > 0 {
                     self.remember(past, true, *s_n, hs);
-                    *s_n = self.unfold_whnf_core(*s_n)?;
+                    *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 } else {
                     // Lean compares the arguments of a common head first only for regular
                     // definitions.
@@ -940,8 +983,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     // other's earlier form (`uPtArrs[0]!` on `permArrs[0]!`).
                     self.remember(past, false, *t_n, ht);
                     self.remember(past, true, *s_n, hs);
-                    *t_n = self.unfold_whnf_core(*t_n)?;
-                    *s_n = self.unfold_whnf_core(*s_n)?;
+                    *t_n = self.unfold_whnf_core(*t_n, dt)?;
+                    *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 }
             }
         }
@@ -1121,18 +1164,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 (None, None) => return Ok(()),
                 (Some(_), None) => match self.unfold_proj_app(s)? {
                     Some(u) => s = u,
-                    None => t = self.unfold_whnf_core(t)?,
+                    None => t = self.unfold_whnf_core(t, None)?,
                 },
                 (None, Some(_)) => match self.unfold_proj_app(t)? {
                     Some(u) => t = u,
-                    None => s = self.unfold_whnf_core(s)?,
+                    None => s = self.unfold_whnf_core(s, None)?,
                 },
                 (Some(ht), Some(hs)) => {
                     let c = compare_hints(ht, hs);
                     if c < 0 {
-                        t = self.unfold_whnf_core(t)?;
+                        t = self.unfold_whnf_core(t, None)?;
                     } else if c > 0 {
-                        s = self.unfold_whnf_core(s)?;
+                        s = self.unfold_whnf_core(s, None)?;
                     } else {
                         if let (Some((ct, _, _)), Some((cs, _, _))) =
                             (self.const_head(t), self.const_head(s))
@@ -1142,8 +1185,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         {
                             return Ok(());
                         }
-                        t = self.unfold_whnf_core(t)?;
-                        s = self.unfold_whnf_core(s)?;
+                        t = self.unfold_whnf_core(t, None)?;
+                        s = self.unfold_whnf_core(s, None)?;
                     }
                 }
             }
@@ -1176,6 +1219,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
         let mut past = Past::new();
         let mut streak = 0i32;
+        let mut sides = Sides::new();
         // The side FR34 last left unevaluated, once FR42 evaluated it.
         let mut checked = V::NONE;
         loop {
@@ -1190,8 +1234,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     wait = nat_wait(
                         t_op,
                         s_op,
-                        self.delta_info(*t_n).is_some(),
-                        self.delta_info(*s_n).is_some(),
+                        self.side_delta(&mut sides.left, *t_n).is_some(),
+                        self.side_delta(&mut sides.right, *s_n).is_some(),
                     );
                 }
                 // spec 014 FR34: the same operation on both sides settles on equal arguments,
@@ -1244,7 +1288,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
-            match self.lazy_delta_step(t_n, s_n, &mut past, wait, &mut streak)? {
+            match self.lazy_delta_step(t_n, s_n, &mut past, wait, &mut streak, &mut sides)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
                 Status::Equal => return Ok(Some(true)),
@@ -1257,8 +1301,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
         let mut past = Past::new();
         let mut streak = 0i32;
+        let mut sides = Sides::new();
         loop {
-            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past, Wait::Neither, &mut streak)? {
+            match self.lazy_delta_step(
+                &mut t_n,
+                &mut s_n,
+                &mut past,
+                Wait::Neither,
+                &mut streak,
+                &mut sides,
+            )? {
                 Status::Continue => {}
                 Status::Equal => return Ok(true),
                 Status::Unknown | Status::Diff => {
@@ -1606,6 +1658,62 @@ mod tests {
     use super::super::value::V;
     use super::super::{EnvId, Sub, Vk};
     use slean_term::{BinderInfo, LevelId, LevelsId, NameId, TermsMut};
+
+    /// spec 014 FR73: a lazy delta run's side keeps what `delta_info` said of it while it is the
+    /// same value (its head is not looked up again: here, its definition hidden meanwhile, it is
+    /// still found), and a new value's is looked up.
+    #[test]
+    fn a_lazy_delta_side_is_looked_up_once_while_it_stays() {
+        use slean_term::decl::{
+            ConstantInfo, ConstantVal, DefinitionSafety, DefinitionVal, ExportDecl,
+            ReducibilityHints,
+        };
+        let store = slean_term::Store::new();
+        let (decls, cf, cg) = {
+            let mut b = store.builder();
+            let (f, g) = (
+                b.mk_name_str(NameId::ANONYMOUS, "f"),
+                b.mk_name_str(NameId::ANONYMOUS, "g"),
+            );
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            // `def f : Type := Prop`, `def g : Type := Prop`.
+            let def = |name| {
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: ConstantVal {
+                        name,
+                        level_params: vec![],
+                        ty,
+                    },
+                    value: prop,
+                    hints: ReducibilityHints::Regular(1),
+                    safety: DefinitionSafety::Safe,
+                    all: vec![name],
+                }))
+            };
+            let decls = vec![def(f), def(g)];
+            (
+                decls,
+                b.mk_const(f, LevelsId::EMPTY),
+                b.mk_const(g, LevelsId::EMPTY),
+            )
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let fv = w.eval(cf, EnvId::EMPTY, Sub::ID).expect("a value");
+        let gv = w.eval(cg, EnvId::EMPTY, Sub::ID).expect("a value");
+        let mut side = (super::super::value::V::NONE, None);
+        assert!(w.side_delta(&mut side, fv).is_some(), "`f` unfolds");
+        // The check of a declaration before `f`'s: `f` is not found any more.
+        w.limit = 0;
+        assert!(w.delta_info(fv).is_none());
+        assert!(
+            w.side_delta(&mut side, fv).is_some(),
+            "the side's head is not looked up again"
+        );
+        assert!(w.side_delta(&mut side, gv).is_none(), "a new value's is");
+    }
 
     /// spec 014 FR59: a value has a predecessor for the offset comparison only when it is a
     /// literal past zero or `Nat.succ` applied to one argument, and comparing one that has with
