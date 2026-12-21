@@ -12,7 +12,7 @@ pub const USAGE: &str =
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo build --workspace
       --all-targets`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check` (what CI
-      runs), byname-check, env-check, abi-verify and const-check.
+      runs), byname-check, env-check, lossy-check, abi-verify and const-check.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
@@ -581,6 +581,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 002 FR19: what the ports' builtin attributes register is the release's (seconds).
         eprintln!("pre-push: builtin-attrs");
         crate::builtin_attr_check::run(std::iter::empty())?;
+        // spec 014 FR78: the trusted core reads no Lean number with a default.
+        eprintln!("pre-push: lossy-check");
+        crate::lossy_check::check(&crate::util::repo_root())?;
         // spec 004 FR1: the toolchain's runtime archive with its own features.
         rt_static_check()?;
         // spec 016: every #[lean_export] and every import!'s ownership against the IR, and

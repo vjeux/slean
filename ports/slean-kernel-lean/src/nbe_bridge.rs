@@ -156,11 +156,6 @@ fn decl_cval(d: &LDecl) -> Option<&LConstantVal> {
     }
 }
 
-/// A natural number's value, 0 for a big number (`nat_small`).
-fn small(n: &lean_obj::Nat) -> usize {
-    n.as_obj().unbox().unwrap_or(0)
-}
-
 /// `Name.anonymous`?
 fn is_anonymous(n: &Name) -> bool {
     matches!(n.view(), LNameView::Anonymous)
@@ -671,8 +666,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 
     /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
     /// the store's records hold ([`Dec::unsupported`]).
-    fn count(&mut self, v: usize) -> u32 {
-        u32::try_from(v).unwrap_or_else(|_| {
+    fn count(&mut self, o: &lean_obj::Nat) -> u32 {
+        nat_u32(o).unwrap_or_else(|| {
             self.unsupported.get_or_insert(BIG_INDEX);
             0
         })
@@ -1060,11 +1055,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 ConstantInfo::Induct(td::InductiveVal {
                     cval: self.cval(val.to_constant_val()),
-                    num_params: self.count(small(val.num_params())),
-                    num_indices: self.count(small(val.num_indices())),
+                    num_params: self.count(val.num_params()),
+                    num_indices: self.count(val.num_indices()),
                     all: self.const_names(val.all()),
                     ctors: self.const_names(val.ctors()),
-                    num_nested: self.count(small(val.num_nested())),
+                    num_nested: self.count(val.num_nested()),
                     is_rec: val.is_rec(),
                     is_unsafe: val.is_unsafe(),
                     is_impredicative: val.is_impredicative(),
@@ -1079,9 +1074,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ConstantInfo::Ctor(td::ConstructorVal {
                     cval: self.cval(val.to_constant_val()),
                     induct: self.const_name(val.induct()),
-                    cidx: self.count(small(val.cidx())),
-                    num_params: self.count(small(val.num_params())),
-                    num_fields: self.count(small(val.num_fields())),
+                    cidx: self.count(val.cidx()),
+                    num_params: self.count(val.num_params()),
+                    num_fields: self.count(val.num_fields()),
                     is_unsafe: val.is_unsafe(),
                 })
             }
@@ -1096,7 +1091,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         self.queue_name(r.ctor());
                         td::RecursorRule {
                             ctor: self.const_name(r.ctor()),
-                            nfields: self.count(small(r.nfields())),
+                            nfields: self.count(r.nfields()),
                             rhs: self.expr(r.rhs()),
                         }
                     })
@@ -1104,10 +1099,10 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ConstantInfo::Rec(td::RecursorVal {
                     cval: self.cval(val.to_constant_val()),
                     all: self.const_names(val.all()),
-                    num_params: self.count(small(val.num_params())),
-                    num_indices: self.count(small(val.num_indices())),
-                    num_motives: self.count(small(val.num_motives())),
-                    num_minors: self.count(small(val.num_minors())),
+                    num_params: self.count(val.num_params()),
+                    num_indices: self.count(val.num_indices()),
+                    num_motives: self.count(val.num_motives()),
+                    num_minors: self.count(val.num_minors()),
                     rules,
                     k: val.k(),
                     is_unsafe: val.is_unsafe(),
@@ -1296,19 +1291,21 @@ pub fn intern_name_str<T: TermsMut>(st: &mut T, pre: NameId, raw: &str) -> NameI
     st.intern_name(NameView::Str(pre, sid))
 }
 
-/// Decodes a Lean `Name` into `st` under the shared NUL-escaping root bijection (spec 014 FR20).
-pub fn dec_name_into<T: TermsMut>(st: &mut T, n: &Name) -> NameId {
-    match n.view() {
+/// Decodes a Lean `Name` into `st` under the shared NUL-escaping root bijection (spec 014 FR20):
+/// `None` for a name with a number component past 2^64, which no name of a store holds (two such
+/// names would be one: spec 014 FR78).
+pub fn dec_name_into<T: TermsMut>(st: &mut T, n: &Name) -> Option<NameId> {
+    Some(match n.view() {
         LNameView::Anonymous => NameId::ANONYMOUS,
         LNameView::Str { pre, str } => {
-            let p = dec_name_into(st, pre);
+            let p = dec_name_into(st, pre)?;
             intern_name_str(st, p, str.as_str())
         }
         LNameView::Num { pre, i } => {
-            let p = dec_name_into(st, pre);
-            st.mk_name_num(p, i.to_u64().unwrap_or(0))
+            let p = dec_name_into(st, pre)?;
+            st.mk_name_num(p, i.to_u64()?)
         }
-    }
+    })
 }
 
 /// Encodes a `slean-term` `NameId` back to Lean's `Name` under the shared NUL-escaping root
@@ -3816,6 +3813,30 @@ mod tests {
         assert!(stop(slean_kernel::error::decline("unsupported")).is_none());
         assert!(stop(slean_kernel::error::reject(OUT_OF_STACK)).is_none());
         assert!(PORT_STACK_MARGIN < slean_kernel::limits::STACK_MARGIN);
+    }
+
+    /// spec 014 FR78: Lean's numbers are decoded without loss. A name whose number is past 2^64 is
+    /// no name of a store: `dec_name_into` gives none for `x.«2^64»`, which it decoded as `x.0`.
+    /// A record's count past 2^32 makes the decoding unsupported, where it was read as 0.
+    #[test]
+    fn numbers_past_a_store_s_range_are_refused_not_wrapped() {
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let x = Name::str(Name::anonymous(), LString::new("x"));
+        let two_64 = lean_obj::Nat::from_limbs(&[0, 1]);
+        let x0 = Name::num(x.clone(), lean_obj::Nat::small(0));
+        assert_eq!(
+            dec_name_into(&mut b, &Name::num(x.clone(), two_64.clone())),
+            None
+        );
+        assert!(dec_name_into(&mut b, &x0).is_some());
+        let mut dec = Dec::new(&mut b, Memo::default(), false);
+        assert_eq!(dec.count(&lean_obj::Nat::small(3)), 3);
+        assert!(dec.unsupported.is_none());
+        dec.count(&two_64);
+        assert_eq!(dec.unsupported, Some(BIG_INDEX));
+        drop(dec);
+        b.give_back();
     }
 
     /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.

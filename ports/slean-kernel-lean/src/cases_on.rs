@@ -227,9 +227,13 @@ fn lparams(c: &ConstantInfo) -> &List<Name> {
     }
 }
 
-/// `small(n)`: a count of a constant's record.
-fn small(n: &lean_obj::Nat) -> usize {
-    n.as_obj().unbox().unwrap_or(0)
+/// `small(n)`: a count of a constant's record. C++'s `get_small_value()` reads a count past the
+/// scalar range as whatever its pointer is; a count no record of Lean's has is refused instead
+/// (spec 014 FR78).
+fn small(env: &Environment, n: &lean_obj::Nat) -> R<usize> {
+    n.as_obj()
+        .unbox()
+        .ok_or_else(|| crate::exception::other(env, "a recursor's count is past 2^63"))
 }
 
 /// `mk_cases_on(env, n)`.
@@ -251,10 +255,10 @@ pub(crate) fn mk_cases_on(env: &Environment, n: &Name) -> R<Declaration> {
     let rec_info = env.get(&rec_name)?;
     let rec_val = recursor_val(&rec_info).clone();
     let rv = recursor_val(&rec_info);
-    let num_indices = small(rv.num_indices());
-    let num_minors = small(rv.num_minors());
-    let num_motives = small(rv.num_motives());
-    let num_params = small(rv.num_params());
+    let num_indices = small(env, rv.num_indices())?;
+    let num_minors = small(env, rv.num_minors())?;
+    let num_motives = small(env, rv.num_motives())?;
+    let num_params = small(env, rv.num_params())?;
     let ind_names: Vec<Name> = rv.all().iter().cloned().collect();
     // A free variable for each argument of the recursor: the parameters `As`, the motives
     // `Cs`, the minor premises, the indices and the major premise.

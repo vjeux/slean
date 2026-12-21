@@ -123,13 +123,15 @@ impl LocalCtx {
         &self.0
     }
 
-    /// `LocalContext.numIndices`: the size of its declaration array.
+    /// `LocalContext.numIndices`: the size of its declaration array, which holds fewer than 2^32
+    /// declarations (objects of this process; C++'s `unsigned`).
     fn num_indices(&self) -> u32 {
         LocalContext::cast_ref(&self.0)
             .decls()
             .size()
             .to_u64()
-            .unwrap_or(0) as u32
+            .and_then(|n| u32::try_from(n).ok())
+            .expect("a local context holds fewer than 2^32 declarations")
     }
 
     /// The low-level `mk_local_decl(n, un, type, value)`.
