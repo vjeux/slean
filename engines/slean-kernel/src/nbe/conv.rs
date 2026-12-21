@@ -1317,7 +1317,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             None => u64::MAX,
         };
         for i in arg_order(ta.len(), true) {
-            if i < 64 && mask >> i & 1 == 0 {
+            if i < 64
+                && mask >> i & 1 == 0
+                && !self.holds_big_nat(ta[i], 3)
+                && !self.holds_big_nat(sa[i], 3)
+            {
                 continue;
             }
             let (a, b) = (ta[i], sa[i]);
@@ -2036,10 +2040,11 @@ mod tests {
                 n(&mut b, NameId::ANONYMOUS, "modBig"),
                 n(&mut b, NameId::ANONYMOUS, "modSmall"),
             );
-            let (pow_a, id_r, id_r2) = (
+            let (pow_a, id_r, id_r2, ignore_y) = (
                 n(&mut b, NameId::ANONYMOUS, "powA"),
                 n(&mut b, NameId::ANONYMOUS, "idR"),
                 n(&mut b, NameId::ANONYMOUS, "idR2"),
+                n(&mut b, NameId::ANONYMOUS, "ignoreY"),
             );
             let one = b.mk_succ(LevelId::ZERO);
             let ty = b.mk_sort(one);
@@ -2148,6 +2153,7 @@ mod tests {
                 })),
                 def(id_r, nat_nat, id_body, 1),
                 def(id_r2, nat_nat, id_body, 1),
+                def(ignore_y, nat2, first, 1),
                 def(nat_mod, nat2, first, 1),
                 def(mod_big, e_nat, mod_huge, 2),
                 def(mod_small, e_nat, mod_ten, 2),
@@ -2156,10 +2162,11 @@ mod tests {
                 b.mk_const(mod_big, LevelsId::EMPTY),
                 b.mk_const(mod_small, LevelsId::EMPTY),
             );
-            let (c_pow_a, c_id_r, c_id_r2) = (
+            let (c_pow_a, c_id_r, c_id_r2, c_ignore_y) = (
                 b.mk_const(pow_a, LevelsId::EMPTY),
                 b.mk_const(id_r, LevelsId::EMPTY),
                 b.mk_const(id_r2, LevelsId::EMPTY),
+                b.mk_const(ignore_y, LevelsId::EMPTY),
             );
             let pow_a_huge = b.mk_apps(c_pow_a, &[l2, huge]);
             let pow_a_ten = b.mk_apps(c_pow_a, &[l2, l10]);
@@ -2208,6 +2215,18 @@ mod tests {
                 // The same term on both sides: Lean's kernel does not evaluate it either.
                 (pow_huge, pow_huge, false),
                 (pow_a_huge, pow_a_huge, false),
+                // Unused argument holding a refused `Nat.pow` must still be compared so verdict
+                // does not depend on whether `ignoreY`'s `relevant_args` mask is populated.
+                (
+                    b.mk_apps(c_ignore_y, &[l1, pow_huge]),
+                    b.mk_apps(c_ignore_y, &[l1, l1]),
+                    true,
+                ),
+                (
+                    b.mk_apps(c_ignore_y, &[l1, l9]),
+                    b.mk_apps(c_ignore_y, &[l1, l10]),
+                    false,
+                ),
             ];
             (decls, cases)
         };
