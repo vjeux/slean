@@ -305,3 +305,261 @@ fn the_anonymous_name_is_declared_but_never_resolves() {
         assert_eq!(r.is_ok(), ok, "{text}: {r:?}");
     }
 }
+
+/// spec 014 FR17, FR20: argument-relevance masks for overlay (`LOCAL_BIT`) constants must not
+/// survive a session reset that clears the overlay's names; otherwise a later session's constant
+/// reusing the same local `NameId` inherits an irrelevant-argument mask (0) and accepts
+/// `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
+#[test]
+fn overlay_arg_masks_do_not_survive_a_session_reset() {
+    use slean_term::decl::{
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, ReducibilityHints,
+        TheoremVal,
+    };
+    use slean_term::{BinderInfo, ExprId, LOCAL_BIT, LevelId, LevelsId};
+
+    let store = Store::new();
+    let mut b = store.builder();
+    let n_nat = b.mk_name_str(NameId::ANONYMOUS, "Nat");
+    let n_nat_zero = b.mk_name_str(n_nat, "zero");
+    let n_nat_succ = b.mk_name_str(n_nat, "succ");
+    let n_eq = b.mk_name_str(NameId::ANONYMOUS, "Eq");
+    let n_eq_refl = b.mk_name_str(n_eq, "refl");
+    let n_box = b.mk_name_str(NameId::ANONYMOUS, "Box");
+    let n_u = b.mk_name_str(NameId::ANONYMOUS, "u");
+    let n_x = b.mk_name_str(NameId::ANONYMOUS, "x");
+    let n_a = b.mk_name_str(NameId::ANONYMOUS, "a");
+    let n_b = b.mk_name_str(NameId::ANONYMOUS, "b");
+    let n_alpha = b.mk_name_str(NameId::ANONYMOUS, "α");
+
+    let l0 = LevelId::ZERO;
+    let l1 = b.mk_succ(l0);
+    let lu = b.mk_param(n_u);
+    let ls_empty = LevelsId::EMPTY;
+    let ls_u = b.intern_levels(&[lu]);
+    let ls_1 = b.intern_levels(&[l1]);
+    let prop = b.mk_sort(l0);
+    let type0 = b.mk_sort(l1);
+    let sort_u = b.mk_sort(lu);
+
+    let nat_c = b.mk_const(n_nat, ls_empty);
+    let nat_zero_c = b.mk_const(n_nat_zero, ls_empty);
+    let eq_c = b.mk_const(n_eq, ls_1);
+    let eq_refl_c = b.mk_const(n_eq_refl, ls_1);
+    let box_c = b.mk_const(n_box, ls_empty);
+
+    let b0 = b.mk_bvar(0);
+    let b1 = b.mk_bvar(1);
+    let eq_i1 = b.mk_pi(n_b, b1, prop, BinderInfo::Default);
+    let eq_i2 = b.mk_pi(n_a, b0, eq_i1, BinderInfo::Default);
+    let eq_ty = b.mk_pi(n_alpha, sort_u, eq_i2, BinderInfo::Implicit);
+    let eq_const_u = b.mk_const(n_eq, ls_u);
+    let eq_rb = b.mk_apps(eq_const_u, &[b1, b0, b0]);
+    let eq_ri = b.mk_pi(n_a, b0, eq_rb, BinderInfo::Default);
+    let eq_refl_ty = b.mk_pi(n_alpha, sort_u, eq_ri, BinderInfo::Implicit);
+    let nat_succ_ty = b.mk_pi(n_x, nat_c, nat_c, BinderInfo::Default);
+    drop(b);
+
+    let frozen = store.freeze();
+    let mut env = Env::new();
+    for info in [
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_nat,
+                level_params: vec![],
+                ty: type0,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_nat],
+            ctors: vec![n_nat_zero, n_nat_succ],
+            num_nested: 0,
+            is_rec: true,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_nat_zero,
+                level_params: vec![],
+                ty: nat_c,
+            },
+            induct: n_nat,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 0,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_nat_succ,
+                level_params: vec![],
+                ty: nat_succ_ty,
+            },
+            induct: n_nat,
+            cidx: 1,
+            num_params: 0,
+            num_fields: 1,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_eq,
+                level_params: vec![n_u],
+                ty: eq_ty,
+            },
+            num_params: 2,
+            num_indices: 1,
+            all: vec![n_eq],
+            ctors: vec![n_eq_refl],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_eq_refl,
+                level_params: vec![n_u],
+                ty: eq_refl_ty,
+            },
+            induct: n_eq,
+            cidx: 0,
+            num_params: 2,
+            num_fields: 0,
+            is_unsafe: false,
+        }),
+        ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: n_box,
+                level_params: vec![],
+                ty: type0,
+            },
+            is_unsafe: false,
+        }),
+    ] {
+        env.add(info, 0);
+    }
+
+    struct Loader {
+        nat_c: ExprId,
+        box_c: ExprId,
+        nat_zero_c: ExprId,
+        n_x: NameId,
+    }
+    impl EnvLoader for Loader {
+        fn load(
+            &self,
+            name: NameId,
+            local: &mut Local<'_>,
+        ) -> Result<Option<ConstantInfo>, String> {
+            match local.name_to_string(name).as_str() {
+                "DropConst" => {
+                    let ty = local.mk_pi(self.n_x, self.nat_c, self.nat_c, BinderInfo::Default);
+                    let val =
+                        local.mk_lam(self.n_x, self.nat_c, self.nat_zero_c, BinderInfo::Default);
+                    Ok(Some(ConstantInfo::Defn(DefinitionVal {
+                        cval: ConstantVal {
+                            name,
+                            level_params: vec![],
+                            ty,
+                        },
+                        value: val,
+                        hints: ReducibilityHints::Regular(1),
+                        safety: DefinitionSafety::Safe,
+                        all: vec![name],
+                    })))
+                }
+                "BoxMk" => {
+                    let ty = local.mk_pi(self.n_x, self.nat_c, self.box_c, BinderInfo::Default);
+                    Ok(Some(ConstantInfo::Axiom(AxiomVal {
+                        cval: ConstantVal {
+                            name,
+                            level_params: vec![],
+                            ty,
+                        },
+                        is_unsafe: false,
+                    })))
+                }
+                _ => Ok(None),
+            }
+        }
+    }
+
+    let loading = Loading::new(Loader {
+        nat_c,
+        box_c,
+        nat_zero_c,
+        n_x,
+    });
+    let mut w: Worker<'_, true, false, Loader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+
+    // Session 1: `DropConst 0 = DropConst 1` caches mask 0 for `DropConst`'s local `NameId`,
+    // then forces enough local levels that `reset()` clears the overlay's name table.
+    let mut drop_id = NameId::ANONYMOUS;
+    let r1 = w.check_decoded(|local| {
+        let n_drop = local.mk_name_str(NameId::ANONYMOUS, "DropConst");
+        drop_id = n_drop;
+        let n_t1 = local.mk_name_str(NameId::ANONYMOUS, "t1");
+        let drop_c = local.mk_const(n_drop, ls_empty);
+        let zero = local.mk_nat_small(0);
+        let one = local.mk_nat_small(1);
+        let d0 = local.mk_app(drop_c, zero);
+        let d1 = local.mk_app(drop_c, one);
+        let ty = local.mk_apps(eq_c, &[nat_c, d0, d1]);
+        let val = local.mk_apps(eq_refl_c, &[nat_c, d0]);
+        let mut lv = l1;
+        for _ in 0..70_000 {
+            lv = local.mk_succ(lv);
+        }
+        let _ = lv;
+        let thm = ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+            cval: ConstantVal {
+                name: n_t1,
+                level_params: vec![],
+                ty,
+            },
+            value: val,
+            all: vec![n_t1],
+        }));
+        vec![thm.clone(), thm]
+    });
+    assert!(r1.is_ok(), "session 1 valid theorem failed: {r1:?}");
+    assert_ne!(drop_id.0 & LOCAL_BIT, 0);
+
+    w.reset();
+
+    // Session 2: `BoxMk` reuses the exact same local `NameId`; `BoxMk 0 = BoxMk 1` must reject.
+    let mut boxmk_id = NameId::ANONYMOUS;
+    let r2 = w.check_decoded(|local| {
+        let n_boxmk = local.mk_name_str(NameId::ANONYMOUS, "BoxMk");
+        boxmk_id = n_boxmk;
+        let n_boom = local.mk_name_str(NameId::ANONYMOUS, "boom");
+        let boxmk_c = local.mk_const(n_boxmk, ls_empty);
+        let zero = local.mk_nat_small(0);
+        let one = local.mk_nat_small(1);
+        let b0 = local.mk_app(boxmk_c, zero);
+        let b1 = local.mk_app(boxmk_c, one);
+        let ty = local.mk_apps(eq_c, &[box_c, b0, b1]);
+        let val = local.mk_apps(eq_refl_c, &[box_c, b0]);
+        let thm = ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+            cval: ConstantVal {
+                name: n_boom,
+                level_params: vec![],
+                ty,
+            },
+            value: val,
+            all: vec![n_boom],
+        }));
+        vec![thm.clone(), thm]
+    });
+    assert_eq!(
+        drop_id, boxmk_id,
+        "local NameId must be reused across st.clear()"
+    );
+    assert!(
+        r2.is_err(),
+        "stale arg_mask leaked across session reset and accepted `BoxMk 0 = BoxMk 1`"
+    );
+}
