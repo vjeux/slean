@@ -557,16 +557,15 @@ pub fn has_task(main_rs: &str, name: &str) -> bool {
 }
 
 /// spec 004 FR63: the cycle's executables check: `cargo xtask aot-bench --runs 1` over Lean's
-/// tests/compile_bench in the oracle's checkout, each program built as a Lake executable by Lean
+/// tests/compile_bench in the oracle's lean4 checkout (its directory's `src/lean4`: `oracle::work_dir`), each program built as a Lake executable by Lean
 /// and by the cycle's toolchain, run at its test size against Lean's expected output and once at
 /// its benchmark size against Lean's build. Its line fails on a program that ran at the last
 /// check and does not now (a crash at startup, a wrong output, a failed build), naming the ones
 /// that still fail; the first check records them.
 fn executables_check(root: &Path, head: &str, state: &mut State) -> Result<String, String> {
-    let src = slean_base::cache_dir("slean-oracle")
-        .map(|d| d.join("src").join("lean4"))
+    let src = Some(crate::oracle::work_dir(None).join("src").join("lean4"))
         .filter(|d| d.join("tests").join("compile_bench").is_dir())
-        .ok_or("post-merge: executables: no lean4 checkout in the oracle's cache (run the oracle once)")?;
+        .ok_or("post-merge: executables: no lean4 checkout in the oracle's directory (run the oracle once)")?;
     let t = std::time::Instant::now();
     let src_s = src.to_string_lossy().to_string();
     let out = Command::new("cargo")
