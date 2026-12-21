@@ -1065,18 +1065,33 @@ fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R
     let Some(m) = checked_exponent(chk, &m, warn) else {
         return Ok(Step::Continue(None));
     };
-    let v = n.pow(m as u32);
+    if n > BigUint::from(1u32)
+        && m != 0
+        && (n.bits() as usize).div_ceil(8) > MAX_POW_BYTES / (m as usize)
+    {
+        return Ok(Step::Continue(None));
+    }
+    let v = n.pow(m);
     Ok(done(nat_lit(chk, &v)))
 }
 
-/// `checkExponent m (warning := warn)`: `m` within `exponentiation.threshold`, else `None`, its
-/// warning under `warn` given to the host (`warn_exponent`).
-fn checked_exponent<C: SimpHost>(chk: &mut Checker<'_, C>, m: &BigUint, warn: bool) -> Option<u64> {
+/// Cap on result byte size for simproc `Nat.pow` / `Int.pow` (256 MiB).
+const MAX_POW_BYTES: usize = 1 << 28;
+
+/// Pure exponent check: fits in `u32` and is `<= threshold` (never truncating `m` mod `2^32`).
+fn checked_u32_exponent(m: &BigUint, threshold: u64) -> Option<u32> {
+    u32::try_from(m).ok().filter(|&k| u64::from(k) <= threshold)
+}
+
+/// `checkExponent m (warning := warn)`: `m` within `exponentiation.threshold` and fitting in
+/// `u32` (never truncating `m` mod `2^32`), else `None`, with `warn_exponent` when `m` exceeds the
+/// threshold under `warn`.
+fn checked_exponent<C: SimpHost>(chk: &mut Checker<'_, C>, m: &BigUint, warn: bool) -> Option<u32> {
     let threshold = C::exponent_threshold(chk);
-    match u64::try_from(m).ok().filter(|&m| m <= threshold) {
-        Some(m) => Some(m),
+    match checked_u32_exponent(m, threshold) {
+        Some(k) => Some(k),
         None => {
-            if warn {
+            if warn && *m > BigUint::from(threshold) {
                 C::warn_exponent(chk, &m.to_u64_digits());
             }
             None
@@ -2188,7 +2203,14 @@ fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) 
     let Some(m) = checked_exponent(chk, &v2, warn) else {
         return Ok(Step::Continue(None));
     };
-    Ok(done(int_to_expr(chk, &v1.pow(m as u32))))
+    let mag = v1.magnitude();
+    if *mag > BigUint::from(1u32)
+        && m != 0
+        && (mag.bits() as usize).div_ceil(8) > MAX_POW_BYTES / (m as usize)
+    {
+        return Ok(Step::Continue(None));
+    }
+    Ok(done(int_to_expr(chk, &v1.pow(m))))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3191,4 +3213,31 @@ fn fin_reduce_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, k: FinCast)
         }
     };
     Ok(done(fin_to_expr(chk, &n2, &v2)))
+}
+
+#[cfg(test)]
+mod exponent_tests {
+    use super::checked_u32_exponent;
+    use num_bigint::BigUint;
+
+    /// spec 027 FR27: simproc exponent checking must reject exponents past `u32::MAX` even when
+    /// `exponentiation.threshold` is raised above `2^32`, never truncating `2^32` to `0`.
+    #[test]
+    fn checked_exponent_rejects_exponents_past_u32() {
+        let hi_threshold = 5_000_000_000u64;
+        assert_eq!(
+            checked_u32_exponent(&BigUint::from(0u64), hi_threshold),
+            Some(0)
+        );
+        assert_eq!(checked_u32_exponent(&BigUint::from(256u64), 256), Some(256));
+        assert_eq!(checked_u32_exponent(&BigUint::from(257u64), 256), None);
+        assert_eq!(
+            checked_u32_exponent(&BigUint::from(1u64 << 32), hi_threshold),
+            None
+        );
+        assert_eq!(
+            checked_u32_exponent(&BigUint::from((1u64 << 32) + 3), hi_threshold),
+            None
+        );
+    }
 }
