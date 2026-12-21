@@ -129,6 +129,10 @@ const EARLY_PROBE: u64 = 16384;
 /// [`EARLY_PROBE`] (spec 014 FR67).
 const EARLY_PROBE_MAX: u64 = 1 << 20;
 
+/// The argument probes that may run out of steps in one lazy delta run before it stops probing
+/// (spec 014 FR68).
+const LAZY_PROBES: u32 = 2;
+
 /// Forms lazy delta keeps from the side it unfolds, to meet the other side on a shared
 /// head (nano-lean's `met_past`).
 const PAST: usize = 4;
@@ -142,17 +146,23 @@ const PAST_PROBE: u64 = 1 << 10;
 /// first side lands on, was not remembered (a CFSG certificate's `Function.update … =?=
 /// runProgram …`: the right side took the four slots, the left side's form was dropped, and
 /// both sides were computed for over 9 minutes and 135 GiB; gruszka-verify, Dec 16).
-#[derive(Default)]
 struct Past {
     /// The left side's forms, met by the right side.
     left: smallvec::SmallVec<[V; PAST]>,
     /// The right side's forms, met by the left side.
     right: smallvec::SmallVec<[V; PAST]>,
+    /// The argument probes of the run that may still run out of steps (spec 014 FR68): once
+    /// [`LAZY_PROBES`] have, the run unfolds without probing.
+    probes: std::cell::Cell<u32>,
 }
 
 impl Past {
     fn new() -> Past {
-        Past::default()
+        Past {
+            left: smallvec::SmallVec::new(),
+            right: smallvec::SmallVec::new(),
+            probes: std::cell::Cell::new(LAZY_PROBES),
+        }
     }
 
     fn is_empty(&self) -> bool {
@@ -657,7 +667,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if self.deq_fail.contains_key(&key) {
                     continue;
                 }
-                if self.probe(PAST_PROBE, |k| k.def_eq_args(cur, p))? == Some(true) {
+                if self.probe_lazy(PAST_PROBE, cur, p, past)? == Some(true) {
                     return Ok(true);
                 }
                 self.deq_fail.insert(key, ());
@@ -764,8 +774,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             let (t0, s0) = (*t_n, *s_n);
                             if self.levels_equiv(lt, ls)
                                 && if args_on_budget(ht) {
-                                    self.probe(EARLY_PROBE, |k| k.def_eq_args(t0, s0))?
-                                        == Some(true)
+                                    self.probe_lazy(EARLY_PROBE, t0, s0, past)? == Some(true)
                                 } else {
                                     self.def_eq_args(t0, s0)?
                                 }
@@ -783,7 +792,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             // the common case where they are equal before both sides are
                             // unfolded (nano-lean's argument probe).
                             let (t0, s0) = (*t_n, *s_n);
-                            let r = self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))?;
+                            let r = self.probe_lazy(ABBREV_PROBE, t0, s0, past)?;
                             if r == Some(true) {
                                 self.refuse_unfolded_as_lean(t0, s0)?;
                                 return Ok(Status::Equal);
@@ -1061,7 +1070,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     let key = pair(*t_n, *s_n);
                     if !self.deq_fail.contains_key(&key) {
                         let (t0, s0) = (*t_n, *s_n);
-                        if self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true) {
+                        if self.probe_lazy(ABBREV_PROBE, t0, s0, &past)? == Some(true) {
                             if closed {
                                 self.refuse_as_lean(t0)?;
                                 self.refuse_as_lean(s0)?;
@@ -1143,6 +1152,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// link, the links past it fell back to unfolding, and each of the n comparisons that unfolding
     /// made probed the chain again, n·EARLY_PROBE steps (the arena's `perf/unit-like-eta-fail`, 18 s
     /// for 20,000 links, AITP 0.07 s).
+    /// An argument probe of a lazy delta run ([`Vk::def_eq_args`] of `t` and `s` within `ticks`
+    /// steps, as [`Vk::probe`]): `None` at once when [`LAZY_PROBES`] of the run's probes ran out of
+    /// steps already (spec 014 FR68). A run unfolds its two sides one step at a time, and a probe
+    /// that runs out at one step is likely to at the next: without the bound, a comparison that
+    /// unfolds a chain (Batteries' `Char.any._proof_1`, `x + 57344 =?= x + 57343 + 1` through
+    /// `Nat.add`'s structural recursion, in a session whose history gave the two sides different
+    /// forms) probed at each of its 57,343 steps until the budget ran out, about 1.7·10^8
+    /// comparisons and 48 s.
+    fn probe_lazy(&mut self, ticks: u64, t: V, s: V, past: &Past) -> R<Option<bool>> {
+        let left = past.probes.get();
+        if left == 0 {
+            return Ok(None);
+        }
+        let r = self.probe(ticks, |k| k.def_eq_args(t, s))?;
+        if r.is_none() {
+            past.probes.set(left - 1);
+        }
+        Ok(r)
+    }
+
     fn probe_early(&mut self, budget: u64, regular: bool, t: V, s: V) -> R<Option<bool>> {
         if !regular {
             return self.probe(budget, |k| k.def_eq_args(t, s));
