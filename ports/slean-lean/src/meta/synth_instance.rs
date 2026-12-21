@@ -631,8 +631,38 @@ fn synth_instance_search(
             })?;
             return Ok(result);
         }
+        if crate::meta::xdecl_census::on() {
+            let reason = cache::miss_reason(m, &raw_key, norm.get().map(|_| &cache_key));
+            crate::meta::xdecl_census::record_miss(reason);
+        }
         trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
+        let census_t = crate::meta::xdecl_census::on().then(std::time::Instant::now);
         let searched = run_search(m);
+        if let Some(t0) = census_t {
+            use lean_types::lean::metavar_context::LocalInstanceApi as _;
+            let lctx = m.lctx().clone();
+            let insts: Vec<Expr> = local_insts.iter().map(|li| li.fvar().clone()).collect();
+            let mut exprs: Vec<&Expr> = vec![&cache_key_type];
+            exprs.extend(insts.iter());
+            let (exact, shape, closed) = crate::meta::xdecl_census::keys(65, &exprs, 0, &lctx);
+            let class: &'static str = match (kind, norm.get().is_some(), local_insts.len() == 0) {
+                (PreprocessKind::NoMVars, true, _) => "synth_miss/NoMVars/norm",
+                (PreprocessKind::NoMVars, false, true) => "synth_miss/NoMVars/closed",
+                (PreprocessKind::NoMVars, false, false) => "synth_miss/NoMVars/locals",
+                (PreprocessKind::MvarsNoOutputParams, true, _) => "synth_miss/MVarsNoOut/norm",
+                (PreprocessKind::MvarsNoOutputParams, false, _) => "synth_miss/MVarsNoOut/raw",
+                _ => "synth_miss/MVarsOut",
+            };
+            let env_id = m.inner().with_state(|s| s.env().as_obj().addr());
+            crate::meta::xdecl_census::record_env(
+                class,
+                exact,
+                shape,
+                closed,
+                t0.elapsed().as_nanos() as u64,
+                env_id,
+            );
+        }
         // spec 023 FR84: a search that ended stuck, kept under the query's key without its
         // metavariables (persisted with the answers: it holds nothing of the query's).
         if let (Err(e), Some(_)) = (&searched, &mkey)
@@ -1307,6 +1337,44 @@ pub mod cache {
                     deps.base_change_log_pos(),
                     deps.base_const_gen().clone(),
                 ))
+    }
+
+    /// Measurement only: why a query missed both tiers.
+    pub fn miss_reason(
+        m: &mut MetaM<'_>,
+        raw: &SynthInstanceCacheKey,
+        norm: Option<&SynthInstanceCacheKey>,
+    ) -> &'static str {
+        let opts = m.options().clone();
+        let env = m.env();
+        let transient = m.with_state(|s| s.cache().synth_instance().clone());
+        let persistent = crate::meta::cache_keys::exports::environment_synth_cache(&env);
+        let (mut seen, mut opt_bad, mut ext_bad, mut log_bad) = (false, false, false, false);
+        for key in [Some(raw), norm].into_iter().flatten() {
+            for c in [&transient, &persistent] {
+                if let Some(es) = c.find(key) {
+                    for e in es.iter() {
+                        seen = true;
+                        let d = e.deps();
+                        if !valid_option_accesses(&opts, d) {
+                            opt_bad = true;
+                        } else if !d.ext_gens().iter().all(|g| {
+                            crate::env::environment::env_ext_get_gen_at(&env, g.fst()) == *g.snd()
+                        }) {
+                            ext_bad = true;
+                        } else {
+                            log_bad = true;
+                        }
+                    }
+                }
+            }
+        }
+        match (seen, ext_bad, log_bad, opt_bad) {
+            (false, ..) => "absent",
+            (true, true, _, _) => "ext_gen",
+            (true, false, true, _) => "decl_log",
+            _ => "options",
+        }
     }
 
     /// `RecordedDeps.mergeInto child parent`.

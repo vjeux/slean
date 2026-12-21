@@ -123,6 +123,7 @@ pub mod unification_hint;
 pub mod util_diff;
 pub mod whnf;
 pub mod whnf_shadow;
+pub(crate) mod xdecl_census;
 
 pub mod options_startup;
 pub mod term;

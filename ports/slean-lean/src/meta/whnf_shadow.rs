@@ -6191,6 +6191,57 @@ fn shadow_at(
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ngen: Option<(Name, u64)>,
 ) -> Option<Promotion> {
+    if !super::xdecl_census::on() {
+        return shadow_at_inner(m, class, input, want, mctx, ngen);
+    }
+    use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
+    let other: &Expr = match &want {
+        Want::Native(o) | Want::Check(o) | Want::NativeTerm(o) => o,
+        Want::Rewrite(o, _, _) | Want::KAbstract(o, _) => o,
+    };
+    let cfg = m.context().keyed_config().key();
+    let lctx = m.lctx().clone();
+    let kind = match &want {
+        Want::Native(_) => 0u64,
+        Want::Rewrite(..) => 1,
+        Want::Check(_) => 2,
+        Want::NativeTerm(_) => 3,
+        Want::KAbstract(..) => 4,
+    };
+    let (exact, shape, closed) =
+        super::xdecl_census::keys(class as u64 * 8 + kind, &[input, other], cfg, &lctx);
+    let name: &'static str = match (class, kind) {
+        (Class::Whnf, _) => "whnf",
+        (Class::WhnfCore, _) => "whnfCore",
+        (Class::DefEq, 0) => "isDefEq",
+        (Class::DefEqMVars, 0) => "isDefEq(mvars)",
+        (_, 1) => "rewrite",
+        (_, 2) => "check",
+        (_, 4) => "kabstract",
+        _ => "other",
+    };
+    let t = std::time::Instant::now();
+    let r = shadow_at_inner(m, class, input, want, mctx, ngen);
+    let env_id = m.inner().with_state(|s| s.env().as_obj().addr());
+    super::xdecl_census::record_env(
+        name,
+        exact,
+        shape,
+        closed,
+        t.elapsed().as_nanos() as u64,
+        env_id,
+    );
+    r
+}
+
+fn shadow_at_inner(
+    m: &MetaM<'_>,
+    class: Class,
+    input: &Expr,
+    want: Want<'_>,
+    mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
+    ngen: Option<(Name, u64)>,
+) -> Option<Promotion> {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
     let custom = m.context().custom_can_unfold_predicate_q().get().is_some();

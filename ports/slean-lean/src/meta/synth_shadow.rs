@@ -884,6 +884,59 @@ pub(crate) fn native_main(
     before: lean_types::lean::metavar_context::MetavarContext,
     ngen_before: lean_types::init::meta_types::NameGenerator,
 ) -> crate::meta::imports::MetaResult<Native> {
+    if !super::super::xdecl_census::on() {
+        return native_main_inner(
+            m,
+            lean_key,
+            key_ty,
+            ty,
+            max_result_size,
+            before,
+            ngen_before,
+        );
+    }
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let lctx = m.lctx().clone();
+    let insts: Vec<Expr> = m
+        .local_instances()
+        .iter()
+        .map(|li| li.fvar().clone())
+        .collect();
+    let mut exprs: Vec<&Expr> = vec![key_ty];
+    exprs.extend(insts.iter());
+    let depth = m.ctx().synth_pending_depth().to_small().unwrap_or(0) as u64;
+    let (exact, shape, closed) = super::super::xdecl_census::keys(64, &exprs, depth, &lctx);
+    let t = std::time::Instant::now();
+    let r = native_main_inner(
+        m,
+        lean_key,
+        key_ty,
+        ty,
+        max_result_size,
+        before,
+        ngen_before,
+    );
+    let env_id = m.inner().with_state(|s| s.env().as_obj().addr());
+    super::super::xdecl_census::record_env(
+        "synth",
+        exact,
+        shape,
+        closed,
+        t.elapsed().as_nanos() as u64,
+        env_id,
+    );
+    r
+}
+
+fn native_main_inner(
+    m: &mut MetaM<'_>,
+    lean_key: &lean_types::lean::meta::basic::SynthInstanceCacheKey,
+    key_ty: &Expr,
+    ty: &Expr,
+    max_result_size: usize,
+    before: lean_types::lean::metavar_context::MetavarContext,
+    ngen_before: lean_types::init::meta_types::NameGenerator,
+) -> crate::meta::imports::MetaResult<Native> {
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
