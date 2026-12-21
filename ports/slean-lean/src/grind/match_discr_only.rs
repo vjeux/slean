@@ -101,11 +101,6 @@ pub fn entry_mark_as_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<E
     mark_as_simp_match_discrs_only(m, e)
 }
 
-/// `isSimpMatchDiscrsOnly`'s C entry signature.
-pub fn entry_is_simp_match_discrs_only(e: &Expr) -> bool {
-    is_simp_match_discrs_only(e)
-}
-
 /// `reduceSimpMatchDiscrsOnly`'s C entry signature.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.reduceSimpMatchDiscrsOnly",
@@ -116,11 +111,6 @@ pub fn entry_is_simp_match_discrs_only(e: &Expr) -> bool {
 #[lean_obj::lean_export("Lean.Meta.Grind.reduceSimpMatchDiscrsOnly", boxed)]
 pub fn entry_reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     reduce_simp_match_discrs_only(m, e)
-}
-
-/// `eraseSimpMatchDiscrsOnly`'s C entry signature.
-pub fn entry_erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> {
-    erase_simp_match_discrs_only(m, e)
 }
 
 /// `addSimpMatchDiscrsOnly s`: `reduceSimpMatchDiscrsOnly` added as a pre simproc.

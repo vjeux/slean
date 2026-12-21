@@ -165,11 +165,6 @@ pub fn elab_m_frame(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    pub fn transfer_hyp_names(m: &mut MetaM<'_>, p: Expr, p_prime: Expr) -> MetaResult<Expr> {
-        crate::tactic_do::util::init();
-        super::transfer_hyp_names(m, &p, &p_prime)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mframe",
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMFrame",

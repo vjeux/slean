@@ -201,34 +201,6 @@ pub mod exports {
         super::get_mutual_induct_name(&decl_name, unfolding)
     }
 
-    pub fn get_fun_induct_q(
-        c: &mut CoreM<'_>,
-        unfolding: bool,
-        cases: bool,
-        decl_name: Name,
-    ) -> MetaResult<lean_types::Option<Name>> {
-        crate::tactic::init_ports();
-        Ok(
-            match super::get_fun_induct_q(c, unfolding, cases, &decl_name)? {
-                Some(n) => lean_types::Option::some(n),
-                None => lean_types::Option::none(),
-            },
-        )
-    }
-
-    pub fn get_fun_ind_info_for_induct_q(
-        c: &mut CoreM<'_>,
-        induct_name: Name,
-    ) -> MetaResult<lean_types::Option<FunIndInfo>> {
-        crate::tactic::init_ports();
-        Ok(
-            match super::get_fun_ind_info_for_induct_q(c, &induct_name)? {
-                Some(i) => lean_types::Option::some(i),
-                None => lean_types::Option::none(),
-            },
-        )
-    }
-
     pub fn get_fun_ind_info_q(
         c: &mut CoreM<'_>,
         cases: bool,

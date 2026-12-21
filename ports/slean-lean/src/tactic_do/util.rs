@@ -60,11 +60,6 @@ pub fn mk_const2(c: &Name, u: &Level, v: &Level) -> Expr {
     )
 }
 
-/// `mkConst c us`.
-pub fn mk_const_levels(c: &Name, us: &List<Level>) -> Expr {
-    Expr::r#const(c.clone(), us.clone())
-}
-
 /// `mkAppN f args`.
 pub fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().cloned().fold(f, Expr::app)

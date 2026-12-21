@@ -429,10 +429,6 @@ pub mod exports {
         super::ensure_bv_decide(c)
     }
 
-    pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
-        super::get_src_dir(m)
-    }
-
     pub fn bv_check_mk_context(
         m: &mut TermM<'_>,
         lrat_path: FilePath,
@@ -458,10 +454,6 @@ pub mod exports {
         warn: Obj,
     ) -> TacticResult<()> {
         super::eval_bv_check(g, target, ctx, warn)
-    }
-
-    pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
-        super::get_lrat_file_name(m)
     }
 
     pub fn bv_trace_mk_context(

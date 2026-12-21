@@ -471,21 +471,6 @@ pub fn set_motive_arg(
     Ok(())
 }
 
-/// `ElimApp.getAltNumFields elimInfo altName`.
-pub fn get_alt_num_fields(
-    m: &mut MetaM<'_>,
-    elim_info: &ElimInfo,
-    alt_name: &Name,
-) -> MetaResult<usize> {
-    for a in elim_info.alts_info().iter() {
-        if calls::name_beq(a.name(), alt_name) {
-            return Ok(small(a.num_fields()));
-        }
-    }
-    let msg = m!("Unknown alternative name `", alt_name.clone(), "`");
-    throw_error(m, msg)
-}
-
 /// `ElimApp.getNumExplicitFields altMVarId numFields`: how many of the fields `introN` names
 /// without `@` (the explicit and `let`-bound ones).
 #[allow(unreachable_code)]
@@ -528,15 +513,6 @@ pub fn get_alts_of_induction_alts(induction_alts: &Syntax) -> Vec<Syntax> {
         .iter()
         .cloned()
         .collect()
-}
-
-/// `getOptPreTacOfOptInductionAlts optInductionAlts`.
-pub fn get_opt_pre_tac_of_opt_induction_alts(opt: &Syntax) -> Syntax {
-    if syntax::is_none(opt) {
-        slean_init::core_data::init::prelude::mk_null_node(LArray::new())
-    } else {
-        syntax::arg(&syntax::arg(opt, 0), 1)
-    }
 }
 
 /// `shouldExpandAlt alt`: several left-hand sides, or no right-hand side.
@@ -644,39 +620,6 @@ pub fn expand_induction_q(induction: &Syntax) -> Option<Syntax> {
         pos,
         slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![alts2])),
     ))
-}
-
-/// `checkAltsOfOptInductionAlts optInductionAlts`: at most one wildcard alternative, without
-/// variable names.
-pub fn check_alts_of_opt_induction_alts(t: &mut TacticM<'_>, opt: &Syntax) -> TacticResult<()> {
-    if syntax::is_none(opt) {
-        return Ok(());
-    }
-    let mut found = false;
-    for alt in get_alts_of_induction_alts(&syntax::arg(opt, 0)) {
-        if is_alt_wildcard(&alt) {
-            if !get_alt_vars(&alt).is_empty() {
-                return calls::throw_error_at(
-                    meta(t),
-                    &alt,
-                    calls::string_to_message_data(
-                        "The wildcard alternative `| _ => ...` must not specify variable names",
-                    ),
-                );
-            }
-            if found {
-                return calls::throw_error_at(
-                    meta(t),
-                    &alt,
-                    calls::string_to_message_data(
-                        "More than one wildcard alternative `| _ => ...` used",
-                    ),
-                );
-            }
-            found = true;
-        }
-    }
-    Ok(())
 }
 
 /// `getInductiveValFromMajor induction major`.
@@ -1313,38 +1256,6 @@ pub mod exports {
         ))
     }
 
-    pub fn eval_induction_core(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-        elim_info: ElimInfo,
-        targets: LArray<Expr>,
-        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let targets: Vec<Expr> = targets.iter().cloned().collect();
-        let to_tag: Vec<_> = to_tag
-            .iter()
-            .map(|p| (p.fst().clone(), p.snd().clone()))
-            .collect();
-        super::eval_induction_core(t, &stx, &elim_info, &targets, to_tag)
-    }
-
-    pub fn eval_cases_core(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-        elim_info: ElimInfo,
-        targets: LArray<Expr>,
-        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let targets: Vec<Expr> = targets.iter().cloned().collect();
-        let to_tag: Vec<_> = to_tag
-            .iter()
-            .map(|p| (p.fst().clone(), p.snd().clone()))
-            .collect();
-        super::eval_cases_core(t, &stx, &elim_info, &targets, to_tag)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.ElimApp.mkElimApp", boxed)]
     pub fn mk_elim_app(
         t: &mut TermM<'_>,
@@ -1371,28 +1282,11 @@ pub mod exports {
         super::set_motive_arg(m, &mvar_id, &motive_arg, &targets, &complex)
     }
 
-    pub fn expand_induction_q(stx: Syntax) -> lean_types::Option<Syntax> {
-        crate::tactic::init_ports();
-        match super::expand_induction_q(&stx) {
-            Some(s) => lean_types::Option::some(s),
-            None => lean_types::Option::none(),
-        }
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.checkInductionTargets", boxed)]
     pub fn check_induction_targets(m: &mut MetaM<'_>, targets: &LArray<Expr>) -> MetaResult<()> {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
         super::check_induction_targets(m, &targets)
-    }
-
-    pub fn generalize_targets(
-        t: &mut TacticM<'_>,
-        exprs: LArray<Expr>,
-    ) -> TacticResult<LArray<Expr>> {
-        crate::tactic::init_ports();
-        let exprs: Vec<Expr> = exprs.iter().cloned().collect();
-        Ok(LArray::from_vec(super::generalize_targets(t, &exprs)?))
     }
 
     #[lean_obj::lean_export(
@@ -1408,20 +1302,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
         super::get_elim_name_info(t, opt_elim_id, &targets, induction)
-    }
-
-    pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: Syntax) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::elab_term_for_elim(t, &stx)
-    }
-
-    pub fn get_inductive_val_from_major(
-        t: &mut TacticM<'_>,
-        induction: bool,
-        major: Expr,
-    ) -> TacticResult<InductiveVal> {
-        crate::tactic::init_ports();
-        super::get_inductive_val_from_major(t, induction, &major)
     }
 }
 
@@ -2886,314 +2766,11 @@ fn eval_alts_apply_pre_tac(
 }
 
 /// Entries for `ElimApp.evalAlts` and its local functions (`ports.txt`).
-pub mod eval_alts_exports {
-    use super::*;
-
-    fn tags(
-        to_tag: &LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-    ) -> Vec<(Syntax, FVarId)> {
-        to_tag
-            .iter()
-            .map(|p| {
-                (
-                    Syntax::from_obj(p.fst().clone().into_obj()),
-                    p.snd().clone(),
-                )
-            })
-            .collect()
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn eval_alts(
-        t: &mut TacticM<'_>,
-        elim_info: ElimInfo,
-        alts: LArray<Alt>,
-        opt_pre_tac: Syntax,
-        alt_stxs_q: lean_types::Option<LArray<Syntax>>,
-        mk_info: lean_obj::Obj,
-        tac_stx: Syntax,
-        num_eqs: Nat,
-        generalized: LArray<FVarId>,
-        to_clear: LArray<FVarId>,
-        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let alt_stxs_q = alt_stxs_q.get().map(|a| a.iter().cloned().collect());
-        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
-        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
-        super::eval_alts(
-            t,
-            &elim_info,
-            alts.iter().cloned().collect(),
-            &opt_pre_tac,
-            alt_stxs_q,
-            mk_info,
-            &tac_stx,
-            small(&num_eqs),
-            &generalized,
-            &to_clear,
-            &tags(&to_tag),
-        )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn go_with_info(
-        t: &mut TacticM<'_>,
-        elim_info: ElimInfo,
-        alts: LArray<Alt>,
-        opt_pre_tac: Syntax,
-        alt_stxs_q: lean_types::Option<LArray<Syntax>>,
-        tac_stx: Syntax,
-        num_eqs: Nat,
-        generalized: LArray<FVarId>,
-        to_clear: LArray<FVarId>,
-        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-    ) -> TacticResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        let alt_stxs_q: Option<Vec<Syntax>> = alt_stxs_q.get().map(|a| a.iter().cloned().collect());
-        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
-        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
-        let to_tag = tags(&to_tag);
-        let env = EvalAltsEnv {
-            elim_info: &elim_info,
-            opt_pre_tac: &opt_pre_tac,
-            alt_stxs_q: &alt_stxs_q,
-            tac_stx: &tac_stx,
-            num_eqs: small(&num_eqs),
-            generalized: &generalized,
-            to_clear: &to_clear,
-            to_tag: &to_tag,
-        };
-        eval_alts_go_with_info(t, &env, alts.iter().cloned().collect()).map(List::from_vec)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn go_with_incremental(
-        t: &mut TacticM<'_>,
-        elim_info: ElimInfo,
-        alts: LArray<Alt>,
-        opt_pre_tac: Syntax,
-        alt_stxs_q: lean_types::Option<LArray<Syntax>>,
-        tac_stx: Syntax,
-        num_eqs: Nat,
-        generalized: LArray<FVarId>,
-        to_clear: LArray<FVarId>,
-        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-        tac_snaps: LArray<
-            lean_types::lean::language::basic::SnapshotBundle<
-                lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
-            >,
-        >,
-    ) -> TacticResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        let alt_stxs_q: Option<Vec<Syntax>> = alt_stxs_q.get().map(|a| a.iter().cloned().collect());
-        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
-        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
-        let to_tag = tags(&to_tag);
-        let env = EvalAltsEnv {
-            elim_info: &elim_info,
-            opt_pre_tac: &opt_pre_tac,
-            alt_stxs_q: &alt_stxs_q,
-            tac_stx: &tac_stx,
-            num_eqs: small(&num_eqs),
-            generalized: &generalized,
-            to_clear: &to_clear,
-            to_tag: &to_tag,
-        };
-        eval_alts_go_with_incremental(
-            t,
-            &env,
-            alts.iter().cloned().collect(),
-            tac_snaps.iter().cloned().collect(),
-        )
-        .map(List::from_vec)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn apply_alt_stx(
-        t: &mut TacticM<'_>,
-        elim_info: &ElimInfo,
-        opt_pre_tac: &Syntax,
-        num_eqs: Nat,
-        generalized: LArray<FVarId>,
-        to_clear: &LArray<FVarId>,
-        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-        tac_snaps: &LArray<
-            lean_types::lean::language::basic::SnapshotBundle<
-                lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
-            >,
-        >,
-        alt_stxs: LArray<Syntax>,
-        alt_stx_idx: Nat,
-        alt_stx: Syntax,
-        alt: Alt,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
-        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
-        let to_tag = tags(&to_tag);
-        // `applyAltStx` reads neither `altStxs?` nor `tacStx`.
-        let (no_alts, no_stx) = (None, Syntax::missing());
-        let env = EvalAltsEnv {
-            elim_info,
-            opt_pre_tac,
-            alt_stxs_q: &no_alts,
-            tac_stx: &no_stx,
-            num_eqs: small(&num_eqs),
-            generalized: &generalized,
-            to_clear: &to_clear,
-            to_tag: &to_tag,
-        };
-        let tac_snaps: Vec<_> = tac_snaps.iter().cloned().collect();
-        let alt_stxs: Vec<Syntax> = alt_stxs.iter().cloned().collect();
-        eval_alts_apply_alt_stx(
-            t,
-            &env,
-            &tac_snaps,
-            &alt_stxs,
-            small(&alt_stx_idx),
-            &alt_stx,
-            &alt,
-        )
-    }
-
-    pub fn apply_pre_tac(
-        t: &mut TacticM<'_>,
-        opt_pre_tac: &Syntax,
-        mvar_id: MVarId,
-    ) -> TacticResult<lean_types::Option<List<MVarId>>> {
-        crate::tactic::init_ports();
-        let (no_alts, no_stx) = (None, Syntax::missing());
-        let env = EvalAltsEnv {
-            elim_info: &crate::lean_globals::lean::meta::tactic::elim_info::INST_INHABITED_ELIM_INFO_DEFAULT
-                .get()
-                .clone(),
-            opt_pre_tac,
-            alt_stxs_q: &no_alts,
-            tac_stx: &no_stx,
-            num_eqs: 0,
-            generalized: &[],
-            to_clear: &[],
-            to_tag: &[],
-        };
-        Ok(lean_types::Option::from_option(
-            eval_alts_apply_pre_tac(t, &env, &mvar_id)?.map(List::from_vec),
-        ))
-    }
-}
+pub mod eval_alts_exports {}
 
 /// Entries for the alternative-syntax helpers and the other pure helpers (`ports.txt`).
 pub mod helper_exports {
     use super::*;
-
-    pub fn get_alt_lhses(alt: &Syntax) -> Syntax {
-        super::get_alt_lhses(alt)
-    }
-
-    pub fn get_first_alt_lhs(alt: &Syntax) -> Syntax {
-        super::get_first_alt_lhs(alt)
-    }
-
-    pub fn get_alt_name_q(alt: &Syntax) -> lean_types::Option<Name> {
-        lean_types::Option::from_option(super::get_alt_name_q(alt))
-    }
-
-    pub fn is_alt_wildcard(alt: &Syntax) -> bool {
-        super::is_alt_wildcard(alt)
-    }
-
-    pub fn get_alt_name_stx(alt: &Syntax) -> Syntax {
-        super::get_alt_name_stx(alt)
-    }
-
-    pub fn alt_has_explicit_modifier(alt: &Syntax) -> bool {
-        super::alt_has_explicit_modifier(alt)
-    }
-
-    pub fn get_alt_vars(alt: &Syntax) -> LArray<Syntax> {
-        LArray::from_vec(super::get_alt_vars(alt))
-    }
-
-    pub fn has_alt_rhs(alt: &Syntax) -> bool {
-        super::has_alt_rhs(alt)
-    }
-
-    pub fn get_alt_rhs(alt: &Syntax) -> Syntax {
-        super::get_alt_rhs(alt)
-    }
-
-    pub fn get_alt_d_arrow(alt: &Syntax) -> Syntax {
-        super::get_alt_d_arrow(alt)
-    }
-
-    pub fn is_hole_rhs(rhs: Syntax) -> bool {
-        super::is_hole_rhs(&rhs)
-    }
-
-    pub fn get_alts_of_induction_alts(induction_alts: &Syntax) -> LArray<Syntax> {
-        LArray::from_vec(super::get_alts_of_induction_alts(induction_alts))
-    }
-
-    pub fn get_opt_pre_tac_of_opt_induction_alts(opt: &Syntax) -> Syntax {
-        super::get_opt_pre_tac_of_opt_induction_alts(opt)
-    }
-
-    pub fn should_expand_alt(alt: &Syntax) -> bool {
-        super::should_expand_alt(alt)
-    }
-
-    pub fn expand_alt_q(alt: Syntax) -> lean_types::Option<LArray<Syntax>> {
-        lean_types::Option::from_option(super::expand_alt_q(&alt).map(LArray::from_vec))
-    }
-
-    pub fn expand_induction_alts_q(induction_alts: Syntax) -> lean_types::Option<Syntax> {
-        lean_types::Option::from_option(super::expand_induction_alts_q(&induction_alts))
-    }
-
-    pub fn induction_alts_pos(stx: Syntax) -> Nat {
-        Nat::from_u64(super::induction_alts_pos(&stx) as u64)
-    }
-
-    pub fn check_alts_of_opt_induction_alts(t: &mut TacticM<'_>, opt: &Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::check_alts_of_opt_induction_alts(t, opt)
-    }
-
-    pub fn should_generalize_target(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::should_generalize_target(m, &e)
-    }
-
-    pub fn mk_initial_tactic_info_for_induction(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-    ) -> TacticResult<lean_obj::Obj> {
-        crate::tactic::init_ports();
-        Ok(super::mk_initial_tactic_info_for_induction(t, &stx))
-    }
-
-    pub fn check_for_induction_with_no_alts(
-        t: &mut TacticM<'_>,
-        tactic_kind: lean_obj::LString,
-        opt: &Syntax,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::check_for_induction_with_no_alts(t, tactic_kind.as_str(), opt)
-    }
-
-    pub fn throw_missing_eliminator(t: &mut TacticM<'_>, induction: bool) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::throw_missing_eliminator(t, induction)
-    }
-
-    pub fn throw_unsupported_induction_type(
-        t: &mut TacticM<'_>,
-        name: Name,
-        kind: lean_obj::LString,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::throw_unsupported_induction_type(t, &name, kind.as_str())
-    }
 
     pub fn generalize_vars(
         t: &mut TacticM<'_>,
@@ -3207,103 +2784,11 @@ pub mod helper_exports {
         let (fvars, g) = super::generalize_vars(t, &mvar_id, &stx, &targets, &elim_expr)?;
         Ok(lean_types::Prod::new(LArray::from_vec(fvars), g))
     }
-
-    pub fn get_alt_num_fields(
-        t: &mut lean_types::monad::TermM<'_>,
-        elim_info: &ElimInfo,
-        alt_name: Name,
-    ) -> TacticResult<Nat> {
-        crate::tactic::init_ports();
-        super::get_alt_num_fields_term(t, elim_info, &alt_name).map(|n| Nat::from_u64(n as u64))
-    }
-
-    pub fn save_alt_vars_info(
-        t: &mut lean_types::monad::TermM<'_>,
-        alt_mvar_id: MVarId,
-        alt_stx: &Syntax,
-        fvar_ids: LArray<FVarId>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let fvars: Vec<FVarId> = fvar_ids.iter().cloned().collect();
-        super::save_alt_vars_info(t, &alt_mvar_id, alt_stx, &fvars)
-    }
-
-    pub fn with_alts_of_opt_induction_alts(
-        t: &mut TacticM<'_>,
-        opt: Syntax,
-        cont: lean_obj::Obj,
-    ) -> TacticResult<lean_obj::Obj> {
-        crate::tactic::init_ports();
-        super::with_alts_of_opt_induction_alts(t, &opt, cont)
-    }
-
-    pub fn with_alts_of_opt_induction_alts_split(opt: &lean_obj::Obj) -> lean_obj::Obj {
-        let (a, b) = super::with_alts_of_opt_induction_alts_split(&Syntax::from_obj(opt.clone()));
-        lean_types::Prod::new(a, b).into_obj()
-    }
-
-    pub fn get_num_explicit_fields(
-        m: &mut MetaM<'_>,
-        alt_mvar_id: MVarId,
-        num_fields: Nat,
-    ) -> MetaResult<Nat> {
-        crate::tactic::init_ports();
-        let n = num_fields.to_small().unwrap_or(usize::MAX);
-        super::get_num_explicit_fields(m, &alt_mvar_id, n).map(|k| Nat::from_u64(k as u64))
-    }
 }
 
 /// Entries for the generated exports of the entry points (`ports.txt`).
 pub mod entry_exports {
     use super::*;
-
-    pub fn eval_alt(
-        t: &mut TacticM<'_>,
-        mvar_id: MVarId,
-        alt: Syntax,
-        add_info: lean_obj::Obj,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_alt(t, &mvar_id, &alt, add_info)
-    }
-
-    pub fn check_alt_names(
-        t: &mut TacticM<'_>,
-        alts: &LArray<Alt>,
-        alts_syntax: &LArray<Syntax>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let a: Vec<Alt> = alts.iter().cloned().collect();
-        let s: Vec<Syntax> = alts_syntax.iter().cloned().collect();
-        super::check_alt_names(t, &a, &s)
-    }
-
-    pub fn get_user_generalizing_fvar_ids(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-    ) -> TacticResult<LArray<FVarId>> {
-        crate::tactic::init_ports();
-        super::get_user_generalizing_fvar_ids(t, &stx).map(LArray::from_vec)
-    }
-
-    pub fn elab_fun_target_call(
-        t: &mut TacticM<'_>,
-        cases: bool,
-        stx: Syntax,
-    ) -> TacticResult<Expr> {
-        crate::tactic::init_ports();
-        super::elab_fun_target_call(t, cases, &stx)
-    }
-
-    pub fn elab_fun_target(
-        t: &mut TacticM<'_>,
-        cases: bool,
-        stx: Syntax,
-    ) -> TacticResult<lean_types::Prod<ElimInfo, LArray<Expr>>> {
-        crate::tactic::init_ports();
-        super::elab_fun_target(t, cases, &stx)
-            .map(|(e, ts)| lean_types::Prod::new(e, LArray::from_vec(ts)))
-    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.induction",

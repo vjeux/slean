@@ -58,13 +58,6 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
     crate::grind::goal_types::modify_solver_state(g, id, |s| f(State::from_obj(s)).into_obj());
 }
 
-/// `modify' f` with a Lean closure `f`.
-pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
-    Ok(())
-}
-
 /// `LinearM.run structId x`.
 pub fn run<R>(
     g: &mut GoalM<'_>,
@@ -107,13 +100,6 @@ pub fn modify_struct_with(m: &mut LinearM<'_>, f: impl FnOnce(Struct) -> Struct)
         }
         s.with_structs(LArray::from_vec(structs))
     });
-}
-
-/// `modifyStruct f` with a Lean closure `f`.
-pub fn modify_struct(m: &mut LinearM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
-    Ok(())
 }
 
 fn throw_not_ring<T>(m: &mut LinearM<'_>) -> Res<T> {
@@ -640,38 +626,6 @@ pub fn linear_m_get_ring(
         None => crate::grind::arith::linear::linear_m::entry_throw_not_comm_ring(m)
             .map(lean_types::lean::meta::sym::arith::types::Ring::from_obj),
     }
-}
-
-/// `getRingCore?`'s C entry signature.
-pub fn entry_get_ring_core_q(
-    g: &mut GoalM<'_>,
-    ring_id: LOption<Nat>,
-) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
-    Ok(LOption::from_option(get_ring_core_q(
-        g,
-        ring_id.get().cloned(),
-    )?))
-}
-
-/// `getRing?`'s C entry signature.
-pub fn entry_get_ring_q(
-    m: &mut LinearM<'_>,
-) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
-    Ok(LOption::from_option(get_ring_q(m)?))
-}
-
-/// `LinearM.run`'s C entry signature (`x` a Lean `LinearM α`).
-pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    run(g, struct_id, |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
-}
-
-/// `throwNotRing` (`LinearM.lean`).
-pub fn entry_throw_not_ring(m: &mut LinearM<'_>) -> Res<Obj> {
-    throw_not_ring(m)
 }
 
 /// `throwNotCommRing` (`LinearM.lean`).

@@ -119,11 +119,6 @@ pub fn congr_hash(enodes: &Obj, e: &Expr) -> u64 {
     }
 }
 
-/// `congrHash`'s C entry signature.
-pub fn entry_congr_hash(enodes: &Obj, e: Expr) -> u64 {
-    congr_hash(enodes, &e)
-}
-
 /// `isCongruent enodes e₁ e₂` (private): `e₁` and `e₂` are congruent under the current roots.
 pub fn is_congruent(enodes: &Obj, e1: &Expr, e2: &Expr) -> bool {
     if let ExprView::ForallE {
@@ -193,9 +188,4 @@ pub fn is_congruent(enodes: &Obj, e1: &Expr, e2: &Expr) -> bool {
             _ => return has_same_root(enodes, x, y),
         }
     }
-}
-
-/// `isCongruent`'s C entry signature.
-pub fn entry_is_congruent(enodes: &Obj, e1: Expr, e2: Expr) -> bool {
-    is_congruent(enodes, &e1, &e2)
 }

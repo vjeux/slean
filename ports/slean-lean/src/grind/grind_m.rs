@@ -42,11 +42,6 @@ pub fn cheap_cases_only(m: &mut GrindM<'_>) -> Res<bool> {
     Ok(ctx(m).cheap_cases())
 }
 
-/// `reportMVarInternalization`.
-pub fn report_mvar_internalization(m: &mut GrindM<'_>) -> Res<bool> {
-    Ok(ctx(m).report_m_var_issue())
-}
-
 /// `getSymbolPriorities`.
 pub fn get_symbol_priorities(m: &mut GrindM<'_>) -> Res<SymbolPriorities> {
     Ok(ctx(m).sym_prios().clone())

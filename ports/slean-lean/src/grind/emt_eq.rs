@@ -463,11 +463,6 @@ fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
     })
 }
 
-/// `EMatchTheoremKind.isEqLhs k`.
-pub fn is_eq_lhs(k: &EMatchTheoremKind) -> bool {
-    matches!(k.view(), EMatchTheoremKindView::EqLhs { .. })
-}
-
 /// `EMatchTheoremKind.isDefault k`.
 pub fn is_default(k: &EMatchTheoremKind) -> bool {
     matches!(k.view(), EMatchTheoremKindView::Default { .. })
@@ -543,40 +538,14 @@ pub fn mk_ematch_eq_theorems_for_def_q(
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `splitWhileForbidden`'s C entry signature.
-pub fn entry_split_while_forbidden(pat: Expr) -> List<Expr> {
-    List::from_vec(split_while_forbidden(&pat))
-}
-
-/// `toAttributeCore`'s C entry signature.
-pub fn entry_to_attribute_core(k: &EMatchTheoremKind) -> LString {
-    LString::new(to_attribute_core(k))
-}
-
 /// `toAttribute`'s C entry signature.
 pub fn entry_to_attribute(k: &EMatchTheoremKind, min_indexable: bool) -> LString {
     LString::new(&to_attribute(k, min_indexable))
 }
 
-/// `explainFailure`'s C entry signature.
-pub fn entry_explain_failure(k: &EMatchTheoremKind) -> LString {
-    // not a Lean exception: pure, its error a `panic!`'s default.
-    LString::new(explain_failure(k).unwrap_or(""))
-}
-
 /// `inferEMatchProofType`'s C entry signature.
 pub fn entry_infer_ematch_proof_type(m: &mut MetaM<'_>, proof: Expr, r#gen: bool) -> Res<Expr> {
     infer_ematch_proof_type(m, &proof, r#gen)
-}
-
-/// `getProofFor`'s C entry signature.
-pub fn entry_get_proof_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
-    get_proof_for(m, &decl_name)
-}
-
-/// `preprocessMatchCongrEqType`'s C entry signature.
-pub fn entry_preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
-    preprocess_match_congr_eq_type(m, ty)
 }
 
 crate::name! {
@@ -667,9 +636,4 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             lean_types::lean::expr::BinderInfo::Implicit,
         )
     })
-}
-
-/// `detectGeneralizedPatterns?`'s C entry signature.
-pub fn entry_detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
-    detect_generalized_patterns_q(m, ty)
 }

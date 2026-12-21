@@ -458,18 +458,6 @@ pub mod exports {
         LOption::from_option(r.map(|(a, b)| Prod::new(a, b)))
     }
 
-    pub fn m_specialize_imp_stateful(
-        t: &mut TacticM<'_>,
-        p: Expr,
-        qr: Expr,
-        arg: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<LOption<Prod<Expr, Expr>>> {
-        use lean_types::init::prelude::TSyntaxApi;
-        let arg = arg.raw().clone();
-        crate::tactic_do::util::init();
-        Ok(opt(super::m_specialize_imp_stateful(t, &p, &qr, &arg)?))
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mSpecializeImpPure", boxed)]
     pub fn m_specialize_imp_pure(
         t: &mut TacticM<'_>,

@@ -11,20 +11,17 @@ use crate::core::rt::message::{of_expr, of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;
 use crate::name;
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{LArray, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::lean::meta::tactic::grind::extension::{
     EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, ExtensionState, ExtensionStateApi,
-    SymbolPriorities, SymbolPrioritiesApi,
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, Theorems};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
-use slean_rt::containers::phash_map::PersistentHashMapExt;
 
 name! {
     OFFSET = "Lean.Grind.offset",
@@ -66,14 +63,6 @@ pub fn ematch_theorem_get_proof_with_fresh_mvar_levels(
             LArray::from_vec(lvls),
         ),
     )
-}
-
-/// `EMatchTheorem.getProofWithFreshMVarLevels`'s C entry signature.
-pub fn entry_ematch_theorem_get_proof_with_fresh_mvar_levels(
-    m: &mut MetaM<'_>,
-    thm: EMatchTheorem,
-) -> Res<Expr> {
-    ematch_theorem_get_proof_with_fresh_mvar_levels(m, &thm)
 }
 
 /// `isAtomicPattern e` (private): a bound variable, the don't-care pattern or a ground pattern.
@@ -130,17 +119,6 @@ pub fn pp_pattern(pattern: &Expr) -> MessageData {
 /// `ppPattern`'s C entry signature.
 pub fn entry_pp_pattern(pattern: Expr) -> MessageData {
     pp_pattern(&pattern)
-}
-
-/// `SymbolPriorities.contains s declName`.
-pub fn symbol_priorities_contains(s: &SymbolPriorities, decl_name: &Name) -> bool {
-    PersistentHashMap::<Name, Nat>::cast_ref(s.map()).contains(decl_name)
-}
-
-/// `SymbolPriorities.erase s declName`.
-pub fn symbol_priorities_erase(s: SymbolPriorities, decl_name: &Name) -> SymbolPriorities {
-    let map = PersistentHashMap::<Name, Nat>::from_obj(s.map().clone());
-    SymbolPriorities::mk(map.erase(decl_name).into_obj())
 }
 
 fn find_thms(s: &Theorems<lean_obj::Obj>, origin: &Origin) -> Vec<EMatchTheorem> {
@@ -223,16 +201,6 @@ pub fn is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: &Name) -> Res<b
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
-
-/// `SymbolPriorities.contains`'s C entry signature.
-pub fn entry_symbol_priorities_contains(s: &SymbolPriorities, decl_name: &Name) -> bool {
-    symbol_priorities_contains(s, decl_name)
-}
-
-/// `SymbolPriorities.erase`'s C entry signature.
-pub fn entry_symbol_priorities_erase(s: SymbolPriorities, decl_name: &Name) -> SymbolPriorities {
-    symbol_priorities_erase(s, decl_name)
-}
 
 /// `EMatchTheorems.getKindsFor`'s C entry signature.
 pub fn entry_ematch_theorems_get_kinds_for(
@@ -395,13 +363,6 @@ pub fn ematch_theorems_erase_decl(
     )))
 }
 
-/// `hashEMatchTheoremPtr thm` (`EMatchTheoremPtr.lean`): the theorem's address `>>> 3`.
-pub fn hash_ematch_theorem_ptr(
-    thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
-) -> u64 {
-    (thm.obj().addr() as u64) >> 3
-}
-
 // ---------------------------------------------------------------------------------------------
 // EMatchTheoremPtr.lean's instances (`EMatchTheoremPtr` is the one-field `{ thm }`: the theorem)
 // ---------------------------------------------------------------------------------------------
@@ -445,15 +406,6 @@ pub fn inst_beq_ematch_theorem_ptr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| ptr_paps::beq_lam().into_obj());
     V.get().clone()
-}
-
-/// `hashEMatchTheoremPtr.unsafe_1` (`EMatchTheoremPtr.lean`'s `unsafe` body):
-/// `(ptrAddrUnsafe thm >>> 3).toUInt64`.
-pub fn hash_ematch_theorem_ptr_unsafe_1(
-    thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
-) -> u64 {
-    use lean_obj::Value;
-    (thm.as_obj().addr() as u64) >> 3
 }
 
 /// `isMatchCongrEqConst e` (private, `EMatchTheorem.lean`): a constant naming a match

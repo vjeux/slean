@@ -325,21 +325,6 @@ pub fn first_tactic_tokens(env: &LeanEnvironment) -> Obj {
     add_first_tokens(&tactics, tables.trailing_table(), first)
 }
 
-/// `firstTacticTokens` at any monad (`[Monad m] [MonadEnv m]`): `getEnv >>= fun env => pure …`.
-pub fn first_tactic_tokens_generic(
-    monad: lean_types::init::prelude::Monad<Obj>,
-    menv: lean_types::lean::environment::MonadEnv<Obj>,
-) -> Obj {
-    use lean_types::lean::environment::MonadEnvApi;
-    let get_env = menv.get_env().clone();
-    let m = crate::tactic::generic::Monad(monad.clone());
-    m.bind_with(get_env, vec![monad.into_obj()], |c, env| {
-        let m =
-            crate::tactic::generic::Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
-        m.pure(first_tactic_tokens(&LeanEnvironment::from_obj(env)))
-    })
-}
-
 /// `firstTacticTokens.addFirstTokens tactics table firsts`: each syntax kind of the category
 /// that a parser of `table` (a token map) produces gets that token, unless it has one already.
 pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> Obj {
@@ -728,19 +713,6 @@ pub mod exports {
     ) -> MetaResult<LArray<lean_types::lean::elab::tactic::doc::TacticDoc>> {
         crate::tactic::init_ports();
         super::all_tactic_docs(m, include_unnamed)
-    }
-
-    pub fn first_tactic_tokens(
-        monad: lean_types::init::prelude::Monad<Obj>,
-        menv: lean_types::lean::environment::MonadEnv<Obj>,
-    ) -> Obj {
-        crate::tactic::init_ports();
-        super::first_tactic_tokens_generic(monad, menv)
-    }
-
-    pub fn add_first_tokens(tactics: ParserCategory, table: Obj, firsts: Obj) -> Obj {
-        crate::tactic::init_ports();
-        super::add_first_tokens(&tactics, &table, firsts)
     }
 }
 

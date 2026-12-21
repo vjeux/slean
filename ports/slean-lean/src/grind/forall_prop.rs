@@ -482,12 +482,6 @@ pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
-/// `propagateForallPropUp.propagateImpliesUp`'s C entry signature (`e`, the captured term,
-/// first).
-pub fn entry_propagate_implies_up(g: &mut GoalM<'_>, e: Expr, a: Expr, b: Expr) -> Res<()> {
-    propagate_implies_up(g, &e, a, b)
-}
-
 /// `addForallSimproc s`: `simpForall` and `simpExists` added as post simprocs.
 pub fn add_forall_simproc(
     m: &mut lean_types::monad::CoreM<'_>,

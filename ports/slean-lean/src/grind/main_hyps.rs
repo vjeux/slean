@@ -217,19 +217,6 @@ pub fn mk_clean_state(
     Ok(CleanState::mk(used.into_obj(), empty_next()))
 }
 
-/// `initENodeCore`'s C entry signature.
-pub fn entry_init_enode_core(g: &mut GoalM<'_>, e: Expr, interpreted: bool, ctor: bool) -> Res<()> {
-    init_enode_core(g, e, interpreted, ctor)
-}
-
-/// `mkCleanState`'s C entry signature.
-pub fn entry_mk_clean_state(
-    m: &mut GrindM<'_>,
-    mvar_id: lean_types::lean::expr::MVarId,
-) -> Res<lean_types::lean::meta::tactic::grind::types::CleanState> {
-    mk_clean_state(m, &mvar_id)
-}
-
 crate::name! {
     GRIND_TAG = "grind",
 }
@@ -263,11 +250,6 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
     } else {
         process_hypotheses(m, goal, None)
     }
-}
-
-/// `initCore`'s C entry signature.
-pub fn entry_init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
-    init_core(m, mvar_id)
 }
 
 /// `(e.collectMVars {}).result`: the metavariables of `e` in first-occurrence order.
@@ -350,11 +332,6 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
         }
     }
     Ok(e)
-}
-
-/// `resolveDelayedMVarAssignments.go`'s C entry signature.
-pub fn entry_resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    resolve_delayed_go(m, e)
 }
 
 crate::name! {

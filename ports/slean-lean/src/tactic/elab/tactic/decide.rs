@@ -312,17 +312,6 @@ pub mod exports {
         super::do_kernel(t, &tactic_name, &expected)
     }
 
-    /// `elabDecideConfig`.
-    pub fn elab_decide_config(
-        t: &mut TacticM<'_>,
-        cfg: Syntax,
-        init: DecideConfig,
-        log: bool,
-    ) -> TacticResult<DecideConfig> {
-        crate::tactic::init_ports();
-        super::elab_decide_config(t, cfg, init, log)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.decide",
         decl = "Lean.Elab.Tactic.evalDecide",
@@ -347,24 +336,6 @@ pub mod exports {
     pub fn eval_native_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_native_decide(t, stx)
-    }
-
-    pub fn eval_decide_core(
-        t: &mut TacticM<'_>,
-        tactic_name: Name,
-        cfg: &DecideConfig,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_decide_core(t, &tactic_name, cfg)
-    }
-
-    pub fn elab_native_decide_core(
-        t: &mut TacticM<'_>,
-        tactic_name: Name,
-        expected: Expr,
-    ) -> TacticResult<Expr> {
-        crate::tactic::init_ports();
-        super::elab_native_decide_core(t, &tactic_name, &expected)
     }
 }
 

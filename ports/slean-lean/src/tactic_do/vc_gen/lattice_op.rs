@@ -663,66 +663,11 @@ pub mod exports {
         )))
     }
 
-    pub fn mk_lattice_terminals(
-        m: &mut MetaM<'_>,
-        names: &lean_obj::LArray<Name>,
-    ) -> MetaResult<
-        lean_types::lean_std::data::hash_map::basic::HashMap<
-            Name,
-            lean_types::Prod<Name, lean_obj::Nat>,
-        >,
-    > {
-        use lean_types::ProdApi;
-        use slean_rt::containers::hash_map::HashMapExt;
-        crate::tactic_do::util::init();
-        let names: Vec<Name> = names.iter().cloned().collect();
-        let entries = super::mk_lattice_terminals(m, &names)?;
-        let mut out = lean_types::lean_std::data::hash_map::basic::HashMap::empty();
-        for (h, (n, c)) in entries {
-            out = out.insert(h, lean_types::Prod::new(n, lean_obj::Nat::small(c)));
-        }
-        Ok(out)
-    }
-
-    pub fn saturate_lattice_op(
-        s: &mut lean_types::monad::SymM<'_>,
-        rewrites: &lean_obj::LArray<Name>,
-        e: Expr,
-        fuel: lean_obj::Nat,
-    ) -> MetaResult<lean_types::Prod<Expr, lean_types::Option<Expr>>> {
-        use lean_types::ProdApi;
-        crate::tactic_do::util::init();
-        let rewrites: Vec<Name> = rewrites.iter().cloned().collect();
-        let fuel = fuel.to_small().unwrap_or(usize::MAX);
-        let (r, p) = super::saturate_lattice_op(s, &rewrites, e, fuel)?;
-        Ok(lean_types::Prod::new(r, lean_types::Option::from_option(p)))
-    }
-
-    pub fn mk_lattice_op_rule(
-        s: &mut lean_types::monad::SymM<'_>,
-        rhs: Expr,
-        op: lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp,
-    ) -> MetaResult<lean_types::lean::meta::sym::apply::BackwardRule> {
-        crate::tactic_do::util::init();
-        super::mk_lattice_op_rule(s, &rhs, &op)
-    }
-
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsRewritableOperand",
         boxed
     )]
     pub fn projects_rewritable_operand(rhs: Expr) -> bool {
         super::projects_rewritable_operand(&rhs)
-    }
-
-    pub fn mk_excess_args_frame_apply(
-        m: &mut MetaM<'_>,
-        intro_thm: Name,
-        op_as: Expr,
-        pre: Expr,
-        ss: lean_types::List<Expr>,
-    ) -> MetaResult<Expr> {
-        let ss: Vec<Expr> = ss.iter().cloned().collect();
-        super::mk_excess_args_frame_apply(m, &intro_thm, &op_as, &pre, &ss)
     }
 }

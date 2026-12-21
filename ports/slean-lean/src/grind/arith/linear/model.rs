@@ -279,11 +279,6 @@ fn to_rat_value(a: &Expr) -> Option<Rat> {
     None
 }
 
-/// `toRatValue?`'s C entry signature.
-pub fn entry_to_rat_value_q(a: Expr) -> LOption<Rat> {
-    LOption::from_option(to_rat_value(&a))
-}
-
 /// `getAssignmentExt? s a` (private).
 fn get_assignment_ext(s: &Struct, a: &Expr) -> Option<Rat> {
     get_assignment_q(s, a)
@@ -437,9 +432,4 @@ pub fn entry_mk_model(
     struct_id: &Nat,
 ) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
     mk_model(m, goal, struct_id)
-}
-
-/// `getAssignmentExt?`'s C entry signature.
-pub fn entry_get_assignment_ext(s: &Struct, a: Expr) -> LOption<Rat> {
-    LOption::from_option(get_assignment_ext(s, &a))
 }

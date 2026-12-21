@@ -1307,20 +1307,6 @@ pub mod exports {
         super::throw_discr_gen_error(m, &e)
     }
 
-    pub fn is_discr_gen_exception(ex: &Exception) -> bool {
-        super::is_discr_gen_exception(ex)
-    }
-
-    pub fn simp_match_core_pre(
-        s: &mut lean_types::monad::MetaSimpM<'_>,
-        match_decl_name: &Name,
-        match_eq_decl_name: Name,
-        e: Expr,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
-        crate::tactic::init_ports();
-        super::simp_match_core_pre(s, match_decl_name, match_eq_decl_name, e)
-    }
-
     pub fn simp_match_core(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -1341,14 +1327,6 @@ pub mod exports {
         super::simp_match_target_core(m, &mvar_id, match_decl_name, match_eq_decl_name)
     }
 
-    pub fn simp_match_pre(
-        s: &mut lean_types::monad::MetaSimpM<'_>,
-        e: Expr,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
-        crate::tactic::init_ports();
-        super::simp_match_pre(s, e)
-    }
-
     pub fn simp_match(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1362,32 +1340,9 @@ pub mod exports {
         super::simp_match_target(m, &mvar_id)
     }
 
-    pub fn get_simp_match_context(
-        m: &mut MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
-        crate::tactic::init_ports();
-        super::get_simp_match_context(m)
-    }
-
     pub fn split_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::split_match(m, &mvar_id, &e)
-    }
-
-    pub fn apply_match_splitter(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        matcher_decl_name: Name,
-        us: LArray<lean_types::lean::level::Level>,
-        params: &LArray<Expr>,
-        discrs: LArray<Expr>,
-    ) -> MetaResult<List<MVarId>> {
-        let params = params.clone();
-        crate::tactic::init_ports();
-        let us: Vec<_> = us.iter().cloned().collect();
-        let params: Vec<_> = params.iter().cloned().collect();
-        let discrs: Vec<_> = discrs.iter().cloned().collect();
-        super::apply_match_splitter(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
     }
 
     pub fn split_target_q(

@@ -272,59 +272,9 @@ fn congr_n_go(
 pub mod exports {
     use super::*;
 
-    fn opt(r: Option<List<MVarId>>) -> lean_types::Option<List<MVarId>> {
-        match r {
-            Some(gs) => lean_types::Option::some(gs),
-            None => lean_types::Option::none(),
-        }
-    }
-
-    pub fn congr_pre(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<lean_types::Option<MVarId>> {
-        crate::tactic::init_ports();
-        Ok(match super::congr_pre(m, &g)? {
-            Some(g) => lean_types::Option::some(g),
-            None => lean_types::Option::none(),
-        })
-    }
-
-    pub fn congr_q(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<lean_types::Option<List<MVarId>>> {
-        crate::tactic::init_ports();
-        Ok(opt(super::congr_q(m, &g)?))
-    }
-
-    pub fn hcongr_q(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<lean_types::Option<List<MVarId>>> {
-        crate::tactic::init_ports();
-        Ok(opt(super::hcongr_q(m, &g)?))
-    }
-
-    pub fn congr_implies_q(
-        m: &mut MetaM<'_>,
-        g: MVarId,
-    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
-        crate::tactic::init_ports();
-        Ok(opt(super::congr_implies_q(m, &g)?))
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.congrCore", boxed)]
     pub fn congr_core(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::congr_core(m, &g)
-    }
-
-    pub fn congr_n(
-        m: &mut MetaM<'_>,
-        g: MVarId,
-        depth: &Nat,
-        close_pre: bool,
-        close_post: bool,
-    ) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::congr_n(
-            m,
-            &g,
-            depth.to_small().unwrap_or(usize::MAX),
-            close_pre,
-            close_post,
-        )
     }
 }

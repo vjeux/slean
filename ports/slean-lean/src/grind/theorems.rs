@@ -163,21 +163,6 @@ pub fn is_erased(s: &Theorems<Obj>, origin: &Origin) -> bool {
     erased(s).contains(origin)
 }
 
-/// `Theorems.retrieve? s sym`: the theorems under `sym`, removed from `s`.
-pub fn retrieve_q(s: Theorems<Obj>, sym: Name) -> LOption<Prod<List<Obj>, Theorems<Obj>>> {
-    match retrieve(s, &sym) {
-        Some((thms, s)) => LOption::some(Prod::new(thms, s)),
-        None => LOption::none(),
-    }
-}
-
-fn retrieve(s: Theorems<Obj>, sym: &Name) -> Option<(List<Obj>, Theorems<Obj>)> {
-    match retrieve_in(s, sym) {
-        (s, Some(thms)) => Some((thms, s)),
-        (_, None) => None,
-    }
-}
-
 /// `retrieve` keeping `s` (unchanged) when `sym` has no entry; the entry erased in place.
 fn retrieve_in(s: Theorems<Obj>, sym: &Name) -> (Theorems<Obj>, Option<List<Obj>>) {
     let Some(thms) = smap(&s).find(sym).cloned() else {
@@ -298,12 +283,6 @@ pub fn get_proof_for_decl(
     ))
 }
 
-/// `instEmptyCollectionTheorems` (`Theorems.lean`): `⟨Theorems.mkEmpty α⟩`, a one-field class
-/// (the value itself; `α` erased).
-pub fn inst_empty_collection_theorems() -> Theorems<Obj> {
-    mk_empty()
-}
-
 /// `Theorems.eraseDecl s declName` (`Theorems.lean`): `s` without `declName`'s theorem, or
 /// without its equation theorems when it is a definition; an error when it was not there.
 pub fn erase_decl(
@@ -347,46 +326,6 @@ pub fn erase_decl(
         return throw_err(m);
     }
     Ok(erase(s, Origin::decl(decl_name)))
-}
-
-/// `getProofWithFreshMVarLevels thm` (`Theorems.lean`, over the `TheoremLike` dictionary): `thm`'s
-/// proof with fresh universe metavariables for its universe parameters (a constant proof's own
-/// parameters when the theorem lists none).
-pub fn get_proof_with_fresh_mvar_levels(
-    m: &mut lean_types::monad::MetaM<'_>,
-    inst: TheoremLike<Obj>,
-    thm: Obj,
-) -> crate::grind::handles::Res<lean_types::lean::expr::Expr> {
-    use lean_types::lean::expr::{Expr, ExprView};
-    let proof = Expr::from_obj(Closure::cast_ref(inst.get_proof()).apply1(thm.clone()));
-    let us = LArray::<Name>::from_obj(Closure::cast_ref(inst.get_level_params()).apply1(thm));
-    if us.is_empty() {
-        if let ExprView::Const { decl_name, .. } = proof.view() {
-            let decl_name = decl_name.clone();
-            // `getConstVal declName`, as Lean: the signature, which a theorem of this file has
-            // before its proof (`getConstInfo` waited for the proof).
-            let info = crate::meta::imports::get_const_val(m, decl_name.clone())?;
-            if matches!(
-                lean_types::lean::declaration::ConstantValApi::level_params(&info).view(),
-                ListView::Nil
-            ) {
-                return Ok(proof);
-            }
-            return crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, decl_name);
-        }
-        return Ok(proof);
-    }
-    let mut us2 = Vec::with_capacity(us.len());
-    for _ in us.iter() {
-        us2.push(crate::meta::meta_basic::exports::mk_fresh_level_mvar(m)?);
-    }
-    Ok(
-        crate::meta::level_params::exports::instantiate_level_params_array(
-            &proof,
-            us,
-            LArray::from_vec(us2),
-        ),
-    )
 }
 
 // `Origin`'s `BEq` and `Hashable` instances (by `key`), built as Lean builds them: paps over

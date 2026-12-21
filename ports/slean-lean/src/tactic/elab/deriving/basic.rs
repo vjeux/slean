@@ -623,18 +623,6 @@ pub mod exports {
         ))
     }
 
-    /// `elabDefDeriving classes decls isNoncomputable cmdRef?`.
-    pub fn elab_def_deriving(
-        m: &mut lean_types::monad::CommandM<'_>,
-        classes: LArray<DerivingClassView>,
-        decls: LArray<Syntax>,
-        is_noncomputable: bool,
-        cmd_ref: lean_types::Option<Syntax>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::def_deriving::elab_def_deriving(m, classes, decls, is_noncomputable, cmd_ref)
-    }
-
     /// `processDefDeriving view decl isNoncomputable cmdRef?`.
     pub fn process_def_deriving(
         m: &mut lean_types::monad::TermM<'_>,

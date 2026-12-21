@@ -227,17 +227,6 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
 pub mod exports {
     use super::*;
 
-    pub fn elab_simproc_keys(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-    ) -> Res<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
-        super::elab_simproc_keys(m, &stx)
-    }
-
-    pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-        super::check_simproc_type(c, &decl_name)
-    }
-
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.simprocPattern",
         decl = "Lean.Elab.Command.elabSimprocPattern",
@@ -248,10 +237,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Command.elabSimprocPattern", boxed)]
     pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern(m, &stx)
-    }
-
-    pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
-        super::elab_simproc_pattern(m, &stx)
     }
 
     #[lean_obj::builtin_command_elab(

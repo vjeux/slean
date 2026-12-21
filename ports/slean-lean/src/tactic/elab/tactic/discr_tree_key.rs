@@ -179,11 +179,6 @@ pub mod exports {
         super::eval_discr_tree_simp_key_cmd(c, &stx)
     }
 
-    pub fn mk_key(m: &mut MetaM<'_>, e: Expr, simp: bool) -> MetaResult<LArray<Key>> {
-        crate::tactic::init_ports();
-        super::mk_key(m, &e, simp)
-    }
-
     pub fn get_type(
         t: &mut TermM<'_>,
         stx: lean_types::init::prelude::TSyntax,

@@ -404,27 +404,7 @@ pub fn main(
 #[allow(dead_code)]
 fn _unused(_: LArray<Expr>) {}
 
-/// `NormalizePattern.main`'s C entry signature.
-pub fn entry_main(
-    m: &mut MetaM<'_>,
-    patterns: List<Expr>,
-    sym_prios: SymbolPriorities,
-    min_prio: Nat,
-) -> Res<Prod<List<Expr>, Prod<List<HeadIndex>, HashSet<Nat>>>> {
-    main(m, patterns, &sym_prios, &min_prio)
-}
-
 /// `NormalizePattern.normalizePattern e` (private): `go e (inSupport := false) (root := true)`.
 pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Expr> {
     go(m, st, e, false, true)
-}
-
-/// `PatternArgKind.isSupport k`: every kind but `relevant` (constructor 0).
-pub fn pattern_arg_kind_is_support(
-    k: lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind,
-) -> bool {
-    !matches!(
-        k,
-        lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind::Relevant
-    )
 }

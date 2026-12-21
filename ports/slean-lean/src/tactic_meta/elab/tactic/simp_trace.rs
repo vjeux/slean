@@ -745,33 +745,6 @@ pub mod exports {
         super::eval_dsimp_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
     }
 
-    pub fn filter_suggestions_and_locals_from_simp_config(
-        _m: &mut MetaM<'_>,
-        cfg: TSyntax,
-    ) -> MetaResult<TSyntax> {
-        crate::tactic_meta::init_ports();
-        Ok(super::filter_suggestions_and_locals_from_simp_config(&cfg))
-    }
-
-    pub fn mk_simp_call_stx(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-        used_simps: &UsedSimps,
-    ) -> MetaResult<TSyntax> {
-        crate::tactic_meta::init_ports();
-        super::mk_simp_call_stx(m, &stx, used_simps)
-    }
-
-    pub fn dsimp_location_prime(
-        t: &mut TacticM<'_>,
-        ctx: SimpContext,
-        simprocs: LArray<Simprocs>,
-        loc: Location,
-    ) -> TacticResult<Stats> {
-        crate::tactic_meta::init_ports();
-        super::dsimp_location_prime(t, &ctx, &simprocs, &loc)
-    }
-
     pub fn dsimp_location_prime_go(
         t: &mut TacticM<'_>,
         ctx: SimpContext,

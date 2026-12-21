@@ -431,16 +431,3 @@ pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
         crate::sym::grind::entry_goal_mk_sym_simp_discharger(g, goal)
     })
 }
-
-/// The export of `elabOptDischarger`.
-pub fn entry_elab_opt_discharger(
-    t: &mut GrindTacticM<'_>,
-    discharger: lean_types::Option<lean_types::init::prelude::TSyntax>,
-) -> Res<Obj> {
-    elab_opt_discharger(
-        t,
-        discharger
-            .get()
-            .map(|s| Syntax::from_obj(s.clone().into_obj())),
-    )
-}

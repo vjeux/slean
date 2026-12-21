@@ -138,15 +138,6 @@ pub fn entry_get_split_candidate_anchors(
     ))
 }
 
-/// `mkSplitAnchorRefInfo`'s C entry signature.
-pub fn entry_mk_split_anchor_ref_info(
-    g: &mut GoalM<'_>,
-    c: &SplitInfo,
-    candidates: LOption<List<SplitInfo>>,
-) -> Res<SplitAnchorRefInfo> {
-    mk_split_anchor_ref_info(g, c, candidates.get().cloned())
-}
-
 // The syntax quotations, built as Lean elaborates them (kinds and atoms from the compiled
 // quotations; the atoms' `SourceInfo.fromRef ref (canonical := false)`).
 
@@ -222,28 +213,9 @@ pub fn split_anchor_ref_info_to_syntax(m: &mut CoreM<'_>, r: &SplitAnchorRefInfo
     }
 }
 
-/// `mkAnchorSyntaxFromPrefix`'s C entry signature.
-pub fn entry_mk_anchor_syntax_from_prefix(
-    m: &mut CoreM<'_>,
-    num_digits: &Nat,
-    anchor_prefix: u64,
-) -> Res<Syntax> {
-    Ok(mk_anchor_syntax_from_prefix(m, num_digits, anchor_prefix))
-}
-
 /// `mkAnchorSyntax`'s C entry signature.
 pub fn entry_mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) -> Res<Syntax> {
     Ok(mk_anchor_syntax(m, num_digits, anchor))
-}
-
-/// `SplitAnchorRefInfo.toSyntax`'s C entry signature.
-pub fn entry_split_anchor_ref_info_to_syntax(
-    m: &mut CoreM<'_>,
-    r: &SplitAnchorRefInfo,
-) -> Res<lean_types::init::prelude::TSyntax> {
-    Ok(lean_types::init::prelude::TSyntax::from_obj(
-        split_anchor_ref_info_to_syntax(m, r).into_obj(),
-    ))
 }
 
 crate::name! {
@@ -298,14 +270,6 @@ pub fn get_false_proof_q(
         }
         get_false_proof_go(m, proof)
     })
-}
-
-/// `Action.getFalseProof?`'s C entry signature.
-pub fn entry_get_false_proof_q(
-    m: &mut lean_types::monad::MetaM<'_>,
-    mvar_id: lean_types::lean::expr::MVarId,
-) -> Res<LOption<Expr>> {
-    Ok(LOption::from_option(get_false_proof_q(m, &mvar_id)?))
 }
 
 /// `getLocalTheoremAnchors goal` (`EMatchTheoremParam.lean`): the anchors of the goal's local

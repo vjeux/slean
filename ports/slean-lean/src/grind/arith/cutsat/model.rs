@@ -13,7 +13,7 @@ use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Int, Nat};
+use lean_obj::Int;
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -257,17 +257,6 @@ fn parents_elems(p: &lean_types::lean::meta::tactic::grind::types::ParentSet) ->
         .collect()
 }
 
-/// `getModelValue? e`: `e`'s integer value in cutsat's candidate assignment.
-pub fn get_model_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Int>> {
-    let Some(v) = get_assignment_ext_q(g, &e)? else {
-        return Ok(LOption::none());
-    };
-    if *v.den() != Nat::small(1) {
-        return Ok(LOption::none());
-    }
-    Ok(LOption::some(v.num().clone()))
-}
-
 /// `hasTheoryVar e` (private).
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     crate::grind::solver_ext::entry_has_term_at_root(
@@ -479,24 +468,4 @@ pub fn entry_get_cutsat_assignment_q(
 ) -> Result<LOption<Rat>, lean_types::init::system::io_error::Error> {
     // not a Lean exception: pure, its error a `panic!`'s default.
     Ok(get_cutsat_assignment_q(goal, node).unwrap_or_else(|_| LOption::none()))
-}
-
-/// `isSignedType`'s C entry signature.
-pub fn entry_is_signed_type(alpha: &Expr) -> bool {
-    is_signed_type(alpha)
-}
-
-/// `getEmbeddedLitValue?`'s C entry signature.
-pub fn entry_get_embedded_lit_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
-    Ok(LOption::from_option(get_embedded_lit_value_q(g, &e)?))
-}
-
-/// `getAssignmentExt?`'s C entry signature.
-pub fn entry_get_assignment_ext_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
-    Ok(LOption::from_option(get_assignment_ext_q(g, &e)?))
-}
-
-/// `isNonlinearTerm`'s C entry signature.
-pub fn entry_is_nonlinear_term(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_nonlinear_term(g, &e)
 }

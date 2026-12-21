@@ -6,7 +6,6 @@
 //!
 //! Safe code over lean-types views; entries from export!.
 
-use crate::grind::handles::Res;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax};
@@ -163,44 +162,3 @@ pub fn mk_cases_result_seq(
 }
 
 // C entry signatures.
-
-/// `isCompressibleSeq`'s C entry signature.
-pub fn entry_is_compressible_seq(seq: List<TSyntax>) -> bool {
-    is_compressible_seq(&seq)
-}
-
-/// `mkAndThenSeq`'s C entry signature.
-pub fn entry_mk_and_then_seq(m: &mut CoreM<'_>, seq: List<TSyntax>) -> Res<TSyntax> {
-    let v: Vec<TSyntax> = seq.iter().cloned().collect();
-    Ok(mk_and_then_seq(m, &v))
-}
-
-/// `mkCasesAndThen`'s C entry signature.
-pub fn entry_mk_cases_and_then(
-    m: &mut CoreM<'_>,
-    cases: TSyntax,
-    seq: List<TSyntax>,
-) -> Res<TSyntax> {
-    let v: Vec<TSyntax> = seq.iter().cloned().collect();
-    Ok(mk_cases_and_then(m, cases, &v))
-}
-
-/// `isCompressibleAlts`'s C entry signature.
-pub fn entry_is_compressible_alts(alts: &LArray<List<TSyntax>>) -> bool {
-    is_compressible_alts(alts)
-}
-
-/// `isSorryAlt`'s C entry signature.
-pub fn entry_is_sorry_alt(alt: List<TSyntax>) -> bool {
-    is_sorry_alt(&alt)
-}
-
-/// `mkCasesResultSeq`'s C entry signature.
-pub fn entry_mk_cases_result_seq(
-    m: &mut CoreM<'_>,
-    cases: TSyntax,
-    alts: LArray<List<TSyntax>>,
-    compress: bool,
-) -> Res<List<TSyntax>> {
-    Ok(mk_cases_result_seq(m, cases, &alts, compress))
-}

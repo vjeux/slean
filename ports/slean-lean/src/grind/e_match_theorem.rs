@@ -72,16 +72,6 @@ pub fn is_eq_bwd_pattern(e: &Expr) -> bool {
     is_app_of_arity(e, EQ_BWD_PATTERN.get(), 3)
 }
 
-/// `isEqBwdPattern? e`: its two sides.
-pub fn is_eq_bwd_pattern_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
-    let (h, a) = spine(e);
-    if let Some([_, lhs, rhs]) = app_of(&h, &a, EQ_BWD_PATTERN.get(), 3) {
-        LOption::some(Prod::new(lhs.clone(), rhs.clone()))
-    } else {
-        LOption::none()
-    }
-}
-
 /// `mkGenPattern u α h x val`.
 pub fn mk_gen_pattern(u: List<Level>, alpha: Expr, h: Expr, x: Expr, val: Expr) -> Expr {
     mk_app_n(
@@ -172,21 +162,6 @@ pub fn is_opaque_for_indexing(decl_name: &Name) -> bool {
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
-
-/// `isOffsetPattern?`'s C entry signature.
-pub fn entry_is_offset_pattern_q(pat: Expr) -> LOption<Prod<Expr, Nat>> {
-    is_offset_pattern_q(&pat)
-}
-
-/// `isGenPattern?`'s C entry signature.
-pub fn entry_is_gen_pattern_q(pat: Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
-    is_gen_pattern_q(&pat)
-}
-
-/// `isEqBwdPattern?`'s C entry signature.
-pub fn entry_is_eq_bwd_pattern_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
-    is_eq_bwd_pattern_q(&e)
-}
 
 /// `Core.transform input pre` at `MetaM` (Lean's `detectOffsets` runs it in `MetaM`): `pre` sees
 /// subterms with loose bound variables, binders are not instantiated (no fresh free variables),
@@ -342,24 +317,6 @@ pub fn expand_offset_patterns(
     crate::meta::transform::core_transform(m, pat, &mut pre, &mut post)
 }
 
-/// `detectOffsets`' C entry signature.
-pub fn entry_detect_offsets(
-    m: &mut lean_types::monad::MetaM<'_>,
-    pat: Expr,
-) -> crate::grind::handles::Res<Expr> {
-    let pat = &pat;
-    detect_offsets(m, pat)
-}
-
-/// `expandOffsetPatterns`' C entry signature.
-pub fn entry_expand_offset_patterns(
-    m: &mut lean_types::monad::CoreM<'_>,
-    pat: Expr,
-) -> crate::grind::handles::Res<Expr> {
-    let pat = &pat;
-    expand_offset_patterns(m, pat)
-}
-
 static DONT_CARE_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DONT_CARE.get().clone(), lean_types::List::nil()));
 
@@ -436,11 +393,6 @@ pub fn norm_config() -> lean_types::init::grind::config::Config {
     NORM_CONFIG.get().clone()
 }
 
-/// `isGroundPattern e` (private): `groundPattern? e |>.isSome`.
-pub fn is_ground_pattern(e: &Expr) -> bool {
-    ground_pattern_q(e).get().is_some()
-}
-
 /// `symbolPrioExt.getState (← getEnv)`.
 fn symbol_prio_state(
     m: &lean_types::monad::CoreM<'_>,
@@ -505,37 +457,6 @@ pub fn extension_get_e_match_theorems(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = crate::grind::main_driver::ext_state(ext, crate::core::rt::core_m::CoreOps::env(m));
     Ok(s.ematch().clone())
-}
-
-/// `resetSymbolPrioExt` (tactic-meta track): the symbol priorities emptied.
-pub fn reset_symbol_prio_ext(
-    m: &mut lean_types::monad::CoreM<'_>,
-) -> crate::grind::handles::Res<()> {
-    use lean_obj::Value as _;
-    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
-        lean_obj::Obj,
-        lean_obj::Obj,
-        lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
-    >::from_obj(
-        crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
-            .get()
-            .clone(),
-    );
-    // `fun _ => {}`.
-    let f = lean_obj::closure::Closure::from_fn(1, |_| {
-        crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT
-            .get()
-            .clone()
-            .into_obj()
-    });
-    crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
-        crate::env::scoped_env_extension::modify_state(
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
-            env,
-            f.into_obj(),
-        )
-    });
-    Ok(())
 }
 
 /// `addSymbolPriorityAttr declName attrKind prio` (tactic-meta track).
@@ -673,22 +594,6 @@ pub fn extension_add_e_match_theorem(
         cnstrs,
     )?;
     ext_add_meta(m, &ext, Entry::ematch(thm), attr_kind)
-}
-
-/// `ext.addEMatchEqTheorem declName` (tactic-meta track).
-pub fn extension_add_e_match_eq_theorem(
-    m: &mut lean_types::monad::MetaM<'_>,
-    ext: lean_obj::Obj,
-    decl_name: Name,
-) -> crate::grind::handles::Res<()> {
-    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
-    let thm = crate::grind::emt_eq::mk_ematch_eq_theorem(m, decl_name, true, true, false, false)?;
-    ext_add_meta(
-        m,
-        &ext,
-        Entry::ematch(thm),
-        lean_types::lean::attributes::AttributeKind::Global,
-    )
 }
 
 /// `logPatternWhen showInfo origin patterns` (tactic-meta track): with `showInfo`, the

@@ -5,7 +5,7 @@
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::sym::simp::theorems::mk_theorem_from_decl;
-use lean_obj::{LArray, Obj, Value as _};
+use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::EnvExtension;
@@ -142,29 +142,6 @@ pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: &Name) -> MetaResult<
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-
-    pub fn theorems_insert_many(thms: Theorems, to_insert: &LArray<Theorem>) -> Theorems {
-        let ts: Vec<Theorem> = to_insert.iter().cloned().collect();
-        super::theorems_insert_many(thms, &ts)
-    }
-
-    pub fn get_eqn_theorems(m: &mut MetaM<'_>, fn_name: Name) -> MetaResult<Theorems> {
-        crate::tactic_meta::init_ports();
-        super::get_eqn_theorems(m, &fn_name)
-    }
-
-    pub fn get_unfold_theorem(
-        m: &mut MetaM<'_>,
-        fn_name: Name,
-    ) -> MetaResult<lean_types::Option<Theorem>> {
-        crate::tactic_meta::init_ports();
-        super::get_unfold_theorem(m, &fn_name).map(lean_types::Option::from_option)
-    }
-
-    pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: Name) -> MetaResult<Theorems> {
-        crate::tactic_meta::init_ports();
-        super::get_match_theorems(m, &matcher_name)
-    }
 
     #[allow(dead_code)]
     fn _unused(o: Obj) -> Obj {

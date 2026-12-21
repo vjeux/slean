@@ -437,31 +437,6 @@ pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -
 #[allow(dead_code)]
 fn _unused(_: List<Expr>, _: ENode) {}
 
-/// `Solvers.mergeTerms`'s C entry signature.
-pub fn entry_solvers_merge_terms(
-    g: &mut GoalM<'_>,
-    rhs_root: ENode,
-    lhs_root: ENode,
-) -> Res<PendingSolverPropagations> {
-    solvers_merge_terms(g, &rhs_root, &lhs_root)
-}
-
-/// `propagateDiseqOf`'s C entry signature.
-pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    propagate_diseq_of(g, &id, &lhs, &rhs)
-}
-
-/// `forEachDiseq`'s C entry signature (`k` a Lean closure in `GoalM`).
-pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: lean_obj::Obj) -> Res<()> {
-    let k = &k;
-    for_each_diseq(g, parents, |g, b, c| {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(g, vec![b.clone().into_obj(), c.clone().into_obj()])
-            .map(|_| ())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
-}
-
 lean_obj::import! {
     /// `Action.andAlso x y`.
     pap fn and_also(x: Obj, y: Obj) -> Closure = "l_Lean_Meta_Grind_Action_andAlso___boxed" / 15;

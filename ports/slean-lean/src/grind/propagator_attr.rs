@@ -238,13 +238,7 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Res<()> {
-        super::add_builtin(c, propagator_name, stx)
-    }
-}
+pub mod exports {}
 
 // ---- Startup code (spec 002 FR24): `builtinPropagatorsRef` and the `grindPropagatorBuiltinAttr`
 // attribute, whose `add`/`erase` are paps of the initFn lambdas' exported entries (FR26).

@@ -121,11 +121,3 @@ pub fn elab_register_sym_d_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     });
     Ok(())
 }
-
-/// The export of `validateOptionDSimprocSyntax`.
-pub fn entry_validate_option_d_simproc_syntax(
-    c: &mut CommandM<'_>,
-    proc: lean_types::Option<Syntax>,
-) -> Res<()> {
-    validate_option_d_simproc_syntax(c, proc.get().cloned())
-}

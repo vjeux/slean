@@ -401,45 +401,4 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_hashable_handler(c, &names)
     }
-
-    pub fn mk_hashable_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_hashable_header(meta(t), &ind_val)
-    }
-
-    pub fn mk_match(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        header: Header,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        let s = super::mk_match(meta(t), &ctx, &header, &ind_val)?;
-        Ok(lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
-    }
-
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        let s = super::mk_aux_function(meta(t), &ctx, crate::tactic::calls::nat_to_usize(i))?;
-        Ok(lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
-    }
-
-    pub fn mk_hash_funcs(t: &mut TermM<'_>, ctx: Context) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_hash_funcs(meta(t), &ctx)
-    }
-
-    pub fn mk_hashable_instance_cmds(
-        t: &mut TermM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_hashable_instance_cmds(
-            t, &decl_name,
-        )?))
-    }
 }

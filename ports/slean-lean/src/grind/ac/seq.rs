@@ -11,7 +11,7 @@ use lean_types::containers::ListView;
 use lean_types::init::grind::ac::{Seq, SeqView};
 use lean_types::lean::meta::tactic::grind::ac::seq::{SubseqResult, SubsetResult};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::{List, Prod};
 use slean_init::tactics::init::grind::ac::concat;
 use std::cmp::Ordering;
 
@@ -464,50 +464,13 @@ fn ordering(o: Ordering) -> u8 {
 
 // C entry signatures (owned arguments by value, the `Ordering` as its byte, `Option` results).
 
-pub fn entry_reverse(s: Seq) -> Seq {
-    reverse(&s)
-}
-
 #[lean_obj::lean_export("Lean.Grind.AC.Seq.compare", boxed, ret_repr = u8)]
 pub fn entry_compare(s1: &Seq, s2: &Seq) -> u8 {
     ordering(compare(s1, s2))
 }
 
-/// `instOfNatSeq_lean`: `n` as a one-variable sequence.
-pub fn inst_of_nat_seq(n: Nat) -> Seq {
-    Seq::var(n)
-}
-
-pub fn entry_subseq(s1: Seq, s2: Seq) -> SubseqResult {
-    subseq(&s1, &s2)
-}
-
-pub fn entry_subset(s1: Seq, s2: Seq) -> SubsetResult {
-    subset(&s1, &s2)
-}
-
-pub fn entry_to_seq(xs: List<Nat>) -> LOption<Seq> {
-    LOption::from_option(to_seq(&xs))
-}
-
-pub fn entry_superpose_ac(s1: Seq, s2: Seq) -> LOption<Triple> {
-    LOption::from_option(superpose_ac(&s1, &s2))
-}
-
-pub fn entry_superpose(s1: Seq, s2: &Seq) -> LOption<Triple> {
-    LOption::from_option(superpose(&s1, s2))
-}
-
-pub fn entry_first_var(s: &Seq) -> Nat {
-    first_var(s).clone()
-}
-
 pub fn entry_starts_with_var(s: &Seq, x: &Nat) -> bool {
     x == first_var(s)
-}
-
-pub fn entry_last_var(s: &Seq) -> Nat {
-    last_var(s).clone()
 }
 
 pub fn entry_ends_with_var(s: &Seq, x: &Nat) -> bool {
@@ -526,22 +489,5 @@ pub fn a() -> lean_obj::Nat {
 mod seq_paps {
     lean_obj::import! {
         pub pap fn seq_compare() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_Seq_compare___boxed" / 2;
-        pub pap fn seq_concat() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_Seq_concat" / 2;
     }
-}
-
-/// `instOrdSeq` (`AC/Seq.lean`: `⟨Seq.compare⟩`, a one-field class: its closure), built once.
-pub fn inst_ord_seq() -> lean_obj::Obj {
-    use lean_obj::Value;
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| seq_paps::seq_compare().into_obj());
-    V.get().clone()
-}
-
-/// `instAppendSeq` (`AC/Seq.lean`: `⟨Seq.concat⟩`), built once.
-pub fn inst_append_seq() -> lean_obj::Obj {
-    use lean_obj::Value;
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| seq_paps::seq_concat().into_obj());
-    V.get().clone()
 }

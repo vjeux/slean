@@ -11,7 +11,6 @@
 use crate::grind::handles::Res;
 use crate::m;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::MessageData;
@@ -441,21 +440,6 @@ pub fn mk_ematch_diag_messages(
         m!("E-matching Diagnostics"),
         msgs,
     )))
-}
-
-/// `mkEMatchDiagMessages`'s C entry signature.
-pub fn entry_mk_ematch_diag_messages(
-    m: &mut MetaM<'_>,
-    trace: &Obj,
-    counters: &Counters,
-) -> Res<LOption<MessageData>> {
-    let trace =
-        lean_types::lean::data::persistent_array::PersistentArray::<EMatchDiagInfo>::cast_ref(
-            trace,
-        );
-    Ok(LOption::from_option(mk_ematch_diag_messages(
-        m, trace, counters,
-    )?))
 }
 
 /// `instInhabitedFloat` boxed: the constant `mkBranchingMessages`' `get!` panic specialization

@@ -670,14 +670,6 @@ pub fn find_rewrites(
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
-    pub fn create_module_tree_ref(
-        m: &mut MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<super::RwEntry>>
-    {
-        crate::tactic::init_ports();
-        super::create_module_tree_ref(m)
-    }
-
     use super::*;
 
     #[allow(clippy::too_many_arguments)]
@@ -710,25 +702,6 @@ pub mod exports {
         super::solve_by_elim(m, goals, calls::nat_to_usize(&depth) as u64).map(|()| Obj::boxed(0))
     }
 
-    pub fn get_subexpression_matches(
-        m: &mut MetaM<'_>,
-        op: Obj,
-        e: Expr,
-    ) -> MetaResult<LArray<Obj>> {
-        crate::tactic::init_ports();
-        use lean_obj::Value;
-        let mut f = |m: &mut MetaM<'_>, e: &Expr| {
-            let r = lean_obj::closure::Closure::from_obj(op.clone())
-                .call(m, vec![e.clone().into_obj()])
-                .map_err(Exception::from_obj)?;
-            Ok(LArray::<Obj>::from_obj(r)
-                .iter()
-                .cloned()
-                .collect::<Vec<Obj>>())
-        };
-        super::get_subexpression_matches(m, &mut f, &e).map(LArray::from_vec)
-    }
-
     pub fn rewrite_candidates(
         m: &mut MetaM<'_>,
         hyps: LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>,
@@ -754,40 +727,6 @@ pub mod exports {
         ))
     }
 
-    pub fn rewrite_result_lemma(r: &MetaRewriteResult) -> lean_types::Option<Expr> {
-        crate::tactic::init_ports();
-        match super::rewrite_result_lemma(r) {
-            Some(e) => lean_types::Option::some(e),
-            None => lean_types::Option::none(),
-        }
-    }
-
-    pub fn local_hypotheses(
-        m: &mut MetaM<'_>,
-        except: &List<FVarId>,
-    ) -> MetaResult<LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>> {
-        use lean_types::BoxedApi;
-        crate::tactic::init_ports();
-        let ex: Vec<FVarId> = except.iter().cloned().collect();
-        Ok(LArray::from_vec(
-            super::local_hypotheses(m, &ex)?
-                .into_iter()
-                .map(|(e, s, w)| {
-                    Prod::new(e, Prod::new(lean_types::Boxed::new(s), Nat::from_u64(w)))
-                })
-                .collect(),
-        ))
-    }
-
-    pub fn dischargable_with_rfl_q(
-        m: &mut MetaM<'_>,
-        mctx: MetavarContext,
-        e: Expr,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::dischargable_with_rfl(m, &mctx, &e)
-    }
-
     pub fn add_suggestion(
         t: &mut lean_types::monad::TacticM<'_>,
         r#ref: lean_types::init::prelude::Syntax,
@@ -798,45 +737,6 @@ pub mod exports {
     ) -> Result<(), Exception> {
         crate::tactic::init_ports();
         super::add_suggestion(t, r#ref, &r, check_state_q)
-    }
-
-    pub fn new_goal(r: &RewriteResult) -> lean_types::Option<Expr> {
-        crate::tactic::init_ports();
-        match super::new_goal(r) {
-            Some(e) => lean_types::Option::some(e),
-            None => lean_types::Option::none(),
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn find_rewrites(
-        m: &mut MetaM<'_>,
-        hyps: LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>,
-        module_ref: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<
-            Prod<Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>,
-        >,
-        goal: MVarId,
-        target: Expr,
-        forbidden: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
-        side: SideConditions,
-        stop_at_rfl: bool,
-        max: Nat,
-        leave_percent: &Nat,
-    ) -> MetaResult<List<RewriteResult>> {
-        crate::tactic::init_ports();
-        super::find_rewrites(
-            m,
-            hyps,
-            module_ref,
-            &goal,
-            &target,
-            forbidden,
-            side,
-            stop_at_rfl,
-            &max,
-            leave_percent,
-        )
-        .map(List::from_vec)
     }
 
     #[allow(dead_code)]

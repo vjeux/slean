@@ -96,15 +96,6 @@ fn add_norm_sym_theorem(m: &mut MetaM<'_>, thms: Theorems, thm: &SimpTheorem) ->
     )
 }
 
-/// `addNormSymTheorem`'s C entry signature.
-pub fn entry_add_norm_sym_theorem(
-    m: &mut MetaM<'_>,
-    thms: Theorems,
-    thm: SimpTheorem,
-) -> Res<Theorems> {
-    add_norm_sym_theorem(m, thms, &thm)
-}
-
 /// `mkNormSymTheorems`: `[grind norm ↓]` as `pre` (with `Nat.not_le_eq`/`Int.not_le_eq`), the
 /// `[grind norm]` theorems and the equational theorems of the `[grind unfold]` declarations (not
 /// reducible ones) as `post`, and the `rfl` ones with the unfolded declarations for `Sym.dsimp`.

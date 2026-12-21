@@ -578,27 +578,6 @@ pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `normInst`'s C entry signature.
-pub fn entry_norm_inst(
-    m: &mut MetaSimpM<'_>,
-    inst_pos: &Nat,
-    inst: Expr,
-    e: Expr,
-) -> Res<TransformStep> {
-    let pos = inst_pos.to_u64().map_or(usize::MAX, |v| v as usize);
-    norm_inst(m, pos, &inst, e)
-}
-
-/// `isNormNatNum`'s C entry signature.
-pub fn entry_is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
-    is_norm_nat_num(alpha, n, inst)
-}
-
-/// `isNormIntNum`'s C entry signature.
-pub fn entry_is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
-    is_norm_int_num(alpha, n, inst)
-}
-
 /// `addSimproc s`: grind's arithmetic simprocs added (`expandPow01` and `expandDiv` as post,
 /// the instance and numeral normalizers as pre), in `Simproc.lean`'s order.
 pub fn add_simproc(

@@ -2515,29 +2515,6 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    /// `getCaseGoals.mkSuggestions names` (private).
-    pub fn mk_suggestions(names: LArray<Name>) -> LArray<lean_types::lean::meta::hint::Suggestion> {
-        crate::tactic::init_ports();
-        let names: Vec<Name> = names.iter().cloned().collect();
-        super::mk_suggestions(&names)
-    }
-
-    pub fn for_each_var(
-        t: &mut TacticM<'_>,
-        hs: &LArray<Syntax>,
-        tac: lean_obj::Obj,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        use lean_obj::Value;
-        let tac = lean_obj::closure::Closure::from_obj(tac);
-        let hs: Vec<Syntax> = hs.iter().cloned().collect();
-        super::for_each_var(t, &hs, |m, g, f| {
-            tac.call(m, vec![g.into_obj(), f.into_obj()])
-                .map(MVarId::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.tacticSeqBracketed",
         decl = "Lean.Elab.Tactic.evalTacticSeqBracketed",
@@ -2828,75 +2805,6 @@ pub mod exports {
         super::find_tag_q(t, &mvar_ids, tag).map(lean_types::Option::from_option)
     }
 
-    pub fn get_case_goals(
-        t: &mut TacticM<'_>,
-        tag: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<lean_types::Prod<MVarId, List<MVarId>>> {
-        crate::tactic::init_ports();
-        let (g, gs) = super::get_case_goals(t, &Syntax::from_obj(tag.into_obj()))?;
-        Ok(lean_types::Prod::new(g, gs))
-    }
-
-    pub fn case_not_found(
-        t: &mut TacticM<'_>,
-        available: List<MVarId>,
-        tag: Name,
-        tag_stx: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<MVarId> {
-        crate::tactic::init_ports();
-        super::case_not_found(t, &available, &tag, &Syntax::from_obj(tag_stx.into_obj()))
-    }
-
-    pub fn case_get_user_name(t: &mut TacticM<'_>, mv: MVarId) -> TacticResult<Name> {
-        crate::tactic::init_ports();
-        super::case_get_user_name(t, &mv)
-    }
-
-    pub fn show_tag_name(tag: Name) -> lean_types::lean::message::MessageData {
-        crate::tactic::init_ports();
-        super::show_tag_name(&tag)
-    }
-
-    pub fn comma_list(
-        items: List<lean_types::lean::message::MessageData>,
-    ) -> lean_types::lean::message::MessageData {
-        crate::tactic::init_ports();
-        super::comma_list(items.iter().cloned().collect())
-    }
-
-    pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_sep_tactics(t, &stx)
-    }
-
-    pub fn sep_go_even(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::sep_go_even(t, &stx)
-    }
-
-    pub fn sep_go_odd(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::sep_go_odd(t, &stx)
-    }
-
-    pub fn intro_eval_arg(
-        t: &mut TacticM<'_>,
-        a: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::intro_eval_arg(t, &Syntax::from_obj(a.into_obj()))
-    }
-
-    pub fn intro_step(
-        t: &mut TacticM<'_>,
-        nref: Syntax,
-        n: Name,
-        type_stx: lean_types::Option<Syntax>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::intro_step(t, &nref, &n, type_stx.get().cloned())
-    }
-
     pub fn get_opt_rotation(stx: &Syntax) -> lean_obj::Nat {
         crate::tactic::init_ports();
         lean_obj::Nat::small(super::get_opt_rotation(stx))
@@ -2910,15 +2818,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let tacs: Vec<Syntax> = tacs.iter().cloned().collect();
         super::first_loop(t, &tacs, i.to_small().unwrap_or(usize::MAX))
-    }
-
-    pub fn eval_choice_aux(
-        t: &mut TacticM<'_>,
-        choice_stx: Syntax,
-        i: lean_obj::Nat,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_choice_aux(t, &choice_stx, i.to_small().unwrap_or(usize::MAX))
     }
 }
 

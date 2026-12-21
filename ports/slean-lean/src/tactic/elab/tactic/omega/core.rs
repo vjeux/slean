@@ -1008,32 +1008,6 @@ pub fn add_equality(p: Problem, r_const: Int, coeffs: Coeffs, prf: Option<Obj>) 
     add_assumption(p, r_const, coeffs, prf, true)
 }
 
-type Entry = Prod<Int, Prod<Coeffs, lean_types::Option<Obj>>>;
-
-/// `Problem.addInequalities p ineqs`.
-pub fn add_inequalities(p: Problem, ineqs: &lean_types::List<Entry>) -> Problem {
-    ineqs.iter().fold(p, |p, e| {
-        add_inequality(
-            p,
-            e.fst().clone(),
-            e.snd().fst().clone(),
-            e.snd().snd().get().cloned(),
-        )
-    })
-}
-
-/// `Problem.addEqualities p eqs`.
-pub fn add_equalities(p: Problem, eqs: &lean_types::List<Entry>) -> Problem {
-    eqs.iter().fold(p, |p, e| {
-        add_equality(
-            p,
-            e.fst().clone(),
-            e.snd().fst().clone(),
-            e.snd().snd().get().cloned(),
-        )
-    })
-}
-
 /// One variable's Fourier-Motzkin data, built in Rust and converted at the end.
 struct FmData {
     var: usize,
@@ -1778,33 +1752,6 @@ pub fn inst_to_string_fourier_motzkin_data() -> Obj {
 pub mod exports {
     use super::*;
 
-    lean_obj::import! {
-        // `Justification.toString` (exported above) awaiting the justification.
-        pub pap fn justification_to_string_pap(s: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_Justification_toString" / 3;
-    }
-
-    pub fn justification_inst_to_string(
-        s: Constraint,
-        x: Coeffs,
-    ) -> lean_types::init::data::to_string::basic::ToString<Justification> {
-        crate::tactic::init_ports();
-        lean_types::init::data::to_string::basic::ToString::from_obj(
-            justification_to_string_pap(s.into_obj(), x.into_obj()).into_obj(),
-        )
-    }
-
-    pub fn justification_tidy_q(
-        s: Constraint,
-        c: Coeffs,
-        j: Justification,
-    ) -> lean_types::Option<Obj> {
-        crate::tactic::init_ports();
-        // `Σ s' c', Justification s' c'`: nested `Sigma.mk`s.
-        lean_types::Option::from_option(super::justification_tidy_q(&s, &c, &j).map(
-            |(s2, c2, j2)| lean_types::Prod::new(s2, lean_types::Prod::new(c2, j2)).into_obj(),
-        ))
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Fact.instToString._lam_0")]
     pub fn fact_to_string_lam(f: Obj) -> Obj {
         crate::tactic::init_ports();
@@ -1834,65 +1781,6 @@ pub mod exports {
         .into_obj()
     }
 
-    pub fn tidy_proof(s: &Constraint, x: &Coeffs, v: Expr, prf: Expr) -> Expr {
-        crate::tactic::init_ports();
-        super::tidy_proof(s, x, &v, prf)
-    }
-
-    pub fn combine_proof(
-        s: &Constraint,
-        t: &Constraint,
-        x: &Coeffs,
-        v: Expr,
-        ps: Expr,
-        pt: Expr,
-    ) -> Expr {
-        crate::tactic::init_ports();
-        super::combine_proof(s, t, x, &v, ps, pt)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn combo_proof(
-        s: &Constraint,
-        t: &Constraint,
-        a: &Int,
-        x: &Coeffs,
-        b: &Int,
-        y: &Coeffs,
-        v: Expr,
-        px: Expr,
-        py: Expr,
-    ) -> Expr {
-        crate::tactic::init_ports();
-        super::combo_proof(s, t, a, x, b, y, &v, px, py)
-    }
-
-    pub fn bmod_proof(
-        mm: &mut MetaM<'_>,
-        m: Nat,
-        r: &Int,
-        i: Nat,
-        x: &Coeffs,
-        v: Expr,
-        w: Expr,
-    ) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::bmod_proof(mm, &m, r, &i, x, &v, w)
-    }
-
-    pub fn justification_proof(
-        m: &mut OmegaM<'_>,
-        s: &Constraint,
-        c: &Coeffs,
-        v: Expr,
-        assumptions: &LArray<Obj>,
-        j: Justification,
-    ) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        let _ = (s, c);
-        super::justification_proof(m, &v, assumptions, &j)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.proveFalse", boxed)]
     pub fn prove_false(
         m: &mut OmegaM<'_>,
@@ -1908,30 +1796,6 @@ pub mod exports {
     pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
         crate::tactic::init_ports();
         super::insert_constraint(p, f)
-    }
-
-    pub fn add_inequality_proof(
-        m: &mut OmegaM<'_>,
-        c: &Int,
-        x: &Coeffs,
-        p: Obj,
-    ) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::add_inequality_proof(m, c, x, &p)
-    }
-
-    pub fn add_equality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: Obj) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::add_equality_proof(m, c, x, &p)
-    }
-
-    pub fn deal_with_hard_equality(
-        m: &mut OmegaM<'_>,
-        p: Problem,
-        c: Coeffs,
-    ) -> MetaResult<Problem> {
-        crate::tactic::init_ports();
-        super::deal_with_hard_equality(m, p, &c)
     }
 
     pub fn fourier_motzkin_select(
@@ -1991,59 +1855,14 @@ pub mod exports {
         lean_types::Option::from_option(super::select_equality(p).map(|(c, n)| Prod::new(c, n)))
     }
 
-    pub fn replay_eliminations(p: Problem, f: Fact) -> Fact {
-        crate::tactic::init_ports();
-        super::replay_eliminations(&p, f)
-    }
-
     pub fn solve_easy_equality(p: Problem, c: &Coeffs) -> Problem {
         crate::tactic::init_ports();
         super::solve_easy_equality(p, c)
     }
 
-    pub fn solve_equality(
-        m: &mut OmegaM<'_>,
-        p: Problem,
-        c: Coeffs,
-        n: &Nat,
-    ) -> MetaResult<Problem> {
-        crate::tactic::init_ports();
-        super::solve_equality(m, p, &c, n)
-    }
-
     pub fn solve_equalities(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
         crate::tactic::init_ports();
         super::solve_equalities(m, p)
-    }
-
-    pub fn add_inequality(
-        p: Problem,
-        r_const: Int,
-        coeffs: Coeffs,
-        prf: lean_types::Option<Obj>,
-    ) -> Problem {
-        crate::tactic::init_ports();
-        super::add_inequality(p, r_const, coeffs, prf.get().cloned())
-    }
-
-    pub fn add_equality(
-        p: Problem,
-        r_const: Int,
-        coeffs: Coeffs,
-        prf: lean_types::Option<Obj>,
-    ) -> Problem {
-        crate::tactic::init_ports();
-        super::add_equality(p, r_const, coeffs, prf.get().cloned())
-    }
-
-    pub fn add_inequalities(p: Problem, ineqs: lean_types::List<Entry>) -> Problem {
-        crate::tactic::init_ports();
-        super::add_inequalities(p, &ineqs)
-    }
-
-    pub fn add_equalities(p: Problem, eqs: lean_types::List<Entry>) -> Problem {
-        crate::tactic::init_ports();
-        super::add_equalities(p, &eqs)
     }
 
     pub fn fm_is_empty(d: &FourierMotzkinData) -> bool {
@@ -2069,11 +1888,6 @@ pub mod exports {
     pub fn fourier_motzkin(m: &mut MetaM<'_>, p: Problem) -> MetaResult<Problem> {
         crate::tactic::init_ports();
         super::fourier_motzkin(m, &p)
-    }
-
-    pub fn run_omega(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
-        crate::tactic::init_ports();
-        super::run_omega(m, p)
     }
 
     pub fn elimination(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {

@@ -25,7 +25,6 @@ tactic_do_name! {
     FOCUS_RIGHT = "Std.Do.SPred.Tactic.Focus.right",
     FOCUS_LEFT = "Std.Do.SPred.Tactic.Focus.left",
     FOCUS_REWRITE_HYPS = "Std.Do.SPred.Tactic.Focus.rewrite_hyps",
-    SPRED_BIENTAILS_REFL = "Std.Do.SPred.bientails.refl",
 }
 
 /// `focusHyp u σs e name`: the hypothesis `name` of the conjunction `e` (the most recent first),
@@ -99,27 +98,9 @@ pub fn mgoal_focus_hyp(goal: &MGoal, name: &Name) -> Option<FocusResult> {
     focus_hyp(goal.u(), goal.u3c3s(), goal.hyps(), name)
 }
 
-/// `FocusResult.refl u σs restHyps focusHyp`.
-pub fn focus_result_refl(u: &Level, σs: &Expr, rest_hyps: &Expr, focus_hyp: &Expr) -> FocusResult {
-    let proof = app_c1(
-        SPRED_BIENTAILS_REFL.get(),
-        u,
-        &[σs.clone(), spred_mk_and_bang(u, σs, rest_hyps, focus_hyp)],
-    );
-    FocusResult::mk(focus_hyp.clone(), rest_hyps.clone(), proof)
-}
-
 /// `FocusResult.restGoal res goal`.
 pub fn focus_result_rest_goal(res: &FocusResult, goal: &MGoal) -> MGoal {
     with_hyps(goal, res.rest_hyps().clone())
-}
-
-/// `FocusResult.recombineGoal res goal`.
-pub fn focus_result_recombine_goal(res: &FocusResult, goal: &MGoal) -> MGoal {
-    with_hyps(
-        goal,
-        spred_mk_and_bang(goal.u(), goal.u3c3s(), res.rest_hyps(), res.focus_hyp()),
-    )
 }
 
 /// `FocusResult.rewriteHyps res goal prf`: a proof of `(res.recombineGoal goal).toExpr` turned
@@ -164,35 +145,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.focusHyp", boxed)]
     pub fn focus_hyp(u: Level, σs: Expr, e: Expr, name: &Name) -> LOption<FocusResult> {
         LOption::from_option(super::focus_hyp(&u, &σs, &e, name))
-    }
-
-    pub fn mgoal_focus_hyp(goal: MGoal, name: &Name) -> LOption<FocusResult> {
-        LOption::from_option(super::mgoal_focus_hyp(&goal, name))
-    }
-
-    pub fn focus_result_refl(u: Level, σs: Expr, rest_hyps: Expr, focus_hyp: Expr) -> FocusResult {
-        super::focus_result_refl(&u, &σs, &rest_hyps, &focus_hyp)
-    }
-
-    pub fn focus_result_rest_goal(res: &FocusResult, goal: MGoal) -> MGoal {
-        super::focus_result_rest_goal(res, &goal)
-    }
-
-    pub fn focus_result_recombine_goal(res: FocusResult, goal: MGoal) -> MGoal {
-        super::focus_result_recombine_goal(&res, &goal)
-    }
-
-    pub fn focus_result_rewrite_hyps(res: FocusResult, goal: MGoal, prf: Expr) -> Expr {
-        super::focus_result_rewrite_hyps(&res, &goal, prf)
-    }
-
-    pub fn mgoal_focus_hyp_with_info(
-        m: &mut MetaM<'_>,
-        goal: MGoal,
-        name: lean_types::init::prelude::TSyntax,
-    ) -> MetaResult<FocusResult> {
-        use lean_types::init::prelude::TSyntaxApi;
-        crate::tactic_do::util::init();
-        super::mgoal_focus_hyp_with_info(m, &goal, name.raw())
     }
 }

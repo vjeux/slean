@@ -135,19 +135,6 @@ pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: &MVarId, w: Expr) -> MetaResult<
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-    use lean_obj::LArray;
-    use lean_types::Prod;
-
-    pub fn constructor_core(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        cfg: ApplyConfig,
-        find_all: bool,
-    ) -> MetaResult<Prod<List<MVarId>, LArray<Name>>> {
-        crate::tactic::init_ports();
-        let (gs, ctors) = super::constructor_core(m, &mvar_id, &cfg, find_all)?;
-        Ok(Prod::new(gs, LArray::from_vec(ctors)))
-    }
 
     #[lean_obj::lean_export("Lean.MVarId.constructor", boxed)]
     pub fn constructor(
@@ -157,10 +144,5 @@ pub mod exports {
     ) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::constructor(m, &mvar_id, &cfg)
-    }
-
-    pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: MVarId, w: Expr) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::exists_intro(m, &mvar_id, w)
     }
 }

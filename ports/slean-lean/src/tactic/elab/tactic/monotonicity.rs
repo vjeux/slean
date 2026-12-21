@@ -569,27 +569,9 @@ pub fn eval_monotonicity(
 pub mod exports {
     use super::*;
 
-    /// `findMonoThms e` (user code that inlines `solveMonoStep`'s lambda calls it).
-    pub fn find_mono_thms(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> MetaResult<lean_obj::LArray<lean_types::init::prelude::Name>> {
-        crate::tactic::init_ports();
-        super::find_mono_thms(m, &e).map(lean_obj::LArray::from_vec)
-    }
-
     pub fn head_beta_under_lambda(f: Expr) -> Expr {
         crate::tactic::init_ports();
         super::head_beta_under_lambda(&f)
-    }
-
-    pub fn solve_mono_step(
-        m: &mut MetaM<'_>,
-        fail_k: Obj,
-        goal: MVarId,
-    ) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::solve_mono_step(m, &FailK::Lean(fail_k), &goal)
     }
 
     pub fn solve_mono(m: &mut MetaM<'_>, fail_k: Obj, goal: MVarId) -> MetaResult<Obj> {

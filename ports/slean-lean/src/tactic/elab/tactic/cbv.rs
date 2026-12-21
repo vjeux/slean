@@ -153,16 +153,6 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
-    pub fn cbv_local_decl(t: &mut TacticM<'_>, fvar_id: FVarId) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::cbv_local_decl(t, &fvar_id)
-    }
-
-    pub fn cbv_target(t: &mut TacticM<'_>) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::cbv_target(t)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.cbv",
         decl = "Lean.Elab.Tactic.Cbv.evalCbv",

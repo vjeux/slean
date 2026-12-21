@@ -231,25 +231,6 @@ fn ematch_only_run(g: &mut GoalM<'_>, thms: &LArray<EMatchTheorem>) -> Res<Searc
     Ok(s)
 }
 
-/// `EMatch.M.run x` (`EMatch.lean`): `x` with the default context and search state, its result
-/// and final search state.
-pub fn entry_m_run(g: &mut GoalM<'_>, x: Obj) -> Res<lean_types::Prod<Obj, SearchState>> {
-    let ctx = default_ctx();
-    let (r, s) = StateLayer::run(default_search_state(), g.reborrow(), |sl| -> Res<Obj> {
-        let mut em = ReaderLayer::new(&ctx, sl.reborrow());
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(&mut em, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    });
-    Ok(<lean_types::Prod<Obj, SearchState> as lean_types::ProdApi<Obj, SearchState>>::new(r?, s))
-}
-
-/// `EMatch.M.run' x` (`EMatch.lean`): `x`'s result with the default context and search state.
-pub fn entry_m_run_prime(g: &mut GoalM<'_>, x: Obj) -> Res<Obj> {
-    use lean_types::ProdApi;
-    Ok(entry_m_run(g, x)?.fst().clone())
-}
-
 /// The options of the goal's `CoreM` context (`getOptions`).
 fn goal_options(g: &mut GoalM<'_>) -> lean_types::lean::data::options::Options {
     crate::env::core_m_ops::checked_options(crate::grind::handles::core(g).ctx())
@@ -308,9 +289,4 @@ fn profileit_goal<T: Value>(
     // The action is gone once applied; drop it if it was not.
     PROFILE_ACTIONS_GOAL.with(|s| s.borrow_mut().truncate(depth - 1));
     r.map(|o| o.get().cloned())
-}
-
-/// `ematchCore extraThms`' C entry signature.
-pub fn entry_ematch_core(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<InstanceMap> {
-    ematch_core(g, &extra)
 }

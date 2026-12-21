@@ -65,11 +65,6 @@ pub fn cases_types_erase(s: CasesTypes, decl_name: &Name) -> CasesTypes {
     CasesTypes::mk(map.into_obj())
 }
 
-/// `CasesTypes.find? s declName`.
-pub fn cases_types_find_q(s: &CasesTypes, decl_name: &Name) -> LOption<Boxed<bool>> {
-    LOption::from_option(cases_map(s).find(decl_name).cloned())
-}
-
 /// `CasesTypes.isEagerSplit s declName`.
 pub fn cases_types_is_eager_split(s: &CasesTypes, decl_name: &Name) -> bool {
     cases_map(s).find(decl_name).is_some_and(|b| b.get()) || is_builtin_eager_cases(decl_name)
@@ -360,11 +355,6 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
     let r = m.ref_();
     let msg = m.add_message_context(msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
-}
-
-/// `isSimpleFVar`'s C entry signature (`e` owned).
-pub fn entry_is_simple_fvar(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    is_simple_fvar(m, &e)
 }
 
 type NameSet =

@@ -331,35 +331,3 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         }
     })
 }
-
-/// The export of `addDSimpArgs`.
-pub fn entry_add_d_simp_args(
-    t: &mut GrindTacticM<'_>,
-    methods: DMethods,
-    args: DSimpArgs,
-) -> Res<DMethods> {
-    add_d_simp_args(t, methods, &args)
-}
-
-/// The export of `mkDSimpDefaultMethods`.
-pub fn entry_mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: DSimpArgs) -> Res<DMethods> {
-    mk_d_simp_default_methods(t, &args)
-}
-
-/// The export of `elabOptDSimproc`.
-pub fn entry_elab_opt_d_simproc(
-    t: &mut GrindTacticM<'_>,
-    stx: lean_types::Option<Syntax>,
-) -> Res<lean_obj::Obj> {
-    elab_opt_d_simproc(t, stx.get().cloned())
-}
-
-/// The export of `elabDSimpVariant`.
-pub fn entry_elab_d_simp_variant(
-    t: &mut GrindTacticM<'_>,
-    variant_name: Name,
-    args: DSimpArgs,
-) -> Res<lean_types::Prod<DMethods, DConfig>> {
-    let (m, c) = elab_d_simp_variant(t, variant_name, &args)?;
-    Ok(lean_types::Prod::new(m, c))
-}

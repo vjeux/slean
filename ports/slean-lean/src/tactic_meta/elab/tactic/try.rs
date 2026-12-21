@@ -3693,17 +3693,6 @@ pub mod exports {
         super::mk_try_eval_suggest_stx_unsafe(m, &goal, &info)
     }
 
-    pub fn eval_and_collect_suggestions(
-        t: &mut TacticM<'_>,
-        tac: TSyntax,
-        original_max_heartbeats: lean_obj::Nat,
-        config: Config,
-    ) -> TacticResult<LArray<Suggestion>> {
-        crate::tactic_meta::init_ports();
-        super::eval_and_collect_suggestions(t, &tac, &original_max_heartbeats, &config)
-            .map(LArray::from_vec)
-    }
-
     pub fn wrap_suggestion_with_by(
         t: &mut TacticM<'_>,
         sugg: Suggestion,
@@ -3789,11 +3778,6 @@ pub mod exports {
     pub fn mk_all_ind_stx(m: &mut MetaM<'_>, info: TryInfo, cont: TSyntax) -> MetaResult<TSyntax> {
         crate::tactic_meta::init_ports();
         super::mk_all_ind_stx(m, &info, &cont)
-    }
-
-    pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
-        crate::tactic_meta::init_ports();
-        super::eval_suggest_exact(t)
     }
 
     pub fn eval_suggest_chain(
@@ -4092,16 +4076,6 @@ pub mod exports {
 
     #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl", symbol = "lean_eval_suggest_tactic", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
     pub fn eval_suggest_impl(
-        m: &mut lean_types::monad::TryTacticM<'_>,
-        tac: TSyntax,
-    ) -> TacticResult<TSyntax> {
-        let ctx = m.ctx().clone();
-        let t = m.inner_mut();
-        crate::tactic_meta::init_ports();
-        super::eval_suggest_impl(t, &ctx, &tac)
-    }
-
-    pub fn eval_suggest_impl_eval_suggest_core(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
     ) -> TacticResult<TSyntax> {
@@ -4461,24 +4435,6 @@ pub mod exports {
         super::add_suggestions(t, &tk, &v).map(|()| Obj::boxed(0))
     }
 
-    pub fn elab_try_core(
-        t: &mut TacticM<'_>,
-        tk: Syntax,
-        config: Config,
-        footer: lean_types::lean::message::MessageData,
-    ) -> TacticResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::elab_try_core(t, &tk, &config, footer).map(|()| Obj::boxed(0))
-    }
-
-    pub fn collect_try_core_suggestions(
-        t: &mut TacticM<'_>,
-        config: Config,
-    ) -> TacticResult<LArray<TSyntax>> {
-        crate::tactic_meta::init_ports();
-        super::collect_try_core_suggestions(t, &config).map(LArray::from_vec)
-    }
-
     pub fn eval_and_suggest_with_by(
         t: &mut TacticM<'_>,
         tk: Syntax,
@@ -4491,46 +4447,6 @@ pub mod exports {
         super::eval_and_suggest_with_by(t, &tk, &tac, &original_max_heartbeats, &config, footer)
             .map(|()| Obj::boxed(0))
     }
-
-    pub fn eval_and_suggest(
-        t: &mut TacticM<'_>,
-        tk: Syntax,
-        tac: TSyntax,
-        original_max_heartbeats: lean_obj::Nat,
-        config: Config,
-    ) -> TacticResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::eval_and_suggest(t, &tk, &tac, &original_max_heartbeats, &config)
-            .map(|()| Obj::boxed(0))
-    }
-}
-
-/// `instance : MonadBacktrack SavedState TryTacticM`: `saveState := fun _ => saveState`,
-/// `restoreState s := fun _ => restoreState s` (the tactic state, the reader's context unused).
-pub fn inst_monad_backtrack_saved_state_try_tactic_m()
--> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> {
-    use lean_obj::Value as _;
-    use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi as _};
-    let save = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TryTacticFamily>(
-        0,
-        |t, _| {
-            t.inner_mut()
-                .save_state()
-                .map(|s| s.into_obj())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let restore = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TryTacticFamily>(
-        1,
-        |t, mut args| {
-            let s = TacticSavedState::from_obj(args.pop().expect("one argument"));
-            t.inner_mut()
-                .restore(&s, false)
-                .map(|()| lean_obj::Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-        },
-    );
-    MonadBacktrack::mk(save.into_obj(), restore.into_obj())
 }
 
 /// Global ports of src/Lean/Elab/Tactic/Try.lean's `register_builtin_option` values.

@@ -120,10 +120,6 @@ pub mod exports {
         super::get_default_extension_state(m)
     }
 
-    pub fn get_only_extension_state(m: &mut MetaM<'_>) -> Res<ExtensionState> {
-        super::get_only_extension_state(m)
-    }
-
     pub fn get_lia_extensions(m: &mut MetaM<'_>) -> Res<LArray<ExtensionState>> {
         super::get_lia_extensions(m)
     }

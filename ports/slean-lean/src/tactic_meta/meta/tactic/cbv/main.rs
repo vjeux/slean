@@ -1098,41 +1098,6 @@ pub mod exports {
         cbv_pre_step
     );
 
-    pub fn is_partial_app(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
-        crate::tactic_meta::init_ports();
-        super::is_partial_app(s, &e)
-    }
-
-    pub fn try_spine_congr_arg(d: &mut SimpM<'_>, e: Expr, cd: bool) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::try_spine_congr_arg(d, &e, cd)
-    }
-
-    pub fn cbv_pre(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: Expr) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_pre(d, simprocs, &e)
-    }
-
-    pub fn cbv_post(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: Expr) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_post(d, simprocs, &e)
-    }
-
-    pub fn mk_cbv_methods(simprocs: CbvSimprocs) -> Methods {
-        crate::tactic_meta::init_ports();
-        super::mk_cbv_methods(&simprocs)
-    }
-
-    pub fn cbv_core(s: &mut SymM<'_>, e: Expr, config: SimpConfig) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_core(s, &e, config)
-    }
-
-    pub fn cbv_entry(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SResult> {
-        crate::tactic_meta::init_ports();
-        super::cbv_entry(m, &e)
-    }
-
     pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
         crate::tactic_meta::init_ports();
         super::cbv_goal_core(s, &mvar_id).map(LOption::from_option)

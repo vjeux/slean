@@ -267,70 +267,7 @@ pub fn add_infer(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaRe
     }
 }
 
-pub mod exports {
-    use super::*;
-
-    pub fn add_elim(
-        m: &mut MetaM<'_>,
-        decl: Name,
-        kind: lean_types::lean::attributes::AttributeKind,
-        prio: Nat,
-    ) -> MetaResult<()> {
-        super::add_elim(m, &decl, kind as u8, &prio)
-    }
-
-    pub fn add_move(
-        m: &mut MetaM<'_>,
-        decl: Name,
-        kind: lean_types::lean::attributes::AttributeKind,
-        prio: Nat,
-    ) -> MetaResult<()> {
-        super::add_move(m, &decl, kind as u8, &prio)
-    }
-
-    pub fn add_squash(
-        m: &mut MetaM<'_>,
-        decl: Name,
-        kind: lean_types::lean::attributes::AttributeKind,
-        prio: Nat,
-    ) -> MetaResult<()> {
-        super::add_squash(m, &decl, kind as u8, &prio)
-    }
-
-    pub fn add_infer(
-        m: &mut MetaM<'_>,
-        decl: Name,
-        kind: lean_types::lean::attributes::AttributeKind,
-        prio: Nat,
-    ) -> MetaResult<()> {
-        super::add_infer(m, &decl, kind as u8, &prio)
-    }
-
-    pub fn get_simp_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_obj::LArray<Expr>> {
-        crate::tactic::init_ports();
-        super::get_simp_args(m, &e).map(lean_obj::LArray::from_vec)
-    }
-
-    pub fn count_head_coes(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Nat> {
-        crate::tactic::init_ports();
-        super::count_head_coes(m, e).map(|n| Nat::from_u64(n as u64))
-    }
-
-    pub fn count_coes(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
-        crate::tactic::init_ports();
-        super::count_coes(m, &e).map(|n| Nat::from_u64(n as u64))
-    }
-
-    pub fn count_internal_coes(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
-        crate::tactic::init_ports();
-        super::count_internal_coes(m, &e).map(|n| Nat::from_u64(n as u64))
-    }
-
-    pub fn classify_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<u8> {
-        crate::tactic::init_ports();
-        super::classify_type(m, &ty).map(|l| l as u8)
-    }
-}
+pub mod exports {}
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

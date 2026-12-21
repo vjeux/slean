@@ -1039,21 +1039,6 @@ fn traverse(g: &mut GoalM<'_>, e: &Expr, curr: &Expr, generation: &Nat) -> Res<(
     Ok(())
 }
 
-/// `internalizeImpl`'s C entry signature (`lean_grind_internalize`).
-pub fn entry_internalize_impl(
-    g: &mut GoalM<'_>,
-    e: Expr,
-    generation: Nat,
-    parent: LOption<Expr>,
-) -> Res<()> {
-    internalize_impl(g, e, generation, parent)
-}
-
-/// `updateAppMap`'s C entry signature.
-pub fn entry_update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    update_app_map(g, e)
-}
-
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `mkENode'`'s C entry signature.

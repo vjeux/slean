@@ -946,11 +946,6 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
 pub mod exports {
     use super::*;
 
-    pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
-        crate::tactic_meta::init_ports();
-        super::get_linter_unnecessary_simpa(o)
-    }
-
     pub fn log_unnecessary_simpa(
         t: &mut TacticM<'_>,
         initial_state: TacticSavedState,

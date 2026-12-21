@@ -219,16 +219,6 @@ pub fn save_cases(m: &mut GrindM<'_>, decl_name: Name) -> Res<()> {
     Ok(())
 }
 
-/// `activateNextGuard`'s C entry signature.
-pub fn entry_activate_next_guard(
-    g: &mut GoalM<'_>,
-    thm: &EMatchTheorem,
-    guards: List<TheoremGuard>,
-    generation: Nat,
-) -> Res<ActivateNextGuardResult> {
-    activate_next_guard(g, thm, &guards, &generation)
-}
-
 // `PreInstance`'s `Hashable` and `BEq` instances, built as Lean builds them: paps over their
 // lambdas with the fixed `Id` dictionaries, which the ports below do not read (placeholders).
 

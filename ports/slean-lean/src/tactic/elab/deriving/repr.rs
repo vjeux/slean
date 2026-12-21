@@ -666,35 +666,6 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(s))
     }
 
-    pub fn mk_repr_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_repr_header(meta(t), &ind_val)
-    }
-
-    pub fn mk_body_for_struct(
-        t: &mut TermM<'_>,
-        header: &Header,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_body_for_struct(meta(t), header, &ind_val)?))
-    }
-
-    pub fn mk_body_for_induct(
-        t: &mut TermM<'_>,
-        header: Header,
-        ind_val: InductiveVal,
-        aux_fun_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_body_for_induct(
-            meta(t),
-            &header,
-            &ind_val,
-            &aux_fun_name,
-        )?))
-    }
-
     pub fn mk_body(
         t: &mut TermM<'_>,
         header: Header,
@@ -707,27 +678,6 @@ pub mod exports {
             &header,
             &ind_val,
             &aux_fun_name,
-        )?))
-    }
-
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_function(meta(t), ctx, nat(i))?))
-    }
-
-    pub fn mk_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_mutual_block(meta(t), ctx)
-    }
-
-    pub fn mk_repr_instance_cmd(t: &mut TermM<'_>, decl_name: Name) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_repr_instance_cmd(
-            t, &decl_name,
         )?))
     }
 }

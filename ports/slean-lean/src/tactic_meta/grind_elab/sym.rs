@@ -89,13 +89,6 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
     replace_main_goal(t, List::cons(goal, List::nil()))
 }
 
-/// The export of `evalIntroCore` (`ids`, a `TSyntaxArray`, as the compiled array object).
-pub fn entry_eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: Obj) -> Res<()> {
-    let ids = lean_obj::LArray::<Syntax>::from_obj(ids);
-    let ids: Vec<Syntax> = ids.iter().cloned().collect();
-    eval_intro_core(t, internalize, &ids)
-}
-
 /// `evalIntrosCore internalize`: every binder introduced, then the goal internalized when asked.
 pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> {
     ensure_sym(t)?;
@@ -613,56 +606,6 @@ pub fn elab_simp_variant(
     let d = elab_opt_discharger(t, d_opt)?;
     let post = add_extra_theorems(t, post0, extra_thms, d)?;
     Ok((Methods::mk(pre, post), v.config().clone()))
-}
-
-/// The export of `elabOptSimproc`.
-pub fn entry_elab_opt_simproc(
-    t: &mut GrindTacticM<'_>,
-    stx: lean_types::Option<Syntax>,
-) -> Res<Obj> {
-    elab_opt_simproc(t, stx.get().cloned())
-}
-
-/// The export of `elabOptDischarger`.
-pub fn entry_elab_opt_discharger(
-    t: &mut GrindTacticM<'_>,
-    stx: lean_types::Option<Syntax>,
-) -> Res<Obj> {
-    elab_opt_discharger(t, stx.get().cloned())
-}
-
-/// The export of `addExtraTheorems`.
-pub fn entry_add_extra_theorems(
-    t: &mut GrindTacticM<'_>,
-    post: Obj,
-    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
-) -> Res<Obj> {
-    add_extra_theorems(t, post, extra_thms, d)
-}
-
-/// The export of `mkSimpDefaultMethods`.
-pub fn entry_mk_simp_default_methods(
-    t: &mut GrindTacticM<'_>,
-    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
-) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
-    mk_simp_default_methods(t, extra_thms, d)
-}
-
-/// The export of `elabSimpVariant`.
-pub fn entry_elab_simp_variant(
-    t: &mut GrindTacticM<'_>,
-    variant_name: Name,
-    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-) -> Res<
-    lean_types::Prod<
-        lean_types::lean::meta::sym::simp::simp_m::Methods,
-        lean_types::lean::meta::sym::simp::simp_m::Config,
-    >,
-> {
-    let (m, c) = elab_simp_variant(t, variant_name, extra_thms)?;
-    Ok(lean_types::Prod::new(m, c))
 }
 
 lean_obj::import! {

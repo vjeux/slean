@@ -62,13 +62,6 @@ fn lctx_size(m: &mut MetaM<'_>, goal: &Goal) -> Res<Nat> {
     )))
 }
 
-/// `Goal.setNextDeclToEnd g`.
-pub fn goal_set_next_decl_to_end(m: &mut MetaM<'_>, g: Goal) -> Res<Goal> {
-    let n = lctx_size(m, &g)?;
-    let gs = g.to_goal_state().clone().with_next_decl_idx(n);
-    Ok(g.with_to_goal_state(gs))
-}
-
 /// `setNextDeclToEnd`.
 pub fn set_next_decl_to_end(g: &mut GoalM<'_>) -> Res<()> {
     let goal = crate::grind::handles::get_goal(g);
@@ -80,12 +73,6 @@ pub fn set_next_decl_to_end(g: &mut GoalM<'_>) -> Res<()> {
         })
     });
     Ok(())
-}
-
-/// `Goal.hasPendingLocalDecls g`.
-pub fn goal_has_pending_local_decls(m: &mut MetaM<'_>, g: &Goal) -> Res<bool> {
-    let n = lctx_size(m, g)?;
-    Ok(*g.to_goal_state().next_decl_idx() < n)
 }
 
 /// `updateLastTag`: a `working on goal` trace when the goal being worked on changes.
@@ -167,9 +154,4 @@ pub fn add_new_raw_fact(
         )
     });
     Ok(())
-}
-
-/// `Goal.hasPendingLocalDecls`'s C entry signature.
-pub fn entry_goal_has_pending_local_decls(m: &mut MetaM<'_>, g: Goal) -> Res<bool> {
-    goal_has_pending_local_decls(m, &g)
 }

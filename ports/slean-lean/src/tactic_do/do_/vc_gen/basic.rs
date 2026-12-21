@@ -698,16 +698,6 @@ pub mod exports {
 
     use super::*;
 
-    pub fn known_jp_q(
-        v: &mut DoVCGenM<'_>,
-        jp: &lean_types::lean::expr::FVarId,
-    ) -> MetaResult<
-        lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo>,
-    > {
-        crate::tactic_do::util::init();
-        Ok(lean_types::Option::from_option(super::known_jp_q(v, jp)))
-    }
-
     pub fn mk_spec_context(
         t: &mut lean_types::monad::TacticM<'_>,
         opt_config: lean_types::init::prelude::Syntax,
@@ -716,15 +706,6 @@ pub mod exports {
     ) -> MetaResult<lean_types::lean::elab::tactic::r#do::vc_gen::basic::Context> {
         crate::tactic_do::util::init();
         super::mk_spec_context(t, &opt_config, lemmas, ignore_star_arg)
-    }
-    use lean_types::Option as LOption;
-
-    pub fn lift_simp_m(
-        v: &mut DoVCGenM<'_>,
-        x: lean_obj::Obj,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        crate::tactic_do::util::init();
-        super::lift_simp_m(v, x)
     }
 
     /// `instMonadLiftSimpMVCGenM`'s `monadLift x` (`_lam_0`): `liftSimpM x`.
@@ -762,37 +743,6 @@ pub mod exports {
             k.call(v, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
-    }
-
-    pub fn burn_one(v: &mut DoVCGenM<'_>) -> MetaResult<()> {
-        super::burn_one(v);
-        Ok(())
-    }
-
-    pub fn add_sub_goal_as_vc(v: &mut DoVCGenM<'_>, goal: MVarId) -> MetaResult<()> {
-        crate::tactic_do::util::init();
-        super::add_sub_goal_as_vc(v, &goal)
-    }
-
-    pub fn emit_vc(v: &mut DoVCGenM<'_>, sub_goal: Expr, name: Name) -> MetaResult<Expr> {
-        crate::tactic_do::util::init();
-        super::emit_vc(v, &sub_goal, &name)
-    }
-
-    pub fn is_duplicable(e: &Expr) -> bool {
-        super::is_duplicable(e)
-    }
-
-    pub fn is_jp(n: &Name) -> bool {
-        super::is_jp(n)
-    }
-
-    pub fn get_num_join_params(m: &mut MetaM<'_>, join_ty: Expr, res_ty: &Expr) -> MetaResult<Nat> {
-        Ok(Nat::small(super::get_num_join_params(m, &join_ty, res_ty)?))
-    }
-
-    pub fn reduce_proj_beta_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
-        Ok(LOption::from_option(super::reduce_proj_beta_q(m, &e)?))
     }
 }
 

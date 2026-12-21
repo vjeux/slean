@@ -12,7 +12,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::LArray;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantValApi;
@@ -225,44 +225,6 @@ pub fn get_cbv_eval_lemmas(c: &mut CoreM<'_>, target: &Name) -> CoreResult<Optio
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-
-    pub fn theorem_decl_name(thm: &Theorem) -> LOption<Name> {
-        LOption::from_option(super::theorem_decl_name(thm))
-    }
-
-    pub fn mk_cbv_theorem_from_const(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-        inv: bool,
-    ) -> MetaResult<CbvEvalEntry> {
-        crate::tactic_meta::init_ports();
-        super::mk_cbv_theorem_from_const(m, &decl_name, inv)
-    }
-
-    pub fn cbv_eval_state_add_entry(s: CbvEvalState, e: CbvEvalEntry) -> CbvEvalState {
-        crate::tactic_meta::init_ports();
-        super::cbv_eval_state_add_entry(s, &e)
-    }
-
-    pub fn cbv_eval_state_rebuild_lemmas(entries: &Obj, app_fn: Name, lemmas: Obj) -> Obj {
-        crate::tactic_meta::init_ports();
-        super::cbv_eval_state_rebuild_lemmas(
-            NameMap::<LArray<CbvEvalEntry>>::cast_ref(entries),
-            &app_fn,
-            NameMap::<Theorems>::from_obj(lemmas),
-        )
-        .into_obj()
-    }
-
-    pub fn cbv_eval_state_erase(s: CbvEvalState, decl_name: &Name) -> LOption<CbvEvalState> {
-        crate::tactic_meta::init_ports();
-        LOption::from_option(super::cbv_eval_state_erase(&s, decl_name))
-    }
-
-    pub fn get_cbv_eval_lemmas(c: &mut CoreM<'_>, target: &Name) -> CoreResult<LOption<Theorems>> {
-        crate::tactic_meta::init_ports();
-        super::get_cbv_eval_lemmas(c, target).map(LOption::from_option)
-    }
 
     #[allow(dead_code)]
     fn _unused(e: &Expr) -> bool {

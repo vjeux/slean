@@ -683,34 +683,6 @@ pub mod exports {
         })
     }
 
-    pub fn elab_rewrite(
-        t: &mut TacticM<'_>,
-        mvar_id: MVarId,
-        e: Expr,
-        stx: Syntax,
-        symm: bool,
-        config: RewriteConfig,
-    ) -> TacticResult<RewriteResult> {
-        crate::tactic::init_ports();
-        super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
-    }
-
-    pub fn rewrite_local_decl_core(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-        symm: bool,
-        fvar_id: FVarId,
-        config: RewriteConfig,
-    ) -> TacticResult<FVarId> {
-        crate::tactic::init_ports();
-        super::rewrite_local_decl_core(t, &stx, symm, &fvar_id, &config)
-    }
-
-    pub fn finish_elab_rewrite(m: &mut MetaM<'_>, r: RewriteResult) -> MetaResult<RewriteResult> {
-        crate::tactic::init_ports();
-        super::finish_elab_rewrite(m, r)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.rewriteSeq",
         decl = "Lean.Elab.Tactic.evalRewriteSeq",

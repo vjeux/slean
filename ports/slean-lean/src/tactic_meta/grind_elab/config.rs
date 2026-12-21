@@ -251,19 +251,6 @@ pub fn with_config_items<R>(
     with_ctx(t, &c, k)
 }
 
-/// The export of `withConfigItems`: `k` is the Lean closure.
-pub fn entry_with_config_items(
-    t: &mut GrindTacticM<'_>,
-    items: LArray<Syntax>,
-    k: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    let k = lean_obj::closure::Closure::from_obj(k);
-    with_config_items(t, items, |t| {
-        k.call(t, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

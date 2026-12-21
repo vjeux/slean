@@ -396,20 +396,6 @@ pub mod exports {
         )
     }
 
-    /// `parseUsing s`: the identifiers of `using ids,*`.
-    pub fn parse_using(
-        s: lean_types::Option<lean_types::init::prelude::TSyntax>,
-    ) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {
-        use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
-        let s = s.get().map(|t| t.raw().clone());
-        lean_obj::LArray::from_vec(
-            super::parse_using(s.as_ref())
-                .into_iter()
-                .map(TSyntax::mk)
-                .collect(),
-        )
-    }
-
     /// `processSyntax cfg only star add remove use goals`.
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.processSyntax", boxed)]

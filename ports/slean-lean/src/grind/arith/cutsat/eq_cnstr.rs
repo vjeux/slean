@@ -319,15 +319,6 @@ pub fn diseq_assert(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<()> {
     Ok(())
 }
 
-/// `Poly.pickVarToElim? p`: the monomial with the smallest absolute coefficient (a unit one
-/// stops the search).
-pub fn pick_var_to_elim_q(p: Poly) -> LOption<Prod<Int, Nat>> {
-    match pick_var(&p) {
-        Some((k, x)) => LOption::some(Prod::new(k, x)),
-        None => LOption::none(),
-    }
-}
-
 fn pick_var(p: &Poly) -> Option<(Int, Nat)> {
     let PolyView::Add { k, v: x, p } = p.view() else {
         return None;
@@ -1453,12 +1444,6 @@ fn internalize_nat_term(
     eq_assert(g, c)
 }
 
-/// `isEmbeddingApp? e`: the argument of `Fin.val a`, `BitVec.toNat a` and `BitVec.toInt a`, a
-/// fixed-width integer's `toBitVec` looked through.
-pub fn is_embedding_app_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(embedding_arg(&e))
-}
-
 fn embedding_arg(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([_, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
@@ -1575,42 +1560,6 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
     Ok(())
 }
 
-fn split_result<T: Value>(
-    r: (PersistentArray<T>, Vec<(Int, T)>),
-) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, T>>> {
-    use lean_types::ProdApi;
-    let todo = lean_obj::LArray::from_vec(
-        r.1.into_iter()
-            .map(|(b, c)| lean_types::Prod::new(b, c))
-            .collect(),
-    );
-    lean_types::Prod::new(r.0.into_obj(), todo)
-}
-
-/// `splitLeCnstrs x cs` (private): `split cs (·.p.coeff x)`.
-pub fn entry_split_le_cnstrs(
-    x: &Nat,
-    cs: &lean_obj::Obj,
-) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, LeCnstr>>> {
-    split_result(split_by_coeff(
-        PersistentArray::<LeCnstr>::cast_ref(cs),
-        |c: &LeCnstr| c.p().clone(),
-        x,
-    ))
-}
-
-/// `splitDiseqs x cs` (private): `split cs (·.p.coeff x)`.
-pub fn entry_split_diseqs(
-    x: &Nat,
-    cs: &lean_obj::Obj,
-) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, DiseqCnstr>>> {
-    split_result(split_by_coeff(
-        PersistentArray::<DiseqCnstr>::cast_ref(cs),
-        |c: &DiseqCnstr| c.p().clone(),
-        x,
-    ))
-}
-
 /// `propagateNatAbs e` (private): `Int.natAbs a` gives the fact `Lean.Omega.Int.ofNat_natAbs a`.
 pub fn propagate_nat_abs(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let (head, args) = spine(e);
@@ -1635,14 +1584,4 @@ pub fn propagate_to_nat(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
         )?;
     }
     Ok(())
-}
-
-/// `propagateNatAbs`'s C entry signature.
-pub fn entry_propagate_nat_abs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    propagate_nat_abs(g, &e)
-}
-
-/// `propagateToNat`'s C entry signature.
-pub fn entry_propagate_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    propagate_to_nat(g, &e)
 }

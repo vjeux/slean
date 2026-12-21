@@ -1051,98 +1051,7 @@ pub fn is_theorem_instance_proof_q(proof: &Expr) -> LOption<Name> {
 #[allow(dead_code)]
 fn _assert_types(_: SearchState) {}
 
-/// `isCandidate`'s C entry signature.
-pub fn entry_is_candidate(n: &ENode, p_fn: &Expr, p_num_args: &Nat, max_generation: &Nat) -> bool {
-    is_candidate(
-        n,
-        p_fn,
-        p_num_args.to_u64().map_or(usize::MAX, |v| v as usize),
-        max_generation,
-    )
-}
-
 // C entry signatures (owned arguments where the compiled code passes them owned).
-
-/// `matchArg?`'s C entry signature.
-pub fn entry_match_arg_q(
-    g: &mut GoalM<'_>,
-    c: Choice,
-    p_arg: Expr,
-    e_arg: Expr,
-) -> Res<LOption<Choice>> {
-    match_arg_q(g, c, &p_arg, &e_arg)
-}
-/// `Choice.updateGen`'s C entry signature.
-pub fn entry_choice_update_gen(c: Choice, r#gen: Nat) -> Choice {
-    choice_update_gen(c, &r#gen)
-}
-/// `matchArgs?`'s C entry signature.
-pub fn entry_match_args_q(g: &mut GoalM<'_>, c: Choice, p: Expr, e: Expr) -> Res<LOption<Choice>> {
-    match_args_q(g, c, &p, &e)
-}
-/// `matchArgsPrefix?`'s C entry signature.
-pub fn entry_match_args_prefix_q(
-    g: &mut GoalM<'_>,
-    c: Choice,
-    p: Expr,
-    e: Expr,
-) -> Res<LOption<Choice>> {
-    match_args_prefix_q(g, c, &p, &e)
-}
-/// `assignGenInfo?`'s C entry signature.
-pub fn entry_assign_gen_info_q(
-    g: &mut GoalM<'_>,
-    gen_info: &LOption<GenPatternInfo>,
-    c: Choice,
-    x: Expr,
-) -> Res<LOption<Choice>> {
-    assign_gen_info_q(g, gen_info, c, &x)
-}
-/// `processMatch`'s C entry signature.
-pub fn entry_process_match(
-    m: &mut EMatchM<'_>,
-    c: Choice,
-    gen_info: &LOption<GenPatternInfo>,
-    p: Expr,
-    e: Expr,
-) -> Res<()> {
-    process_match(m, c, gen_info, &p, &e)
-}
-/// `processOffset`'s C entry signature.
-pub fn entry_process_offset(
-    m: &mut EMatchM<'_>,
-    c: Choice,
-    gen_info: &LOption<GenPatternInfo>,
-    p_arg: Expr,
-    k: &Nat,
-    e: Expr,
-) -> Res<()> {
-    process_offset(m, c, gen_info, &p_arg, k, &e)
-}
-/// `getAppsOf`'s C entry signature.
-pub fn entry_get_apps_of(g: &mut GoalM<'_>, p: Expr) -> Res<LOption<List<Expr>>> {
-    get_apps_of(g, &p)
-}
-/// `processContinue`'s C entry signature.
-pub fn entry_process_continue(m: &mut EMatchM<'_>, c: Choice, p: Expr) -> Res<()> {
-    process_continue(m, c, &p)
-}
-/// `main`'s C entry signature.
-pub fn entry_main(m: &mut EMatchM<'_>, p: Expr, cnstrs: List<Cnstr>) -> Res<()> {
-    main(m, &p, cnstrs)
-}
-/// `matchEqBwdPat`'s C entry signature.
-pub fn entry_match_eq_bwd_pat(m: &mut EMatchM<'_>, p: Expr) -> Res<()> {
-    match_eq_bwd_pat(m, &p)
-}
-/// `instantiateGroundTheorem`'s C entry signature.
-pub fn entry_instantiate_ground_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem) -> Res<()> {
-    instantiate_ground_theorem(m, &thm)
-}
-/// `ematchTheorems`'s C entry signature.
-pub fn entry_ematch_theorems(m: &mut EMatchM<'_>, thms: lean_obj::Obj) -> Res<()> {
-    ematch_theorems(m, &thms)
-}
 
 /// `assignmentToMessageData assignment` (private): the assignment last-first, `_` for the
 /// unassigned slots.
@@ -1163,20 +1072,7 @@ pub fn assignment_to_message_data(
         .collect()
 }
 
-/// `assignmentToMessageData`'s C entry signature.
-pub fn entry_assignment_to_message_data(
-    assignment: LArray<Expr>,
-) -> LArray<lean_types::lean::message::MessageData> {
-    let assignment = &assignment;
-    LArray::from_vec(assignment_to_message_data(assignment))
-}
-
 static UNASSIGNED_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(UNASSIGNED_NAME.get().clone(), List::nil()));
 static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DELAYED_EQ_PROOF_NAME.get().clone(), List::nil()));
-
-/// `thmInstanceKey` (private, `EMatch.lean`): `` `_grind_thm_instance ``, for its global port.
-pub fn thm_instance_key() -> lean_types::init::prelude::Name {
-    THM_INSTANCE_KEY.get().clone()
-}

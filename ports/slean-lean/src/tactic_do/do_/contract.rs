@@ -10,7 +10,7 @@ use crate::tactic_do::util::{arg, get_args, is_of_kind, null_kind, set_arg};
 use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntaxApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::CommandM;
@@ -1054,37 +1054,6 @@ pub mod exports {
         }
     }
 
-    pub fn extract_spec_section(
-        v: Syntax,
-        macro_ctx: &lean_types::init::prelude::Context,
-        st: lean_types::init::prelude::State,
-    ) -> lean_types::init::prelude::Result<
-        lean_types::init::prelude::Exception,
-        lean_types::init::prelude::State,
-        lean_types::Prod<lean_types::Option<Syntax>, Syntax>,
-    > {
-        use lean_types::ProdApi;
-        use lean_types::init::prelude::ResultApi;
-        crate::tactic_do::util::init();
-        match super::extract_spec_section(v, macro_ctx) {
-            Ok((spec, v2)) => lean_types::init::prelude::Result::ok(
-                lean_types::Prod::new(lean_types::Option::from_option(spec), v2),
-                st,
-            ),
-            Err(ex) => lean_types::init::prelude::Result::error(ex, st),
-        }
-    }
-
-    pub fn simp_only_with(
-        m: &mut lean_types::monad::TermM<'_>,
-        names: &LArray<Name>,
-        e: Expr,
-    ) -> Result<Expr, Exception> {
-        crate::tactic_do::util::init();
-        let names: Vec<Name> = names.iter().cloned().collect();
-        super::simp_only_with(m, &names, &e)
-    }
-
     /// Elaborating `contract_eposts% e` unfolds the `EPostSlot.set` applications and `⊥` in `e`, e.g.
     /// to an `estack⟨...⟩` expression. Used in the expansion of `throws` clauses to yield simpler specs.
     #[lean_obj::builtin_term_elab(
@@ -1119,41 +1088,12 @@ pub mod exports {
         super::elab_do_assertion(m, stx.raw(), dec)
     }
 
-    pub fn contract_binder_idents(binder: Syntax) -> LArray<TSyntax> {
-        LArray::from_vec(
-            super::contract_binder_idents(&binder)
-                .into_iter()
-                .map(TSyntax::mk)
-                .collect::<Vec<_>>(),
-        )
-    }
-
-    pub fn where_decls_path_q(v: Syntax) -> lean_types::Option<lean_types::List<lean_obj::Nat>> {
-        lean_types::Option::from_option(
-            super::where_decls_path_q(&v).map(|p| {
-                lean_types::List::from_vec(p.into_iter().map(lean_obj::Nat::small).collect())
-            }),
-        )
-    }
-
     pub fn get_path(s: Syntax, p: &lean_types::List<lean_obj::Nat>) -> Syntax {
         let p: Vec<usize> = p
             .iter()
             .map(|n| n.to_small().unwrap_or(usize::MAX))
             .collect();
         super::get_path(&s, &p)
-    }
-
-    pub fn set_path(s: Syntax, p: &lean_types::List<lean_obj::Nat>, r: &Syntax) -> Syntax {
-        let p: Vec<usize> = p
-            .iter()
-            .map(|n| n.to_small().unwrap_or(usize::MAX))
-            .collect();
-        super::set_path(&s, &p, r.clone())
-    }
-
-    pub fn mk_contract_notice(val: &Syntax) -> Syntax {
-        super::mk_contract_notice(val)
     }
 
     /// Report the experimental status of each contract clause the notice carries, in a slight

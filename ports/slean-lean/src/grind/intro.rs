@@ -192,27 +192,6 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `mkBaseName`'s C entry signature.
-pub fn entry_mk_base_name(m: &mut lean_types::monad::MetaM<'_>, name: Name, ty: Expr) -> Res<Name> {
-    mk_base_name(m, &name, &ty)
-}
-
-/// `mkCleanName`'s C entry signature.
-pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name> {
-    mk_clean_name(g, name, &ty)
-}
-
-/// `intro1`'s C entry signature.
-pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
-    // v4.37's change is gated in `intro1` (`if_ge_4_37!`).
-    intro1(g)
-}
-
-/// `isAlreadyNorm?`'s C entry signature.
-pub fn entry_is_already_norm_q(e: Expr) -> lean_types::Option<Expr> {
-    lean_types::Option::from_option(is_already_norm_q(&e))
-}
-
 // ---------------------------------------------------------------------------------------------
 // `introNext`: the next binder of the goal's target introduced (a non-proposition as a local, a
 // proposition preprocessed, a `let` zeta-expanded or introduced).
@@ -465,16 +444,6 @@ pub fn intro_next(
             Next::Again(goal2) => goal = goal2,
         }
     }
-}
-
-/// `introNext`'s C entry signature.
-pub fn entry_intro_next(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    generation: Nat,
-) -> Res<IntroResult> {
-    // v4.37's `registerFVarAnchor` is gated in `intro_next_step` (`if_ge_4_37!`).
-    intro_next(m, goal, &generation)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -746,17 +715,6 @@ pub fn action_intro(
     }
 }
 
-/// `Action.intro`'s C entry signature.
-pub fn entry_action_intro(
-    m: &mut GrindMH<'_>,
-    generation: Nat,
-    goal: GoalT,
-    kna: lean_obj::Obj,
-    kp: lean_obj::Obj,
-) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
-    action_intro(m, &generation, goal, &kna, &kp)
-}
-
 // ---------------------------------------------------------------------------------------------
 // `Action.assertNext`: the next queued fact asserted (`assertAt`), under the fact's split and
 // E-matching diagnostics sources.
@@ -865,28 +823,6 @@ pub fn assert_next(
     )
 }
 
-/// `Action.assertNext`'s C entry signature.
-pub fn entry_assert_next(
-    m: &mut GrindMH<'_>,
-    goal: GoalT,
-    kna: lean_obj::Obj,
-    kp: lean_obj::Obj,
-) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
-    assert_next(m, goal, &kna, &kp)
-}
-
-/// `Goal.lastDecl? goal`: the last declaration of the goal's local context.
-pub fn goal_last_decl_q(
-    m: &mut lean_types::monad::MetaM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-) -> Res<lean_types::Option<lean_types::lean::local_context::LocalDecl>> {
-    let goal = &goal;
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::metavar_context::MetavarDeclApi;
-    let d = m.get_mvar_decl(goal.mvar_id())?;
-    Ok(crate::data::vocab::local_context::last_decl(d.lctx()))
-}
-
 /// `hugeNumber` (private, `Intro.lean`): `1000000`, the loop bound of `intros`/`assertAll`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.Action.hugeNumber",
@@ -894,22 +830,4 @@ pub fn goal_last_decl_q(
 )]
 pub fn huge_number() -> lean_obj::Nat {
     lean_obj::Nat::small(1000000)
-}
-
-/// `applyInjection? goal fvarId` (private, `Intro.lean`): `injection?` on the goal's metavariable.
-pub fn entry_apply_injection_q(
-    m: &mut lean_types::monad::MetaM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    fvar_id: lean_types::lean::expr::FVarId,
-) -> crate::grind::handles::Res<
-    lean_types::Option<lean_types::lean::meta::tactic::grind::types::Goal>,
-> {
-    use lean_types::lean::meta::tactic::grind::types::GoalApi;
-    let mvar_id = goal.mvar_id().clone();
-    Ok(
-        match crate::grind::injection::injection_q(m, mvar_id, fvar_id)?.get() {
-            Some(mvar_id) => lean_types::Option::some(goal.with_mvar_id(mvar_id.clone())),
-            None => lean_types::Option::none(),
-        },
-    )
 }

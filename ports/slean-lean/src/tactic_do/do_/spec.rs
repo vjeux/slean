@@ -380,7 +380,6 @@ pub fn elab_mspec_no_bind(
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
-    use super::*;
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mspecNoBind",
@@ -397,39 +396,5 @@ pub mod exports {
     ) -> crate::tactic::runtime::TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_mspec_no_bind(t, &stx)
-    }
-
-    pub fn elab_term_into_spec_theorem(
-        t: &mut lean_types::monad::TacticM<'_>,
-        stx: lean_types::init::prelude::TSyntax,
-        expected_ty: Expr,
-    ) -> crate::tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
-        use lean_types::init::prelude::TSyntaxApi;
-        crate::tactic_do::util::init();
-        super::elab_term_into_spec_theorem(t, stx.raw(), &expected_ty)
-    }
-
-    pub fn elab_spec(
-        t: &mut lean_types::monad::TacticM<'_>,
-        stx_q: lean_types::Option<lean_types::init::prelude::TSyntax>,
-        wp: Expr,
-    ) -> crate::tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
-        use lean_types::init::prelude::TSyntaxApi;
-        crate::tactic_do::util::init();
-        let stx = stx_q.get().map(|s| s.raw().clone());
-        super::elab_spec(t, stx.as_ref(), &wp)
-    }
-
-    pub fn mk_proj_prime(m: &mut MetaM<'_>, n: Name, i: Nat, q: Expr) -> MetaResult<Expr> {
-        super::mk_proj_prime(m, &n, &i, &q)
-    }
-
-    pub fn find_spec(
-        m: &mut MetaM<'_>,
-        database: &DoSpecAttrSpecTheorems,
-        wp: Expr,
-    ) -> MetaResult<DoSpecAttrSpecTheorem> {
-        crate::tactic_do::util::init();
-        super::find_spec(m, database, &wp)
     }
 }

@@ -733,23 +733,6 @@ pub fn eval_first_loop(t: &mut GrindTacticM<'_>, s: &[Syntax], i: usize) -> Res<
     }
 }
 
-/// The export of `evalFirst.loop`.
-pub fn entry_eval_first_loop(
-    t: &mut GrindTacticM<'_>,
-    s: &lean_obj::LArray<lean_types::init::prelude::TSyntax>,
-    i: Nat,
-) -> Res<()> {
-    let s: Vec<Syntax> = s
-        .iter()
-        .map(|x| Syntax::from_obj(x.clone().into_obj()))
-        .collect();
-    match i.to_small() {
-        Some(i) => eval_first_loop(t, &s, i),
-        // An index past every alternative: `s[i]!` is `missing`, which evaluates to nothing.
-        None => Ok(()),
-    }
-}
-
 /// `evalFailIfSuccess`: fails when the tactic succeeds.
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.failIfSuccess",
@@ -1059,36 +1042,6 @@ pub fn eval_case(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         set_goals(t, goals)?;
     }
     Ok(())
-}
-
-/// The export of `findGrindTag?`.
-pub fn entry_find_grind_tag_q(
-    t: &mut GrindTacticM<'_>,
-    goals: List<Goal>,
-    tag: &Name,
-) -> Res<lean_types::Option<Goal>> {
-    Ok(match find_grind_tag_q(t, &goals, tag)? {
-        Some(g) => lean_types::Option::some(g),
-        None => lean_types::Option::none(),
-    })
-}
-
-/// The export of `getCaseGoal` (the pair as a `Prod`).
-pub fn entry_get_case_goal(
-    t: &mut GrindTacticM<'_>,
-    tag: lean_types::init::prelude::TSyntax,
-) -> Res<lean_types::Prod<Goal, List<Goal>>> {
-    let (g, gs) = get_case_goal(t, &Syntax::from_obj(tag.into_obj()))?;
-    Ok(lean_types::Prod::new(g, gs))
-}
-
-/// The export of `getCaseGoal.notFound`.
-pub fn entry_get_case_goal_not_found(
-    t: &mut GrindTacticM<'_>,
-    available: List<Goal>,
-    tag: Name,
-) -> Res<lean_obj::Obj> {
-    get_case_goal_not_found(t, &available, &tag)
 }
 
 /// `showStateAt ref filter?`: the state of the first goal, or an informational "no grind state".
@@ -1858,25 +1811,6 @@ pub fn eval_instantiate_elab_thm(
         }
         _ => throw_error(t, m!("invalid modifier")),
     }
-}
-
-/// The export of `evalInstantiate.elabThm`.
-pub fn entry_eval_instantiate_elab_thm(
-    t: &mut GrindTacticM<'_>,
-    md: lean_types::Option<lean_types::init::prelude::TSyntax>,
-    id: lean_types::init::prelude::TSyntax,
-    min_indexable: bool,
-) -> Res<lean_obj::LArray<EMatchTheorem>> {
-    let md = md.get().map(|s| Syntax::from_obj(s.clone().into_obj()));
-    eval_instantiate_elab_thm(t, md, Syntax::from_obj(id.into_obj()), min_indexable)
-}
-
-/// The export of `evalInstantiate.elabLocalEMatchTheorem`.
-pub fn entry_eval_instantiate_elab_local_e_match_theorem(
-    t: &mut GrindTacticM<'_>,
-    anchor: &lean_types::init::prelude::TSyntax,
-) -> Res<lean_obj::LArray<EMatchTheorem>> {
-    eval_instantiate_elab_local_e_match_theorem(t, Syntax::from_obj(anchor.clone().into_obj()))
 }
 
 /// `elabSetOption`: `set_option opt val in tac`, `tac` run under the new options (the option's

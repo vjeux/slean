@@ -126,15 +126,6 @@ pub fn elab_m_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-    use lean_types::Option as LOption;
-
-    pub fn mgoal_exact(m: &mut MetaM<'_>, goal: MGoal, hyp: Syntax) -> MetaResult<LOption<Expr>> {
-        Ok(LOption::from_option(super::mgoal_exact(m, &goal, &hyp)?))
-    }
-
-    pub fn mgoal_exact_pure(t: &mut TacticM<'_>, goal: MGoal, hyp: Syntax) -> TacticResult<Expr> {
-        super::mgoal_exact_pure(t, &goal, &hyp)
-    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mexact",

@@ -27,7 +27,6 @@ use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal, MGoalApi};
-use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi, MVarId};
 use lean_types::lean::level::{Level, LevelApi};
 use lean_types::lean_std::tactic::r#do::syntax::{MCasesPat, MCasesPatApi, MCasesPatView};
@@ -377,21 +376,6 @@ fn unpack_aq(aq: Obj) -> (Obj, Expr) {
     (p.fst().clone(), p.snd().clone())
 }
 
-/// A Lean continuation `Expr → MetaM (α × MGoal × Expr)` as a [`CasesK`].
-fn lean_k(k: &Closure) -> impl FnMut(&mut MetaM<'_>, Expr) -> MetaResult<CasesResult> + '_ {
-    move |m, e| {
-        let r = k.call(m, vec![e.into_obj()]).map_err(Exception::from_obj)?;
-        let r = Prod::<Obj, Prod<MGoal, Expr>>::from_obj(r);
-        let (a, rest) = r.view();
-        Ok((a.clone(), rest.fst().clone(), rest.snd().clone()))
-    }
-}
-
-fn pack(r: CasesResult) -> Prod<Obj, Prod<MGoal, Expr>> {
-    let (a, g, p) = r;
-    Prod::new(a, Prod::new(g, p))
-}
-
 crate::tactic_do_name! {
     KIND_MCASES = "Lean.Parser.Tactic.mcases",
     KIND_IDENT_C = "ident",
@@ -471,69 +455,5 @@ pub mod exports {
     ) -> crate::tactic::runtime::TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_cases(t, &stx)
-    }
-    use lean_types::Option as LOption;
-
-    pub fn synth_is_and(
-        m: &mut MetaM<'_>,
-        u: Level,
-        σs: Expr,
-        h: Expr,
-    ) -> MetaResult<LOption<Prod<Expr, Prod<Expr, Expr>>>> {
-        crate::tactic_do::util::init();
-        Ok(LOption::from_option(
-            super::synth_is_and(m, &u, &σs, &h)?.map(|(a, b, c)| Prod::new(a, Prod::new(b, c))),
-        ))
-    }
-
-    pub fn m_cases_add_goal(
-        m: &mut MetaM<'_>,
-        u: Level,
-        goals: &Obj,
-        σs: Expr,
-        tt: Expr,
-        q: Expr,
-        h: Expr,
-    ) -> MetaResult<Prod<Obj, Prod<MGoal, Expr>>> {
-        crate::tactic_do::util::init();
-        let goals =
-            LeanRef::<LArray<MVarId>>::new(goals.clone()).expect("mCasesAddGoal: an IO.Ref");
-        Ok(pack(m_cases_add_goal_ref(m, &u, &goals, &σs, &tt, &q, &h)?))
-    }
-
-    pub fn m_cases_exists(
-        m: &mut MetaM<'_>,
-        h: Expr,
-        name: TSyntax,
-        k: Obj,
-    ) -> MetaResult<Prod<Obj, Prod<MGoal, Expr>>> {
-        crate::tactic_do::util::init();
-        let k = Closure::from_obj(k);
-        Ok(pack(super::m_cases_exists(
-            m,
-            &h,
-            name.raw(),
-            &mut lean_k(&k),
-        )?))
-    }
-
-    pub fn m_cases_core(
-        m: &mut MetaM<'_>,
-        u: Level,
-        σs: Expr,
-        h: Expr,
-        pat: MCasesPat,
-        k: Obj,
-    ) -> MetaResult<Prod<Obj, Prod<MGoal, Expr>>> {
-        crate::tactic_do::util::init();
-        let k = Closure::from_obj(k);
-        Ok(pack(super::m_cases_core(
-            m,
-            &u,
-            &σs,
-            &h,
-            &pat,
-            &mut lean_k(&k),
-        )?))
     }
 }

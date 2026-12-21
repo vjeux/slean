@@ -7,11 +7,10 @@
 use crate::tactic::runtime::{TacticOps as _, TacticResult};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value as _};
-use lean_types::containers::ListApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::monad::{MetaM, TacticM, TermM};
+use lean_types::monad::{TacticM, TermM};
 
 /// `mvarId.withContext x` at `TermElabM` (Lean/Meta/Basic.lean: `x` in the metavariable's local
 /// context and local instances; `saveAltVarsInfo`'s specialization).
@@ -135,27 +134,4 @@ pub fn eval_induction_core_fvar_ids(stop: usize, i: usize, targets: Obj) -> Obj 
         out.make_mut().set(j, id.into_obj());
     }
     out.into_obj()
-}
-
-/// `simpOnlyBuiltins.foldlM (·.addConst ·) ({} : SimpTheorems)` (`mkSimpContext`): each
-/// declaration of `names` added to the theorems (`SimpTheorems.addConst`, with `post`, not `inv`,
-/// at the default priority 1000), in `MetaM`.
-pub fn mk_simp_context_add_builtins(
-    m: &mut MetaM<'_>,
-    post: u8,
-    init: Obj,
-    names: Obj,
-) -> TacticResult<Obj> {
-    let mut s = lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems::from_obj(init);
-    for n in lean_types::List::<Name>::cast_ref(&names).iter() {
-        s = crate::simp::simp_theorems::add_const(
-            m,
-            s,
-            n,
-            post != 0,
-            false,
-            lean_obj::Nat::small(1000),
-        )?;
-    }
-    Ok(s.into_obj())
 }

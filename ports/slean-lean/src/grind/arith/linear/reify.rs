@@ -369,11 +369,6 @@ fn get_type_q(e: &Expr) -> Option<Expr> {
     None
 }
 
-/// `getType?`'s C entry signature.
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(get_type_q(&e))
-}
-
 /// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
 /// or `OfNatModule.toQ`.
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {

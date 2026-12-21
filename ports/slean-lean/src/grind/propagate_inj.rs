@@ -342,10 +342,3 @@ pub fn propagate_char_of_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let h1 = crate::meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pnk)?;
     push_char_eq(g, e, konst(CHAR.get(), vec![]), Expr::app(fun, k), c, h1)
 }
-
-/// `getInvFor?`'s C entry signature.
-pub fn entry_get_inv_for_q(g: &mut GoalM<'_>, f: Expr, a: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
-    Ok(LOption::from_option(
-        get_inv_for_q(g, &f, &a)?.map(|(i, h)| Prod::new(i, h)),
-    ))
-}

@@ -258,12 +258,3 @@ pub fn expr_denote_as_ring_expr(
     let r = denote_as_ring_expr_go(m, &gen_, &e)?;
     crate::sym::sym_m::share_common(crate::grind::handles::sym(m.inner_mut()), r)
 }
-
-/// `Expr.denoteAsRingExpr.go`'s C entry signature.
-pub fn entry_denote_as_ring_expr_go(
-    m: &mut SemiringM<'_>,
-    gen_: Nat,
-    e: lean_types::init::grind::ring::comm_solver::Expr,
-) -> Res<Expr> {
-    denote_as_ring_expr_go(m, &gen_, &e)
-}

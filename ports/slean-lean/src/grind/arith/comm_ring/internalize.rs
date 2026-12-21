@@ -128,11 +128,6 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
     LOption::none()
 }
 
-/// The export of `getType?` (the term owned).
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    get_type_q(&e)
-}
-
 /// `isForbiddenParent parent?` (private): a parent that is itself an operation the solver
 /// handles, or a division or modulus.
 pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
@@ -145,22 +140,12 @@ pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     match_app(parent, HDIV.get(), 6).is_some() || match_app(parent, HMOD.get(), 6).is_some()
 }
 
-/// The export of `isForbiddenParent`.
-pub fn entry_is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    is_forbidden_parent(&parent)
-}
-
 /// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
 pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
     let Some(parent) = parent.get() else {
         return false;
     };
     match_app(parent, LE.get(), 4).is_some() || match_app(parent, LT.get(), 4).is_some()
-}
-
-/// The export of `isIneqParent`.
-pub fn entry_is_ineq_parent(parent: LOption<Expr>) -> bool {
-    is_ineq_parent(&parent)
 }
 
 /// `toInt? e` (private): `k` when `e` is the numeral `denoteInt k` (`OfNat.ofNat _ n _`, or

@@ -286,15 +286,4 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_nonempty_instance_handler(c, &names)
     }
-
-    pub fn mk_nonempty_instance(
-        t: &mut TermM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        let s = super::mk_nonempty_instance(t, &decl_name)?;
-        Ok(lean_types::init::prelude::TSyntax::from_obj(
-            lean_obj::Value::into_obj(s),
-        ))
-    }
 }

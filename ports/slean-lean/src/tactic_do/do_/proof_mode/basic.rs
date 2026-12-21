@@ -138,23 +138,6 @@ pub fn elab_m_stop(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    pub fn m_start(m: &mut MetaM<'_>, goal: Expr) -> MetaResult<MStartResult> {
-        super::m_start(m, &goal)
-    }
-
-    pub fn m_start_mvar(
-        m: &mut MetaM<'_>,
-        mvar: MVarId,
-    ) -> MetaResult<lean_types::Prod<MVarId, MGoal>> {
-        let (a, b) = super::m_start_mvar(m, &mvar)?;
-        Ok(lean_types::Prod::new(a, b))
-    }
-
-    pub fn m_start_main_goal(t: &mut TacticM<'_>) -> TacticResult<lean_types::Prod<MVarId, MGoal>> {
-        let (a, b) = super::m_start_main_goal(t)?;
-        Ok(lean_types::Prod::new(a, b))
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mstart",
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMStart",

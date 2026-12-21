@@ -1322,12 +1322,6 @@ pub mod lean {
                     pub static INST_HASHABLE_EQN_TYPES_KEY: lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey";
                 }
             }
-            pub mod fixed_params {
-                lean_obj::global! {
-                    /// `Lean.Elab.instInhabitedFixedParamPerms`
-                    pub static INST_INHABITED_FIXED_PARAM_PERMS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> = "l_Lean_Elab_instInhabitedFixedParamPerms";
-                }
-            }
             pub mod partial_fixpoint {
                 pub mod eqns {
                     lean_obj::global! {
@@ -2372,8 +2366,6 @@ pub mod lean {
                     pub static INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT: lean_types::lean::meta::tactic::elim_info::CustomEliminators = "l_Lean_Meta_instInhabitedCustomEliminators_default";
                     /// `Lean.Meta.customEliminatorExt`
                     pub static CUSTOM_ELIMINATOR_EXT: lean_obj::Obj = "l_Lean_Meta_customEliminatorExt";
-                    /// `Lean.Meta.instInhabitedElimInfo.default`
-                    pub static INST_INHABITED_ELIM_INFO_DEFAULT: lean_types::lean::meta::tactic::elim_info::ElimInfo = "l_Lean_Meta_instInhabitedElimInfo_default";
                 }
             }
             pub mod ext {

@@ -23,11 +23,6 @@ name! {
     NE_OF_NE_OF_EQ_RIGHT = "Lean.Grind.ne_of_ne_of_eq_right",
 }
 
-/// `isDiseq a b`.
-pub fn is_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    Ok(get_diseq_for_q(g, a, b)?.get().is_some())
-}
-
 fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
     args.into_iter().fold(f, Expr::app)
 }
@@ -119,11 +114,6 @@ pub fn get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::O
     } else {
         Ok(lean_types::Option::none())
     }
-}
-
-/// `getDiseqFor?`'s C entry signature.
-pub fn entry_get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::Option<Expr>> {
-    get_diseq_for_q(g, a, b)
 }
 
 static DUMMY_EQ: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {

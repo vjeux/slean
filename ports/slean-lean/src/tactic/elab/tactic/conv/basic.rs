@@ -645,10 +645,6 @@ pub mod exports {
         })?;
         Ok(Prod::new(rhs, proof))
     }
-    pub fn eval_sep_by_indent_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_sep_by_indent_conv(t, stx)
-    }
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.Conv.convSeq1Indented",
         decl = "Lean.Elab.Tactic.Conv.evalConvSeq1Indented",
@@ -710,26 +706,10 @@ pub mod exports {
         super::eval_conv(t, &stx)
     }
 
-    pub fn get_lhs_rhs(t: &mut TacticM<'_>) -> TacticResult<Prod<Expr, Expr>> {
-        crate::tactic::init_ports();
-        let (l, r) = super::get_lhs_rhs(t)?;
-        Ok(Prod::new(l, r))
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getLhs", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn get_lhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
         crate::tactic::init_ports();
         super::get_lhs(t)
-    }
-
-    pub fn get_rhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
-        crate::tactic::init_ports();
-        super::get_rhs(t)
-    }
-
-    pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_lhs_goal(m, e)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.mkConvGoalFor", boxed)]
@@ -741,11 +721,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let (a, b) = super::mk_conv_goal_for(m, &lhs, tag)?;
         Ok(Prod::new(a, b))
-    }
-
-    pub fn mark_as_conv_goal(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::mark_as_conv_goal(m, &g)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.getLhsRhsCore", boxed)]
@@ -765,16 +740,6 @@ pub mod exports {
     pub fn change_lhs(t: &mut TacticM<'_>, lhs2: Expr) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::change_lhs(t, lhs2)
-    }
-
-    pub fn conv_clear(m: &mut MetaM<'_>, g: MVarId, f: FVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::conv_clear(m, &g, &f)
-    }
-
-    pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::remark_as_conv_goal(t)
     }
 
     #[lean_obj::builtin_tactic(

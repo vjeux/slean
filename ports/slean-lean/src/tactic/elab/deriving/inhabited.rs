@@ -836,21 +836,6 @@ pub fn mk_inhabited_instance_handler(
 pub mod exports {
     use super::*;
 
-    pub fn mk_inhabited_instance_using(
-        c: &mut CommandM<'_>,
-        inductive_type_name: Name,
-        ctor_name: Name,
-        add_hypotheses: bool,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::mk_inhabited_instance_using(c, &inductive_type_name, &ctor_name, add_hypotheses)
-    }
-
-    pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: Name) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_inhabited_instance(c, &decl_name)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkInhabitedInstanceHandler", boxed)]
     pub fn mk_inhabited_instance_handler(
         c: &mut CommandM<'_>,

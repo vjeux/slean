@@ -46,15 +46,6 @@ fn is_parent_same_op_app(parent: &LOption<Expr>, op: &Expr) -> bool {
     op_of(e).is_some_and(|f| f.ptr_eq(op))
 }
 
-/// `isParentSameOpApp`'s C entry signature.
-pub fn entry_is_parent_same_op_app(
-    _g: &mut GoalM<'_>,
-    parent: LOption<Expr>,
-    op: &Expr,
-) -> Res<bool> {
-    Ok(is_parent_same_op_app(&parent, op))
-}
-
 /// `reify e`: `e` as a tree of the current operator over its variables.
 pub fn reify(m: &mut ACM<'_>, e: Expr) -> Res<AcExpr> {
     if let Some((a, b)) = is_op_q(m, &e)? {

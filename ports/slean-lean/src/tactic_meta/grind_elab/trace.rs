@@ -8,7 +8,7 @@
 
 use crate::m;
 use crate::tactic_meta::grind_elab::runtime::{Res, with_ctx};
-use lean_obj::{Obj, Value};
+use lean_obj::Value;
 use lean_types::init::grind::config::ConfigApi;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::elab::tactic::grind::basic::ContextApi;
@@ -26,15 +26,6 @@ pub fn with_tracing<R>(
     let config = gctx.config().clone().with_trace(true);
     let c = c.with_ctx(gctx.with_config(config));
     with_ctx(t, &c, x)
-}
-
-/// The export of `withTracing`: `x` is the Lean closure.
-pub fn entry_with_tracing(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
-    let x = lean_obj::closure::Closure::from_obj(x);
-    with_tracing(t, |t| {
-        x.call(t, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 crate::name! {

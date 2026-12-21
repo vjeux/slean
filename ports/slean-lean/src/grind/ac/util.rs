@@ -12,7 +12,6 @@ use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -77,13 +76,6 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
     crate::grind::goal_types::modify_solver_state(g, id, |s| f(State::from_obj(s)).into_obj());
 }
 
-/// `modify' f` with a Lean closure `f`.
-pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
-    Ok(())
-}
-
 /// `checkMaxSteps`.
 pub fn check_max_steps(g: &mut GoalM<'_>) -> Res<bool> {
     let s = get_prime(g)?;
@@ -137,13 +129,6 @@ pub fn modify_struct_with(m: &mut ACM<'_>, f: impl FnOnce(Struct) -> Struct) {
         }
         s.with_structs(LArray::from_vec(structs))
     });
-}
-
-/// `modifyStruct f` with a Lean closure `f`.
-pub fn modify_struct(m: &mut ACM<'_>, f: Obj) -> Res<()> {
-    let f = Closure::from_obj(f);
-    modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
-    Ok(())
 }
 
 /// `getOp`.
@@ -272,11 +257,6 @@ fn insert_op_id(
         None => List::from_vec(vec![op_id]),
     };
     map.insert(key, ids)
-}
-
-/// `insertOpId`'s C entry signature.
-pub fn entry_insert_op_id(map: Obj, e: Expr, op_id: Nat) -> Obj {
-    insert_op_id(PersistentHashMap::from_obj(map), e, op_id).into_obj()
 }
 
 /// `addTermOpId e`.
@@ -507,13 +487,6 @@ pub fn is_op_q(m: &mut ACM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
     Ok(Some((a.clone(), b.clone())))
 }
 
-/// `isOp?`'s C entry signature.
-pub fn entry_is_op_q(m: &mut ACM<'_>, e: &Expr) -> Res<LOption<lean_types::Prod<Expr, Expr>>> {
-    Ok(LOption::from_option(
-        is_op_q(m, e)?.map(|(a, b)| lean_types::Prod::new(a, b)),
-    ))
-}
-
 /// `isCommutative`.
 pub fn is_commutative(m: &mut ACM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.comm_inst_q().get().is_some())
@@ -532,15 +505,6 @@ pub fn is_idempotent(m: &mut ACM<'_>) -> Res<bool> {
 #[allow(dead_code)]
 fn _ctx(g: &mut GoalM<'_>) -> bool {
     grind_ctx(g).config().ring()
-}
-
-/// `ACM.run`'s C entry signature (`x` a Lean `ACM α`).
-pub fn entry_run(g: &mut GoalM<'_>, op_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    run(g, op_id, |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;

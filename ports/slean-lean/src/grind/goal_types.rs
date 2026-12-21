@@ -9,7 +9,7 @@ use crate::grind::handles::{
     Res, config, core, get_goal, grind_ctx, meta, sym, throw_error, trace,
 };
 use crate::grind::meta_calls::mk_eq;
-use crate::grind::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
+use crate::grind::meta_calls::{infer_type, is_def_eq};
 use lean_obj::{Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -503,39 +503,6 @@ pub fn use_fun_cc(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     Ok(get_enode(g, e)?.fun_cc())
 }
 
-/// `Goal.getNext? goal e`.
-pub fn goal_get_next_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
-    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
-        eg.core.find(e.as_obj().addr()).map(|id| {
-            let nxt = eg.core.node(id).next;
-            eg.exprs[nxt.0 as usize].clone()
-        })
-    }) {
-        return LOption::from_option(opt);
-    }
-    LOption::from_option(
-        enode_map(goal)
-            .find(&ExprPtr::mk(e.clone()))
-            .map(|n| n.next().clone()),
-    )
-}
-
-/// `Goal.getNext goal e`.
-pub fn goal_get_next(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<Expr> {
-    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
-        eg.core.find(e.as_obj().addr()).map(|id| {
-            let nxt = eg.core.node(id).next;
-            eg.exprs[nxt.0 as usize].clone()
-        })
-    }) {
-        return match opt {
-            Some(n) => Ok(n),
-            None => throw_non_internalized(m, &e),
-        };
-    }
-    Ok(goal_get_enode(m, goal, e)?.next().clone())
-}
-
 /// `getNext e`.
 pub fn get_next(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
     if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
@@ -878,12 +845,6 @@ pub fn set_enode(g: &mut GoalM<'_>, e: Expr, n: ENode) -> Res<()> {
     Ok(())
 }
 
-/// `hasType t α`.
-pub fn has_type(m: &mut MetaM<'_>, t: Expr, alpha: Expr) -> Res<bool> {
-    let ty = infer_type(m, t)?;
-    is_def_eq_d(m, ty, alpha)
-}
-
 /// `isCongrRoot e`.
 pub fn is_congr_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
@@ -1033,10 +994,6 @@ pub fn goal_is_congruent(goal: &Goal, a: &Expr, b: &Expr) -> bool {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `getENode`'s C entry signature.
-pub fn entry_get_enode(g: &mut GoalM<'_>, e: Expr) -> Res<ENode> {
-    get_enode(g, &e)
-}
 /// `isEqTrue`'s C entry signature.
 pub fn entry_is_eq_true(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_eq_true(g, &e)
@@ -1065,25 +1022,9 @@ pub fn entry_get_root_enode(g: &mut GoalM<'_>, e: Expr) -> Res<ENode> {
 pub fn entry_use_fun_cc(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     use_fun_cc(g, &e)
 }
-/// `getNext`'s C entry signature.
-pub fn entry_get_next(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    get_next(g, &e)
-}
 /// `registerParent`'s C entry signature.
 pub fn entry_register_parent(g: &mut GoalM<'_>, parent: Expr, child: Expr) -> Res<()> {
     register_parent(g, parent, &child)
-}
-/// `copyParentsTo`'s C entry signature.
-pub fn entry_copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: Expr) -> Res<()> {
-    copy_parents_to(g, parents, &root)
-}
-/// `isCongrRoot`'s C entry signature.
-pub fn entry_is_congr_root(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_congr_root(g, &e)
-}
-/// `getCongrRoot`'s C entry signature.
-pub fn entry_get_congr_root(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    get_congr_root(g, &e)
 }
 /// `Goal.isCongruent`'s C entry signature.
 pub fn entry_goal_is_congruent(goal: &Goal, a: Expr, b: Expr) -> bool {
@@ -1093,178 +1034,6 @@ pub fn entry_goal_is_congruent(goal: &Goal, a: Expr, b: Expr) -> bool {
 // ---------------------------------------------------------------------------------------------
 // E-node traversals (`Types.lean`), their callbacks Lean closures in `GoalM`.
 // ---------------------------------------------------------------------------------------------
-
-fn call_enode_k(g: &mut GoalM<'_>, f: &lean_obj::Obj, n: &ENode) -> Res<lean_obj::Obj> {
-    lean_obj::closure::Closure::cast_ref(f)
-        .call(g, vec![n.clone().into_obj()])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
-}
-
-fn bool_of(o: &lean_obj::Obj) -> bool {
-    lean_types::Boxed::<bool>::cast_ref(o).get()
-}
-
-/// `traverseEqc e f`: `f` on each node of `e`'s equivalence class.
-pub fn traverse_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<()> {
-    let mut curr = e.clone();
-    loop {
-        let n = get_enode(g, &curr)?;
-        call_enode_k(g, f, &n)?;
-        if n.next().ptr_eq(e) {
-            return Ok(());
-        }
-        curr = n.next().clone();
-    }
-}
-
-/// `findEqc e f`: whether `f` holds on some node of `e`'s equivalence class (stopping at the
-/// first).
-pub fn find_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<bool> {
-    let mut curr = e.clone();
-    loop {
-        let n = get_enode(g, &curr)?;
-        if bool_of(&call_enode_k(g, f, &n)?) {
-            return Ok(true);
-        }
-        if n.next().ptr_eq(e) {
-            return Ok(false);
-        }
-        curr = n.next().clone();
-    }
-}
-
-fn exprs_vec(g: &mut GoalM<'_>) -> Res<Vec<Expr>> {
-    let es = get_exprs(g)?;
-    Ok(es.foldl(Vec::new(), |mut v, e| {
-        v.push(e.clone());
-        v
-    }))
-}
-
-/// `forEachENode f`: `f` on the node of every internalized term.
-pub fn for_each_enode(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
-    for e in exprs_vec(g)? {
-        let n = get_enode(g, &e)?;
-        call_enode_k(g, f, &n)?;
-    }
-    Ok(())
-}
-
-/// `filterENodes p`: the nodes of the internalized terms satisfying `p`.
-pub fn filter_enodes(g: &mut GoalM<'_>, p: &lean_obj::Obj) -> Res<Vec<ENode>> {
-    let mut out = Vec::new();
-    for e in exprs_vec(g)? {
-        let n = get_enode(g, &e)?;
-        if bool_of(&call_enode_k(g, p, &n)?) {
-            out.push(n);
-        }
-    }
-    Ok(out)
-}
-
-/// `forEachEqcRoot f`: `f` on the root of every equivalence class.
-pub fn for_each_eqc_root(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
-    for e in exprs_vec(g)? {
-        let n = get_enode(g, &e)?;
-        if n.self_().ptr_eq(n.root()) {
-            call_enode_k(g, f, &n)?;
-        }
-    }
-    Ok(())
-}
-
-/// `traverseEqc`'s C entry signature.
-pub fn entry_traverse_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<()> {
-    let f = &f;
-    let e = &e;
-    traverse_eqc(g, e, f)
-}
-
-/// `findEqc`'s C entry signature.
-pub fn entry_find_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<bool> {
-    let f = &f;
-    let e = &e;
-    find_eqc(g, e, f)
-}
-
-/// `forEachENode`'s C entry signature.
-pub fn entry_for_each_enode(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
-    let f = &f;
-    for_each_enode(g, f)
-}
-
-/// `filterENodes`'s C entry signature.
-pub fn entry_filter_enodes(g: &mut GoalM<'_>, p: lean_obj::Obj) -> Res<lean_obj::LArray<ENode>> {
-    let p = &p;
-    Ok(lean_obj::LArray::from_vec(filter_enodes(g, p)?))
-}
-
-/// `forEachEqcRoot`'s C entry signature.
-pub fn entry_for_each_eqc_root(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
-    let f = &f;
-    for_each_eqc_root(g, f)
-}
-
-/// `foldEqc e init f` (`Types.lean`): `f` folded over `e`'s equivalence class, starting at `e`.
-pub fn entry_fold_eqc(
-    g: &mut GoalM<'_>,
-    e: Expr,
-    init: lean_obj::Obj,
-    f: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    use lean_obj::Value;
-    let mut curr = e.clone();
-    let mut r = init;
-    loop {
-        let n = get_enode(g, &curr)?;
-        r = lean_obj::closure::Closure::cast_ref(&f)
-            .call(g, vec![n.clone().into_obj(), r])
-            .map_err(lean_types::lean::exception::Exception::from_obj)?;
-        if n.next().ptr_eq(&e) {
-            return Ok(r);
-        }
-        curr = n.next().clone();
-    }
-}
-
-/// `throwNonInternalizedExpr e` (`Types.lean`): the internal error for a term without an `ENode`.
-pub fn throw_non_internalized_expr<T>(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<T> {
-    use crate::core::rt::core_m::CoreOps;
-    use crate::core::rt::trace::TraceM;
-    let r = m.inner_mut().ref_();
-    let msg = crate::m!(
-        "internal `grind` error, term has not been internalized",
-        crate::core::rt::message::indent_expr(e)
-    );
-    let msg = m.add_message_context(msg)?;
-    Err(lean_types::lean::exception::Exception::error(r, msg))
-}
-
-/// `throwNonInternalizedExpr`'s C entry signature.
-pub fn entry_throw_non_internalized_expr(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-) -> Res<lean_obj::Obj> {
-    throw_non_internalized_expr(m, &e)
-}
-
-/// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`,
-/// the `_redArg` form: the default action, a closure of the monad's arguments throwing at the
-/// current reference with the full message context.
-pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |g, _| {
-        let msg = crate::data::vocab::message_format::string_to_message_data_port(
-            lean_obj::LString::new("<GoalM action default value>"),
-        );
-        throw_error::<lean_obj::Obj>(g, msg).map_err(lean_obj::Value::into_obj)
-    })
-    .into_obj()
-}
-
-/// `instInhabitedGoalM`, its erased `σ` dropped.
-pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
-    inst_inhabited_goal_m_red_arg()
-}
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

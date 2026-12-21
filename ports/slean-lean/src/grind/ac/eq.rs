@@ -20,7 +20,7 @@ use crate::grind::handles::{Res, panic_m};
 use crate::m;
 use crate::name;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView, Seq, SeqApi, SeqView};
+use lean_types::init::grind::ac::{Expr as AcExpr, Seq, SeqApi, SeqView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
@@ -96,21 +96,6 @@ pub fn seq_denote_expr(m: &mut ACM<'_>, s: &Seq) -> Res<Expr> {
             Ok(Expr::app(Expr::app(st.op().clone(), v), rest))
         }
         _ => panic_m("Seq: no other constructor"),
-    }
-}
-
-/// `Expr.denoteExpr e`.
-pub fn ac_expr_denote_expr(m: &mut ACM<'_>, e: &AcExpr) -> Res<Expr> {
-    let st = get_struct(m)?;
-    match e.view() {
-        AcExprView::Var { x } => struct_var(&st, x),
-        AcExprView::Op { lhs, rhs } => {
-            let (l, r) = (lhs.clone(), rhs.clone());
-            let l = ac_expr_denote_expr(m, &l)?;
-            let r = ac_expr_denote_expr(m, &r)?;
-            Ok(Expr::app(Expr::app(st.op().clone(), l), r))
-        }
-        _ => panic_m("AC.Expr: no other constructor"),
     }
 }
 
@@ -1008,11 +993,6 @@ pub fn check_struct(
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `norm`'s C entry signature.
-pub fn entry_norm(m: &mut ACM<'_>, e: AcExpr) -> Res<Seq> {
-    norm(m, &e)
-}
-
 #[allow(dead_code)]
 fn _unused(_: LOption<Expr>) {}
 
@@ -1078,25 +1058,6 @@ pub fn mk_eq_data(
     let c = mk_eq_cnstr(m, s.clone(), s.clone(), EqCnstrProof::refl(s))?;
     let c = simplify_rhs(m, c)?;
     Ok(EqData::mk(e, r, c))
-}
-
-/// `EqCnstr.compare`'s C entry signature (`AC/Types.lean`; `Ordering` as its constructor index).
-pub fn entry_eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> u8 {
-    match eq_cnstr_compare(c1.obj(), c2.obj()) {
-        Ordering::Less => 0,
-        Ordering::Equal => 1,
-        Ordering::Greater => 2,
-    }
-}
-
-/// `withExprs`'s C entry signature (`k` a Lean `ACM Unit`).
-pub fn entry_with_exprs(g: &mut GoalM<'_>, a: &Expr, b: &Expr, k: lean_obj::Obj) -> Res<()> {
-    with_exprs(g, a, b, |m| {
-        lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![])
-            .map(|_| ())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
 }
 
 /// A hash of a sequence agreeing with `BEq Seq` (structural), for `propagateEqs`'s map: Lean's

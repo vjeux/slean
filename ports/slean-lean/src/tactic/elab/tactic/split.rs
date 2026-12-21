@@ -450,49 +450,6 @@ pub mod exports {
         super::throw_term_unsupported(t, &term, loc.get().cloned())
     }
 
-    /// `evalSplit.mkCasesHint type`.
-    pub fn mk_cases_hint(
-        ty: lean_types::lean::expr::Expr,
-    ) -> lean_types::lean::message::MessageData {
-        super::mk_cases_hint(&ty)
-    }
-    /// `evalSplit.throwCouldNotSplitGoal mvarId`.
-    pub fn throw_could_not_split_goal(
-        m: &mut lean_types::monad::MetaM<'_>,
-        g: MVarId,
-    ) -> TacticResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::throw_could_not_split_goal(m, &g)
-    }
-    /// `evalSplit.throwCouldNotSplitHyp fvarId mvarId`.
-    pub fn throw_could_not_split_hyp(
-        m: &mut lean_types::monad::MetaM<'_>,
-        fvar_id: FVarId,
-        g: MVarId,
-    ) -> TacticResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::throw_could_not_split_hyp(m, &fvar_id, &g)
-    }
-    /// `evalSplit.throwCouldNotSplitWildcard fvarIds mvarId` (its type argument erased).
-    pub fn throw_could_not_split_wildcard(
-        m: &mut lean_types::monad::MetaM<'_>,
-        fvar_ids: LArray<FVarId>,
-        g: MVarId,
-    ) -> TacticResult<lean_obj::Obj> {
-        crate::tactic::init_ports();
-        super::throw_could_not_split_wildcard(m, &fvar_ids, &g)
-    }
-    /// `evalSplit.throwMultipleLocationsAt stx simplifyTarget hyps` (its type argument erased).
-    pub fn throw_multiple_locations_at(
-        m: &mut lean_types::monad::MetaM<'_>,
-        stx: &Syntax,
-        simplify_target: bool,
-        hyps: LArray<Syntax>,
-    ) -> TacticResult<lean_obj::Obj> {
-        crate::tactic::init_ports();
-        super::throw_multiple_locations_at(m, stx, simplify_target, &hyps)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.split",
         decl = "Lean.Elab.Tactic.evalSplit",

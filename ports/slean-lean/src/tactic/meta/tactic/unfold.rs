@@ -275,13 +275,6 @@ pub fn unfold(
 pub mod exports {
     use super::*;
 
-    pub fn get_simp_unfold_context(
-        m: &mut MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
-        crate::tactic::init_ports();
-        super::get_simp_unfold_context(m)
-    }
-
     pub fn unfold(
         m: &mut MetaM<'_>,
         e: Expr,

@@ -152,12 +152,6 @@ pub mod exports {
         Ok(LOption::from_option(super::mgoal_assumption(m, &goal)?))
     }
 
-    pub fn mgoal_assumption_pure(m: &mut MetaM<'_>, goal: MGoal) -> MetaResult<LOption<Expr>> {
-        Ok(LOption::from_option(super::mgoal_assumption_pure(
-            m, &goal,
-        )?))
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.massumption",
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMAssumption",

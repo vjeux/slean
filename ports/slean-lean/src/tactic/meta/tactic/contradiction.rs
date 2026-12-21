@@ -13,7 +13,7 @@ use crate::tactic::meta::tactic::cases::{cases, match_const_induct};
 use crate::tactic::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
 use crate::tactic::names;
 use lean_obj::closure::Closure;
-use lean_obj::{LeanStatic, Nat, Obj, Value};
+use lean_obj::{LeanStatic, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::InductiveValApi;
@@ -44,11 +44,6 @@ pub fn init() {
     NAME_FALSE.set(dotted(&["Bool", "false"]));
     NAME_OF_DECIDE_EQ_FALSE.set(names::simple("of_decide_eq_false"));
     TRACE_CONTRADICTION.set(dotted(&["Meta", "Tactic", "contradiction"]));
-}
-
-/// `{ : Contradiction.Config }`.
-pub fn default_config() -> Config {
-    Config::mk(true, true, Nat::small(16), false)
 }
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
@@ -484,20 +479,6 @@ pub mod exports {
     /// `isGenDiseq e`.
     pub fn is_gen_diseq(e: Expr) -> bool {
         super::is_gen_diseq(&e)
-    }
-
-    /// `mkGenDiseqMask.go e acc`.
-    pub fn mk_gen_diseq_mask_go(
-        e: &Expr,
-        acc: lean_obj::LArray<lean_types::Boxed<bool>>,
-    ) -> lean_obj::LArray<lean_types::Boxed<bool>> {
-        let mut v: Vec<lean_types::Boxed<bool>> = acc.iter().cloned().collect();
-        v.extend(
-            super::mk_gen_diseq_mask(e)
-                .into_iter()
-                .map(lean_types::Boxed::new),
-        );
-        lean_obj::LArray::from_vec(v)
     }
 
     /// `processGenDiseq mvarId localDecl`.

@@ -1670,23 +1670,6 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
     }
 }
 
-/// Exports of the private `toExprProof` functions.
-pub fn entry_dvd_to_expr_proof(m: &mut PM<'_>, c: DvdCnstr) -> Res<Expr> {
-    dvd_to_expr_proof(m, c)
-}
-pub fn entry_le_to_expr_proof(m: &mut PM<'_>, c: LeCnstr) -> Res<Expr> {
-    le_to_expr_proof(m, c)
-}
-pub fn entry_diseq_to_expr_proof(m: &mut PM<'_>, c: DiseqCnstr) -> Res<Expr> {
-    diseq_to_expr_proof(m, c)
-}
-pub fn entry_cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
-    cooper_to_expr_proof(m, s)
-}
-pub fn entry_unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
-    unsat_to_expr_proof_core(m, h)
-}
-
 /// `m ^ n` for `m : Int`, `n : Nat` (`Int.pow`), by repeated squaring.
 fn int_pow(m: &Int, n: &Nat) -> Int {
     let mut e = n.to_u64().unwrap_or(u64::MAX);
@@ -2222,96 +2205,11 @@ pub fn to_context_expr_core(
     crate::sym::arith::to_expr::mk_context(m, ty, &zero, &v)
 }
 
-/// `toContextExprCore`'s C entry signature.
-pub fn entry_to_context_expr_core(
-    m: &mut lean_types::monad::MetaM<'_>,
-    vars: LArray<Expr>,
-    ty: Expr,
-) -> Res<Expr> {
-    let ty = &ty;
-    let vars = &vars;
-    to_context_expr_core(m, vars, ty)
-}
-
 /// `getIntRingId?` (`Cutsat/CommRing.lean`): the commutative-ring id of `Int`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getIntRingId?", boxed, red_arg(x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
     let int = crate::sym::sym_m::get_int_expr(crate::grind::handles::sym(g))?;
     crate::grind::arith::comm_ring::ring_id::get_comm_ring_id(g, int)
-}
-
-type DecVarSet =
-    lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
-type CollectState = lean_types::lean::meta::tactic::grind::arith::util::State;
-
-fn collect_entry(
-    s: CollectState,
-    f: impl FnOnce(&mut crate::grind::arith::linear::proof::LeanDecVars),
-) -> lean_obj::Obj {
-    use lean_types::ProdApi;
-    let mut st = crate::grind::arith::linear::proof::LeanDecVars(s);
-    f(&mut st);
-    lean_types::Prod::<lean_obj::Obj, CollectState>::new(lean_obj::Obj::boxed(0), st.0).into_obj()
-}
-
-/// `EqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables read,
-/// the state threaded).
-pub fn entry_eq_collect_dec_vars(
-    c: EqCnstr,
-    _dec_vars: &DecVarSet,
-    s: CollectState,
-) -> lean_obj::Obj {
-    collect_entry(s, |st| dec_vars::eq(&c, st))
-}
-
-/// `CooperSplit.collectDecVars`'s C entry signature.
-pub fn entry_cooper_collect_dec_vars(
-    c: CooperSplit,
-    _dec_vars: &DecVarSet,
-    s: CollectState,
-) -> lean_obj::Obj {
-    collect_entry(s, |st| dec_vars::cooper(&c, st))
-}
-
-/// `DvdCnstr.collectDecVars`'s C entry signature.
-pub fn entry_dvd_collect_dec_vars(
-    c: DvdCnstr,
-    _dec_vars: &DecVarSet,
-    s: CollectState,
-) -> lean_obj::Obj {
-    collect_entry(s, |st| dec_vars::dvd(&c, st))
-}
-
-/// `LeCnstr.collectDecVars`'s C entry signature.
-pub fn entry_le_collect_dec_vars(
-    c: LeCnstr,
-    _dec_vars: &DecVarSet,
-    s: CollectState,
-) -> lean_obj::Obj {
-    collect_entry(s, |st| dec_vars::le(&c, st))
-}
-
-/// `DiseqCnstr.collectDecVars`'s C entry signature.
-pub fn entry_diseq_collect_dec_vars(
-    c: DiseqCnstr,
-    _dec_vars: &DecVarSet,
-    s: CollectState,
-) -> lean_obj::Obj {
-    collect_entry(s, |st| dec_vars::diseq(&c, st))
-}
-
-/// `UnsatProof.collectDecVars`'s C entry signature.
-pub fn entry_unsat_proof_collect_dec_vars(
-    h: UnsatProof,
-    _dec_vars: &DecVarSet,
-    s: CollectState,
-) -> lean_obj::Obj {
-    collect_entry(s, |st| dec_vars::unsat_into(&h, st))
-}
-
-/// `getRingContext` (private): the ring context of the proof.
-pub fn entry_get_ring_context(m: &mut PM<'_>) -> Res<Expr> {
-    Ok(m.ctx().ring_ctx().clone())
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

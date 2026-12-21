@@ -245,15 +245,6 @@ pub fn ge_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
     v
 }
 
-/// `leAvoiding v dvals`: the first of `v, v-1, …` not excluded.
-pub fn le_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
-    let mut v = v;
-    while in_diseq_values(&v, dvals) {
-        v = rat::sub(v, of_int(&Int::from_i64(1)));
-    }
-    v
-}
-
 /// `resolveLowerUpperConflict c₁ c₂`: the combination of conflicting bounds asserted.
 pub fn resolve_lower_upper_conflict(m: &mut LinearM<'_>, c1: IneqCnstr, c2: IneqCnstr) -> Res<()> {
     if crate::grind::handles::is_tracing_enabled(m.inner_mut(), CLS_CONFLICT.get()) {
@@ -340,17 +331,6 @@ pub fn has_assignment(m: &mut LinearM<'_>) -> Res<bool> {
 #[allow(dead_code)]
 fn _z() -> Rat {
     zero()
-}
-
-/// `findInt?`'s C entry signature (the bounds owned).
-pub fn entry_find_int_q(
-    lower: Rat,
-    lower_strict: bool,
-    upper: Rat,
-    upper_strict: bool,
-    dvals: &LArray<Prod<Rat, DiseqCnstr>>,
-) -> LOption<Rat> {
-    find_int_q(&lower, lower_strict, &upper, upper_strict, dvals)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -891,26 +871,6 @@ pub fn search_assignment(m: &mut LinearM<'_>) -> Res<()> {
     r
 }
 
-/// `assignElimVars`'s C entry signature.
-pub fn entry_assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
-    assign_elim_vars(m)
-}
-
-/// `searchAssignmentMain`'s C entry signature.
-pub fn entry_search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
-    search_assignment_main(m)
-}
-
-/// `resetDecisionStack`'s C entry signature.
-pub fn entry_reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
-    reset_decision_stack(m)
-}
-
-/// `findCase`'s C entry signature.
-pub fn entry_find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case> {
-    find_case(m, dec_vars)
-}
-
 /// `check`: an assignment searched for every structure without one, under `profileitM
 /// "grind linarith"`; whether any work was done (an assignment built or an inconsistency found).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.check", boxed)]
@@ -938,19 +898,4 @@ pub fn check(g: &mut lean_types::monad::GoalM<'_>) -> Res<bool> {
         Ok(lean_types::Boxed::new(progress))
     })
     .map(|b| b.get())
-}
-
-/// `IneqCnstr.throwUnexpected`'s C entry signature.
-pub fn entry_ineq_throw_unexpected(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<lean_obj::Obj> {
-    throw_unexpected_ineq(m, c)
-}
-
-/// `DiseqCnstr.throwUnexpected`'s C entry signature.
-pub fn entry_diseq_throw_unexpected(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<lean_obj::Obj> {
-    throw_unexpected_diseq(m, c)
-}
-
-/// `EqCnstr.throwUnexpected`'s C entry signature.
-pub fn entry_eq_throw_unexpected(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<lean_obj::Obj> {
-    throw_unexpected_eq(m, c)
 }

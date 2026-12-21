@@ -1207,18 +1207,6 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
     }
 
-    pub fn expand_rintro_pat(
-        pat: lean_types::init::prelude::TSyntax,
-        acc: LArray<lean_types::init::prelude::TSyntax>,
-        ty: lean_types::Option<lean_types::init::prelude::TSyntax>,
-    ) -> LArray<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        let mut v: Vec<Syntax> = acc.iter().map(to_stx).collect();
-        let ty = ty.get().map(to_stx);
-        super::expand_rintro_pat(&to_stx(&pat), &mut v, ty.as_ref());
-        LArray::from_vec(v.into_iter().map(to_tstx).collect())
-    }
-
     pub fn expand_rintro_pats(
         pats: &LArray<lean_types::init::prelude::TSyntax>,
         acc: LArray<lean_types::init::prelude::TSyntax>,

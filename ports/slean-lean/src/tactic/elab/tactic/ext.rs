@@ -290,11 +290,6 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::apply_ext_theorem_at(m, &goal)
-    }
-
     /// Apply a single extensionality theorem to the current goal.
     #[lean_obj::builtin_tactic(
         "Lean.Elab.Tactic.Ext.applyExtTheorem",
@@ -317,28 +312,6 @@ pub mod exports {
     pub fn eval_ext(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_ext(t, &stx)
-    }
-
-    pub fn ext_core(
-        t: &mut TermM<'_>,
-        g: MVarId,
-        pats: List<TSyntax>,
-        depth: &lean_obj::Nat,
-        fail_if_unchanged: bool,
-    ) -> MetaResult<lean_types::Prod<lean_obj::Nat, LArray<lean_types::Prod<MVarId, List<TSyntax>>>>>
-    {
-        crate::tactic::init_ports();
-        let pats: Vec<TSyntax> = pats.iter().cloned().collect();
-        let depth = calls::nat_to_usize(depth);
-        let (n, acc) = super::ext_core(t, &g, &pats, depth, fail_if_unchanged)?;
-        let acc: Vec<_> = acc
-            .into_iter()
-            .map(|(g, ps)| lean_types::Prod::new(g, List::from_vec(ps)))
-            .collect();
-        Ok(lean_types::Prod::new(
-            lean_obj::Nat::from_u64(n as u64),
-            LArray::from_vec(acc),
-        ))
     }
 }
 
@@ -595,53 +568,7 @@ pub fn mk_ext_iff_type(
 }
 
 /// Exported entry points (Lean's ABI shapes) of the `@[ext]` structure-lemma types.
-pub mod ext_type_exports {
-    use super::*;
-
-    /// `withExtHyps struct flat k`, `k` a compiled continuation.
-    pub fn with_ext_hyps(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        flat: bool,
-        k: lean_obj::Obj,
-    ) -> MRes<lean_obj::Obj> {
-        use lean_obj::Value as _;
-        use lean_obj::closure::Closure;
-        super::with_ext_hyps(m, &struct_name, flat, move |m, params, x, y, hyps| {
-            let hyps = LArray::from_vec(
-                hyps.into_iter()
-                    .map(|(n, h)| lean_types::Prod::new(n, h))
-                    .collect::<Vec<_>>(),
-            );
-            Closure::cast_ref(&k)
-                .call(
-                    m,
-                    vec![
-                        LArray::from_vec(params.to_vec()).into_obj(),
-                        x.into_obj(),
-                        y.into_obj(),
-                        hyps.into_obj(),
-                    ],
-                )
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
-    pub fn mk_ext_type(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        flat: bool,
-    ) -> MRes<lean_types::lean::expr::Expr> {
-        super::mk_ext_type(m, &struct_name, flat)
-    }
-
-    pub fn mk_ext_iff_type(
-        m: &mut MetaM<'_>,
-        ext_thm_name: Name,
-    ) -> MRes<lean_types::lean::expr::Expr> {
-        super::mk_ext_iff_type(m, &ext_thm_name)
-    }
-}
+pub mod ext_type_exports {}
 
 // ---- `realizeExtTheorem` / `realizeExtIffTheorem` and the `@[ext]` attribute (src/Lean/Elab/Tactic/Ext.lean).
 

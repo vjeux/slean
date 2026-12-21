@@ -520,20 +520,6 @@ pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
 pub mod exports {
     use super::*;
 
-    pub fn without_expose_from_ctors(
-        c: &mut lean_types::monad::CommandM<'_>,
-        type_name: Name,
-        cont: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        use lean_obj::Value;
-        crate::tactic::init_ports();
-        let cont = lean_obj::closure::Closure::from_obj(cont);
-        super::cmd::without_expose_from_ctors(c, &type_name, move |c| {
-            cont.call(c, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     fn arr<T: lean_obj::Value>(v: Vec<T>) -> LArray<T> {
         LArray::from_vec(v)
     }
@@ -606,11 +592,6 @@ pub mod exports {
         )?))
     }
 
-    pub fn mk_inst_name(t: &mut TermM<'_>, class_name: Name, ind_name: Name) -> MetaResult<Name> {
-        crate::tactic::init_ports();
-        super::mk_inst_name(t, &class_name, &ind_name)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkContext", boxed)]
     pub fn mk_context(
         t: &mut TermM<'_>,
@@ -623,21 +604,6 @@ pub mod exports {
         super::mk_context(t, &class_name, fn_prefix.as_str(), &type_name, supports_rec)
     }
 
-    pub fn mk_local_instance_let_decls(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        class_name: Name,
-        arg_names: LArray<Name>,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(stx(super::mk_local_instance_let_decls(
-            meta(t),
-            ctx,
-            &class_name,
-            &names(&arg_names),
-        )?))
-    }
-
     pub fn mk_let(
         t: &mut TermM<'_>,
         let_decls: &LArray<lean_types::init::prelude::TSyntax>,
@@ -646,31 +612,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let decls: Vec<Syntax> = let_decls.iter().cloned().map(raw).collect();
         Ok(tstx(super::mk_let(meta(t), &decls, raw(body))))
-    }
-
-    pub fn mk_instance_cmds(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        class_name: Name,
-        type_names: &LArray<Name>,
-        use_anon_ctor: bool,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(stx(super::mk_instance_cmds(
-            meta(t),
-            &ctx,
-            &class_name,
-            &names(type_names),
-            use_anon_ctor,
-        )?))
-    }
-
-    pub fn mk_discr(
-        t: &mut TermM<'_>,
-        var_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_discr(meta(t), &var_name)))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkHeader", boxed)]

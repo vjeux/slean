@@ -401,17 +401,6 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
 // ---------------------------------------------------------------------------------------------
 // Entries
 
-/// `takeBVState`.
-pub fn entry_take_bv_state(d: &mut CegarM<'_>) -> Res<BitVecState> {
-    Ok(take_bv_state(d))
-}
-
-/// `setBVState s`.
-pub fn entry_set_bv_state(d: &mut CegarM<'_>, s: BitVecState) -> Res<()> {
-    set_bv_state(d, s);
-    Ok(())
-}
-
 /// `pushNewCnf prevCnfSize current`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf",

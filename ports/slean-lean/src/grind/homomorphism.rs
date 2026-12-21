@@ -266,10 +266,6 @@ pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
-/// `maskOnesZeros?`'s C entry signature.
-pub fn entry_mask_ones_zeros_q(c: &Nat) -> lean_types::Option<Prod<Nat, Nat>> {
-    lean_types::Option::from_option(mask_ones_zeros_q(c).map(|(n, k)| Prod::new(n, k)))
-}
 
 /// `Structural.isInstHAndNat e` (`NatInstTesters.lean`): `instHAndOfAndOp _ Nat.instAndOp`.
 pub fn structural_is_inst_h_and_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> bool {
@@ -575,21 +571,6 @@ pub fn entry_internalize(g: &mut GoalM<'_>, e: Expr, parent: &lean_types::Option
     internalize(g, e, parent)
 }
 
-/// `init`'s C entry signature.
-pub fn entry_init(g: &mut GoalM<'_>) -> Res<()> {
-    init(g)
-}
-
-/// `markSourceTerm`'s C entry signature.
-pub fn entry_mark_source_term(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    mark_source_term(g, &e)
-}
-
-/// `firePreds`'s C entry signature.
-pub fn entry_fire_preds(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
-    fire_preds(g, &e, &generation)
-}
-
 /// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each
 /// applied to `e`'s trailing arguments (those that fail to elaborate skipped), with their types.
 pub fn mk_homo_pred_instances(
@@ -645,17 +626,6 @@ pub fn mk_homo_pred_instances(
         }
     }
     Ok(result)
-}
-
-/// `mkHomoPredInstances`'s C entry signature.
-pub fn entry_mk_homo_pred_instances(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Expr>>> {
-    Ok(mk_homo_pred_instances(m, &e)?
-        .into_iter()
-        .map(|(a, b)| lean_types::Prod::new(a, b))
-        .collect())
 }
 
 crate::name! {
@@ -748,14 +718,6 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
     })
 }
 
-/// `validateHomoTheorem`'s C entry signature.
-pub fn entry_validate_homo_theorem(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: Name,
-) -> Res<()> {
-    validate_homo_theorem(m, &decl_name)
-}
-
 /// `checkEqInjection? declName` (private, `Homo.lean`): for an `=`-injection rule (left-hand side
 /// `Eq τ _ _`), the head constant of its source type `τ` (else the not-headed-by-a-constant error).
 pub fn check_eq_injection_q(
@@ -800,16 +762,6 @@ pub fn check_eq_injection_q(
             }
         }
     })
-}
-
-/// `checkEqInjection?`'s C entry signature.
-pub fn entry_check_eq_injection_q(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: Name,
-) -> Res<lean_types::Option<Name>> {
-    Ok(lean_types::Option::from_option(check_eq_injection_q(
-        m, &decl_name,
-    )?))
 }
 
 /// `ext.getState (← getEnv)` for one of `Homo.lean`'s simple scoped extensions, whose states'
@@ -1019,13 +971,6 @@ pub fn add_homo_attr(
 fn get_thms(g: &mut GoalM<'_>) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
     init(g)?;
     Ok(get_state(g)?.thms().clone())
-}
-
-/// `getThms`' C entry signature.
-pub fn entry_get_thms(
-    g: &mut GoalM<'_>,
-) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
-    get_thms(g)
 }
 
 lean_obj::import! {

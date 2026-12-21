@@ -225,15 +225,6 @@ pub mod exports {
     pub use super::elab_impossible_config;
     use super::*;
 
-    pub fn mk_impossible_neg_type(
-        m: &mut MetaM<'_>,
-        main_goal: MVarId,
-        goal_type: Expr,
-        levels: bool,
-    ) -> Res<Prod<Expr, LArray<Name>>> {
-        super::mk_impossible_neg_type(m, &main_goal, goal_type, levels)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.impossible",
         decl = "Lean.Elab.Tactic.evalImpossible",

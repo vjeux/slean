@@ -218,12 +218,6 @@ pub fn symm_saturate(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MVarId> {
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-    use lean_obj::LArray;
-
-    pub fn get_symm_lems(m: &mut MetaM<'_>, tgt: Expr) -> MetaResult<LArray<Name>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::get_symm_lems(m, &tgt)?))
-    }
 
     #[lean_obj::lean_export("Lean.Expr.applySymm", boxed)]
     pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {

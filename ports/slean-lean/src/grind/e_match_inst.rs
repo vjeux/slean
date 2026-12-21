@@ -829,40 +829,6 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `checkSize`'s C entry signature.
-pub fn entry_check_size(m: &mut MetaM<'_>, e: Expr, threshold: &Nat) -> Res<bool> {
-    check_size(m, &e, threshold)
-}
-
-/// `isValue`'s C entry signature.
-pub fn entry_is_value(m: &mut MetaM<'_>, e: Expr, strict: bool) -> Res<bool> {
-    // v4.37's change is gated in `is_value` (`if_else_ge_4_37!`).
-    is_value(m, &e, strict)
-}
-
-/// `checkConstraints`'s C entry signature.
-pub fn entry_check_constraints(
-    g: &mut GoalM<'_>,
-    thm: EMatchTheorem,
-    generation: &Nat,
-    proof: Expr,
-    args: &LArray<Expr>,
-) -> Res<bool> {
-    let args: Vec<Expr> = args.iter().cloned().collect();
-    check_constraints(g, &thm, generation, &proof, &args)
-}
-
-/// `collectGuards`'s C entry signature.
-pub fn entry_collect_guards(
-    g: &mut GoalM<'_>,
-    thm: EMatchTheorem,
-    proof: Expr,
-    args: &LArray<Expr>,
-) -> Res<List<TheoremGuard>> {
-    let args: Vec<Expr> = args.iter().cloned().collect();
-    collect_guards(g, &thm, &proof, &args)
-}
-
 #[allow(dead_code)]
 fn _unused(_: Context, _: EMatchTheoremConstraint) {}
 

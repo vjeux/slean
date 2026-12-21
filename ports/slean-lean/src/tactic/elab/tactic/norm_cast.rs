@@ -918,21 +918,6 @@ pub mod exports {
         crate::tactic::init_ports();
         super::derive(m, &e, &config)
     }
-    pub fn norm_cast_target(
-        t: &mut lean_types::monad::TacticM<'_>,
-        cfg: lean_types::init::meta_types::NormCastConfig,
-    ) -> crate::tactic::runtime::TacticResult<()> {
-        crate::tactic::init_ports();
-        super::norm_cast_target(t, &cfg)
-    }
-    pub fn norm_cast_hyp(
-        t: &mut lean_types::monad::TacticM<'_>,
-        cfg: lean_types::init::meta_types::NormCastConfig,
-        fvar_id: lean_types::lean::expr::FVarId,
-    ) -> crate::tactic::runtime::TacticResult<()> {
-        crate::tactic::init_ports();
-        super::norm_cast_hyp(t, &cfg, &fvar_id)
-    }
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.normCast0",
         decl = "Lean.Elab.Tactic.NormCast.evalNormCast0",
@@ -1000,29 +985,6 @@ pub mod exports {
         Ok(lean_types::Option::from_option(super::prove_eq_using_down(
             m, &a, &b,
         )?))
-    }
-
-    pub fn mk_coe(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_coe(m, &e, &ty)
-    }
-
-    pub fn is_coe_of_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<lean_types::Option<Expr>> {
-        crate::tactic::init_ports();
-        Ok(match super::is_coe_of(m, e)? {
-            Some(x) => lean_types::Option::some(x),
-            None => lean_types::Option::none(),
-        })
-    }
-
-    pub fn splitting_procedure(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
-        crate::tactic::init_ports();
-        super::splitting_procedure(m, &e)
-    }
-
-    pub fn numeral_to_coe(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
-        crate::tactic::init_ports();
-        super::numeral_to_coe(m, &e)
     }
 }
 

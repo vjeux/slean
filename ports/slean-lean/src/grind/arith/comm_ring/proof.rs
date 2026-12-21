@@ -87,10 +87,8 @@ name! {
     EQ_OF_TO_POLY_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq",
     LE_NORM_EXPR = "Lean.Grind.CommRing.le_norm_expr",
     LT_NORM_EXPR = "Lean.Grind.CommRing.lt_norm_expr",
-    EQ_NORM_EXPR = "Lean.Grind.CommRing.eq_norm_expr",
     LE_NORM_EXPR_NC = "Lean.Grind.CommRing.le_norm_expr_nc",
     LT_NORM_EXPR_NC = "Lean.Grind.CommRing.lt_norm_expr_nc",
-    EQ_NORM_EXPR_NC = "Lean.Grind.CommRing.eq_norm_expr_nc",
     POLY = "Lean.Grind.CommRing.Poly",
     MON = "Lean.Grind.CommRing.Mon",
     EXPR = "Lean.Grind.CommRing.Expr",
@@ -170,11 +168,6 @@ pub fn get_multiplier_go(d: &PolyDerivation, acc: Int) -> Int {
         };
         d = next;
     }
-}
-
-/// The export of `getMultiplier.go` (the accumulator owned).
-pub fn entry_get_multiplier_go(d: &PolyDerivation, acc: Int) -> Int {
-    get_multiplier_go(d, acc)
 }
 
 /// `throwNoNatZeroDivisors` (private).
@@ -1256,47 +1249,6 @@ fn eq_fn(u: &Level, ty: &Expr) -> Expr {
     )
 }
 
-/// `mkEqIffProof lhs rhs lhs' rhs'`.
-pub fn mk_eq_iff_proof(
-    m: &mut RingM<'_>,
-    lhs: RingExpr,
-    rhs: RingExpr,
-    lhs2: RingExpr,
-    rhs2: RingExpr,
-) -> Res<Expr> {
-    let ring = get_comm_ring(m)?;
-    let r = ring.to_ring();
-    let vars =
-        crate::grind::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?)
-            .clone();
-    let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
-    let h = apps(
-        cnst(EQ_NORM_EXPR.get(), r.u()),
-        [r.r#type().clone(), ring.comm_ring_inst().clone()],
-    );
-    let h = apps(
-        h,
-        [
-            ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.rhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
-            of_ring_expr(nr.rhs_prime().clone()),
-            refl_true(),
-        ],
-    );
-    let f = eq_fn(r.u(), r.r#type());
-    let vs = nr.vars().clone();
-    let a = denote_prime(m, &vs, nr.lhs())?;
-    let b = denote_prime(m, &vs, nr.rhs())?;
-    let eq = apps(f.clone(), [a, b]);
-    let a = denote_prime(m, &vs, nr.lhs_prime())?;
-    let b = denote_prime(m, &vs, nr.rhs_prime())?;
-    let eq2 = apps(f, [a, b]);
-    Ok(expected(h, mk_prop_eq(eq, eq2)))
-}
-
 /// `mkTermEqProof e e'`: `e.denote ctx = e'.denote ctx` when both normalize alike.
 pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
@@ -1428,44 +1380,6 @@ pub fn mk_non_comm_lt_iff_proof(
     let b = nc_denote_prime(n, &vs, nr.rhs_prime())?;
     let lt2 = apps(lt_fn, [a, b]);
     Ok(expected(h, mk_prop_eq(lt, lt2)))
-}
-
-/// `mkNonCommEqIffProof lhs rhs lhs' rhs'`.
-pub fn mk_non_comm_eq_iff_proof(
-    n: &mut NonCommRingM<'_>,
-    lhs: RingExpr,
-    rhs: RingExpr,
-    lhs2: RingExpr,
-    rhs2: RingExpr,
-) -> Res<Expr> {
-    let ring = nc_get_ring(n)?;
-    let vars = nc_get_ring_state(n)?.vars().clone();
-    let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = to_context_expr(&mut NcRingArith(n), nr.vars())?;
-    let h = apps(
-        cnst(EQ_NORM_EXPR_NC.get(), ring.u()),
-        [ring.r#type().clone(), ring.ring_inst().clone()],
-    );
-    let h = apps(
-        h,
-        [
-            ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.rhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
-            of_ring_expr(nr.rhs_prime().clone()),
-            refl_true(),
-        ],
-    );
-    let f = eq_fn(ring.u(), ring.r#type());
-    let vs = nr.vars().clone();
-    let a = nc_denote_prime(n, &vs, nr.lhs())?;
-    let b = nc_denote_prime(n, &vs, nr.rhs())?;
-    let eq = apps(f.clone(), [a, b]);
-    let a = nc_denote_prime(n, &vs, nr.lhs_prime())?;
-    let b = nc_denote_prime(n, &vs, nr.rhs_prime())?;
-    let eq2 = apps(f, [a, b]);
-    Ok(expected(h, mk_prop_eq(eq, eq2)))
 }
 
 /// `mkNonCommTermEqProof e e'`.

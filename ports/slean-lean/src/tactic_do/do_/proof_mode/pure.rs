@@ -262,12 +262,6 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-    use lean_types::Option as LOption;
-
-    pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: MGoal) -> MetaResult<LOption<Expr>> {
-        crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::m_goal_pure_trivial(m, &goal)?))
-    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mpure",
@@ -289,26 +283,6 @@ pub mod exports {
     pub fn elab_m_pure_intro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_pure_intro(t, &stx)
-    }
-
-    pub fn extract_pure_prop(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
-        crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::extract_pure_prop(m, &e)?))
-    }
-
-    pub fn mvar_apply_rfl_and_and_intro(m: &mut MetaM<'_>, mvar: MVarId) -> MetaResult<()> {
-        crate::tactic_do::util::init();
-        super::mvar_apply_rfl_and_and_intro(m, &mvar)
-    }
-
-    pub fn mgoal_pure_rfl_and_and_intro(
-        m: &mut MetaM<'_>,
-        goal: MGoal,
-    ) -> MetaResult<LOption<Expr>> {
-        crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::mgoal_pure_rfl_and_and_intro(
-            m, &goal,
-        )?))
     }
 }
 

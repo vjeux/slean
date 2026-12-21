@@ -19,7 +19,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::monad::{MetaM, TermM};
+use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
 macro_rules! names {
@@ -939,115 +939,5 @@ pub mod exports {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_beq_instance_handler(c, &names)
-    }
-    pub fn mk_beq_instance(
-        c: &mut lean_types::monad::CommandM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_beq_instance(c, &decl_name)
-    }
-
-    fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
-        t.inner_mut()
-    }
-
-    fn tstx(s: Syntax) -> lean_types::init::prelude::TSyntax {
-        lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
-    }
-
-    pub fn mk_beq_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_beq_header(meta(t), &ind_val)
-    }
-
-    pub fn mk_match_old(
-        t: &mut TermM<'_>,
-        header: Header,
-        ind_val: InductiveVal,
-        aux_fun_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_match_old(
-            meta(t),
-            &header,
-            &ind_val,
-            &aux_fun_name,
-        )?))
-    }
-
-    pub fn mk_match_new(
-        t: &mut TermM<'_>,
-        header: Header,
-        ind_val: InductiveVal,
-        aux_fun_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_match_new(
-            meta(t),
-            &header,
-            &ind_val,
-            &aux_fun_name,
-        )?))
-    }
-
-    pub fn mk_match(
-        t: &mut TermM<'_>,
-        header: Header,
-        ind_val: InductiveVal,
-        aux_fun_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_match(
-            meta(t),
-            &header,
-            &ind_val,
-            &aux_fun_name,
-        )?))
-    }
-
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_function(meta(t), ctx, nat(i))?))
-    }
-
-    pub fn mk_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_mutual_block(meta(t), ctx)
-    }
-
-    pub fn mk_beq_instance_cmds(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        decl_name: Name,
-    ) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_beq_instance_cmds(
-            meta(t),
-            &ctx,
-            &decl_name,
-        )?))
-    }
-
-    pub fn mk_beq_enum_fun(t: &mut TermM<'_>, ctx: &Context, name: Name) -> MetaResult<Syntax> {
-        crate::tactic::init_ports();
-        super::mk_beq_enum_fun(meta(t), ctx, &name)
-    }
-
-    pub fn mk_beq_enum_cmd(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        name: Name,
-    ) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_beq_enum_cmd(
-            meta(t),
-            &ctx,
-            &name,
-        )?))
     }
 }

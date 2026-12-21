@@ -257,28 +257,6 @@ pub mod exports {
         super::command_elab_cbv_simproc_pattern_builtin(m, &stx)
     }
 
-    pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
-        super::elab_cbv_simproc_pattern(m, &stx)
-    }
-
-    pub fn mk_simproc_pattern_from_expr(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> Res<lean_types::lean::meta::sym::pattern::Pattern> {
-        super::mk_simproc_pattern_from_expr(m, e)
-    }
-
-    pub fn elab_cbv_simproc_keys(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-    ) -> Res<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
-        super::elab_cbv_simproc_keys(m, &stx)
-    }
-
-    pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
-        super::check_cbv_simproc_type(c, &decl_name)
-    }
-
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.cbvSimprocPattern",
         decl = "Lean.Elab.Command.elabCbvSimprocPattern",

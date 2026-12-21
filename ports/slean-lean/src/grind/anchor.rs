@@ -189,11 +189,6 @@ pub fn split_info_get_anchor(g: &mut GrindM<'_>, s: &SplitInfo) -> Res<u64> {
     get_anchor(g, crate::grind::split_info::split_info_get_expr(s))
 }
 
-/// `hashName`'s C entry signature (`n` owned).
-pub fn entry_hash_name(n: Name) -> u64 {
-    hash_name(&n)
-}
-
 /// `instHasAnchorExprWithAnchor`'s lambda (`Anchor.lean`): `fun e => e.anchor`.
 #[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorExprWithAnchor._lam_0", boxed)]
 pub fn inst_has_anchor_expr_with_anchor_lam(e: &lean_obj::Obj) -> u64 {

@@ -310,30 +310,3 @@ pub fn entry_modify_comm_ring_state(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<
     });
     Ok(())
 }
-
-/// `nonzeroChar? [Monad m] [MonadRing m] : m (Option Nat)`, monad-generic (its compiled callers
-/// pass the instances): `getRing`, then `pure (some c)` when the ring's characteristic `c` is
-/// nonzero, else `pure none`.
-pub fn nonzero_char_q_red_arg(monad: lean_obj::Obj, monad_ring: lean_obj::Obj) -> lean_obj::Obj {
-    use lean_types::lean::meta::sym::arith::monad_ring::{MonadRing, MonadRingApi as _};
-    let d = crate::data::monad::Dict::of(&monad);
-    let get_ring = MonadRing::<lean_obj::Obj>::cast_ref(&monad_ring)
-        .get_ring()
-        .clone();
-    d.bind_with(get_ring, vec![d.inst()], |c, ring| {
-        use lean_types::lean::meta::sym::arith::types::{Ring, RingApi as _};
-        let r = match Ring::cast_ref(&ring).char_inst_q().get() {
-            Some(ci) if !ci.snd().is_zero() => LOption::some(ci.snd().clone()),
-            _ => LOption::none(),
-        };
-        crate::data::monad::Dict::of(&c[0]).pure(r.into_obj())
-    })
-}
-
-/// `nonzeroChar?`, its erased monad argument dropped.
-pub fn nonzero_char_q(
-    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-    monad_ring: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>,
-) -> lean_obj::Obj {
-    nonzero_char_q_red_arg(monad.into_obj(), monad_ring.into_obj())
-}

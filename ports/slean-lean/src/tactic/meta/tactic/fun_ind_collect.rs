@@ -250,25 +250,6 @@ pub fn seen_calls_push(
 pub mod exports {
     use super::*;
 
-    pub fn seen_calls_push(
-        _m: &mut lean_types::monad::MetaM<'_>,
-        e: Expr,
-        info: FunIndInfo,
-        args: &lean_obj::LArray<Expr>,
-        calls: lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
-    ) -> crate::meta::imports::MetaResult<lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls>
-    {
-        crate::tactic::init_ports();
-        Ok(super::seen_calls_push(e, &info, args, calls))
-    }
-
-    pub fn seen_calls_uniques(
-        calls: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
-    ) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
-        crate::tactic::init_ports();
-        super::seen_calls_uniques(calls)
-    }
-
     pub fn collect(
         m: &mut MetaM<'_>,
         needle: FunIndInfo,
@@ -276,16 +257,6 @@ pub mod exports {
     ) -> MetaResult<LArray<Expr>> {
         crate::tactic::init_ports();
         super::collect(m, &needle, &mvar_id).map(LArray::from_vec)
-    }
-
-    /// `Collector.main needle mvarId` (`collect`'s body; user code that inlines `collect` calls
-    /// it).
-    pub fn collector_main(
-        m: &mut MetaM<'_>,
-        needle: FunIndInfo,
-        mvar_id: MVarId,
-    ) -> MetaResult<LArray<Expr>> {
-        collect(m, needle, mvar_id)
     }
 
     #[allow(dead_code)]

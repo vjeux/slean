@@ -1524,15 +1524,6 @@ pub fn try_matcher(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 pub mod exports {
     use super::*;
 
-    pub fn with_cbv_opaque_guard(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::with_cbv_opaque_guard(m, |m| {
-            Closure::from_obj(x)
-                .call(m, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpIteCbv",
         lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:167",
@@ -1593,11 +1584,6 @@ pub mod exports {
         super::simp_cbv_cond(d, &e)
     }
 
-    pub fn reduce_rec_matcher(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::reduce_rec_matcher(d, &e)
-    }
-
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpDecidableRec",
         lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:440",
@@ -1611,19 +1597,5 @@ pub mod exports {
     pub fn simp_decidable_rec(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_decidable_rec(d, &e)
-    }
-
-    pub fn try_match_equations(
-        d: &mut SimpM<'_>,
-        app_fn: lean_types::init::prelude::Name,
-        e: Expr,
-    ) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::try_match_equations(d, &app_fn, &e)
-    }
-
-    pub fn try_matcher(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::try_matcher(d, &e)
     }
 }

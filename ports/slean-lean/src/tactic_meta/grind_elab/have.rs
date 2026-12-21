@@ -154,26 +154,6 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-/// The export of `elabTerm` (the syntax owned).
-pub fn entry_elab_term(
-    t: &mut GrindTacticM<'_>,
-    stx: Syntax,
-    expected_type: lean_types::Option<Expr>,
-    may_postpone: bool,
-) -> Res<Expr> {
-    elab_term(t, &stx, expected_type, may_postpone)
-}
-
-/// The export of `elabTerm.go` (the syntax owned).
-pub fn entry_elab_term_go(
-    t: &mut GrindTacticM<'_>,
-    stx: Syntax,
-    expected_type: lean_types::Option<Expr>,
-    may_postpone: bool,
-) -> Res<Expr> {
-    elab_term_go(t, &stx, expected_type, may_postpone)
-}
-
 name! {
     K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have",
     K_LET_DECL = "Lean.Parser.Term.letDecl",

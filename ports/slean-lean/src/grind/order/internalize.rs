@@ -54,7 +54,6 @@ name! {
     TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
     LE_NORM0 = "Lean.Grind.CommRing.le_norm0",
     LT_NORM0 = "Lean.Grind.CommRing.lt_norm0",
-    EQ_NORM0 = "Lean.Grind.CommRing.eq_norm0",
     LE_OF_OFFSET_EQ_1_K = "Lean.Grind.Order.le_of_offset_eq_1_k",
     LE_OF_OFFSET_EQ_2_K = "Lean.Grind.Order.le_of_offset_eq_2_k",
     TOINT_LT_EQ = "Nat.ToInt.lt_eq",
@@ -109,11 +108,6 @@ pub fn get_type_q(e: &Expr) -> Option<Expr> {
         }
     }
     None
-}
-
-/// `getType?`'s C entry signature.
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(get_type_q(&e))
 }
 
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
@@ -179,23 +173,6 @@ pub fn mk_le_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
     app_n(
         konst(LE_NORM0.get(), vec![s.u().clone()]),
         [s.r#type().clone(), ring_inst, s.le_inst().clone(), lhs, rhs],
-    )
-}
-
-/// `mkLtNorm0 s ringInst lhs rhs`.
-pub fn mk_lt_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Res<Expr> {
-    let lt = get_bang(s.lt_inst_q())?;
-    Ok(app_n(
-        konst(LT_NORM0.get(), vec![s.u().clone()]),
-        [s.r#type().clone(), ring_inst, lt, lhs, rhs],
-    ))
-}
-
-/// `mkEqNorm0 s ringInst lhs rhs`.
-pub fn mk_eq_norm0(s: Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
-    app_n(
-        konst(EQ_NORM0.get(), vec![s.u().clone()]),
-        [s.r#type().clone(), ring_inst, lhs, rhs],
     )
 }
 

@@ -229,11 +229,6 @@ pub fn solver_extension_has_term_at_root(
     }
 }
 
-/// `isSameSolverTerms a b`: pointer equality.
-pub fn is_same_solver_terms(a: &SolverTerms, b: &SolverTerms) -> bool {
-    a.ptr_eq(b)
-}
-
 /// `SolverExtension.markTerm`'s C entry signature.
 pub fn entry_mark_term(g: &mut GoalM<'_>, ext: SolverExtension<lean_obj::Obj>, e: Expr) -> Res<()> {
     // `solver_extension_mark_term` dispatches to v4.37's port (`if_ge_4_37!`).
@@ -247,11 +242,6 @@ pub fn entry_has_term_at_root(
     e: Expr,
 ) -> Res<bool> {
     solver_extension_has_term_at_root(g, ext, &e)
-}
-
-/// `pushSolverDiseqOf`'s C entry signature.
-pub fn entry_push_solver_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    push_solver_diseq_of(g, &id, &lhs, &rhs)
 }
 
 /// `SolverExtension.getState ext` (`ext.getStateCore (← get)`): the solver's state in the goal.
@@ -280,26 +270,6 @@ pub fn solver_extension_modify_state(
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
     let i = ext.id().to_small().unwrap_or(usize::MAX);
     crate::grind::goal_types::modify_solver_state(g, i, f);
-}
-
-/// `SolverExtension.modifyStateImpl`'s C entry signature (`f` a Lean function).
-pub fn entry_solver_extension_modify_state(
-    g: &mut GoalM<'_>,
-    ext: &SolverExtension<lean_obj::Obj>,
-    f: lean_obj::Obj,
-) -> Res<()> {
-    use lean_obj::Value;
-    solver_extension_modify_state(g, ext, move |s| {
-        lean_obj::closure::Closure::cast_ref(&f).apply1(s)
-    });
-    Ok(())
-}
-
-/// `Methods.toMethodsRef m` (`Types.lean`): the same object (`unsafeCast`).
-pub fn methods_to_methods_ref(
-    m: &lean_types::lean::meta::tactic::grind::types::Methods,
-) -> lean_obj::Obj {
-    m.clone().into_obj()
 }
 
 /// `SolverExtension.getStateCoreImpl ext goal` (`IO`): `goal.sstates[ext.id]!` (out of range,
