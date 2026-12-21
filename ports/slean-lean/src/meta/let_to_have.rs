@@ -32,6 +32,57 @@ fn res(expr: Expr, ty: Option<Expr>) -> Res {
     Res { expr, ty }
 }
 
+/// Collects addresses of every subexpression of `e` whose subtree contains a dependent `let`.
+fn collect_dep_let_nodes(e: &Expr) -> FxHashSet<usize> {
+    fn go(e: &Expr, memo: &mut FxHashMap<usize, bool>, out: &mut FxHashSet<usize>) -> bool {
+        let addr = e.as_obj().addr();
+        if let Some(&has) = memo.get(&addr) {
+            return has;
+        }
+        let has = match e.view() {
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                nondep,
+                ..
+            } => {
+                let ht = go(r#type, memo, out);
+                let hv = go(value, memo, out);
+                let hb = go(body, memo, out);
+                !nondep || ht || hv || hb
+            }
+            ExprView::App { r#fn, arg } => {
+                let hf = go(r#fn, memo, out);
+                let ha = go(arg, memo, out);
+                hf || ha
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let ht = go(binder_type, memo, out);
+                let hb = go(body, memo, out);
+                ht || hb
+            }
+            ExprView::Mdata { expr, .. } => go(expr, memo, out),
+            ExprView::Proj { r#struct, .. } => go(r#struct, memo, out),
+            _ => false,
+        };
+        memo.insert(addr, has);
+        if has {
+            out.insert(addr);
+        }
+        has
+    }
+    let mut memo = FxHashMap::default();
+    let mut out = FxHashSet::default();
+    go(e, &mut memo, &mut out);
+    out
+}
+
 /// `hasDepLet e`: some `let` is dependent.
 fn has_dep_let(e: &Expr) -> bool {
     fn go(e: &Expr, seen: &mut FxHashSet<usize>) -> bool {
@@ -70,6 +121,8 @@ fn can_skip(e: &Expr, max_depth: u32) -> bool {
 struct L {
     count: usize,
     results: FxHashMap<ExprStructEq, Res>,
+    dep_let_nodes: FxHashSet<usize>,
+    unchecked_cache: FxHashMap<(usize, usize), Expr>,
 }
 
 /// The reader: the dependent `let` variables in scope (`letFVars`).
@@ -737,6 +790,132 @@ impl L {
         Ok(res(e.update_proj(s.expr), Some(last_field_ty)))
     }
 
+    /// Fast path when no dependent `let` is in scope (`!ctx.check()`) and debug tracing is off:
+    /// skips subtrees without dependent `let`s in O(1) via `dep_let_nodes`, and delays
+    /// `instantiate_rev`/`abstract_` across outer `Lam`/`ForallE` binders until an actual `LetE`
+    /// is reached, avoiding O(N^2) binder opening on deep `bind` chains (e.g. `do` blocks).
+    fn visit_unchecked(
+        &mut self,
+        m: &mut MetaM<'_>,
+        e: &Expr,
+        pending: &mut Vec<Expr>,
+    ) -> MetaResult<Expr> {
+        let addr = e.as_obj().addr();
+        if !self.dep_let_nodes.contains(&addr) {
+            return Ok(e.clone());
+        }
+        let ctx_tag = pending.last().map_or(0, |x| x.as_obj().addr());
+        if let Some(cached) = self.unchecked_cache.get(&(addr, ctx_tag)) {
+            return Ok(cached.clone());
+        }
+        let out = match e.view() {
+            ExprView::App { r#fn, arg } => {
+                let f = self.visit_unchecked(m, r#fn, pending)?;
+                let a = self.visit_unchecked(m, arg, pending)?;
+                e.update_app(f, a)
+            }
+            ExprView::Mdata { expr, .. } => {
+                let r = self.visit_unchecked(m, expr, pending)?;
+                e.update_mdata(r)
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let s = self.visit_unchecked(m, r#struct, pending)?;
+                e.update_proj(s)
+            }
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let t_new = self.visit_unchecked(m, binder_type, pending)?;
+                let t_lctx =
+                    if pending.is_empty() || !crate::data::vocab::expr::has_loose_bvars(&t_new) {
+                        t_new.clone()
+                    } else {
+                        slean_leanobj::instantiate::instantiate_rev(
+                            &t_new,
+                            &LArray::from_vec(pending.clone()),
+                        )
+                    };
+                let id = m.mk_fresh_fvar_id();
+                let lctx = crate::meta::imports::local_context_mk_local_decl(
+                    m.lctx().clone(),
+                    id.clone(),
+                    binder_name.clone(),
+                    t_lctx,
+                    binder_info,
+                    0,
+                );
+                pending.push(Expr::fvar(id));
+                let b_new = m.with_local_context(lctx, LArray::new(), |m| {
+                    self.visit_unchecked(m, body, pending)
+                });
+                pending.pop();
+                let b_new = b_new?;
+                if t_new.as_obj().addr() == binder_type.as_obj().addr()
+                    && b_new.as_obj().addr() == body.as_obj().addr()
+                {
+                    e.clone()
+                } else {
+                    Expr::lam(binder_name.clone(), t_new, b_new, binder_info)
+                }
+            }
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let t_new = self.visit_unchecked(m, binder_type, pending)?;
+                let t_lctx =
+                    if pending.is_empty() || !crate::data::vocab::expr::has_loose_bvars(&t_new) {
+                        t_new.clone()
+                    } else {
+                        slean_leanobj::instantiate::instantiate_rev(
+                            &t_new,
+                            &LArray::from_vec(pending.clone()),
+                        )
+                    };
+                let id = m.mk_fresh_fvar_id();
+                let lctx = crate::meta::imports::local_context_mk_local_decl(
+                    m.lctx().clone(),
+                    id.clone(),
+                    binder_name.clone(),
+                    t_lctx,
+                    binder_info,
+                    0,
+                );
+                pending.push(Expr::fvar(id));
+                let b_new = m.with_local_context(lctx, LArray::new(), |m| {
+                    self.visit_unchecked(m, body, pending)
+                });
+                pending.pop();
+                let b_new = b_new?;
+                if t_new.as_obj().addr() == binder_type.as_obj().addr()
+                    && b_new.as_obj().addr() == body.as_obj().addr()
+                {
+                    e.clone()
+                } else {
+                    Expr::forall_e(binder_name.clone(), t_new, b_new, binder_info)
+                }
+            }
+            ExprView::LetE { .. } => {
+                if pending.is_empty() {
+                    self.visit(m, &Ctx::default(), e)?.expr
+                } else {
+                    let xs = LArray::from_vec(pending.clone());
+                    let e_mat = slean_leanobj::instantiate::instantiate_rev(e, &xs);
+                    let r = self.visit(m, &Ctx::default(), &e_mat)?;
+                    slean_leanobj::abstract_::abstract_(&r.expr, &xs)
+                }
+            }
+            _ => e.clone(),
+        };
+        self.unchecked_cache.insert((addr, ctx_tag), out.clone());
+        Ok(out)
+    }
+
     fn visit(&mut self, m: &mut MetaM<'_>, ctx: &Ctx, e: &Expr) -> MetaResult<Res> {
         let check = ctx.check();
         let e2 = e.clone();
@@ -831,7 +1010,8 @@ fn main(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
             )),
         },
         |m| {
-            if !has_dep_let(e) {
+            let dep_let_nodes = collect_dep_let_nodes(e);
+            if dep_let_nodes.is_empty() {
                 return Ok((e.clone(), m!("no `let` expressions")));
             }
             crate::meta::closure::with_tracking_zeta_delta(m, |m| {
@@ -840,19 +1020,30 @@ fn main(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
                         let mut l = L {
                             count: 0,
                             results: FxHashMap::default(),
+                            dep_let_nodes,
+                            unchecked_cache: FxHashMap::default(),
                         };
-                        let r = l.visit(m, &Ctx::default(), e)?;
+                        let debug_on = crate::core::rt::trace::is_tracing_enabled_for(
+                            m.inner(),
+                            C_LET_TO_HAVE_DEBUG.get(),
+                        );
+                        let res_expr = if !debug_on {
+                            let mut pending = Vec::new();
+                            l.visit_unchecked(m, e, &mut pending)?
+                        } else {
+                            l.visit(m, &Ctx::default(), e)?.expr
+                        };
                         if l.count == 0 {
                             trace_cls(m, C_LET_TO_HAVE.get(), || m!("result: (no change)"))?;
                         } else {
-                            let re = r.expr.clone();
+                            let re = res_expr.clone();
                             trace_cls(m, C_LET_TO_HAVE.get(), || {
                                 m!("result:", crate::core::rt::message::indent_expr(&re))
                             })?;
                         }
                         let n = l.count;
                         Ok((
-                            r.expr,
+                            res_expr,
                             m!(
                                 "transformed ",
                                 n.to_string(),

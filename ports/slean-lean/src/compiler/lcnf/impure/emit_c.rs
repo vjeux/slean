@@ -2048,10 +2048,12 @@ impl Emit {
             "  if (lean_io_result_is_ok(res)) {",
             &ret_line,
             "    lean_dec_ref(res);",
+            "    lean_finalize_for_exit_with_code(ret);",
             "    return ret;",
             "  } else {",
             "    lean_io_result_show_error(res);",
             "    lean_dec_ref(res);",
+            "    lean_finalize_for_exit_with_code(1);",
             "    return 1;",
             "  }",
         ] {
