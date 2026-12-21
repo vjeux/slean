@@ -459,17 +459,6 @@ fn mk_fresh_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
     chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st)
 }
 
-/// `e.headBeta`
-fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if chk.st.expr(e).kind() != slean_term::ExprKind::App
-        || chk.st.expr(chk.st.app_head(e)).kind() != slean_term::ExprKind::Lam
-    {
-        return e;
-    }
-    let (f, args) = crate::app_spine_small(&chk.st, e);
-    crate::beta_rev(chk, f, &args, false)
-}
-
 /// `isClassQuick? e`: `Some(Some c)`, `Some(None)` (`.none`) or `None` (`.undef`).
 fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Option<NameId>> {
     let quick_const = |chk: &mut Checker<'_, C>, n: NameId| -> Option<Option<NameId>> {
@@ -703,7 +692,7 @@ fn mk_binding<C: ArenaCtx>(
             let _ = value;
             return decline("mkBinding: a let variable");
         }
-        let ty = head_beta(chk, decl.ty);
+        let ty = crate::head_beta(chk, decl.ty);
         let ty = elim_mvar_deps(chk, ty);
         let ty = chk.abstract_fvars(ty, &xs[..i]);
         r = if lambda {
@@ -1723,7 +1712,7 @@ impl Synth {
             for a in &answers {
                 let a2 = with_mctx(chk, &c.mctx, |chk| {
                     let e = inst(chk, a.result.expr);
-                    let tr = crate::beta_rev(chk, transformer, &[e], false);
+                    let tr = crate::beta(chk, transformer, &[e]);
                     let tr_type = crate::infer::infer_type(chk, tr)?;
                     // `{ a with result.expr := tr, resultType := trType }`.
                     Ok(Answer {

@@ -8,7 +8,7 @@
 //! `RArray.ofArray`/`RArray.toExpr` (`src/Lean/Data/RArray.lean`). Copyright (c) 2022 Microsoft
 //! Corporation, Apache 2.0. Integers (constraints, terms, divisibility) are in [`int`].
 
-use crate::{ArenaCtx, decline};
+use crate::{ArenaCtx, consume_mdata, decline};
 use num_bigint::{BigInt, BigUint};
 
 mod int;
@@ -64,13 +64,6 @@ fn cleanup<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId) -> ExprId {
         }
         e = e2;
     }
-}
-
-pub(crate) fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    while let ExprView::MData(_, x) = chk.st.expr_view(e) {
-        e = x;
-    }
-    e
 }
 
 /// `Expr.consumeTypeAnnotations`: `optParam α d` and `autoParam α t` give `α`, `outParam α` and

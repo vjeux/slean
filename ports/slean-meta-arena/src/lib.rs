@@ -2701,15 +2701,17 @@ pub(crate) fn eqv_key_of(st: &mut slean_term::Local<'_>, e: ExprId) -> ExprId {
     k
 }
 
-/// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, Lean/Expr.lean; metadata dropped):
-/// `f`'s own leading `fun`s (and its `let`s among them, with `zeta`) instantiated with `args`
-/// at once, the rest applied. A `fun` an argument brings in is not reduced: `(fun f => f) g a`
-/// is `g a` with `g` a `fun`.
+/// `f.betaRev args.reverse (useZeta := zeta) (preserveMData := preserve_mdata)` (`Expr.betaRev`,
+/// Lean/Expr.lean): `f`'s own leading `fun`s (and its `let`s among them, with `zeta`; under
+/// metadata, dropped, unless `preserve_mdata`) instantiated with `args` at once, the rest applied.
+/// A `fun` an argument brings in is not reduced: `(fun f => f) g a` is `g a` with `g` a `fun`; nor
+/// is an application `f`: `((fun x y => x) a).betaRev #[b]` is `(fun x y => x) a b`.
 pub fn beta_rev<C: ReduceCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     args: &[ExprId],
     zeta: bool,
+    preserve_mdata: bool,
 ) -> ExprId {
     if args.is_empty() {
         return f;
@@ -2729,12 +2731,43 @@ pub fn beta_rev<C: ReduceCtx>(
                 }
             }
             ExprView::Let(_, _, v, b, _) if zeta => e = chk.instantiate_body(b, v),
-            ExprView::MData(_, x) => e = x,
+            ExprView::MData(_, x) if !preserve_mdata => e = x,
             _ => {
                 let h = chk.instantiate_rev(e, &args[..i]);
                 return chk.st.mk_apps(h, &args[i..]);
             }
         }
+    }
+}
+
+/// `f.beta args` (`Expr.beta`): [`beta_rev`] with its defaults.
+pub fn beta<C: ReduceCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> ExprId {
+    beta_rev(chk, f, args, false, false)
+}
+
+/// `f.isHeadBetaTargetFn false`: a `fun`, under metadata or not.
+pub fn is_head_beta_target_fn<C: ReduceCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
+    chk.st.expr(consume_mdata(chk, f)).kind() == slean_term::ExprKind::Lam
+}
+
+/// `e.headBeta`, the engine's only one.
+pub fn head_beta<C: ReduceCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if !is_head_beta_target_fn(chk, chk.st.app_head(e)) {
+        return e;
+    }
+    let (f, args) = app_spine_small(&chk.st, e);
+    beta(chk, f, &args)
+}
+
+/// `e.consumeMData` (reads the 16-byte node only).
+#[inline]
+pub fn consume_mdata<C: ReduceCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+    loop {
+        let n = chk.st.expr(e);
+        if n.kind() != slean_term::ExprKind::MData {
+            return e;
+        }
+        e = ExprId(n.raw_b());
     }
 }
 
@@ -2876,7 +2909,7 @@ fn elim_app<C: ArenaCtx>(
             for a in args.iter_mut() {
                 *a = elim_rec(chk, *a, memo);
             }
-            let b = beta_rev(chk, new_f, &args, false);
+            let b = beta(chk, new_f, &args);
             return elim_rec(chk, b, memo);
         }
         head = new_f;
@@ -3035,7 +3068,7 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
                 if w != v {
                     chk.ctx.mctx_mut().compress(f, w);
                 }
-                beta_rev(chk, w, &args, true)
+                beta_rev(chk, w, &args, true, false)
             } else if let Some(d) = chk.ctx.mctx().delayed(f).cloned()
                 && d.fvars.len() <= args.len()
             {

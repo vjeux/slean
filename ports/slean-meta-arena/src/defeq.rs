@@ -147,33 +147,27 @@ fn full_reduction(mut cfg: Config) -> Config {
     cfg
 }
 
-/// `unfoldDefinition? e`: the value applied to the arguments, `betaRev` with zeta
-/// (`deltaBetaDefinition`).
+/// `unfoldDefinition? e`
 pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     use crate::ctx::Delta;
-    match C::delta(chk, e)? {
-        // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
-        // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
-        Delta::To(next) => Ok(Some(next)),
-        Delta::Stop => Ok(None),
-        // The kernel's unfolding: the value applied to the arguments, beta-reduced as
-        // `deltaBetaDefinition` does (`betaRev` with `useZeta`).
-        Delta::Kernel => {
-            // The unfolding apart, so that the value applied to the arguments is not built only
-            // to be taken apart again for `betaRev`: its spine is the value's own arguments, then
-            // `e`'s.
-            let (h, args) = match chk.unfold_definition_ctx_parts(e)? {
-                None => return Ok(None),
-                Some(crate::checker::Unfolded::Term(r)) => spine(chk, r),
-                Some(crate::checker::Unfolded::Parts(f, args)) => {
-                    let (h, mut all) = spine(chk, f);
-                    all.extend_from_slice(&args);
-                    (h, all)
-                }
-            };
-            Ok(Some(crate::beta_rev(chk, h, &args, true)))
-        }
+    Ok(match C::delta(chk, e)? {
+        Delta::To(next) => Some(next),
+        Delta::Stop => None,
+        // `deltaBetaDefinition` of the kernel's unfolding.
+        Delta::Kernel => chk
+            .unfold_definition_parts(e)
+            .map(|(f, args)| crate::beta(chk, f, &args)),
+    })
+}
+
+/// `reduceRecMatcher? e`: a matcher's application reduced (`reduceMatcher?`), else one step of a
+/// recursor's, `Quot`'s or an auxiliary definition's (`isAuxDef`) reduction at its head.
+pub fn reduce_rec_matcher<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    let e = crate::consume_mdata(chk, e);
+    if chk.st.expr(e).kind() != slean_term::ExprKind::App {
+        return Ok(None);
     }
+    C::reduce_app(chk, e)
 }
 
 /// `whnfCore e`

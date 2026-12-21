@@ -13,7 +13,7 @@ use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
-use crate::{ArenaCtx, InferFailure, beta_rev, decline};
+use crate::{ArenaCtx, InferFailure, beta, decline};
 
 /// Meta's `inferType` failing at `failure`: the question declines with `why`, what Meta throws
 /// there recorded ([`crate::MCtx::infer_failure`]).
@@ -266,7 +266,7 @@ impl Ibrr<'_> {
                     for &x in &rargs {
                         vargs.push(self.visit(chk, x, offset));
                     }
-                    beta_rev(chk, h, &vargs, false)
+                    beta(chk, h, &vargs)
                 } else {
                     self.visit_app(chk, f, a, offset)
                 }
@@ -418,7 +418,7 @@ fn mk_forall_fvars<C: ArenaCtx>(
                 }
             }
             None => {
-                let ty = crate::assign::head_beta(chk, d.ty);
+                let ty = crate::head_beta(chk, d.ty);
                 let ty = crate::elim_inst(chk, ty);
                 let ty = chk.abstract_fvars(ty, &xs[..i]);
                 r = chk.st.mk_pi(d.name, ty, r, d.bi);

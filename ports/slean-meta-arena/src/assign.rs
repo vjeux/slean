@@ -11,7 +11,7 @@ use crate::defeq::{
     LB, check_point, implicit_config_traced, infer_type_config, instances_config, is_def_eq_args,
     is_expr_def_eq_aux,
 };
-use crate::{ArenaCtx, beta_rev, decline, inst};
+use crate::{ArenaCtx, decline, head_beta, inst, is_head_beta_target_fn};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
@@ -1027,26 +1027,6 @@ fn subst_expr_mvars<C: ArenaCtx>(
             if b2 == b { e } else { chk.st.mk_proj(n, i, b2) }
         }
         _ => e,
-    }
-}
-
-/// `e.headBeta`
-pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if chk.st.expr(e).kind() != slean_term::ExprKind::App
-        || !is_head_beta_target_fn(chk, chk.st.app_head(e))
-    {
-        return e;
-    }
-    let (f, args) = crate::app_spine_small(&chk.st, e);
-    beta_rev(chk, f, &args, false)
-}
-
-/// `isHeadBetaTargetFn false f`
-fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
-    match chk.st.expr_view(f) {
-        ExprView::Lam(..) => true,
-        ExprView::MData(_, b) => is_head_beta_target_fn(chk, b),
-        _ => false,
     }
 }
 
