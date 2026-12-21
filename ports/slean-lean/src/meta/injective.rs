@@ -421,7 +421,7 @@ fn add_decl(m: &mut MetaM<'_>, d: Declaration) -> R<()> {
 }
 
 /// `withTraceNode `Meta.injective (fun _ => return msg) k`.
-fn trace_node<T>(
+fn trace_node<T: 'static>(
     m: &mut MetaM<'_>,
     msg: MessageData,
     k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
