@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  session-stress [--lake LAKE] [--attrs K] [--uses J] [--threads T] [--rounds R] [--no-solo]
+                 [--tsan [--tsan-toolchain BIN]]
       spec 044 FR31: generates a package of K modules that each register a simp attribute, K that
       tag lemmas with them and K x J that import 1 to 3 of those in different sets and orders and
       prove with them, core tactics and injected exceptions (default K 8, J 16: 144 modules). It
@@ -24,7 +25,13 @@ pub const USAGE: &str =
       (default 3) in one `lake build` each with LEAN_NUM_THREADS=T (default 48) and the targets in
       another order each round, from a clean build and cache directory each time. Fails unless
       every module builds every time and its outputs (its parts' hashes as its pack records them,
-      its .c) are identical across all builds. LAKE defaults to target/slean-toolchain/bin/lake (`cargo xtask slean`).
+      its .c) are identical across all builds. LAKE defaults to target/slean-toolchain/bin/lake
+      (`cargo xtask slean`).
+      --tsan: under ThreadSanitizer. Builds `slean` with `-Zsanitizer=thread` and `-Zbuild-std`
+      (nightly-2026-12-21 with rust-src: `cargo +nightly-2026-12-21`, or the cargo and rustc of
+      BIN, also read from SLEAN_TSAN_TOOLCHAIN) into target/tsan, puts it in place of `lean` in a
+      copy of target/slean-toolchain, and runs the parallel rounds (default 2, no solo pass) with
+      SLEAN_JIT=0 and xtask/session-stress.tsan.supp; fails on any report it does not suppress.
 ";
 
 /// The parallel builds of the package.
@@ -45,13 +52,40 @@ struct Module {
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = crate::util::Args::parse(args, &["lake", "attrs", "uses", "threads", "rounds"])?;
-    args.check(&["lake", "attrs", "uses", "threads", "rounds", "no-solo"])?;
+    let args = crate::util::Args::parse(
+        args,
+        &[
+            "lake",
+            "attrs",
+            "uses",
+            "threads",
+            "rounds",
+            "tsan-toolchain",
+        ],
+    )?;
+    args.check(&[
+        "lake",
+        "attrs",
+        "uses",
+        "threads",
+        "rounds",
+        "no-solo",
+        "tsan",
+        "tsan-toolchain",
+    ])?;
     let root = crate::util::repo_root();
-    let lake = args
-        .value("lake")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target/slean-toolchain/bin/lake"));
+    let tsan = args.has("tsan");
+    let lake = if tsan {
+        let bin = args
+            .value("tsan-toolchain")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("SLEAN_TSAN_TOOLCHAIN").map(PathBuf::from));
+        build_tsan(&root, bin.as_deref())?
+    } else {
+        args.value("lake")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| root.join("target/slean-toolchain/bin/lake"))
+    };
     let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
     let num = |key: &str, default: usize| -> Result<usize, String> {
         args.value(key).map_or(Ok(default), |v| {
@@ -66,8 +100,103 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         uses: num("uses", 16)?,
     };
     let threads = num("threads", 48)?;
-    let rounds = num("rounds", ROUNDS)?;
-    run(&root, &lake, shape, threads, rounds, !args.has("no-solo"))
+    let rounds = num("rounds", if tsan { TSAN_ROUNDS } else { ROUNDS })?;
+    let solo = !args.has("no-solo") && !tsan;
+    run(&root, &lake, shape, threads, rounds, solo, tsan)
+}
+
+/// The parallel builds of the package under ThreadSanitizer (each about twelve times as long).
+const TSAN_ROUNDS: usize = 2;
+
+/// The nightly toolchain ThreadSanitizer builds use (`-Zsanitizer=thread`, `-Zbuild-std`, with
+/// its `rust-src` component): rustc 1.103.0-nightly (47a8f579a 2026-12-20).
+const TSAN_NIGHTLY: &str = "nightly-2026-12-21";
+
+/// The ThreadSanitizer suppressions of [`build_tsan`]'s runs, from the repository's root.
+const TSAN_SUPPRESSIONS: &str = "xtask/session-stress.tsan.supp";
+
+/// spec 044 FR31: `slean` built with ThreadSanitizer, std included (`-Zbuild-std`: an
+/// uninstrumented std's synchronization would read as races), into target/tsan, and a copy of
+/// target/slean-toolchain whose `lean` it is (the library's `.olean` files are the same); the
+/// copy's `lake`. `bin`: the nightly's directory, else `cargo +TSAN_NIGHTLY`.
+fn build_tsan(root: &Path, bin: Option<&Path>) -> Result<PathBuf, String> {
+    let toolchain = root.join("target/slean-toolchain");
+    if !toolchain.join("bin/lean").exists() {
+        return Err(format!(
+            "session-stress --tsan: no toolchain at {} (`cargo xtask slean` first)",
+            toolchain.display()
+        ));
+    }
+    let target_dir = root.join("target/tsan");
+    let host = crate::stdlib::HOST_TARGET;
+    let mut cmd = match bin {
+        Some(b) => {
+            let mut c = std::process::Command::new(b.join("cargo"));
+            let path = std::env::join_paths(std::iter::once(b.to_path_buf()).chain(
+                std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+            ))
+            .map_err(|e| format!("session-stress --tsan: PATH: {e}"))?;
+            c.env("PATH", path);
+            c
+        }
+        None => {
+            let mut c = std::process::Command::new("cargo");
+            c.arg(format!("+{TSAN_NIGHTLY}"));
+            c
+        }
+    };
+    let status = cmd
+        .args(["build", "-Zbuild-std", "--target", host, "--profile"])
+        .args([
+            "release-debug",
+            "-p",
+            "slean-cli",
+            "--features",
+            "slean-runtime",
+        ])
+        .args(["--bin", "slean"])
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .env("RUSTC_BOOTSTRAP", "1")
+        // the configuration's `-Zallow-features=` would refuse std's own features (build-std)
+        .env("RUSTFLAGS", "-Zthreads=8 -Zsanitizer=thread")
+        .env("CFLAGS", "-fsanitize=thread")
+        .env("CXXFLAGS", "-fsanitize=thread")
+        .status()
+        .map_err(|e| format!("session-stress --tsan: cargo: {e}"))?;
+    if !status.success() {
+        return Err(format!(
+            "session-stress --tsan: the ThreadSanitizer build failed ({status})"
+        ));
+    }
+    let built = target_dir.join(host).join("release-debug/slean");
+    let copy = target_dir.join("slean-toolchain");
+    let _ = std::fs::remove_dir_all(&copy);
+    crate::util::copy_tree(&toolchain, &copy)?;
+    let lean = copy.join("bin/lean");
+    std::fs::remove_file(&lean).map_err(|e| format!("{}: {e}", lean.display()))?;
+    std::fs::copy(&built, &lean).map_err(|e| format!("{}: {e}", built.display()))?;
+    Ok(copy.join("bin/lake"))
+}
+
+/// The reports ThreadSanitizer wrote under `dir` (its `log_path`), each by its `SUMMARY` line and
+/// the file it is in: what [`TSAN_SUPPRESSIONS`] did not suppress.
+fn tsan_reports(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return out;
+    };
+    let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    files.sort();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for line in text.lines() {
+            if let Some(summary) = line.strip_prefix("SUMMARY: ThreadSanitizer: ") {
+                out.push(format!("tsan: {summary} ({})", f.display()));
+            }
+        }
+    }
+    out
 }
 
 /// [`USAGE`]'s check with `lake`, in `root`'s target directory.
@@ -78,10 +207,30 @@ fn run(
     threads: usize,
     rounds: usize,
     solo: bool,
+    tsan: bool,
 ) -> Result<(), String> {
     let started = Instant::now();
     let scratch = root.join("target/session-stress");
     let _ = std::fs::remove_dir_all(&scratch);
+    let tsan_logs = scratch.join("tsan");
+    let extra: Vec<(String, String)> = if tsan {
+        std::fs::create_dir_all(&tsan_logs).map_err(|e| format!("{}: {e}", tsan_logs.display()))?;
+        vec![
+            // cranelift's code is not instrumented
+            ("SLEAN_JIT".into(), "0".into()),
+            (
+                "TSAN_OPTIONS".into(),
+                format!(
+                    "halt_on_error=0 report_signal_unsafe=0 history_size=4 log_path={} \
+                     suppressions={}",
+                    tsan_logs.join("report").display(),
+                    root.join(TSAN_SUPPRESSIONS).display()
+                ),
+            ),
+        ]
+    } else {
+        Vec::new()
+    };
     let pkg = scratch.join("pkg");
     let modules = package(shape);
     write_package(&pkg, &modules, &lean_version(lake)?)?;
@@ -94,7 +243,15 @@ fn run(
         for (i, name) in names.iter().enumerate() {
             let cache = scratch.join("cache-solo");
             let log = scratch.join(format!("solo-{i}.log"));
-            let out = lake_build(lake, &pkg, &cache, 1, std::slice::from_ref(name), &log)?;
+            let out = lake_build(
+                lake,
+                &pkg,
+                &cache,
+                1,
+                std::slice::from_ref(name),
+                &log,
+                &extra,
+            )?;
             failures.extend(failed(&out, name, "solo"));
         }
         eprintln!(
@@ -110,7 +267,7 @@ fn run(
         let order = round_order(&names, round);
         let cache = scratch.join(format!("cache-{round}"));
         let log = scratch.join(format!("round-{round}.log"));
-        let out = lake_build(lake, &pkg, &cache, threads, &order, &log)?;
+        let out = lake_build(lake, &pkg, &cache, threads, &order, &log, &extra)?;
         let label = format!("round {round}");
         failures.extend(failed(&out, "", &label));
         eprintln!(
@@ -121,12 +278,20 @@ fn run(
         builds.push((label, outputs(&pkg, &names)?));
     }
     let mismatches = compare(&builds);
+    if tsan {
+        failures.extend(tsan_reports(&tsan_logs));
+    }
     let total = started.elapsed().as_secs_f64();
     if failures.is_empty() && mismatches.is_empty() {
         eprintln!(
-            "session-stress: ok, {} modules x {} builds, every output byte-identical, {total:.1} s",
+            "session-stress: ok, {} modules x {} builds, every output byte-identical{}, {total:.1} s",
             names.len(),
-            builds.len()
+            builds.len(),
+            if tsan {
+                ", no ThreadSanitizer report"
+            } else {
+                ""
+            }
         );
         let _ = std::fs::remove_dir_all(&scratch);
         return Ok(());
@@ -290,6 +455,7 @@ fn lake_build(
     threads: usize,
     targets: &[String],
     log: &Path,
+    extra: &[(String, String)],
 ) -> Result<String, String> {
     let bin = lake
         .parent()
@@ -318,6 +484,8 @@ fn lake_build(
         ("SLEAN_TUNE".into(), None),
         ("SLEAN_OFF".into(), None),
     ];
+    spec.env
+        .extend(extra.iter().map(|(k, v)| (k.into(), Some(v.into()))));
     let o = process::run(&spec, log)?;
     let text = std::fs::read_to_string(log).unwrap_or_default();
     match o.exit {
@@ -509,6 +677,29 @@ mod tests {
             all.sort();
             assert_eq!(sorted, all, "a round builds every module");
         }
+    }
+
+    /// spec 044 FR31: each ThreadSanitizer report its runs wrote is a failure, by its summary
+    /// (positive control: no report, no failure).
+    #[test]
+    fn a_thread_sanitizer_report_fails_the_stress_check() {
+        let dir = std::env::temp_dir().join(format!("session-stress-tsan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(tsan_reports(&dir).is_empty());
+        std::fs::write(
+            dir.join("report.123"),
+            "==================\nWARNING: ThreadSanitizer: data race (pid=123)\n  Write of size 8\n\
+             SUMMARY: ThreadSanitizer: data race src/alloc.rs:995 in free_block_now\n",
+        )
+        .unwrap();
+        let r = tsan_reports(&dir);
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert!(
+            r[0].starts_with("tsan: data race src/alloc.rs:995 in free_block_now ("),
+            "{r:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 044 FR31: a failed module is reported with its first error, and an output that differs

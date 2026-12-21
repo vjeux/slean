@@ -1011,9 +1011,12 @@ unsafe fn array_push_raw(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
             // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
             // sessions, quadratic in the extensions). The count was read Relaxed: the other
             // threads' last uses of the array (each before the release of its reference) come
-            // before this call's writes and free only with an acquire fence here, as in
-            // `Arc::get_mut` (alloc-proof's model; `Obj::make_mut` has the same).
-            core::sync::atomic::fence(Ordering::Acquire);
+            // before this call's writes and free only with an acquire here, as in
+            // `Arc::get_mut` (alloc-proof's model; `Obj::make_mut` has the same). An acquire load
+            // of the count rather than `Arc::get_mut`'s fence, which ThreadSanitizer does not
+            // model (spec 044 FR31: the multi-session run under it read the fence as a race
+            // between this free and the other thread's decrement).
+            crate::lean::lean_rc_atomic(a).load(Ordering::Acquire);
             lean_mark_mt(v);
             if lean_array_capacity(a) > lean_array_size(a) {
                 a

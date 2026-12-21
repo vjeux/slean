@@ -232,12 +232,16 @@ impl Obj {
             -1 => {
                 // The release decrements of the other threads' references happen before this
                 // update (they read the count -1 this load read, or a value before it), so their
-                // reads of the object do too.
-                std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
+                // reads of the object do too: the count is read again with Acquire (a load rather
+                // than a fence, which ThreadSanitizer does not model, spec 044 FR31).
                 // SAFETY: a live heap object (a constructor with a count of -1) whose only
                 // reference this handle holds, and whose other threads' accesses happen before
-                // (the fence): no one else reads or writes its count meanwhile.
-                unsafe { lean_internal_set_rc(self.ptr, 1) };
+                // (the acquire load): no one else reads or writes its count meanwhile.
+                unsafe {
+                    slean_rt::lean::lean_rc_atomic(self.ptr)
+                        .load(std::sync::atomic::Ordering::Acquire);
+                    lean_internal_set_rc(self.ptr, 1);
+                }
             }
             _ => self.unshare(),
         }
