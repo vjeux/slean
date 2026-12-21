@@ -381,8 +381,8 @@ fn last_lines(out: &str) -> String {
 
 /// Each module's outputs after a build: the hashes of its parts (`.olean`, `.olean.server`,
 /// `.olean.private`, `.ir.sig`, `.ir`) as the pack holding it records them (Lake's hashes of the
-/// parts' bytes: the package's `.package.slean`, or the module's own `.slean`), its `.olean` and
-/// `.ilean` files where the build wrote them, and its `.c`. A missing output is empty.
+/// parts' bytes: the package's `.package.slean`, or the module's own `.slean`), empty when no pack
+/// holds it, and its `.olean`, `.ilean` and `.c` files where the build wrote them.
 fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, Vec<u8>>, String> {
     use slean_pack::held::Held;
     let build = pkg.join(".lake/build");
@@ -406,7 +406,7 @@ fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, Vec<u8>>, St
             .and_then(|h| slean_pack::local_pack::part_hashes_of_held(h, name))
             .map(|ps| format!("{ps:?}").into_bytes())
             .unwrap_or_default();
-        files.insert(format!("{name}: its parts' hashes"), parts);
+        files.insert(format!("{name}{PARTS}"), parts);
         for ext in ["olean", "ilean"] {
             let p = lib.join(format!("{rel}.{ext}"));
             if p.exists() {
@@ -415,35 +415,47 @@ fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, Vec<u8>>, St
             }
         }
         let c = build.join("ir").join(format!("{rel}.c"));
-        files.insert(format!("ir/{rel}.c"), std::fs::read(&c).unwrap_or_default());
+        if c.exists() {
+            let bytes = std::fs::read(&c).map_err(|e| format!("{}: {e}", c.display()))?;
+            files.insert(format!("ir/{rel}.c"), bytes);
+        }
     }
     Ok(files)
 }
 
-/// The outputs that differ between the builds: each file whose bytes are not the first build's,
-/// or that a build left missing.
+/// The outputs that differ between the builds: each module's parts' hashes that a build lacks, and
+/// each file whose bytes are not the first build's, or that one build wrote and another did not.
 fn compare(builds: &[(String, BTreeMap<String, Vec<u8>>)]) -> Vec<String> {
     let mut diffs = Vec::new();
     let Some((first_label, first)) = builds.first() else {
         return diffs;
     };
-    for (key, bytes) in first {
-        if bytes.is_empty() {
-            diffs.push(format!("{first_label}: {key} is missing"));
+    let keys: std::collections::BTreeSet<&String> =
+        builds.iter().flat_map(|(_, files)| files.keys()).collect();
+    for (label, files) in builds {
+        for (key, bytes) in files {
+            if bytes.is_empty() && key.ends_with(PARTS) {
+                diffs.push(format!("{label}: {key} are missing"));
+            }
         }
     }
     for (label, files) in &builds[1..] {
-        for (key, bytes) in files {
-            if bytes.is_empty() {
-                diffs.push(format!("{label}: {key} is missing"));
-            } else if first.get(key) != Some(bytes) && first.get(key).is_some_and(|b| !b.is_empty())
-            {
-                diffs.push(format!("{label}: {key} differs from {first_label}'s"));
+        for key in &keys {
+            match (first.get(*key), files.get(*key)) {
+                (Some(a), Some(b)) if a != b && !a.is_empty() && !b.is_empty() => {
+                    diffs.push(format!("{label}: {key} differs from {first_label}'s"));
+                }
+                (Some(_), None) => diffs.push(format!("{label}: {key} was not written")),
+                (None, Some(_)) => diffs.push(format!("{first_label}: {key} was not written")),
+                _ => {}
             }
         }
     }
     diffs
 }
+
+/// The suffix of a module's parts' hashes in [`outputs`].
+const PARTS: &str = ": its parts' hashes";
 
 #[cfg(test)]
 mod tests {
@@ -515,22 +527,27 @@ mod tests {
         );
         let ok = "✔ [2/2] Built Stress.A0 (1s)\nBuild completed successfully (2 jobs).\n";
         assert!(failed(ok, "Stress.A0", "solo").is_empty());
-        let a: BTreeMap<String, Vec<u8>> = [("lib/lean/Stress/A0.olean".to_string(), vec![1u8])]
-            .into_iter()
-            .collect();
+        let parts = format!("Stress.A0{PARTS}");
+        let a: BTreeMap<String, Vec<u8>> = [
+            (parts.clone(), vec![7u8]),
+            ("ir/Stress/A0.c".to_string(), vec![1u8]),
+        ]
+        .into_iter()
+        .collect();
         let mut b = a.clone();
         assert!(compare(&[("solo".into(), a.clone()), ("round 0".into(), b.clone())]).is_empty());
-        b.insert("lib/lean/Stress/A0.olean".into(), vec![2u8]);
+        b.insert("ir/Stress/A0.c".into(), vec![2u8]);
         let d = compare(&[("solo".into(), a.clone()), ("round 0".into(), b)]);
-        assert_eq!(
-            d,
-            vec!["round 0: lib/lean/Stress/A0.olean differs from solo's"]
-        );
-        let mut missing = a.clone();
-        missing.insert("lib/lean/Stress/A0.olean".into(), Vec::new());
-        assert_eq!(
-            compare(&[("solo".into(), a), ("round 0".into(), missing)]).len(),
-            1
-        );
+        assert_eq!(d, vec!["round 0: ir/Stress/A0.c differs from solo's"]);
+        // a file one build wrote and another did not, and parts no pack holds
+        let mut unwritten = a.clone();
+        unwritten.remove("ir/Stress/A0.c");
+        unwritten.insert(parts.clone(), Vec::new());
+        let d = compare(&[("solo".into(), a.clone()), ("round 0".into(), unwritten)]);
+        assert_eq!(d.len(), 2, "{d:?}");
+        // a file no build wrote (a toolchain that writes no `.c` for the module) is no difference
+        let mut no_c = a.clone();
+        no_c.remove("ir/Stress/A0.c");
+        assert!(compare(&[("solo".into(), no_c.clone()), ("round 0".into(), no_c)]).is_empty());
     }
 }
