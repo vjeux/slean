@@ -51,6 +51,13 @@ pub(crate) type Outcome = (bool, String, String);
 /// `args` (a git command line, after any `-c` options) through the relay when it is set and the
 /// command is a `fetch`, `ls-remote` or `push` to `origin`; `None` runs git as usual.
 pub(crate) fn intercept(dir: &Path, args: &[&str]) -> Option<Result<Outcome, String>> {
+    // A test's remotes are its own scratch repositories: the relay, a git configuration or a
+    // wrong URL must not take its pushes anywhere else (Dec 21: with SLEAN_GIT_RELAY set, the
+    // push tests' `git push origin HEAD:main` reached the real repository, which refused them
+    // only because their histories are unrelated).
+    if cfg!(test) {
+        return scratch_only(dir, args);
+    }
     let (bin, repo) = relay()?;
     let (sub, opts, specs) = network_to_origin(args)?;
     Some(match sub {
@@ -200,11 +207,101 @@ fn on_relay(bin: &str, command: &str, input: Option<&str>) -> Result<Outcome, St
     ))
 }
 
+/// The git commands that contact a remote.
+const NETWORK: [&str; 6] = ["clone", "fetch", "ls-remote", "pull", "push", "remote"];
+
+/// spec 004 FR69: a git command of a test. One that contacts a remote runs only when the remote,
+/// as git resolves it (`insteadOf`, `pushurl` and the rest applied), is a local path in the test's
+/// own scratch directory: the directory right under the system's temporary one that holds `dir`.
+/// It then runs with `GIT_ALLOW_PROTOCOL=file`, so git itself refuses every other transport. Any
+/// other remote, or one that cannot be resolved, is an error and nothing runs. `None` (a command
+/// that contacts none) runs git as usual.
+fn scratch_only(dir: &Path, args: &[&str]) -> Option<Result<Outcome, String>> {
+    let mut i = 0;
+    while i + 1 < args.len() && args[i] == "-c" {
+        i += 2;
+    }
+    let sub = *args.get(i)?;
+    if !NETWORK.contains(&sub) {
+        return None;
+    }
+    let rest = &args[i + 1..];
+    let first = rest.iter().find(|a| !a.starts_with('-')).copied();
+    // `git remote` contacts a remote only to update, prune or show one.
+    if sub == "remote" && !matches!(first, Some("update" | "prune" | "show")) {
+        return None;
+    }
+    let refused = |why: String| {
+        Some(Err(format!(
+            "git {}: refused in a test: {why} (spec 004 FR69: a test's remotes are in its own temporary directory)",
+            args.join(" ")
+        )))
+    };
+    if matches!(sub, "remote" | "pull") {
+        return refused(format!("`git {sub}` is not checked"));
+    }
+    let Some(name) = first.or((sub != "clone").then_some("origin")) else {
+        return refused("no repository to clone".into());
+    };
+    // Where git would go: every URL it would push to or read from. A name with no URL of its own
+    // is a URL or a path itself, which `ls-remote --get-url` rewrites as git would.
+    let resolve = |a: &[&str]| -> Result<Vec<String>, String> {
+        let (ok, out, err) = local(dir, a)?;
+        if ok {
+            Ok(out.lines().map(str::to_string).collect())
+        } else {
+            Err(err.trim().to_string())
+        }
+    };
+    let configured = match sub {
+        "push" => resolve(&["remote", "get-url", "--push", "--all", name]),
+        "clone" => Err(String::new()),
+        _ => resolve(&["remote", "get-url", "--all", name]),
+    };
+    let urls = match configured.or_else(|_| resolve(&["ls-remote", "--get-url", name])) {
+        Ok(u) if !u.is_empty() => u,
+        Ok(_) => return refused(format!("{name} resolves to nothing")),
+        Err(e) => return refused(format!("{name} cannot be resolved: {e}")),
+    };
+    let Some(scratch) = scratch_root(dir) else {
+        return refused(format!(
+            "{} is not in a scratch directory under {}",
+            dir.display(),
+            std::env::temp_dir().display()
+        ));
+    };
+    for url in &urls {
+        let path = Path::new(url.strip_prefix("file://").unwrap_or(url));
+        if !path.is_absolute() || scratch_root(path).as_ref() != Some(&scratch) {
+            return refused(format!("{name} is {url}"));
+        }
+    }
+    Some(outcome(
+        Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_ALLOW_PROTOCOL", "file"),
+        args,
+    ))
+}
+
+/// The directory right under the system's temporary one that holds `path` (symbolic links
+/// followed), or `None` when `path` does not exist or lies elsewhere.
+fn scratch_root(path: &Path) -> Option<std::path::PathBuf> {
+    let tmp = std::env::temp_dir().canonicalize().ok()?;
+    let path = path.canonicalize().ok()?;
+    let below = path.strip_prefix(&tmp).ok()?;
+    Some(tmp.join(below.components().next()?))
+}
+
 /// A git command in `dir` on this box (`origin` the mirror, over `ext::`).
 fn local(dir: &Path, args: &[&str]) -> Result<Outcome, String> {
-    let o = Command::new("git")
-        .args(args)
-        .current_dir(dir)
+    outcome(Command::new("git").args(args).current_dir(dir), args)
+}
+
+/// Runs `cmd` (git with `args`) to its outcome.
+fn outcome(cmd: &mut Command, args: &[&str]) -> Result<Outcome, String> {
+    let o = cmd
         .output()
         .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
     Ok((
@@ -270,5 +367,104 @@ mod tests {
         assert_eq!(network_to_origin(&["fetch", "/tmp/repo", "main"]), None);
         assert_eq!(network_to_origin(&["log", "origin/main"]), None);
         assert_eq!(network_to_origin(&["-c", "a=b"]), None);
+    }
+
+    /// A scratch directory of one test, removed at its end.
+    struct Scratch(std::path::PathBuf);
+
+    impl Scratch {
+        fn new(name: &str) -> Scratch {
+            let d = std::env::temp_dir().join(format!("slean-relay-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            Scratch(d)
+        }
+        /// Runs git in `dir`, which must succeed; none of these commands contacts a remote.
+        fn git(&self, dir: &str, args: &[&str]) {
+            let (ok, out, err) = local(&self.0.join(dir), args).unwrap();
+            assert!(ok, "git {args:?}: {out}{err}");
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// spec 004 FR69: a test's git command reaches a remote in its own scratch directory (positive
+    /// control: the push lands there) and no other: an `https` or `ext::` remote, one only
+    /// `pushurl` or `insteadOf` names, a URL given on the command line, the repository's own
+    /// checkout, another test's directory and an unresolvable name are each refused, and nothing
+    /// runs.
+    #[test]
+    fn a_test_reaches_no_remote_outside_its_scratch_directory() {
+        let s = Scratch::new("guard");
+        let other = Scratch::new("guard-other");
+        other.git("", &["init", "-q", "--bare", "o.git"]);
+        s.git("", &["init", "-q", "--bare", "origin.git"]);
+        s.git("", &["init", "-q", "-b", "main", "a"]);
+        let a = s.0.join("a");
+        s.git("a", &["config", "user.name", "t"]);
+        s.git("a", &["config", "user.email", "t@example.com"]);
+        s.git("a", &["commit", "-q", "--allow-empty", "-m", "c"]);
+        let origin = s.0.join("origin.git").to_string_lossy().to_string();
+        s.git("a", &["remote", "add", "origin", &origin]);
+        let push = ["push", "-q", "origin", "HEAD:main"];
+        let (ok, out, err) = intercept(&a, &push).unwrap().unwrap();
+        assert!(ok, "{out}{err}");
+        let (ok, out, _) = intercept(&a, &["ls-remote", "origin", "refs/heads/main"])
+            .unwrap()
+            .unwrap();
+        assert!(ok && out.contains("refs/heads/main"), "{out}");
+        // Not a network command: git runs as usual.
+        assert!(intercept(&a, &["log", "origin/main"]).is_none());
+        assert!(intercept(&a, &["remote", "get-url", "origin"]).is_none());
+
+        let refused = |args: &[&str], what: &str| {
+            let e = intercept(&a, args).unwrap().unwrap_err();
+            assert!(e.contains("refused in a test"), "{what}: {e}");
+        };
+        let elsewhere = "https://example.invalid/x.git";
+        refused(&["push", "-q", elsewhere, "HEAD:main"], "a URL argument");
+        refused(&["fetch", "-q", "nowhere"], "an unknown name");
+        refused(&["clone", "-q", elsewhere, "c"], "a clone");
+        refused(&["pull", "-q", "origin"], "a pull");
+        let checkout = crate::util::repo_root().to_string_lossy().to_string();
+        let theirs = other.0.join("o.git").to_string_lossy().to_string();
+        for url in [elsewhere, "ext::false %S x", &checkout, &theirs] {
+            s.git("a", &["remote", "set-url", "origin", url]);
+            refused(&push, url);
+            refused(&["-c", "a.b=c", "fetch", "-q", "origin", "main"], url);
+        }
+        s.git("a", &["remote", "set-url", "origin", &origin]);
+        s.git("a", &["remote", "set-url", "--push", "origin", elsewhere]);
+        refused(&push, "a push URL");
+        s.git("a", &["config", "--unset", "remote.origin.pushurl"]);
+        let rewrite = format!("url.{elsewhere}.insteadOf");
+        s.git("a", &["config", &rewrite, &origin]);
+        refused(&push, "a rewritten URL");
+        refused(
+            &["push", "-q", &origin, "HEAD:main"],
+            "a rewritten argument",
+        );
+    }
+
+    /// spec 004 FR69: with SLEAN_GIT_RELAY set, as on the lander's box, the push tests still pass
+    /// against their scratch remote (the relay named here answers nothing: a test that used it
+    /// would fail).
+    #[test]
+    fn the_relay_variable_does_not_reach_the_tests() {
+        let o = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "push::tests::a_rejected_push_rebases_and_lands",
+                "push::lock_tests::the_push_lock_serializes_pushers",
+            ])
+            .env("SLEAN_GIT_RELAY", "false")
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(o.status.success() && out.contains("2 passed"), "{out}");
     }
 }
