@@ -12,6 +12,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::binders as binders_elab;
 use crate::elab::options::name_of;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LString, LeanLazy, Nat, Value as _};
@@ -259,6 +260,7 @@ enum LoweredTerm {
         body: Box<LoweredTerm>,
         nondep: bool,
         ref_idx: u32,
+        ty_idx: u32,
         info_idx: u32,
     },
     /// Dot notation ([`lval`]): the head, its accesses, the final application's arguments.
@@ -497,6 +499,7 @@ impl LoweredTerm {
                 body,
                 nondep,
                 ref_idx,
+                ty_idx,
                 info_idx,
             } => ElabTerm::Let {
                 name: intern_name(st, name),
@@ -505,10 +508,55 @@ impl LoweredTerm {
                 body: Box::new(body.to_arena(st, intern_name, fvars)),
                 nondep: *nondep,
                 ref_idx: *ref_idx,
+                ty_idx: *ty_idx,
                 info_idx: *info_idx,
             },
         }
     }
+}
+
+/// A metavariable's error context from a native elaboration
+/// ([`slean_meta_arena::elab::ElabErrInfo`]), encoded: the caller registers it.
+pub(crate) enum ArenaErr {
+    /// `registerMVarErrorHoleInfo mvar stx[slot]`.
+    Hole { mvar: Expr, slot: u32 },
+    /// `registerMVarErrorImplicitArgInfo mvar stx[slot] app`.
+    ImplicitArg { mvar: Expr, slot: u32, app: Expr },
+    /// `registerMVarArgName mvar name`.
+    ArgName { mvar: Expr, name: Name },
+    /// `registerSyntheticMVar stx[slot] mvar (.typeClass none)`: a literal's instance left
+    /// pending.
+    PendingInst { mvar: Expr, slot: u32 },
+    /// A binder's or a `let`'s type (`slean_meta_arena::elab::ElabErrInfo::TypeLevels`).
+    TypeLevels {
+        ty: Expr,
+        slot: u32,
+        scope: u32,
+        binder: Option<Name>,
+        nondep: bool,
+    },
+}
+
+/// A `TermInfo` of a native elaboration ([`crate::meta::whnf_shadow::ArenaElab`]): its syntax slot, its parent record
+/// (`u32::MAX`: a root), its expression, its expected type, the binder of the term in scope
+/// ([`crate::meta::whnf_shadow::ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and whether it is a binder's
+/// own (`isBinder`).
+pub(crate) struct ArenaInfo {
+    pub(crate) slot: u32,
+    pub(crate) parent: u32,
+    pub(crate) expr: Expr,
+    pub(crate) expected: Option<Expr>,
+    pub(crate) scope: u32,
+    pub(crate) binder: bool,
+    /// `elabAppFnId`'s own node for an identifier or a head: no elaborator
+    /// (`slean_meta_arena::elab::ElabInfoRecord::head`).
+    pub(crate) head: bool,
+    /// Part of an anonymous constructor's expansion
+    /// (`slean_meta_arena::elab::ElabInfoRecord::expansion`).
+    pub(crate) expansion: bool,
+    /// A node Lean does not make: its children belong to its parent
+    /// (`slean_meta_arena::elab::ElabInfoRecord::transparent`).
+    pub(crate) transparent: bool,
 }
 
 struct LowerCtx {
@@ -900,8 +948,8 @@ impl Lowered {
     pub(crate) fn commit(
         self,
         m: &mut TermM<'_>,
-        encoded_infos: Vec<crate::meta::whnf_shadow::ArenaInfo>,
-        errs: Vec<crate::meta::whnf_shadow::ArenaErr>,
+        encoded_infos: Vec<ArenaInfo>,
+        errs: Vec<ArenaErr>,
         skipped_hole_scopes: u32,
         lctxs: &[lean_types::lean::local_context::LocalContext],
     ) -> TermResult<()> {
@@ -1101,12 +1149,32 @@ impl Lowered {
         // The metavariables' error contexts, in the order Lean registers them (one assigned since is
         // never reported: its encoding is no longer a metavariable).
         for err in errs {
-            use crate::meta::whnf_shadow::ArenaErr;
             let mvar = match &err {
                 ArenaErr::Hole { mvar, .. }
                 | ArenaErr::ImplicitArg { mvar, .. }
                 | ArenaErr::ArgName { mvar, .. }
                 | ArenaErr::PendingInst { mvar, .. } => mvar,
+                ArenaErr::TypeLevels {
+                    ty,
+                    slot,
+                    scope,
+                    binder,
+                    nondep,
+                } => {
+                    let r = lctx.info_stxs[*slot as usize].clone();
+                    let local_ctx = match lctxs.get(*scope as usize) {
+                        Some(l) => l.clone(),
+                        None => m.inner().ctx().lctx().clone(),
+                    };
+                    let (ty, nondep) = (ty.clone(), *nondep);
+                    match binder {
+                        Some(id) => {
+                            binders_elab::register_binder_type_infos(m, ty, id, r, local_ctx)?
+                        }
+                        None => binders_elab::register_let_type_infos(m, ty, r, nondep, local_ctx)?,
+                    }
+                    continue;
+                }
             };
             let ExprView::Mvar { mvar_id } = mvar.view() else {
                 continue;
@@ -1141,6 +1209,8 @@ impl Lowered {
                         SyntheticMVarKind::type_class(LOption::none()),
                     )?;
                 }
+                // Registered above.
+                ArenaErr::TypeLevels { .. } => {}
             }
         }
 

@@ -260,6 +260,9 @@ pub enum ElabTerm {
         nondep: bool,
         /// Syntax slot of the binder identifier `id` (`addLocalVarInfo`, `isBinder := true`).
         ref_idx: u32,
+        /// Syntax slot of the type (`typeStx`: a hole made at `id` when omitted), where Lean's
+        /// error contexts for it go ([`ElabErrInfo::TypeLevels`]).
+        ty_idx: u32,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
@@ -415,6 +418,22 @@ pub enum ElabErrInfo {
         mvar: ExprId,
         /// The parameter's binder name.
         name: NameId,
+    },
+    /// A binder's or a `let`'s type, with Lean's error contexts for it: `registerCustomErrorIfMVar`
+    /// and `registerLevelMVarErrorExprInfo` (`registerFailedToInferBinderTypeInfo` in
+    /// `elabFunBinderViews` and `elabBinderViews`; `elabLetDeclAux`), in the local context of the
+    /// binders in scope.
+    TypeLevels {
+        /// The type, as `elabType` returned it.
+        ty: ExprId,
+        /// The binder's (`binderView.ref`) or the `let` type's syntax slot.
+        slot: u32,
+        /// The binders in scope ([`ElabOut::locals`]; [`NO_SCOPE`]: none).
+        scope: u32,
+        /// The binder's name (`binderView.id.getId`), or `None` for a `let`'s type.
+        binder: Option<NameId>,
+        /// A `have`'s type rather than a `let`'s.
+        nondep: bool,
     },
     /// A literal's instance `mkInstMVar` could not synthesize yet, left pending at the literal's
     /// syntax slot (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`).
@@ -667,6 +686,25 @@ impl ElabState {
     /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
     pub(crate) fn push_err(&mut self, e: ElabErrInfo) {
         self.errs.push(e);
+    }
+
+    /// Lean's error contexts for the type `ty` of the binder `binder` (`None`: of a `let`, `have`
+    /// when `nondep`) at `slot`, in the current scope ([`ElabErrInfo::TypeLevels`]).
+    pub(crate) fn type_levels(
+        &mut self,
+        ty: ExprId,
+        slot: u32,
+        binder: Option<NameId>,
+        nondep: bool,
+    ) {
+        let scope = self.scope;
+        self.errs.push(ElabErrInfo::TypeLevels {
+            ty,
+            slot,
+            scope,
+            binder,
+            nondep,
+        });
     }
 
     #[inline]
@@ -1515,12 +1553,13 @@ fn elab_term_inner<C: ArenaCtx>(
             body,
             nondep,
             ref_idx,
+            ty_idx,
             ..
         } => crate::elab_binders::elab_let(
             chk,
             es,
             *name,
-            ty,
+            (ty, *ty_idx),
             val,
             body,
             *nondep,

@@ -67,8 +67,10 @@ fn elab_fun_go<C: ArenaCtx>(
     }
     let mut xs = Vec::with_capacity(binders.len());
     for b in binders {
-        // `elabType binderView.type`, in the previous binders' context.
+        // `elabType binderView.type`, in the previous binders' context, and
+        // `registerFailedToInferBinderTypeInfo type binderView`.
         let ty = elab_type(chk, es, &b.ty)?;
+        es.type_levels(ty, b.ref_idx, Some(b.name), false);
         // `mkFreshFVarId`; `lctx.mkLocalDecl fvarId id type bi`.
         let Some(name_idx) = chk.ctx.mctx().next_name_idx() else {
             return decline("fun: a binder under a silent name generator");
@@ -138,7 +140,9 @@ fn elab_forall_go<C: ArenaCtx>(
 ) -> R<ExprId> {
     let mut xs = Vec::with_capacity(binders.len());
     for b in binders {
+        // `elabType binderView.type`, then `registerFailedToInferBinderTypeInfo type binderView`.
         let ty = elab_type(chk, es, &b.ty)?;
+        es.type_levels(ty, b.ref_idx, Some(b.name), false);
         // `withLocalDecl`: `mkFreshFVarId`, the declaration in the local context, then
         // `withNewFVar`'s `isClass?` there.
         let Some(name_idx) = chk.ctx.mctx().next_name_idx() else {
@@ -169,7 +173,7 @@ pub(crate) fn elab_let<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     name: NameId,
-    ty: &ElabTerm,
+    ty: (&ElabTerm, u32),
     val: &ElabTerm,
     body: &ElabTerm,
     nondep: bool,
@@ -189,7 +193,7 @@ fn elab_let_go<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     name: NameId,
-    ty_term: &ElabTerm,
+    (ty_term, ty_idx): (&ElabTerm, u32),
     val_term: &ElabTerm,
     body_term: &ElabTerm,
     nondep: bool,
@@ -203,6 +207,8 @@ fn elab_let_go<C: ArenaCtx>(
     crate::elab::synthesize_inst_mvars_fixpoint(chk, es, ty_insts)?;
     crate::elab::synthesize_pending_insts(chk, es, es.scope_from(), true)?;
     es.leave_synth_scope(outer_scope);
+    // `registerCustomErrorIfMVar type typeStx …`, `registerLevelMVarErrorExprInfo type typeStx …`.
+    es.type_levels(ty, ty_idx, None, nondep);
     // `elabTermEnsuringType valStx (some type)` outside the binding's scope.
     if expects_implicit_lambda(chk, Some(ty))? {
         return decline("let: a value type Lean opens with implicit lambdas");

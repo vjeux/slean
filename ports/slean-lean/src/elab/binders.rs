@@ -4,9 +4,7 @@
 
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
-use crate::elab::term::term_elab_m::{
-    elab_type, register_custom_error_if_mvar, register_level_mvar_error_expr_info,
-};
+use crate::elab::term::term_elab_m::{elab_type, register_custom_error_if_mvar};
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -136,13 +134,29 @@ pub fn register_failed_to_infer_binder_type_info(
     view: BinderView,
 ) -> TermResult<()> {
     let id = slean_init::core_data::init::prelude::syntax_get_id(view.id());
-    let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&id) {
+    let lctx = m.inner().ctx().lctx().clone();
+    register_binder_type_infos(m, r#type, &id, view.r#ref().clone(), lctx)
+}
+
+/// `registerFailedToInferBinderTypeInfo` for the binder `id` at `ref` in the local context
+/// `lctx` (the native elaborator's binders register theirs on commit, spec 027 FR28).
+pub(crate) fn register_binder_type_infos(
+    m: &mut TermM<'_>,
+    r#type: Expr,
+    id: &Name,
+    r#ref: Syntax,
+    lctx: lean_types::lean::local_context::LocalContext,
+) -> TermResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::{
+        LevelMVarErrorInfo, LevelMVarErrorInfoApi as _,
+    };
+    let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(id) {
         text("binder type")
     } else {
         MessageData::compose(
             MessageData::compose(
                 text("type of binder `"),
-                crate::data::vocab::message::message_of_name(id),
+                crate::data::vocab::message::message_of_name(id.clone()),
             ),
             text("`"),
         )
@@ -151,16 +165,32 @@ pub fn register_failed_to_infer_binder_type_info(
         MessageData::compose(text("Failed to infer "), msg.clone()),
         INFER_BINDER_TYPE_FAILED.get().clone(),
     );
-    register_custom_error_if_mvar(m, &r#type, view.r#ref().clone(), failed)?;
-    register_level_mvar_error_expr_info(
-        m,
-        r#type,
-        view.r#ref().clone(),
-        LOption::some(MessageData::compose(
-            text("Failed to infer universe levels in "),
-            msg,
-        )),
-    )
+    register_custom_error_if_mvar(m, &r#type, r#ref.clone(), failed)?;
+    let levels = MessageData::compose(text("Failed to infer universe levels in "), msg);
+    let info = LevelMVarErrorInfo::mk(lctx, r#type, r#ref, LOption::some(levels));
+    crate::elab::term::term_elab_m::register_level_mvar_error_info(m, info)
+}
+
+/// `elabLetDeclAux`'s error contexts for the declaration type `type` at `type_stx`
+/// (`registerCustomErrorIfMVar`, `registerLevelMVarErrorExprInfo`), in the local context `lctx`.
+pub(crate) fn register_let_type_infos(
+    m: &mut TermM<'_>,
+    r#type: Expr,
+    type_stx: Syntax,
+    nondep: bool,
+    lctx: lean_types::lean::local_context::LocalContext,
+) -> TermResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::{
+        LevelMVarErrorInfo, LevelMVarErrorInfoApi as _,
+    };
+    let let_msg = if nondep { "have" } else { "let" };
+    let failed = text(&format!("failed to infer `{let_msg}` declaration type"));
+    register_custom_error_if_mvar(m, &r#type, type_stx.clone(), failed)?;
+    let levels = text(&format!(
+        "failed to infer universe levels in `{let_msg}` declaration type"
+    ));
+    let info = LevelMVarErrorInfo::mk(lctx, r#type, type_stx, LOption::some(levels));
+    crate::elab::term::term_elab_m::register_level_mvar_error_info(m, info)
 }
 
 /// `elabArrow`: `α → β`, both sides elaborated independently.
@@ -880,21 +910,8 @@ pub fn elab_let_decl_aux(
                 move |m| elab_type(m, ts),
                 lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Partial as u8,
             )?;
-            let let_msg = if nondep { "have" } else { "let" };
-            register_custom_error_if_mvar(
-                m,
-                &r#type,
-                type_stx.clone(),
-                text(&format!("failed to infer `{let_msg}` declaration type")),
-            )?;
-            register_level_mvar_error_expr_info(
-                m,
-                r#type.clone(),
-                type_stx.clone(),
-                LOption::some(text(&format!(
-                    "failed to infer universe levels in `{let_msg}` declaration type"
-                ))),
-            )?;
+            let lctx = m.inner().ctx().lctx().clone();
+            register_let_type_infos(m, r#type.clone(), type_stx.clone(), nondep, lctx)?;
             let (r#type, val) = if postpone_value {
                 let t = crate::meta::binding::exports::mk_forall_fvars(
                     m.inner_mut(),

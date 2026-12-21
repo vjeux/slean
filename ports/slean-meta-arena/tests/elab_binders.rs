@@ -398,6 +398,7 @@ fn a_let_elaborates_value_and_body_under_its_local() {
             }),
             nondep: false,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 3,
         };
         let (t_c, f_c) = (konst(chk, "T"), konst(chk, "f"));
@@ -479,6 +480,7 @@ fn a_have_keeps_its_binding_nondependent_and_opaque() {
             }),
             nondep: true,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 3,
         };
         let (t_c, f_c) = (konst(chk, "T"), konst(chk, "f"));
@@ -515,6 +517,7 @@ fn a_let_with_uninferred_type_declines() {
             }),
             nondep: false,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 3,
         };
         let before = chk.ctx.mctx().created_mark();
@@ -557,6 +560,7 @@ fn a_let_with_class_type_declines() {
             }),
             nondep: false,
             ref_idx: 0,
+            ty_idx: slean_meta_arena::elab::NO_INFO,
             info_idx: 1,
         };
         let before = chk.ctx.mctx().created_mark();

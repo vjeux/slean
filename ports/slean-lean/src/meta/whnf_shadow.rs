@@ -12,6 +12,7 @@
 
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::views::*;
+use crate::elab::arena_elab::{ArenaErr, ArenaInfo};
 use crate::meta::basic::{MetaM, MetaOps};
 use lean_obj::{Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -5002,51 +5003,6 @@ pub(crate) fn arena_elab_ready(m: &MetaM<'_>) -> bool {
         && m.context().custom_can_unfold_predicate_q().get().is_none()
 }
 
-/// Runs Stage 4c native-arena term elaboration (`slean_meta_arena::elab::elab_term`) inside this
-/// thread's persistent `Checker<'_, MetaCtx<'_>>` session: decodes `expected_ty` and `fvar_objs` once,
-/// lowers `build_term` to an [`slean_meta_arena::elab::ElabTerm`], executes `elab_term` end-to-end
-/// on `ExprId`s with full native `isDefEq` + `synth_instance` + `LeanTiers` cache support, encodes
-/// the resulting root expression (and optional `TermInfo` records) once, and applies one single
-/// `WriteBack` to `MetaM`.
-///
-/// Returns `Ok(None)` without mutating `MetaM` whenever the arena declines or cannot encode.
-#[allow(clippy::type_complexity)]
-/// A metavariable's error context from a native elaboration
-/// ([`slean_meta_arena::elab::ElabErrInfo`]), encoded: the caller registers it.
-pub(crate) enum ArenaErr {
-    /// `registerMVarErrorHoleInfo mvar stx[slot]`.
-    Hole { mvar: Expr, slot: u32 },
-    /// `registerMVarErrorImplicitArgInfo mvar stx[slot] app`.
-    ImplicitArg { mvar: Expr, slot: u32, app: Expr },
-    /// `registerMVarArgName mvar name`.
-    ArgName { mvar: Expr, name: Name },
-    /// `registerSyntheticMVar stx[slot] mvar (.typeClass none)`: a literal's instance left
-    /// pending.
-    PendingInst { mvar: Expr, slot: u32 },
-}
-
-/// A `TermInfo` of a native elaboration ([`ArenaElab`]): its syntax slot, its parent record
-/// (`u32::MAX`: a root), its expression, its expected type, the binder of the term in scope
-/// ([`ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and whether it is a binder's
-/// own (`isBinder`).
-pub(crate) struct ArenaInfo {
-    pub(crate) slot: u32,
-    pub(crate) parent: u32,
-    pub(crate) expr: Expr,
-    pub(crate) expected: Option<Expr>,
-    pub(crate) scope: u32,
-    pub(crate) binder: bool,
-    /// `elabAppFnId`'s own node for an identifier or a head: no elaborator
-    /// (`slean_meta_arena::elab::ElabInfoRecord::head`).
-    pub(crate) head: bool,
-    /// Part of an anonymous constructor's expansion
-    /// (`slean_meta_arena::elab::ElabInfoRecord::expansion`).
-    pub(crate) expansion: bool,
-    /// A node Lean does not make: its children belong to its parent
-    /// (`slean_meta_arena::elab::ElabInfoRecord::transparent`).
-    pub(crate) transparent: bool,
-}
-
 /// A native elaboration ([`run_arena_elab`]): its expression, its `TermInfo` records, its
 /// metavariables' error contexts, the local context under each binder of the term (in the order
 /// the elaborator opened them), and the count of `[inst]` `_` holes that skipped `elabTerm`.
@@ -5058,6 +5014,15 @@ pub(crate) struct ArenaElab {
     pub(crate) skipped_hole_scopes: u32,
 }
 
+/// Runs Stage 4c native-arena term elaboration (`slean_meta_arena::elab::elab_term`) inside this
+/// thread's persistent `Checker<'_, MetaCtx<'_>>` session: decodes `expected_ty` and `fvar_objs` once,
+/// lowers `build_term` to an [`slean_meta_arena::elab::ElabTerm`], executes `elab_term` end-to-end
+/// on `ExprId`s with full native `isDefEq` + `synth_instance` + `LeanTiers` cache support, encodes
+/// the resulting root expression (and optional `TermInfo` records) once, and applies one single
+/// `WriteBack` to `MetaM`.
+///
+/// Returns `Ok(None)` without mutating `MetaM` whenever the arena declines or cannot encode.
+#[allow(clippy::type_complexity)]
 pub(crate) fn run_arena_elab(
     m: &mut MetaM<'_>,
     expected_ty: Option<&Expr>,
@@ -5234,6 +5199,19 @@ fn encode_errs(
             ElabErrInfo::PendingInst { mvar, slot } => ArenaErr::PendingInst {
                 mvar: encode(chk, mvar, memo)?,
                 slot,
+            },
+            ElabErrInfo::TypeLevels {
+                ty,
+                slot,
+                scope,
+                binder,
+                nondep,
+            } => ArenaErr::TypeLevels {
+                ty: encode(chk, ty, memo)?,
+                slot,
+                scope,
+                binder: binder.map(|n| chk.ctx.name_obj(&chk.st, n)),
+                nondep,
             },
         });
     }

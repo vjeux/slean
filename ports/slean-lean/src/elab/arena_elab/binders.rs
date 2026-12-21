@@ -289,6 +289,7 @@ pub(super) fn lower_let(
         return Ok(None);
     };
     // `type` and `value` are lowered outside the binding's scope.
+    let ty_idx = ctx.info_slot(&ty_stx);
     let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
         return Ok(None);
     };
@@ -315,6 +316,7 @@ pub(super) fn lower_let(
         body: Box::new(body),
         nondep,
         ref_idx,
+        ty_idx,
         info_idx,
     }))
 }
