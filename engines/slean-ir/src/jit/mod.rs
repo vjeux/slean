@@ -3488,6 +3488,9 @@ impl Translator<'_, '_> {
     /// `LEAN_RC_INC_MAX`): inline, or a call of the shared helper in a large JIT batch
     /// ([`Jit::inline_rc`]).
     fn inc(&mut self, o: ir::Value, n: u32, check: bool) {
+        if check && self.is_boxed_scalar_const(o) {
+            return;
+        }
         if !self.jit.inline_rc
             && let Some(h) = rc_helpers()
         {
@@ -3511,9 +3514,40 @@ impl Translator<'_, '_> {
         );
     }
 
+    /// spec 015 FR63: whether `o` is a constant boxed scalar (an `iconst` with its low bit set),
+    /// whose reference count `lean_inc` and `lean_dec` leave alone: their scalar test is then
+    /// known, and its blocks go.
+    fn is_boxed_scalar_const(&self, o: ir::Value) -> bool {
+        let dfg = &self.b.func.dfg;
+        match dfg.value_def(o) {
+            ir::ValueDef::Result(inst, 0) => matches!(
+                dfg.insts[inst],
+                ir::InstructionData::UnaryImm { opcode: ir::Opcode::Iconst, imm }
+                    if imm.bits() & 1 == 1
+            ),
+            _ => false,
+        }
+    }
+
+    /// spec 015 FR63: emits `f`'s code as part of a cold path: every block it creates is cold
+    /// too. A cold block's `lean_inc` (`lean_array_get_panic`'s default value's) made blocks of
+    /// its own, not cold, so the call after it was laid out in the hot code.
+    pub(super) fn cold_code<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let first = self.b.func.dfg.num_blocks();
+        let r = f(self);
+        for i in first..self.b.func.dfg.num_blocks() {
+            self.b
+                .set_cold_block(cranelift_codegen::entity::EntityRef::new(i));
+        }
+        r
+    }
+
     /// `lean_dec` (`check`: `o` may be a tagged scalar): inline, or a call of the shared helper
     /// in a large JIT batch ([`Jit::inline_rc`]).
     fn dec(&mut self, o: ir::Value, check: bool) {
+        if check && self.is_boxed_scalar_const(o) {
+            return;
+        }
         if !self.jit.inline_rc
             && let Some(h) = rc_helpers()
         {

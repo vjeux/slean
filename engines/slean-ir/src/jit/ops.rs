@@ -977,12 +977,14 @@ impl Translator<'_, '_> {
         let v = self.array_elem(a, idx, owned);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(panic);
-        let def = match def {
-            ArrayDefault::Value(v) => v,
-            ArrayDefault::Var(x) => self.get(x),
-        };
-        self.inc(def, 1, true);
-        let v = self.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
+        let v = self.cold_code(|t| {
+            let def = match def {
+                ArrayDefault::Value(v) => v,
+                ArrayDefault::Var(x) => t.get(x),
+            };
+            t.inc(def, 1, true);
+            t.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64)
+        });
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r

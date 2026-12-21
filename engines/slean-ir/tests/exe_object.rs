@@ -1450,6 +1450,56 @@ fn an_addition_branches_on_its_carry() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The offsets, in the function `sym` of the object `exe`, of its relocations against `target`.
+fn relocation_offsets(exe: &std::path::Path, sym: &str, target: &str) -> Vec<u64> {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    let bytes = std::fs::read(exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let f = file
+        .symbols()
+        .find(|s| s.name() == Ok(sym))
+        .unwrap_or_else(|| panic!("{sym}"));
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let (start, end) = (f.address(), f.address() + f.size());
+    section
+        .relocations()
+        .filter(|(off, r)| {
+            (start..end).contains(off)
+                && matches!(r.target(), RelocationTarget::Symbol(i)
+                    if file.symbol_by_index(i).ok().and_then(|s| s.name().ok()) == Some(target))
+        })
+        .map(|(off, _)| off - start)
+        .collect()
+}
+
+/// spec 015 FR63: an array read's out-of-bounds path is laid out after the function's hot code,
+/// its call of `lean_array_get_panic` after the call the hot path makes next, whether the default
+/// value is a constant scalar (`Nat`'s 0, whose `lean_inc` goes) or an object (`String`'s "", whose
+/// `lean_inc` is cold too): the default's `lean_inc` made blocks that were not cold, and the panic
+/// call was laid out before the rest of the hot path.
+#[test]
+fn an_array_reads_panic_path_is_cold() {
+    let src = "@[noinline] def Tpkg.showAt (a : Array Nat) (i : Nat) : String := toString a[i]!\n\
+               @[noinline] def Tpkg.appendAt (a : Array String) (i : Nat) : String := a[i]! ++ \"x\"\n";
+    let (dir, exe) = module_object_of("coldpanic", src);
+    for (f, hot) in [
+        ("lp_tpkg_Tpkg_showAt", "l_Nat_reprFast"),
+        ("lp_tpkg_Tpkg_appendAt", "lean_string_append"),
+    ] {
+        let hot = relocation_offsets(&exe, f, hot);
+        let panic = relocation_offsets(&exe, f, "lean_array_get_panic");
+        assert!(
+            !hot.is_empty() && !panic.is_empty(),
+            "{f}: {hot:?} {panic:?}"
+        );
+        assert!(
+            hot.iter().max() < panic.iter().min(),
+            "{f}: the panic call ({panic:?}) after the hot path's ({hot:?})"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
