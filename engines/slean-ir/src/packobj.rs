@@ -126,27 +126,6 @@ impl PackSrc {
         Ok(r.flatten())
     }
 
-    /// spec 047 FR10: whether the pack's constant `f` is a safe definition (a definition row whose
-    /// flags say `safe`).
-    pub fn safe_def(&self, f: &Name) -> std::result::Result<bool, String> {
-        let r = self.with_constant(f, |_, c| {
-            Ok(c.kind == slean_pack::format::const_kind::DEFN && c.flags == 1)
-        })?;
-        Ok(r.unwrap_or(false))
-    }
-
-    /// spec 047 FR10: which of the pack's constant `f`'s first `arity` binders are types or type
-    /// formers.
-    pub fn type_binders(
-        &self,
-        f: &Name,
-        arity: usize,
-    ) -> std::result::Result<Option<Vec<bool>>, String> {
-        self.with_constant(f, |tt, c| {
-            crate::facts::type_binders(&mut PackExprs(tt), c.ty, arity)
-        })
-    }
-
     /// `k` of the pack's constant row `f`; `None` without one.
     fn with_constant<T>(
         &self,
