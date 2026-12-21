@@ -667,6 +667,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    let bad = crate::c_math::problems(&toolchain)?;
+    if !bad.is_empty() {
+        return Err(bad.join("\n"));
+    }
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
     link_tools(
         &toolchain.join("bin"),
@@ -1161,7 +1165,10 @@ pub(crate) fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, Strin
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
     }
-    Ok(rt_static_archive(root))
+    let archive = rt_static_archive(root);
+    // spec 010 FR67: the programs linked with it call the C library's math functions
+    crate::c_math::drop_from_archive(&archive)?;
+    Ok(archive)
 }
 
 /// [`build_rt_static`]'s archive in the tree at `root`.
