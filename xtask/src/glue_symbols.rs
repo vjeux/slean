@@ -33,7 +33,7 @@ pub(crate) fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
 
 /// Adds the `l_` symbols `text` names: quoted, or unquoted as an `extern "C" { fn l_x(...); }`
 /// declaration or a call `l_x(...)`.
-fn symbols_named_in(text: &str, out: &mut BTreeSet<String>) {
+pub(crate) fn symbols_named_in(text: &str, out: &mut BTreeSet<String>) {
     for line in text.lines() {
         let mut rest = line;
         while let Some(i) = rest.find("\"l_") {

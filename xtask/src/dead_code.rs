@@ -22,6 +22,14 @@ pub const USAGE: &str = "  dead-code --crate NAME [--features LIST]... [--fix] [
       its tests, under each --features set given (default: the crate's default features only).
       With --fix, deletes them (doc comments and attributes included) and repeats until no more
       turn up (at most N rounds, default 50), then runs cargo fmt.
+  dead-code --crate NAME --exports-under DIR... [--keep FILE] [--drop]
+      Lists the #[lean_export] attributes of crate NAME's files under each DIR (relative to the
+      crate's src/) that only compiled Lean code could reach: no Rust names the declaration's C
+      symbol or one of its forms (`_boxed`, `_redArg`, `_lam`, ...), in any crate or test or in
+      the crate's module initializer table, no Rust string names the declaration elsewhere
+      (by-name lookups), and it has no `@[export]` symbol of its own; the declarations FILE lists
+      (one per line: references Mathlib's compiled code makes, say) are kept. With --drop, removes
+      those attributes (then `dead-code --fix` deletes what only they kept alive).
 ";
 
 pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -29,9 +37,15 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut features: Vec<Option<String>> = Vec::new();
     let mut fix = false;
     let mut rounds = 50usize;
+    let mut exports_under: Vec<String> = Vec::new();
+    let mut keep: Option<String> = None;
+    let mut drop = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--crate" => krate = args.next(),
+            "--exports-under" => exports_under.push(args.next().ok_or("--exports-under: a dir")?),
+            "--keep" => keep = Some(args.next().ok_or("--keep: a file")?),
+            "--drop" => drop = true,
             "--features" => features.push(Some(args.next().ok_or("--features: a list")?)),
             "--fix" => fix = true,
             "--rounds" => {
@@ -45,6 +59,9 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     let krate = krate.ok_or_else(|| format!("dead-code: --crate is required\n{USAGE}"))?;
+    if !exports_under.is_empty() {
+        return compiled_only_exports(&krate, &exports_under, keep.as_deref(), drop);
+    }
     if features.is_empty() {
         features.push(None);
     }
@@ -183,6 +200,123 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             return Err("dead-code: cargo fmt failed".into());
         }
         eprintln!("dead-code: {total} item(s) deleted in all");
+    }
+    Ok(())
+}
+
+/// `dead-code --exports-under`: the `#[lean_export]` attributes under `dirs` that only compiled
+/// Lean code can reach (spec 006 FR11: such a port serves no Rust caller; compiled code runs
+/// Lean's own code for a declaration slean does not port), listed, or removed with `drop`.
+fn compiled_only_exports(
+    krate: &str,
+    dirs: &[String],
+    keep: Option<&str>,
+    drop: bool,
+) -> Result<(), String> {
+    let root = repo_root();
+    let crate_dir = crate::util::crate_dir(&root, krate);
+    let src = crate_dir.join("src");
+    let under: Vec<PathBuf> = dirs.iter().map(|d| src.join(d)).collect();
+    let keep: BTreeSet<String> = match keep {
+        Some(f) => std::fs::read_to_string(f)
+            .map_err(|e| format!("{f}: {e}"))?
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect(),
+        None => BTreeSet::new(),
+    };
+    let source = crate::lean_export::scan(&crate_dir)?;
+    // The C symbols Rust names, tests included, the crate's module initializer table (the globals
+    // its exported init steps set, spec 016) and every string literal's occurrences.
+    let mut symbols = crate::glue_symbols::rust_referenced_symbols(&root);
+    if let Ok(table) = std::fs::read_to_string(src.join("module_init.rs")) {
+        for word in table.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+            if word.starts_with("l_") {
+                symbols.insert(word.to_string());
+            }
+        }
+    }
+    let mut quoted: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut files = Vec::new();
+    crate::util::walk_crates(&root, &mut files);
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|x| x == "rs"))
+    {
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        crate::glue_symbols::symbols_named_in(&text, &mut symbols);
+        for line in text.lines() {
+            let mut parts = line.split('"');
+            parts.next();
+            while let Some(lit) = parts.next() {
+                *quoted.entry(lit.to_string()).or_default() += 1;
+                parts.next();
+            }
+        }
+    }
+    let named = |sym: &str| {
+        symbols
+            .range(sym.to_string()..)
+            .take_while(|s| s.starts_with(sym))
+            .any(|s| s.len() == sym.len() || s.as_bytes()[sym.len()] == b'_')
+    };
+    let mut found: BTreeMap<PathBuf, Vec<(usize, usize, String)>> = BTreeMap::new();
+    for f in source.exports() {
+        if !under.iter().any(|d| f.file.starts_with(d))
+            || f.inline.is_some()
+            || f.derived_item.is_some()
+            || f.generated()
+        {
+            continue;
+        }
+        let ((first, last), args) = f.attr.as_ref().expect("an attributed function");
+        // An `@[export c_name]` declaration's symbol is what an `@[extern]` declaration's
+        // compiled callers link against (spec 006 FR15): it stays.
+        if args.symbol.is_some() {
+            continue;
+        }
+        let sym = lean_abi::mangle(&args.lean);
+        if keep.contains(&args.lean)
+            || named(&sym)
+            || quoted.get(&args.lean).copied().unwrap_or(0) > 1
+        {
+            continue;
+        }
+        found
+            .entry(f.file.clone())
+            .or_default()
+            .push((*first, *last, args.lean.clone()));
+    }
+    let count: usize = found.values().map(Vec::len).sum();
+    for (file, at) in &found {
+        for (first, _, lean) in at {
+            println!("{lean}\t{}:{first}", file.display());
+        }
+    }
+    eprintln!(
+        "dead-code: {count} attribute(s) in {} file(s) only compiled Lean code reaches",
+        found.len()
+    );
+    if drop {
+        for (file, at) in &found {
+            let text =
+                std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let gone: BTreeSet<usize> = at.iter().flat_map(|(a, b, _)| *a..=*b).collect();
+            let kept: Vec<&str> = text
+                .lines()
+                .enumerate()
+                .filter(|(i, _)| !gone.contains(&(i + 1)))
+                .map(|(_, l)| l)
+                .collect();
+            let mut out = kept.join("\n");
+            if text.ends_with('\n') {
+                out.push('\n');
+            }
+            std::fs::write(file, out).map_err(|e| format!("{}: {e}", file.display()))?;
+        }
+        eprintln!("dead-code: {count} attribute(s) removed");
     }
     Ok(())
 }
