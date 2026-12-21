@@ -607,6 +607,24 @@ impl<O: Objects> Env for LeanEnv<O> {
         self.find(f, true)
     }
 
+    fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
+        // spec 015 FR60: in the module that declares `f` (`g._boxed`'s is `g`'s, as
+        // `findInterpDeclBoxed` looks it up)
+        let name = name_of(f);
+        let base = if name.last_str() == Some("_boxed") {
+            name.prefix()
+        } else {
+            name
+        };
+        let (_, m) = self.imported_module(&base)?;
+        let module = name_obj(m.name);
+        let d = slean_lean::compiler_ir::compiler::ir::compiler_m::module_ir_body(
+            module,
+            &name_obj(f),
+        )?;
+        Some(found_code(&d, f, false))
+    }
+
     fn symbol_stem(&self, f: &Name) -> String {
         slean_lean::compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
             self.env().clone(),
