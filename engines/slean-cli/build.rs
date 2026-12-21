@@ -27,6 +27,16 @@ fn main() {
             println!("cargo::rustc-link-search=native={}", lib.display());
         }
     }
+    // spec 010 FR67: the C library's math functions ahead of Rust's libraries, whose
+    // `compiler_builtins` defines some of them too (`cbrt`, `floor`, ...): a linker takes a function
+    // from the first library that has it. main.rs refers to one, so that a linker that drops a
+    // library nothing refers to yet (`--as-needed`) keeps this one.
+    if matches!(
+        std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("linux" | "macos")
+    ) {
+        println!("cargo::rustc-link-lib=m");
+    }
     let Ok(path) = std::env::var("SLEAN_INTERNAL_LINK_ARGS") else {
         pure_rust_link();
         return;
