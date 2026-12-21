@@ -678,6 +678,67 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// Exact structural check for whether `r` is `induct`'s own large-eliminating recursor
+    /// (Lean's `inductive.cpp:init_elim_level`, spec 014 DEC-13, FR20):
+    /// - `r` must be `induct`'s sole recursor (`r.all == [induct]`, `r.num_motives >= 1`);
+    /// - walking `r.num_params` parameter binders in `r.cval.ty`, every motive's codomain must be
+    ///   `Sort(Param(u))` where `u` is a universe parameter of `r` NOT belonging to `induct`'s own
+    ///   `level_params` (eliminating into a fresh polymorphic universe, never `Prop` = `Sort 0`,
+    ///   and never fooled by outer-inductive or unused `level_params` counts).
+    fn recursor_large_elim(&mut self, r: &RecursorVal, induct: NameId) -> bool {
+        if r.all.len() != 1 || r.all[0] != induct || r.num_motives == 0 {
+            return false;
+        }
+        if r.num_params <= RECURSOR_SCAN {
+            return self.recursor_large_elim_of_type(r, induct);
+        }
+        if let Some(&large) = self.rec_large_elim.get(&r.cval.name) {
+            return large;
+        }
+        let large = self.recursor_large_elim_of_type(r, induct);
+        self.rec_large_elim.insert(r.cval.name, large);
+        large
+    }
+
+    fn recursor_large_elim_of_type(&self, r: &RecursorVal, induct: NameId) -> bool {
+        let Some(ConstantInfo::Induct(v)) = self.decl(induct) else {
+            return false;
+        };
+        let strip_mdata = |mut expr: ExprId| {
+            while let Shape::MData(_, inner) = self.ex(expr).shape() {
+                expr = inner;
+            }
+            expr
+        };
+        let mut t = strip_mdata(r.cval.ty);
+        for _ in 0..r.num_params {
+            match self.ex(t).shape() {
+                Shape::Pi(_, b) => t = strip_mdata(b),
+                _ => return false,
+            }
+        }
+        for _ in 0..r.num_motives {
+            let Shape::Pi(mut motive_ty, rest) = self.ex(t).shape() else {
+                return false;
+            };
+            motive_ty = strip_mdata(motive_ty);
+            while let Shape::Pi(_, b) = self.ex(motive_ty).shape() {
+                motive_ty = strip_mdata(b);
+            }
+            let Shape::Sort(elim_lvl) = self.ex(motive_ty).shape() else {
+                return false;
+            };
+            let LevelView::Param(u) = self.st.level_view(elim_lvl) else {
+                return false;
+            };
+            if !r.cval.level_params.contains(&u) || v.cval.level_params.contains(&u) {
+                return false;
+            }
+            t = strip_mdata(rest);
+        }
+        true
+    }
+
     /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type. A
     /// proposition is expanded too when the recursor eliminates into every universe (its
     /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
@@ -687,11 +748,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
         };
-        let large = match self.decl(induct) {
-            Some(ConstantInfo::Induct(v)) => r.cval.level_params.len() > v.cval.level_params.len(),
-            _ => false,
-        };
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
+        let large = self.recursor_large_elim(r, induct);
         if let Some((c, _, _)) = self.const_head(e)
             && matches!(self.decl(c), Some(ConstantInfo::Ctor(_)))
         {

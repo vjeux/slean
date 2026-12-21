@@ -703,9 +703,10 @@ pub(crate) struct Vk<
     infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 2],
     deq_memo: MemoMap<(u32, u32), bool>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
-    /// the store's, kept for the worker's life, and the overlay's (theorem values decoded into
-    /// it), dropped with them at each session; a direct-mapped cache in front of both.
-    support_memo: FxHashMap<u32, u64>,
+    /// the store's (keyed by [`BaseExprId`] so overlay terms cannot enter at compile time), kept
+    /// for the worker's life, and the overlay's (theorem values decoded into it), dropped with
+    /// them at each session; a direct-mapped cache in front of both.
+    support_memo: FxHashMap<BaseExprId, u64>,
     support_local: FxHashMap<u32, u64>,
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     /// The loose bound variables of terms a 64-bit mask does not hold (a variable past 63 in
@@ -723,9 +724,10 @@ pub(crate) struct Vk<
     theorem_values: Option<crate::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
     /// The arguments two applications of a base constant must agree on, by (constant,
-    /// number of arguments) ([`Vk::relevant_args`]); kept across sessions (cleared by
+    /// number of arguments) ([`Vk::relevant_args`]), keyed by [`StableConstId`] so overlay and
+    /// `own_consts` names cannot enter at compile time; kept across sessions (cleared by
     /// [`Vk::forget_values`] when a block replaces constants).
-    arg_masks: FxHashMap<(u32, u32), u64>,
+    arg_masks: FxHashMap<(StableConstId, u32), u64>,
     /// [`Vk::arg_masks`] for overlay names (`LOCAL_BIT`) and `own_consts`: cleared on every
     /// session reset and whenever `own_consts` changes (spec 014 FR17, FR20).
     arg_masks_local: FxHashMap<(u32, u32), u64>,
@@ -742,6 +744,9 @@ pub(crate) struct Vk<
     /// The inductive type of the major premise of a recursor of more than [`RECURSOR_SCAN`]
     /// binders before it, by the recursor's name ([`Vk::major_induct`]).
     rec_majors: FxHashMap<NameId, Option<NameId>>,
+    /// Whether a recursor with more than [`RECURSOR_SCAN`] parameters is its inductive's own
+    /// large-eliminating recursor ([`Vk::recursor_large_elim`]).
+    rec_large_elim: FxHashMap<NameId, bool>,
     /// The position of a constructor's rule among those of a recursor of more than
     /// [`RECURSOR_SCAN`] rules ([`Vk::rule_index`]).
     rec_rules: FxHashMap<(NameId, NameId), Option<u32>>,
@@ -1137,6 +1142,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
             rec_majors: FxHashMap::default(),
+            rec_large_elim: FxHashMap::default(),
             cases_shapes: FxHashMap::default(),
             rule_selects: FxHashMap::default(),
             case_majors: FxHashMap::default(),
@@ -1313,6 +1319,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.closed_noted.clear();
         self.rules.clear();
         self.rec_majors.clear();
+        self.rec_large_elim.clear();
         self.rec_rules.clear();
         self.cases_shapes.clear();
         self.rule_selects.clear();
@@ -1392,6 +1399,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.delta, entries);
         map(&mut self.rules, entries);
         map(&mut self.rec_majors, entries);
+        map(&mut self.rec_large_elim, entries);
         map(&mut self.rec_rules, entries);
         map(&mut self.cases_shapes, entries);
         map(&mut self.rule_selects, entries);
@@ -2641,6 +2649,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.support_slow(e, &n, k)
     }
 
+    /// Returns `Some` iff `c` is a base-store constant not shadowed by this session's `own_consts`,
+    /// making it safe to key cross-session caches such as `arg_masks` (spec 014 FR17, FR20).
+    #[inline(always)]
+    pub(super) fn stable_const(&self, c: NameId) -> Option<StableConstId> {
+        StableConstId::new(c, self.own_consts.contains_key(&c))
+    }
+
     /// [`Vk::support`] of a term whose node does not keep it.
     #[inline(never)]
     fn support_slow(&mut self, e: ExprId, n: &ExprNode, k: u32) -> u64 {
@@ -2654,13 +2669,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if id == e.0 {
             return m;
         }
-        let local = e.0 & LOCAL_BIT != 0;
-        let memo = if local {
-            &self.support_local
-        } else {
-            &self.support_memo
+        let base_e = BaseExprId::new(e);
+        let cached = match base_e {
+            Some(be) => self.support_memo.get(&be).copied(),
+            None => self.support_local.get(&e.0).copied(),
         };
-        if let Some(&m) = memo.get(&e.0) {
+        if let Some(m) = cached {
             self.support_cache[slot] = (e.0, m);
             return m;
         }
@@ -2699,10 +2713,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             m
         };
         stat!(self.support_computed);
-        if local {
-            self.support_local.insert(e.0, m);
-        } else {
-            self.support_memo.insert(e.0, m);
+        match base_e {
+            Some(be) => {
+                self.support_memo.insert(be, m);
+            }
+            None => {
+                self.support_local.insert(e.0, m);
+            }
         }
         self.support_cache[slot] = (e.0, m);
         m
@@ -3027,9 +3044,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // Free variables
     // -------------------------------------------------------------------------------------
 
+    /// Runs `f` with a local variable of type `ty` (and optional `let` value `val`) open in scope,
+    /// closing it unconditionally when `f` returns (on both `Ok` and `Err`).
+    /// Prevents premature closing while the variable is still referenced inside `f` (spec 014 FR20).
+    #[inline(always)]
+    pub(super) fn with_local<T>(&mut self, ty: V, val: V, f: impl FnOnce(&mut Self, V) -> T) -> T {
+        let x = self.open_local(ty, val);
+        let r = f(self, x);
+        self.close(x);
+        r
+    }
+
     /// A free variable of type `ty` (and value `val` for a `let`) not in scope: an earlier
     /// one of the same type and value when there is one, so that its memos are found again.
-    /// Close it with [`Vk::close`].
+    /// Close it with [`Vk::close`] (prefer [`Vk::with_local`] for single-variable scopes).
     fn open_local(&mut self, ty: V, val: V) -> V {
         let fv = self.open_local_inner(ty, val);
         self.scope.push(fv);
@@ -3606,9 +3634,14 @@ mod buffers_tests {
         w.memo.reserve(16 * values);
         w.envs.reserve(16 * values);
         w.const_ty.reserve(16 * w.session);
-        w.support_memo
-            .extend((0..=KEPT_MASKS as u32).map(|i| (i, u64::from(i))));
-        w.arg_masks.insert((0, 0), 1);
+        w.support_memo.extend(
+            (0..=KEPT_MASKS as u32)
+                .map(|i| (BaseExprId::new(ExprId(i)).expect("base expr"), u64::from(i))),
+        );
+        w.arg_masks.insert(
+            (StableConstId::new(NameId(0), false).expect("base const"), 0),
+            1,
+        );
         w.reset_session();
         assert!(w.vals.capacity() <= 4 * values, "{}", w.vals.capacity());
         assert!(w.memo.capacity() <= 4 * values);
@@ -3616,6 +3649,42 @@ mod buffers_tests {
         assert!(w.const_ty.capacity() <= w.session);
         assert!(w.support_memo.is_empty(), "past the bound: dropped");
         assert_eq!(w.arg_masks.len(), 1, "under it: kept");
+    }
+
+    /// spec 014 FR20, FR23: cross-session cache keys (`BaseNameId`, `BaseLevelsId`, `BaseLevelId`,
+    /// `BaseExprId`, `StableConstId`) reject overlay `LOCAL_BIT` ids (and `own_consts` for
+    /// `StableConstId`) at construction, making overlay leaks into cross-session caches a compile
+    /// error.
+    #[test]
+    fn base_id_newtypes_reject_overlay_and_own_consts() {
+        let base_n = NameId(42);
+        let local_n = NameId(42 | LOCAL_BIT);
+        assert_eq!(BaseNameId::new(base_n).map(BaseNameId::get), Some(base_n));
+        assert_eq!(BaseNameId::new(local_n), None);
+
+        let base_ls = LevelsId(7);
+        let local_ls = LevelsId(7 | LOCAL_BIT);
+        assert_eq!(
+            BaseLevelsId::new(base_ls).map(BaseLevelsId::get),
+            Some(base_ls)
+        );
+        assert_eq!(BaseLevelsId::new(local_ls), None);
+
+        let base_l = LevelId(3);
+        let local_l = LevelId(3 | LOCAL_BIT);
+        assert_eq!(BaseLevelId::new(base_l).map(BaseLevelId::get), Some(base_l));
+        assert_eq!(BaseLevelId::new(local_l), None);
+
+        let base_e = ExprId(99);
+        let local_e = ExprId(99 | LOCAL_BIT);
+        assert_eq!(BaseExprId::new(base_e).map(BaseExprId::get), Some(base_e));
+        assert_eq!(BaseExprId::new(local_e), None);
+        assert_eq!(BaseExprId::new(ExprId::NONE), None);
+
+        assert!(StableConstId::new(base_n, false).is_some());
+        assert_eq!(StableConstId::new(base_n, true), None);
+        assert_eq!(StableConstId::new(local_n, false), None);
+        assert_eq!(StableConstId::new(local_n, true), None);
     }
 }
 
