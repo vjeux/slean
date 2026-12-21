@@ -31,8 +31,9 @@ pub const USAGE: &str = "  dead-code --crate NAME [--features LIST]... [--fix] [
       (one per line: references Mathlib's compiled code makes, say) are kept. With --drop, removes
       those attributes (then `dead-code --fix` deletes what only they kept alive).
   dead-code --crate NAME --narrow-under DIR... [--features LIST]... [--fix]
-      Turns `pub` into `pub(crate)` on the functions, constants and statics (free, in inline
-      modules, and inherent methods) of crate NAME's files under each DIR whose name no other
+      Turns `pub` into `pub(crate)` on the functions, constants, statics, structs, enums,
+      unions, type aliases, traits and modules (free, in inline modules, and inherent methods)
+      of crate NAME's files under each DIR whose name no other
       crate, test, bench or build script mentions and no `pub use` of the crate re-exports:
       rustc's dead_code lint then reports the ones nothing in the crate uses. With --fix,
       deletes those as above, then turns the narrowed items still used back into `pub`: the
@@ -343,9 +344,9 @@ fn compiled_only_exports(
     Ok(())
 }
 
-/// `--narrow-under`: `pub` → `pub(crate)` on the functions, constants and statics of the crate's
-/// files under `dirs` (free ones, those of inline modules, and inherent methods) that nothing past
-/// the crate names: no other crate's sources, no test, bench or build script of this crate, no
+/// `--narrow-under`: `pub` → `pub(crate)` on the items of the crate's files under `dirs`
+/// ([`each_narrowable_kind`]: functions, constants, statics, types, traits and modules) that
+/// nothing past the crate names: no other crate's sources, no test, bench or build script of this crate, no
 /// `pub use` of this crate (a re-export reaches past it). A `pub` item of a library is reachable
 /// from outside as far as rustc knows, so its `dead_code` lint never reports one; narrowed, an item
 /// nothing in the crate uses is reported, and `--fix` deletes it, then makes the narrowed items
@@ -453,8 +454,10 @@ fn reexported(items: &[syn::Item], out: &mut BTreeSet<String>) {
     }
 }
 
-/// Each function, constant and static among `items` that narrowing considers (free ones, those
-/// of inline modules, inherent methods; not `extern` functions): `f(visibility, name, attributes)`.
+/// Each item among `items` that narrowing considers: functions (not `extern` ones), constants,
+/// statics, structs, enums, unions, type aliases, traits and modules, free or in an inline module,
+/// and inherent methods: `f(visibility, name, attributes)`. A module narrowed hides every item in
+/// it from past the crate, so the lint sees them all, whatever their own visibility.
 fn each_narrowable_kind<'a>(
     items: &'a [syn::Item],
     f: &mut impl FnMut(&'a syn::Visibility, &'a syn::Ident, &'a [syn::Attribute]),
@@ -464,7 +467,13 @@ fn each_narrowable_kind<'a>(
             syn::Item::Fn(x) if x.sig.abi.is_none() => f(&x.vis, &x.sig.ident, &x.attrs),
             syn::Item::Const(x) => f(&x.vis, &x.ident, &x.attrs),
             syn::Item::Static(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Struct(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Enum(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Union(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Type(x) => f(&x.vis, &x.ident, &x.attrs),
+            syn::Item::Trait(x) => f(&x.vis, &x.ident, &x.attrs),
             syn::Item::Mod(m) => {
+                f(&m.vis, &m.ident, &m.attrs);
                 if let Some((_, items)) = &m.content {
                     each_narrowable_kind(items, f);
                 }
@@ -505,6 +514,7 @@ fn narrowable(items: &[syn::Item], outside: &BTreeSet<String>) -> Vec<(LineColum
                 .as_slice(),
             ["doc" | "allow" | "expect" | "warn" | "deny" | "forbid" | "inline" | "cold"]
                 | ["must_use" | "cfg" | "cfg_attr" | "track_caller" | "deprecated"]
+                | ["derive" | "repr" | "non_exhaustive"]
                 | ["rustfmt" | "clippy", _]
                 | ["lean_obj", "lean_export"]
         )
@@ -1757,6 +1767,41 @@ fn offset(text: &str, starts: &[usize], lc: LineColumn) -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// spec 006 FR11: `--narrow-under` narrows the types, traits and modules nothing past the
+    /// crate names as it does functions (derives and `repr` being inert), not an item another
+    /// crate names, one whose name the file also gives an item not plain `pub`, or one under an
+    /// attribute that may make it an entry (`#[path]` here); what `--fix` keeps gets `pub` back.
+    #[test]
+    fn narrowing_takes_types_traits_and_modules_too() {
+        use std::collections::{BTreeMap, BTreeSet};
+        use std::path::PathBuf;
+        let text = "pub fn f() {}\npub struct S;\n#[derive(Debug, Clone)]\npub enum E { A }\npub type T = u8;\npub trait Tr {}\npub mod m;\npub mod inline {\n    pub fn g() {}\n}\n#[path = \"x.rs\"]\npub mod p;\npub fn named_outside() {}\npub fn both() {}\nmod both {}\nimpl S {\n    pub fn method(&self) {}\n}\n";
+        let file = syn::parse_file(text).unwrap();
+        let outside: BTreeSet<String> = ["named_outside".to_string()].into_iter().collect();
+        let names: BTreeSet<String> = super::narrowable(&file.items, &outside)
+            .into_iter()
+            .map(|(_, n)| n)
+            .collect();
+        let want: BTreeSet<String> = ["f", "S", "E", "T", "Tr", "m", "inline", "g", "method"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(names, want);
+        // What `--fix` keeps gets its `pub` back, and nothing else changes.
+        let dir = std::env::temp_dir().join(format!("dead-code-narrow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lib.rs");
+        let narrowed = text
+            .replace("pub struct", "pub(crate) struct")
+            .replace("pub mod m;", "pub(crate) mod m;")
+            .replace("pub mod inline", "pub(crate) mod inline");
+        std::fs::write(&path, &narrowed).unwrap();
+        let map: BTreeMap<PathBuf, BTreeSet<String>> = [(path.clone(), want)].into_iter().collect();
+        assert_eq!(super::widen_survivors(&map).unwrap(), 3);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 006 FR11: an item named at a reported position is deleted with its doc comment and
     /// attributes; methods go from their `impl`; a position in no item and no macro entry is left.
     #[test]
