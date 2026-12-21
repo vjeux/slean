@@ -1481,7 +1481,7 @@ pub fn preregister(bctx: &Obj) {
             r.regs.push(Shared::new(j.clone()));
         }
     }
-    let queue = field(bctx, 4);
+    let queue = field(bctx, crate::build::register::REGISTERED_JOBS);
     let mut arr = LArray::<Obj>::from_obj(st_ref_take_j(queue));
     for j in jobs {
         arr = arr.push(j);
