@@ -18,7 +18,7 @@
 //! the same constant means the same dependencies. The kept terms are bounded ([`MAX_NODES`]).
 
 use super::Vk;
-use super::value::{Tag, V};
+use super::value::{BaseLevelId, BaseLevelsId, BaseNameId, Tag, V};
 use crate::error::R;
 use rustc_hash::FxHashMap;
 use slean_term::*;
@@ -34,16 +34,18 @@ pub(crate) const MIN_STEPS: u64 = 4096;
 pub(crate) const MAX_NODES: usize = 1 << 21;
 const MAX_ENTRY_NODES: usize = 1 << 20;
 
-/// A node of a kept term; its children come before it.
+/// A node of a kept term; its children come before it. Every store id inside is typed as a
+/// base-store id (`BaseNameId`/`BaseLevelsId`/`BaseLevelId`), making overlay IDs inside kept
+/// terms unrepresentable at compile time (spec 014 FR20, FR23).
 #[derive(Clone, Debug)]
 enum Node {
-    Const(NameId, LevelsId),
+    Const(BaseNameId, BaseLevelsId),
     App(u32, u32),
     Nat(u64),
     Big(Box<num_bigint::BigUint>),
     Str(Box<str>),
-    Sort(LevelId),
-    Proj(NameId, u32, u32),
+    Sort(BaseLevelId),
+    Proj(BaseNameId, u32, u32),
 }
 
 /// A kept value: its term (the last node is the root) and the constant's serial.
@@ -67,9 +69,9 @@ enum Unkept {
 pub(crate) struct ClosedValues {
     /// Whether checks keep and use them (off unless the worker's owner turns it on).
     pub(crate) enabled: bool,
-    entries: FxHashMap<(NameId, LevelsId), Entry>,
+    entries: FxHashMap<(BaseNameId, BaseLevelsId), Entry>,
     /// The constants whose values were not kept, with the serial they were not kept for.
-    refused: FxHashMap<(NameId, LevelsId), u64>,
+    refused: FxHashMap<(BaseNameId, BaseLevelsId), u64>,
     /// The nodes of every entry.
     nodes: usize,
     /// Checks' unfoldings answered by a kept value.
@@ -86,8 +88,8 @@ impl ClosedValues {
 /// A constant noted by a check: its levels, its weak head normal form and the steps that took.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Noted {
-    name: NameId,
-    levels: LevelsId,
+    name: BaseNameId,
+    levels: BaseLevelsId,
     whnf: V,
     steps: u64,
 }
@@ -119,12 +121,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let n = self.node(v);
         debug_assert_eq!(n.tag, Tag::Const);
-        let (name, levels) = (NameId(n.a), LevelsId(n.b));
-        // Overlay ids are reassigned in every session: never keep a value keyed by one
-        // (spec 014 FR20, FR23).
-        if name.is_local() || levels.is_local() {
+        // Overlay ids are reassigned in every session: `BaseNameId`/`BaseLevelsId` reject them at
+        // construction so they can never enter `closed_noted` or `ClosedValues` (spec 014 FR20, FR23).
+        let (Some(name), Some(levels)) = (
+            BaseNameId::new(NameId(n.a)),
+            BaseLevelsId::new(LevelsId(n.b)),
+        ) else {
             return;
-        }
+        };
         self.closed_noted.push(Noted {
             name,
             levels,
@@ -136,16 +140,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The serial of constant `c`: the loader's ([`crate::EnvLoader::serial`]), none for the
     /// declaration's own constants; without a loader, 0 for one the environment holds (fixed
     /// for the worker's life).
-    fn closed_serial(&self, c: NameId) -> Option<u64> {
+    pub(super) fn closed_serial(&self, c: BaseNameId) -> Option<u64> {
+        let raw = c.get();
         if L::LOADS {
             // The loader answers for the environment's constants too: it may hold one of the
             // file's own for a check.
-            if self.own_consts.contains_key(&c) {
+            if self.own_consts.contains_key(&raw) {
                 return None;
             }
-            return self.loading.and_then(|l| l.loader().serial(c));
+            return self.loading.and_then(|l| l.loader().serial(raw));
         }
-        self.env.get(c).map(|_| 0)
+        self.env.get(raw).map(|_| 0)
     }
 
     /// After a successful check: keeps the values of the constants it noted, as far as
@@ -155,9 +160,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return;
         }
         for noted in std::mem::take(&mut self.closed_noted) {
-            if noted.name.is_local() || noted.levels.is_local() {
-                continue;
-            }
             let key = (noted.name, noted.levels);
             if self.closed.entries.contains_key(&key) {
                 continue;
@@ -199,9 +201,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// the constant it is now (a stale one is dropped).
     #[cold]
     pub(super) fn closed_value(&mut self, c: NameId, ls: LevelsId) -> R<Option<V>> {
-        if c.is_local() || ls.is_local() {
+        let (Some(c), Some(ls)) = (BaseNameId::new(c), BaseLevelsId::new(ls)) else {
             return Ok(None);
-        }
+        };
         let key = (c, ls);
         let Some(entry) = self.closed.entries.get(&key) else {
             return Ok(None);
@@ -337,27 +339,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             let node = match n.tag {
                 Tag::Const => {
-                    let (c, ls) = (NameId(n.a), LevelsId(n.b));
-                    if c.is_local() || ls.is_local() {
-                        return Err(Unkept::Overlay);
-                    }
+                    let c = BaseNameId::new(NameId(n.a)).ok_or(Unkept::Overlay)?;
+                    let ls = BaseLevelsId::new(LevelsId(n.b)).ok_or(Unkept::Overlay)?;
                     Node::Const(c, ls)
                 }
                 Tag::Sort => {
-                    let l = LevelId(n.a);
-                    if l.is_local() {
-                        return Err(Unkept::Overlay);
-                    }
+                    let l = BaseLevelId::new(LevelId(n.a)).ok_or(Unkept::Overlay)?;
                     Node::Sort(l)
                 }
                 Tag::Nat => Node::Nat(u64::from(n.a) | (u64::from(n.b) << 32)),
                 Tag::NatBig => Node::Big(Box::new(self.big(n.a).clone())),
                 Tag::Str => Node::Str(self.st.str(StrId(n.a)).into()),
                 Tag::Proj => {
-                    let s = NameId(n.a);
-                    if s.is_local() {
-                        return Err(Unkept::Overlay);
-                    }
+                    let s = BaseNameId::new(NameId(n.a)).ok_or(Unkept::Overlay)?;
                     Node::Proj(s, n.b, index[&V::of_field(n.c)])
                 }
                 Tag::App => {
@@ -388,13 +382,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut ids: Vec<ExprId> = Vec::with_capacity(nodes.len());
         for n in nodes {
             let e = match n {
-                Node::Const(c, ls) => self.st.mk_const(*c, *ls),
+                Node::Const(c, ls) => self.st.mk_const(c.get(), ls.get()),
                 Node::App(f, a) => self.st.mk_app(ids[*f as usize], ids[*a as usize]),
                 Node::Nat(k) => self.st.mk_nat_small(*k),
                 Node::Big(b) => self.st.mk_nat_lit(b),
                 Node::Str(s) => self.st.mk_str_lit(s),
-                Node::Sort(l) => self.st.mk_sort(*l),
-                Node::Proj(s, i, x) => self.st.mk_proj(*s, *i, ids[*x as usize]),
+                Node::Sort(l) => self.st.mk_sort(l.get()),
+                Node::Proj(s, i, x) => self.st.mk_proj(s.get(), *i, ids[*x as usize]),
             };
             ids.push(e);
         }
