@@ -52,3 +52,30 @@ fn a_table_miss_is_a_dlsym_miss() {
         assert_eq!(dlsym_addr(name), 0, "{name:?}");
     }
 }
+
+/// spec 015 FR65: a shared object the process opened (libm, by its file) is looked up through its
+/// own GNU hash table: a symbol it defines is there, a name it lacks is one `dlsym` lacks, and a
+/// file no loaded object has gives nothing (the caller asks `dlsym`).
+#[cfg(target_os = "linux")]
+#[test]
+fn an_opened_object_s_table_agrees_with_dlsym() {
+    use lean_obj::dynsym::{dlsym_addr, object_lacks};
+    unsafe extern "C" {
+        fn dlopen(file: *const std::ffi::c_char, mode: std::ffi::c_int) -> *mut std::ffi::c_void;
+    }
+    let Ok(libm) = std::fs::canonicalize("/lib64/libm.so.6") else {
+        eprintln!("skipped: no /lib64/libm.so.6");
+        return;
+    };
+    // RTLD_NOW | RTLD_GLOBAL: its symbols are the process's, as an ahead-of-time library's are
+    // SAFETY: a NUL-terminated path; the library stays loaded.
+    let h = unsafe { dlopen(c"/lib64/libm.so.6".as_ptr(), 0x2 | 0x100) };
+    assert!(!h.is_null());
+    assert_eq!(object_lacks(&libm, b"cos"), Some(false));
+    assert_ne!(dlsym_addr(c"cos"), 0);
+    let missing = c"slean_dynsym_no_such_symbol_anywhere";
+    assert_eq!(object_lacks(&libm, missing.to_bytes()), Some(true));
+    assert_eq!(dlsym_addr(missing), 0);
+    let nowhere = std::path::Path::new("/nonexistent/libnothing.so");
+    assert_eq!(object_lacks(nowhere, b"cos"), None);
+}

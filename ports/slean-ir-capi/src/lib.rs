@@ -1081,12 +1081,15 @@ fn init() {
 /// that slean-ir never depends on the Lean crate (slean-frontend calls this before any Lean code
 /// runs, from `interpreter_entry_points`): the setup a stub closure over one of Lean's
 /// environments runs first when no entry point did yet (spec 015 FR28), how many times regions
-/// were released (spec 003 FR17, lean-containers'), and whether the executable's own symbol table
-/// surely lacks a symbol (lean-obj's `dynsym`).
+/// were released (spec 003 FR17, lean-containers'), and whether the executable's own symbol table,
+/// or a native object's (spec 015 FR65), surely lacks a symbol (lean-obj's `dynsym`).
 pub fn install() {
     interp::set_lean_env_factory_init(init);
     abi::set_own_symbols_lack(|name| {
         lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none()
+    });
+    abi::set_native_symbols_lack(|object, name| {
+        lean_obj::dynsym::object_lacks(object, name.as_bytes()) == Some(true)
     });
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds

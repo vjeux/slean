@@ -152,10 +152,24 @@ unsafe extern "C" fn own_object(info: *mut DlPhdrInfo, _size: usize, data: *mut 
         if !holds {
             return 0;
         }
-        let out = &mut search.out;
-        let Some(dynamic) = phdrs.iter().find(|p| p.p_type == PT_DYNAMIC) else {
-            return 1;
-        };
+        search.out = table_of(info);
+    }
+    1
+}
+
+/// The tables of the loaded object `info` reports, from its dynamic section: `None` when it has no
+/// GNU hash table.
+///
+/// # Safety
+/// `info` is an object `dl_iterate_phdr` reports, which is loaded: its program headers, dynamic
+/// section (ending with `DT_NULL`) and hash table are mapped.
+#[cfg(target_os = "linux")]
+unsafe fn table_of(info: &DlPhdrInfo) -> Option<Table> {
+    // SAFETY: as the caller promises.
+    unsafe {
+        let bias = info.dlpi_addr;
+        let phdrs = std::slice::from_raw_parts(info.dlpi_phdr, info.dlpi_phnum as usize);
+        let dynamic = phdrs.iter().find(|p| p.p_type == PT_DYNAMIC)?;
         let mut d = (bias + dynamic.p_vaddr as usize) as *const Elf64Dyn;
         let (mut gnu_hash, mut symtab, mut strtab) = (0u64, 0u64, 0u64);
         loop {
@@ -169,7 +183,7 @@ unsafe extern "C" fn own_object(info: *mut DlPhdrInfo, _size: usize, data: *mut 
             d = d.add(1);
         }
         if gnu_hash == 0 || symtab == 0 || strtab == 0 {
-            return 1;
+            return None;
         }
         // The dynamic linker relocates these entries for a position-independent executable; a
         // value below the load address is still the link-time address.
@@ -180,12 +194,12 @@ unsafe extern "C" fn own_object(info: *mut DlPhdrInfo, _size: usize, data: *mut 
         let h = at(gnu_hash) as *const u32;
         let (nbuckets, symoffset, bloom_size, bloom_shift) = (*h, *h.add(1), *h.add(2), *h.add(3));
         if nbuckets == 0 || bloom_size == 0 {
-            return 1;
+            return None;
         }
         let bloom = h.add(4) as *const u64;
         let buckets = bloom.add(bloom_size as usize) as *const u32;
         let chain = buckets.add(nbuckets as usize);
-        *out = Some(Table {
+        Some(Table {
             bias,
             symtab: at(symtab) as *const Elf64Sym,
             strtab: at(strtab) as *const u8,
@@ -196,9 +210,8 @@ unsafe extern "C" fn own_object(info: *mut DlPhdrInfo, _size: usize, data: *mut 
             bloom,
             buckets,
             chain,
-        });
+        })
     }
-    1
 }
 
 /// Process-wide symbol lookup (`dlsym(RTLD_DEFAULT, name)` on Unix; `GetProcAddress` across the
@@ -309,6 +322,101 @@ fn find(t: &Table, name: &[u8]) -> Option<usize> {
         }
         None
     }
+}
+
+/// spec 015 FR65: whether the loaded shared object whose file is `path` (canonical) surely lacks
+/// the dynamic symbol `name`, through its own GNU hash table, as [`lookup`] answers for slean's
+/// object: `None` when no loaded object has that file, it has no table, or its table did not
+/// find one of its own symbols where `dlsym(RTLD_DEFAULT, …)` finds it (a positive control on the
+/// table and on the object's symbols being the process's); the caller then asks `dlsym`.
+#[cfg(target_os = "linux")]
+pub fn object_lacks(path: &std::path::Path, name: &[u8]) -> Option<bool> {
+    type Tables =
+        std::sync::RwLock<std::collections::HashMap<std::path::PathBuf, Option<&'static Table>>>;
+    static TABLES: OnceLock<Tables> = OnceLock::new();
+    let tables = TABLES.get_or_init(Default::default);
+    let known = tables
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(path)
+        .copied();
+    let table = match known {
+        Some(t) => t,
+        None => {
+            let t = object_table(path).map(|t| &*Box::leak(Box::new(t)));
+            tables
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(path.to_path_buf(), t);
+            t
+        }
+    };
+    Some(find(table?, name).is_none())
+}
+
+/// macOS and Windows have no ELF GNU hash table: nothing is known of an object's symbols.
+#[cfg(not(target_os = "linux"))]
+pub fn object_lacks(_path: &std::path::Path, _name: &[u8]) -> Option<bool> {
+    None
+}
+
+/// What [`object_at`] looks for: the loaded object whose file is `path`, and its tables.
+#[cfg(target_os = "linux")]
+struct PathSearch<'a> {
+    path: &'a std::path::Path,
+    out: Option<Table>,
+}
+
+/// `dl_iterate_phdr`'s callback: skips each object until the one whose file is the [`PathSearch`]'s
+/// (its name as loaded, made canonical), whose tables it writes there; that object stops the
+/// iteration.
+#[cfg(target_os = "linux")]
+unsafe extern "C" fn object_at(info: *mut DlPhdrInfo, _size: usize, data: *mut c_void) -> c_int {
+    // SAFETY: `data` is the `PathSearch` `object_table` passes and `info` a loaded object, whose
+    // name is a NUL-terminated string (empty for the executable).
+    unsafe {
+        let info = &*info;
+        let search = &mut *(data as *mut PathSearch<'_>);
+        if info.dlpi_name.is_null() {
+            return 0;
+        }
+        let Ok(name) = CStr::from_ptr(info.dlpi_name).to_str() else {
+            return 0;
+        };
+        if name.is_empty() || std::fs::canonicalize(name).ok().as_deref() != Some(search.path) {
+            return 0;
+        }
+        search.out = table_of(info);
+    }
+    1
+}
+
+/// The tables of the loaded object whose file is `path`, when one of its own symbols is where
+/// `dlsym` finds it (see [`object_lacks`]).
+#[cfg(target_os = "linux")]
+fn object_table(path: &std::path::Path) -> Option<Table> {
+    let mut search = PathSearch { path, out: None };
+    // SAFETY: `object_at` only writes the `PathSearch` it is given.
+    unsafe { dl_iterate_phdr(object_at, &mut search as *mut PathSearch<'_> as *mut c_void) };
+    let t = search.out?;
+    // A few of its hashed symbols (each bucket's first): one found where `dlsym` finds it shows the
+    // table read right and the object's symbols the process's (an object opened `RTLD_LOCAL` has
+    // none `dlsym` finds; another object's definition of the same name comes first).
+    let control = (0..t.nbuckets.min(64)).any(|b| {
+        // SAFETY: a bucket of the table, and a symbol the chain indexes (see `find`).
+        unsafe {
+            let i = *t.buckets.add(b as usize);
+            if i < t.symoffset {
+                return false;
+            }
+            let sym = &*t.symtab.add(i as usize);
+            let name = CStr::from_ptr(t.strtab.add(sym.st_name as usize).cast());
+            sym.st_shndx != SHN_UNDEF
+                && find(&t, name.to_bytes()) == Some(t.bias + sym.st_value as usize)
+                && dlsym_addr(name) == t.bias + sym.st_value as usize
+        }
+    });
+    control.then_some(t)
 }
 
 /// The longest hash chain a well-formed table has (its symbols spread over its buckets).

@@ -677,15 +677,37 @@ pub fn set_own_symbols_lack(lacks: fn(&str) -> bool) {
     let _ = OWN_SYMBOLS_LACK.set(lacks);
 }
 
+/// spec 015 FR65: whether a native object's own symbol table ([`native_objects`], by its file)
+/// surely lacks a symbol: slean-ir-capi's, over lean-obj's `dynsym` (spec 004 FR36).
+static NATIVE_SYMBOLS_LACK: std::sync::OnceLock<fn(&Path, &str) -> bool> =
+    std::sync::OnceLock::new();
+
+/// Registers [`NATIVE_SYMBOLS_LACK`] (slean-ir-capi's `install`).
+pub fn set_native_symbols_lack(lacks: fn(&Path, &str) -> bool) {
+    let _ = NATIVE_SYMBOLS_LACK.set(lacks);
+}
+
+/// spec 015 FR65: whether every native object surely lacks `name` (none opened, or each one's
+/// table says so): a lookup with ahead-of-time libraries loaded asked the dynamic linker for every
+/// declaration they do not define, each miss building its error message (6,121 misses importing
+/// `Mathlib.Data.Set.Basic`).
+fn natives_lack(name: &str) -> bool {
+    let objects = native_objects().read().unwrap();
+    objects.is_empty()
+        || NATIVE_SYMBOLS_LACK
+            .get()
+            .is_some_and(|lacks| objects.iter().all(|o| lacks(o, name)))
+}
+
 /// [`surely_not_native`], given whether the executable's symbol table surely lacks `name`.
 fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool {
     static OWN_IS_EXE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *OWN_IS_EXE.get_or_init(|| in_executable(lookup_symbol as *const () as usize))
         && !LIBM_NATIVES.contains(&name)
         && !crate::probe::enabled()
-        && native_objects().read().unwrap().is_empty()
         && !registered_symbols().read().unwrap().contains_key(name)
         && own_lacks()
+        && natives_lack(name)
 }
 
 /// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
@@ -2033,5 +2055,39 @@ mod native_shortcut_tests {
         // The test is an executable, with no library opened: a name its table lacks is skipped.
         assert!(super::surely_not_native_given("fr34_no_such_symbol", lacks));
         assert!(super::lookup_native("fr34_no_such_symbol").is_null());
+    }
+}
+
+#[cfg(test)]
+mod native_object_shortcut_tests {
+    /// spec 015 FR65: with a native object opened, the lookup skips the dynamic linker only for a
+    /// name the object's own table lacks too: one it defines (`cos`, libm's) is still looked up,
+    /// and found.
+    #[test]
+    fn an_opened_object_s_symbols_are_still_found() {
+        let libm = std::path::Path::new("/lib64/libm.so.6");
+        if !libm.exists() {
+            eprintln!("skipped: no /lib64/libm.so.6");
+            return;
+        }
+        super::set_native_symbols_lack(|o, name| {
+            o.ends_with("libm.so.6") && name != "cos" && name != "fr65_both"
+        });
+        let lacks = || true;
+        unsafe extern "C" {
+            fn dlopen(
+                file: *const std::ffi::c_char,
+                mode: std::ffi::c_int,
+            ) -> *mut std::ffi::c_void;
+        }
+        // RTLD_NOW | RTLD_GLOBAL, as an ahead-of-time library is opened
+        // SAFETY: a NUL-terminated path; the library stays loaded.
+        assert!(!unsafe { dlopen(c"/lib64/libm.so.6".as_ptr(), 0x2 | 0x100) }.is_null());
+        super::allow_native_object(libm);
+        assert!(super::surely_not_native_given("fr65_no_such_symbol", lacks));
+        assert!(!super::surely_not_native_given("fr65_both", lacks));
+        assert!(!super::lookup_native("cos").is_null(), "libm's own cos");
+        assert!(super::lookup_native("fr65_no_such_symbol").is_null());
+        assert!(super::retire_native_object(libm));
     }
 }
