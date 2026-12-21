@@ -445,11 +445,6 @@ pub(super) fn finish(code: i32) {
     }
 }
 
-/// Whether `lake-plan`'s log is on.
-pub(super) fn logging() -> bool {
-    slean_base::log("lake-plan").is_some()
-}
-
 pub(super) fn log(msg: &str) {
     if let Some(t) = slean_base::log("lake-plan") {
         t.write(&format!("slean: lake plan: {msg}\n"));
