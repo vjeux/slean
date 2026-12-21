@@ -2200,17 +2200,10 @@ mod main_fault_tests {
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let run = |d: &std::path::Path, a: &[&str]| {
-            let o = std::process::Command::new("git")
-                .args(a)
-                .current_dir(d)
-                .output()
-                .unwrap();
-            assert!(
-                o.status.success(),
-                "git {a:?}: {}",
-                String::from_utf8_lossy(&o.stderr)
-            );
-            String::from_utf8_lossy(&o.stdout).to_string()
+            // Through the guarded runner (spec 004 FR69): it clones, fetches and pushes.
+            let (ok, out) = super::git(d, a).unwrap();
+            assert!(ok, "git {a:?}: {out}");
+            out
         };
         let origin = base.join("origin.git");
         run(
