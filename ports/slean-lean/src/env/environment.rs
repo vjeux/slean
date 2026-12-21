@@ -1243,6 +1243,28 @@ pub fn find_meta(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<
     })
 }
 
+/// [`find`], or [`find_meta`] under `meta`, as the native engines decode a constant Meta's
+/// environment has and its kernel environment lacks: typed by its signature, as `inferType` types
+/// a constant (`getConstVal`: Lean v4.36.0's `src/Lean/Meta/InferType.lean`, `inferConstType`).
+/// A theorem whose proof failed is `theorem c : sorry := sorry` to `find?`, its statement kept in
+/// its signature.
+pub fn find_for_engine(env: &LeanEnvironment, n: &Name, meta: bool) -> Option<ConstantInfo> {
+    use lean_types::lean::declaration::{ConstantValApi as _, TheoremValApi as _};
+    let c = if meta {
+        find_meta(env, n, false)?
+    } else {
+        find(env, n, false)?
+    };
+    Some(match (c.view(), find_const_val_info(env, n, false)) {
+        (ConstantInfoView::ThmInfo { val }, Some(sig))
+            if val.to_constant_val().r#type() != sig.r#type() =>
+        {
+            ConstantInfo::thm_info(val.clone().with_to_constant_val(sig))
+        }
+        _ => c,
+    })
+}
+
 /// `env.findConstVal? n skipRealize` lending the signature (see "Lending lookups"); records the
 /// read [`find_const_val_info`] records.
 pub fn find_const_val_with<R>(

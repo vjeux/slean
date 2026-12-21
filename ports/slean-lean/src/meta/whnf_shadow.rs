@@ -4998,7 +4998,7 @@ fn run_arena_term<U, T>(
         }));
         let menv = ctx.env.clone();
         let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
+            crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), false)
                 .map(|c| c.into_obj())
         };
         let _locals_guard = guard_persist_locals(meta_locals);
@@ -6526,7 +6526,7 @@ fn shadow_at(
         // checked yet) is decoded from Meta's.
         let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
         let fallback = move |n: &Obj| -> Option<Obj> {
-            crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
+            crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), true)
                 .map(|c| c.into_obj())
         };
         let _locals_guard = guard_persist_locals(meta_locals);
