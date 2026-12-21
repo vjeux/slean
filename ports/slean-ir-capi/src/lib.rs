@@ -880,10 +880,28 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {
-        // spec 015 FR64: a code decoded from its pack row has no `Decl` object: its declaration's
-        // number, as the default `closure_decl` gives (spec 044 FR33's)
+        // spec 015 FR64: a code decoded from its pack row has no `Decl` object. Its closure holds
+        // the declaration's object, built from the pack as the lookup without FR64 builds it: a
+        // closure outlives the process that made it (an import base written to disk and mapped by
+        // the next `lean`), where a function's number names nothing or another function (it was
+        // the number: tests/pkg/rebuild's worker indexed an empty table of names).
         if code.origin == slean_ir::code::PACK_ORIGIN {
-            return abi::lean_box(code.id as usize);
+            let (base, boxed) = match code.name.last_str() {
+                Some("_boxed") => (code.name.prefix(), true),
+                _ => (code.name.clone(), false),
+            };
+            let f = intern(&base);
+            let found = self
+                .imported_module(&base)
+                .and_then(|(_, m)| self.find_decl_at(f, boxed, Some(m.idx)));
+            let Some(d) = found else {
+                interp::throw(format!(
+                    "(interpreter) unknown declaration '{}'",
+                    code.name.display_cpp()
+                ))
+            };
+            // the closure's reference
+            return into_raw(d) as Obj;
         }
         // SAFETY: the code keeps its `Decl` object alive; the closure takes a new reference.
         unsafe { abi::lean_inc(code.origin as Obj) };
