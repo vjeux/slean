@@ -454,25 +454,47 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
     // spec 031 FR112, root keys: a reused plan's table, its objects kept (those of the jobs this
     // build answered from it written as they were), unless it grew by a quarter since a build wrote
     // it whole (its objects no job holds any more).
-    let seed = match memo_guard().as_ref() {
-        Some(m) if active() => m.nodes.as_ref().and_then(|n| {
+    let seed = match memo_guard().as_mut() {
+        Some(m) if active() && m.nodes.is_some() => {
             let base = m.plan.table_base;
-            let nodes = LArray::<Obj>::cast_ref(n.get());
             let grown = table_len(&m.plan.table) as u64 * 4 > base as u64 * 5;
-            (!grown).then(|| {
-                let v: Vec<Obj> = nodes.iter().cloned().collect();
-                (m.plan.table.clone(), v, base)
-            })
-        }),
+            let pre = m.pre.take().and_then(|h| h.join().ok().flatten());
+            pre.filter(|_| !grown)
+                .map(|pre| (m.plan.table.clone(), pre, base))
+        }
         _ => None,
     };
-    let (mut table, base) = match &seed {
-        Some((bytes, nodes, base)) => match Table::seeded(&refs, bytes, nodes) {
-            Some(t) => (t, Some(*base)),
+    let (mut table, base) = match seed {
+        Some((bytes, pre, base)) => match Table::continuing(&refs, bytes, pre) {
+            Some(t) => (t, Some(base)),
             None => (Table::new(&refs), None),
         },
         None => (Table::new(&refs), None),
     };
+    // The plan's nodes of the jobs this build may have run again (the root modules that ran, the
+    // dependencies' jobs), found by their bytes: their objects built anew are those nodes.
+    if table.continues()
+        && let Some(m) = memo_guard().as_ref()
+    {
+        let ran = |ix: u32| m.affected.get(ix as usize).copied().unwrap_or(true);
+        table.index(
+            m.plan
+                .root_keys
+                .iter()
+                .filter(|k| ran(k.module))
+                .map(|k| (k.rec.as_slice(), true))
+                .chain(
+                    m.plan
+                        .root_registered
+                        .iter()
+                        .filter(|(ix, _)| ran(*ix))
+                        .map(|(_, r)| (r.as_slice(), false)),
+                )
+                .chain(m.plan.root_other.iter().map(|r| (r.as_slice(), false)))
+                .chain(m.plan.boundary.iter().map(|(_, r)| (r.as_slice(), true)))
+                .chain(m.plan.registered.iter().map(|r| (r.as_slice(), false))),
+        );
+    }
     // A table written whole: room for about as many objects as the store holds jobs times 16
     // (Mathlib's: 692,565 for 43,564 keys), its maps never grown again.
     if base.is_none() {
@@ -575,7 +597,7 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
     // spec 031 FR112, root keys: every root module's key the store holds, and those of a reused
     // plan's modules its build answered before the store, each with its module's index; the jobs
     // each root module's keys registered.
-    let index: HashMap<&[u8], u32> = modules
+    let index: rustc_hash::FxHashMap<&[u8], u32> = modules
         .iter()
         .enumerate()
         .map(|(i, m)| (m.name.as_slice(), i as u32))
@@ -606,8 +628,8 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
             stored.push((k.clone(), job.clone()));
         }
     });
-    plan.root_facets = facets;
-    let mut root_seen = std::collections::HashSet::new();
+    plan.root_pkg = canonical(&root_name)?;
+    let mut root_seen = rustc_hash::FxHashSet::default();
     for (k, job) in stored {
         let (Some(m), kb) = (module_of(&k), canonical(&k)?) else {
             continue;
@@ -615,7 +637,12 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
         let Some(&ix) = index.get(canonical(m)?.as_slice()) else {
             continue;
         };
-        if !root_seen.insert(kb.clone()) {
+        let c = k.ctor().expect("a facet key");
+        let form = c.field(0).tag().unwrap_or(0);
+        let Ok(facet) = facets.binary_search(&canonical(c.field(1))?) else {
+            continue;
+        };
+        if !root_seen.insert(kb) {
             continue;
         }
         let mut rec = Vec::new();
@@ -625,39 +652,98 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
                 crate::build::key::to_string_port(k.clone()).as_str()
             )
         })?;
-        plan.root_keys.push((ix, kb, rec));
+        plan.root_keys.push(RootKey {
+            module: ix,
+            form,
+            facet: facet as u16,
+            rec,
+        });
     }
-    let answered: Vec<(Vec<u8>, Vec<u8>, Obj)> = match memo_guard().as_ref() {
-        Some(m) if active() => m
+    // The keys this build answered from the reused plan, in its order, their records as it kept
+    // them (the table continues its: their objects are its nodes), their module and facet
+    // numbered anew.
+    if let Some(m) = memo_guard().as_mut()
+        && active()
+    {
+        let continues = table.continues();
+        let modules: Vec<Option<u32>> = m
+            .plan
+            .modules
+            .iter()
+            .map(|r| index.get(r.name.as_slice()).copied())
+            .collect();
+        let facet_ix: Vec<Option<u16>> = m
+            .plan
+            .root_facets
+            .iter()
+            .map(|f| facets.binary_search(f).ok().map(|i| i as u16))
+            .collect();
+        let mut answered: Vec<(usize, Option<Obj>)> = m
             .root
             .iter()
             .filter(|(kb, _)| !root_seen.contains(*kb))
-            .filter_map(|(kb, (ix, j))| {
-                let name = m.plan.modules.get(*ix as usize)?.name.clone();
-                Some((kb.clone(), name, j.get().clone()))
-            })
-            .collect(),
-        _ => Vec::new(),
-    };
-    for (kb, name, job) in answered {
-        let Some(&ix) = index.get(name.as_slice()) else {
-            continue;
-        };
-        let mut rec = Vec::new();
-        table.job(&job, true, &mut rec)?;
-        plan.root_keys.push((ix, kb, rec));
+            .map(|(_, (_, j, at))| (*at, (!continues).then(|| j.get().clone())))
+            .collect();
+        answered.sort_unstable_by_key(|(at, _)| *at);
+        let mut old = std::mem::take(&mut m.plan.root_keys);
+        for (at, job) in answered {
+            let Some(k) = old.get_mut(at) else {
+                continue;
+            };
+            let (Some(Some(ix)), Some(Some(facet))) = (
+                modules.get(k.module as usize),
+                facet_ix.get(k.facet as usize),
+            ) else {
+                continue;
+            };
+            let rec = match job {
+                None => std::mem::take(&mut k.rec),
+                Some(job) => {
+                    let mut rec = Vec::new();
+                    table.job(&job, true, &mut rec)?;
+                    rec
+                }
+            };
+            plan.root_keys.push(RootKey {
+                module: *ix,
+                form: k.form,
+                facet: *facet,
+                rec,
+            });
+        }
     }
+    plan.root_facets = facets;
+    // The jobs the root modules' keys registered; one the reused plan registered keeps its record
+    // when the table continues its.
+    let mut kept = match memo_guard().as_mut() {
+        Some(m) if active() && table.continues() => Some((
+            std::mem::take(&mut m.reg_recs),
+            std::mem::take(&mut m.plan.root_registered),
+        )),
+        _ => None,
+    };
     for (m, job) in &module_jobs {
         let Some(&ix) = index.get(canonical(m)?.as_slice()) else {
             continue;
         };
-        let mut rec = Vec::new();
-        table.job(job, false, &mut rec).map_err(|e| {
-            format!(
-                "the registered job '{}': {e}",
-                LString::cast_ref(field(job, 2)).as_str()
-            )
-        })?;
+        let old = kept
+            .as_mut()
+            .and_then(|(at_of, regs)| regs.get_mut(*at_of.get(&job.addr())?))
+            .map(|(_, rec)| std::mem::take(rec))
+            .filter(|rec| !rec.is_empty());
+        let rec = match old {
+            Some(rec) => rec,
+            None => {
+                let mut rec = Vec::new();
+                table.job(job, false, &mut rec).map_err(|e| {
+                    format!(
+                        "the registered job '{}': {e}",
+                        LString::cast_ref(field(job, 2)).as_str()
+                    )
+                })?;
+                rec
+            }
+        };
         plan.root_registered.push((ix, rec));
     }
     // The root package's other jobs (its package's and libraries', a lakefile's), which a reusing
@@ -688,7 +774,7 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
         });
     }
     plan.table_base = base.unwrap_or(table.len());
-    plan.table = table.finish();
+    plan.table = std::sync::Arc::new(table.finish());
     super::record::log(&format!(
         "jobs kept: {} boundary keys, {} jobs registered outside the root package, {} in it ({} by root modules' keys, {} registered as answered), {} root sources, {} root module keys, {} objects; {} ms",
         plan.boundary.len(),
@@ -742,7 +828,7 @@ fn root_modules(
             .collect::<Result<Vec<_>, _>>()?;
         out.push(Module {
             path: path.clone(),
-            header: canonical(header.get())?,
+            header: header_digest(&canonical(header.get())?),
             built: built.contains(&name),
             name,
             imports,
@@ -912,7 +998,7 @@ pub(super) fn capture_cdn(root: &str) -> Result<Vec<u8>, String> {
     if plan.boundary.is_empty() {
         return Err("the build fetched no job outside the root package".into());
     }
-    plan.table = table.finish();
+    plan.table = std::sync::Arc::new(table.finish());
     Ok(plan.to_bytes())
 }
 
@@ -970,21 +1056,22 @@ fn take_u64(r: &mut &[u8]) -> Option<u64> {
 #[derive(Default, Clone)]
 struct JobPlan {
     /// The objects ([`Table`]).
-    table: Vec<u8>,
+    table: std::sync::Arc<Vec<u8>>,
     /// Boundary keys (their canonical bytes) and their jobs' records (values and states).
     boundary: Vec<(Vec<u8>, Vec<u8>)>,
     /// The jobs registered outside the root package, in order (records of their states).
     registered: Vec<Vec<u8>>,
-    /// Root modules' source paths and canonical headers.
+    /// Root modules' source paths and their headers' digests ([`header_digest`]).
     headers: Vec<(Vec<u8>, Vec<u8>)>,
     /// How many jobs the root package registered.
     roots: u32,
     /// spec 031 FR112, root keys: each root module of `headers` (in the same order): its name,
     /// the root modules it imports and whether the build ran its jobs past `replay`.
     modules: Vec<ModRec>,
-    /// The root modules' keys the store held: their module's index, canonical bytes and job's
-    /// record.
-    root_keys: Vec<(u32, Vec<u8>, Vec<u8>)>,
+    /// The root modules' keys the store held, each by its module, form and facet ([`RootKey`]).
+    root_keys: Vec<RootKey>,
+    /// The root package's key name (canonical bytes): a `packageModule` key's package.
+    root_pkg: Vec<u8>,
     /// The jobs root modules' keys registered (module index, record), in the monitor's order.
     root_registered: Vec<(u32, Vec<u8>)>,
     /// The facets of `root_keys` (canonical names, sorted).
@@ -992,8 +1079,44 @@ struct JobPlan {
     /// The jobs the root package registered but by its modules' keys, in the monitor's order.
     root_other: Vec<Vec<u8>>,
     /// How many objects the table held when a build last wrote it whole (a build that reused it
-    /// adds its own to it: `Table::seeded`).
+    /// adds its own to it: `Table::continuing`).
     table_base: u32,
+}
+
+/// spec 031 FR112, root keys: a key of a root module's facet as a plan keeps it: the module's
+/// index, the key's target's form (`module` 0 or `packageModule` 2, Lake's `BuildKey` tags), the
+/// facet's index in the plan's `root_facets`, and its job's record. Its canonical bytes are made
+/// again from them ([`root_kb`]): 280 bytes a key less of Mathlib's jobs file.
+#[derive(Default, Clone)]
+struct RootKey {
+    module: u32,
+    form: u8,
+    facet: u16,
+    rec: Vec<u8>,
+}
+
+/// The canonical bytes ([`canonical`]) of the key of the facet `facet` (a name's canonical bytes)
+/// of the module `module` (likewise), its target of form `form` (`module`, or `packageModule` of
+/// the package `pkg`).
+fn root_kb(form: u8, pkg: &[u8], module: &[u8], facet: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(16 + pkg.len() + module.len() + facet.len());
+    // `.facet target facet`: a constructor of tag 4, its two fields, no scalars
+    out.extend_from_slice(&[1, 4, 2, 0, 0, 0]);
+    if form == 2 {
+        out.extend_from_slice(&[1, 2, 2, 0, 0, 0]);
+        out.extend_from_slice(pkg);
+    } else {
+        out.extend_from_slice(&[1, 0, 1, 0, 0, 0]);
+    }
+    out.extend_from_slice(module);
+    out.extend_from_slice(facet);
+    out
+}
+
+/// spec 031 FR112: a root module header's digest, which a plan keeps of it (whether a changed
+/// source's header is the recorded one): 16 bytes of BLAKE3 of its canonical bytes.
+fn header_digest(canonical: &[u8]) -> Vec<u8> {
+    blake3::hash(canonical).as_bytes()[..16].to_vec()
 }
 
 /// spec 031 FR112, root keys: a root module of a plan.
@@ -1036,11 +1159,13 @@ impl JobPlan {
             w.push(u8::from(m.built));
         }
         w.extend_from_slice(&(self.root_keys.len() as u32).to_le_bytes());
-        for (i, k, j) in &self.root_keys {
-            w.extend_from_slice(&i.to_le_bytes());
-            push_blob(&mut w, k);
-            push_blob(&mut w, j);
+        for k in &self.root_keys {
+            w.extend_from_slice(&k.module.to_le_bytes());
+            w.push(k.form);
+            w.extend_from_slice(&k.facet.to_le_bytes());
+            push_blob(&mut w, &k.rec);
         }
+        push_blob(&mut w, &self.root_pkg);
         w.extend_from_slice(&(self.root_registered.len() as u32).to_le_bytes());
         for (i, j) in &self.root_registered {
             w.extend_from_slice(&i.to_le_bytes());
@@ -1060,7 +1185,7 @@ impl JobPlan {
 
     fn of_bytes(mut r: &[u8]) -> Option<JobPlan> {
         let mut p = JobPlan {
-            table: take_blob(&mut r)?.to_vec(),
+            table: std::sync::Arc::new(take_blob(&mut r)?.to_vec()),
             ..JobPlan::default()
         };
         for _ in 0..take_u32(&mut r)? {
@@ -1089,10 +1214,18 @@ impl JobPlan {
             });
         }
         for _ in 0..take_u32(&mut r)? {
-            let i = take_u32(&mut r)?;
-            let k = take_blob(&mut r)?.to_vec();
-            p.root_keys.push((i, k, take_blob(&mut r)?.to_vec()));
+            let module = take_u32(&mut r)?;
+            let form = take_u8(&mut r)?;
+            let facet = take_u16(&mut r)?;
+            let rec = take_blob(&mut r)?.to_vec();
+            p.root_keys.push(RootKey {
+                module,
+                form,
+                facet,
+                rec,
+            });
         }
+        p.root_pkg = take_blob(&mut r)?.to_vec();
         for _ in 0..take_u32(&mut r)? {
             let i = take_u32(&mut r)?;
             p.root_registered.push((i, take_blob(&mut r)?.to_vec()));
@@ -1275,13 +1408,59 @@ fn resolve(ws: &Obj, pkg: u16, path: &[u16]) -> Option<Obj> {
 /// modules, found anew at each lookup, are one), the workspace's objects ([`WsRefs`]) by their
 /// place. A closure, thunk, reference, task, big number or external object anywhere else is an
 /// error. A node's fields are references to earlier nodes, or scalars in place.
+/// spec 031 FR112, root keys: what a table continuing a reused plan's ([`Table::continuing`])
+/// starts from, made on a thread of its own while the build runs: the plan's decoded objects'
+/// node by address, and where each node starts in the plan's table (and its end).
+struct Pre {
+    by_addr: rustc_hash::FxHashMap<usize, u32>,
+    starts: Vec<u32>,
+}
+
+impl Pre {
+    /// `addrs`: each node's object's address (0: a scalar's); `table`: the plan's table.
+    fn of(addrs: &[usize], table: &[u8]) -> Option<Pre> {
+        let mut by_addr = rustc_hash::FxHashMap::default();
+        by_addr.reserve(addrs.len());
+        for (i, a) in addrs.iter().enumerate() {
+            if *a != 0 {
+                by_addr.entry(*a).or_insert(i as u32);
+            }
+        }
+        let mut r = table.get(4..)?;
+        let len = r.len();
+        let mut starts = Vec::with_capacity(addrs.len() + 1);
+        for _ in 0..addrs.len() {
+            starts.push((len - r.len()) as u32);
+            skip_node(&mut r)?;
+        }
+        starts.push((len - r.len()) as u32);
+        Some(Pre { by_addr, starts })
+    }
+
+    /// [`Pre::of`] of `nodes` (decoded from `table`) on a thread of its own.
+    fn spawn(
+        nodes: &[Obj],
+        table: std::sync::Arc<Vec<u8>>,
+    ) -> std::thread::JoinHandle<Option<Pre>> {
+        let addrs: Vec<usize> = nodes
+            .iter()
+            .map(|o| if o.tag().is_some() { o.addr() } else { 0 })
+            .collect();
+        std::thread::spawn(move || Pre::of(&addrs, &table))
+    }
+}
+
 struct Table<'a> {
     refs: &'a WsRefs,
     by_addr: rustc_hash::FxHashMap<usize, u32>,
     /// A hash of a node's bytes to the latest node of that hash, and each node's previous one of
-    /// its hash (`u32::MAX`: none): equal nodes found without a key allocated per node.
+    /// its hash (`u32::MAX`: none): equal nodes found without a key allocated per node. A
+    /// continued plan's nodes ([`Table::index`]) chain in `old_chain`.
     by_hash: rustc_hash::FxHashMap<u64, u32>,
     chain: Vec<u32>,
+    old_chain: rustc_hash::FxHashMap<u32, u32>,
+    /// Where each of a continued plan's nodes starts in `prefix` (and its end).
+    old_starts: Vec<u32>,
     /// Where each node's bytes start in `out`.
     starts: Vec<usize>,
     out: Vec<u8>,
@@ -1289,6 +1468,10 @@ struct Table<'a> {
     scratch: Vec<u8>,
     /// [`Table::add`]'s walk, kept from one object to the next.
     stack: Vec<(Obj, bool)>,
+    /// spec 031 FR112, root keys: a reused plan's table this one continues ([`Table::continuing`]),
+    /// and how many nodes it holds, this table's numbered after them.
+    prefix: std::sync::Arc<Vec<u8>>,
+    base: u32,
 }
 
 impl<'a> Table<'a> {
@@ -1298,54 +1481,77 @@ impl<'a> Table<'a> {
             by_addr: Default::default(),
             by_hash: Default::default(),
             chain: Vec::new(),
+            old_chain: Default::default(),
+            old_starts: Vec::new(),
             starts: Vec::new(),
             out: Vec::new(),
             scratch: Vec::new(),
             stack: Vec::new(),
+            prefix: Default::default(),
+            base: 0,
         }
     }
 
-    /// spec 031 FR112, root keys: a table that starts as a reused plan's (`bytes`, a
-    /// [`Table::finish`]), whose objects decoded as `nodes` are its nodes already: re-recording the
-    /// jobs a build answered from it writes none of their objects again.
-    fn seeded(refs: &'a WsRefs, bytes: &[u8], nodes: &[Obj]) -> Option<Table<'a>> {
-        let mut r = bytes;
-        let count = take_u32(&mut r)? as usize;
-        if count != nodes.len() {
+    /// spec 031 FR112, root keys: a table that continues a reused plan's (`table`, a
+    /// [`Table::finish`]), whose decoded objects are its nodes already (`pre`: [`Pre::of`] them),
+    /// numbered after them: the plan's records stay valid as they are, and writing a job whose
+    /// objects are the plan's adds nothing. An equal object built anew is found by its bytes among
+    /// the nodes [`Table::index`] gave, and written again otherwise: the table is written whole
+    /// once it grew a quarter.
+    fn continuing(refs: &'a WsRefs, table: std::sync::Arc<Vec<u8>>, pre: Pre) -> Option<Table<'a>> {
+        let count = table_len(&table);
+        if pre.starts.len() != count as usize + 1 {
             return None;
         }
-        let body = r;
         let mut t = Table::new(refs);
-        t.starts.reserve(count);
-        t.chain.reserve(count);
-        let mut at = 0usize;
-        for i in 0..count {
-            let start = at;
-            let mut n = &body[at..];
-            skip_node(&mut n)?;
-            at = body.len() - n.len();
-            use std::hash::Hasher;
-            let mut h = rustc_hash::FxHasher::default();
-            h.write(&body[start..at]);
-            t.starts.push(start);
-            t.chain
-                .push(t.by_hash.insert(h.finish(), i as u32).unwrap_or(u32::MAX));
-        }
-        if at != body.len() {
-            return None;
-        }
-        t.out.extend_from_slice(body);
-        for (i, o) in nodes.iter().enumerate() {
-            if o.tag().is_some() {
-                t.by_addr.entry(o.addr()).or_insert(i as u32);
-            }
-        }
+        t.by_addr = pre.by_addr;
+        t.old_starts = pre.starts;
+        t.prefix = table;
+        t.base = count;
         Some(t)
+    }
+
+    /// spec 031 FR112, root keys: the continued plan's nodes `recs` reach (records of jobs this
+    /// build ran again, `true` for a value job's), found by their bytes again: an object of such
+    /// a job built anew, equal to the one the plan kept, is that node, not a new one.
+    fn index<'r>(&mut self, recs: impl Iterator<Item = (&'r [u8], bool)>) {
+        use std::hash::Hasher;
+        let mut todo: Vec<u32> = Vec::new();
+        for (rec, value) in recs {
+            record_refs(rec, value, &mut todo);
+        }
+        let mut seen = vec![false; self.base as usize];
+        while let Some(i) = todo.pop() {
+            let Some(s) = seen.get_mut(i as usize).filter(|s| !**s) else {
+                continue;
+            };
+            *s = true;
+            let bytes = self.old_node(i);
+            node_refs(bytes, &mut todo);
+            let mut h = rustc_hash::FxHasher::default();
+            h.write(bytes);
+            let prev = self.by_hash.insert(h.finish(), i).unwrap_or(u32::MAX);
+            self.old_chain.insert(i, prev);
+        }
+    }
+
+    /// A continued plan's node's bytes.
+    fn old_node(&self, i: u32) -> &[u8] {
+        let (s, e) = (
+            self.old_starts[i as usize] as usize,
+            self.old_starts[i as usize + 1] as usize,
+        );
+        &self.prefix[4 + s..4 + e]
+    }
+
+    /// Whether the table continues a reused plan's ([`Table::continuing`]).
+    fn continues(&self) -> bool {
+        self.base > 0
     }
 
     /// How many nodes the table holds.
     fn len(&self) -> u32 {
-        self.starts.len() as u32
+        self.base + self.starts.len() as u32
     }
 
     /// Room for `n` more objects.
@@ -1365,18 +1571,22 @@ impl<'a> Table<'a> {
         let h = h.finish();
         let mut i = self.by_hash.get(&h).copied().unwrap_or(u32::MAX);
         while i != u32::MAX {
-            let s = self.starts[i as usize];
-            let e = self
-                .starts
-                .get(i as usize + 1)
-                .copied()
-                .unwrap_or(self.out.len());
+            if i < self.base {
+                if self.old_node(i) == bytes {
+                    return i;
+                }
+                i = self.old_chain.get(&i).copied().unwrap_or(u32::MAX);
+                continue;
+            }
+            let l = (i - self.base) as usize;
+            let s = self.starts[l];
+            let e = self.starts.get(l + 1).copied().unwrap_or(self.out.len());
             if &self.out[s..e] == bytes {
                 return i;
             }
-            i = self.chain[i as usize];
+            i = self.chain[l];
         }
-        let new = self.starts.len() as u32;
+        let new = self.base + self.starts.len() as u32;
         self.starts.push(self.out.len());
         self.out.extend_from_slice(bytes);
         self.chain
@@ -1573,8 +1783,10 @@ impl<'a> Table<'a> {
     }
 
     fn finish(self) -> Vec<u8> {
-        let mut w = Vec::with_capacity(self.out.len() + 4);
-        w.extend_from_slice(&(self.starts.len() as u32).to_le_bytes());
+        let prefix = self.prefix.get(4..).unwrap_or_default();
+        let mut w = Vec::with_capacity(prefix.len() + self.out.len() + 4);
+        w.extend_from_slice(&self.len().to_le_bytes());
+        w.extend_from_slice(prefix);
         w.extend_from_slice(&self.out);
         w
     }
@@ -1668,6 +1880,52 @@ fn decode_table(bytes: &[u8], ws: &Obj, root: Option<&str>) -> Option<Vec<Obj>> 
 }
 
 /// Moves past a node of a [`Table`] (as [`decode_table`] reads it, building nothing).
+/// The nodes a job's record ([`Table::job`]; `value`: a value job's) refers to, pushed on `out`.
+fn record_refs(mut r: &[u8], value: bool, out: &mut Vec<u32>) -> Option<()> {
+    let mut one = |r: &mut &[u8]| -> Option<()> {
+        match take_u8(r)? {
+            0 => take_u64(r).map(|_| ()),
+            1 => take_u32(r).map(|i| out.push(i)),
+            _ => None,
+        }
+    };
+    let tag = take_u8(&mut r)?;
+    take_u8(&mut r)?;
+    one(&mut r)?;
+    one(&mut r)?;
+    one(&mut r)?;
+    one(&mut r)?;
+    if !value {
+        r = r.get(3..)?;
+        if tag != 0 {
+            one(&mut r)?;
+        }
+    }
+    Some(())
+}
+
+/// The nodes a node's bytes ([`Table::add`]) refer to, pushed on `out`.
+fn node_refs(mut r: &[u8], out: &mut Vec<u32>) -> Option<()> {
+    let n = match take_u8(&mut r)? {
+        1 => {
+            take_u8(&mut r)?;
+            take_u16(&mut r)? as u32
+        }
+        2 => take_u32(&mut r)?,
+        _ => return Some(()),
+    };
+    for _ in 0..n {
+        match take_u8(&mut r)? {
+            0 => {
+                take_u64(&mut r)?;
+            }
+            1 => out.push(take_u32(&mut r)?),
+            _ => return None,
+        }
+    }
+    Some(())
+}
+
 fn skip_node(r: &mut &[u8]) -> Option<()> {
     let skip = |r: &mut &[u8], n: usize| -> Option<()> {
         *r = r.get(n..)?;
@@ -1827,18 +2085,22 @@ struct Memo {
     cdn_root: Option<String>,
     /// spec 031 FR112, root keys: the jobs of the keys of root modules this build need not run
     /// (neither changed nor importing a changed module, nor built by the recorded run), by
-    /// canonical key, with their module's index.
-    root: HashMap<Vec<u8>, (u32, Shared<Obj>)>,
+    /// canonical key, with their module's index and their place in the plan's `root_keys`.
+    root: HashMap<Vec<u8>, (u32, Shared<Obj>, usize)>,
     /// The jobs each of those modules' keys registered, registered as finished when the build
     /// first fetches one of its keys (where stock registers them).
     root_regs: HashMap<u32, Vec<Shared<Obj>>>,
+    /// Those jobs' records in the plan, by the job's address: the next plan keeps them as they
+    /// are when its table continues this one's.
+    reg_recs: rustc_hash::FxHashMap<usize, usize>,
     /// The modules whose jobs are registered.
     root_done: std::collections::HashSet<u32>,
     /// Which root modules run (a change reaches them, or the recorded run built them).
     affected: Vec<bool>,
-    /// The plan's table's objects, as decoded (an array): the next plan's table starts as this
-    /// one (`Table::seeded`).
+    /// The plan's table's objects, as decoded (an array): the next plan's table continues this
+    /// one (`Table::continuing`), from what a thread of its own makes of them meanwhile.
     nodes: Option<Shared<Obj>>,
+    pre: Option<std::thread::JoinHandle<Option<Pre>>>,
     /// The root package's jobs the recorded build registered but by its modules' keys.
     root_other: Vec<Shared<Obj>>,
     /// The captions of the jobs this build registered (the monitor took).
@@ -1874,6 +2136,8 @@ fn install_for(jobs: &[u8], changed: Vec<Vec<u8>>, root: Option<String>) -> bool
         cdn_root: root,
         root: HashMap::new(),
         root_regs: HashMap::new(),
+        reg_recs: Default::default(),
+        pre: None,
         root_done: Default::default(),
         affected: Vec::new(),
         nodes: None,
@@ -1940,7 +2204,7 @@ pub fn verify(ws: &Obj) {
                     LString::new(p),
                 )
                 .ok()?;
-                canonical(header.as_obj()).ok()
+                canonical(header.as_obj()).ok().map(|c| header_digest(&c))
             });
             if parsed.is_none() || recorded != parsed.as_ref() {
                 return Err(format!(
@@ -1952,6 +2216,7 @@ pub fn verify(ws: &Obj) {
         let nodes = decode_table(&m.plan.table, ws, m.cdn_root.as_deref())
             .ok_or("its objects did not decode")?;
         if m.cdn_root.is_none() {
+            m.pre = Some(Pre::spawn(&nodes, m.plan.table.clone()));
             m.nodes = Some(Shared::new(LArray::from_vec(nodes.clone()).into_obj()));
         }
         for (k, rec) in &m.plan.boundary {
@@ -1969,18 +2234,28 @@ pub fn verify(ws: &Obj) {
         // the recorded imports (its importers, theirs, …), and those the recorded run built (its
         // outputs no observation of the plan), run; the other root modules' keys are answered.
         let affected = to_run(&m.plan.modules, &m.plan.headers, &m.changed);
-        for (ix, kb, rec) in &m.plan.root_keys {
-            if affected.get(*ix as usize).copied().unwrap_or(true) {
+        for (at, k) in m.plan.root_keys.iter().enumerate() {
+            let ix = k.module;
+            if affected.get(ix as usize).copied().unwrap_or(true) {
                 continue;
             }
-            let job = decode_job(rec, &nodes, true).ok_or("a root module's job did not decode")?;
-            m.root.insert(kb.clone(), (*ix, Shared::new(job)));
+            let (Some(module), Some(facet)) = (
+                m.plan.modules.get(ix as usize),
+                m.plan.root_facets.get(k.facet as usize),
+            ) else {
+                return Err("a root module's key names no module or facet".into());
+            };
+            let kb = root_kb(k.form, &m.plan.root_pkg, &module.name, facet);
+            let job =
+                decode_job(&k.rec, &nodes, true).ok_or("a root module's job did not decode")?;
+            m.root.insert(kb, (ix, Shared::new(job), at));
         }
-        for (ix, rec) in &m.plan.root_registered {
+        for (at, (ix, rec)) in m.plan.root_registered.iter().enumerate() {
             if affected.get(*ix as usize).copied().unwrap_or(true) {
                 continue;
             }
             let job = decode_job(rec, &nodes, false).ok_or("a root module's job did not decode")?;
+            m.reg_recs.insert(job.addr(), at);
             m.root_regs.entry(*ix).or_default().push(Shared::new(job));
         }
         if !m.root.is_empty() {
@@ -2074,7 +2349,7 @@ pub fn memo(key: &Obj, ctx: &Obj) -> Option<Obj> {
     if let Some(j) = m.boundary.get(&kb) {
         return Some(j.get().clone());
     }
-    let (ix, job) = m.root.get(&kb).map(|(i, j)| (*i, j.get().clone()))?;
+    let (ix, job) = m.root.get(&kb).map(|(i, j, _)| (*i, j.get().clone()))?;
     if m.root_done.contains(&ix) {
         return Some(job);
     }
@@ -2286,10 +2561,11 @@ mod tests {
         );
     }
 
-    /// spec 031 FR112, root keys: a table started as a plan's (its objects decoded) writes the
-    /// objects it holds as they were, and only new ones again; every node kind is read back.
+    /// spec 031 FR112, root keys: a table that continues a plan's (its objects decoded) numbers
+    /// its new objects after the plan's, which it writes as they were: the plan's records stay
+    /// valid, and every node kind is read back.
     #[test]
-    fn a_table_started_as_a_plans_writes_only_new_objects() {
+    fn a_table_continuing_a_plans_adds_only_new_objects_after_its() {
         let refs = WsRefs {
             by_addr: Default::default(),
             cdn: None,
@@ -2306,27 +2582,92 @@ mod tests {
         t.put(&objs, &mut w).unwrap();
         let bytes = t.finish();
         let nodes = decode_table(&bytes, &Obj::boxed(0), None).expect("decodes");
-        let mut s = Table::seeded(&refs, &bytes, &nodes).expect("seeded");
-        let before = s.len();
+        let bytes = std::sync::Arc::new(bytes);
+        let pre = || {
+            Pre::spawn(&nodes, bytes.clone())
+                .join()
+                .unwrap()
+                .expect("made")
+        };
+        let mut c = Table::continuing(&refs, bytes.clone(), pre()).expect("continues");
+        assert!(c.continues());
+        let before = c.len();
+        assert_eq!(before as usize, nodes.len());
         // The decoded objects are its nodes: written again, nothing is added.
         let mut w2 = Vec::new();
-        s.put(nodes.last().unwrap(), &mut w2).unwrap();
-        assert_eq!(s.len(), before);
-        // An equal object built anew is found by its bytes; a new one is added.
-        s.put(
+        c.put(nodes.last().unwrap(), &mut w2).unwrap();
+        assert_eq!((c.len(), &w2), (before, &w));
+        // New objects are numbered after the plan's, each once.
+        let fresh = LString::new("new").into_obj();
+        let mut w3 = Vec::new();
+        c.put(&fresh, &mut w3).unwrap();
+        c.put(&LString::new("new").into_obj(), &mut Vec::new())
+            .unwrap();
+        assert_eq!(c.len(), before + 1);
+        let all = c.finish();
+        let back = decode_table(&all, &Obj::boxed(0), None).expect("decodes");
+        assert_eq!(back.len() as u32, before + 1);
+        // The plan's record reads the same objects back from the continued table (written alone,
+        // they make the same table), and the new one its new object.
+        let alone = |o: &Obj| {
+            let mut t = Table::new(&refs);
+            t.put(o, &mut Vec::new()).unwrap();
+            t.finish()
+        };
+        let mut r: &[u8] = &w;
+        let old = get_ref(&mut r, &back).expect("the plan's record decodes");
+        assert_eq!(alone(&old), alone(&objs));
+        let mut r: &[u8] = &w3;
+        let new = get_ref(&mut r, &back).expect("the new record decodes");
+        assert_eq!(alone(&new), alone(&fresh));
+        // Once the plan's nodes a record reaches are indexed, an equal object built anew is
+        // found by its bytes.
+        let mut c = Table::continuing(&refs, bytes.clone(), pre()).expect("continues");
+        let mut rec = vec![0, 0];
+        rec.extend_from_slice(&w);
+        rec.extend_from_slice(&w);
+        rec.extend_from_slice(&w);
+        rec.extend_from_slice(&w);
+        c.index([(rec.as_slice(), true)].into_iter());
+        c.put(
             &LString::new("/work/Mathlib/Order/Basic.lean").into_obj(),
             &mut Vec::new(),
         )
         .unwrap();
-        assert_eq!(s.len(), before);
-        s.put(&LString::new("new").into_obj(), &mut Vec::new())
-            .unwrap();
-        assert_eq!(s.len(), before + 1);
-        let all = s.finish();
-        let back = decode_table(&all, &Obj::boxed(0), None).expect("decodes");
-        assert_eq!(back.len() as u32, before + 1);
-        // A table of another length than its objects is not seeded.
-        assert!(Table::seeded(&refs, &bytes, &nodes[1..]).is_none());
+        assert_eq!(c.len(), before);
+        // A table of another length than its objects is not continued.
+        let short = Pre::of(&vec![0; nodes.len() - 1], &bytes);
+        assert!(short.is_none_or(|p| Table::continuing(&refs, bytes.clone(), p).is_none()));
+    }
+
+    /// spec 031 FR112, root keys: a root key's canonical bytes, made again from its module's and
+    /// facet's names ([`root_kb`]), are the key's own, in both of a module key's forms.
+    #[test]
+    fn a_root_keys_bytes_are_made_again_from_its_names() {
+        use lean_types::init::prelude::{Name, NameApi};
+        let name = |parts: &[&str]| {
+            parts
+                .iter()
+                .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+                .into_obj()
+        };
+        let module = name(&["Mathlib", "Order", "Basic"]);
+        let pkg = name(&["mathlib"]);
+        let facet = name(&["module", "olean"]);
+        let plain = Obj::new_ctor(0, [module.clone()], 0).finish();
+        let of_pkg = Obj::new_ctor(2, [pkg.clone(), module.clone()], 0).finish();
+        for (form, target) in [(0u8, plain), (2, of_pkg)] {
+            let key = Obj::new_ctor(4, [target, facet.clone()], 0).finish();
+            assert_eq!(
+                root_kb(
+                    form,
+                    &canonical(&pkg).unwrap(),
+                    &canonical(&module).unwrap(),
+                    &canonical(&facet).unwrap()
+                ),
+                canonical(&key).unwrap()
+            );
+        }
     }
 
     fn strings(table: &[u8], root: Option<&str>) -> Vec<String> {
