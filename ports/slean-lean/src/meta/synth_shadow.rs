@@ -1760,6 +1760,34 @@ impl LeanTiers {
     }
 }
 
+/// Measurement only (Area #3 piece 1, shadow mode): the nested Meta-cache events of the native
+/// search running, in order.
+pub(crate) enum ReplayEvent {
+    Lookup(
+        Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
+        Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
+        Option<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+    ),
+    Add(
+        lean_types::lean::meta::basic::SynthInstanceCacheKey,
+        lean_types::lean::meta::basic::SynthInstanceCacheEntry,
+        bool,
+    ),
+}
+
+thread_local! {
+    pub(crate) static REPLAY_EVENTS: std::cell::RefCell<Option<Vec<ReplayEvent>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn replay_push(e: ReplayEvent) {
+    REPLAY_EVENTS.with(|r| {
+        if let Some(v) = r.borrow_mut().as_mut() {
+            v.push(e)
+        }
+    });
+}
+
 /// The options a resolution reads: `instances.canon`, `synthInstance.maxSize`, and
 /// `synthInstance.maxHeartbeats` (times 1000; `None` when below Lean's default: Lean's search
 /// runs under it, spec 023 FR39).
@@ -2583,6 +2611,11 @@ fn lean_cache_find(
         {
             Some(e) => (e, true),
             None => {
+                replay_push(ReplayEvent::Lookup(
+                    raw_key.clone(),
+                    cache_key.clone(),
+                    None,
+                ));
                 l.missed.push(
                     key,
                     (raw_key, cache_key.map(|k| (k, idx2fvar.clone())), kind),
@@ -2591,6 +2624,11 @@ fn lean_cache_find(
             }
         },
     };
+    replay_push(ReplayEvent::Lookup(
+        raw_key.clone(),
+        cache_key.clone(),
+        Some(entry.clone()),
+    ));
     // A normalized hit, re-instantiated, also goes under the raw key.
     if normalized && let (Some(rk), Some(xs)) = (&raw_key, &lean_idx2fvar) {
         let xs = lean_obj::LArray::from_vec(xs.clone());
@@ -2601,6 +2639,7 @@ fn lean_cache_find(
         let e =
             SynthInstanceCacheEntry::mk(entry.deps().clone(), lean_types::Option::from_option(r));
         l.transient = cache::insert_entry(l.transient.clone(), rk.clone(), e.clone());
+        replay_push(ReplayEvent::Add(rk.clone(), e.clone(), false));
         l.pending.push((rk.clone(), e, false));
     }
     let reads = deps_reads(&mut l.extra_reads, entry.deps());
@@ -2709,6 +2748,7 @@ fn lean_cache_add(
     let deps = nested_deps(&env, &l.opts, reads);
     for (k, e, persist) in cache::cache_entries_of(deps, raw, norm, kind) {
         l.transient = cache::insert_entry(l.transient.clone(), k.clone(), e.clone());
+        replay_push(ReplayEvent::Add(k.clone(), e.clone(), persist));
         l.pending.push((k, e, persist));
     }
 }

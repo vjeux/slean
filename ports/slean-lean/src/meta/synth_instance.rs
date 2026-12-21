@@ -637,7 +637,73 @@ fn synth_instance_search(
         }
         trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
         let census_t = crate::meta::xdecl_census::on().then(std::time::Instant::now);
+        // Measurement only (Area #3 piece 1, shadow mode): would a replay of the last search
+        // under this context-free key be valid now, and would it be faithful?
+        let replay_eligible = crate::meta::xdecl_census::on()
+            && !lean_only
+            && (norm.get().is_some()
+                || (local_insts.len() == 0
+                    && !cache_key_type.has_fvar()
+                    && !cache_key_type.has_expr_mvar()
+                    && !cache_key_type.has_level_mvar()));
+        let verdict = if replay_eligible {
+            cache::replay_shadow::validate(m, &cache_key)
+        } else {
+            None
+        };
+        let ngen0 = m.inner().with_state(|s| s.ngen().idx().clone());
+        let hb0 = slean_leanobj::abi::heartbeats();
+        if replay_eligible {
+            crate::meta::whnf_shadow::synth_shadow::REPLAY_EVENTS
+                .with(|r| *r.borrow_mut() = Some(Vec::new()));
+        }
         let searched = run_search(m);
+        if replay_eligible {
+            let events = crate::meta::whnf_shadow::synth_shadow::REPLAY_EVENTS
+                .with(|r| r.borrow_mut().take())
+                .unwrap_or_default();
+            let ngen1 = m.inner().with_state(|s| s.ngen().idx().clone());
+            let hb1 = slean_leanobj::abi::heartbeats();
+            let ns = census_t.map_or(0, |t| t.elapsed().as_nanos() as u64);
+            // `Some(None)`: stuck; `None`: not recordable (another exception, or an answer the key
+            // cannot carry over).
+            let mctx_now = m.mctx();
+            let result: Option<Option<Option<AbstractMVarsResult>>> = match &searched {
+                Ok(None) => Some(Some(None)),
+                Ok(Some(r)) => match (norm.get(), &mkey) {
+                    (Some(_), Some(k)) => k
+                        .key(mctx_now.clone(), r.expr())
+                        .map(|e| Some(Some(r.clone().with_expr(e)))),
+                    (Some(c), None) => {
+                        let e = slean_leanobj::abstract_::abstract_(r.expr(), c.idx2fvar());
+                        (!e.has_fvar()).then(|| Some(Some(r.clone().with_expr(e))))
+                    }
+                    (None, _) => Some(Some(Some(r.clone()))),
+                },
+                Err(e) if crate::meta::whnf_shadow::synth_shadow::is_lean_stuck(e) => Some(None),
+                Err(_) => None,
+            };
+            match result {
+                None => {
+                    cache::replay_shadow::forget(&cache_key);
+                    crate::meta::xdecl_census::record("replay/unrecordable", 0, 0, false, ns);
+                }
+                Some(result) => {
+                    let deps = m.inner().with_state(|s| s.recorded_deps().clone());
+                    let entry = cache::replay_shadow::Entry {
+                        events,
+                        ngen_delta: ngen1
+                            .to_u64()
+                            .unwrap_or(0)
+                            .saturating_sub(ngen0.to_u64().unwrap_or(0)),
+                        hb_delta: hb1.saturating_sub(hb0),
+                        result,
+                        deps,
+                    };
+                    cache::replay_shadow::judge_and_store(cache_key.clone(), verdict, entry, ns);
+                }
+            }
+        }
         if let Some(t0) = census_t {
             use lean_types::lean::metavar_context::LocalInstanceApi as _;
             let lctx = m.lctx().clone();
@@ -1318,6 +1384,14 @@ pub mod cache {
     }
 
     /// `validOptionAccesses opts log`.
+    pub(crate) fn valid_option_accesses_pub(opts: &Options, log: &RecordedDeps) -> bool {
+        valid_option_accesses(opts, log)
+    }
+
+    pub(crate) fn valid_env_deps_pub(env: &Environment, deps: &RecordedDeps) -> bool {
+        valid_env_deps(env, deps)
+    }
+
     fn valid_option_accesses(opts: &Options, log: &RecordedDeps) -> bool {
         log.options()
             .iter()
@@ -1337,6 +1411,184 @@ pub mod cache {
                     deps.base_change_log_pos(),
                     deps.base_const_gen().clone(),
                 ))
+    }
+
+    /// Measurement only (Area #3 piece 1, shadow mode): what a synth replay tier would hold for a
+    /// context-free key, whether a replay would validate before a search, and whether the search
+    /// then did exactly what the replay would have done.
+    pub(crate) mod replay_shadow {
+        use super::*;
+        use crate::meta::whnf_shadow::synth_shadow::ReplayEvent;
+        use lean_types::lean::meta::basic::{
+            AbstractMVarsResult, AbstractMVarsResultApi as _, SynthInstanceCacheEntry,
+            SynthInstanceCacheEntryApi as _, SynthInstanceCacheKey,
+        };
+
+        pub(crate) struct Entry {
+            pub(crate) events: Vec<ReplayEvent>,
+            pub(crate) ngen_delta: u64,
+            pub(crate) hb_delta: u64,
+            /// `None`: the search ended stuck.
+            pub(crate) result: Option<Option<AbstractMVarsResult>>,
+            pub(crate) deps: RecordedDeps,
+        }
+
+        thread_local! {
+            static TIER: std::cell::RefCell<std::collections::HashMap<SynthInstanceCacheKey, Entry>> =
+                std::cell::RefCell::new(std::collections::HashMap::new());
+        }
+
+        pub(crate) fn forget(key: &SynthInstanceCacheKey) {
+            TIER.with(|t| t.borrow_mut().remove(key));
+        }
+
+        fn same_entry(
+            a: &Option<SynthInstanceCacheEntry>,
+            b: &Option<SynthInstanceCacheEntry>,
+        ) -> bool {
+            match (a, b) {
+                (None, None) => true,
+                (Some(a), Some(b)) => {
+                    a.as_obj().ptr_eq(b.as_obj()) || same_result(a.result_q(), b.result_q())
+                }
+                _ => false,
+            }
+        }
+
+        fn same_abst(a: &AbstractMVarsResult, b: &AbstractMVarsResult) -> bool {
+            a.param_names().len() == b.param_names().len()
+                && a.param_names()
+                    .iter()
+                    .zip(b.param_names().iter())
+                    .all(|(x, y)| x == y)
+                && a.mvars().len() == b.mvars().len()
+                && a.mvars()
+                    .iter()
+                    .zip(b.mvars().iter())
+                    .all(|(x, y)| slean_leanobj::expr_eq::expr_equal(x, y))
+                && slean_leanobj::expr_eq::expr_equal(a.expr(), b.expr())
+        }
+
+        fn same_result(
+            a: &lean_types::Option<AbstractMVarsResult>,
+            b: &lean_types::Option<AbstractMVarsResult>,
+        ) -> bool {
+            match (a.get(), b.get()) {
+                (None, None) => true,
+                (Some(x), Some(y)) => same_abst(x, y),
+                _ => false,
+            }
+        }
+
+        /// `Some("valid")`: the tier holds an entry for `key` that would replay now (its recorded
+        /// dependencies hold and each nested lookup finds now what it found then); another
+        /// `Some`: why the entry it holds would not; `None`: it holds none.
+        pub(crate) fn validate(
+            m: &mut MetaM<'_>,
+            key: &SynthInstanceCacheKey,
+        ) -> Option<&'static str> {
+            let opts = m.options().clone();
+            let env = m.env();
+            let mut sim = m.with_state(|s| s.cache().synth_instance().clone());
+            TIER.with(|t| {
+                let t = t.borrow();
+                let e = t.get(key)?;
+                if !super::valid_option_accesses_pub(&opts, &e.deps) {
+                    return Some("replay/invalid_options");
+                }
+                if !super::valid_env_deps_pub(&env, &e.deps) {
+                    return Some("replay/invalid_env");
+                }
+                let not_stuck = |x: &SynthInstanceCacheEntry| {
+                    !x.result_q().get().is_some_and(super::is_stuck_value)
+                };
+                for ev in &e.events {
+                    match ev {
+                        ReplayEvent::Lookup(raw, norm, found) => {
+                            let cur = raw
+                                .as_ref()
+                                .and_then(|k| super::find_entry(&sim, &env, &opts, k))
+                                .filter(not_stuck)
+                                .or_else(|| {
+                                    norm.as_ref()
+                                        .and_then(|k| super::find_entry(&sim, &env, &opts, k))
+                                        .filter(not_stuck)
+                                });
+                            if !same_entry(&cur, found) {
+                                return Some(match (cur.is_some(), found.is_some()) {
+                                    (false, true) => "replay/invalid_hit_then_miss_now",
+                                    (true, false) => "replay/invalid_miss_then_hit_now",
+                                    _ => "replay/invalid_other_answer",
+                                });
+                            }
+                        }
+                        ReplayEvent::Add(k, x, _) => {
+                            sim = super::insert_entry(sim.clone(), k.clone(), x.clone());
+                        }
+                    }
+                }
+                Some("valid")
+            })
+        }
+
+        fn same_but_heartbeats(old: &Entry, new: &Entry) -> bool {
+            if old.ngen_delta != new.ngen_delta {
+                return false;
+            }
+            let res_eq = match (&old.result, &new.result) {
+                (None, None) => true,
+                (Some(None), Some(None)) => true,
+                (Some(Some(a)), Some(Some(b))) => same_abst(a, b),
+                _ => false,
+            };
+            res_eq
+                && old.events.len() == new.events.len()
+                && old
+                    .events
+                    .iter()
+                    .zip(new.events.iter())
+                    .all(|(a, b)| match (a, b) {
+                        (ReplayEvent::Lookup(_, _, x), ReplayEvent::Lookup(_, _, y)) => {
+                            x.is_some() == y.is_some()
+                        }
+                        (ReplayEvent::Add(_, _, p), ReplayEvent::Add(_, _, q)) => p == q,
+                        _ => false,
+                    })
+        }
+
+        pub(crate) fn judge_and_store(
+            key: SynthInstanceCacheKey,
+            verdict: Option<&'static str>,
+            entry: Entry,
+            ns: u64,
+        ) {
+            let class = TIER.with(|t| {
+                let t = t.borrow();
+                match (verdict, t.get(&key)) {
+                    (Some("valid"), Some(old)) => {
+                        if !same_but_heartbeats(old, &entry) {
+                            if old.ngen_delta != entry.ngen_delta {
+                                "replay/valid_UNFAITHFUL_ngen"
+                            } else {
+                                "replay/valid_UNFAITHFUL_other"
+                            }
+                        } else if old.hb_delta == entry.hb_delta {
+                            "replay/valid_faithful"
+                        } else if entry.hb_delta < old.hb_delta {
+                            "replay/valid_hb_now_lower"
+                        } else {
+                            "replay/valid_hb_now_higher"
+                        }
+                    }
+                    (Some(r), _) if r != "valid" => r,
+                    _ => "replay/first",
+                }
+            });
+            crate::meta::xdecl_census::record(class, 0, 0, false, ns);
+            TIER.with(|t| {
+                t.borrow_mut().insert(key, entry);
+            });
+        }
     }
 
     /// Measurement only: why a query missed both tiers.
