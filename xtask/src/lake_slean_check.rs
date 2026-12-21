@@ -6243,11 +6243,151 @@ pub fn run(args: &Args) -> Result<(), String> {
         sa_wrong.is_empty(),
         sa_wrong.join("\n"),
     );
+    // 91. A build restores from the artifact cache the version of a module its source has (spec
+    // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
+    let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;
+    step(
+        91,
+        "a module of the version its source has is restored (FR60)",
+        versions_wrong.is_empty(),
+        versions_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// Step 91 (spec 031 FR60): what a build gives of a module `Rp.B` edited to and fro, its public part
+/// the same each time, against stock Lake's and the source's value: the body of its public
+/// definition; a private definition's, in the package itself and in a dependency; and two
+/// checkouts of the package sharing one artifact cache, the last build a clean one. Each with
+/// neither setting of Lake's artifact cache (slean's sharing, FR105) and with
+/// `LAKE_ARTIFACT_CACHE=true`. Compared: what the package's program prints, and what a module's
+/// `#eval` printed, when that module was built or replayed (one restored from the cache prints
+/// nothing, stock Lake's neither, which happens only with the setting on). What differs or is wrong.
+///
+/// Red first: the cache's copy was named by the public part's hash alone, so a version was not
+/// saved when another one with the same public part was, and that one was restored in its place:
+/// the build of 20 after 10, 20 and 10 printed 10.
+fn restored_versions(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const PUBLIC_BODY: &str = "module\n\npublic def limit : Nat := {n}\n";
+    const PRIVATE: &str = "module\n\ndef hidden : Nat := {n}\n\npublic def limit : Nat := hidden\n";
+    /// One build: the checkout, the value its source has, and whether from a clean checkout.
+    type Build = (&'static str, u32, bool);
+    let to_and_fro: &[Build] = &[
+        ("w", 10, false),
+        ("w", 20, false),
+        ("w", 10, false),
+        ("w", 20, false),
+    ];
+    let cases: [(&str, &str, &str, &[Build]); 4] = [
+        ("a public definition's body", "", PUBLIC_BODY, to_and_fro),
+        ("a private definition's body", "", PRIVATE, to_and_fro),
+        ("a dependency's module", "dep", PUBLIC_BODY, to_and_fro),
+        (
+            "two checkouts",
+            "",
+            PUBLIC_BODY,
+            &[
+                ("one", 10, false),
+                ("two", 20, false),
+                ("one", 20, false),
+                ("two", 10, false),
+                ("two", 20, true),
+            ],
+        ),
+    ];
+    let lib = "\n[[lean_lib]]\nname = \"Rp\"\nroots = [\"Rp.B\"]\n";
+    let root = "name = \"w\"\ndefaultTargets = [\"Show\", \"w\"]\n\n[[lean_lib]]\nname = \"Show\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n";
+    // What the `#eval` and the program print after each build of a case, on one side.
+    let printed = |side: &str,
+                   cache: Option<&str>,
+                   dep: &str,
+                   source: &str,
+                   builds: &[Build]|
+     -> Result<Vec<(Option<String>, String)>, String> {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let lake_cache = base.join("lake-cache").to_string_lossy().into_owned();
+        let mut env = vec![
+            sysroot,
+            ("LAKE_CACHE_DIR", lake_cache.as_str()),
+            ("SLEAN_LAKE_SHARE", "1"),
+        ];
+        env.extend(cache.map(|v| ("LAKE_ARTIFACT_CACHE", v)));
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        let mut out = Vec::new();
+        for (checkout, n, clean) in builds {
+            let d = base.join(checkout);
+            if *clean {
+                let _ = std::fs::remove_dir_all(d.join(".lake"));
+            }
+            if dep.is_empty() {
+                write(&d.join("lakefile.toml"), &format!("{root}{lib}"))?;
+            } else {
+                let require = format!("\n[[require]]\nname = \"{dep}\"\npath = \"{dep}\"\n");
+                write(&d.join("lakefile.toml"), &format!("{root}{require}"))?;
+                write(
+                    &d.join(dep).join("lakefile.toml"),
+                    &format!("name = \"{dep}\"\n{lib}"),
+                )?;
+            }
+            write(
+                &d.join(dep).join("Rp/B.lean"),
+                &source.replace("{n}", &n.to_string()),
+            )?;
+            write(&d.join("Show.lean"), "import Rp.B\n\n#eval limit\n")?;
+            write(
+                &d.join("Main.lean"),
+                "import Rp.B\n\ndef main : IO Unit := IO.print limit\n",
+            )?;
+            let build = run_in(&d, lake, &["build"], &env)?;
+            let run = run_in(&d, lake, &["-q", "exe", "w"], &env)?;
+            let eval = format!("{}{}", build.out, build.err)
+                .lines()
+                .find_map(|l| l.split_once("Show.lean:3:0: ").map(|(_, v)| v.to_string()));
+            out.push((
+                eval,
+                match (build.code, run.code) {
+                    (0, 0) => run.out,
+                    (b, r) => format!("exit {b}, {r}:\n{}{}{}", build.err, run.out, run.err),
+                },
+            ));
+        }
+        Ok(out)
+    };
+    let mut wrong = Vec::new();
+    for (what, dep, source, builds) in cases {
+        for cache in [None, Some("true")] {
+            let slean = printed("slean", cache, dep, source, builds)?;
+            let stock = printed("stock", cache, dep, source, builds)?;
+            for (i, (checkout, n, _)) in builds.iter().enumerate() {
+                let n = n.to_string();
+                let right = |(eval, program): &(Option<String>, String)| {
+                    *program == n && eval.as_ref().map_or(cache.is_some(), |v| *v == n)
+                };
+                if !right(&slean[i]) || !right(&stock[i]) {
+                    wrong.push(format!(
+                        "{what}, LAKE_ARTIFACT_CACHE {}, build {} ({checkout}, whose source says \
+                         {n}): slean's `#eval` and program printed {:?}, stock Lake's {:?}",
+                        cache.unwrap_or("unset"),
+                        i + 1,
+                        slean[i],
+                        stock[i]
+                    ));
+                }
+            }
+        }
+    }
+    Ok(wrong)
 }
 
 /// What `lean --lake-worker` answered one request (spec 031 FR66's protocol).

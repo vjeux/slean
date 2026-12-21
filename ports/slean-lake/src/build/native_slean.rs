@@ -5,6 +5,7 @@
 //! places it); its artifacts are that file, hashed as its parts (the `.olean` files' bytes), so
 //! that the traces are Lake's and importers' `--setup` names the file in Lake's shape.
 
+use crate::build::module_hash::{ModuleHash, PartHash};
 use crate::config::module as md;
 use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
@@ -139,7 +140,7 @@ pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
 /// records them for the module's content id ([`recorded_part_hashes`]); else from the store's
 /// table of them (Lake's hashes of the parts' bytes, recorded when the store was written: what a
 /// rehash computes); else, for a store written before the table, hashed from the decoded parts.
-pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, u64>, String> {
+pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, PartHash>, String> {
     let trace = path(&md::trace_file(m.clone()));
     // (The module's content id is read only for a trace that records one: spec 031 FR85 step 2.1.)
     let id = || module_id(held, name);
@@ -147,7 +148,10 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, u
         return Ok(p);
     }
     if let Some(t) = slean_pack::local_pack::part_hashes_of_held(held, name) {
-        return Ok(t.into_iter().map(|(s, h)| (s.to_string(), h)).collect());
+        return Ok(t
+            .into_iter()
+            .map(|(s, h)| (s.to_string(), PartHash::new(h)))
+            .collect());
     }
     // Decoding runs on a thread of its own, outside the build's workers: a decoder using rayon's
     // pool from a worker that is one of its threads may run another build job meanwhile, one that
@@ -160,7 +164,12 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, u
     })??;
     Ok(files
         .iter()
-        .map(|(s, b)| (s.to_string(), crate::build::trace::of_bytes(b)))
+        .map(|(s, b)| {
+            (
+                s.to_string(),
+                PartHash::new(crate::build::trace::of_bytes(b)),
+            )
+        })
         .collect())
 }
 
@@ -186,7 +195,7 @@ fn recorded_part_hashes(
     trace_file: &Path,
     id: impl FnOnce() -> Result<[u8; 16], String>,
     own: bool,
-) -> Result<Option<HashMap<String, u64>>, String> {
+) -> Result<Option<HashMap<String, PartHash>>, String> {
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
     let text = match slean_pack::lake_traces::get(trace_file) {
         Some(r) => String::from_utf8_lossy(&r.data).into_owned(),
@@ -226,27 +235,16 @@ fn recorded_part_hashes(
         None if own => return Ok(None),
         None => {}
     }
-    let mut out = HashMap::new();
-    let mut add = |v: &serde_json::Value| -> Option<()> {
-        let (h, ext) = v.as_str()?.split_once('.')?;
-        out.insert(
-            format!(".{ext}"),
-            crate::build::trace::of_hex_opt(h.as_bytes())?,
-        );
-        Some(())
-    };
     let recorded = (|| {
-        for v in o.get("o")?.as_array()? {
-            add(v)?;
-        }
-        for k in ["rs", "r"] {
-            if let Some(v) = o.get(k) {
-                add(v)?;
-            }
-        }
-        Some(())
+        let others = ["rs", "r"].iter().filter_map(|k| o.get(*k));
+        o.get("o")?
+            .as_array()?
+            .iter()
+            .chain(others)
+            .map(|v| PartHash::of_record(v).map(|(h, ext)| (format!(".{ext}"), h)))
+            .collect()
     })();
-    Ok(recorded.map(|()| out))
+    Ok(recorded)
 }
 
 /// spec 017 FR45: module `m`'s own `.slean`, when it is held in its own file (not in a store,
@@ -258,11 +256,11 @@ pub fn own_file(m: &Obj) -> Option<PathBuf> {
     }
 }
 
-/// spec 017 FR45: the artifact cache's copy of a module held in its own `.slean`, in the cache's
-/// artifact directory `dir`, named by its `.olean` part's hash (`<hash>.slean`), where stock Lake
-/// saves the `.olean` file as `<hash>.olean`.
-pub fn cached_file(dir: &Path, olean_hash: u64) -> PathBuf {
-    dir.join(format!("{olean_hash:016x}.slean"))
+/// spec 031 FR60 (DIFFERENCES.md: Lake's artifact cache holds `.slean` files): the artifact cache's
+/// copy, in its artifact directory `dir`, of a module held in its own `.slean`: named by the hash of
+/// the whole module, so that each version of it has a file of its own.
+pub fn cached_file(dir: &Path, module: &ModuleHash) -> PathBuf {
+    dir.join(format!("{module}.slean"))
 }
 
 /// `held`'s path as Lean's `FilePath`.
@@ -274,19 +272,34 @@ pub fn held_file(held: &Held) -> FilePath {
 mod tests {
     use super::*;
 
-    /// spec 031 FR60: a native module's `.slean` is cached under its `.olean` part's hash, in the
-    /// cache's artifact directory, where stock Lake caches the `.olean` as `<hash>.olean`.
+    /// spec 031 FR60: two versions of a module with one public part and other private parts are two
+    /// files of the artifact cache: named by the `.olean` part alone, the second was never saved and
+    /// the first was restored in its place.
     #[test]
-    fn cached_slean_files_are_named_by_the_olean_part_hash() {
-        let dir = std::path::Path::new("/c/artifacts");
+    fn cached_slean_files_are_named_by_all_their_parts() {
+        let dir = Path::new("/c/artifacts");
+        let version = |private: u64| {
+            let outputs = serde_json::json!({
+                "m": true,
+                "o": [
+                    "3e6e28f822f4d526.olean",
+                    "0d41fd905f605c9f.olean.server",
+                    format!("{private:016x}.olean.private"),
+                ],
+                "rs": "a3ffc5d8d85b838c.ir.sig",
+                "r": "fca1cdad70b82118.ir",
+                "i": "78d3bc6922cd13a4.ilean",
+            });
+            cached_file(dir, &ModuleHash::of_outputs(&outputs).unwrap())
+        };
         assert_eq!(
-            super::cached_file(dir, 0x0546_9c2b_3dd9_b5fc),
-            dir.join("05469c2b3dd9b5fc.slean")
+            version(0x8b05),
+            dir.join(
+                "3e6e28f822f4d526-0d41fd905f605c9f-0000000000008b05-a3ffc5d8d85b838c-\
+                 fca1cdad70b82118-78d3bc6922cd13a4.slean"
+            )
         );
-        assert_eq!(
-            super::cached_file(dir, 1),
-            dir.join("0000000000000001.slean")
-        );
+        assert_ne!(version(0x8b05), version(0x8b06));
     }
 
     /// spec 017 FR45: a natively held module's part hashes come from its trace's outputs descriptor
@@ -318,8 +331,8 @@ mod tests {
             .unwrap()
             .expect("recorded");
         assert_eq!(p.len(), 5);
-        assert_eq!(p[".olean.private"], 3);
-        assert_eq!(p[".ir"], 5);
+        assert_eq!(p[".olean.private"].lake(), 3);
+        assert_eq!(p[".ir"].lake(), 5);
         // A trace without the content id: a CDN install's, taken for a module a store holds, not
         // for a module's own `.slean` (Lake's tests/lake/tests/rebuild: the previous build's trace).
         write(None);
