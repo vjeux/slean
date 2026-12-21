@@ -139,7 +139,7 @@ struct OracleArgs {
     #[arg(long)]
     lean_version: Option<String>,
     /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
-    #[arg(long)]
+    #[arg(long, alias = "stock")]
     reference: Option<PathBuf>,
     /// Accept a reference toolchain that is not the v4.36.0 release.
     #[arg(long)]
@@ -310,7 +310,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for c in corpora::all() {
             println!("{:<12} {}", c.name(), c.description());
         }
+        println!(
+            "{:<12} {}",
+            "soundness-corpus",
+            "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)"
+        );
+        println!(
+            "{:<12} {}",
+            "soundness-fuzz",
+            "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)"
+        );
         return Ok(());
+    }
+    if a.corpus == "soundness-corpus" {
+        return crate::soundness_corpus::run_corpus(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            &a.filter,
+        );
+    }
+    if a.corpus == "soundness-fuzz" {
+        return crate::soundness_corpus::run_fuzz(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.repeat,
+        );
     }
     if a.corpus == "diff" {
         let [x, y] = a.files.as_slice() else {

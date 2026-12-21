@@ -1,0 +1,6 @@
+{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"}}}
+{"in":1,"str":{"pre":0,"str":"BadLoose"}}
+{"ie":0,"sort":0}
+{"ie":1,"bvar":0}
+{"ie":2,"forallE":{"name":0,"type":1,"body":0,"binderInfo":"default"}}
+{"inductive":{"types":[{"name":1,"levelParams":[],"type":2,"numParams":0,"numIndices":0,"all":[1],"ctors":[],"numNested":0,"isRec":false,"isUnsafe":false,"isReflexive":false}],"ctors":[],"recs":[]}}
