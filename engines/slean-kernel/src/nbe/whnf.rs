@@ -325,6 +325,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Delta: the value with its head definition unfolded (`unfold_definition`).
     pub(super) fn unfold(&mut self, v: V) -> R<Option<V>> {
+        self.unfold_with(v, None)
+    }
+
+    /// [`Vk::unfold`] of `v`; `known`: the declaration of its head, when the caller found it
+    /// ([`Vk::delta_info`] of `v`), which its unfolding then does not look up again.
+    pub(super) fn unfold_with(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<V>> {
         let m = self.memo(v).unfold;
         if m == NO_UNFOLD {
             return Ok(None);
@@ -335,7 +341,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             return Ok(Some(m));
         }
-        let r = self.unfold_miss(v)?;
+        let r = self.unfold_miss(v, known)?;
         stat!(self.unfolds);
         self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
         Ok(r)
@@ -351,13 +357,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn unfold_miss(&mut self, v: V) -> R<Option<V>> {
+    fn unfold_miss(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<V>> {
         self.tick()?;
         let Some((c, ls, _)) = self.const_head(v) else {
             return Ok(None);
         };
-        let Some((d, _)) = self.delta_info(v) else {
-            return Ok(None);
+        let d = match known {
+            Some(d) => d,
+            None => match self.delta_info(v) {
+                Some((d, _)) => d,
+                None => return Ok(None),
+            },
         };
         if self.diag_unfolds.is_some() {
             self.count_unfold(v);
