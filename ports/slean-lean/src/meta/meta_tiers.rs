@@ -172,13 +172,14 @@ pub(super) fn lean_infer_insert(
 
 /// `cached? useCache e` (spec 027 FR43): Meta's `whnf` result for the closed term `e` in the
 /// current configuration, from its cache as the question found it plus the question's own
-/// entries, as the engine's term. `None` outside `diagnostics`, under a custom `canUnfold?`
+/// entries, as the engine's term. `None` where no unfolding is counted (outside `diagnostics`, or
+/// in what `realizeValue` works out in a cache of its own), under a custom `canUnfold?`
 /// (`useWHNFCache` keeps nothing then), and for a result the decoder cannot express.
 pub(super) fn lean_whnf_cached(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> Option<ExprId> {
-    if chk.ctx.custom_can_unfold.is_some() {
+    if chk.ctx.custom_can_unfold.is_some() || chk.unfolds.is_none() {
         return None;
     }
     let mut t = chk.ctx.meta_tiers.take()?;
@@ -202,7 +203,7 @@ pub(super) fn lean_whnf_insert(
     e: ExprId,
     r: ExprId,
 ) {
-    if chk.ctx.custom_can_unfold.is_some() {
+    if chk.ctx.custom_can_unfold.is_some() || chk.unfolds.is_none() {
         return;
     }
     let Some(mut t) = chk.ctx.meta_tiers.take() else {

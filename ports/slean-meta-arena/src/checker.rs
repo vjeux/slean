@@ -297,6 +297,10 @@ pub struct Checker<'a, C = Kernel> {
     /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
     /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
     pub unfolds: Option<FxHashMap<NameId, u64>>,
+    /// Whether the kept `whnf` results of closed terms answer while unfoldings are counted: those
+    /// of the run a question repeats under `diagnostics`, which Meta's cache would hold (spec 027
+    /// FR43).
+    pub repeats_run: bool,
     /// The `let` variables that reduced to their values while `Some` (Meta's
     /// `withTrackingZetaDelta`'s `zetaDeltaFVarIds`, for `letToHave`).
     pub zeta_track: Option<rustc_hash::FxHashSet<u32>>,
@@ -463,6 +467,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ticks: 0,
             max_ticks: 0,
             unfolds: None,
+            repeats_run: false,
             zeta_track: None,
             eager_reduce: false,
             caches: Box::default(),
@@ -2055,7 +2060,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let diag = self.unfolds.is_some();
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
-        if cacheable && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw()) {
+        // spec 027 FR43: under `diagnostics`, Meta's own `whnf` cache answers a closed term, as
+        // `whnfImp`'s `cached?` does: reduced again its unfoldings would count again. The engine's
+        // do not: they also keep what Meta works out in caches apart (`realizeValue`'s) or has
+        // dropped since.
+        let lean_cache = diag && cacheable;
+        if lean_cache && let Some(r) = C::lean_whnf_cached(self, e) {
+            return Ok(r);
+        }
+        if cacheable
+            && (!diag || self.repeats_run)
+            && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw())
+        {
             // Meta caches `whnf` only for terms without free variables: replay names and
             // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5). A context that does not
             // follow Meta's caches replays the names of every hit, its cache's hits and misses
@@ -2069,15 +2085,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     C::whnf_enter(self, self.whnf_depth)?;
                 }
             }
-            return Ok(r);
-        }
-        // spec 027 FR43: under `diagnostics`, Meta's own `whnf` cache answers a closed term the
-        // engine's caches do not hold (they may have been dropped since an earlier question of
-        // the declaration filed it there), as `whnfImp`'s `cached?` does: reduced again, its
-        // unfoldings would count again.
-        let lean_cache = diag && cacheable;
-        if lean_cache && let Some(r) = C::lean_whnf_cached(self, e) {
-            self.caches.whnf.insert(e.raw(), (r, 0, 0));
             return Ok(r);
         }
         // spec 027 FR32: a term with metavariables, which Meta reduces again each time, reduces

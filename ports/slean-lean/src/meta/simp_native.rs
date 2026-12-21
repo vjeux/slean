@@ -90,7 +90,7 @@ impl Before {
         let m = sm.meta_m();
         let mctx = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
-        let tiers = meta_tiers::MetaTiers::of(m, true, false);
+        let tiers = meta_tiers::MetaTiers::of(m, true, m.inner().is_diagnostics_enabled());
         let lean =
             synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
         let (num_steps, cache) = sm.with_simp_state(|s| {

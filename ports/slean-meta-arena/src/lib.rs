@@ -2283,6 +2283,13 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// Whether the engine follows Meta's `funInfo` cache, computing a function's information where
+    /// that cache misses: with [`ArenaCtx::follows_lean_caches`], and under `diagnostics`, whose
+    /// counts include the unfoldings that computation does (`outParam` in a binder's type).
+    fn follows_lean_fun_info(&self) -> bool {
+        self.follows_lean_caches()
+    }
+
     /// Whether Meta's `inferType` cache holds `e` under the current configuration
     /// (`checkInferTypeCache`'s lookup), as the question found it.
     fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {
