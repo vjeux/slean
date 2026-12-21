@@ -703,7 +703,7 @@ pub(crate) struct Vk<
     session: usize,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
-    infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 2],
+    infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 3],
     deq_memo: MemoMap<(u32, u32), bool>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
     /// the store's (keyed by [`BaseExprId`] so overlay terms cannot enter at compile time), kept
@@ -1124,6 +1124,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             infer_memo: [
                 MemoMap::with_capacity(1 << 10),
                 MemoMap::with_capacity(1 << 10),
+                MemoMap::with_capacity(1 << 10),
             ],
             deq_memo: MemoMap::with_capacity(1 << 10),
             support_memo: FxHashMap::default(),
@@ -1313,6 +1314,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.deq_memo.reset(keep / 2);
         self.infer_memo[0].reset(keep);
         self.infer_memo[1].reset(keep / 2);
+        self.infer_memo[2].reset(keep / 2);
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }
@@ -1564,6 +1566,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("eval", self.eval_memo.bytes()),
             ("infer", self.infer_memo[0].bytes()),
             ("infer-only", self.infer_memo[1].bytes()),
+            ("infer-query", self.infer_memo[2].bytes()),
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
             ("subst", map(&self.sub_index)),
