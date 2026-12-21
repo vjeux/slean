@@ -610,15 +610,16 @@ pub fn with_cacheable(c: &ParserContext, cc: CacheableParserContext) -> ParserCo
 /// `lean_apply_1` consumes it: `withPosition`'s `f` captures the state (for its position), and
 /// alive during `p` it would share the state, so that each push and parser-cache insert of `p`
 /// copied the whole syntax stack and cache (a list of n structure instances parsed in O(n²)).
+#[lean_obj::lean_export("Lean.Parser.adaptCacheableContextFn")]
 pub fn adapt_cacheable_context_fn(
     f: lean_obj::closure::Closure,
     p: lean_obj::closure::Closure,
-    c: &ParserContext,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(c).clone().into_obj()));
+    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(&c).clone().into_obj()));
     drop(f);
-    run_owned(p, with_cacheable(c, cc), s)
+    run_owned(p, with_cacheable(&c, cc), s)
 }
 
 /// `{ s with stxStack.drop := d }`.
@@ -688,6 +689,7 @@ pub fn adapt_uncacheable_context_fn(
 }
 
 /// `withCacheFn parserName p c s`, `p` and `c` handed on as compiled Lean hands them on.
+#[lean_obj::lean_export("Lean.Parser.withCacheFn")]
 pub fn with_cache_fn(
     parser_name: Name,
     p: lean_obj::closure::Closure,

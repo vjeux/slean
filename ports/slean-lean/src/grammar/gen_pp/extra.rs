@@ -158,7 +158,7 @@ pub fn with_set_option_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Res
 pub fn adapt_cacheable_context_formatter(m: &mut FormatterM<'_>, f: Obj, p1: Obj) -> Result<(),
         Exception> { crate::pp::entries::with_fn_formatter(m, &{ let a0 = f.clone();
         Closure::from_fn_with(vec![Value::into_obj(a0)], 3, |caps: &[Obj],
-        xs: Vec<Obj>| crate::parser::safe::entries::adapt_cacheable_context_fn(::lean_obj::retype(caps[0].clone()),
+        xs: Vec<Obj>| crate::parser::safe::types::adapt_cacheable_context_fn(::lean_obj::retype(caps[0].clone()),
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
@@ -307,7 +307,7 @@ pub fn lean_pp_real_fill_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(),
 pub fn adapt_cacheable_context_parenthesizer(m: &mut ParenthesizerM<'_>, f: Obj, p1: Obj) -> Result<(),
         Exception> { crate::pp::paren_entries::with_fn_parenthesizer(m, &{ let a0 = f.clone();
         Closure::from_fn_with(vec![Value::into_obj(a0)], 3, |caps: &[Obj],
-        xs: Vec<Obj>| crate::parser::safe::entries::adapt_cacheable_context_fn(::lean_obj::retype(caps[0].clone()),
+        xs: Vec<Obj>| crate::parser::safe::types::adapt_cacheable_context_fn(::lean_obj::retype(caps[0].clone()),
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
@@ -419,7 +419,7 @@ pub fn many1_indent_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exce
 pub fn with_cache_parenthesizer(m: &mut ParenthesizerM<'_>, parser_name: Name, p1: Obj) -> Result<(),
         Exception> { crate::pp::paren_entries::with_fn_parenthesizer(m, &{ let a0 = parser_name.clone();
         Closure::from_fn_with(vec![Value::into_obj(a0)], 3, |caps: &[Obj],
-        xs: Vec<Obj>| crate::parser::safe::entries::with_cache_fn(::lean_obj::retype(caps[0].clone()),
+        xs: Vec<Obj>| crate::parser::safe::types::with_cache_fn(::lean_obj::retype(caps[0].clone()),
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
@@ -751,7 +751,7 @@ pub fn symbol_formatter(m: &mut FormatterM<'_>, sym: LString) -> Result<(),
 pub fn with_cache_formatter(m: &mut FormatterM<'_>, parser_name: Name, p1: Obj) -> Result<(),
         Exception> { crate::pp::entries::with_fn_formatter(m, &{ let a0 = parser_name.clone();
         Closure::from_fn_with(vec![Value::into_obj(a0)], 3, |caps: &[Obj],
-        xs: Vec<Obj>| crate::parser::safe::entries::with_cache_fn(::lean_obj::retype(caps[0].clone()),
+        xs: Vec<Obj>| crate::parser::safe::types::with_cache_fn(::lean_obj::retype(caps[0].clone()),
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 

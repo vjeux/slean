@@ -95,9 +95,9 @@ fn adapt_context_fns_release_their_function_before_the_parser() {
                 s,
             )
         } else {
-            entries::adapt_cacheable_context_fn(
-                f.into_obj(),
-                p.into_obj(),
+            slean_lean::parser::safe::types::adapt_cacheable_context_fn(
+                f,
+                p,
                 placeholder_context(),
                 s,
             )
@@ -138,14 +138,10 @@ fn combinators_hand_on_their_closures_and_context() {
         })
     };
     let (p, q, n) = (probe("p"), probe("q"), probe("n"));
-    let _ = entries::andthen_fn(
-        p.into_obj(),
-        q.into_obj(),
-        placeholder_context(),
-        empty_state(),
-    );
+    use slean_lean::parser::safe::basic::{andthen_fn, node_fn};
+    let _ = andthen_fn(p, q, placeholder_context(), empty_state());
     let kind = <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous();
-    let _ = entries::node_fn(kind, n.into_obj(), placeholder_context(), empty_state());
+    let _ = node_fn(kind, n, placeholder_context(), empty_state());
     assert_eq!(*seen.borrow(), vec![("p", 2), ("q", 1), ("n", 1)]);
 }
 

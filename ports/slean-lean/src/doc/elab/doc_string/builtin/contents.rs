@@ -47,7 +47,7 @@ fn then(p: Obj, q: Obj) -> Obj {
 
 /// `whitespace >> rest`, as compiled: `andthenFn whitespace rest c s`.
 fn after_whitespace(rest: &Obj, c: ParserContext, s: ParserState) -> ParserState {
-    crate::parser::safe::entries::andthen_fn(paps::whitespace().into_obj(), rest.clone(), c, s)
+    crate::parser::safe::basic::andthen_fn(paps::whitespace(), lean_obj::retype(rest.clone()), c, s)
 }
 
 /// `sepBy1Fn false (nodeFn nullKind item) (symbolFn ",")`.
@@ -105,5 +105,5 @@ pub fn given_instance_contents(c: ParserContext, s: ParserState) -> ParserState 
 /// `assertTermContents`: `whitespace >> termParser.fn`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents")]
 pub fn assert_term_contents(c: ParserContext, s: ParserState) -> ParserState {
-    crate::parser::safe::entries::andthen_fn(paps::whitespace().into_obj(), term_fn(), c, s)
+    crate::parser::safe::basic::andthen_fn(paps::whitespace(), lean_obj::retype(term_fn()), c, s)
 }

@@ -199,6 +199,7 @@ pub fn check_stack_top(p: Closure, msg: LString) -> Parser {
 
 /// `andthenFn p q c s`.
 /// spec 023 FR91: closures and context handed on as compiled Lean does (callers that keep clone).
+#[lean_obj::lean_export("Lean.Parser.andthenFn")]
 pub fn andthen_fn(p: Closure, q: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let s = run_owned(p, c.clone(), s);
     if has_error(&s) { s } else { run_owned(q, c, s) }
@@ -230,6 +231,7 @@ pub fn andthen(p: &Parser, q: &Parser) -> Parser {
 }
 
 /// `nodeFn n p c s`.
+#[lean_obj::lean_export("Lean.Parser.nodeFn")]
 pub fn node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let s = run_owned(p, c, s);
@@ -237,6 +239,7 @@ pub fn node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserS
 }
 
 /// `trailingNodeFn n p c s`.
+#[lean_obj::lean_export("Lean.Parser.trailingNodeFn")]
 pub fn trailing_node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let s = run_owned(p, c, s);
@@ -420,24 +423,7 @@ pub fn merge_or_else_errors(
     set_error(s, e)
 }
 
-/// `OrElseOnAntiquotBehavior`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(u8)]
-pub enum OrElseOnAntiquotBehavior {
-    AcceptLhs = 0,
-    TakeLongest = 1,
-    Merge = 2,
-}
-
-impl OrElseOnAntiquotBehavior {
-    pub fn of(b: u8) -> Self {
-        match b {
-            0 => OrElseOnAntiquotBehavior::AcceptLhs,
-            1 => OrElseOnAntiquotBehavior::TakeLongest,
-            _ => OrElseOnAntiquotBehavior::Merge,
-        }
-    }
-}
+pub use lean_types::lean::parser::basic::OrElseOnAntiquotBehavior;
 
 /// `stx.isAntiquots`.
 pub fn is_antiquots(stx: &Syntax) -> bool {
@@ -522,6 +508,7 @@ pub fn orelse_fn_core(
 }
 
 /// `orelseFn p q c s`.
+#[lean_obj::lean_export("Lean.Parser.orelseFn")]
 pub fn orelse_fn(p: Closure, q: Closure, c: ParserContext, s: ParserState) -> ParserState {
     orelse_fn_core(p, q, OrElseOnAntiquotBehavior::Merge, c, s)
 }
@@ -622,6 +609,7 @@ pub fn recover(parser: &Parser, handler: Parser) -> Parser {
 }
 
 /// `optionalFn p c s`.
+#[lean_obj::lean_export("Lean.Parser.optionalFn")]
 pub fn optional_fn(p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = state_pos(&s);
@@ -3120,6 +3108,7 @@ pub fn mk_antiquot(nm: &LString, kind: &Name, anonymous: bool, is_pseudo_kind: b
 }
 
 /// `withAntiquotFn antiquotP p antiquotBehavior c s`.
+#[lean_obj::lean_export("Lean.Parser.withAntiquotFn", boxed, repr(x2 = u8))]
 pub fn with_antiquot_fn(
     antiquot_p: Closure,
     p: Closure,

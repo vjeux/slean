@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use super::basic::{self as b, LeadingIdentBehavior as Lib, OrElseOnAntiquotBehavior as Oeb};
+use super::basic::{self as b, LeadingIdentBehavior as Lib};
 use super::imports as imp;
 use super::types::{self as t, pos_usize};
 use lean_obj::closure::Closure;
@@ -36,23 +36,8 @@ fn lib(x: LeadingIdentBehavior) -> Lib {
     Lib::of(x as u8)
 }
 
-fn oeb(x: OrElseOnAntiquotBehavior) -> Oeb {
-    Oeb::of(x as u8)
-}
-
 // ---------------------------------------------------------------------------------------------
 // Lean.Parser.Types
-
-/// `Lean.Parser.adaptCacheableContextFn`.
-#[lean_obj::lean_export("Lean.Parser.adaptCacheableContextFn")]
-pub fn adapt_cacheable_context_fn(
-    x0: Obj,
-    x1: Obj,
-    x2: ParserContext,
-    x3: ParserState,
-) -> ParserState {
-    t::adapt_cacheable_context_fn(cl(x0), cl(x1), &x2, x3)
-}
 
 /// `Lean.Parser.adaptUncacheableContextFn`.
 #[lean_obj::lean_export("Lean.Parser.adaptUncacheableContextFn")]
@@ -284,12 +269,6 @@ pub fn with_cache(x0: Name, x1: Parser) -> Parser {
     b::with_fn(|f| imp::with_cache_fn_pap(x0.into_obj(), f.into_obj()), x1)
 }
 
-/// `Lean.Parser.withCacheFn`.
-#[lean_obj::lean_export("Lean.Parser.withCacheFn")]
-pub fn with_cache_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
-    t::with_cache_fn(x0, cl(x1), x2, x3)
-}
-
 /// `Lean.Parser.withFn f p`.
 pub fn with_fn(x0: Obj, x1: Parser) -> Parser {
     let f = cl(x0);
@@ -316,12 +295,6 @@ pub fn with_reset_cache_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> Parse
 #[lean_obj::lean_export("Lean.Parser.andthen")]
 pub fn andthen(x0: Parser, x1: Parser) -> Parser {
     b::andthen(&x0, &x1)
-}
-
-/// `Lean.Parser.andthenFn`.
-#[lean_obj::lean_export("Lean.Parser.andthenFn")]
-pub fn andthen_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
-    b::andthen_fn(cl(x0), cl(x1), x2, x3)
 }
 
 /// `Lean.Parser.andthenInfo`.
@@ -651,12 +624,6 @@ pub fn node(x0: Name, x1: Parser) -> Parser {
     b::node(&x0, &x1)
 }
 
-/// `Lean.Parser.nodeFn`.
-#[lean_obj::lean_export("Lean.Parser.nodeFn")]
-pub fn node_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
-    b::node_fn(x0, cl(x1), x2, x3)
-}
-
 /// `Lean.Parser.nodeInfo`.
 #[lean_obj::lean_export("Lean.Parser.nodeInfo")]
 pub fn node_info(x0: Name, x1: ParserInfo) -> ParserInfo {
@@ -716,12 +683,6 @@ pub fn num_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::num_lit_fn(&x0, x1)
 }
 
-/// `Lean.Parser.optionalFn`.
-#[lean_obj::lean_export("Lean.Parser.optionalFn")]
-pub fn optional_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
-    b::optional_fn(cl(x0), x1, x2)
-}
-
 /// `Lean.Parser.optionalNoAntiquot`.
 pub fn optional_no_antiquot(x0: Parser) -> Parser {
     b::optional_no_antiquot(&x0)
@@ -740,12 +701,6 @@ pub fn optional_no_antiquot(x0: Parser) -> Parser {
 #[lean_obj::lean_export("Lean.Parser.orelse")]
 pub fn orelse(x0: Parser, x1: Parser) -> Parser {
     b::orelse(&x0, &x1)
-}
-
-/// `Lean.Parser.orelseFn`.
-#[lean_obj::lean_export("Lean.Parser.orelseFn")]
-pub fn orelse_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
-    b::orelse_fn(cl(x0), cl(x1), x2, x3)
 }
 
 /// `Lean.Parser.orelseInfo`.
@@ -967,12 +922,6 @@ pub fn trailing_node(x0: Name, x1: Nat, x2: Nat, x3: Parser) -> Parser {
     b::trailing_node(&x0, &x1, &x2, &x3)
 }
 
-/// `Lean.Parser.trailingNodeFn`.
-#[lean_obj::lean_export("Lean.Parser.trailingNodeFn")]
-pub fn trailing_node_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
-    b::trailing_node_fn(x0, cl(x1), x2, x3)
-}
-
 /// `Lean.Parser.unicodeSymbol sym asciiSym preserveForPP`.
 #[lean_obj::lean_export("Lean.Parser.unicodeSymbol", boxed, red_arg(x0, x1))]
 pub fn unicode_symbol(x0: LString, x1: LString, _x2: bool) -> Parser {
@@ -1027,18 +976,6 @@ pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot_accept_lhs(&x0, &x1)
 }
 
-/// `Lean.Parser.withAntiquotFn`.
-#[lean_obj::lean_export("Lean.Parser.withAntiquotFn", boxed, repr(x2 = u8))]
-pub fn with_antiquot_fn(
-    x0: Obj,
-    x1: Obj,
-    x2: OrElseOnAntiquotBehavior,
-    x3: ParserContext,
-    x4: ParserState,
-) -> ParserState {
-    b::with_antiquot_fn(cl(x0), cl(x1), oeb(x2), x3, x4)
-}
-
 /// `<= v4.34` trampoline for `Lean.Parser.withAntiquotFn` (`isCatAntiquot : Bool`; spec 036 FR4).
 #[allow(dead_code)]
 pub(crate) fn with_antiquot_fn_v434(
@@ -1053,7 +990,7 @@ pub(crate) fn with_antiquot_fn_v434(
     } else {
         OrElseOnAntiquotBehavior::TakeLongest
     };
-    with_antiquot_fn(x0, x1, behavior, x3, x4)
+    b::with_antiquot_fn(cl(x0), cl(x1), behavior, x3, x4)
 }
 
 /// `Lean.Parser.withAntiquotSpliceAndSuffix`.

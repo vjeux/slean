@@ -537,7 +537,11 @@ pub fn andthen(p: Obj, q: Obj) -> Obj {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        crate::parser::safe::entries::andthen_fn(caps[0].clone(), caps[1].clone(), c, s).into_obj()
+        let (p, q) = (
+            lean_obj::retype(caps[0].clone()),
+            lean_obj::retype(caps[1].clone()),
+        );
+        crate::parser::safe::basic::andthen_fn(p, q, c, s).into_obj()
     })
     .into_obj()
 }
@@ -2706,9 +2710,9 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                                 let mut it = args.into_iter();
                                 let c = Value::from_obj(it.next().unwrap());
                                 let st = Value::from_obj(it.next().unwrap());
-                                crate::parser::safe::entries::node_fn(
+                                crate::parser::safe::basic::node_fn(
                                     Name::from_obj(caps[0].clone()),
-                                    caps[1].clone(),
+                                    lean_obj::retype(caps[1].clone()),
                                     c,
                                     st,
                                 )

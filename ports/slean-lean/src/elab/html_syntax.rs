@@ -1089,8 +1089,7 @@ pub mod lambdas {
         let expected = lean_types::List::cons(LString::from_obj(expected), lean_types::List::nil());
         let sat = satisfy_char_fn_pap(first_p, expected.into_obj());
         let take = take_while_fn_pap(many_p);
-        let s =
-            crate::parser::safe::entries::andthen_fn(sat.into_obj(), take.into_obj(), c.clone(), s);
+        let s = crate::parser::safe::basic::andthen_fn(sat, take, c.clone(), s);
         crate::parser::safe::entries::mk_node_token(Name::from_obj(kind), start_pos, true, c, s)
             .into_obj()
     }
@@ -1131,16 +1130,17 @@ pub mod lambdas {
             .quot_depth()
             .clone();
         if Nat::small(0) < quot_depth {
-            crate::parser::safe::entries::with_antiquot_fn(
-                antiquot_fn,
-                content_fn,
+            crate::parser::safe::basic::with_antiquot_fn(
+                lean_obj::retype(antiquot_fn),
+                lean_obj::retype(content_fn),
                 lean_types::lean::parser::basic::OrElseOnAntiquotBehavior::from_repr(1),
                 c,
                 s,
             )
             .into_obj()
         } else {
-            crate::parser::safe::entries::node_fn(Name::from_obj(kind), many, c, s).into_obj()
+            crate::parser::safe::basic::node_fn(Name::from_obj(kind), lean_obj::retype(many), c, s)
+                .into_obj()
         }
     }
 }

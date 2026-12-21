@@ -262,13 +262,9 @@ pub fn with_position_after_linebreak_lam_1(p: Obj, c: Obj, s: Obj) -> Obj {
         )
     };
     let f = with_position_after_linebreak_lam_0_pap(prev.into_obj(), pos.into_obj());
-    super::entries::adapt_cacheable_context_fn(
-        f.into_obj(),
-        p,
-        Value::from_obj(c),
-        ParserState::from_obj(s),
-    )
-    .into_obj()
+    let c = Value::from_obj(c);
+    super::types::adapt_cacheable_context_fn(f, Closure::from_obj(p), c, ParserState::from_obj(s))
+        .into_obj()
 }
 /// `withPosition`'s `fun c => { c with savedPos? := some s.pos }`.
 #[lean_obj::lean_export("Lean.Parser.withPosition._lam_0", boxed)]
@@ -282,13 +278,9 @@ pub fn with_position_lam_0(s: &Obj, c: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Parser.withPosition._lam_1")]
 pub fn with_position_lam_1(p: Obj, c: Obj, s: Obj) -> Obj {
     let f = with_position_lam_0_pap(s.clone());
-    super::entries::adapt_cacheable_context_fn(
-        f.into_obj(),
-        p,
-        Value::from_obj(c),
-        ParserState::from_obj(s),
-    )
-    .into_obj()
+    let c = Value::from_obj(c);
+    super::types::adapt_cacheable_context_fn(f, Closure::from_obj(p), c, ParserState::from_obj(s))
+        .into_obj()
 }
 /// `withoutForbidden`'s `fun c => { c with forbiddenTks := #[] }`.
 #[lean_obj::lean_export("Lean.Parser.withoutForbidden._lam_0")]
