@@ -587,6 +587,9 @@ pub fn load_library_shim(
     has: &dyn Fn(&str) -> bool,
     key: &crate::jit::seal::Key,
 ) -> Result<(), String> {
+    // spec 003 FR14: what the library imports is read only from a library sealed under this user's
+    // key; one that is not is refused here, before any of it is read.
+    crate::jit::seal::verify_with(key, lib)?;
     // The runtime functions its initializer's run needs, bound to this process's (the first native
     // code of a process may be this library's).
     crate::abi::load_process()?;
