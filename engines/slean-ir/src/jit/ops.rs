@@ -747,9 +747,11 @@ impl Translator<'_, '_> {
                 "lean_nat_big_mul",
                 |t, x, _| {
                     let xu = t.unbox_small(x);
-                    let over =
-                        t.b.ins()
-                            .icmp_imm(IntCC::UnsignedGreaterThan, xu, (MAX_SMALL / k) as i64);
+                    let over = t.b.ins().icmp_imm_u(
+                        IntCC::UnsignedGreaterThan,
+                        xu,
+                        (MAX_SMALL / k) as i64,
+                    );
                     let ok_blk = t.b.create_block();
                     let over_blk = t.b.create_block();
                     let join = t.b.create_block();
@@ -757,7 +759,7 @@ impl Translator<'_, '_> {
                     t.b.set_cold_block(over_blk);
                     t.b.ins().brif(over, over_blk, &[], ok_blk, &[]);
                     t.b.switch_to_block(ok_blk);
-                    let r = t.b.ins().imul_imm(xu, k as i64);
+                    let r = t.b.ins().imul_imm_u(xu, k as i64);
                     let v = t.box_usize_small(r);
                     t.b.ins().jump(join, &[v.into()]);
                     t.b.switch_to_block(over_blk);
@@ -1105,7 +1107,7 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(in_place);
         let p = self.b.ins().iadd(a, size);
         self.b.ins().store(NOTRAP, byte, p, 24);
-        let grown = self.b.ins().iadd_imm(size, 1);
+        let grown = self.b.ins().iadd_imm_u(size, 1);
         self.b.ins().store(NOTRAP, grown, a, 8);
         self.b.ins().jump(join, &[a.into()]);
         self.b.switch_to_block(slow);

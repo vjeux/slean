@@ -3054,7 +3054,8 @@ stubs! {
 /// declaration, [`Interp::stub_closure`]), which the Lean code it runs never receives (spec 044
 /// FR19: what a base's walk does not follow).
 pub fn is_stub_fn(f: usize) -> bool {
-    f == l_slean_ir_stub_n as usize || (4..=16).any(|n| stub_closure_fn(n) as usize == f)
+    f == l_slean_ir_stub_n as *const () as usize
+        || (4..=16).any(|n| stub_closure_fn(n) as usize == f)
 }
 
 /// The stub function for a closure of arity `n` (3 extra arguments + the function's), `get_stub`.

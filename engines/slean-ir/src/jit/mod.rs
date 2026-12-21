@@ -5760,7 +5760,9 @@ mod tail_conv_tests {
             c_sig.params = vec![AbiParam::new(types::I64); 6];
             c_sig.returns = vec![AbiParam::new(types::I64)];
             let c_sig = b.import_signature(c_sig);
-            let callee = b.ins().iconst(types::I64, weigh as usize as i64);
+            let callee = b
+                .ins()
+                .iconst(types::I64, weigh as *const () as usize as i64);
             let rev: Vec<ir::Value> = ps.iter().rev().copied().collect();
             b.ins().return_call_indirect(c_sig, callee, &rev);
             b.seal_all_blocks();
