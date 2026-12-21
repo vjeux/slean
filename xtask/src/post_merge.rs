@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -28,7 +28,8 @@ pub const USAGE: &str =
       `--no-determinism` skips it), and runs the oracle's heartbeats corpus, failing on any command
       charging more than twice Lean's heartbeats (spec 004 FR61, spec 040 FR90; `--no-heartbeats`
       skips it), and runs the multi-session stress with the cycle's toolchain (`cargo xtask
-      session-stress`, spec 004 FR62, spec 044 FR31; `--no-session-stress` skips it). Exits 1 on new
+      session-stress`, spec 004 FR62, spec 044 FR31), then its ThreadSanitizer form (`--tsan`,
+      with the nightly the box holds; `--no-tsan` skips it, `--no-session-stress` both). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -551,19 +552,34 @@ pub fn has_task(main_rs: &str, name: &str) -> bool {
 /// spec 004 FR62: the cycle's multi-session stress: `cargo xtask session-stress` (spec 044 FR31:
 /// a generated package of 144 modules built module by module, then three times in one
 /// `lake build` at 48 threads, every module's outputs identical across all four builds) with the
-/// cycle's toolchain; its line, failing when the stress fails (its builds' logs are kept in
-/// target/session-stress).
-fn session_stress_check(root: &Path, head: &str) -> Result<String, String> {
+/// cycle's toolchain, or with `tsan` its ThreadSanitizer form (`--tsan`: an instrumented `slean`
+/// built with the nightly the box holds, two rounds at 48 threads, no report outside its
+/// suppressions); its line, failing when the stress fails (its builds' logs and the sanitizer's
+/// reports are kept in target/session-stress).
+fn session_stress_check(root: &Path, head: &str, tsan: bool) -> Result<String, String> {
     let t = std::time::Instant::now();
-    let ok = xtask(root, &["session-stress"])?;
+    let (args, what, held): (&[&str], &str, &str) = if tsan {
+        (
+            &["session-stress", "--tsan"],
+            "session-stress --tsan",
+            "every module's outputs identical and no ThreadSanitizer report",
+        )
+    } else {
+        (
+            &["session-stress"],
+            "session-stress",
+            "every module's outputs identical across the solo and the parallel builds",
+        )
+    };
+    let ok = xtask(root, args)?;
     let secs = t.elapsed().as_secs();
     if ok {
         Ok(format!(
-            "post-merge: {head}: session-stress PASS in {secs} s (spec 044 FR31: every module's outputs identical across the solo and the parallel builds)"
+            "post-merge: {head}: {what} PASS in {secs} s (spec 044 FR31: {held})"
         ))
     } else {
         Err(format!(
-            "post-merge: {head}: session-stress FAIL in {secs} s (spec 044 FR31; the builds' logs are kept in target/session-stress)"
+            "post-merge: {head}: {what} FAIL in {secs} s (spec 044 FR31; the builds' logs and reports are kept in target/session-stress)"
         ))
     }
 }
@@ -1213,13 +1229,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
-    // spec 004 FR62: the multi-session stress (spec 044 FR31) with the cycle's toolchain.
+    // spec 004 FR62: the multi-session stress (spec 044 FR31) with the cycle's toolchain, then its
+    // ThreadSanitizer form.
     let stress = if args.iter().any(|a| a == "--no-session-stress") {
         Ok(String::new())
     } else {
-        session_stress_check(&root, &head)
+        session_stress_check(&root, &head, false)
     };
     match &stress {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    let tsan = if args
+        .iter()
+        .any(|a| a == "--no-session-stress" || a == "--no-tsan")
+    {
+        Ok(String::new())
+    } else {
+        session_stress_check(&root, &head, true)
+    };
+    match &tsan {
         Ok(line) if !line.is_empty() => println!("{line}"),
         Ok(_) => {}
         Err(e) => println!("{e}"),
@@ -1300,6 +1330,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     memcheck?;
     heartbeats?;
     stress?;
+    tsan?;
     windows?;
     determinism?;
     versions?;
