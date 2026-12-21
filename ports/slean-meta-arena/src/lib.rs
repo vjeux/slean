@@ -792,6 +792,17 @@ impl Default for MCtxId {
     }
 }
 
+/// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Postponed {
+    /// The left level.
+    pub lhs: LevelId,
+    /// The right level.
+    pub rhs: LevelId,
+    /// `ctx?`: the sides of the `isDefEq` it was met in ([`MCtx::def_eq_ctx`]).
+    pub ctx: Option<(ExprId, ExprId)>,
+}
+
 /// The metavariable context of one question: its metavariables (append-only), what was assigned
 /// before the engine ran (the base) and what the engine assigned, newest last.
 #[derive(Default, Debug)]
@@ -826,7 +837,10 @@ pub struct MCtx {
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
     /// Postponed universe level constraints (`Meta.State.postponed`) added by the engine, in order.
-    postponed: Vec<(LevelId, LevelId)>,
+    postponed: Vec<Postponed>,
+    /// The innermost `isDefEq`'s two sides (`Meta.Context.defEqCtx?`), `None` when it is the one
+    /// the question was asked in.
+    pub def_eq_ctx: Option<(ExprId, ExprId)>,
     /// The metavariables the engine assigned, in order, and those whose values its
     /// `instantiateMVars` replaced by their instantiation ([`MCtx::compress`], a base one's
     /// included): [`MCtx::rollback`] undoes a suffix, each entry putting back the value it
@@ -1010,7 +1024,7 @@ struct SnapNode {
     lprev: Box<[Option<LevelId>]>,
     lnext: Box<[LevelId]>,
     itrail: Box<[ITrail]>,
-    postponed: Box<[(LevelId, LevelId)]>,
+    postponed: Box<[Postponed]>,
     mvar_counter: u64,
     created: Created,
 }
@@ -1063,7 +1077,7 @@ struct Layer {
     lnext: Vec<LevelId>,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
-    postponed: Vec<(LevelId, LevelId)>,
+    postponed: Vec<Postponed>,
     snap_head: Option<std::rc::Rc<SnapNode>>,
     snap_etrail: usize,
     snap_ltrail: usize,
@@ -1187,6 +1201,7 @@ impl MCtx {
         clear_map!(self.evalue);
         clear_map!(self.lvalue);
         clear_vec!(self.postponed);
+        self.def_eq_ctx = None;
         clear_vec!(self.etrail);
         clear_vec!(self.eprev);
         clear_vec!(self.enext);
@@ -1240,14 +1255,15 @@ impl MCtx {
     }
 
     /// The universe level constraints the engine postponed (`postponeIsLevelDefEq`), in order.
-    pub fn engine_postponed(&self) -> &[(LevelId, LevelId)] {
+    pub fn engine_postponed(&self) -> &[Postponed] {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         &self.postponed
     }
 
     /// Records a postponed universe level constraint (`postponeIsLevelDefEq lhs rhs`).
     pub fn postpone_level(&mut self, lhs: LevelId, rhs: LevelId) {
-        self.postponed.push((lhs, rhs));
+        let ctx = self.def_eq_ctx;
+        self.postponed.push(Postponed { lhs, rhs, ctx });
     }
 
     /// Number of postponed universe level constraints recorded so far at the current depth.
@@ -1256,12 +1272,12 @@ impl MCtx {
     }
 
     /// Takes the postponed universe level constraints at the current depth (`getResetPostponed`).
-    pub(crate) fn take_postponed(&mut self) -> Vec<(LevelId, LevelId)> {
+    pub(crate) fn take_postponed(&mut self) -> Vec<Postponed> {
         std::mem::take(&mut self.postponed)
     }
 
     /// Prepends `saved` before any newly postponed constraints (`checkpointDefEq`'s `append`).
-    pub(crate) fn restore_prepend_postponed(&mut self, mut saved: Vec<(LevelId, LevelId)>) {
+    pub(crate) fn restore_prepend_postponed(&mut self, mut saved: Vec<Postponed>) {
         if saved.is_empty() {
             return;
         }
@@ -1270,7 +1286,7 @@ impl MCtx {
     }
 
     /// Restores `saved` as the postponed list (on `checkpointDefEq` rollback).
-    pub(crate) fn set_postponed(&mut self, saved: Vec<(LevelId, LevelId)>) {
+    pub(crate) fn set_postponed(&mut self, saved: Vec<Postponed>) {
         self.postponed = saved;
     }
 

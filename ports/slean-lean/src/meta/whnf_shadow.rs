@@ -188,10 +188,12 @@ struct WriteBack {
     )>,
     /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`).
     instance_typed: Vec<lean_types::lean::expr::MVarId>,
-    /// Postponed universe level constraints (`Meta.State.postponed`).
+    /// Postponed universe level constraints (`Meta.State.postponed`), each with the sides of the
+    /// `isDefEq` the engine met it in (`None`: the question's own).
     postponed: Vec<(
         lean_types::lean::level::Level,
         lean_types::lean::level::Level,
+        Option<(Expr, Expr)>,
     )>,
     ngen: u64,
 }
@@ -5586,20 +5588,20 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
         };
         use slean_rt::containers::PersistentArrayExt as _;
         let r = m.inner().ref_();
+        let def_eq_ctx = |l: &Expr, r: &Expr| {
+            let (lctx, insts) = (lctx.clone(), insts.clone());
+            lean_types::Option::some(DefEqContext::mk(l.clone(), r.clone(), lctx, insts))
+        };
         let ctx_q = match def_eq_pair {
-            Some((lhs_e, rhs_e)) => lean_types::Option::some(DefEqContext::mk(
-                lhs_e.clone(),
-                rhs_e.clone(),
-                lctx.clone(),
-                insts.clone(),
-            )),
+            Some((l, r)) => def_eq_ctx(l, r),
             None => m.context().def_eq_ctx_q().clone(),
         };
         m.state().update(|s| {
             let mut ps = s.postponed().clone();
             let s = s.with_postponed(slean_rt::containers::PersistentArrayExt::empty());
-            for (lhs, rhs) in wb.postponed {
-                ps = ps.push(PostponedEntry::mk(r.clone(), lhs, rhs, ctx_q.clone()));
+            for (lhs, rhs, ctx) in wb.postponed {
+                let ctx = ctx.map_or_else(|| ctx_q.clone(), |(l, r)| def_eq_ctx(&l, &r));
+                ps = ps.push(PostponedEntry::mk(r.clone(), lhs, rhs, ctx));
             }
             s.with_postponed(ps)
         });
@@ -5827,7 +5829,11 @@ fn write_back(
     let postponed: Vec<_> = a
         .engine_postponed()
         .iter()
-        .map(|&(lhs, rhs)| (encode_level(chk, lhs), encode_level(chk, rhs)))
+        .map(|p| {
+            let mut enc = |e| encode(chk, e, &mut memo);
+            let ctx = p.ctx.and_then(|(l, r)| Some((enc(l)?, enc(r)?)));
+            (encode_level(chk, p.lhs), encode_level(chk, p.rhs), ctx)
+        })
         .collect();
     Ok(WriteBack {
         mvars,
@@ -7612,7 +7618,7 @@ fn shadow_question_on(
         } else {
             None
         };
-        let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        let res = slean_meta_arena::defeq::is_def_eq_question(chk, id, rid);
         if let Err(e) = &res {
             note_unknown_constant(chk, e);
         }
