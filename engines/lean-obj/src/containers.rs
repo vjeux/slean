@@ -136,11 +136,21 @@ impl<T: Value> LArray<T> {
         Self::from_obj(unsafe { Obj::from_raw(lean_alloc_array(0, cap)) })
     }
 
-    /// The array of `v`'s elements, allocated once at its exact size (pushing onto `Array.empty`
-    /// grew the array by copying `log2 n` times).
+    /// The array of `v`'s elements, allocated once at its exact size and each written to its slot
+    /// (pushing onto `Array.empty` grew the array by copying `log2 n` times; pushing each onto the
+    /// array of its size checked it and its room every time).
     pub fn from_vec(v: Vec<T>) -> Self {
         let n = v.len();
-        v.into_iter().fold(Self::with_capacity(n), |a, x| a.push(x))
+        // SAFETY: a fresh array object of size and capacity `n`, each of whose slots takes over
+        // one owned reference of `v`'s, which yields exactly `n`.
+        Self::from_obj(unsafe {
+            let a = lean_alloc_array(n, n);
+            let slots = lean_array_cptr(a);
+            for (i, x) in v.into_iter().enumerate() {
+                *slots.add(i) = x.into_obj().into_raw();
+            }
+            Obj::from_raw(a)
+        })
     }
 
     /// `mkArray n v` (`Array.replicate`): `n` references to `v`.

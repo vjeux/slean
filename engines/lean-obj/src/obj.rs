@@ -184,15 +184,22 @@ impl Obj {
     /// A new constructor object of `tag` with the owned `fields` and the scalar area `scalars`
     /// (its exact bytes, padding included): an object read back from storage whole, its shape
     /// known only when it is read (spec 017 DEC-9: a pack's value rows).
-    pub fn new_ctor_from(tag: u8, fields: Vec<Obj>, scalars: &[u8]) -> Obj {
-        assert!(tag <= LeanMaxCtorTag && fields.len() < 256 && scalars.len() < 4096);
-        // SAFETY: the allocation has room for the fields and the scalars; each field slot takes
-        // over one owned reference; the scalar area is written whole.
+    pub fn new_ctor_from<I>(tag: u8, fields: I, scalars: &[u8]) -> Obj
+    where
+        I: IntoIterator<Item = Obj>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let mut fields = fields.into_iter();
+        let n = fields.len();
+        assert!(tag <= LeanMaxCtorTag && n < 256 && scalars.len() < 4096);
+        // SAFETY: the allocation has room for `n` fields and the scalars; each field slot takes
+        // over one owned reference (a slot an iterator shorter than it said left gets a scalar);
+        // the scalar area is written whole.
         unsafe {
-            let o = lean_alloc_ctor(tag as u32, fields.len() as u32, scalars.len() as u32);
+            let o = lean_alloc_ctor(tag as u32, n as u32, scalars.len() as u32);
             let fs = lean_ctor_obj_cptr(o);
-            for (i, f) in fields.into_iter().enumerate() {
-                *fs.add(i) = f.into_raw();
+            for i in 0..n {
+                *fs.add(i) = fields.next().unwrap_or_else(|| Obj::boxed(0)).into_raw();
             }
             std::ptr::copy_nonoverlapping(
                 scalars.as_ptr(),

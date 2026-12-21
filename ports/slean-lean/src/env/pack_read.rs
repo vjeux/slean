@@ -35,7 +35,7 @@ use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_olean::decode as od;
 use slean_pack::format::{Ref, value_kind};
-use slean_pack::raw::{Error, Pack};
+use slean_pack::raw::{Error, Pack, ValueView};
 use slean_pack::terms::TermTables;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -859,6 +859,7 @@ impl PackMat {
             pack: &self.pack,
             m: &mut memo,
             scratch: Default::default(),
+            vscratch: Default::default(),
         };
         f(&mut b)
     }
@@ -1326,6 +1327,13 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
 }
 
+/// The little-endian `N`-byte words of `b`, each read by `f` (a scalar array's, a number's limbs).
+fn le<const N: usize, T>(b: &[u8], f: fn([u8; N]) -> T) -> Vec<T> {
+    b.chunks_exact(N)
+        .map(|c| f(c.try_into().unwrap_or([0; N])))
+        .collect()
+}
+
 /// The widest loose bound variable range a Lean term has (`Expr.mkData`'s bound).
 const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
 
@@ -1336,6 +1344,12 @@ struct Builder<'a> {
     m: &'a mut Memo,
     /// [`Builder::expr`]'s steps and results, [`Builder::name`]'s chain: kept across rows.
     scratch: ((Vec<ExprJob>, Vec<Expr>), Vec<(u32, slean_term::NameView)>),
+    /// [`Builder::value`]'s rows to visit or build, their references, and a row's objects.
+    vscratch: (
+        Vec<(u32, Option<(usize, ValueView<'a>)>)>,
+        Vec<Ref>,
+        Vec<Obj>,
+    ),
 }
 
 /// A subterm to visit, or a node to build from its subterms' objects ([`Builder::expr`]).
@@ -1781,64 +1795,56 @@ impl Builder<'_> {
         })
     }
 
-    /// Value `id`, the unbuilt values it refers to first.
+    /// Value `id`, the unbuilt values it refers to first, each row's references decoded once (the
+    /// lists are taken: a field's build, an expression's metadata, can build values again).
     fn value(&mut self, id: u32) -> Result<Obj, Error> {
         if let Some(o) = self.m.values.get(id as usize) {
             return Ok(o);
         }
         let values = self.pack.values()?;
-        let mut stack = vec![(id, false)];
-        while let Some((v, ready)) = stack.pop() {
-            if self.m.values.has(v as usize) {
-                continue;
-            }
-            let row = values.get(v)?;
-            if !ready {
-                let before = stack.len();
-                stack.push((v, true));
-                for f in row.fields() {
-                    if let Ref::Value(k) | Ref::Nat(k) = f?
-                        && !self.m.values.has(k as usize)
-                    {
-                        stack.push((k, false));
+        let (mut stack, mut refs, mut fields) = std::mem::take(&mut self.vscratch);
+        stack.clear();
+        stack.push((id, None));
+        while let Some((v, at)) = stack.pop() {
+            let (start, row) = match at {
+                Some(at) => at,
+                None if self.m.values.has(v as usize) => continue,
+                None => {
+                    let (row, start, before) = (values.get(v)?, refs.len(), stack.len());
+                    for f in row.fields() {
+                        refs.push(f?);
                     }
+                    stack.push((v, Some((start, row))));
+                    for &r in &refs[start..] {
+                        if let Ref::Value(k) | Ref::Nat(k) = r
+                            && !self.m.values.has(k as usize)
+                        {
+                            stack.push((k, None));
+                        }
+                    }
+                    if stack.len() > before + 1 {
+                        continue;
+                    }
+                    // Every value it holds built: built now.
+                    stack.pop();
+                    (start, row)
                 }
-                if stack.len() > before + 1 {
-                    continue;
-                }
-                // Every value it holds built: built now.
-                stack.pop();
+            };
+            fields.clear();
+            for i in start..refs.len() {
+                fields.push(self.obj(refs[i])?);
             }
-            let mut fields = Vec::with_capacity(row.len());
-            for f in row.fields() {
-                fields.push(self.obj(f?)?);
-            }
+            refs.truncate(start);
             let o = match row.kind {
-                value_kind::CTOR => Obj::new_ctor_from(row.tag, fields, row.scalars),
-                value_kind::ARRAY => LArray::<Obj>::from_vec(fields).into_obj(),
+                value_kind::CTOR => Obj::new_ctor_from(row.tag, fields.drain(..), row.scalars),
+                value_kind::ARRAY => LArray::from_vec(std::mem::take(&mut fields)).into_obj(),
                 value_kind::SARRAY => match row.tag {
-                    8 => LScalarArray::<f64>::from_slice(
-                        &row.scalars
-                            .chunks_exact(8)
-                            .map(|b| f64::from_le_bytes(b.try_into().unwrap_or([0; 8])))
-                            .collect::<Vec<_>>(),
-                    )
-                    .into_obj(),
-                    4 => LScalarArray::<f32>::from_slice(
-                        &row.scalars
-                            .chunks_exact(4)
-                            .map(|b| f32::from_le_bytes(b.try_into().unwrap_or([0; 4])))
-                            .collect::<Vec<_>>(),
-                    )
-                    .into_obj(),
+                    8 => LScalarArray::from_slice(&le(row.scalars, f64::from_le_bytes)).into_obj(),
+                    4 => LScalarArray::from_slice(&le(row.scalars, f32::from_le_bytes)).into_obj(),
                     _ => LScalarArray::<u8>::from_slice(row.scalars).into_obj(),
                 },
                 value_kind::NAT => {
-                    let limbs: Vec<u64> = row
-                        .scalars
-                        .chunks_exact(8)
-                        .map(|b| u64::from_le_bytes(b.try_into().unwrap_or([0; 8])))
-                        .collect();
+                    let limbs = le(row.scalars, u64::from_le_bytes);
                     if row.tag != 0 {
                         Int::from_parts(true, &limbs).into_obj()
                     } else {
@@ -1846,7 +1852,7 @@ impl Builder<'_> {
                     }
                 }
                 value_kind::THUNK => {
-                    let x = fields.into_iter().next().unwrap_or_else(|| Obj::boxed(0));
+                    let x = fields.drain(..).next().unwrap_or_else(|| Obj::boxed(0));
                     if row.tag == slean_olean::image::TAG_TASK {
                         lean_obj::LTask::<Obj>::pure(x).into_obj()
                     } else {
@@ -1857,6 +1863,7 @@ impl Builder<'_> {
             };
             self.m.values.set(v as usize, o);
         }
+        self.vscratch = (stack, refs, fields);
         self.m
             .values
             .get(id as usize)
@@ -2363,37 +2370,32 @@ fn build_jobs(
         for (path, row) in &jobs {
             build_ahead(path, *row, level)?;
         }
-        PRELOADED
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(done_key);
-        return Ok(n);
-    }
-    // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo` by
-    // `content_id`, and concurrent imports cooperate through `try_claim_part`; the helpers come
-    // from the process's budget (spec 010 FR58), which concurrent imports share.
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let failed = std::sync::Mutex::new(None);
-    let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
-        loop {
-            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let Some((path, row)) = jobs.get(i) else {
-                break;
-            };
-            if let Err(e) = build_ahead(path, *row, level) {
-                *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(format!("{}: {e:?}", path.display()));
+    } else {
+        // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`
+        // by `content_id`, and concurrent imports cooperate through `try_claim_part`; the helpers
+        // come from the process's budget (spec 010 FR58), which concurrent imports share.
+        use std::sync::atomic::Ordering::Relaxed;
+        let (next, failed) = (
+            std::sync::atomic::AtomicUsize::new(0),
+            std::sync::Mutex::new(None),
+        );
+        let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
+            while let Some((path, row)) = jobs.get(next.fetch_add(1, Relaxed)) {
+                if let Err(e) = build_ahead(path, *row, level) {
+                    *failed.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some(format!("{}: {e:?}", path.display()));
+                }
+                w.done();
             }
-            w.done();
+            if w.is_helper() {
+                // This helper's packs, opened for the build, go now: its thread is the pool's.
+                release_open();
+            }
+        };
+        slean_base::concurrency::spread_with_mem(n, PRELOAD_WORKER_BYTES, run_worker);
+        if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
+            return Err(crate::env::module_data::user_error(&e));
         }
-        if w.is_helper() {
-            // This helper's packs, opened for the build, go now: its thread is the pool's.
-            release_open();
-        }
-    };
-    slean_base::concurrency::spread_with_mem(n, PRELOAD_WORKER_BYTES, run_worker);
-    if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
-        return Err(crate::env::module_data::user_error(&e));
     }
     PRELOADED
         .lock()
@@ -2790,14 +2792,11 @@ fn snapshot_prebuild(data: &[u8]) {
     }) else {
         return;
     };
-    let mut refs: Vec<u64> = data
-        .chunks_exact(8)
-        .map(|w| u64::from_le_bytes(w.try_into().unwrap()))
-        .filter(|&w| {
-            slean_olean_abi::live::pack_ref_parts(w)
-                .is_some_and(|(dep, t, _)| (dep as usize) < paths.len() && t < DEFERRED_TABLE)
-        })
-        .collect();
+    let mut refs = le(data, u64::from_le_bytes);
+    refs.retain(|&w| {
+        slean_olean_abi::live::pack_ref_parts(w)
+            .is_some_and(|(dep, t, _)| (dep as usize) < paths.len() && t < DEFERRED_TABLE)
+    });
     refs.sort_unstable();
     refs.dedup();
     // Constants first: building one builds the names and expressions it holds.
