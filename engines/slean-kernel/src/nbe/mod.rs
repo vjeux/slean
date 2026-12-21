@@ -451,6 +451,7 @@ impl ConstOrders {
     /// The id of the first node naming each constant, by name id (`u32::MAX`: none); `None`
     /// for a name past the dense ids.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // positions of the names this table was built from
     fn first_named<'a>(
         &self,
         store: &Frozen,
@@ -644,6 +645,7 @@ fn sparse_frame_hash(set: u32, len: u32, live: &[V]) -> u32 {
 
 /// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
 /// length), or a node's value and tail's.
+#[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
 fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
     if n.frame && n.sparse {
         let at = n.head.0 as usize;
@@ -984,6 +986,7 @@ impl Dirty {
     }
 
     /// Empties every slot written since the last clear.
+    #[allow(clippy::indexing_slicing)] // the dirty list holds slots of this table
     fn clear<T>(&mut self, table: &mut [T], empty: impl Fn(&mut T)) {
         if self.full {
             table.iter_mut().for_each(empty);
@@ -1657,6 +1660,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The kinds of values the session holds most of, with their counts (`SLEAN_LOG=nbe-heavy-kinds`):
     /// a neutral application by its head constant and arity, a projection by its field, other
     /// values by their tag.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     pub fn value_kinds(&self, top: usize) -> String {
         let mut by: FxHashMap<(u8, u32, u32), usize> = FxHashMap::default();
         for n in self.vals.iter() {
@@ -2015,6 +2019,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The environment's constant named `n` and its order, through [`Vk::decl_cache`].
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn env_entry(&self, n: NameId) -> Option<(&'a ConstantInfo, u32)> {
         let slot = (n.0.wrapping_mul(0x9e37_79b9) >> (32 - DECL_CACHE.ilog2())) as usize;
         let c = &self.decl_cache[slot];
@@ -2254,6 +2259,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The unique value with this content.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn intern(&mut self, n: Node) -> V {
         stat!(self.interns);
         let h32 = n.hash32();
@@ -2330,6 +2336,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The index of `v` (of hash `h`, [`Vk::big_hash`]) in the session's big numbers, if it is
     /// there.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn find_big(&self, v: &num_bigint::BigUint, h: u64) -> Option<u32> {
         let nats = &self.big_nats;
         self.big_index.find(h, |&i| nats[i as usize] == *v).copied()
@@ -2338,6 +2345,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Adds `v` (of hash `h`, not there yet) to the session's big numbers. Each keeps its hash,
     /// so neither this nor the index's growth hashes a number of thousands of digits again
     /// (5 G instructions of the arena's perf/gf3-matrix-product, 609,961-bit numbers).
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn push_big(&mut self, v: num_bigint::BigUint, h: u64) -> u32 {
         let i = self.big_nats.len() as u32;
         self.big_bytes += (v.bits() as usize).div_ceil(8) + 16;
@@ -2366,6 +2374,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The value of a `Tag::NatBig` value.
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn big(&self, i: u32) -> &num_bigint::BigUint {
         &self.big_nats[i as usize]
     }
@@ -2385,6 +2394,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `f a₁ … aₙ` for a neutral `f`: one application node with all the arguments of the
     /// spine (an application of an application extends the spine).
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn mk_apps(&mut self, f: V, args: &[V]) -> V {
         if args.is_empty() {
             return f;
@@ -2430,6 +2440,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The application of `head` (not an application) to `args` (not empty), hash-consed by
     /// content: the arguments live in the spine arena, and equal spines are one value.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
         stat!(self.interns);
         let h32 = spine_hash(head, args.iter());
@@ -2476,6 +2487,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The arguments of a neutral value (empty for anything but an application).
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn spine_of(&self, v: V) -> &[V] {
         let n = self.node(v);
         if n.tag == Tag::App {
@@ -2487,6 +2499,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Argument `i` of an application.
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn arg(&self, v: V, i: u32) -> V {
         let n = self.node(v);
         debug_assert!(n.tag == Tag::App && i < n.c);
@@ -2516,6 +2529,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // -------------------------------------------------------------------------------------
 
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn push(&mut self, env: EnvId, v: V) -> EnvId {
         stat!(self.pushes);
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
@@ -2536,6 +2550,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// 39 times, each time longer; here the values up to the last such frame go into it at once,
     /// the frame `push` made last (frames are hash-consed by their values), and the others are
     /// pushed onto it as `push` pushed them.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     pub(super) fn push_all(&mut self, env: EnvId, vals: &[V]) -> EnvId {
         let t = self.envs[env.0 as usize];
         let depth = if t.frame || t.len == 0 {
@@ -2569,6 +2584,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> EnvId {
         let t = self.envs[env.0 as usize];
         let (base, depth, run) = if t.frame || t.len == 0 {
@@ -2618,12 +2634,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The frame environment holding the values appended to the frame arena from `start`
     /// on: an existing frame with those values (the appended ones are then dropped), or a
     /// new frame over them, where they are.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn frame_at(&mut self, start: usize) -> EnvId {
         let h32 = frame_hash(&self.frame_vals[start..]);
         self.frame_at_hashed(start, h32)
     }
 
     /// [`Vk::frame_at`] of values whose [`frame_hash`] is `h32`.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn frame_at_hashed(&mut self, start: usize, h32: u32) -> EnvId {
         let len = self.frame_vals.len() - start;
         if len == 0 {
@@ -2666,6 +2684,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// support set has the slot, else the placeholder.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn sparse_get(&self, n: &EnvNode, k: u32) -> V {
         let words = &self.wide_sets[n.base.0 as usize];
         let (w, b) = ((k / 64) as usize, k % 64);
@@ -2682,6 +2701,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The sparse frame of `len` slots whose support set `set` has its values appended to the
     /// frame arena from `start` on, in slot order (spec 014 FR24): an existing one with those
     /// values (the appended ones are then dropped), or a new one over them, where they are.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn sparse_frame_at(&mut self, set: u32, len: u32, start: usize) -> EnvId {
         let count = self.frame_vals.len() - start;
         debug_assert!(count <= usize::from(u8::MAX));
@@ -2724,6 +2744,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The first value of an environment and the rest of it, from a cursor (an environment
     /// and an offset into it when it is a frame).
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn env_next(&self, (e, off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
         let n = &self.envs[e.0 as usize];
         if n.frame {
@@ -2755,6 +2776,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The value of bound variable `i`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a run's slots below its depth, of an environment this checker minted
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
         let envs = self.envs.view();
         let n = envs.get(env);
@@ -2803,6 +2825,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[inline]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn env_open(&self, env: EnvId) -> bool {
         self.envs[env.0 as usize].open
     }
@@ -2840,6 +2863,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::support`] of a term whose node does not keep it.
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; wide sets are ids this checker minted
     fn support_slow(&mut self, e: ExprId, n: &ExprNode, k: u32) -> u64 {
         const UNKNOWN: u64 = u64::MAX;
         if k > 63 {
@@ -2910,6 +2934,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The environment a closure of `e` (whose node `n` the caller has read) keeps: the slots
     /// `e` reads, with a placeholder in the others and nothing beyond, so closures of the same
     /// term over the same values are the same value.
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments are ids this checker minted
     pub(super) fn trim_node(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> EnvId {
         if n.is_closed() {
             return EnvId::EMPTY;
@@ -2965,6 +2990,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// closures of a term in a context of many binders (64 to 200 in the RH and FLT exports)
     /// distinct values over every slot they do not read, and their values grew tenfold and more.
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments and wide sets are ids this checker minted
     fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> EnvId {
         let s = self.support_wide(e);
         let set: SmallVec<[u64; 4]> = SmallVec::from_slice(&self.wide_sets[s as usize]);
@@ -3029,6 +3055,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The loose bound variables of `e` as a bit set of any width, interned for the session
     /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold.
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, a word per 64 variables of the set
     fn support_wide(&mut self, e: ExprId) -> u32 {
         if let Some(&s) = self.wide_of.get(&e.0) {
             return s;
@@ -3076,6 +3103,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The union of sets `a` and `b`, `b` seen from outside a binder (`under`: its variable 0
     /// is the binder's, and the others one less).
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, of the length of the longer
     fn wide_union(&self, a: u32, b: u32, under: bool) -> SmallVec<[u64; 4]> {
         let (a, b) = (&self.wide_sets[a as usize], &self.wide_sets[b as usize]);
         let mut out: SmallVec<[u64; 4]> = SmallVec::from_slice(a);
@@ -3151,6 +3179,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(Sub(s))
     }
 
+    #[allow(clippy::indexing_slicing)] // a substitution is an id this checker minted (its arity checked when made, `Sub::new`)
     fn subst_level(&mut self, sub: Sub, l: LevelId) -> LevelId {
         if sub == Sub::ID || !self.st.level(l).has_param() {
             return l;
@@ -3211,6 +3240,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Rejects a level that mentions a universe parameter the declaration does not have.
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn check_level(&mut self, l: LevelId) -> R<()> {
         if !self.st.level(l).has_param() || self.query {
             return Ok(());
@@ -3255,6 +3285,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         fv
     }
 
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn open_local_inner(&mut self, ty: V, val: V) -> V {
         if let Some(list) = self.canon.get(&(ty, val)) {
             for &i in list {
@@ -3277,6 +3308,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.mk_fvar(i)
     }
 
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn close(&mut self, fv: V) {
         let n = self.node(fv);
         debug_assert_eq!(n.tag, Tag::FVar);

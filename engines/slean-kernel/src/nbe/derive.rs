@@ -15,6 +15,8 @@
 //! reduced, never wrong. The exploration is hypothetical, so its errors only mean that `f`
 //! gets no rule.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -204,6 +206,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built
     fn derive(&mut self, c: NameId, ls: LevelsId) -> R<Hot> {
         if self.derived.derivations >= MAX_DERIVATIONS || self.nat_op(c).is_some() {
             // Natural number operations reduce natively on literals.
@@ -279,6 +282,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.mk_fvar(i)
     }
 
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built
     fn explore(
         &mut self,
         f: V,
@@ -364,6 +368,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The value of slot `i`: its variable, or the constructor application it was split into.
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built
     fn resolve(&mut self, slots: &[Slot], i: usize) -> R<V> {
         let Some((head, k, n)) = slots[i].split else {
             return Ok(slots[i].fvar);
@@ -447,6 +452,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// Fires rule `rule` on `v` (an application of its constant).
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built; a rule fires on a spine of at least its arity
     fn fire(&mut self, rule: u32, v: V) -> R<Option<V>> {
         let Rule { arity, root } = self.derived.rules[rule as usize];
         if self.debug
@@ -510,6 +516,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The branch of `branches[start..start + len]` whose constructor `x` is, binding its
     /// arguments.
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built
     fn guard_match(
         &mut self,
         x: V,
@@ -574,6 +581,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.derived.templates.len() as u32 - 1
     }
 
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built
     fn compile_ref(&mut self, v: V, memo: &mut rustc_hash::FxHashMap<u32, TRef>) -> TRef {
         let n = self.node(v);
         if !n.open {
@@ -654,6 +662,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The reduct of template `t` with the free variables of `bind` replaced by their
     /// values.
+    #[allow(clippy::indexing_slicing)] // node, rule and slot indices of rules this checker built
     fn run_template(&mut self, t: u32, bind: &[V]) -> R<V> {
         let Template { start, len, root } = self.derived.templates[t as usize];
         let mut res: smallvec::SmallVec<[V; 64]> = smallvec::SmallVec::new();
