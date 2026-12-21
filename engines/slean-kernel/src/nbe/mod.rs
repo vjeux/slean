@@ -429,6 +429,9 @@ impl ConstOrders {
     /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
+        if e == ExprId::NONE {
+            return u32::MAX;
+        }
         use std::sync::atomic::Ordering::Relaxed;
         let t = &self.table;
         let get = |x: ExprId| t.get(x.0 as usize).map_or(0, |a| a.load(Relaxed));
@@ -1228,7 +1231,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let values = self.session;
         if self.st.num_local_exprs() > 4 * values {
             self.st.clear_and_shrink(values);
-        } else if self.st.num_local_levels() < LEVEL_KEEP {
+        } else if self.st.num_local_levels() < values {
             self.st.clear_terms();
             self.keep_levels = true;
         } else {
