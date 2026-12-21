@@ -155,7 +155,9 @@ pub fn mk_module_data(
         let mut cs: Vec<ConstantInfo> = names
             .into_iter()
             .filter_map(|n| {
-                crate::env::environment::find_q(env.clone(), n, false)
+                // Lean v4.38 (`Lean/Environment.lean`): realizations triggered only from other
+                // environment branches such as proofs are not exported; importers realize them again on demand.
+                crate::env::environment::find_q(env.clone(), n, true)
                     .get()
                     .cloned()
             })

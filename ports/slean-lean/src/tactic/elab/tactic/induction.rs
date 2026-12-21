@@ -1204,19 +1204,21 @@ pub fn eval_induction_core(
     })
 }
 
-/// `evalCasesCore stx elimInfo targets toTag`.
+/// `evalCasesCore stx elimInfo targets toTag mkInitInfo?`.
 pub fn eval_cases_core(
     t: &mut TacticM<'_>,
     stx: &Syntax,
     elim_info: &ElimInfo,
     targets: &[Expr],
     to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+    mk_init_info_q: Option<lean_obj::Obj>,
 ) -> TacticResult<()> {
     use crate::core::rt::views::ExprExt;
     use crate::tactic::runtime::TacticOps;
     let target_ref = syntax::arg(stx, 1);
     let mvar_id = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let mk_init_info = mk_initial_tactic_info_for_induction(t, stx);
+    let mk_init_info =
+        mk_init_info_q.unwrap_or_else(|| mk_initial_tactic_info_for_induction(t, stx));
     let tag = crate::tactic::meta::tactic::util::get_tag(t.inner_mut().inner_mut(), &mvar_id)?;
     t.with_mvar_context_tactic(&mvar_id, |t| {
         let result = t.with_ref_tactic(&target_ref, |t| {
@@ -1351,7 +1353,7 @@ pub mod exports {
         elim_info: ElimInfo,
         targets: LArray<Expr>,
         to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-        _k: lean_types::Option<lean_obj::Obj>,
+        mk_init_info_q: lean_types::Option<lean_obj::Obj>,
     ) -> TacticResult<()> {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
@@ -1359,7 +1361,14 @@ pub mod exports {
             .iter()
             .map(|p| (p.fst().clone(), p.snd().clone()))
             .collect();
-        super::eval_cases_core(t, &stx, &elim_info, &targets, to_tag)
+        super::eval_cases_core(
+            t,
+            &stx,
+            &elim_info,
+            &targets,
+            to_tag,
+            mk_init_info_q.get().cloned(),
+        )
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.ElimApp.mkElimApp", boxed)]
@@ -1768,7 +1777,7 @@ mod reparametrize {
     }
 
     fn decl_is_let(d: &LocalDecl) -> bool {
-        matches!(d.view(), LocalDeclView::Ldecl { .. })
+        crate::data::vocab::local_context::is_let(d, false)
     }
 
     fn decl_is_aux(d: &LocalDecl) -> bool {
@@ -2297,6 +2306,7 @@ pub fn eval_induction(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// `evalCases`.
 pub fn eval_cases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     expand_or_focus(t, stx, |t| {
+        let mk_init_info = mk_initial_tactic_info_for_induction(t, stx);
         let (targets, to_tag, elim_info) =
             crate::tactic::elab::tactic::elab_term::without_tactic_incrementality(t, true, |t| {
                 let target_stxs = syntax::sep_args(&syntax::arg(stx, 1));
@@ -2315,7 +2325,7 @@ pub fn eval_cases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 })?;
                 Ok((targets, to_tag, elim_info))
             })?;
-        eval_cases_core(t, stx, &elim_info, &targets, to_tag)
+        eval_cases_core(t, stx, &elim_info, &targets, to_tag, Some(mk_init_info))
     })
 }
 
@@ -2510,7 +2520,7 @@ pub fn eval_fun_cases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 let targets = generalize_targets(t, &targets)?;
                 Ok((elim_info, targets))
             })?;
-        eval_cases_core(t, stx, &elim_info, &targets, Vec::new())
+        eval_cases_core(t, stx, &elim_info, &targets, Vec::new(), None)
     })
 }
 

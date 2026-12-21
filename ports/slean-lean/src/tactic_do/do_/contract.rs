@@ -955,7 +955,7 @@ pub fn expand_def_contract(
         arg(&arg(&given, 0), 0)
     };
     let vcgen_atom = Syntax::atom(
-        slean_init::core_data::init::prelude::source_info_from_ref(&clause_kw, false),
+        slean_init::core_data::init::prelude::source_info_from_ref(&clause_kw, true),
         lean_obj::LString::new("vcgen"),
     );
     let vcgen = q.node(
