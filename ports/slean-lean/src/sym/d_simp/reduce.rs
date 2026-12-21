@@ -21,10 +21,6 @@ use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
 
 /// `ofReduce? r` (private): a step to the reduced term, `rfl` when nothing applied.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.DSimp.Reduce.0.Lean.Meta.Sym.DSimp.ofReduce?",
-    boxed
-)]
 pub fn of_reduce_q(r: &LOption<Expr>) -> DResult {
     match r.get() {
         None => DResult::rfl(false),
@@ -74,7 +70,6 @@ pub fn dsimp_match(d: &mut DSimpM<'_>, e: &Expr) -> Res<DResult> {
 /// `unfold declNames e`: the applications of the definitions in `declNames` unfolded (one with
 /// smart unfolding only when its recursion argument reduces, any other only when applied to
 /// at least as many arguments as its leading lambdas).
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.unfold", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn unfold(
     d: &mut DSimpM<'_>,
     decl_names: &TreeSet<lean_types::init::prelude::Name>,

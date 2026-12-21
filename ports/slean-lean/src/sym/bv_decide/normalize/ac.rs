@@ -388,87 +388,12 @@ fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `BitVec.mkType w`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType")]
-pub fn entry_mk_type(w: Expr) -> Expr {
-    mk_type(&w)
-}
-
-/// `BitVec.mkInstMul w`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstMul")]
-pub fn entry_mk_inst_mul(w: Expr) -> Expr {
-    mk_inst_mul(&w)
-}
-
-/// `BitVec.mkInstHMul w`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstHMul")]
-pub fn entry_mk_inst_hmul(w: Expr) -> Expr {
-    mk_inst_hmul(&w)
-}
-
-/// `mkBitVecLit w n`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecLit")]
-pub fn entry_mk_bit_vec_lit(w: Expr, n: Nat) -> Expr {
-    mk_bit_vec_lit(&w, &n)
-}
-
-/// `proveEqualityByAC x y`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.proveEqualityByAC", boxed)]
-pub fn entry_prove_equality_by_ac(m: &mut MetaM<'_>, x: Expr, y: Expr) -> Res<Expr> {
-    prove_equality_by_ac(m, &x, &y)
-}
-
-/// `canonicalizeWithSharing P lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.canonicalizeWithSharing", boxed)]
-pub fn entry_canonicalize_with_sharing(d: &mut SimpM<'_>, p: Expr, lhs: Expr, rhs: Expr) -> Res<R> {
-    canonicalize_with_sharing(d, &p, &lhs, &rhs)
-}
-
-/// `bvAcNfpost e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvAcNfpost", boxed)]
-pub fn entry_bv_ac_nfpost(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
-    bv_ac_nfpost(d, &e)
-}
-
 // ----- `Op`'s entries (its runtime form is the width: a one-field constructor)
-
-type AcOp = lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op;
-
-/// The width an `Op` holds (`.mul w`: a one-field constructor, the width itself at run time).
-fn op_of(op: AcOp) -> Op {
-    Op {
-        w: <Expr as lean_obj::Value>::from_obj(op.into_obj()),
-    }
-}
 
 lean_obj::import! {
     /// `Op.instToMessageData._lam_0`, as the instance holds it.
     pap fn op_to_message_data_pap() -> lean_obj::closure::Closure =
         "l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData___lam__0" / 1;
-}
-
-/// `Op.toExpr op`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.toExpr")]
-pub fn entry_op_to_expr(op: AcOp) -> Expr {
-    op_of(op).to_expr()
-}
-
-/// `Op.neutralElement op`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.neutralElement")]
-pub fn entry_op_neutral_element(op: AcOp) -> Expr {
-    op_of(op).neutral_element()
-}
-
-/// `Op.isSameKind op op'`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind", boxed)]
-pub fn entry_op_is_same_kind(op: &AcOp, e: Expr) -> bool {
-    op_of(op.clone()).is_same_kind(&e)
-}
-
-/// `Op.isSameKind op op'` (the operator unused).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind._redArg", boxed)]
-pub fn entry_op_is_same_kind_red_arg(e: lean_obj::Obj) -> u8 {
-    Op::of_expr_q(&<Expr as lean_obj::Value>::from_obj(e)).is_some() as u8
 }
 
 /// `Op.instToMessageData._lam_0 op`: `m!"{toExpr op}"`.

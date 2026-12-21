@@ -53,11 +53,6 @@ pub fn state_is_valid(s: State) -> bool {
     s & state::VALID != 0
 }
 
-/// `State.isInvalid s`.
-pub fn state_is_invalid(s: State) -> bool {
-    s & state::INVALID != 0
-}
-
 /// `State.toString s`.
 pub fn state_to_string(s: State) -> &'static str {
     match s {
@@ -70,15 +65,6 @@ pub fn state_to_string(s: State) -> &'static str {
         state::UNSATISFIED => "UNSATISFIED",
         state::INCONCLUSIVE => "INCONCLUSIVE",
         _ => "INVALID_STATE",
-    }
-}
-
-/// `Status.toInt32 s`.
-pub fn status_to_int32(s: Status) -> u32 {
-    match s {
-        Status::Satisfiable => 10,
-        Status::Unsatisfiable => 20,
-        Status::Unknown => 0,
     }
 }
 
@@ -168,11 +154,6 @@ pub fn solver_clause(
     Ok(())
 }
 
-/// `Solver.inconsistent s`.
-pub fn solver_inconsistent(s: &Solver) -> bool {
-    lean_types::externs::lean::cadical::internal::inconsistent(inner(s))
-}
-
 /// `Solver.assume s lit pol`.
 pub fn solver_assume(s: &Solver, lit: &Nat, pol: bool) -> IoRes<()> {
     if !state_is_ready(solver_state(s)) {
@@ -219,36 +200,11 @@ pub fn solver_val(s: &Solver, lit: &Nat) -> IoRes<bool> {
     Ok(l == v)
 }
 
-/// `Solver.resetAssumptions s`.
-pub fn solver_reset_assumptions(s: &Solver) {
-    let _ = lean_types::externs::lean::cadical::internal::reset_assumptions(inner(s));
-}
-
 /// `Solver.status s`.
 pub fn solver_status(s: &Solver) -> Status {
     status_of_internal(IStatus::from_repr(
         lean_types::externs::lean::cadical::internal::status(inner(s)),
     ))
-}
-
-/// `Solver.isValidOption opt`.
-pub fn solver_is_valid_option(opt: &LString) -> bool {
-    lean_types::externs::lean::cadical::internal::is_valid_option(opt)
-}
-
-/// `Solver.isPreprocessingOption opt`.
-pub fn solver_is_preprocessing_option(opt: &LString) -> bool {
-    lean_types::externs::lean::cadical::internal::is_preprocessing_option(opt)
-}
-
-/// `Solver.isValidLongOption opt`.
-pub fn solver_is_valid_long_option(opt: &LString) -> bool {
-    lean_types::externs::lean::cadical::internal::is_valid_long_option(opt)
-}
-
-/// `Solver.getOption s opt`.
-pub fn solver_get_option(s: &Solver, opt: &LString) -> u32 {
-    lean_types::externs::lean::cadical::internal::get(inner(s), opt)
 }
 
 /// `Solver.setOption s opt val`.
@@ -275,11 +231,6 @@ pub fn solver_set_long_option(s: &Solver, opt: &LString) -> bool {
         return false;
     }
     lean_types::externs::lean::cadical::internal::set_long_option(inner(s), opt)
-}
-
-/// `Solver.isValidConfiguration opt`.
-pub fn solver_is_valid_configuration(opt: &LString) -> bool {
-    lean_types::externs::lean::cadical::internal::is_valid_configuration(opt)
 }
 
 /// `Solver.configure s opt`.
@@ -309,21 +260,6 @@ pub fn solver_terminate(s: &Solver) {
     let _ = lean_types::externs::lean::cadical::internal::terminate(inner(s));
 }
 
-/// `Solver.printConfigurations`.
-pub fn solver_print_configurations() -> IoRes<()> {
-    lean_types::externs::lean::cadical::internal::configurations().map(|_| ())
-}
-
-/// `Solver.printStatistics s`.
-pub fn solver_print_statistics(s: &Solver) -> IoRes<()> {
-    lean_types::externs::lean::cadical::internal::statistics(inner(s)).map(|_| ())
-}
-
-/// `Solver.printResources s`.
-pub fn solver_print_resources(s: &Solver) -> IoRes<()> {
-    lean_types::externs::lean::cadical::internal::resources(inner(s)).map(|_| ())
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `State.toString s`.
@@ -332,62 +268,16 @@ pub fn entry_state_to_string(s: State) -> LString {
     LString::new(state_to_string(s))
 }
 
-/// `State.isReady s`.
-#[lean_obj::lean_export("Lean.Cadical.State.isReady", boxed, types(x0 = "u16"))]
-pub fn entry_state_is_ready(s: State) -> bool {
-    state_is_ready(s)
-}
-
-/// `State.isValid s`.
-#[lean_obj::lean_export("Lean.Cadical.State.isValid", boxed, types(x0 = "u16"))]
-pub fn entry_state_is_valid(s: State) -> bool {
-    state_is_valid(s)
-}
-
-/// `State.isInvalid s`.
-#[lean_obj::lean_export("Lean.Cadical.State.isInvalid", boxed, types(x0 = "u16"))]
-pub fn entry_state_is_invalid(s: State) -> bool {
-    state_is_invalid(s)
-}
-
-/// `Status.toInt32 s`.
-#[lean_obj::lean_export("Lean.Cadical.Status.toInt32", boxed, repr(x0 = u8))]
-pub fn entry_status_to_int32(s: Status) -> u32 {
-    status_to_int32(s)
-}
-
 /// `Status.toString s`.
 #[lean_obj::lean_export("Lean.Cadical.Status.toString", boxed, repr(x0 = u8))]
 pub fn entry_status_to_string(s: Status) -> LString {
     LString::new(status_to_string(s))
 }
 
-/// `Status.ofInternal s`.
-#[lean_obj::lean_export("_private.Lean.Cadical.Basic.0.Lean.Cadical.Status.ofInternal", boxed, repr(x0 = u8), ret_repr = u8)]
-pub fn entry_status_of_internal(s: IStatus) -> Status {
-    status_of_internal(s)
-}
-
-/// `Solver.toApiLit lit pol`.
-#[lean_obj::lean_export(
-    "_private.Lean.Cadical.Basic.0.Lean.Cadical.Solver.toApiLit",
-    io,
-    boxed
-)]
-pub fn entry_to_api_lit(lit: &Nat, pol: bool) -> IoRes<u32> {
-    to_api_lit(lit, pol)
-}
-
 /// `Solver.new`.
 #[lean_obj::lean_export("Lean.Cadical.Solver.new", world, boxed)]
 pub fn entry_solver_new() -> Solver {
     solver_new()
-}
-
-/// `Solver.state s`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.state", world, boxed, types(ret = "u16"))]
-pub fn entry_solver_state(s: &Solver) -> State {
-    solver_state(s)
 }
 
 /// `Solver.clause s clause`.
@@ -397,12 +287,6 @@ pub fn entry_solver_clause(
     clause: &lean_types::lean_std::sat::cnf::basic::Clause<Nat>,
 ) -> IoRes<()> {
     solver_clause(s, clause)
-}
-
-/// `Solver.inconsistent s`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.inconsistent", world, boxed)]
-pub fn entry_solver_inconsistent(s: &Solver) -> bool {
-    solver_inconsistent(s)
 }
 
 /// `Solver.assume s lit pol`.
@@ -423,40 +307,10 @@ pub fn entry_solver_val(s: Solver, lit: &Nat) -> IoRes<bool> {
     solver_val(&s, lit)
 }
 
-/// `Solver.resetAssumptions s`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.resetAssumptions", world, boxed)]
-pub fn entry_solver_reset_assumptions(s: &Solver) {
-    solver_reset_assumptions(s)
-}
-
 /// `Solver.status s`.
 #[lean_obj::lean_export("Lean.Cadical.Solver.status", world, boxed, ret_repr = u8)]
 pub fn entry_solver_status(s: &Solver) -> Status {
     solver_status(s)
-}
-
-/// `Solver.isValidOption opt`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.isValidOption", boxed)]
-pub fn entry_solver_is_valid_option(opt: &LString) -> bool {
-    solver_is_valid_option(opt)
-}
-
-/// `Solver.isPreprocessingOption opt`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.isPreprocessingOption", boxed)]
-pub fn entry_solver_is_preprocessing_option(opt: &LString) -> bool {
-    solver_is_preprocessing_option(opt)
-}
-
-/// `Solver.isValidLongOption opt`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.isValidLongOption", boxed)]
-pub fn entry_solver_is_valid_long_option(opt: &LString) -> bool {
-    solver_is_valid_long_option(opt)
-}
-
-/// `Solver.getOption s opt`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.getOption", world, boxed)]
-pub fn entry_solver_get_option(s: &Solver, opt: &LString) -> u32 {
-    solver_get_option(s, opt)
 }
 
 /// `Solver.setOption s opt val`.
@@ -471,12 +325,6 @@ pub fn entry_solver_set_long_option(s: &Solver, opt: &LString) -> bool {
     solver_set_long_option(s, opt)
 }
 
-/// `Solver.isValidConfiguration opt`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.isValidConfiguration", boxed)]
-pub fn entry_solver_is_valid_configuration(opt: &LString) -> bool {
-    solver_is_valid_configuration(opt)
-}
-
 /// `Solver.configure s opt`.
 #[lean_obj::lean_export("Lean.Cadical.Solver.configure", world, boxed)]
 pub fn entry_solver_configure(s: &Solver, opt: &LString) -> bool {
@@ -489,56 +337,11 @@ pub fn entry_solver_terminate(s: &Solver) {
     solver_terminate(s)
 }
 
-/// `Solver.printConfigurations`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.printConfigurations", io, boxed)]
-pub fn entry_solver_print_configurations() -> IoRes<()> {
-    solver_print_configurations()
-}
-
-/// `Solver.printStatistics s`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.printStatistics", io, boxed)]
-pub fn entry_solver_print_statistics(s: &Solver) -> IoRes<()> {
-    solver_print_statistics(s)
-}
-
-/// `Solver.printResources s`.
-#[lean_obj::lean_export("Lean.Cadical.Solver.printResources", io, boxed)]
-pub fn entry_solver_print_resources(s: &Solver) -> IoRes<()> {
-    solver_print_resources(s)
-}
-
 // ----- `State.instToString`, `Status.instToString`: `⟨toString⟩`, closures of the exported
 // `toString`s (one-field structures: the closure itself).
 
-lean_obj::import! {
-    pap fn state_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_Cadical_State_toString___boxed" / 1;
-    pap fn status_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_Cadical_Status_toString___boxed" / 1;
-}
-
-/// `State.instToString`.
-#[lean_obj::lean_export("Lean.Cadical.State.instToString", module = "Lean.Cadical.Basic")]
-pub fn state_inst_to_string() -> lean_obj::Obj {
-    state_to_string_pap().into_obj()
-}
-
-/// `Status.instToString`.
-#[lean_obj::lean_export("Lean.Cadical.Status.instToString", module = "Lean.Cadical.Basic")]
-pub fn status_inst_to_string() -> lean_obj::Obj {
-    status_to_string_pap().into_obj()
-}
-
 // ----- `src/Lean/Cadical/Internal.lean` (Copyright (c) 2026 Lean FRO, LLC, Apache 2.0): its two
 // definitions with code; the rest are `@[extern]` bindings to CaDiCaL's C++ FFI.
-
-/// `Lean.Cadical.Internal.Status.toInt32 s`: CaDiCaL's status codes.
-#[lean_obj::lean_export("Lean.Cadical.Internal.Status.toInt32", boxed, repr(x0 = u8))]
-pub fn entry_internal_status_to_int32(s: IStatus) -> u32 {
-    match s {
-        IStatus::Satisfiable => 10,
-        IStatus::Unsatisfiable => 20,
-        IStatus::Unknown => 0,
-    }
-}
 
 /// `Lean.Cadical.Internal.signature := getSignature ()`.
 #[lean_obj::lean_export("Lean.Cadical.Internal.signature", module = "Lean.Cadical.Internal")]

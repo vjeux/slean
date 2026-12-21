@@ -720,14 +720,6 @@ pub fn pp_decl_prime(
 
 // ----- `PP.M` (`ReaderT LocalContext CompilerM`, lean-types' `LcnfPPM`) entries
 
-/// `PP.formatCtorInfo info`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.formatCtorInfo"
-)]
-pub fn format_ctor_info_entry(info: CtorInfo) -> Format {
-    ctor_info(&info)
-}
-
 /// `instToFormatCtorInfo._private_1 info` (`formatCtorInfo` as the instance's function).
 #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.instToFormatCtorInfo._private_1")]
 pub fn inst_to_format_ctor_info_private_1(info: CtorInfo) -> Format {

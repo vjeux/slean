@@ -1842,7 +1842,6 @@ pub fn entry_is_def_eq_s(
 }
 
 /// `isDefEqTypes α β`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes", boxed)]
 pub fn entry_is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     is_def_eq_types(m, a, b)
 }
@@ -2241,7 +2240,6 @@ pub fn entry_mk_pattern_from_decl(
 }
 
 /// `mkPatternFromExpr e levelParams num?` (the compiled signature's argument forms).
-#[lean_obj::lean_export("Lean.Meta.Sym.mkPatternFromExpr", boxed)]
 pub fn entry_mk_pattern_from_expr(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -2265,10 +2263,6 @@ pub fn entry_mk_eq_pattern_from_decl(
 }
 
 /// `preprocessDeclPattern declName zetaReduceLHSOnly` (the compiled signature's forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessDeclPattern",
-    boxed
-)]
 pub fn entry_preprocess_decl_pattern(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -2294,10 +2288,6 @@ pub fn entry_preprocess_expr_pattern(
 }
 
 /// `mkCheckTypeMask pattern numPatternVars` (the compiled signature's forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkCheckTypeMask",
-    boxed
-)]
 pub fn entry_mk_check_type_mask(
     pattern: &Expr,
     num_pattern_vars: Nat,
@@ -2312,7 +2302,6 @@ pub fn entry_mk_check_type_mask(
 }
 
 /// `mkPatternCore type levelParams varTypes pattern` (the compiled signature's forms).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternCore", boxed)]
 pub fn entry_mk_pattern_core(
     m: &mut MetaM<'_>,
     ty: Expr,
@@ -2325,10 +2314,6 @@ pub fn entry_mk_pattern_core(
 }
 
 /// `mkProofInstInfoMapFor pattern` (the compiled signature's forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkProofInstInfoMapFor",
-    boxed
-)]
 pub fn entry_mk_proof_inst_info_map_for(
     m: &mut MetaM<'_>,
     pattern: Expr,
@@ -2337,10 +2322,6 @@ pub fn entry_mk_proof_inst_info_map_for(
 }
 
 /// `mkPatternFromType levelParams type num?` (the compiled signature's forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromType",
-    boxed
-)]
 pub fn entry_mk_pattern_from_type(
     m: &mut MetaM<'_>,
     level_params: lean_types::List<Name>,
@@ -2369,7 +2350,6 @@ fn compiled_select_key(
 }
 
 /// `mkPatternFromDeclWithKey declName selectKey zetaReduceLHSOnly` for a compiled `selectKey`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkPatternFromDeclWithKey", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_pattern_from_decl_with_key(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -2387,7 +2367,6 @@ pub fn entry_mk_pattern_from_decl_with_key(
 }
 
 /// `mkPatternFromExprWithKey e levelParams selectKey zetaReduceLHSOnly` for a compiled `selectKey`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkPatternFromExprWithKey", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_pattern_from_expr_with_key(
     m: &mut MetaM<'_>,
     e: Expr,

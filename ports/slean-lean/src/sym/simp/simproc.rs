@@ -9,12 +9,10 @@ use crate::sym::simp::result::mk_eq_trans_result;
 use crate::sym::simp::simp_m::{
     Res, call_simproc, result_is_context_dependent, result_with_context_dependent, sym,
 };
-use lean_obj::except::LeanException;
 use lean_obj::{Obj, Value};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SimpM;
-use lean_types::prelude::*;
 
 /// `r₂`, context dependent when the first simproc's `.rfl` was (`cd₁`): elsewhere it might
 /// have applied.
@@ -68,39 +66,12 @@ pub fn or_else(d: &mut SimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<SResult> {
     }
 }
 
-/// `Simproc.tryCatch f e`: `f e`, or `.rfl` when it throws (interrupts and runtime
-/// exceptions, which `tryCatch` does not catch, propagate).
-pub fn try_catch(d: &mut SimpM<'_>, f: &Obj, e: Expr) -> Res<SResult> {
-    match call_simproc(d, f, e) {
-        Ok(r) => Ok(r),
-        Err(ex) => {
-            if ex.is_interrupt() || ex.is_runtime() {
-                Err(ex)
-            } else {
-                Ok(SResult::rfl(false, false))
-            }
-        }
-    }
-}
-
 // ----- entries (the compiled signatures' argument forms)
 
 /// `Simproc.andThen f g e₁`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.andThen", boxed)]
 pub fn entry_and_then(d: &mut SimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<SResult> {
     and_then(d, &f, &g, e1)
-}
-
-/// `Simproc.orElse f g e₁`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.orElse", boxed)]
-pub fn entry_or_else(d: &mut SimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<SResult> {
-    or_else(d, &f, &g, e1)
-}
-
-/// `Simproc.tryCatch f e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.tryCatch", boxed)]
-pub fn entry_try_catch(d: &mut SimpM<'_>, f: Obj, e: Expr) -> Res<SResult> {
-    try_catch(d, &f, e)
 }
 
 // ----- `instAndThenSimproc`, `instOrElseSimproc`: `⟨fun f g => f.andThen (g ())⟩` and its

@@ -7,12 +7,12 @@
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use lean_obj::{Int, LString, Nat, Obj};
+use lean_types::Option as LOption;
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::Fin;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
 use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
 use lean_types::prelude::*;
-use lean_types::{Boxed, Option as LOption};
 
 use slean_init::arith::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
 use slean_init::core_data::init::prelude::char_of_nat;
@@ -118,44 +118,6 @@ pub fn get_bitvec_value(e: &Expr) -> Option<BitVecValue> {
     Some(bitvec_value(n, &lit_nat(v)?))
 }
 
-/// `n mod 2^bits` (`UIntN.ofNat`), big numbers included.
-fn nat_bits(n: &Nat, bits: u32) -> u64 {
-    if let Some(v) = n.to_u64() {
-        return if bits == 64 {
-            v
-        } else {
-            v & ((1u64 << bits) - 1)
-        };
-    }
-    let m = Nat::from_u64(if bits == 64 {
-        u64::MAX
-    } else {
-        (1u64 << bits) - 1
-    })
-    .add(&Nat::small(1));
-    n.modulo(&m).to_u64().unwrap_or(0)
-}
-
-/// The low `bits` bits of `i` in two's complement (`IntN.ofInt`).
-fn int_bits(i: &Int, bits: u32) -> u64 {
-    if let Some(v) = i.to_i64() {
-        return if bits == 64 {
-            v as u64
-        } else {
-            v as u64 & ((1u64 << bits) - 1)
-        };
-    }
-    // A big integer: modulo 2^bits, then the bits of the natural number.
-    let m = Nat::from_u64(if bits == 64 {
-        u64::MAX
-    } else {
-        (1u64 << bits) - 1
-    })
-    .add(&Nat::small(1))
-    .to_int();
-    i.emod(&m).to_nat().to_u64().unwrap_or(0)
-}
-
 /// `getFinValue? e`: `{ n, val := Fin.ofNat n v }` for `OfNat.ofNat (Fin n) (.lit (.natVal v)) _`,
 /// `n ≠ 0`.
 pub fn get_fin_value(e: &Expr) -> Option<FinValue> {
@@ -213,89 +175,10 @@ pub fn get_bool_value(e: &Expr) -> Option<bool> {
     }
 }
 
-fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
-    LOption::from_option(v.map(Boxed::new)).into_obj()
-}
-
 // ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value, and the
 // results whose Lean type the generator leaves as `Obj`.
 
 #[lean_obj::lean_export("Lean.Meta.Sym.getNatValue?")]
 pub fn entry_get_nat_value(e: Expr) -> Obj {
     LOption::from_option(get_nat_value(&e)).into_obj()
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getIntValue?")]
-pub fn entry_get_int_value(e: Expr) -> Obj {
-    LOption::from_option(get_int_value(&e)).into_obj()
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getRatValue?")]
-pub fn entry_get_rat_value(e: Expr) -> Obj {
-    LOption::from_option(get_rat_value(&e)).into_obj()
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getBitVecValue?")]
-pub fn entry_get_bitvec_value(e: Expr) -> Obj {
-    LOption::from_option(get_bitvec_value(&e)).into_obj()
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getUInt8Value?")]
-pub fn entry_get_uint8_value(e: Expr) -> Obj {
-    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 8) as u8))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getUInt16Value?")]
-pub fn entry_get_uint16_value(e: Expr) -> Obj {
-    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 16) as u16))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getUInt32Value?")]
-pub fn entry_get_uint32_value(e: Expr) -> Obj {
-    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 32) as u32))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getUInt64Value?")]
-pub fn entry_get_uint64_value(e: Expr) -> Obj {
-    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 64)))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getInt8Value?")]
-pub fn entry_get_int8_value(e: Expr) -> Obj {
-    boxed(get_int_value(&e).map(|i| int_bits(&i, 8) as u8))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getInt16Value?")]
-pub fn entry_get_int16_value(e: Expr) -> Obj {
-    boxed(get_int_value(&e).map(|i| int_bits(&i, 16) as u16))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getInt32Value?")]
-pub fn entry_get_int32_value(e: Expr) -> Obj {
-    boxed(get_int_value(&e).map(|i| int_bits(&i, 32) as u32))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getInt64Value?")]
-pub fn entry_get_int64_value(e: Expr) -> Obj {
-    boxed(get_int_value(&e).map(|i| int_bits(&i, 64)))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getFinValue?")]
-pub fn entry_get_fin_value(e: Expr) -> Obj {
-    LOption::from_option(get_fin_value(&e)).into_obj()
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getCharValue?")]
-pub fn entry_get_char_value(e: Expr) -> Obj {
-    boxed(get_char_value(&e))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getStringValue?")]
-pub fn entry_get_string_value(e: Expr) -> LOption<LString> {
-    LOption::from_option(get_string_value(&e))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getBoolValue?", boxed)]
-pub fn entry_get_bool_value(e: &Expr) -> Obj {
-    boxed(get_bool_value(e))
 }

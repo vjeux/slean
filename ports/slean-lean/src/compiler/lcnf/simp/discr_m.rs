@@ -3,13 +3,12 @@
 //! Rust driver keeps its own maps, `simp.rs`). `CtorInfo`'s getters and `getIndInfo?` are in
 //! `simp.rs`'s `tdo_entries`.
 
-use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{Arg, LetValue, LetValueView, Param};
+use lean_types::lean::compiler::lcnf::basic::{Arg, LetValue, Param};
 use lean_types::lean::compiler::lcnf::simp::discr_m::{Context, ContextApi, CtorInfo, CtorInfoApi};
-use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, ConstructorValApi};
+use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId, FVarIdApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -36,49 +35,6 @@ mod imports {
         /// `withDiscrCtor`'s `withDiscrCtorImp discr ctorName ctorFields` (its exported lambda).
         pub pap fn with_discr_ctor_lam_0_pap(discr: lean_obj::Obj, ctor_name: lean_obj::Obj, fields: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_Lean_Compiler_LCNF_Simp_withDiscrCtor___redArg___lam__0___boxed" / 11;
-    }
-}
-
-/// `findCtor? fvarId`: what `fvarId` is known to be in this alternative, or the constructor
-/// application (or natural number literal) it is bound to.
-pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorInfo>> {
-    let map = DiscrCtorMap::from_obj(d.ctx().discr_ctor_map().clone());
-    let new_order = true;
-    let from_map = || map.get(fvar_cmp, fvar_id).cloned();
-    if new_order && let Some(info) = from_map() {
-        return Ok(Some(info));
-    }
-    let otherwise = || if new_order { None } else { from_map() };
-    let decl = crate::compiler::lcnf::compiler_m_ports::entries::find_let_decl_q(
-        compiler(d),
-        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-        fvar_id,
-    )?;
-    let Some(decl) = decl.get() else {
-        return Ok(otherwise());
-    };
-    match decl.value().view() {
-        LetValueView::Lit { value } => match value.view() {
-            lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
-                Ok(Some(CtorInfo::nat_val(val.clone())))
-            }
-            _ => Ok(otherwise()),
-        },
-        LetValueView::Const {
-            decl_name, args, ..
-        } => {
-            let env = compiler(d).inner().env().clone();
-            match crate::env::environment::find_q(env, decl_name.clone(), false).get() {
-                Some(info) => match info.view() {
-                    ConstantInfoView::CtorInfo { val } => {
-                        Ok(Some(CtorInfo::ctor(val.clone(), args.clone())))
-                    }
-                    _ => Ok(None),
-                },
-                None => Ok(None),
-            }
-        }
-        _ => Ok(otherwise()),
     }
 }
 
@@ -156,37 +112,9 @@ pub fn with_discr_ctor_imp(
     })
 }
 
-/// `simpCtorDiscrCore? e`: the discriminant `e` is known to equal, when its type matches.
-pub fn simp_ctor_discr_core_q(d: &mut LcnfDiscrM<'_>, e: &Expr) -> Res<Option<FVarId>> {
-    let map = CtorDiscrMap::from_obj(d.ctx().ctor_discr_map().clone());
-    let Some(discr) = map.find(e).cloned() else {
-        return Ok(None);
-    };
-    let t1 =
-        crate::compiler::lcnf::compiler_m_ports::entries::get_type(compiler(d), discr.clone())?;
-    let t2 = crate::compiler::lcnf::infer_type::infer_type(compiler(d), e)?;
-    if !crate::compiler::lcnf::infer_type::eqv_types(&t1, &t2) {
-        return Ok(None);
-    }
-    Ok(Some(discr))
-}
-
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).
 pub mod entries {
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Simp.DiscrM.0.Lean.Compiler.LCNF.Simp.withDiscrCtorImp.updateCtx",
-        boxed
-    )]
-    pub fn with_discr_ctor_imp_update_ctx(
-        d: &mut LcnfDiscrM<'_>,
-        discr: FVarId,
-        ctor_name: Name,
-        ctor_fields: LArray<Param>,
-    ) -> Res<Context> {
-        super::with_discr_ctor_imp_update_ctx(d, &discr, &ctor_name, &ctor_fields)
-    }
 
     /// `withDiscrCtor discr ctorName ctorFields x`: `monadMap (withDiscrCtorImp …) x` through
     /// `MonadFunctorT DiscrM m` (a one-field class: its function).

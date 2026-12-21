@@ -47,14 +47,6 @@ fn trace_steps(m: &mut CoreM<'_>, n: usize, when: &str) -> Res<()> {
     })
 }
 
-/// `LratCert.load lratPath trimProofs`: the certificate's steps, parsed from the file and,
-/// with `trimProofs`, trimmed.
-pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LArray<IntAction>> {
-    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
-    let proof_input = lift_io(m, input)?;
-    load_input(m, proof_input, trim_proofs)
-}
-
 /// `LratCert.load`'s body after reading the file.
 fn load_input(
     m: &mut CoreM<'_>,
@@ -158,22 +150,6 @@ pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Re
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `LratCert.load lratPath trimProofs`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.load", boxed)]
-pub fn entry_load(
-    m: &mut CoreM<'_>,
-    lrat_path: &FilePath,
-    trim_proofs: bool,
-) -> Res<LArray<IntAction>> {
-    load(m, lrat_path, trim_proofs)
-}
-
-/// `LratCert.ofFile lratPath trimProofs`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.ofFile", boxed)]
-pub fn entry_of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
-    of_file(m, lrat_path, trim_proofs)
-}
 
 // ----- `instance : ToExpr LRAT.IntAction` (private): the action as the expression of its
 // constructor applied to its fields, each field by its `ToExpr` instance (`Nat`: `mkNatLit`;
@@ -547,30 +523,4 @@ pub fn run_external(
         lean_types::externs::init::system::io::remove_file(&cnf_path),
     )?;
     r
-}
-
-/// `runExternal cnf solver lratPath trimProofs timeout binaryProofs solverMode`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.runExternal", boxed, repr(x6 = u8))]
-pub fn entry_run_external(
-    m: &mut CoreM<'_>,
-    cnf: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,
-    solver: FilePath,
-    lrat_path: FilePath,
-    trim_proofs: bool,
-    timeout: lean_obj::Nat,
-    binary_proofs: bool,
-    solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode,
-) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
-    use lean_obj::Value;
-    run_external(
-        m,
-        CnfInput::Lean(cnf.as_obj()),
-        &solver,
-        &lrat_path,
-        trim_proofs,
-        &timeout,
-        binary_proofs,
-        solver_mode,
-    )
 }

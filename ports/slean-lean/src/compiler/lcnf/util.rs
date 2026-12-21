@@ -3,18 +3,12 @@
 //! `lcCast` recognition, constructor arities, the runtime's builtin types).
 
 use crate::core::rt::monad_env::get_const_info;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::Nat;
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-
-/// `isCompilerRelevantMData _mdata`: no `MData` is preserved yet.
-pub fn is_compiler_relevant_mdata(_mdata: &KVMap) -> bool {
-    false
-}
 
 /// `getCtorArity? declName`: `numParams + numFields` of a constructor.
 pub fn get_ctor_arity_q(m: &mut CoreM<'_>, decl_name: &Name) -> Result<Option<Nat>, Exception> {
@@ -45,16 +39,6 @@ const BUILTIN_RUNTIME_TYPES: &[&str] = &[
     "Int",
 ];
 
-/// `builtinRuntimeTypes`.
-pub fn builtin_runtime_types() -> LArray<Name> {
-    LArray::from_vec(
-        BUILTIN_RUNTIME_TYPES
-            .iter()
-            .map(|s| Name::str(Name::anonymous(), LString::new(s)))
-            .collect(),
-    )
-}
-
 /// `isRuntimeBuiltinType declName`.
 pub fn is_runtime_builtin_type(decl_name: &Name) -> bool {
     match decl_name.view() {
@@ -69,16 +53,6 @@ pub fn is_runtime_builtin_type(decl_name: &Name) -> bool {
 pub mod entries {
     use super::*;
 
-    /// `isCompilerRelevantMData`.
-    #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.isCompilerRelevantMData",
-        boxed,
-        red_arg(void),
-        red_arg_boxed
-    )]
-    pub fn is_compiler_relevant_mdata(mdata: &KVMap) -> bool {
-        super::is_compiler_relevant_mdata(mdata)
-    }
     /// `getCtorArity?`.
     pub fn get_ctor_arity_q(
         m: &mut CoreM<'_>,
@@ -88,14 +62,6 @@ pub mod entries {
             Some(a) => lean_types::Option::some(a),
             None => lean_types::Option::none(),
         })
-    }
-    /// `builtinRuntimeTypes`.
-    #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.builtinRuntimeTypes",
-        module = "Lean.Compiler.LCNF.Util"
-    )]
-    pub fn builtin_runtime_types() -> LArray<Name> {
-        super::builtin_runtime_types()
     }
     /// `isRuntimeBuiltinType`.
     pub fn is_runtime_builtin_type(decl_name: &Name) -> bool {

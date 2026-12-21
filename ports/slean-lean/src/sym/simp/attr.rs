@@ -76,19 +76,7 @@ pub fn get_sym_simp_theorems(m: &mut crate::core::rt::core_m::CoreM<'_>) -> Res<
     crate::sym::simp::theorems::sym_simp_extension_get_theorems(m, &ext)
 }
 
-/// `addSymSimpTheorem ext declName attrKind`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.addSymSimpTheorem", boxed, repr(x2 = u8))]
-pub fn entry_add_sym_simp_theorem(
-    m: &mut MetaM<'_>,
-    ext: Obj,
-    decl_name: Name,
-    attr_kind: lean_types::lean::attributes::AttributeKind,
-) -> Res<()> {
-    add_sym_simp_theorem(m, &ext, &decl_name, attr_kind as u8)
-}
-
 /// `addSymSimpDecl ext declName attrKind validate`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.addSymSimpDecl", boxed, repr(x2 = u8))]
 pub fn entry_add_sym_simp_decl(
     m: &mut MetaM<'_>,
     ext: Obj,

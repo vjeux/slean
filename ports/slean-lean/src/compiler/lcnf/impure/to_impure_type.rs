@@ -48,10 +48,6 @@ fn ty(n: &Name) -> Expr {
 }
 
 /// `Lean.Compiler.LCNF.impureTypeForEnum`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum",
-    boxed
-)]
 pub fn impure_type_for_enum(num_ctors: &Nat) -> Expr {
     if *num_ctors == Nat::small(1) {
         ty(TAGGED_N.get())
@@ -297,10 +293,6 @@ pub fn name_to_impure_type(m: &mut CoreM<'_>, name: &Name) -> Res<Expr> {
 }
 
 /// `Lean.Compiler.LCNF.isAnyProducingType`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType",
-    boxed
-)]
 pub fn is_any_producing_type(t: &Expr) -> bool {
     let mut t = t;
     loop {
@@ -447,15 +439,6 @@ pub fn get_ctor_layout(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
             crate::core::rt::monad_env::throw_error(m, msg)
         }
     }
-}
-
-/// `Lean.Compiler.LCNF.builtinImpureType?` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType?",
-    boxed
-)]
-pub fn builtin_impure_type_q_entry(name: &Name) -> lean_types::Option<Expr> {
-    lean_types::Option::from_option(builtin_impure_type_q(name))
 }
 
 /// `mkMapDeclarationExtension`'s default `exportEntriesFn`, as each `initFn` below inlines it:

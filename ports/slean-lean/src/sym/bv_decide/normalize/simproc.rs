@@ -3142,29 +3142,6 @@ pub fn rewrite_dsimproc(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `countRule rule`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.countRule", monad = SimprocM, boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_count_rule(d: &mut SM<'_>, rule: Name) -> Res<()> {
-    count_rule_name(d, rule);
-    Ok(())
-}
-
-/// `mkBitVecTy wExpr`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy"
-)]
-pub fn entry_mk_bit_vec_ty(w: Expr) -> Expr {
-    mk_bit_vec_ty(&w)
-}
-
-/// `mkDecideProofWith p inst`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith"
-)]
-pub fn entry_mk_decide_proof_with(p: Expr, inst: Expr) -> Expr {
-    mk_decide_proof_with(&p, &inst)
-}
-
 macro_rules! sm_entries {
     ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
         $(
@@ -3217,30 +3194,6 @@ sym_entries! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd", boxed)] entry_nat_mk_add => nat_mk_add(lhs, rhs);
 }
 
-/// `Nat.mkDecideProofEq lhs rhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq"
-)]
-pub fn entry_nat_mk_decide_proof_eq(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_eq(&lhs, &rhs)
-}
-
-/// `Nat.mkDecideProofLt lhs rhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt"
-)]
-pub fn entry_nat_mk_decide_proof_lt(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_lt(&lhs, &rhs)
-}
-
-/// `Nat.mkDecideProofLe lhs rhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe"
-)]
-pub fn entry_nat_mk_decide_proof_le(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_le(&lhs, &rhs)
-}
-
 macro_rules! rule_entries {
     ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
         $(
@@ -3280,64 +3233,6 @@ rule_entries! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc.go", monad = SimprocM, boxed)] entry_rewrite_simproc_go => rewrite_simproc_go(e);
 }
 
-/// `Nat.log2Exact n`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.log2Exact",
-    boxed
-)]
-pub fn entry_nat_log2_exact(n: &Nat) -> lean_types::Option<Nat> {
-    match nat_log2_exact(n) {
-        Some(k) => lean_types::Option::some(k),
-        None => lean_types::Option::none(),
-    }
-}
-
-/// `isTwoPow x` (`x : BitVec w`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow",
-    boxed
-)]
-pub fn entry_is_two_pow(w: &Nat, x: &lean_types::init::prelude::BitVec) -> lean_types::Option<Nat> {
-    match is_two_pow(w, x.to_fin().val()) {
-        Some(k) => lean_types::Option::some(k),
-        None => lean_types::Option::none(),
-    }
-}
-
-/// `clampShiftAmount wExpr rhsExpr w`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.clampShiftAmount", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_clamp_shift_amount(
-    d: &mut SM<'_>,
-    w_expr: Expr,
-    rhs_expr: Expr,
-    w: &Nat,
-) -> Res<lean_types::Prod<Expr, lean_types::Prod<Expr, Expr>>> {
-    let (v, c2, h) = clamp_shift_amount(d, &w_expr, &rhs_expr, w)?;
-    Ok(lean_types::Prod::new(v, lean_types::Prod::new(c2, h)))
-}
-
-/// `rewriteDsimproc e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_rewrite_dsimproc(
-    d: &mut DSimpM<'_>,
-    e: Expr,
-) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    rewrite_dsimproc(d, &e)
-}
-
-/// `condSimplify e α c thenExpr elseExpr`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify", monad = SimprocM, boxed)]
-pub fn entry_cond_simplify(
-    d: &mut SM<'_>,
-    e: &Expr,
-    alpha: Expr,
-    cc: Expr,
-    then_e: Expr,
-    else_e: Expr,
-) -> Res<R> {
-    cond_simplify(d, e, &alpha, &cc, &then_e, &else_e)
-}
-
 /// `rewriteSimproc cache e`: `rewriteSimproc.go e` over the cache's reference (`SimprocM`'s
 /// state), so that the operator cache and the rule counts persist across the simproc's calls.
 pub fn rewrite_simproc(
@@ -3349,18 +3244,4 @@ pub fn rewrite_simproc(
 ) -> Res<R> {
     use lean_obj::monad::MonadHandle;
     cache.with_layer(d.reborrow(), |sm| rewrite_simproc_go(&mut sm.reborrow(), e))
-}
-
-/// `rewriteSimproc cache e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc", boxed)]
-pub fn entry_rewrite_simproc(
-    d: &mut lean_types::monad::SimpM<'_>,
-    cache: &lean_types::init::system::st::Ref<
-        Obj,
-        lean_types::lean::meta::tactic::bv_decide::normalize::simproc::OpCache,
-    >,
-    e: Expr,
-) -> Res<R> {
-    let cache = lean_obj::monad::LeanRef::new(cache.clone().into_obj()).expect("an ST.Ref");
-    rewrite_simproc(d, &cache, &e)
 }

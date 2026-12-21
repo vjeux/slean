@@ -827,23 +827,6 @@ pub mod entries {
         }
     }
 
-    type SizeLeResult = lean_types::init::prelude::Result<lean_obj::Obj, Nat, lean_obj::Obj>;
-
-    /// `Code.sizeLe.inc` (lines 856–858): the count plus one, an `EStateM` error (with that count)
-    /// once it passes `n`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.sizeLe.inc",
-        boxed
-    )]
-    pub fn code_size_le_inc(n: &Nat, s: &Nat) -> SizeLeResult {
-        let s = s.add(&Nat::from_u64(1));
-        if s <= *n {
-            SizeLeResult::ok(lean_obj::Obj::boxed(0), s)
-        } else {
-            SizeLeResult::error(lean_obj::Obj::boxed(0), s)
-        }
-    }
-
     /// `Decl.isCasesOnParam?` (lines 1076–1085): the index of the parameter a code made of
     /// declarations then `cases` cases on.
     pub fn decl_is_cases_on_param_q(_pu: Purity, d: &Decl) -> lean_types::Option<Nat> {
@@ -1369,106 +1352,6 @@ pub mod entries {
             us,
         }
         .code(&code)
-    }
-
-    /// Its `instLevel`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLevel"
-    )]
-    pub fn ivlp_inst_level(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        u: Level,
-    ) -> Level {
-        InstLevels { params: ps, us }.level(&u)
-    }
-
-    /// Its `instExpr`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instExpr"
-    )]
-    pub fn ivlp_inst_expr(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        e: Expr,
-    ) -> Expr {
-        InstLevels { params: ps, us }.expr(&e)
-    }
-
-    /// Its `instParams`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instParams"
-    )]
-    pub fn ivlp_inst_params(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        params: LArray<Param>,
-    ) -> LArray<Param> {
-        InstLevels { params: ps, us }.params(&params)
-    }
-
-    /// Its `instAlt`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instAlt"
-    )]
-    pub fn ivlp_inst_alt(ps: lean_types::List<Name>, us: lean_types::List<Level>, alt: Alt) -> Alt {
-        InstLevels { params: ps, us }.alt(&alt)
-    }
-
-    /// Its `instArg`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instArg"
-    )]
-    pub fn ivlp_inst_arg(ps: lean_types::List<Name>, us: lean_types::List<Level>, arg: Arg) -> Arg {
-        InstLevels { params: ps, us }.arg(&arg)
-    }
-
-    /// Its `instLetValue`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLetValue"
-    )]
-    pub fn ivlp_inst_let_value(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        e: LetValue,
-    ) -> LetValue {
-        InstLevels { params: ps, us }.let_value(&e)
-    }
-
-    /// Its `instLetDecl`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLetDecl"
-    )]
-    pub fn ivlp_inst_let_decl(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        d: LetDecl,
-    ) -> LetDecl {
-        InstLevels { params: ps, us }.let_decl(&d)
-    }
-
-    /// Its `instFunDecl`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instFunDecl"
-    )]
-    pub fn ivlp_inst_fun_decl(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        d: FunDecl,
-    ) -> FunDecl {
-        InstLevels { params: ps, us }.fun_decl(&d)
-    }
-
-    /// Its `instCode`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instCode"
-    )]
-    pub fn ivlp_inst_code(
-        ps: lean_types::List<Name>,
-        us: lean_types::List<Level>,
-        c: Code,
-    ) -> Code {
-        InstLevels { params: ps, us }.code(&c)
     }
 
     // Batch 6: Purity.ofNat, LetValue.isPersistent, attachCodeDecls.go, Alt.getParams,

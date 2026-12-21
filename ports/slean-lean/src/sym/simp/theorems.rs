@@ -60,7 +60,6 @@ fn theorem_pairs_of(
 }
 
 /// `thms.isEmpty`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.isEmpty", boxed)]
 pub fn theorems_is_empty(thms: &Theorems) -> bool {
     let main_empty = thms.thms().root().is_empty();
     main_empty && thms.fallback().root().is_empty()
@@ -91,7 +90,6 @@ pub fn theorems_get_match_with_extra(
 }
 
 /// `thms.getFallbackMatchWithExtra mctx e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.getFallbackMatchWithExtra", boxed)]
 pub fn theorems_get_fallback_match_with_extra(
     thms: &Theorems,
     mctx: &MetavarContext,
@@ -366,16 +364,6 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `isPerm numVars lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.isPerm", boxed)]
-pub fn entry_is_perm(num_vars: Nat, lhs: &Expr, rhs: &Expr) -> bool {
-    is_perm(
-        num_vars.to_u64().map_or(usize::MAX, |v| v as usize),
-        lhs,
-        rhs,
-    )
-}
-
 /// `mkTheoremFromDecl declName`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromDecl", boxed)]
 pub fn entry_mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<Theorem> {
@@ -383,7 +371,6 @@ pub fn entry_mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<The
 }
 
 /// `mkTheoremFromExpr e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromExpr", boxed)]
 pub fn entry_mk_theorem_from_expr(m: &mut MetaM<'_>, e: Expr) -> Res<Theorem> {
     mk_theorem_from_expr(m, &e)
 }
@@ -571,7 +558,6 @@ pub fn mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<LArray<
 }
 
 /// `ext.getTheorems`: the extension's theorems in the current environment.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.SymSimpExtension.getTheorems", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn sym_simp_extension_get_theorems(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
     ext: &Obj,
@@ -624,32 +610,12 @@ pub fn get_sym_simp_extension_q(
     Ok(Some(ext))
 }
 
-/// `getSimpTheoremNames declName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSimpTheoremNames", boxed)]
-pub fn entry_get_simp_theorem_names(
-    m: &mut MetaM<'_>,
-    decl_name: Name,
-) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
-    get_simp_theorem_names(m, &decl_name)
-}
-
-/// `isUnfoldEqn declName eqn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn",
-    boxed
-)]
-pub fn entry_is_unfold_eqn(m: &mut MetaM<'_>, decl_name: Name, eqn: Name) -> Res<bool> {
-    is_unfold_eqn(m, &decl_name, &eqn)
-}
-
 /// `mkTheoremsFromDecl declName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremsFromDecl", boxed)]
 pub fn entry_mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<LArray<Theorem>> {
     mk_theorems_from_decl(m, &decl_name)
 }
 
 /// `getSymSimpExtension? attrName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSymSimpExtension?", boxed)]
 pub fn entry_get_sym_simp_extension_q(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
     attr_name: &Name,

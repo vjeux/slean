@@ -11,7 +11,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, ArgView, CasesApi as _, Code, CodeDecl, CodeView, Decl, DeclApi as _, DeclValue,
     DeclValueView, FunDecl, FunDeclApi as _, LetDecl, LetDeclApi as _, LetValueView, Param,
-    ParamApi as _, Purity, SignatureApi as _,
+    ParamApi as _, SignatureApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CompilerM;
@@ -283,50 +283,5 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.pullInstances", boxed)]
     pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         super::decl_pull_instances(m, decl)
-    }
-
-    fn fcmp(
-        a: &lean_types::lean::expr::FVarId,
-        b: &lean_types::lean::expr::FVarId,
-    ) -> std::cmp::Ordering {
-        use lean_types::lean::expr::FVarIdApi;
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
-
-    /// `withCheckpoint.go c toPull i included` run from `keep`: the declarations from `i` on that
-    /// depend on `included` (growing as they are added) wrap `c`; the others are kept in order.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.PullLetDecls.0.Lean.Compiler.LCNF.PullLetDecls.withCheckpoint.go",
-        boxed
-    )]
-    pub fn with_checkpoint_go(
-        c: Code,
-        to_pull: &LArray<LetDecl>,
-        i: lean_obj::Nat,
-        included: lean_types::lean_std::data::tree_set::basic::TreeSet<
-            lean_types::lean::expr::FVarId,
-        >,
-        keep: LArray<LetDecl>,
-    ) -> lean_obj::Obj {
-        use slean_rt::containers::tree_set::TreeSetExt;
-
-        let start = i.to_u64().map(|n| n as usize).unwrap_or(usize::MAX);
-        let mut included = included;
-        let mut keep: Vec<LetDecl> = keep.iter().cloned().collect();
-        let mut wrap: Vec<LetDecl> = Vec::new();
-        for d in to_pull.iter().skip(start) {
-            if crate::compiler::lcnf::depends_on::entries::let_decl_depends_on(
-                Purity::Pure,
-                d,
-                &included,
-            ) {
-                included = included.insert(fcmp, d.fvar_id().clone());
-                wrap.push(d.clone());
-            } else {
-                keep.push(d.clone());
-            }
-        }
-        let code = wrap.into_iter().rev().fold(c, |k, d| Code::r#let(d, k));
-        lean_types::Prod::<Code, LArray<LetDecl>>::new(code, LArray::from_vec(keep)).into_obj()
     }
 }

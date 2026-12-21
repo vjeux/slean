@@ -3,141 +3,16 @@
 //! `LcnfSimpM` handle). The Rust driver (`simp.rs`) keeps its own state in Rust maps; these are
 //! the ports of the compiled entries.
 
-use crate::compiler::lcnf::compiler_m::throw_error;
-use lean_obj::{LArray, Nat, Value};
-use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{Arg, Code, Param};
-use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi;
-use lean_types::lean::compiler::lcnf::simp::fun_decl_info::{FunDeclInfoMap, FunDeclInfoMapApi};
-use lean_types::lean::compiler::lcnf::simp::simp_m::{Context, ContextApi, State, StateApi};
+use lean_obj::Value;
+use lean_types::lean::compiler::lcnf::simp::simp_m::StateApi;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::FVarId;
-use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::monad::{CompilerM, LcnfSimpM};
-use lean_types::prelude::*;
-use slean_rt::containers::hash_map::HashMapExt;
-use slean_rt::containers::phash_map::PersistentHashMapExt;
+use lean_types::monad::LcnfSimpM;
 
 type Res<T> = Result<T, Exception>;
-
-/// The simplifier's `CompilerM`.
-fn compiler<'a, 'b>(s: &'a mut LcnfSimpM<'b>) -> &'a mut CompilerM<'b> {
-    s.inner_mut().inner_mut()
-}
-
-/// `modify f` on the simplifier's state.
-fn modify(s: &mut LcnfSimpM<'_>, f: impl FnOnce(State) -> State) {
-    s.state().update(f)
-}
-
-fn nat_succ(n: &Nat) -> Nat {
-    Nat::from_u64(n.to_u64().unwrap_or(u64::MAX).saturating_add(1))
-}
-
-/// `updateFunDeclInfo code mustInline`.
-pub fn update_fun_decl_info(s: &mut LcnfSimpM<'_>, code: &Code, must_inline: bool) -> Res<()> {
-    let map = s.with_state(|st| st.fun_decl_info_map().clone());
-    modify(s, |st| {
-        st.with_fun_decl_info_map(FunDeclInfoMap::mk(HashMap::empty()))
-    });
-    let map = crate::compiler::lcnf::simp::fun_decl_info::entries::update(
-        compiler(s),
-        map,
-        code.clone(),
-        must_inline,
-    )?;
-    modify(s, |st| st.with_fun_decl_info_map(map));
-    Ok(())
-}
-
-type Occs = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Nat>;
-
-fn occs(ctx: &Context) -> Occs {
-    Occs::from_obj(ctx.inline_stack_occs().clone())
-}
-
-/// `withInlining.check declName`: `declName`'s occurrences on the inline stack, plus one; an
-/// error past `compiler.maxRecInlineIfReduce` for a recursive `[inline_if_reduce]` declaration.
-pub fn with_inlining_check(s: &mut LcnfSimpM<'_>, recursive: bool, decl_name: &Name) -> Res<Nat> {
-    use lean_types::lean::compiler::lcnf::basic::DeclApi;
-    let trace_cls = crate::compiler::lcnf::simp::trace_class(&["Compiler", "simp", "inline"]);
-    if crate::compiler::lcnf::simp::tracing(compiler(s), &trace_cls) {
-        let msg = crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false);
-        crate::compiler::lcnf::simp::add_trace(compiler(s), &trace_cls, msg)?;
-    }
-    let num_occs = occs(s.ctx())
-        .find(decl_name)
-        .cloned()
-        .unwrap_or_else(|| Nat::small(0));
-    let num_occs = nat_succ(&num_occs);
-    let inline_if_reduce =
-        match crate::compiler::lcnf::phase_ext::get_decl_q(compiler(s), decl_name.clone())?.get() {
-            Some(sigma) => {
-                let decl =
-                    lean_types::lean::compiler::lcnf::basic::Decl::from_obj(sigma.snd().clone());
-                decl.inline_attr_q().get().is_some_and(|k| {
-                    k.get() as u8
-                    == lean_types::lean::compiler::inline_attrs::InlineAttributeKind::InlineIfReduce
-                        as u8
-                })
-            }
-            None => false,
-        };
-    let max = crate::compiler::lcnf::compiler_m_ports::entries::get_config(compiler(s))?
-        .max_rec_inline_if_reduce()
-        .clone();
-    if recursive && inline_if_reduce && num_occs > max {
-        let msg = crate::m!(
-            "function `",
-            crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-            "` has been recursively inlined more than #",
-            max.to_u64().unwrap_or(u64::MAX) as usize,
-            ", consider removing the attribute `[inline_if_reduce]` from this declaration or increasing the limit using `set_option compiler.maxRecInlineIfReduce <num>`"
-        );
-        return throw_error(compiler(s), msg);
-    }
-    Ok(num_occs)
-}
-
-/// `betaReduce params code args mustInline`: `code` internalized with each parameter replaced by
-/// its argument, its local functions' occurrences recorded.
-pub fn beta_reduce(
-    s: &mut LcnfSimpM<'_>,
-    params: &LArray<Param>,
-    code: &Code,
-    args: &LArray<Arg>,
-    must_inline: bool,
-) -> Res<Code> {
-    let mut subst: HashMap<FVarId, Arg> = HashMap::empty();
-    for (p, a) in params.iter().zip(args.iter()) {
-        subst = subst.insert(p.fvar_id().clone(), a.clone());
-    }
-    let code = crate::compiler::lcnf::internalize::code_internalize(
-        compiler(s),
-        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-        code.clone(),
-        subst.into_obj(),
-        false,
-    )?;
-    update_fun_decl_info(s, &code, must_inline)?;
-    Ok(code)
-}
 
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).
 pub mod entries {
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Simp.SimpM.0.Lean.Compiler.LCNF.Simp.withInlining.check",
-        boxed
-    )]
-    pub fn with_inlining_check(
-        s: &mut LcnfSimpM<'_>,
-        recursive: bool,
-        decl_name: Name,
-    ) -> Res<Nat> {
-        super::with_inlining_check(s, recursive, &decl_name)
-    }
 
     mod inst_paps {
         lean_obj::import! {

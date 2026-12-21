@@ -146,22 +146,6 @@ pub fn check_codomains(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `checkCodomains names fixedParamPerms fixedArgs arities termMeasures`.
-#[lean_obj::lean_export("Lean.Elab.WF.checkCodomains", boxed)]
-pub fn entry_check_codomains(
-    m: &mut TermM<'_>,
-    names: &LArray<Name>,
-    fpp: &FixedParamPerms,
-    fixed_args: LArray<Expr>,
-    arities: LArray<Nat>,
-    term_measures: LArray<TerminationMeasure>,
-) -> Res<Expr> {
-    let names: Vec<Name> = names.iter().cloned().collect();
-    let arities: Vec<Nat> = arities.iter().cloned().collect();
-    let tms: Vec<TerminationMeasure> = term_measures.iter().cloned().collect();
-    check_codomains(m.inner_mut(), &names, fpp, &fixed_args, &arities, &tms)
-}
-
 crate::name! {
     WELL_FOUNDED_RELATION = "WellFoundedRelation",
     INV_IMAGE = "invImage",
@@ -171,7 +155,6 @@ crate::name! {
 /// the well-founded relation `invImage (packed measures) (WellFoundedRelation β)` for the
 /// measures' common codomain `β`, given to `k`, under `withDeclName unaryPreDefName`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Elab.WF.elabWFRel", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn elab_wf_rel(
     m: &mut TermM<'_>,
     decl_names: LArray<Name>,

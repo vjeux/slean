@@ -11,7 +11,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::sym::apply::{ApplyResult, ApplyResultView, BackwardRule};
+use lean_types::lean::meta::sym::apply::{ApplyResult, BackwardRule};
 use lean_types::lean::meta::sym::pattern::{MatchUnifyResult, Pattern};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
@@ -215,31 +215,9 @@ pub fn backward_rule_apply(
     })
 }
 
-/// `rule.apply' mvarId`: `apply`, failing with an error when the rule does not apply.
-pub fn backward_rule_apply_prime(
-    s: &mut SymM<'_>,
-    mvar_id: &MVarId,
-    rule: &BackwardRule,
-) -> Res<lean_types::List<MVarId>> {
-    let r = backward_rule_apply(s, mvar_id, rule)?;
-    match r.view() {
-        ApplyResultView::Goals { mvar_ids } => Ok(mvar_ids.clone()),
-        _ => {
-            let msg = crate::m!(
-                "rule is not applicable to goal",
-                lean_types::lean::message::MessageData::of_goal(mvar_id.clone()),
-                "rule:",
-                crate::core::rt::message::indent_expr(rule.expr())
-            );
-            crate::sym::sym_m::throw_error(s, msg)
-        }
-    }
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mkResultPos pattern`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Apply.0.Lean.Meta.Sym.mkResultPos")]
 pub fn entry_mk_result_pos(pattern: Pattern) -> lean_types::List<Nat> {
     let v = mk_result_pos(&pattern);
     let mut l = lean_types::List::nil();
@@ -257,16 +235,6 @@ pub fn entry_backward_rule_apply(
     rule: BackwardRule,
 ) -> Res<ApplyResult> {
     backward_rule_apply(s, &mvar_id, &rule)
-}
-
-/// `rule.apply' mvarId`.
-#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply'", boxed)]
-pub fn entry_backward_rule_apply_prime(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    rule: BackwardRule,
-) -> Res<lean_types::List<MVarId>> {
-    backward_rule_apply_prime(s, &mvar_id, &rule)
 }
 
 /// `num?` as the binder bound `mkPatternFrom*` take (a bound past `usize` binds everything).

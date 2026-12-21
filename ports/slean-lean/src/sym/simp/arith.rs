@@ -112,7 +112,6 @@ use crate::sym::simp::result::mk_eq_trans_result;
 use crate::sym::simp::simp_m::{
     cache_result, mk_rfl_result, post, result_is_context_dependent, result_with_context_dependent,
 };
-use lean_obj::Value as _;
 use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 
 name! {
@@ -226,30 +225,6 @@ pub fn simp_arith(
     }
 }
 
-pub mod lams {
-    use super::*;
-
-    /// `simpArith._lam_0 d p`: `d p`'s proof, if it solved `p`.
-    #[lean_obj::lean_export(
-        "Lean.Meta.Sym.Simp.simpArith._lam_0",
-        via = "Lean.Meta.Sym.Simp.SimpM",
-        boxed
-    )]
-    pub fn simp_arith_discharge(
-        m: &mut SimpM<'_>,
-        disch: lean_obj::Obj,
-        p: lean_obj::Obj,
-    ) -> Result<lean_obj::Obj, lean_obj::Obj> {
-        use lean_types::lean::meta::sym::simp::discharger::{DischargeResult, DischargeResultView};
-        let r = lean_obj::closure::Closure::from_obj(disch).call(m, vec![p])?;
-        Ok(match DischargeResult::from_obj(r).view() {
-            DischargeResultView::Solved { proof, .. } => lean_types::Option::some(proof.clone()),
-            _ => lean_types::Option::none(),
-        }
-        .into_obj())
-    }
-}
-
 /// `simpArith d lhsOnly distrib e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpArith", boxed)]
 pub fn entry_simp_arith(
@@ -260,53 +235,4 @@ pub fn entry_simp_arith(
     e: Expr,
 ) -> Res<SResult> {
     simp_arith(d, disch, lhs_only, distrib, e)
-}
-
-/// `isRelation e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation",
-    boxed
-)]
-pub fn entry_is_relation(e: Expr) -> bool {
-    is_relation(&e)
-}
-
-/// `cacheNormal e cd` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.cacheNormal", boxed, red_arg(x0, x1, x4 borrowed, void), red_arg_boxed)]
-pub fn entry_cache_normal(d: &mut SimpM<'_>, e: Expr, cd: bool) -> Res<()> {
-    cache_normal(d, &e, cd);
-    Ok(())
-}
-
-/// `postRelation e e' h? cd` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.postRelation",
-    boxed
-)]
-pub fn entry_post_relation(
-    d: &mut SimpM<'_>,
-    e: Expr,
-    e_prime: Expr,
-    h: lean_types::Option<Expr>,
-    cd: bool,
-) -> Res<SResult> {
-    post_relation(d, &e, &e_prime, h.get().cloned(), cd)
-}
-
-/// `isNatAddSucc? e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc?")]
-pub fn entry_is_nat_add_succ_q(e: Expr) -> lean_types::Option<lean_types::Prod<Expr, Nat>> {
-    match is_nat_add_succ_q(&e) {
-        Some((a, k)) => lean_types::Option::some(lean_types::Prod::new(a, k)),
-        None => lean_types::Option::none(),
-    }
-}
-
-/// `isNatZero e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero",
-    boxed
-)]
-pub fn entry_is_nat_zero(e: Expr) -> bool {
-    is_nat_zero(&e)
 }

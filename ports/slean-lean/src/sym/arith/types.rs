@@ -56,13 +56,11 @@ pub fn modify_arith_state(s: &mut SymM<'_>, f: impl FnOnce(State) -> State) {
 }
 
 /// `getExpThreshold`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getExpThreshold", boxed, red_arg(x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn get_exp_threshold(s: &mut SymM<'_>) -> Res<Nat> {
     Ok(get_arith_state(s)?.exp().clone())
 }
 
 /// `setExpThreshold exp`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.setExpThreshold", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn set_exp_threshold(s: &mut SymM<'_>, exp: Nat) -> Res<()> {
     modify_arith_state(s, |st| st.with_exp(exp));
     Ok(())
@@ -80,15 +78,6 @@ pub fn with_exp_threshold<T>(
     let r = k(s);
     set_exp_threshold(s, old)?;
     r
-}
-
-/// The export of `modifyArithState f` (`f` a Lean closure).
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.modifyArithState", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_modify_arith_state(s: &mut SymM<'_>, f: Obj) -> Res<()> {
-    use lean_obj::Value as _;
-    let f = lean_obj::closure::Closure::from_obj(f);
-    modify_arith_state(s, |st| State::from_obj(f.apply1(st.into_obj())));
-    Ok(())
 }
 
 /// The export of `withExpThreshold exp k` (`k` a `SymM` closure).

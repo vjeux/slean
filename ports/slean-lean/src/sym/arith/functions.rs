@@ -506,7 +506,6 @@ pub mod dict {
     const MONAD: usize = 2;
     const CANON: usize = 3;
     const CLS: usize = 4;
-    const GET_VAR: usize = 5;
 
     /// A continuation: the dictionaries, its captures, the bound value.
     pub(crate) type K = fn(&D, &[Obj], Obj) -> Obj;
@@ -514,21 +513,6 @@ pub mod dict {
     impl D {
         fn new(lift: Obj, err: Obj, monad: Obj, canon: Obj, cls: Obj) -> D {
             D(LArray::from_vec(vec![lift, err, monad, canon, cls, Obj::boxed(0)]).into_obj())
-        }
-        /// With `MonadGetVar m` (the denotations).
-        pub(crate) fn with_get_var(
-            lift: Obj,
-            err: Obj,
-            monad: Obj,
-            canon: Obj,
-            cls: Obj,
-            get_var: Obj,
-        ) -> D {
-            D(LArray::from_vec(vec![lift, err, monad, canon, cls, get_var]).into_obj())
-        }
-        /// `getVar x` (a one-field class: its function).
-        pub(crate) fn get_var(&self, x: lean_obj::Nat) -> Obj {
-            Closure::cast_ref(&self.at(GET_VAR)).apply1(x.into_obj())
         }
         fn at(&self, i: usize) -> Obj {
             LArray::<Obj>::cast_ref(&self.0)

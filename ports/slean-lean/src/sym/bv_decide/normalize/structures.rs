@@ -219,15 +219,6 @@ pub fn entry_structures_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(structures_run(m)? as usize))
 }
 
-/// `structuresPass.postprocess goal`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess",
-    boxed
-)]
-pub fn entry_postprocess(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<bool> {
-    postprocess(m, &goal)
-}
-
 // ----- `addStructureSimpLemmas`
 
 /// `getConstInfoInduct n` (src/Lean/MonadEnv.lean): the inductive, else ``throwError
@@ -453,7 +444,6 @@ pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> R
 }
 
 /// `addStructureSimpLemmas methods`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.addStructureSimpLemmas", boxed)]
 pub fn entry_add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> Res<Methods> {
     add_structure_simp_lemmas(m, methods)
 }

@@ -5,34 +5,9 @@
 //! `⟨toApplicative, toBind⟩`, `Applicative` `⟨toFunctor, toPure, toSeq, toSeqLeft, toSeqRight⟩`
 //! and `Functor` `⟨map, mapConst⟩` (`Init/Prelude.lean`).
 
-use lean_obj::closure::Closure;
-use lean_obj::{Obj, Value};
+use lean_obj::Obj;
 
 /// An erased (type or proof) argument, as compiled code passes it.
 pub(crate) fn erased() -> Obj {
     Obj::boxed(0)
-}
-
-/// Object field `i` of a structure instance (a class dictionary).
-pub(crate) fn field(o: &Obj, i: usize) -> Obj {
-    o.ctor()
-        .expect("a class dictionary is a structure instance")
-        .field(i)
-        .clone()
-}
-
-/// `pure v` with the `Monad m` dictionary: `Pure.pure` is field 1 of its `Applicative`.
-pub(crate) fn pure(monad: &Obj, v: Obj) -> Obj {
-    Closure::cast_ref(&field(&field(monad, 0), 1)).apply2(erased(), v)
-}
-
-/// `x >>= k` with the `Monad m` dictionary: `Bind.bind` is its field 1.
-pub(crate) fn bind(monad: &Obj, x: Obj, k: Obj) -> Obj {
-    Closure::cast_ref(&field(monad, 1)).apply4(erased(), erased(), x, k)
-}
-
-/// `f <$> x` with the `Monad m` dictionary: `Functor.map` is field 0 of its `Applicative`'s
-/// `Functor`.
-pub(crate) fn map(monad: &Obj, f: Obj, x: Obj) -> Obj {
-    Closure::cast_ref(&field(&field(&field(monad, 0), 0), 0)).apply4(erased(), erased(), f, x)
 }

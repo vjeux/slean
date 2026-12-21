@@ -566,12 +566,3 @@ pub fn entry_reconstruct_counter_example(
 ) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
     reconstruct_counter_example(&aig, assignment, atoms)
 }
-
-/// `explainCounterExampleQuality counterExample`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", boxed)]
-pub fn entry_explain_counter_example_quality(
-    m: &mut MetaM<'_>,
-    cex: CounterExample,
-) -> Res<MessageData> {
-    explain_counter_example_quality(m, &cex)
-}

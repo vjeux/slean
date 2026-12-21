@@ -43,7 +43,6 @@ pub mod lcnf {
     pub mod live_vars;
     pub mod main_decls;
     pub mod monad_dict;
-    pub mod monad_scope;
     pub mod mono_types;
     pub mod overlay;
     pub mod pass_ctors;
@@ -57,8 +56,6 @@ pub mod lcnf {
     pub mod push_proj;
     pub mod reduce_arity;
     pub mod reduce_jp_arity;
-    pub mod renaming;
-    pub mod scope_m;
     pub mod simp;
     pub mod simp_case;
     pub mod spec_info;

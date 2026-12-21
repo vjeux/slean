@@ -3,140 +3,15 @@
 //! inlines them. A `FunDeclInfoMap` has one field, its `Std.HashMap FVarId FunDeclInfo`.
 //! `FunDeclInfoMap.format` prints through lean-derive's `Repr FunDeclInfo`.
 
-use crate::compiler::lcnf::simp::find_fun_decl_follow;
-use lean_types::lean::compiler::lcnf::basic::{Arg, ArgView, Code, CodeView, LetValueView};
-use lean_types::lean::compiler::lcnf::simp::fun_decl_info::{
-    FunDeclInfo, FunDeclInfoMap, FunDeclInfoMapApi,
-};
+use lean_types::lean::compiler::lcnf::simp::fun_decl_info::{FunDeclInfoMap, FunDeclInfoMapApi};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::FVarId;
-use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
-use lean_types::{Boxed, prelude::*};
+use lean_types::prelude::*;
 use slean_rt::containers::hash_map::HashMapExt;
-
-type Map = HashMap<FVarId, Boxed<FunDeclInfo>>;
-
-fn info(map: &Map, f: &FVarId) -> Option<FunDeclInfo> {
-    map.get(f).map(|b| b.get())
-}
-
-fn set(map: Map, f: &FVarId, i: FunDeclInfo) -> Map {
-    map.insert(f.clone(), Boxed::new(i))
-}
-
-/// `FunDeclInfoMap.add`: a first occurrence is `.once`, a second `.many`.
-pub(crate) fn add_occ(map: Map, f: &FVarId) -> Map {
-    match info(&map, f) {
-        Some(FunDeclInfo::Once) => set(map, f, FunDeclInfo::Many),
-        None => set(map, f, FunDeclInfo::Once),
-        _ => map,
-    }
-}
-
-/// `FunDeclInfoMap.addHo`: an occurrence as an argument makes the function `.many`.
-pub(crate) fn add_ho_occ(map: Map, f: &FVarId) -> Map {
-    match info(&map, f) {
-        Some(FunDeclInfo::Once) | None => set(map, f, FunDeclInfo::Many),
-        _ => map,
-    }
-}
-
-/// `FunDeclInfoMap.update`'s traversal (`go`, `addLetValueOccs`, `addArgOcc`).
-fn update_map(
-    m: &mut CompilerM<'_>,
-    mut map: Map,
-    code: &Code,
-    must_inline: bool,
-) -> Result<Map, Exception> {
-    fn arg_occ(m: &mut CompilerM<'_>, map: Map, a: &Arg) -> Result<Map, Exception> {
-        Ok(match a.view() {
-            ArgView::Fvar { fvar_id } => match find_fun_decl_follow(m, fvar_id)? {
-                Some(fd) => add_ho_occ(map, fd.fvar_id()),
-                None => map,
-            },
-            _ => map,
-        })
-    }
-    let mut c = code;
-    loop {
-        match c.view() {
-            CodeView::Let { decl, k } => {
-                match decl.value().view() {
-                    LetValueView::Const { args, .. } => {
-                        for a in args.iter() {
-                            map = arg_occ(m, map, a)?;
-                        }
-                    }
-                    LetValueView::Fvar { fvar_id, args } => {
-                        if let Some(fd) = find_fun_decl_follow(m, fvar_id)? {
-                            map = add_occ(map, fd.fvar_id());
-                            for a in args.iter() {
-                                map = arg_occ(m, map, a)?;
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-                c = k;
-            }
-            CodeView::Fun { decl, k } => {
-                if must_inline {
-                    map = set(map, decl.fvar_id(), FunDeclInfo::MustInline);
-                }
-                map = update_map(m, map, decl.value(), must_inline)?;
-                c = k;
-            }
-            CodeView::Jp { decl, k } => {
-                map = update_map(m, map, decl.value(), must_inline)?;
-                c = k;
-            }
-            CodeView::Cases { cases } => {
-                for alt in cases.alts().iter() {
-                    map = update_map(
-                        m,
-                        map,
-                        crate::compiler::lcnf::basic::alt_code(alt),
-                        must_inline,
-                    )?;
-                }
-                return Ok(map);
-            }
-            CodeView::Jmp { fvar_id, args } => {
-                let fd = crate::compiler::lcnf::compiler_m_ports::get_fun_decl(
-                    m,
-                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-                    fvar_id,
-                )?;
-                map = add_occ(map, fd.fvar_id());
-                for a in args.iter() {
-                    map = arg_occ(m, map, a)?;
-                }
-                return Ok(map);
-            }
-            _ => return Ok(map),
-        }
-    }
-}
 
 /// Port entries of `Lean.Compiler.LCNF.Simp.FunDeclInfo`.
 pub mod entries {
     use super::*;
-
-    /// `FunDeclInfoMap.update s code mustInline`.
-    pub fn update(
-        m: &mut CompilerM<'_>,
-        s: FunDeclInfoMap,
-        code: Code,
-        must_inline: bool,
-    ) -> Result<FunDeclInfoMap, Exception> {
-        Ok(FunDeclInfoMap::mk(update_map(
-            m,
-            s.into_map(),
-            &code,
-            must_inline,
-        )?))
-    }
 
     /// `FunDeclInfoMap.format s`: `\n<binder name> ↦ <repr info>` per entry, in the order of
     /// `s.map.toList` (the hash map's fold order); the `Repr` is lean-derive's.

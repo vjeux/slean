@@ -594,45 +594,6 @@ pub fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: &Expr) -> Res<Option<Expr>> {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `replaceRecApps recFnName fixedPrefixSize F e` (in `TermElabM`; only its `MetaM` is used).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.replaceRecApps",
-    boxed
-)]
-pub fn entry_replace_rec_apps(
-    m: &mut TermM<'_>,
-    rec_fn_name: Name,
-    fixed_prefix_size: Nat,
-    f: Expr,
-    e: Expr,
-) -> Res<Expr> {
-    let n = fixed_prefix_size.to_usize().unwrap_or(usize::MAX);
-    replace_rec_apps(m.inner_mut(), &rec_fn_name, n, &f, &e)
-}
-
-/// `assignSubsumed mvars`.
-#[lean_obj::lean_export("Lean.Elab.WF.assignSubsumed", boxed)]
-pub fn entry_assign_subsumed(m: &mut MetaM<'_>, mvars: &LArray<MVarId>) -> Res<LArray<MVarId>> {
-    let v: Vec<MVarId> = mvars.iter().cloned().collect();
-    Ok(LArray::from_vec(assign_subsumed(m, &v)?))
-}
-
-/// `groupGoalsByFunction argsPacker numFuncs goals`.
-#[lean_obj::lean_export("Lean.Elab.WF.groupGoalsByFunction", boxed)]
-pub fn entry_group_goals_by_function(
-    m: &mut MetaM<'_>,
-    args_packer: &lean_types::lean::meta::args_packer::basic::ArgsPacker,
-    num_funcs: Nat,
-    goals: &LArray<MVarId>,
-) -> Res<LArray<LArray<MVarId>>> {
-    let v: Vec<MVarId> = goals.iter().cloned().collect();
-    let n = num_funcs.to_usize().unwrap_or(0);
-    let r = group_goals_by_function(m, args_packer, n, &v)?;
-    Ok(LArray::from_vec(
-        r.into_iter().map(LArray::from_vec).collect(),
-    ))
-}
-
 /// `isNatLtWF wfRel`.
 #[lean_obj::lean_export("Lean.Elab.WF.isNatLtWF", boxed)]
 pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Option<Expr>> {
@@ -645,27 +606,6 @@ pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Op
 #[allow(dead_code)]
 fn _uses(_: Obj) {}
 use lean_obj::Obj;
-
-/// `LCtxId.isValid lctxid`: whether the declaration is still in the local context.
-pub fn lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> bool {
-    let lctx = m.lctx().clone();
-    crate::data::vocab::local_context::contains(&lctx, id)
-}
-
-/// `getLCtxId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId",
-    boxed
-)]
-pub fn entry_get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
-    get_lctx_id(m)
-}
-
-/// `LCtxId.isValid lctxid`.
-#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.LCtxId.isValid", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> Res<bool> {
-    Ok(lctx_id_is_valid(m, id))
-}
 
 // ------------------------------------------------------------------ mkFix
 
@@ -973,10 +913,6 @@ fn apply_default_decr_tactic_lam_0(m: &mut lean_types::monad::TacticM<'_>) -> Re
 
 /// `applyDefaultDecrTactic mvarId`: `clean_wf` then `decreasing_tactic` on the goal, its
 /// remaining goals reported as unsolved.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.applyDefaultDecrTactic",
-    boxed
-)]
 pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> {
     // the tactic block captures nothing (spec 003 FR13)
     let tac = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(

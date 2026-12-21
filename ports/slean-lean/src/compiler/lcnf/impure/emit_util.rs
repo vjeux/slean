@@ -5,7 +5,8 @@ use crate::compiler_ir::compiler::init_attr::{
     get_builtin_init_fn_name_for_q, get_init_fn_name_for_q,
 };
 use crate::core::rt::core_m::CoreOps;
-use lean_obj::{LArray, Obj};
+use lean_obj::Obj;
+use lean_types::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Code, CodeView, Decl, DeclValueView, LetValueView, Signature,
@@ -16,7 +17,6 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{OptionApi, Prod, ProdApi};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
 
@@ -146,20 +146,8 @@ pub fn collect_used_decls_rs(
     Ok((s.local_decls, s.ext_sigs))
 }
 
-/// `Lean.Compiler.LCNF.collectUsedDecls`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.collectUsedDecls", boxed)]
-pub fn collect_used_decls(
-    m: &mut CoreM<'_>,
-    decls: &LArray<Name>,
-) -> Result<Prod<LArray<Decl>, LArray<Signature>>, Exception> {
-    let names: Vec<Name> = decls.iter().cloned().collect();
-    let (l, e) = collect_used_decls_rs(m, &names)?;
-    Ok(Prod::new(LArray::from_vec(l), LArray::from_vec(e)))
-}
-
 /// `Lean.Compiler.LCNF.usesModuleFrom`: an import (not only at compile time) under
 /// `modulePrefix`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.usesModuleFrom", boxed)]
 pub fn uses_module_from(env: &LeanEnvironment, module_prefix: &Name) -> bool {
     crate::env::environment::header(env)
         .modules()

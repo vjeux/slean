@@ -314,29 +314,6 @@ pub(crate) fn alpha_save_inc_obj(set_obj: &mut Obj, e: Expr) -> Expr {
     with_alpha_obj_mut(set_obj, |s| s.save_inc(e))
 }
 
-/// Inserts `(e, r)` into `set_obj` and records `e -> canon` (plus `canon -> canon` when newly
-/// inserted) in `cache` (for `Lean.Meta.Sym.save`).
-pub(crate) fn alpha_save_st_obj(
-    set_obj: &mut Obj,
-    mut cache: LeanHashMap<ExprPtr, Expr>,
-    e: &Expr,
-    r: Expr,
-) -> (Expr, LeanHashMap<ExprPtr, Expr>) {
-    let (canon, was_new) = with_alpha_obj_mut(set_obj, |slot| {
-        if let Some(prev) = slot.find(&r) {
-            (prev, false)
-        } else {
-            let c = slot.save_inc(r);
-            (c, true)
-        }
-    });
-    cache = cache.insert(ExprPtr::mk(e.clone()), canon.clone());
-    if was_new {
-        cache = cache.insert(ExprPtr::mk(canon.clone()), canon.clone());
-    }
-    (canon, cache)
-}
-
 fn update_app(e: &Expr, f: Expr, a: Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, arg } if is_same_expr(r#fn, &f) && is_same_expr(arg, &a) => e.clone(),
@@ -594,23 +571,6 @@ pub(crate) fn alpha_share_full_obj(
             Err(cache)
         }
     }
-}
-
-/// Runs `shareCommonAlpha.go` returning both the updated `cache` and the result (for `Lean.Meta.Sym.go`).
-pub(crate) fn alpha_share_go_obj(
-    set_obj: &mut Obj,
-    ctx: &ShareCtx,
-    mut cache: LeanHashMap<ExprPtr, Expr>,
-    e: &Expr,
-) -> (Option<Expr>, LeanHashMap<ExprPtr, Expr>) {
-    let mut memo: FxHashMap<usize, (Expr, Expr)> = FxHashMap::default();
-    let res = with_alpha_obj_mut(set_obj, |slot| {
-        go_full_slot(ctx, slot, &mut memo, &cache, e)
-    });
-    for (_, (k, v)) in memo {
-        cache = cache.insert(ExprPtr::mk(k), v);
-    }
-    (res, cache)
 }
 
 // -----------------------------------------------------------------------------

@@ -202,16 +202,6 @@ pub fn add_int_to_bit_vec_lemmas(
     Ok(methods.with_pre(pre))
 }
 
-/// `addIntToBitVecLemmas goal methods`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas", boxed)]
-pub fn entry_add_int_to_bit_vec_lemmas(
-    m: &mut PreProcessM<'_>,
-    goal: lean_types::lean::expr::MVarId,
-    methods: Methods,
-) -> Res<Methods> {
-    add_int_to_bit_vec_lemmas(m, &goal, methods)
-}
-
 /// `intToBitVecPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_0",

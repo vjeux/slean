@@ -124,14 +124,6 @@ pub fn discharge_assumption(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> 
     Ok(DischargeResult::failed(true))
 }
 
-/// `resultToDischargeResult e result` (the compiled signature's argument forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Discharger.0.Lean.Meta.Sym.Simp.resultToDischargeResult"
-)]
-pub fn entry_result_to_discharge_result(e: Expr, r: SResult) -> DischargeResult {
-    result_to_discharge_result(&e, &r)
-}
-
 /// `mkDischargerFromSimproc p e`: `p e` as a discharge result.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkDischargerFromSimproc", boxed)]
 pub fn entry_mk_discharger_from_simproc(

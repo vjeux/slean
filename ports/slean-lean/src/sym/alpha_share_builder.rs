@@ -447,25 +447,7 @@ impl ShareCommon for Builder {
     }
 }
 
-impl Builder {
-    /// Runs `k` on the builder state of an `AlphaShareBuilderM` call (`debug`, the state), and
-    /// returns its result with the new state.
-    pub fn run<T: Value>(
-        debug: bool,
-        s: AlphaShareCommonState,
-        k: impl FnOnce(&mut Builder) -> Result<T, Cache>,
-    ) -> EResult<Cache, AlphaShareCommonState, T> {
-        let set = s.set().clone();
-        drop(s);
-        let mut b = Builder { debug, set };
-        let r = k(&mut b);
-        let st = AlphaShareCommonState::mk(b.set);
-        match r {
-            Ok(v) => EResult::ok(v, st),
-            Err(c) => EResult::error(c, st),
-        }
-    }
-}
+impl Builder {}
 
 /// `liftBuilderM k`: runs the builder action `k` on the `SymM` hash-consing state, with
 /// `isDebugEnabled`'s flag; its errors cannot happen (`unreachable!`, as no check runs).
@@ -512,30 +494,9 @@ pub fn dummy() -> Expr {
 }
 
 lean_obj::import! {
-    pap fn sym_share1_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Sym_share1___boxed" / 8;
-    pap fn sym_assert_shared_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Sym_assertShared___boxed" / 8;
-    pap fn is_debug_enabled_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_isDebugEnabled___boxed" / 7;
     pap fn builder_share1_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Builder_share1___boxed" / 4;
     pap fn builder_assert_shared_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Builder_assertShared___boxed" / 4;
     pap fn reader_read_pap(rho: lean_obj::Obj, m: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
-}
-
-/// `instMonadShareCommonSymM`: `⟨Sym.share1, Sym.assertShared, isDebugEnabled⟩`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Sym.Internal.instMonadShareCommonSymM",
-    module = "Lean.Meta.Sym.AlphaShareBuilder"
-)]
-pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
-    lean_obj::Obj::new_ctor(
-        0,
-        [
-            sym_share1_pap().into_obj(),
-            sym_assert_shared_pap().into_obj(),
-            is_debug_enabled_pap().into_obj(),
-        ],
-        0,
-    )
-    .finish()
 }
 
 /// `instMonadShareCommonAlphaShareBuilderM`: `⟨Builder.share1, Builder.assertShared, read⟩`, the
@@ -707,35 +668,6 @@ pub mod generic {
     type O = lean_obj::Obj;
     type Share = lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>;
     type Monad = lean_types::init::prelude::Monad<O>;
-
-    /// `mkBVarS._redArg share idx`: `share1 (.bvar idx)`.
-    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkBVarS._redArg")]
-    pub fn mk_bvar_s_red_arg(share: O, idx: O) -> O {
-        let (share1, _, _) = share_ops(&share);
-        call1(&share1, Expr::bvar(Nat::from_obj(idx)).into_obj())
-    }
-    /// `mkBVarS m share idx`.
-    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkBVarS", erased = [0])]
-    pub fn mk_bvar_s(
-        share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>,
-        idx: Nat,
-    ) -> O {
-        mk_bvar_s_red_arg(share.into_obj(), idx.into_obj())
-    }
-    /// `mkFVarS._redArg share fvarId`: `share1 (.fvar fvarId)`.
-    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkFVarS._redArg")]
-    pub fn mk_fvar_s_red_arg(share: O, fvar_id: O) -> O {
-        let (share1, _, _) = share_ops(&share);
-        call1(&share1, Expr::fvar(FVarId::from_obj(fvar_id)).into_obj())
-    }
-    /// `mkFVarS m share fvarId`.
-    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkFVarS", erased = [0])]
-    pub fn mk_fvar_s(
-        share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>,
-        fvar_id: FVarId,
-    ) -> O {
-        mk_fvar_s_red_arg(share.into_obj(), fvar_id.into_obj())
-    }
 
     /// `mkMDataS._redArg._lam_0 d e share1 _`: `share1 (.mdata d e)`.
     #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_0")]

@@ -1034,8 +1034,3 @@ pub(crate) fn lookup_active(kind: LKind, f: &FVarId) -> Option<Option<lean_obj::
         })
     })
 }
-
-/// Whether an arena is lent ([`with_active`]).
-pub(crate) fn active() -> bool {
-    ACTIVE.with(|c| c.borrow().is_some())
-}

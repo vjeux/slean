@@ -1961,17 +1961,6 @@ pub fn mk_char_lit_entry(fm: &mut lean_types::monad::LcnfFolderM<'_>, c: char) -
     with_folder(fm, |f| f.mk_lit(Lit::Char(c as u32)))
 }
 
-/// `mkUSizeLit x`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit",
-    boxed,
-    red_arg(x0, void),
-    red_arg_boxed
-)]
-pub fn mk_usize_lit_entry(_m: &mut CompilerM<'_>, x: u64) -> Res<LetValue> {
-    Ok(mk_usize_lit(x))
-}
-
 /// `foldArrayLiteral args`: `List.toArray` of a list literal as `Array.push`es.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldArrayLiteral", boxed)]
 pub fn fold_array_literal_entry(
@@ -2623,15 +2612,6 @@ pub fn folder_mul_lhs_shift(
     folder_shift(fm, &inst, &beq, shift_left, pow2, log2, args, true)
 }
 
-/// `getUSizePow2Exponent? x`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getUSizePow2Exponent?",
-    boxed
-)]
-pub fn get_usize_pow2_exponent_q_entry(x: u64) -> lean_types::Option<lean_types::Boxed<u64>> {
-    lean_types::Option::from_option(usize_pow2_exponent(x).map(lean_types::Boxed::new))
-}
-
 /// `Folder.divShiftUSize` / `mulRhsShiftUSize` / `mulLhsShiftUSize`.
 fn folder_shift_usize(
     fm: &mut FolderH<'_>,
@@ -2902,35 +2882,8 @@ pub fn nat_pow_threshold_entry() -> Nat {
     Nat::small(256)
 }
 
-/// `getFolder declName` (`CoreM`): the folder `declName` defines (`getFolderCore`, its
-/// `evalConstCheck`), or its error thrown (`ofExcept`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getFolder",
-    boxed
-)]
-pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Res<Obj> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::init::prelude::{Except, ExceptView};
-    let env = m.env().clone();
-    let opts = m.options().clone();
-    let r = Except::<LString, Obj>::from_obj(
-        crate::compiler::lcnf::constant_fold::get_folder_core_unsafe_entry(env, &opts, decl_name),
-    );
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => {
-            let msg = crate::data::vocab::message_format::string_to_message_data_port(a0.clone());
-            Err(crate::compiler::lcnf::types::throw_core_error(m, msg))
-        }
-    }
-}
-
 /// `getFolderCoreUnsafe env opts declName`: `declName`'s value as a `Folder`
 /// (`env.evalConstCheck Folder opts ``Folder declName`), or the error.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getFolderCoreUnsafe",
-    boxed
-)]
 pub fn get_folder_core_unsafe_entry(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -3021,34 +2974,18 @@ fn literal_instance(i: usize) -> Obj {
 }
 
 /// `instLiteralNat`: `⟨getNatLit, mkNatLit⟩`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
 pub fn inst_literal_nat() -> Obj {
     literal_instance(0)
 }
 /// `instLiteralString`: `⟨getStringLit, mkStringLit⟩`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
 pub fn inst_literal_string() -> Obj {
     literal_instance(1)
 }
 /// `instLiteralBool`: `⟨getBoolLit, mkBoolLit⟩`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
 pub fn inst_literal_bool() -> Obj {
     literal_instance(2)
 }
 /// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar",
-    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
-)]
 pub fn inst_literal_char() -> Obj {
     literal_instance(3)
 }

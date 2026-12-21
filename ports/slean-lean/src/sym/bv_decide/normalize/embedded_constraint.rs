@@ -56,17 +56,6 @@ pub fn embedded_constraint_proc(
     }
 }
 
-/// `embeddedConstraintProc minDepth hypMap e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc", boxed, red_arg(x0, x1 borrowed, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_embedded_constraint_proc(
-    d: &mut SimpM<'_>,
-    min_depth: u32,
-    hyp_map: &PersistentHashMap<ExprPtr, HypInfo>,
-    e: Expr,
-) -> Res<R> {
-    embedded_constraint_proc(d, min_depth, hyp_map, &e)
-}
-
 crate::name! {
     EQ = "Eq",
     BOOL_NOT = "Bool.not",

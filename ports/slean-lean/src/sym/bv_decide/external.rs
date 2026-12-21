@@ -134,30 +134,6 @@ fn run_model_parser(bytes: &[u8]) -> Result<LArray<Prod<Boxed<bool>, Nat>>, Stri
     }
 }
 
-/// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`: the external
-/// solver's verdict on the DIMACS problem, its LRAT proof written to `proofOutput`.
-#[allow(clippy::too_many_arguments)]
-pub fn sat_query(
-    m: &mut CoreM<'_>,
-    solver_path: &lean_types::init::system::file_path::FilePath,
-    problem_path: &lean_types::init::system::file_path::FilePath,
-    proof_output: &lean_types::init::system::file_path::FilePath,
-    timeout: &Nat,
-    binary_proofs: bool,
-    mode: SolverMode,
-) -> Res<SolverResult> {
-    sat_query_dimacs(
-        m,
-        solver_path,
-        problem_path,
-        proof_output,
-        timeout,
-        binary_proofs,
-        mode,
-        None,
-    )
-}
-
 /// `satQuery`, with the DIMACS problem in memory (`dimacs`) when `runExternal` kept it there for
 /// in-process solving instead of writing `problemPath` (perf-sat, spec 028 FR7): the file is
 /// written before the binary runs.
@@ -271,7 +247,6 @@ fn sat_query_external(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `throwSatTimeout`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.throwSatTimeout", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_sat_timeout(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
     throw_sat_timeout(m)
 }
@@ -282,79 +257,10 @@ pub fn entry_of_mode(mode: SolverMode) -> SatOptions {
     sat_options_of_mode(mode)
 }
 
-/// `SatOptions.addLrat opts binary`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat", boxed)]
-pub fn entry_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
-    sat_options_add_lrat(opts, binary)
-}
-
 /// `SatOptions.addIncremental opts`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental")]
 pub fn entry_add_incremental(opts: SatOptions) -> SatOptions {
     sat_options_add_incremental(opts)
-}
-
-/// `SatOptions.toArgs.flag opt`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag",
-    boxed
-)]
-pub fn entry_flag(opt: &LString) -> LString {
-    LString::new(&flag(opt.as_str()))
-}
-
-/// `SatOptions.toArgs.flagValue opt val`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flagValue",
-    boxed
-)]
-pub fn entry_flag_value(opt: &LString, val: u32) -> LString {
-    LString::new(&flag_value(opt.as_str(), val))
-}
-
-/// `SatOptions.toArgs opts`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs", boxed)]
-pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
-    LArray::from_vec(
-        sat_options_to_args(opts)
-            .iter()
-            .map(|s| LString::new(s))
-            .collect(),
-    )
-}
-
-/// `SatOptions.configureSolver opts solver`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.External.SatOptions.configureSolver",
-    world,
-    boxed
-)]
-pub fn entry_configure_solver(opts: &SatOptions, solver: &Solver) -> lean_obj::Obj {
-    sat_options_configure_solver(opts, solver);
-    lean_obj::Obj::boxed(0)
-}
-
-/// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.satQuery", boxed, repr(x5 = u8))]
-pub fn entry_sat_query(
-    m: &mut CoreM<'_>,
-    solver_path: lean_types::init::system::file_path::FilePath,
-    problem_path: lean_types::init::system::file_path::FilePath,
-    proof_output: lean_types::init::system::file_path::FilePath,
-    timeout: &Nat,
-    binary_proofs: bool,
-    mode: SolverMode,
-) -> Res<SolverResult> {
-    sat_query(
-        m,
-        &solver_path,
-        &problem_path,
-        &proof_output,
-        timeout,
-        binary_proofs,
-        mode,
-    )
 }
 
 /// Port of `ModelParser` (`External.lean`): the SAT solver's witness, `s SATISFIABLE\n` then
@@ -362,11 +268,7 @@ pub fn entry_sat_query(
 /// combinators over the bytes (positions are byte offsets; errors keep Parsec's position and
 /// message).
 pub mod model_parser {
-    use lean_obj::{Int, LArray, Nat, Value};
-    use lean_types::init::data::byte_array::basic::{Iterator, IteratorApi};
-    use lean_types::lean_std::internal::parsec::basic::{
-        Error, ErrorApi, ParseResult, ParseResultApi,
-    };
+    use lean_obj::{Int, LArray, Nat};
     use lean_types::prelude::*;
     use lean_types::{Boxed, Prod};
 
@@ -536,96 +438,7 @@ pub mod model_parser {
         )
     }
 
-    /// Runs `p` on a `ByteArray.Iterator`, its result as Parsec's `ParseResult` (the iterator
-    /// itself when the position is unchanged).
-    fn on_iterator<T, R: Value>(
-        it: Iterator,
-        p: impl FnOnce(&[u8], usize) -> P<T>,
-        out: impl FnOnce(T) -> R,
-    ) -> ParseResult<R, Iterator> {
-        let bytes = lean_obj::LByteArray::from_obj(it.array().clone().into_obj());
-        let i = it.idx().to_u64().map_or(usize::MAX, |v| v as usize);
-        let at = |j: usize| {
-            if j == i {
-                it.clone()
-            } else {
-                Iterator::mk(it.array().clone(), Nat::from_u64(j as u64))
-            }
-        };
-        match p(bytes.as_slice(), i) {
-            Ok((j, v)) => ParseResult::success(at(j), out(v)),
-            Err((j, e)) => {
-                let err = match e {
-                    PErr::Eof => Error::eof(),
-                    PErr::Other(m) => Error::other(lean_obj::LString::new(&m)),
-                };
-                ParseResult::error(at(j), err)
-            }
-        }
-    }
-
     // ----- entries (the compiled signatures' argument forms)
-
-    /// `ModelParser.parsePartialAssignment`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment"
-    )]
-    pub fn entry_parse_partial_assignment(
-        it: Iterator,
-    ) -> ParseResult<Prod<Boxed<bool>, LArray<Prod<Boxed<bool>, Nat>>>, Iterator> {
-        on_iterator(it, parse_partial_assignment, |(t, a)| {
-            Prod::new(Boxed::new(t), assignment(a))
-        })
-    }
-
-    /// `ModelParser.parsePartialAssignment.wsLit`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment.wsLit"
-    )]
-    pub fn entry_ws_lit(it: Iterator) -> ParseResult<Int, Iterator> {
-        on_iterator(it, ws_lit, |l| l)
-    }
-
-    /// `ModelParser.parseLines`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines"
-    )]
-    pub fn entry_parse_lines(
-        it: Iterator,
-    ) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
-        on_iterator(it, |s, i| parse_lines_go(s, i, Vec::new()), assignment)
-    }
-
-    /// `ModelParser.parseLines.go acc`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines.go"
-    )]
-    pub fn entry_parse_lines_go(
-        acc: LArray<Prod<Boxed<bool>, Nat>>,
-        it: Iterator,
-    ) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
-        let acc: Vec<Lit> = acc
-            .iter()
-            .map(|p| (p.fst().get(), p.snd().clone()))
-            .collect();
-        on_iterator(it, |s, i| parse_lines_go(s, i, acc), assignment)
-    }
-
-    /// `ModelParser.parseHeader`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseHeader"
-    )]
-    pub fn entry_parse_header(it: Iterator) -> ParseResult<lean_obj::Obj, Iterator> {
-        on_iterator(it, parse_header, |()| lean_obj::Obj::boxed(0))
-    }
-
-    /// `ModelParser.parse`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse"
-    )]
-    pub fn entry_parse(it: Iterator) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
-        on_iterator(it, parse, assignment)
-    }
 }
 
 // ----- `runInterruptible`: the solver process, polled until it exits, times out or is

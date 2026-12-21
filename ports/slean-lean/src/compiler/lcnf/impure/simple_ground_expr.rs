@@ -809,16 +809,6 @@ fn _unused(n: &Name) -> Option<&str> {
     name1(n)
 }
 
-/// `Lean.Compiler.LCNF.Decl.detectSimpleGround` (owned declaration).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround",
-    boxed,
-    types(ret = "()")
-)]
-pub fn decl_detect_simple_ground_entry(m: &mut CompilerM<'_>, d: Decl) -> Result<Obj, Exception> {
-    decl_detect_simple_ground(m, &d)
-}
-
 /// `addSimpleGroundDecl`'s `modifyState` function: `fun s => { s with constNames :=
 /// s.constNames.insert declName expr, revNames := declName :: s.revNames }`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0")]

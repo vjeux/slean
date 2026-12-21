@@ -2,8 +2,7 @@
 //! local function declarations and join points out as far as their free variables allow.
 
 use crate::compiler::lcnf::basic::{
-    FKey, FVarIdHashSet, IdSet, alt_update_code, code_update_alts, code_update_let, fun_decl_fvars,
-    map_mono_m,
+    FKey, IdSet, alt_update_code, code_update_alts, code_update_let, fun_decl_fvars, map_mono_m,
 };
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -13,7 +12,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use slean_rt::containers::hash_set::HashSetExt;
 use std::collections::VecDeque;
 
 type Res<T> = Result<T, Exception>;
@@ -38,16 +36,6 @@ impl Used {
         let mut k = IdSet::default();
         fun_decl_fvars(decl, &mut k);
         Used { ids: k.0 }
-    }
-
-    /// Lean's set `s`.
-    fn of_lean(s: &FVarIdHashSet) -> Used {
-        Used {
-            ids: s.fold(rustc_hash::FxHashSet::default(), |mut acc, x| {
-                acc.insert(FKey(x.clone()));
-                acc
-            }),
-        }
     }
 
     /// `s.contains x`.
@@ -307,80 +295,4 @@ pub fn pull_fun_decls() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
         lean_obj::Value::into_obj(decl_pull_fun_decls_closure()),
         lean_obj::Nat::small(0),
     )
-}
-
-/// Port entries of PullFunDecls' functions: those over `PullFunDeclsM` on its `List ToPull` state
-/// (the port's state, head first, converted in and back, also after an error), the others on
-/// Lean's values.
-pub mod entries {
-    use super::*;
-    use lean_obj::Obj;
-    use lean_types::lean::compiler::lcnf::pull_fun_decls::ToPull as LToPull;
-
-    use lean_types::{Boxed, Prod};
-
-    fn from_lean(p: &LToPull) -> ToPull {
-        ToPull {
-            is_fun: p.is_fun(),
-            decl: p.decl().clone(),
-            used: Used::of_lean(p.used()),
-        }
-    }
-
-    type AttachState = Prod<Code, LArray<Boxed<bool>>>;
-
-    fn attach_state(s: &AttachState) -> (Code, Vec<bool>) {
-        (s.fst().clone(), s.snd().iter().map(|b| b.get()).collect())
-    }
-
-    /// `StateM`'s `((), s)`.
-    fn unit_result(k: Code, visited: Vec<bool>) -> Obj {
-        let s: AttachState = Prod::new(
-            k,
-            LArray::from_vec(visited.into_iter().map(Boxed::new).collect()),
-        );
-        Prod::<Obj, AttachState>::new(Obj::boxed(0), s).into_obj()
-    }
-
-    fn index(i: &lean_obj::Nat) -> usize {
-        i.to_u64()
-            .and_then(|i| usize::try_from(i).ok())
-            .unwrap_or(usize::MAX)
-    }
-
-    /// `attach.go`: `visit i` for every declaration in order.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.PullFunDecls.0.Lean.Compiler.LCNF.PullFunDecls.attach.go",
-        boxed
-    )]
-    pub fn attach_go(ps: &LArray<LToPull>, s: AttachState) -> Obj {
-        let ps: Vec<ToPull> = ps.iter().map(from_lean).collect();
-        let (mut k, mut visited) = attach_state(&s);
-        for i in 0..ps.len() {
-            super::attach_visit(&ps, &mut visited, &mut k, i);
-        }
-        unit_result(k, visited)
-    }
-
-    /// `attach.visit i`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.PullFunDecls.0.Lean.Compiler.LCNF.PullFunDecls.attach.visit",
-        boxed
-    )]
-    pub fn attach_visit(ps: &LArray<LToPull>, i: &lean_obj::Nat, s: AttachState) -> Obj {
-        let ps: Vec<ToPull> = ps.iter().map(from_lean).collect();
-        let (mut k, mut visited) = attach_state(&s);
-        super::attach_visit(&ps, &mut visited, &mut k, index(i));
-        unit_result(k, visited)
-    }
-
-    /// `attach.visited i`: `(← get).2[i]!` (an index past the end reads `false`).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.PullFunDecls.0.Lean.Compiler.LCNF.PullFunDecls.attach.visited",
-        boxed
-    )]
-    pub fn attach_visited(i: &lean_obj::Nat, s: AttachState) -> Obj {
-        let v = s.snd().get(index(i)).map(|b| b.get()).unwrap_or(false);
-        Prod::<Boxed<bool>, AttachState>::new(Boxed::new(v), s).into_obj()
-    }
 }

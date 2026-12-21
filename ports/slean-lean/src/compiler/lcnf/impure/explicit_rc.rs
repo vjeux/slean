@@ -325,17 +325,6 @@ fn arg_eq(a: &Arg, b: &Arg) -> bool {
     }
 }
 
-/// `isFirstOcc args i`: `args[i]` does not occur before position `i`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc",
-    boxed
-)]
-pub fn is_first_occ(args: &LArray<Arg>, i: Nat) -> bool {
-    let i = i.to_small().unwrap_or(usize::MAX);
-    let x = arg_bang(args, i);
-    (0..i).all(|j| !arg_eq(&arg_bang(args, j), &x))
-}
-
 fn is_first_occ_at(args: &LArray<Arg>, i: usize) -> bool {
     let x = arg_bang(args, i);
     (0..i).all(|j| !arg_eq(&arg_bang(args, j), &x))
@@ -347,15 +336,6 @@ fn is_borrow_param_aux(arg: &FVarId, args: &LArray<Arg>, consume: &dyn Fn(usize)
         ArgView::Fvar { fvar_id } => fvar_id == arg && !consume(i),
         _ => false,
     })
-}
-
-/// `isBorrowParam arg args ps`: `arg` is also passed to a borrowed parameter of `ps`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam",
-    boxed
-)]
-pub fn is_borrow_param(arg: &FVarId, args: &LArray<Arg>, ps: LArray<Param>) -> bool {
-    is_borrow_param_ref(arg, args, &ps)
 }
 
 fn is_borrow_param_ref(arg: &FVarId, args: &LArray<Arg>, ps: &LArray<Param>) -> bool {

@@ -952,61 +952,9 @@ fn reducible_ctx(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `isSupport pinfos i arg`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Canon.isSupport", boxed)]
-pub fn entry_is_support(
-    m: &mut MetaM<'_>,
-    pinfos: &LArray<ParamInfo>,
-    i: &Nat,
-    arg: Expr,
-) -> Res<bool> {
-    is_support(
-        m,
-        pinfos,
-        i.to_u64().map_or(usize::MAX, |v| v as usize),
-        &arg,
-    )
-}
-
 /// `e.isConstOf n`.
 fn is_const_of(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
-}
-
-/// `normNumLit? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Canon.normNumLit?", boxed)]
-pub fn entry_norm_num_lit_q(m: &mut MetaM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    norm_num_lit_q(m, &e).map(LOption::from_option)
-}
-
-/// `normOfNatArgs? args`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.normOfNatArgs?",
-    boxed
-)]
-pub fn entry_norm_of_nat_args_q(
-    m: &mut MetaM<'_>,
-    args: LArray<Expr>,
-) -> Res<LOption<LArray<Expr>>> {
-    let v: Vec<Expr> = args.iter().cloned().collect();
-    Ok(LOption::from_option(
-        norm_of_nat_args_q(m, &v)?.map(LArray::from_vec),
-    ))
-}
-
-/// `isTrueCond e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isTrueCond", boxed)]
-pub fn entry_is_true_cond(e: Expr) -> bool {
-    is_true_cond(&e)
-}
-
-/// `isFalseCond e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isFalseCond",
-    boxed
-)]
-pub fn entry_is_false_cond(e: Expr) -> bool {
-    is_false_cond(&e)
 }
 
 // ----- `instReprShouldCanonResult` (private): `⟨fun r _ => r's name⟩`, a closure of its exported

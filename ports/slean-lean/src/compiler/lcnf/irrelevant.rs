@@ -293,23 +293,6 @@ pub mod compute_entries {
             },
         )
     }
-    /// `Irrelevant.computeHasTrivialStructure?`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.Irrelevant.computeHasTrivialStructure?",
-        boxed
-    )]
-    pub fn compute_has_trivial_structure_q(
-        m: &mut CoreM<'_>,
-        trivial_type: Obj,
-        decl_name: Name,
-    ) -> Result<lean_types::Option<TrivialStructureInfo>, Exception> {
-        Ok(
-            match super::compute_has_trivial_structure_q(m, &trivial_type, &decl_name)? {
-                Some(a) => lean_types::Option::some(a),
-                None => lean_types::Option::none(),
-            },
-        )
-    }
     /// `Irrelevant.setHasTrivialStructure?`.
     pub fn set_has_trivial_structure_q(
         m: &mut CoreM<'_>,

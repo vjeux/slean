@@ -34,34 +34,3 @@ fn config_of(config: &lean_types::lean::compiler::lcnf::simp::config::Config) ->
         inline_defs: config.inline_defs(),
     }
 }
-
-/// `Decl.simp.go decl config` (Simp.lean; the config already adjusted for template-like code),
-/// exported.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go",
-    boxed
-)]
-pub fn decl_simp_go(
-    m: &mut CompilerM<'_>,
-    decl: Decl,
-    config: lean_types::lean::compiler::lcnf::simp::config::Config,
-) -> Res<Decl> {
-    crate::compiler::lcnf::arena::simp_body::simp_loop(m, &decl, config_of(&config))
-}
-
-/// `oneExitPointQuick`.
-pub(crate) fn one_exit_point_quick(mut c: &Code) -> bool {
-    loop {
-        match c.view() {
-            CodeView::Let { k, .. } | CodeView::Fun { k, .. } => c = k,
-            CodeView::Cases { cases } => {
-                if cases.alts().len() != 1 {
-                    return false;
-                }
-                c = alt_code(cases.alts().iter().next().expect("one alternative"));
-            }
-            CodeView::Return { .. } => return true,
-            _ => return false,
-        }
-    }
-}

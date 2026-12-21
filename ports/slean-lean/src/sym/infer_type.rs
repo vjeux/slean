@@ -37,7 +37,6 @@ pub fn infer_type(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `getLevel type`, cached by `type`'s address.
-#[lean_obj::lean_export("Lean.Meta.Sym.getLevel", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn get_level(s: &mut SymM<'_>, ty: Expr) -> Res<Level> {
     if let Some(u) = crate::sym::sym_store::get_level_get(s, &ty) {
         return Ok(u);
@@ -48,7 +47,6 @@ pub fn get_level(s: &mut SymM<'_>, ty: Expr) -> Res<Level> {
 }
 
 /// `mkEqRefl e`: `@Eq.refl α e` at `e`'s type's universe.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkEqRefl", boxed)]
 pub fn mk_eq_refl(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let ty = infer_type(s, e.clone())?;
     let u = get_level(s, ty.clone())?;
@@ -60,10 +58,6 @@ pub fn mk_eq_refl(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `inferTypeWithoutCache e`: `Meta.inferType e` without `MetaM`'s type cache.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.inferTypeWithoutCache",
-    boxed
-)]
 pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     without_cache(m, |m| {
         crate::meta::infer_type::exports::infer_type_imp(m, e)
@@ -71,10 +65,6 @@ pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `getLevelWithoutCache type`: `Meta.getLevel type` without `MetaM`'s type cache.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache",
-    boxed
-)]
 pub fn get_level_without_cache(m: &mut MetaM<'_>, ty: Expr) -> Res<Level> {
     without_cache(m, |m| crate::meta::infer_type::exports::get_level(m, ty))
 }

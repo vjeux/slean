@@ -264,10 +264,6 @@ fn lower_proj(
 }
 
 /// `Lean.Compiler.LCNF.litValueImpureType`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType",
-    boxed
-)]
 pub fn lit_value_impure_type(v: &LitValue) -> Expr {
     match v.view() {
         LitValueView::Nat { val } => {
@@ -916,10 +912,6 @@ crate::static_name! {
 }
 
 /// `Lean.Compiler.LCNF.Decl.toImpure`: the impure declaration, saved in the impure phase.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure",
-    boxed
-)]
 pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut b = Builder::default();
     // `lowerDecl`.
