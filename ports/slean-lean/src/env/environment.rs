@@ -1496,6 +1496,11 @@ fn env_async_find_read<R>(
 /// first) through the per-thread [`IdMemo`]s: keyed by the environment object (a hit skips the
 /// accessor chain `env.base.private.constants.map₁`), then by the map, the same object for a whole
 /// file. Neither lookup allocates.
+/// The imported constant `n` of `env` (`env.base.constants.map₁[n]?`): no task waited for and
+/// no read recorded, for the compiler's reads of the imports' types (spec 047 FR12).
+pub fn find_imported(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
+    map1_find_memo(env, n)
+}
 fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
     id_memoized(&ENV_MAP1_FIND_MEMO, env.as_obj(), n.obj(), || {
         let consts = base_get(env).constants();
