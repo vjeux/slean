@@ -273,7 +273,6 @@ pub mod exports {
     pub fn get_dec_level_q(m: &mut MetaM<'_>, t: Expr) -> R<lean_types::Option<Level>> {
         Ok(opt(super::get_dec_level_q(m, &t)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.isConstructorAppCore?", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn is_constructor_app_core_q(
         m: &mut MetaM<'_>,
         e: &Expr,

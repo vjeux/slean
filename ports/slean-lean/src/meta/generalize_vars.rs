@@ -163,15 +163,6 @@ pub fn get_fvars_to_generalize(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.mkGeneralizationForbiddenSet", boxed)]
-    pub fn mk_generalization_forbidden_set(
-        m: &mut MetaM<'_>,
-        targets: &LArray<Expr>,
-        forbidden: FVarIdSet,
-    ) -> R<FVarIdSet> {
-        super::mk_generalization_forbidden_set(m, &v(&targets), forbidden)
-    }
-
     fn v(a: &LArray<Expr>) -> Vec<Expr> {
         a.iter().cloned().collect()
     }
