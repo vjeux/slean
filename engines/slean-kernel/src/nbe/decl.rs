@@ -2577,6 +2577,103 @@ mod tests {
         }
     }
 
+    /// spec 036 FR3: Lean v4.37+ (`src/kernel/type_checker.cpp`, `is_def_eq_core`) checks proof
+    /// irrelevance on the original `t, s` before `whnf_core`. A projection `Box.0 loop` whose
+    /// `whnf_core` diverges on `def loop : Box := loop` still equals `True.intro` under a small
+    /// step budget because `proof_irrel` infers `True` without calling `whnf_core`.
+    #[test]
+    fn proof_irrelevance_runs_before_whnf_core() {
+        use slean_term::decl::{
+            ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, ReducibilityHints,
+        };
+        let store = slean_term::Store::new();
+        let (decls, proj_loop, e_intro) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let (t_true, t_box) = (n(&mut b, "True"), n(&mut b, "Box"));
+            let (intro, bmk) = (sub(&mut b, t_true, "intro"), sub(&mut b, t_box, "mk"));
+            let (nh, nloop) = (n(&mut b, "h"), n(&mut b, "loop"));
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
+            let (e_true, e_intro, e_box, e_loop) = (
+                c(&mut b, t_true),
+                c(&mut b, intro),
+                c(&mut b, t_box),
+                c(&mut b, nloop),
+            );
+            let mk_ty = b.mk_pi(nh, e_true, e_box, BinderInfo::Default);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let decls = vec![
+                ExportDecl::Constant(ConstantInfo::Induct(InductiveVal {
+                    cval: cval(t_true, prop),
+                    num_params: 0,
+                    num_indices: 0,
+                    all: vec![t_true],
+                    ctors: vec![intro],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(intro, e_true),
+                    induct: t_true,
+                    cidx: 0,
+                    num_params: 0,
+                    num_fields: 0,
+                    is_unsafe: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Induct(InductiveVal {
+                    cval: cval(t_box, ty),
+                    num_params: 0,
+                    num_indices: 0,
+                    all: vec![t_box],
+                    ctors: vec![bmk],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(bmk, mk_ty),
+                    induct: t_box,
+                    cidx: 0,
+                    num_params: 0,
+                    num_fields: 1,
+                    is_unsafe: false,
+                })),
+                // Self-referential `def loop : Box := loop`: `whnf_core(Box.0 loop)` exhausts the
+                // step budget if called before `proof_irrel`.
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(nloop, e_box),
+                    value: e_loop,
+                    hints: ReducibilityHints::Regular(1),
+                    safety: DefinitionSafety::Safe,
+                    all: vec![nloop],
+                })),
+            ];
+            let proj_loop = b.mk_proj(t_box, 0, e_loop);
+            (decls, proj_loop, e_intro)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.step_budget = 500;
+        let a = w.eval(proj_loop, EnvId::EMPTY, Sub::ID).expect("a value");
+        let b = w.eval(e_intro, EnvId::EMPTY, Sub::ID).expect("a value");
+        assert!(w.def_eq(a, b).expect("proof_irrel before whnf_core"));
+        assert!(
+            w.def_eq(b, a)
+                .expect("symmetric proof_irrel before whnf_core")
+        );
+    }
+
     /// spec 014 FR31: a theorem whose value has another type is rejected with Lean's
     /// `declTypeMismatch` and the value's type read back. A program can match on that exception:
     /// Lean v4.37's tests/elab/12520_1 does. `bad : False := True.intro` gives `True`, inferred by
