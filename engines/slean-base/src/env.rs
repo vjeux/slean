@@ -481,6 +481,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "The `simp-shadow` report names each call with its outcome (spec 027 FR27).",
     ),
     e(
+        "drop-native-caches",
+        "Every native question starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 027 FR43.",
+    ),
+    e(
         "simp-native-stats",
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
     ),

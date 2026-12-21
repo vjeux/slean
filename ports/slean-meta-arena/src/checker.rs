@@ -2071,6 +2071,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             return Ok(r);
         }
+        // spec 027 FR43: under `diagnostics`, Meta's own `whnf` cache answers a closed term the
+        // engine's caches do not hold (they may have been dropped since an earlier question of
+        // the declaration filed it there), as `whnfImp`'s `cached?` does: reduced again, its
+        // unfoldings would count again.
+        let lean_cache = diag && cacheable;
+        if lean_cache && let Some(r) = C::lean_whnf_cached(self, e) {
+            self.caches.whnf.insert(e.raw(), (r, 0, 0));
+            return Ok(r);
+        }
         // spec 027 FR32: a term with metavariables, which Meta reduces again each time, reduces
         // the same while the metavariables read the same: its result is kept for that state, a
         // hit taking again the names, steps and heartbeats the computation took
@@ -2106,6 +2115,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.whnf_depth = saved_whnf_depth;
         self.depth -= 1;
         let r = r?;
+        if lean_cache {
+            // `cache useCache e r`.
+            C::lean_whnf_insert(self, e, r);
+        }
         let names = self.names_since(before);
         // What a recomputation spends again (a term Meta does not cache: its hits replay it):
         // all but the computations inside it whose results Meta's cache keeps. Recording those
