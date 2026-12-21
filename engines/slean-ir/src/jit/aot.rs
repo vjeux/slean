@@ -840,6 +840,7 @@ fn compile_module_with(
         counter: None,
         hb_helper: None,
         throw_helper: None,
+        static_closures: HashMap::new(),
         tail_helpers: HashMap::new(),
         mv: HashMap::new(),
         mv_returns: None,

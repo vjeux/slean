@@ -202,6 +202,78 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR7: a closure capturing nothing (`pap instDecidableEqString._boxed`, which a derived
+/// `DecidableEq` passes to `List`'s at every comparison) is one persistent object of the module
+/// rather than an allocation per run: the program prints what the reference build's prints, and
+/// the object holds the closure in its data.
+#[test]
+fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-cls-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"clspkg\"\ndefaultTargets = [\"tcls\"]\n\n[[lean_exe]]\nname = \"tcls\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "structure Key where\n  id : String\n  path : List String\nderiving DecidableEq\n\
+         def count (ks : Array Key) (k : Key) : Nat := ks.foldl (fun n x => if x = k then n + 1 else n) 0\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 2000\n  \
+           let ks := (Array.range n).map fun i => { id := toString (i % 7), path := [\"a\", toString (i % 3)] : Key }\n  \
+           let mut total := 0\n  \
+           for i in [0:n] do\n    \
+             total := total + count ks { id := toString (i % 7), path := [\"a\", toString (i % 5)] }\n  \
+           IO.println s!\"{total}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    {
+        use object::{Object, ObjectSymbol};
+        let bytes = std::fs::read(&object).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        assert!(
+            file.symbols()
+                .any(|s| s.name().is_ok_and(|n| n.starts_with("_slean_closure_"))),
+            "the module's persistent closure"
+        );
+    }
+    let exe = dir.join("tcls");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tcls");
+    for args in [&[][..], &["300"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
 /// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
 /// through the boxed wrapper its module defines (a partial application).

@@ -24,7 +24,7 @@ use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
-use cranelift_module::{FuncId, Linkage, Module, default_libcall_names};
+use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, intern, name_of};
@@ -913,6 +913,8 @@ pub struct Jit {
     /// spec 046 FR3: the layout the function being defined returns in registers (it is an internal
     /// entry), if any.
     mv_returns: Option<Arc<crate::conv::mv::Layout>>,
+    /// spec 046 FR7: the unit's persistent closures capturing nothing, by function.
+    static_closures: HashMap<FuncId, DataId>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
     stack_ctors: std::collections::HashSet<VarId>,
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
@@ -1277,6 +1279,7 @@ impl Jit {
             counter: None,
             hb_helper: None,
             throw_helper: None,
+            static_closures: HashMap::new(),
             tail_helpers: HashMap::new(),
             mv: HashMap::new(),
             mv_returns: None,
@@ -1765,6 +1768,34 @@ impl Jit {
         })?;
         self.throw_helper = Some((id, true));
         Ok(self.funcs.get("slean_ir_throw").copied())
+    }
+
+    /// spec 046 FR7: the unit's closure of function `func` (taking `arity` arguments) capturing
+    /// nothing: a persistent object (`m_rc` 0, so no reference counting touches it and it is never
+    /// freed) in the unit's data, the function's address relocated into it.
+    fn static_closure(&mut self, func: FuncId, arity: usize) -> Result<DataId, String> {
+        if let Some(&id) = self.static_closures.get(&func) {
+            return Ok(id);
+        }
+        let sym = format!("_slean_closure_{}", func.as_u32());
+        let id = self
+            .m()
+            .declare_data(&sym, Linkage::Local, true, false)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        let mut bytes = vec![0u8; 24];
+        bytes[4..6].copy_from_slice(&24u16.to_le_bytes());
+        bytes[7] = LEAN_CLOSURE_TAG as u8;
+        bytes[16..18].copy_from_slice(&(arity as u16).to_le_bytes());
+        let mut d = DataDescription::new();
+        d.define(bytes.into_boxed_slice());
+        d.set_align(8);
+        let f = self.m().declare_func_in_data(func, &mut d);
+        d.write_function_addr(8, f);
+        self.m()
+            .define_data(id, &d)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        self.static_closures.insert(func, id);
+        Ok(id)
     }
 
     /// spec 046 FR10: the unit's helper applying a closure in tail position to `n` arguments
@@ -4611,6 +4642,20 @@ impl Translator<'_, '_> {
                 // spec 015 FR2: as a call (the interpreter's `pap` for a function it runs)
                 self.flush_heartbeats();
                 let callee = self.callee(c)?;
+                // spec 046 FR7: a closure capturing nothing of a function compiled here or
+                // linked by symbol is one persistent object of the unit, allocated never.
+                if ys.is_empty()
+                    && let Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } =
+                        &callee
+                {
+                    let (func, arity) = (*func, decl.params().len());
+                    let id = self.jit.static_closure(func, arity)?;
+                    if !self.jit.executable() {
+                        // The heartbeat the interpreter's allocation counts (`lean_alloc_small`).
+                        self.hb += 1;
+                    }
+                    return Ok(self.data_addr(id));
+                }
                 let (fptr, arity) = match &callee {
                     Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
                         let fr = self.func_ref(*func);
