@@ -37,6 +37,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 - **FR11 — Scalar constants.** A read of a constant (a declaration without parameters, such as a closed term) whose value is a small scalar built from literals (small `Nat` literals and `Int.ofNat` of them up to `INT_MAX`, whose box is the `Nat` literal's) MUST be that literal where it is read, in every mode: no once cell, cell address or initializer address is needed there.
 - **FR12 — Case dispatch.** Alternatives of a `case` that are the same code up to the names of the variables and join points they bind, and know the same of the discriminant, MUST be compiled once, sharing one block (C compilers' tail merging of identical cases), unless the alternatives learn something apart (a comparison's outcome, spec 015 FR46's versions). A dispatch whose tags fall in at most four runs of consecutive tags with one target each (unnamed tags going to the default) MUST be a chain of range checks, not a jump table.
 - **FR13 — Counting constants.** In an executable, an `inc` or `dec` of a variable bound to a read of one of the unit's constants (persistent: ground objects laid out with `m_rc` 0, computed ones marked by `lean_obj_once_cold`, `[init]` ones by the module initializer) MUST NOT be compiled, as Lean's C backend emits none for a constant's variable (`unless persistent`); it is decided on the bodies as compiled, by what binds each variable there.
+- **FR14 — Scalar or object first.** A `case` on an object whose alternatives name every constructor (no default) MUST test whether the object is a scalar before anything else (a constructor without fields is `lean_box(cidx)`, one with fields an object whose tag is `cidx`), then dispatch on the scalar's value or on the object's tag among that kind's alternatives only (FR12): a kind with one alternative MUST read nothing more (no tag load for a list's `cons`), and a kind no alternative has MUST NOT be tested for. Lean's C backend computes `lean_obj_tag` (a branch, a shift or a load, then a merge) and dispatches on it.
 
 ## Verification plan
 
@@ -55,6 +56,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 | FR11 | slean-ir `scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones` | integration |
 | FR12 | slean-ir `bodies_differing_in_their_bound_names_only_are_the_same_code`, `tags_going_to_one_block_are_one_run`, `matches_with_arms_of_the_same_code_run_as_the_c_built_ones` | unit, integration |
 | FR13 | slean-ir `only_the_counting_of_constants_is_dropped`, `constants_shared_without_counting_run_as_the_c_built_ones` | unit, integration |
+| FR14 | slean-ir `cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones` | integration |
 
 ## Decision log
 

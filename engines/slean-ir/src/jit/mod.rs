@@ -781,7 +781,6 @@ mod rt {
     }
 }
 
-/// The Cranelift type of a value of IR type `t`.
 /// spec 046 FR12: the most range checks a case's dispatch chains; more runs of tags make a
 /// `Switch` (a table, or a search tree).
 const MAX_RANGE_CHECKS: usize = 3;
@@ -812,6 +811,7 @@ fn tag_runs<'a>(
     runs
 }
 
+/// The Cranelift type of a value of IR type `t`.
 fn cl_ty(t: &IrType) -> ir::Type {
     match t {
         IrType::Float => types::F64,
@@ -3222,18 +3222,6 @@ impl Translator<'_, '_> {
                         f
                     })
                     .collect();
-                let tag = if let Some(t) = held {
-                    // spec 046 FR3: a value held in registers carries its tag
-                    t
-                } else if object {
-                    let v = self.get(*x);
-                    self.obj_tag(v)
-                } else if cl_ty(x_ty) == types::I64 {
-                    self.get(*x)
-                } else {
-                    let v = self.get(*x);
-                    self.b.ins().uextend(types::I64, v)
-                };
                 // As Lean's C backend emits a case (`EmitC.emitCases`): two alternatives, the first
                 // a constructor's, are one branch on its tag; otherwise a switch whose last
                 // alternative is its default when it has none (`ensureHasDefault`). Its code trusts
@@ -3270,24 +3258,66 @@ impl Translator<'_, '_> {
                     .iter()
                     .map(|&r| own[r].expect("a representative's block"))
                     .collect();
-                if let [Alt::Ctor(i, _), _] = alts.as_slice() {
-                    let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, i.cidx as i64);
-                    self.b.ins().brif(is, blocks[0], &[], blocks[1], &[]);
+                // spec 046 FR14: a case on an object that names every constructor tests whether
+                // it is a scalar first (a constructor without fields is `lean_box(cidx)`, one
+                // with fields an object whose tag is `cidx`), then the scalar's value or the
+                // object's tag among that kind's alternatives only: a kind with one alternative
+                // tests nothing more, and a kind no alternative has is not tested for.
+                if object
+                    && version.is_none()
+                    && !alts.is_empty()
+                    && alts.iter().all(|a| matches!(a, Alt::Ctor(..)))
+                {
+                    let v = self.get(*x);
+                    let kind = |refs: bool| -> Vec<(u128, ir::Block)> {
+                        alts.iter()
+                            .zip(&blocks)
+                            .filter_map(|(a, &blk)| match a {
+                                Alt::Ctor(i, _) if i.is_ref() == refs => {
+                                    Some((i.cidx as u128, blk))
+                                }
+                                _ => None,
+                            })
+                            .collect()
+                    };
+                    let (objects, scalars) = (kind(true), kind(false));
+                    if objects.is_empty() {
+                        self.dispatch_kind(v, true, &scalars);
+                    } else if scalars.is_empty() {
+                        self.dispatch_kind(v, false, &objects);
+                    } else {
+                        let (sb, ob) = (self.b.create_block(), self.b.create_block());
+                        let scalar = self.b.ins().band_imm_u(v, 1);
+                        self.b.ins().brif(scalar, sb, &[], ob, &[]);
+                        self.b.switch_to_block(sb);
+                        self.dispatch_kind(v, true, &scalars);
+                        self.b.switch_to_block(ob);
+                        self.dispatch_kind(v, false, &objects);
+                    }
                 } else {
+                    let tag = if let Some(t) = held {
+                        // spec 046 FR3: a value held in registers carries its tag
+                        t
+                    } else if object {
+                        let v = self.get(*x);
+                        self.obj_tag(v)
+                    } else if cl_ty(x_ty) == types::I64 {
+                        self.get(*x)
+                    } else {
+                        let v = self.get(*x);
+                        self.b.ins().uextend(types::I64, v)
+                    };
+                    // The last alternative is the default when none is (`ensureHasDefault`).
                     let last_is_default =
                         alts.len() >= 2 && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
-                    let mut sw = Switch::new();
+                    let mut entries = Vec::new();
                     let mut default = None;
                     for (k, (a, &blk)) in alts.iter().zip(&blocks).enumerate() {
                         match a {
                             Alt::Ctor(..) if last_is_default && k + 1 == alts.len() => {
                                 default = Some(blk);
                             }
-                            Alt::Ctor(i, _) => {
-                                if !sw.entries().contains_key(&(i.cidx as u128)) {
-                                    sw.set_entry(i.cidx as u128, blk);
-                                }
-                            }
+                            Alt::Ctor(i, _) => entries.push((i.cidx as u128, blk)),
                             Alt::Default(_) => {
                                 if default.is_none() {
                                     default = Some(blk);
@@ -3295,37 +3325,19 @@ impl Translator<'_, '_> {
                             }
                         }
                     }
-                    let (otherwise, incomplete) = match default {
-                        Some(d) => (d, false),
+                    match default {
+                        Some(d) => self.dispatch(tag, &entries, d),
                         None => {
                             let blk = self.b.create_block();
                             self.b.set_cold_block(blk);
-                            (blk, true)
+                            self.dispatch(tag, &entries, blk);
+                            self.b.switch_to_block(blk);
+                            self.panic_unreachable(
+                                "slean_ir_rt_incomplete_case",
+                                "incomplete case",
+                            )?;
+                            self.b.ins().trap(ir::TrapCode::unwrap_user(1));
                         }
-                    };
-                    // spec 046 FR12: few runs of consecutive tags going to one block are a
-                    // chain of range checks, as clang lowers such a switch, not a table.
-                    let runs = tag_runs(sw.entries(), otherwise);
-                    if runs.len() <= MAX_RANGE_CHECKS + 1 {
-                        for &(last, blk) in &runs[..runs.len() - 1] {
-                            let next = self.b.create_block();
-                            let within = self.b.ins().icmp_imm_u(
-                                IntCC::UnsignedLessThanOrEqual,
-                                tag,
-                                last as i64,
-                            );
-                            self.b.ins().brif(within, blk, &[], next, &[]);
-                            self.b.switch_to_block(next);
-                        }
-                        let (_, rest) = runs[runs.len() - 1];
-                        self.b.ins().jump(rest, &[]);
-                    } else {
-                        sw.emit(&mut self.b, tag, otherwise);
-                    }
-                    if incomplete {
-                        self.b.switch_to_block(otherwise);
-                        self.panic_unreachable("slean_ir_rt_incomplete_case", "incomplete case")?;
-                        self.b.ins().trap(ir::TrapCode::unwrap_user(1));
                     }
                 }
                 // spec 047 FR11: an alternative of a case on a comparison knows its outcome, in
@@ -3378,6 +3390,58 @@ impl Translator<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// spec 046 FR12: a branch on `tag` to the blocks of `entries` (each a tag and its block),
+    /// every other tag going to `otherwise`. As Lean's C backend emits a case
+    /// (`EmitC.emitCases`), one entry is one branch on its tag, and its code trusts the IR's tags
+    /// as C's does: no check of a tag beyond the alternatives; few runs of consecutive tags going
+    /// to one block are a chain of range checks, as clang lowers such a switch, not a table.
+    fn dispatch(&mut self, tag: ir::Value, entries: &[(u128, ir::Block)], otherwise: ir::Block) {
+        if let [(k, blk)] = entries {
+            let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, *k as i64);
+            self.b.ins().brif(is, *blk, &[], otherwise, &[]);
+            return;
+        }
+        let mut sw = Switch::new();
+        for &(k, blk) in entries {
+            if !sw.entries().contains_key(&k) {
+                sw.set_entry(k, blk);
+            }
+        }
+        let runs = tag_runs(sw.entries(), otherwise);
+        if runs.len() <= MAX_RANGE_CHECKS + 1 {
+            for &(last, blk) in &runs[..runs.len() - 1] {
+                let next = self.b.create_block();
+                let within =
+                    self.b
+                        .ins()
+                        .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, tag, last as i64);
+                self.b.ins().brif(within, blk, &[], next, &[]);
+                self.b.switch_to_block(next);
+            }
+            let (_, rest) = runs[runs.len() - 1];
+            self.b.ins().jump(rest, &[]);
+        } else {
+            sw.emit(&mut self.b, tag, otherwise);
+        }
+    }
+
+    /// spec 046 FR14: the branch of a case on the object `v` among the alternatives of one kind
+    /// (`entries`, every constructor of that kind, the last its default): scalars (`scalar`,
+    /// told apart by their value) or objects (by their tag, read only when it tells something).
+    fn dispatch_kind(&mut self, v: ir::Value, scalar: bool, entries: &[(u128, ir::Block)]) {
+        let (&(_, last), rest) = entries.split_last().expect("a kind with an alternative");
+        if rest.iter().all(|&(_, b)| b == last) {
+            self.b.ins().jump(last, &[]);
+            return;
+        }
+        let tag = if scalar {
+            self.b.ins().ushr_imm_u(v, 1)
+        } else {
+            self.b.ins().uload8(types::I64, NOTRAP, v, 7)
+        };
+        self.dispatch(tag, rest, last);
     }
 
     /// `lean_obj_tag`.

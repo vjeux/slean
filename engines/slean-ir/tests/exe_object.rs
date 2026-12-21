@@ -556,6 +556,102 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR14: a case on an object tests whether it is a scalar first, then among the
+/// constructors of its kind: `Shape.area`'s two fieldless shapes by their value, its three others
+/// by their tag; `count`'s list, whose one constructor with fields needs no tag, reads none (on
+/// x86-64, no byte load at the tag's offset 7, which the code read before for every element);
+/// the program prints what the C-built one prints.
+#[test]
+fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-kinds-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"kindpkg\"\ndefaultTargets = [\"tkind\"]\n\n[[lean_exe]]\nname = \"tkind\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "inductive Shape where\n  \
+           | dot | tri (a : Nat) | line | quad (a b : Nat) | poly (n : Nat) (s : List Nat)\n\
+         def Shape.area : Shape → Nat\n  \
+           | .dot => 0 | .line => 1 | .tri a => a | .quad a b => a * b\n  \
+           | .poly n s => n + s.length\n\
+         @[noinline] def count : List Nat → Nat → Nat\n  \
+           | [], n => n\n  \
+           | _ :: t, n => count t (n + 1)\n\
+         def shape (i : Nat) : Shape :=\n  \
+           match i % 5 with\n  \
+           | 0 => .dot | 1 => .tri i | 2 => .line | 3 => .quad i 3 | _ => .poly i [i, 1]\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 200\n  \
+           let mut a := 0\n  \
+           for i in [0:n] do\n    \
+             a := a + (shape i).area\n  \
+           IO.println s!\"{a} {count (List.range n) 0}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    if cfg!(target_arch = "x86_64") {
+        use object::{Object, ObjectSection, ObjectSymbol};
+        let bytes = std::fs::read(&object).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let f = file
+            .symbols()
+            .find(|s| s.name() == Ok("lp_kindpkg_count"))
+            .expect("count");
+        let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+        let data = section.data().unwrap();
+        let start = (f.address() - section.address()) as usize;
+        let code = &data[start..start + f.size() as usize];
+        // `movzx r, byte [base + 7]`: 0F B6, a ModRM with an 8-bit displacement, then 7 (after
+        // a SIB byte when the base needs one).
+        let tag_loads = (0..code.len().saturating_sub(4))
+            .filter(|&i| {
+                let m = code[i + 2];
+                code[i] == 0x0f
+                    && code[i + 1] == 0xb6
+                    && m & 0xc0 == 0x40
+                    && code[i + if m & 7 == 4 { 4 } else { 3 }] == 7
+            })
+            .count();
+        assert_eq!(tag_loads, 0, "count reads no tag: {code:02x?}");
+    }
+    let exe = dir.join("tkind");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tkind");
+    for args in [&[][..], &["1001"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 046 FR13: a program whose trees share one constant leaf (`make'`'s `.node .nil .nil`, a
 /// closed term) builds, walks and drops millions of references to it with the constant's
 /// counting dropped: it prints what the C-built one prints.
