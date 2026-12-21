@@ -127,7 +127,7 @@ pub fn library_setup() {
         // spec 035 FR33: the rest of `Lean` waits for the program's first use of it (not in slean's
         // own binary, which exports this setup too: its `lean`, `lake` and servers initialize as
         // before, the watchdog by its own initializer).
-        #[cfg(feature = "slean-runtime")]
+        #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
         if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
             deferred_init::defer_for_program();
         }
@@ -398,8 +398,8 @@ pub fn main() {
     if slean_base::log("region-stats").is_some() {
         slean_rt::io::at_exit(write_region_stats);
     }
-    // spec 031 FR85: the language server's watchdog defers Lean's frontend until it is needed.
-    #[cfg(feature = "slean-runtime")]
+    // spec 031 FR124: the language server's watchdog defers Lean's frontend until it is needed.
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if deferred_init::is_watchdog(&args) {
         slean_rt::startup::set_initializer(deferred_init::initialize);
     }

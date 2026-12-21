@@ -1458,7 +1458,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let lsp_bin = bin.clone();
     let lsp = std::thread::spawn(move || {
-        let mut steps = handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout);
+        // spec 031 FR124: the watchdog defers its frontend where the session server runs (Linux).
+        let mut steps = if cfg!(target_os = "linux") {
+            handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout)
+        } else {
+            Vec::new()
+        };
         steps.extend(lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
         steps
     });
