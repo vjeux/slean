@@ -571,15 +571,22 @@ mod rt {
     /// no interpreter is active on the thread: the bound session's, else the compiling one's, else
     /// (both gone, or the bound session recorded none) the one a session recorded last.
     unsafe fn env(h: *const Handle) -> Arc<SharedEnv> {
+        // SAFETY: as `env_of`'s.
+        unsafe { env_of(h) }.unwrap_or_else(|| {
+            interp::throw("compiled code called the interpreter after its session ended")
+        })
+    }
+
+    /// The environment compiled code's call back starts from ([`env`]), if any: the code's own,
+    /// else (code every session runs) the bound session's, the one it was compiled in while that
+    /// lives, or the one a session recorded last.
+    unsafe fn env_of(h: *const Handle) -> Option<Arc<SharedEnv>> {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
         match unsafe { &(*h).env } {
-            HandleEnv::Held(env) => env.clone(),
+            HandleEnv::Held(env) => Some(env.clone()),
             HandleEnv::Referenced(weak) => interp::session_env()
                 .or_else(|| weak.upgrade())
-                .or_else(interp::any_session_env)
-                .unwrap_or_else(|| {
-                    interp::throw("compiled code called the interpreter after its session ended")
-                }),
+                .or_else(interp::any_session_env),
         }
     }
 
@@ -596,10 +603,18 @@ mod rt {
         run: impl FnOnce(&interp::Interp) -> R,
     ) -> R {
         let mut run = Some(run);
+        // spec 044 FR33: the thread's active interpreter, or one on the environment the call back
+        // starts from, not recorded as the bound session's: that environment may be the compiling
+        // session's or another session's, and recorded as the bound session's it sent the
+        // session's later call backs to an environment that lacks their declarations. With none
+        // (no session recorded one), the search below runs, where `env` raised at once.
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
-        let first = interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
-            i.knows(f).then(|| (run.take().expect("runs once"))(i))
-        });
+        let first = match unsafe { env_of(h) } {
+            Some(e) => interp::with_active_unrecorded(e, Some(f), |i| {
+                i.knows(f).then(|| (run.take().expect("runs once"))(i))
+            }),
+            None => interp::with_active_if_it_knows(f, |i| (run.take().expect("runs once"))(i)),
+        };
         if let Some(r) = first {
             return r;
         }
