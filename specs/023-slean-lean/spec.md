@@ -180,6 +180,7 @@ memos, saved indexes and native engines beyond a faithful port are spec 027.
 | FR37 | `oracle slean-tests` (tests/lean/tc/instance_typed_mvars.lean); `oracle lean-tests` (9077, hashmap-implicits) | integration |
 | FR38 | `oracle lean-tests` (the tc_cache* tests) | integration |
 | FR39 | `oracle lean-tests` | integration |
+| FR39 | `oracle slean-tests` (tests/lean/meta/synth_chain_heartbeats.lean: a chain of 20,050 instance applications down to a missing base fails cleanly, as in Lean, under the default synthInstance.maxHeartbeats; positive control: 500 heartbeats a step timed out) | integration |
 | FR40 | `oracle lean-tests` (the discrTree, simp, instance, class, synth, grind and unification tests; sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366); `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean) | integration |
 | FR41 | `oracle slean-tests` (tests/lean/tactic/fallback.lean: macros before elaborators, most recent first, not-implemented error); `oracle lean-tests` | integration |
 | FR42 | `oracle slean-tests` (fallback.lean: restore with info between alternatives, throwUnsupportedSyntax, [no_fallback], aborts recorded; interrupts.lean: an interrupt from the first elaborator is not fallen back from); `oracle lean-tests` | integration |
