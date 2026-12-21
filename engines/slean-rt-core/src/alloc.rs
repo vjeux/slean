@@ -2049,6 +2049,118 @@ pub struct HeapStats {
     pub total: HeapUse,
     /// glibc's `mallinfo2`, where the C library has it.
     pub malloc: Option<MallocUse>,
+    /// With `SLEAN_LOG=heap-survivors`, the live blocks of each other thread's heap whose live
+    /// blocks are under a quarter of its resident memory ([`Survivors`]).
+    pub survivors: Vec<Survivors>,
+}
+
+/// spec 010 FR34: the live blocks of a mostly free heap (`SLEAN_LOG=heap-survivors`): what keeps
+/// its pages resident once most of their blocks are free, by object kind (a Lean object's tag,
+/// field count and reference count class: `st`, `mt` or persistent `p`; a Rust allocation this
+/// heap serves reads as some kind too) and block size, the most bytes first.
+#[derive(Clone, Debug, Default)]
+pub struct Survivors {
+    pub tid: usize,
+    pub live: usize,
+    pub resident: usize,
+    /// (kind, block size, blocks, bytes), at most [`SURVIVOR_KINDS`].
+    pub kinds: Vec<(String, u32, usize, usize)>,
+    /// The first strings among them (at most 40 bytes each, at most [`SURVIVOR_STRINGS`]).
+    pub strings: Vec<String>,
+}
+
+const SURVIVOR_KINDS: usize = 12;
+const SURVIVOR_STRINGS: usize = 8;
+
+/// [`Survivors`] of the segments `segs` (one heap's): every assigned page's carved blocks that are
+/// on neither of its free lists. The lists are read as they are (a census: a busy heap reads as a
+/// mix of before and after), each link checked to be a block of the page before it is followed,
+/// so a list changing under the walk can only miscount; segments are never unmapped (I1).
+fn survivors_of(segs: &[usize], s: &mut Survivors) {
+    let mut kinds: std::collections::HashMap<(String, u32), (usize, usize)> =
+        std::collections::HashMap::new();
+    let mut free: Vec<bool> = Vec::new();
+    for &seg in segs {
+        let seg = seg as *mut Segment;
+        for i in 0..PAGES_PER_SEG {
+            // SAFETY: I1: a live segment's page header, read volatile as in `heap_stats`; the
+            // blocks read lie in the page's carved range, mapped memory, whatever they hold.
+            unsafe {
+                let pg = &raw mut (*seg).pages[i];
+                if !(&raw const (*pg).assigned).read_volatile() {
+                    continue;
+                }
+                let bsize = (&raw const (*pg).block_size).read_volatile() as usize;
+                let start = (&raw const (*pg).start).read_volatile() as usize;
+                let bump = (&raw const (*pg).bump).read_volatile() as usize;
+                let page_end = (start & !(PAGE_SIZE - 1)) + PAGE_SIZE;
+                if bsize < 8 || bump < start || bump > page_end {
+                    continue;
+                }
+                let n = (bump - start) / bsize;
+                free.clear();
+                free.resize(n, false);
+                let mut mark = |mut b: usize, max: usize| {
+                    for _ in 0..max {
+                        if b < start || b >= start + n * bsize || (b - start) % bsize != 0 {
+                            break;
+                        }
+                        let k = (b - start) / bsize;
+                        if free[k] {
+                            break;
+                        }
+                        free[k] = true;
+                        b = (b as *const usize).read_volatile();
+                    }
+                };
+                mark((&raw const (*pg).free).read_volatile() as usize, n);
+                let w = (*pg).thread_free.load(Ordering::Relaxed);
+                mark(tf_head(pg, w) as usize, tf_count(w) as usize);
+                for (k, _) in free.iter().enumerate().filter(|(_, f)| !**f) {
+                    let o = start + k * bsize;
+                    let h = (o as *const u64).read_volatile();
+                    let (rc, other, tag) = (h as u32 as i32, (h >> 48) as u8, (h >> 56) as u8);
+                    let class = match rc {
+                        0 => "p",
+                        r if r > 0 => "st",
+                        _ => "mt",
+                    };
+                    let kind = match tag {
+                        0..=244 => format!("ctor {tag}/{other} {class}"),
+                        245 => format!("closure {class}"),
+                        246 => format!("array {class}"),
+                        247 => format!("struct array {class}"),
+                        248 => format!("scalar array {class}"),
+                        249 => format!("string {class}"),
+                        250 => format!("mpz {class}"),
+                        251 => format!("thunk {class}"),
+                        252 => format!("task {class}"),
+                        253 => format!("ref {class}"),
+                        254 => format!("external {class}"),
+                        _ => "other".to_string(),
+                    };
+                    if tag == 249 && s.strings.len() < SURVIVOR_STRINGS && bsize > 32 {
+                        // `lean_string_object`: its header, then size (with the NUL), capacity
+                        // and length, then the bytes
+                        let size = ((o + 8) as *const usize).read_volatile();
+                        let len = size.saturating_sub(1).min(40).min(bsize - 32);
+                        let bytes = core::slice::from_raw_parts((o + 32) as *const u8, len);
+                        s.strings.push(String::from_utf8_lossy(bytes).into_owned());
+                    }
+                    let e = kinds.entry((kind, bsize as u32)).or_insert((0, 0));
+                    e.0 += 1;
+                    e.1 += bsize;
+                }
+            }
+        }
+    }
+    let mut kinds: Vec<_> = kinds
+        .into_iter()
+        .map(|((k, z), (n, b))| (k, z, n, b))
+        .collect();
+    kinds.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(&b.0)));
+    kinds.truncate(SURVIVOR_KINDS);
+    s.kinds = kinds;
 }
 
 impl core::fmt::Display for HeapStats {
@@ -2076,6 +2188,25 @@ impl core::fmt::Display for HeapStats {
             line(f, &who, &h.usage)?;
         }
         line(f, "  pool", &self.pool)?;
+        for s in &self.survivors {
+            writeln!(
+                f,
+                "  survivors of heap {:#x} (live {:.1} MiB of {:.1} MiB resident):",
+                s.tid,
+                mib(s.live),
+                mib(s.resident)
+            )?;
+            for (kind, size, n, bytes) in &s.kinds {
+                writeln!(
+                    f,
+                    "    {kind}, {size} B: {n} blocks, {:.1} MiB",
+                    mib(*bytes)
+                )?;
+            }
+            if !s.strings.is_empty() {
+                writeln!(f, "    strings: {:?}", s.strings)?;
+            }
+        }
         if let Some(m) = &self.malloc {
             writeln!(
                 f,
@@ -2099,7 +2230,7 @@ pub fn heap_stats() -> HeapStats {
     let me = TLS.with(|t| t.heap.get()) as usize;
     // One entry per segment, gathered under the locks into storage reserved before them (an
     // allocation could need a new segment, whose registration takes the registry's lock).
-    let mut per_seg: Vec<(usize, usize, HeapUse)> = Vec::new();
+    let mut per_seg: Vec<(usize, usize, HeapUse, usize)> = Vec::new();
     loop {
         per_seg.reserve(segment_count() + 16);
         let head = SEGMENTS.lock();
@@ -2153,7 +2284,7 @@ pub fn heap_stats() -> HeapStats {
                     }
                 }
                 if per_seg.len() < per_seg.capacity() {
-                    per_seg.push((heap, tid, u));
+                    per_seg.push((heap, tid, u, seg as usize));
                 }
                 seg = (*seg).registered_next;
             }
@@ -2162,7 +2293,7 @@ pub fn heap_stats() -> HeapStats {
     }
     let mut stats = HeapStats::default();
     let mut index: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
-    for (heap, tid, u) in &per_seg {
+    for (heap, tid, u, _) in &per_seg {
         stats.total.add(u);
         if *heap == 0 {
             stats.pool.add(u);
@@ -2179,6 +2310,27 @@ pub fn heap_stats() -> HeapStats {
         stats.heaps[i].usage.add(u);
     }
     stats.malloc = malloc_use();
+    if slean_base::log("heap-survivors").is_some() {
+        for (&heap, &i) in &index {
+            let line = stats.heaps[i];
+            if line.mine || line.usage.live * 4 >= line.usage.resident() {
+                continue;
+            }
+            let segs: Vec<usize> = per_seg
+                .iter()
+                .filter(|p| p.0 == heap)
+                .map(|p| p.3)
+                .collect();
+            let mut s = Survivors {
+                tid: line.tid,
+                live: line.usage.live,
+                resident: line.usage.resident(),
+                ..Survivors::default()
+            };
+            survivors_of(&segs, &mut s);
+            stats.survivors.push(s);
+        }
+    }
     stats
 }
 

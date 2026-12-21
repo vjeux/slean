@@ -158,6 +158,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "When an import finishes: the resident memory by kind of mapping (module regions, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),
     e(
+        "heap-survivors",
+        "With each census of the object allocator's heaps (`import-census`'s): for each other thread's heap whose live blocks are under a quarter of its resident memory, its live blocks by object kind and block size, and the first of its strings (spec 010 FR34).",
+    ),
+    e(
         "jit",
         "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
     ),
