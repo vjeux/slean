@@ -113,7 +113,10 @@ impl CheckState {
             Err(e) if e.msg.ends_with("inferType: invalid projection") => return Ok(false),
             Err(e) => return Err(e),
         };
-        if is_prop_type(chk, st)? && !is_prop_type(chk, pt)? {
+        // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions
+        // before the condition.
+        let (sp, pp) = (is_prop_type(chk, st)?, is_prop_type(chk, pt)?);
+        if sp && !pp {
             return Ok(false);
         }
         Ok(true)
