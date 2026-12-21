@@ -265,7 +265,7 @@ const LEAN_STRING_TAG: u8 = 249;
 
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
 /// its module and computed on first use.
-fn is_closed_term(f: &Name) -> bool {
+pub(crate) fn is_closed_term(f: &Name) -> bool {
     f.last_str().is_some_and(|s| s.starts_with("_closed"))
 }
 
@@ -946,6 +946,53 @@ fn compile_module_opts(
     Ok(stats)
 }
 
+/// spec 046 FR7: the unit's calls passing a closure capturing nothing call copies of their
+/// callees specialized on it ([`crate::conv::closure_spec`]), and the copies' own calls in turn (a
+/// copy may close over another copy, capturing nothing now), a few rounds; `funcs` and `overlay`
+/// take the rewritten functions and the copies, `copies` the copies.
+fn closure_specialize(
+    funcs: &mut Vec<Arc<Decl>>,
+    overlay: &mut HashMap<Name, Arc<Decl>>,
+    copies: &mut Vec<Arc<Decl>>,
+    env: &dyn JitEnv,
+) {
+    let mut round: Vec<Arc<Decl>> = funcs.clone();
+    for _ in 0..3 {
+        let spec = crate::conv::closure_spec::plan(&round, &|f: &Name| {
+            overlay.get(f).cloned().or_else(|| env.decl(f))
+        });
+        if spec.rewritten.is_empty() && spec.copies.is_empty() {
+            break;
+        }
+        for d in funcs.iter_mut() {
+            if let Some(rw) = spec.rewritten.get(d.name()) {
+                *d = Arc::new(rw.clone());
+                overlay.insert(d.name().clone(), d.clone());
+            }
+        }
+        for d in copies.iter_mut() {
+            if let Some(rw) = spec.rewritten.get(d.name()) {
+                *d = Arc::new(rw.clone());
+            }
+        }
+        round = funcs
+            .iter()
+            .filter(|d| spec.rewritten.contains_key(d.name()))
+            .cloned()
+            .collect();
+        for c in spec.copies {
+            if copies.iter().any(|d| d.name() == c.name()) {
+                continue;
+            }
+            let c = Arc::new(c);
+            overlay.insert(c.name().clone(), c.clone());
+            funcs.push(c.clone());
+            copies.push(c.clone());
+            round.push(c);
+        }
+    }
+}
+
 fn compile_module_with(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
@@ -1123,6 +1170,13 @@ fn compile_module_with(
     // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
     let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
+    // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
+    // its callee specialized on it: before inlining (which may move the closure out of sight, into
+    // a loop's state) and after it (which brings such calls from other modules).
+    let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
+    if executable {
+        closure_specialize(&mut funcs, &mut overlay_decls, &mut closure_copies, &*env);
+    }
     let cross_plan = if executable {
         let local_const_names: std::collections::HashSet<Name> =
             consts.iter().map(|(d, _, _)| d.name().clone()).collect();
@@ -1171,6 +1225,14 @@ fn compile_module_with(
             }
         }
     }
+    if executable {
+        closure_specialize(
+            &mut mid_funcs,
+            &mut overlay_decls,
+            &mut closure_copies,
+            &*env,
+        );
+    }
     if !overlay_decls.is_empty() {
         jit.env = Arc::new(crate::opt::OverlayEnv::new(
             jit.env.clone(),
@@ -1181,6 +1243,9 @@ fn compile_module_with(
         for clone in &cp.clones {
             jit.declare_defined(clone, Linkage::Local)?;
         }
+    }
+    for c in &closure_copies {
+        jit.declare_defined(c, Linkage::Local)?;
     }
     // spec 015 FR23: small callees of this module inlined.
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();

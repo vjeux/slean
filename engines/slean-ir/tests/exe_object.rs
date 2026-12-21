@@ -274,6 +274,86 @@ fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR7: a call passing a closure capturing nothing (`allEq strEq`) calls a copy of the
+/// callee specialized on it, whose applications of the closure are direct calls of `strEq` and
+/// whose recursive call calls the copy: the program prints what the reference build's prints,
+/// and the object defines the copy.
+#[test]
+fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-spec-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"specpkg\"\ndefaultTargets = [\"tspec\"]\n\n[[lean_exe]]\nname = \"tspec\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "def strEq (a b : String) : Bool := a == b\n\
+         def allEq (f : String → String → Bool) : List String → List String → Bool\n  \
+           | [], [] => true\n  \
+           | a :: as, b :: bs => f a b && allEq f as bs\n  \
+           | _, _ => false\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 2000\n  \
+           let xs := (List.range 20).map toString\n  \
+           let mut c := 0\n  \
+           for i in [0:n] do\n    \
+             let ys := (List.range 20).map fun j => toString (if j == 19 then j + i % 2 else j)\n    \
+             if allEq strEq xs ys then c := c + 1\n  \
+           IO.println s!\"{c}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    {
+        use object::{Object, ObjectSymbol};
+        let bytes = std::fs::read(&object).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let names: Vec<String> = file
+            .symbols()
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .filter(|n| n.contains("slean__spec"))
+            .collect();
+        assert!(
+            names.iter().any(|n| n.contains("allEq")),
+            "allEq specialized on strEq: {names:?}"
+        );
+    }
+    let exe = dir.join("tspec");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tspec");
+    for args in [&[][..], &["301"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
 /// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
 /// through the boxed wrapper its module defines (a partial application).
