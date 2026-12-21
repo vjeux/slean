@@ -123,11 +123,13 @@ pub struct Encoder<'t, T: Terms> {
     syntaxes: FxHashMap<SyntaxId, Child<Hid>>,
     /// Compute `Expr.data` hashes as v4.37 does (its `mixHash32` combinations, written in
     /// `.olean` format 4) instead of as earlier releases do.
-    pub expr_hash_v4_37: bool,
+    expr_hash_v4_37: bool,
 }
 
 impl<'t, T: Terms> Encoder<'t, T> {
-    pub fn new(t: &'t T) -> Self {
+    /// An encoder for files of `.olean` format `olean_version` (their header's): the format says
+    /// which release's `Expr.data` hashes its expressions hold.
+    pub fn new(t: &'t T, olean_version: u8) -> Self {
         Encoder {
             t,
             nodes: Vec::new(),
@@ -137,7 +139,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             exprs: FxHashMap::default(),
             mdatas: FxHashMap::default(),
             syntaxes: FxHashMap::default(),
-            expr_hash_v4_37: false,
+            expr_hash_v4_37: olean_version == 4,
         }
     }
 
@@ -898,9 +900,7 @@ pub fn roundtrip_constants(img: &Image) -> Result<Vec<Vec<u8>>> {
     }
     let first = img.parts().first().ok_or_else(|| corrupt("empty chain"))?;
     let h = first.header();
-    let mut enc = Encoder::new(&b);
-    // `.olean` format 4 is v4.37's, with its `Expr` hashes.
-    enc.expr_hash_v4_37 = h.version == 4;
+    let mut enc = Encoder::new(&b, h.version);
     let mut roots = Vec::new();
     for (root, cis) in &parts {
         let md = ModuleData::read(img, *root)?;
