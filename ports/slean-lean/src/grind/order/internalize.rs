@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Order/Internalize.lean` (Copyright
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Order/Internalize.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the order solver's internalization of
 //! inequalities (as normalized constraints `u ≤ v + k`) and offset terms (`e = a + k`), with
 //! `Nat` terms adapted to `Int` (and the nodes of adapted terms mapped back to their `Nat` terms:
@@ -35,7 +35,7 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Co
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResult;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, CnstrKind, ProofInfo, Struct, TermMapEntry, Weight,
+    Cnstr, CnstrKind, Struct, TermMapEntry, Weight,
 };
 use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
 use lean_types::prelude::*;
@@ -366,7 +366,18 @@ fn get_nat_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<Expr>> {
     Ok(LOption::some(a))
 }
 
-/// `mkNode e`: `e`'s node, created (with empty edge lists) on first use.
+/// `mkNode.isZeroNumeral e` (private): `e` is the numeral `0` (`OfNat.ofNat _ 0 _`, the raw
+/// literal).
+fn is_zero_numeral(e: &Expr) -> bool {
+    let (head, args) = crate::sym::expr_match::safe::spine(e);
+    crate::sym::expr_match::safe::app_of(&head, &args, OF_NAT.get(), 3).is_some_and(|a| {
+        matches!(a[1].view(), lean_types::lean::expr::ExprView::Lit { a0 }
+            if matches!(a0.view(), lean_types::lean::expr::LiteralView::NatVal { val } if val.is_zero()))
+    })
+}
+
+/// `mkNode e`: `e`'s node, created (with empty tables) on first use; in a ring, the first numeral
+/// `0` becomes `zero?`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode",
     boxed
@@ -385,26 +396,38 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
             crate::core::rt::message::of_text(&id2.to_string())
         ))
     })?;
+    let is_zero = is_zero_numeral(&e) && super::order_m::is_ring(m)?;
     let (e3, id3) = (e.clone(), node_id.clone());
     modify_struct_with(m, move |s: Struct| {
         let ns = nodes(&s).clone().push(e3.clone());
         let nm = node_map(&s).clone().insert(ExprPtr::mk(e3), id3);
-        // `sources := s.sources.push {}` etc.: the tables' per-node maps (`super::omap`).
-        let src = PersistentArray::<lean_obj::Obj>::cast_ref(s.sources())
+        let peers = super::order_m::cnstr_peers(&s).clone().push(List::nil());
+        let src = super::order_m::sources(&s)
             .clone()
-            .push(super::omap::empty::<Weight>());
-        let tgt = PersistentArray::<lean_obj::Obj>::cast_ref(s.targets())
+            .push(PersistentHashMap::empty());
+        let tgt = super::order_m::targets(&s)
             .clone()
-            .push(super::omap::empty::<Weight>());
-        let prf = PersistentArray::<lean_obj::Obj>::cast_ref(s.proofs())
+            .push(PersistentHashMap::empty());
+        let prf = super::order_m::proofs(&s)
             .clone()
-            .push(super::omap::empty::<ProofInfo>());
+            .push(PersistentHashMap::empty());
         s.with_nodes(ns.into_obj())
             .with_node_map(nm.into_obj())
+            .with_cnstr_peers(peers.into_obj())
             .with_sources(src.into_obj())
             .with_targets(tgt.into_obj())
             .with_proofs(prf.into_obj())
     });
+    if is_zero && get_struct(m)?.zero_q().get().is_none() {
+        let id = node_id.clone();
+        modify_struct_with(m, move |s: Struct| {
+            let fixed = super::order_m::fixed(&s)
+                .clone()
+                .insert(lean_obj::Int::from_i64(0), List::from_vec(vec![id.clone()]));
+            s.with_zero_q(LOption::some(id))
+                .with_fixed(fixed.into_obj())
+        });
+    }
     set_struct_id(m, e.clone())?;
     if crate::grind::goal_types::already_internalized(m.inner_mut(), &e)? {
         crate::grind::solver_ext::entry_mark_term(
@@ -430,6 +453,18 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
         )?;
     }
     Ok(node_id)
+}
+
+/// `ps.modify i (x :: ·)`: unchanged when `i` is out of range.
+fn parr_modify_list(
+    ps: &PersistentArray<List<Nat>>,
+    i: &Nat,
+    x: Nat,
+) -> PersistentArray<List<Nat>> {
+    match i.to_small().and_then(|j| ps.get(j).cloned()) {
+        Some(l) => crate::data::data::persistent_array::set(ps.clone(), i, List::cons(x, l)),
+        None => ps.clone(),
+    }
 }
 
 /// `internalizeCnstr e kind lhs rhs`: the constraint's nodes, then its truth value when the
@@ -502,14 +537,21 @@ pub fn internalize_cnstr(
             s.cnstrs_of(),
         )
         .clone();
-        let key = Prod::new(u, v);
-        let entry = Prod::new(c, e);
-        let l = match of.find(&key) {
-            Some(cs) => List::cons(entry, cs.clone()),
-            None => List::from_vec(vec![entry]),
+        let key = Prod::new(u.clone(), v.clone());
+        let cs_q = of.find(&key).cloned();
+        let peers = if cs_q.is_some() || of.contains(&Prod::new(v.clone(), u.clone())) {
+            super::order_m::cnstr_peers(&s).clone()
+        } else {
+            let peers = super::order_m::cnstr_peers(&s);
+            let peers = parr_modify_list(peers, &u, v.clone());
+            parr_modify_list(&peers, &v, u.clone())
         };
+        let entry = Prod::new(c, e);
+        let l = List::cons(entry, cs_q.unwrap_or_else(List::nil));
         let of = of.insert(key, l);
-        s.with_cnstrs(cs.into_obj()).with_cnstrs_of(of.into_obj())
+        s.with_cnstrs(cs.into_obj())
+            .with_cnstrs_of(of.into_obj())
+            .with_cnstr_peers(peers.into_obj())
     });
     Ok(())
 }

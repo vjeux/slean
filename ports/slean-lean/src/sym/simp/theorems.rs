@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewrite theorems for `Sym.simp`, built from declarations
 //! and terms (`mkTheoremFromDecl`, `mkTheoremFromExpr`: the equation, its pattern, whether it
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.
@@ -281,21 +281,6 @@ fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> 
     })
 }
 
-/// `mkRhsVarMask numVars rhs` (private): bit `i` set iff pattern variable `i` occurs in `rhs`.
-fn mk_rhs_var_mask(num_vars: usize, rhs: &Expr) -> Nat {
-    let mut mask = Nat::small(0);
-    for i in (0..num_vars).rev() {
-        mask = mask.mul(&Nat::small(2));
-        if slean_leanobj::loose_bvars::has_loose_bvar_at(
-            rhs,
-            &Nat::from_u64((num_vars - 1 - i) as u64),
-        ) {
-            mask = mask.add(&Nat::small(1));
-        }
-    }
-    mask
-}
-
 /// `ensurePropType type declName?` (private): an error unless `type` is a proposition.
 fn ensure_prop_type(m: &mut MetaM<'_>, ty: &Expr, decl_name: Option<&Name>) -> Res<()> {
     if !crate::meta::infer_type::exports::is_prop(m, ty.clone())? {
@@ -342,7 +327,7 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
     )?;
     let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
-    let mask = mk_rhs_var_mask(n, &rhs);
+    let mask = crate::sym::simp::congr_info::loose_bvar_mask(&rhs, n);
     Ok(Theorem::mk(expr, pattern, rhs, perm, mask, false))
 }
 
@@ -360,7 +345,7 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
     let expr = wrap_proof(m, &pattern, e.clone(), adaptation)?;
     let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
-    let mask = mk_rhs_var_mask(n, &rhs);
+    let mask = crate::sym::simp::congr_info::loose_bvar_mask(&rhs, n);
     Ok(Theorem::mk(expr, pattern, rhs, perm, mask, false))
 }
 

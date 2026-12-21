@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/NormSym.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/NormSym.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): `getNormSymTheorems` (`normSymExt`'s state, see `attr.rs`) and
 //! the `Sym.simp`/`Sym.dsimp` methods approximating the legacy normalizer
 //! (`mkNormSymMethods`/`mkNormSymDSimpMethods`). `normSym` is in `simp.rs`.
@@ -85,6 +85,10 @@ fn chain(and_then: fn(Obj, Obj) -> lean_obj::closure::Closure, fs: Vec<Obj>) -> 
     it.fold(last, |acc, f| and_then(f, acc).into_obj())
 }
 
+crate::name! {
+    ARITH_CLASS = "Lean.Grind.Ring.OfSemiring.Q",
+}
+
 /// `mkNormSymMethods config thms`: the `Sym.simp` methods approximating the legacy `grind`
 /// normalizer: `pre` erases metadata, simplifies match conditions and discriminants, reduces
 /// (beta, eta of lambda arguments, projections, control flow, `∃` over propositions,
@@ -93,6 +97,7 @@ fn chain(and_then: fn(Obj, Obj) -> lean_obj::closure::Closure, fs: Vec<Obj>) -> 
 /// rewrites with the other theorems, evaluates ground terms (bit-vector literals kept as
 /// `OfNat.ofNat`), normalizes `Nat` relations and subtractions and applies the `grind` simprocs.
 pub fn mk_norm_sym_methods(
+    env: &lean_types::lean::environment::LeanEnvironment,
     config: &lean_types::init::grind::config::Config,
     thms: NormSymTheorems,
 ) -> lean_types::lean::meta::sym::simp::simp_m::Methods {
@@ -101,6 +106,8 @@ pub fn mk_norm_sym_methods(
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
     use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi as _};
     use lean_types::lean::meta::tactic::grind::attr::NormSymTheoremsApi as _;
+    // The arithmetic normalizer needs the `Grind` ring classes, which parts of `Init` do not import.
+    let arith = crate::env::environment::contains_name(env, ARITH_CLASS.get(), true);
     let d = sym_discharge_simp_self().into_obj();
     let mut pre = chain(
         simproc_and_then,
@@ -121,33 +128,45 @@ pub fn mk_norm_sym_methods(
     if config.zeta_delta() {
         pre = simproc_and_then(pre, sym_simp_zeta_delta_all().into_obj()).into_obj();
     }
-    let rest = chain(
-        simproc_and_then,
-        vec![
-            push_not().into_obj(),
-            simp_arith(
-                d.clone(),
-                Obj::boxed(1),
-                Obj::boxed(config.distrib() as usize),
-                lean_types::Option::some(config.max_char().clone()).into_obj(),
-            )
-            .into_obj(),
-            theorems_rewrite(thms.pre().clone().into_obj(), d.clone()).into_obj(),
-        ],
-    );
-    let pre = simproc_and_then(pre, rest).into_obj();
+    pre = simproc_and_then(pre, push_not().into_obj()).into_obj();
+    if arith {
+        let a = simp_arith(
+            d.clone(),
+            Obj::boxed(1),
+            Obj::boxed(config.distrib() as usize),
+            lean_types::Option::some(config.max_char().clone()).into_obj(),
+        );
+        pre = simproc_and_then(pre, a.into_obj()).into_obj();
+    }
+    let pre = simproc_and_then(
+        pre,
+        theorems_rewrite(thms.pre().clone().into_obj(), d.clone()).into_obj(),
+    )
+    .into_obj();
     let ground = EvalStepConfig::mk(
         lean_obj::Nat::from_u64(255),
         lean_obj::Nat::from_u64(65536),
         false,
     );
-    let post = chain(
+    // `grind` keeps bit-vector literals in `OfNat.ofNat` form.
+    let mut post = chain(
         simproc_and_then,
         vec![
             theorems_rewrite(thms.post().clone().into_obj(), d).into_obj(),
             simp_eval_ground(ground.into_obj()).into_obj(),
             sym_simp_nat_rel().into_obj(),
+        ],
+    );
+    if arith {
+        post = simproc_and_then(
+            post,
             simp_nat_sub(Obj::boxed(config.distrib() as usize)).into_obj(),
+        )
+        .into_obj();
+    }
+    let rest = chain(
+        simproc_and_then,
+        vec![
             simp_eq().into_obj(),
             simp_or().into_obj(),
             simp_d_ite().into_obj(),
@@ -156,6 +175,7 @@ pub fn mk_norm_sym_methods(
             simp_exists().into_obj(),
         ],
     );
+    let post = simproc_and_then(post, rest).into_obj();
     Methods::mk(pre, post)
 }
 
@@ -167,14 +187,16 @@ pub fn mk_norm_sym_methods(
     red_arg_boxed
 )]
 pub fn entry_mk_norm_sym_methods(
-    _m: &mut lean_types::monad::CoreM<'_>,
+    m: &mut lean_types::monad::CoreM<'_>,
     config: lean_types::init::grind::config::Config,
     thms: NormSymTheorems,
 ) -> Result<
     lean_types::lean::meta::sym::simp::simp_m::Methods,
     lean_types::lean::exception::Exception,
 > {
-    Ok(mk_norm_sym_methods(&config, thms))
+    use crate::core::rt::core_m::CoreOps as _;
+    let env = m.env();
+    Ok(mk_norm_sym_methods(&env, &config, thms))
 }
 
 /// `mkNormSymDSimpMethods config thms`: the `Sym.dsimp` methods approximating the legacy `grind`

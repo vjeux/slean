@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/EvalGround.lean` (Copyright Amazon.com,
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Sym/Simp/EvalGround.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): `Sym.simp`'s evaluation of ground terms of the builtin
 //! types, with `Eq.refl` proofs and the `Lean.Sym.*_eq_true/false` lemmas for predicates.
 //!
@@ -34,6 +34,7 @@ name! {
     EQ_SELF = "eq_self",
     EQ_FALSE = "eq_false",
     STRING = "String",
+    BYTE_ARRAY = "ByteArray",
     CHAR = "Char",
     NAT = "Nat",
     INT = "Int",
@@ -649,6 +650,49 @@ fn eval_string_eq(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
     Ok(done(e, h))
 }
 
+/// `evalByteArrayEq a b`: `@Eq ByteArray a b` for byte array literals (`mkByteArrayLitNeProof`
+/// when they differ).
+fn eval_byte_array_eq(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
+    let (Some(x), Some(y)) = (
+        crate::sym::lit_values::get_byte_array_value(a),
+        crate::sym::lit_values::get_byte_array_value(b),
+    ) else {
+        return Ok(rfl());
+    };
+    let one = Level::succ(Level::zero());
+    let bytes = |v: &lean_types::ByteArray| {
+        use lean_obj::Value as _;
+        lean_obj::LByteArray::cast_ref(v.as_obj())
+            .as_slice()
+            .to_vec()
+    };
+    if bytes(&x) == bytes(&y) {
+        let e = get_true_expr(sym(d))?;
+        let h = Expr::app(
+            Expr::app(
+                Expr::r#const(EQ_SELF.get().clone(), lvls(&[one])),
+                c0(BYTE_ARRAY.get()),
+            ),
+            a.clone(),
+        );
+        return Ok(done(e, h));
+    }
+    let ne = crate::meta::string_lit_proof::mk_byte_array_lit_ne_proof(x, y);
+    let eq = Expr::app(
+        Expr::app(
+            Expr::app(
+                Expr::r#const(EQ.get().clone(), lvls(&[one])),
+                c0(BYTE_ARRAY.get()),
+            ),
+            a.clone(),
+        ),
+        b.clone(),
+    );
+    let h = Expr::app(Expr::app(c0(EQ_FALSE.get()), eq), ne);
+    let e = get_false_expr(sym(d))?;
+    Ok(done(e, h))
+}
+
 /// `evalEq α a b`.
 fn eval_eq(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
     if is_same_expr(a, b) {
@@ -674,6 +718,9 @@ fn eval_eq(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> 
             return Ok(rfl());
         };
         return pred_step(d, "Lean.Sym.Char.eq", None, a, b, x == y);
+    }
+    if crate::meta::expr_match::safe::is_const_of(alpha, BYTE_ARRAY.get()) {
+        return eval_byte_array_eq(d, a, b);
     }
     let tys = [
         Bool, Nat, Int, Rat, I8, I16, I32, I64, U8, U16, U32, U64, Fin, BitVec,
@@ -1654,6 +1701,13 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         )),
         ("ToString.toString", 3) => r!(eval_to_string(d, &x[0], &x[2])),
         ("String.push", 2) => r!(eval_string_push(d, &x[0], &x[1])),
+        ("String.length", 1) => {
+            let Some(s) = get_string_value(&x[0]) else {
+                r!(Ok(rfl()))
+            };
+            let n = Nat::from_u64(s.as_str().chars().count() as u64);
+            r!(step_val(d, &Val::Nat(n)))
+        }
         ("String.singleton", 1) => {
             let Some(c) = get_char_value(&x[0]) else {
                 r!(Ok(rfl()))

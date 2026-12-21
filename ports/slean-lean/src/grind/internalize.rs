@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
 //! internalization of terms into the E-graph (`internalizeImpl`, Lean's `lean_grind_internalize`,
 //! with its argument walk and the function-congruence traversal), the application index
 //! (`updateIndicesFound`, `updateAppMap`), case-split candidates (`checkAndAddSplitCandidate`,
@@ -1367,10 +1367,11 @@ pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<
         return Ok(());
     };
     let ctor_name = ctor_val.to_constant_val().name().clone();
-    if let ExprView::Const { decl_name, .. } = app_fn(&a).view() {
-        if *decl_name == ctor_name {
-            return Ok(());
-        }
+    if induct_val.has_eta()
+        && let ExprView::Const { decl_name, .. } = app_fn(&a).view()
+        && *decl_name == ctor_name
+    {
+        return Ok(());
     }
     let induct_name = induct_val.to_constant_val().name().clone();
     let num_fields = ctor_val.num_fields().to_u64().unwrap_or(0) as usize;

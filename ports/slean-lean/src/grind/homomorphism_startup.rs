@@ -96,6 +96,9 @@ pub fn init_fn_set_methods() -> Result<Obj, lean_types::init::system::io_error::
         crate::grind::types_solvers::default_action(),
         crate::grind::types_solvers::default_return_false(),
         crate::grind::types_solvers::default_return_unit(),
+        crate::grind::types_solvers::relevant_atom_check(
+            crate::grind::homomorphism::is_relevant_atom,
+        ),
     )
     .map(|()| Obj::boxed(0))
 }

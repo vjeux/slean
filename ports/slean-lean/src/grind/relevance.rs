@@ -7,11 +7,10 @@
 use crate::core::rt::views::*;
 use crate::grind::handles::{Res, config, grind_ctx, meta};
 use crate::grind::types_solvers::solvers_is_relevant_atom;
-use lean_obj::{LArray, Nat, Obj, Value as _};
+use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::meta::tactic::grind::types::{
-    ContextApi as _, EMatchDiagSource, EMatchDiagSourceApi as _, GoalApi as _, GoalStateApi as _,
-    RelevanceStateApi as _, SkippedFact, SkippedFactApi as _, SplitSource, SplitSourceApi as _,
+    EMatchDiagSource, SkippedFact, SkippedFactApi as _, SplitSource,
 };
 use lean_types::monad::GoalM;
 use lean_types::{List, Option as LOption, Prod};
@@ -40,6 +39,7 @@ crate::static_name! {
     N_ITE = "ite";
     N_ALREADY_NORM = "Lean.Grind.alreadyNorm";
     N_MATCH_COND = "Lean.Grind.MatchCond";
+    GRIND_RELEVANCE = "grind.relevance";
 }
 
 fn app_args(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
@@ -77,6 +77,18 @@ pub fn get_relation_type_q(e: &Expr) -> LOption<Expr> {
         None
     };
     LOption::from_option(alpha.filter(|a| !has_loose_bvars(a)))
+}
+
+/// `isRelationOver e p` for a Rust `p`.
+pub fn is_relation_over_with(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    p: impl FnOnce(&mut GoalM<'_>, Expr) -> Res<bool>,
+) -> Res<bool> {
+    let Some(alpha) = get_relation_type_q(e).get().cloned() else {
+        return Ok(false);
+    };
+    p(g, alpha)
 }
 
 /// `isRelationOver e p`.
@@ -381,6 +393,13 @@ pub fn register_keys(g: &mut GoalM<'_>, keys: &LArray<Expr>, generation: Nat) ->
         goal.with_to_goal_state(gs.with_relevance(r))
     });
     for fact in woken.into_iter().rev() {
+        let p = fact.prop().clone();
+        crate::grind::handles::trace(g, GRIND_RELEVANCE.get(), move |_| {
+            Ok(crate::m!(
+                "asserting skipped fact",
+                crate::core::rt::message::indent_expr(&p)
+            ))
+        })?;
         let fgen = if generation >= *fact.generation() {
             generation.clone()
         } else {
@@ -437,6 +456,13 @@ pub fn skip_fact(
     atoms: LArray<Expr>,
     generation: Nat,
 ) -> Res<()> {
+    let p = prop.clone();
+    crate::grind::handles::trace(g, GRIND_RELEVANCE.get(), move |_| {
+        Ok(crate::m!(
+            "skipping",
+            crate::core::rt::message::indent_expr(&p)
+        ))
+    })?;
     let keys = get_skipped_keys(&atoms);
     let fact = SkippedFact::mk(proof, prop, generation, atoms, keys);
     g.state().update(|goal| {

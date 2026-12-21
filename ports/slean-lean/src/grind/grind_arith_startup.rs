@@ -114,6 +114,7 @@ fn set_methods(
     action: Closure,
     check: Closure,
     check_inv: Closure,
+    is_relevant_atom: lean_types::Option<Obj>,
 ) -> IoResult {
     use lean_types::lean::meta::tactic::grind::types::SolverExtension;
     crate::grind::types_solvers::solver_extension_set_methods(
@@ -126,6 +127,7 @@ fn set_methods(
         action.into_obj(),
         check.into_obj(),
         check_inv.into_obj(),
+        is_relevant_atom,
     )
     .map(|()| Obj::boxed(0))
 }
@@ -152,6 +154,9 @@ pub fn init_fn_ring_set_methods() -> IoResult {
         ring_action(),
         ring_check(),
         ring_check_inv(),
+        crate::grind::types_solvers::relevant_atom_check(
+            crate::grind::arith::comm_ring::ring_id::is_relevant_atom,
+        ),
     )
 }
 
@@ -176,6 +181,9 @@ pub fn init_fn_cutsat_set_methods() -> IoResult {
         lia_action(),
         lia_check(),
         lia_check_inv(),
+        crate::grind::types_solvers::relevant_atom_check(
+            crate::grind::arith::cutsat::util::is_relevant_atom,
+        ),
     )
 }
 
@@ -200,5 +208,8 @@ pub fn init_fn_linear_set_methods() -> IoResult {
         linarith_action(),
         linarith_check(),
         linarith_check_inv(),
+        crate::grind::types_solvers::relevant_atom_check(
+            crate::grind::arith::linear::struct_id::is_relevant_atom,
+        ),
     )
 }

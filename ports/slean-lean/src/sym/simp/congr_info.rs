@@ -136,14 +136,15 @@ fn mk_congr_theorem_info(thm: lean_types::lean::meta::congr_theorems::CongrTheor
     CongrInfo::congr_theorem(thm, mask)
 }
 
-/// Bitmask of loose bvars `< arity` occurring in `e` (`Expr.looseBVarMask`, Lean v4.38).
-/// Uses `loose_bvar_range` pruning + DAG memoization so shared congruence theorems stay linear.
-fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
+/// `e.looseBVarMask numVars` (Lean v4.38's `src/Lean/Util/CollectLooseBVars.lean`): bit `i` set
+/// iff the loose bound variable `numVars - 1 - i` occurs in `e`. Uses `loose_bvar_range` pruning
+/// and DAG memoization so shared terms stay linear.
+pub(crate) fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
     fn go(
         e: &Expr,
         depth: usize,
         arity: usize,
-        bits: &mut u128,
+        bits: &mut [bool],
         seen: &mut std::collections::HashSet<(usize, usize)>,
     ) {
         use lean_types::lean::expr::ExprView;
@@ -163,8 +164,8 @@ fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
                     && i >= depth
                 {
                     let idx = i - depth;
-                    if idx < arity && arity - 1 - idx < 128 {
-                        *bits |= 1u128 << (arity - 1 - idx);
+                    if idx < arity {
+                        bits[arity - 1 - idx] = true;
                     }
                 }
             }
@@ -197,14 +198,13 @@ fn loose_bvar_mask(e: &Expr, arity: usize) -> Nat {
             _ => {}
         }
     }
-    let mut bits = 0u128;
+    let mut bits = vec![false; arity];
     let mut seen = std::collections::HashSet::new();
     go(e, 0, arity, &mut bits, &mut seen);
-    if bits <= u64::MAX as u128 {
-        Nat::from_u64(bits as u64)
-    } else {
-        Nat::from_limbs(&[bits as u64, (bits >> 64) as u64])
-    }
+    bits.iter().rev().fold(Nat::small(0), |mask, &b| {
+        let mask = mask.mul(&Nat::small(2));
+        if b { mask.add(&Nat::small(1)) } else { mask }
+    })
 }
 
 /// `getCongrInfo f`: [`mk_congr_info`], cached by `f`'s address.

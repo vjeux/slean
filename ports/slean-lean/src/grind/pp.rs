@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
 //! printers (`Goal.ppENodeRef`, `ppENodeRef`, `ppENodeDeclValue`, `ppENodeDecl`), `Goal.ppState`,
 //! `ppGoals`, `ppExprArray`, the support-term filter (`isArithOfCastLike`, `isSupportApp`),
 //! `ppEqc`, and the diagnostics report (`ppEqcs`, the E-matching patterns, cutsat's assignment
@@ -61,6 +61,7 @@ name! {
     CLS_LIMITS = "limits",
     CLS_CASES = "cases",
     CLS_FACTS = "facts",
+    CLS_SKIPPED = "skipped",
     CLS_GRIND = "grind",
 }
 
@@ -733,6 +734,23 @@ pub fn goal_diag_to_message_data(
         CLS_PROP.get(),
         collapsed_main,
     ));
+    {
+        use lean_types::lean::meta::tactic::grind::types::{
+            RelevanceStateApi as _, SkippedFactApi as _,
+        };
+        let skipped = goal.to_goal_state().relevance().skipped().clone();
+        if !skipped.is_nil() {
+            let mut props: Vec<Expr> = skipped.iter().map(|f| f.prop().clone()).collect();
+            props.reverse();
+            out.push(pp_expr_array(
+                CLS_SKIPPED.get(),
+                "Irrelevant facts skipped, use `-filterFacts` to process them",
+                &props,
+                CLS_PROP.get(),
+                true,
+            ));
+        }
+    }
     pp_eqcs(m, goal, &mut out, collapsed_main)?;
     pp_cases_trace(goal, &mut out);
     pp_active_theorem_patterns(goal, &mut out);

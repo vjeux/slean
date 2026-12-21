@@ -1,4 +1,4 @@
-//! Ports of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
+//! Ports of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Internalize.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's
 //! reification of int-module terms as linear expressions (other terms become variables), and its
 //! internalization hook.
@@ -85,7 +85,7 @@ pub fn is_smul_nat_inst(s: &Struct, inst: &Expr) -> bool {
 /// `isHomoMulInst struct inst`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isHomoMulInst", boxed)]
 pub fn is_homo_mul_inst(s: &Struct, inst: &Expr) -> bool {
-    s.homomul_fn_q().get().is_some_and(|f| f.ptr_eq(inst))
+    s.homomul_fn_q().get().is_some_and(|f| same_arg(f, inst))
 }
 
 /// `isHSMulIntInst struct inst`.
@@ -406,7 +406,7 @@ fn is_numeral(e: &Expr) -> bool {
         return is_numeral(a);
     }
     if let Some([_, n, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
-        return crate::grind::arith::util::is_nat_num(n);
+        return matches!(n.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::NatVal { .. }));
     }
     false
 }

@@ -424,7 +424,11 @@ pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
         m.inner_mut().inner_mut().inner_mut().inner_mut(),
     )?;
     let config = crate::grind::grind_m::get_config(m)?;
-    let methods = crate::grind::norm_sym::mk_norm_sym_methods(&config, thms.clone());
+    let env = {
+        use crate::core::rt::core_m::CoreOps as _;
+        m.inner_mut().inner_mut().inner_mut().inner_mut().env()
+    };
+    let methods = crate::grind::norm_sym::mk_norm_sym_methods(&env, &config, thms.clone());
     let dmethods = crate::grind::norm_sym::mk_norm_sym_d_simp_methods(&config, thms);
     let (r, _, _) = sym_norm(
         m.inner_mut().inner_mut(),

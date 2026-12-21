@@ -36,7 +36,11 @@ pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     crate::sym::sym_m::sym_m_run(m, |s| {
         let e = crate::sym::util::preprocess_expr(s, e)?;
         let thms = crate::grind::norm_sym::get_norm_sym_theorems(s.inner_mut().inner_mut())?;
-        let methods = crate::grind::norm_sym::mk_norm_sym_methods(&config, thms);
+        let env = {
+            use crate::core::rt::core_m::CoreOps as _;
+            s.inner_mut().inner_mut().env()
+        };
+        let methods = crate::grind::norm_sym::mk_norm_sym_methods(&env, &config, thms);
         // `{ maxSteps := 100000, maxDischargeDepth := 2 }`, the defaults.
         let sym_config = SymSimpConfig::mk(Nat::small(100000), Nat::small(2));
         let target = e.clone();

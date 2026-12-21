@@ -124,6 +124,10 @@ pub fn init_fn_bv_set_methods() -> Result<Obj, IoError> {
         crate::grind::types_solvers::default_action(),
         crate::grind::types_solvers::default_return_false(),
         crate::grind::types_solvers::default_return_unit(),
+        {
+            use lean_types::OptionApi as _;
+            lean_types::Option::<Obj>::none()
+        },
     )
     .map(|()| Obj::boxed(0))
 }

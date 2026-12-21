@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.38.0-rc2's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `sym =>` mode's tactics (`intro`, `intros`, `apply`,
 //! `internalize`, `internalize_all`, `by_contra`, `simp`), the backward-rule cache and the
 //! `Sym.simp` variants' methods (the closures Lean's compiled code builds).
@@ -13,7 +13,7 @@ use crate::tactic_meta::grind_elab::basic::{
     ensure_sym, get_main_goal, lift_grind_m, lift_sym_m, replace_main_goal,
 };
 use crate::tactic_meta::grind_elab::runtime::{Res, core_ctx, get, meta, modify, throw_error};
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::grind::config::{Config, ConfigApi};
 use lean_types::init::prelude::{Name, Syntax};
@@ -324,55 +324,57 @@ name! {
     N_REFINE = "refine",
 }
 
-/// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
-pub fn get_or_create_backward_rule_from_term(
-    t: &mut GrindTacticM<'_>,
-    term: Syntax,
-) -> Res<BackwardRule> {
-    let term = &term;
-    use lean_types::init::prelude::PosRawApi;
-    let pos_of = |p: lean_types::Option<lean_types::init::prelude::PosRaw>| {
-        p.get()
-            .map(|p| p.byte_idx().clone())
-            .unwrap_or_else(|| Nat::small(0))
-    };
-    let start = pos_of(slean_init::core_data::init::prelude::syntax_get_pos_q(
-        term, false,
-    ));
-    let end = pos_of(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
-        term, false,
-    ));
-    let term = term.clone();
-    let e = crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
-        let e = crate::elab::term::term_elab_m::elab_term(
-            crate::tactic_meta::grind_elab::runtime::term(t),
-            term,
-            lean_types::Option::none(),
-            true,
-            true,
-        )?;
-        // `postpone := .no`
-        crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
-            crate::tactic_meta::grind_elab::runtime::term(t),
-            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-            false,
-        )?;
-        Ok(meta(t).instantiate_mvars(e))
-    })?;
-    let rule = crate::sym::apply::mk_backward_rule_from_expr(
-        meta(t),
-        e,
-        List::nil(),
-        &lean_types::Option::none(),
-    )?;
-    Ok(rule)
+/// `mkBackwardRuleFromTerm term`: the term elaborated and its backward rule built in the main
+/// goal's context. As in ordinary `apply`, an identifier keeps its implicit arguments for the
+/// rule.
+pub fn mk_backward_rule_from_term(t: &mut GrindTacticM<'_>, term: Syntax) -> Res<BackwardRule> {
+    crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
+        let e = if is_ident(&term) {
+            crate::elab::term::term_elab_m::resolve_id_q(
+                crate::tactic_meta::grind_elab::runtime::term(t),
+                term.clone(),
+                LString::new("term"),
+                true,
+            )?
+            .get()
+            .cloned()
+        } else {
+            None
+        };
+        let e = match e {
+            Some(e) => e,
+            None => {
+                let e = crate::elab::term::term_elab_m::elab_term(
+                    crate::tactic_meta::grind_elab::runtime::term(t),
+                    term,
+                    lean_types::Option::none(),
+                    true,
+                    true,
+                )?;
+                // `postpone := .no`
+                crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                    crate::tactic_meta::grind_elab::runtime::term(t),
+                    lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+                    false,
+                )?;
+                meta(t).instantiate_mvars(e)
+            }
+        };
+        crate::sym::apply::mk_backward_rule_from_expr(
+            meta(t),
+            e,
+            List::nil(),
+            &lean_types::Option::none(),
+        )
+    })
 }
 
-/// `evalSymApply`: `apply term`, a declaration's rule cached by name, any other term's by range.
+/// `evalSymApply`: `apply term`; an identifier naming a declaration (local shadowing respected)
+/// takes the rule cached by name, any other term a fresh rule.
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.symApply",
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymApply",
-    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:91"
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:90"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymApply",
@@ -396,23 +398,24 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             crate::tactic_meta::grind_elab::basic::try_catch_restore(
                 t,
                 |t| {
-                    let decl_name =
-                        crate::meta::reserved_name_action::realize_global_const_no_overload(
-                            crate::tactic_meta::grind_elab::runtime::core(t),
-                            term.clone(),
-                        )?;
-                    let rule = get_or_create_backward_rule(t, decl_name.clone())?;
-                    crate::tactic_meta::grind_elab::param::check_deprecated_at(
-                        meta(t),
-                        &term,
-                        &decl_name,
+                    let e = crate::elab::term::term_elab_m::resolve_id_q(
+                        crate::tactic_meta::grind_elab::runtime::term(t),
+                        term.clone(),
+                        LString::new("term"),
+                        true,
                     )?;
-                    Ok(rule)
+                    match e.get().map(|e| e.view()) {
+                        Some(lean_types::lean::expr::ExprView::Const { decl_name, .. }) => {
+                            get_or_create_backward_rule(t, decl_name.clone())
+                        }
+                        // `failure`
+                        _ => throw_error(t, m!("Failed")),
+                    }
                 },
-                move |t, _| get_or_create_backward_rule_from_term(t, term2),
+                move |t, _| mk_backward_rule_from_term(t, term2),
             )?
         } else {
-            get_or_create_backward_rule_from_term(t, term.clone())?
+            mk_backward_rule_from_term(t, term.clone())?
         };
         let r = lift_sym_m(t, move |s| {
             crate::sym::grind::entry_goal_apply(s, goal, rule)

@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean` (Copyright
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the proof terms of cutsat's justifications
 //! (`EqCnstr`/`DvdCnstr`/`LeCnstr`/`DiseqCnstr`/`CooperSplit`/`UnsatProof` `toExprProof`), the
 //! multiplication/division/modulo/power equalities, the disjunctions of `orHull`, the `ProofM`
@@ -63,11 +63,6 @@ name! {
     HDIV = "HDiv.hDiv",
     HMOD = "HMod.hMod",
     HPOW = "HPow.hPow",
-    AND = "And",
-    AND_LEFT = "And.left",
-    AND_RIGHT = "And.right",
-    OR = "Or",
-    OR_ELIM = "Or.elim",
     POLY_DENOTE_PRIME = "Int.Internal.Linear.Poly.denote'",
     CLS_PROOF = "grind.debug.lia.proof",
     H = "h",
@@ -643,71 +638,75 @@ fn mk_or_hull_atom_proof(
     }
 }
 
-/// `Formula.prove e motive h support (mkOrHullAtomProof q k)` (Lean v4.38).
+/// `x` with the meta context replaced by `ctx`, seen from `ProofM`.
+fn with_meta_ctx_pm<R>(
+    m: &mut PM<'_>,
+    ctx: &lean_types::lean::meta::basic::Context,
+    x: impl FnOnce(&mut PM<'_>) -> R,
+) -> R {
+    let mut m2 = m.map_inner(|st| {
+        st.map_inner(|g| {
+            g.map_inner(|grind| {
+                grind.map_inner(|gc| gc.map_inner(|s| s.map_inner(|mm| mm.rebind(ctx))))
+            })
+        })
+    });
+    x(&mut m2)
+}
+
+/// `Formula.prove e motive h support fun atom _ h => mkOrHullAtomProof q k atom h`: `motive` from
+/// `h : e`.
 fn mk_or_hull_proof(
     m: &mut PM<'_>,
     q: &Expr,
     k: &Int,
     motive: &Expr,
-    e: Expr,
+    e: &Expr,
     h: Expr,
     support: &lean_obj::Obj,
-) -> Res<Option<Expr>> {
-    let opt = LOption::<OrHullAtom>::from_obj(
-        lean_obj::closure::Closure::cast_ref(support).apply(vec![e.clone().into_obj()]),
-    );
-    if let Some(atom) = opt.get() {
-        return Ok(Some(mk_or_hull_atom_proof(m, q, k, atom, h)?));
-    }
-    let (head, args) = spine(&e);
-    if let Some([a, b]) = app_of(&head, &args, OR.get(), 2) {
-        let (a, b) = (a.clone(), b.clone());
-        let Some(fa) = mk_or_hull_proof(
-            m,
-            q,
-            k,
-            motive,
-            a.clone(),
-            Expr::bvar(Nat::small(0)),
-            support,
-        )?
-        else {
-            return Ok(None);
-        };
-        let Some(fb) = mk_or_hull_proof(
-            m,
-            q,
-            k,
-            motive,
-            b.clone(),
-            Expr::bvar(Nat::small(0)),
-            support,
-        )?
-        else {
-            return Ok(None);
-        };
-        return Ok(Some(apps(
-            cnst0(OR_ELIM.get()),
-            [
-                a.clone(),
-                b.clone(),
-                motive.clone(),
-                h,
-                Expr::lam(H.get().clone(), a, fa, BinderInfo::Default),
-                Expr::lam(H.get().clone(), b, fb, BinderInfo::Default),
-            ],
-        )));
-    }
-    if let Some([a, b]) = app_of(&head, &args, AND.get(), 2) {
-        let (a, b) = (a.clone(), b.clone());
-        let hl = apps(cnst0(AND_LEFT.get()), [a.clone(), b.clone(), h.clone()]);
-        if let Some(pa) = mk_or_hull_proof(m, q, k, motive, a.clone(), hl, support)? {
-            return Ok(Some(pa));
-        }
-        let hr = apps(cnst0(AND_RIGHT.get()), [a, b.clone(), h]);
-        return mk_or_hull_proof(m, q, k, motive, b, hr, support);
-    }
-    Ok(None)
+) -> Res<Expr> {
+    let support = |sub: &Expr| {
+        LOption::<OrHullAtom>::from_obj(
+            lean_obj::closure::Closure::cast_ref(support).apply(vec![sub.clone().into_obj()]),
+        )
+        .get()
+        .cloned()
+    };
+    let mut cache = crate::grind::formula::ExprStructMap::default();
+    let imp = crate::grind::formula::prove_go(
+        m,
+        &mut cache,
+        motive,
+        &support,
+        &mut |m: &mut PM<'_>, atom: Option<OrHullAtom>, e: &Expr| {
+            let Some(atom) = atom else {
+                return throw_error(goal(m), crate::grind::formula::unsupported_atom(e));
+            };
+            // `withLocalDeclD `h e fun h => do mkLambdaFVars #[h] (← proveAtom atom e h)`
+            use crate::meta::basic::MetaOps;
+            let (ctx, x) = meta(goal(m)).with_local_decl(
+                H.get().clone(),
+                BinderInfo::Default,
+                e.clone(),
+                |mm, x| Ok((mm.ctx().clone(), x)),
+            )?;
+            with_meta_ctx_pm(m, &ctx, |m| {
+                let body = mk_or_hull_atom_proof(m, q, k, &atom, x.clone())?;
+                crate::meta::binding::exports::mk_lambda_fvars(
+                    meta(goal(m)),
+                    &LArray::from_vec(vec![x.clone()]),
+                    body,
+                    false,
+                    true,
+                    false,
+                    true,
+                    BinderInfo::Implicit,
+                )
+            })
+        },
+        e,
+    )?;
+    Ok(Expr::app(imp, h))
 }
 
 fn i(k: &Int) -> Expr {
@@ -1806,13 +1805,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 );
                 let he = crate::grind::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
                 let h = crate::meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), he)?;
-                match mk_or_hull_proof(m, &q, &k, &motive, e.clone(), h, support)? {
-                    Some(pf) => Ok(pf),
-                    None => throw_error(
-                        goal(m),
-                        m!("`grind` internal error, failed to reconstruct or-hull proof"),
-                    ),
-                }
+                mk_or_hull_proof(m, &q, &k, &motive, e, h, support)
             }
             LeCnstrProofView::Reorder { c } => {
                 let c = c.clone();

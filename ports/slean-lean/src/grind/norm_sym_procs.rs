@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
 //! grind's normalizer on the `Sym` simplifier: `eraseMData`, `etaReduce`, `preMatchCond`, `simpEq`
 //! (with `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq`,
 //! `isForallOrNot?`, `simpMatchDiscrsOnly` and `simpForall` (with `forallOrCore?`/`forallOr?`).
@@ -187,6 +187,9 @@ pub fn erase_m_data(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 /// `etaReduce e`: the lambda arguments of an application eta-reduced before they are visited
 /// (rewriting a body first would hide the redex: `fun x => Nat.succ x` would become
 /// `fun x => x + 1`); the body of a binder notation (`∃ y, q y`, `{x // p x}`) keeps its binder.
+/// Only a lambda that eta-reduces to a constant or a free variable is reduced: `grind` propagates
+/// `f a = b[x := a]` for `f = fun x => b` only when the class of `f` contains a lambda, so
+/// `fun x y => x + y` must not become the partial application `HAdd.hAdd`.
 #[lean_obj::lean_export("Lean.Meta.Grind.NormSym.etaReduce", boxed)]
 pub fn eta_reduce(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     if !matches!(e.view(), ExprView::App { .. }) {
@@ -206,11 +209,23 @@ pub fn eta_reduce(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     Ok(step(e2, h))
 }
 
-/// `etaReduce.hasEtaReducibleArg e`: some argument of the application spine is eta-reducible.
+/// `etaReduce.reduceArg a`: `a` eta-reduced when that gives a constant or a free variable, else
+/// `a` itself.
+fn reduce_arg(a: &Expr) -> Expr {
+    let a2 = crate::sym::eta::eta_reduce(a);
+    if matches!(a2.view(), ExprView::Const { .. } | ExprView::Fvar { .. }) {
+        a2
+    } else {
+        a.clone()
+    }
+}
+
+/// `etaReduce.hasEtaReducibleArg e`: some argument of the application spine is changed by
+/// `reduceArg` (`!isSameExpr a (reduceArg a)`).
 fn has_eta_reducible_arg(e: &Expr) -> bool {
     let mut c = e;
     while let ExprView::App { r#fn, arg } = c.view() {
-        if crate::sym::eta::is_eta_reducible(arg) {
+        if !crate::sym::expr_ptr::is_same_expr(&reduce_arg(arg), arg) {
             return true;
         }
         c = r#fn;
@@ -224,7 +239,7 @@ fn eta_reduce_go(d: &mut SimpM<'_>, e: &Expr) -> Res<Expr> {
         ExprView::App { r#fn, arg } => {
             let (f, a) = (r#fn.clone(), arg.clone());
             let f2 = eta_reduce_go(d, &f)?;
-            mk_app_s(sym(d), f2, crate::sym::eta::eta_reduce(&a))
+            mk_app_s(sym(d), f2, reduce_arg(&a))
         }
         _ => Ok(e.clone()),
     }
@@ -722,12 +737,18 @@ pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     Ok(step_done(fls, h))
 }
 
-/// `isForallOrNot? e` (private): a `∀`'s binder name, domain and body, or `¬ p` as `a : p` to
-/// `False`.
-pub fn is_forall_or_not_q(
-    e: &Expr,
-) -> lean_types::Option<lean_types::Prod<Name, lean_types::Prod<Expr, Expr>>> {
-    use lean_types::ProdApi;
+/// `isForallOrNot e` (private): `e` is a `∀` or a `¬ p`.
+fn is_forall_or_not(e: &Expr) -> bool {
+    if matches!(e.view(), ExprView::ForallE { .. }) {
+        return true;
+    }
+    let (f, a) = spine(e);
+    app_of(&f, &a, NOT.get(), 1).is_some()
+}
+
+/// `forallOrNot? e` (private): a `∀`'s binder name, domain and body, or `¬ p` as `a : p` to
+/// `False`, with maximally shared components.
+fn forall_or_not_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Name, Expr, Expr)>> {
     if let ExprView::ForallE {
         binder_name,
         binder_type,
@@ -735,19 +756,18 @@ pub fn is_forall_or_not_q(
         ..
     } = e.view()
     {
-        return lean_types::Option::some(lean_types::Prod::new(
+        return Ok(Some((
             binder_name.clone(),
-            lean_types::Prod::new(binder_type.clone(), body.clone()),
-        ));
+            binder_type.clone(),
+            body.clone(),
+        )));
     }
     let (f, a) = spine(e);
     if app_of(&f, &a, NOT.get(), 1).is_some() {
-        return lean_types::Option::some(lean_types::Prod::new(
-            A_NAME.get().clone(),
-            lean_types::Prod::new(a[0].clone(), konst(FALSE.get(), List::nil())),
-        ));
+        let fls = get_false_expr(sym(d))?;
+        return Ok(Some((A_NAME.get().clone(), a[0].clone(), fls)));
     }
-    lean_types::Option::none()
+    Ok(None)
 }
 
 name! {
@@ -833,7 +853,6 @@ fn is_prop_m(d: &mut SimpM<'_>, e: &Expr) -> Res<bool> {
 /// `(∀ x b, p ∨ q, h)` with `h : e = ∀ x b, p ∨ q`.
 fn forall_or_core_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
     use crate::meta::basic::MetaOps;
-    use lean_types::ProdApi;
     let ExprView::ForallE {
         binder_name,
         binder_type,
@@ -850,15 +869,14 @@ fn forall_or_core_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
         return Ok(None);
     };
     let (left, right) = (left.clone(), right.clone());
-    let (quantified_left, t, p_raw) = if let Some(t) = is_forall_or_not_q(&left).get().cloned() {
-        (true, t, right)
-    } else if let Some(t) = is_forall_or_not_q(&right).get().cloned() {
-        (false, t, left)
-    } else {
-        return Ok(None);
-    };
-    let (b_name, rest) = (t.fst().clone(), t.snd().clone());
-    let (beta_raw, q_raw) = (rest.fst().clone(), rest.snd().clone());
+    let (quantified_left, (b_name, beta_raw, q_raw), p_raw) =
+        if let Some(t) = forall_or_not_q(d, &left)? {
+            (true, t, right)
+        } else if let Some(t) = forall_or_not_q(d, &right)? {
+            (false, t, left)
+        } else {
+            return Ok(None);
+        };
     let p = Expr::lam(var_name.clone(), alpha.clone(), p_raw.clone(), info);
     let q = Expr::lam(
         var_name.clone(),
@@ -919,7 +937,7 @@ fn forall_or_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
     let Some([left, right]) = app_of(&bf, &bargs, OR.get(), 2) else {
         return Ok(None);
     };
-    if is_forall_or_not_q(left).get().is_none() && is_forall_or_not_q(right).get().is_none() {
+    if !is_forall_or_not(left) && !is_forall_or_not(right) {
         return Ok(None);
     }
     forall_or_go(d, Vec::new(), e)

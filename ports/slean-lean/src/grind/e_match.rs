@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
 //! choice operations (`assign?`, `matchArg?`, `matchArgs?`, `matchArgsPrefix?`), the candidate
 //! walks over equivalence classes (`processMatch`, `processOffset`, `processContinue`), the
 //! choice stack (`processChoices`), the entry points per pattern (`main`, `matchEqBwdPat`) and per
@@ -247,9 +247,22 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
     if crate::grind::goal_types::is_eqv(g, &p_arg, &e_arg)? {
         return Ok(true);
     }
+    // Distinct interpreted roots denote distinct values: numerals are common in ground patterns
+    // and are tried against every numeral at the same position.
+    if has_interpreted_root(g, &p_arg)? && has_interpreted_root(g, &e_arg)? {
+        return Ok(false);
+    }
     crate::grind::handles::meta(g).with_transparency(TransparencyMode::Instances, |m| {
         crate::grind::meta_calls::is_def_eq(m, p_arg, e_arg)
     })
+}
+
+/// `matchGroundPattern.hasInterpretedRoot e`: the root of `e`'s class is interpreted.
+fn has_interpreted_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    use lean_types::lean::meta::tactic::grind::types::ENodeApi as _;
+    Ok(crate::grind::goal_types::get_root_enode_q(g, e)?
+        .get()
+        .is_some_and(|root| root.interpreted()))
 }
 
 /// `matchArg? c pArg eArg` (private): the pattern argument matched against the term, assigned,

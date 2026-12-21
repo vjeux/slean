@@ -340,6 +340,24 @@ pub fn get_source_types(g: &mut GoalM<'_>) -> Res<TreeSet<Name>> {
     Ok(get_state(g)?.source_types().clone())
 }
 
+/// `isRelevantAtom e` (private): a `[grind hom_pred]` predicate application or a relation over
+/// a homomorphism source type.
+pub fn is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+    if let Some(decl_name) = const_head(&e) {
+        let preds = get_preds(g)?;
+        let cmp = |a: &Obj, b: &Obj| quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
+        if slean_rt::containers::tree_map::raw::get_entry(&cmp, &preds, decl_name.obj()).is_some() {
+            return Ok(true);
+        }
+    }
+    crate::grind::relevance::is_relation_over_with(g, &e, |g, a| {
+        let Some(f) = const_head(&a).cloned() else {
+            return Ok(false);
+        };
+        Ok(get_source_types(g)?.contains(quick_cmp, &f))
+    })
+}
+
 fn quick_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
     slean_rt::containers::name::quick_cmp(a, b)
 }

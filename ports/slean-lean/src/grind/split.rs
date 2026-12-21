@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Split.lean` (Copyright Microsoft
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Split.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the readiness of case-split candidates (`checkSplitStatus`
 //! and its per-shape checks), the choice of the next split (`selectNextSplit?`), and the major
 //! premise of the `cases` it performs. The anchor listing (`getSplitCandidateAnchors`, generic
@@ -44,8 +44,9 @@ fn ready(n: usize) -> SplitStatus {
     SplitStatus::ready(Nat::small(n), false, false)
 }
 
-/// `checkIteCondStatus c` (private).
-fn check_ite_cond_status(g: &mut GoalM<'_>, c: &Expr) -> Res<SplitStatus> {
+/// `checkEMStatus c` (private): whether `grind` must case-split on `c ∨ ¬c` (see `mkGrindEM`); the
+/// split is resolved once `c` is known to be `True` or `False`.
+fn check_em_status(g: &mut GoalM<'_>, c: &Expr) -> Res<SplitStatus> {
     if crate::grind::goal_types::entry_is_eq_true(g, c.clone())?
         || crate::grind::goal_types::entry_is_eq_false(g, c.clone())?
     {
@@ -153,9 +154,13 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
             Ok(ready(2))
         };
     }
+    if let Some([a]) = app_of(&head, &args, NOT.get(), 1) {
+        let a = a.clone();
+        return check_em_status(g, &a);
+    }
     if is_ite(e) || is_dite(e) {
         let c = nth_arg(e, 1);
-        return check_ite_cond_status(g, &c);
+        return check_em_status(g, &c);
     }
     if crate::grind::split_info::is_resolved_case_split(g, e)? {
         let e2 = e.clone();

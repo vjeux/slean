@@ -210,6 +210,31 @@ pub fn get_origins(s: &Theorems<Obj>) -> List<Origin> {
     origins(s).fold(List::nil(), |l, o| List::cons(o.clone(), l))
 }
 
+/// `Theorems.collectSymbols s acc`: `acc` with the constant symbols of the theorems of `s` whose
+/// origin is not erased.
+pub fn collect_symbols(
+    inst: &TheoremLike<Obj>,
+    s: &Theorems<Obj>,
+    acc: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
+    use slean_rt::containers::TreeSetExt as _;
+    let get_symbols = Closure::cast_ref(inst.get_symbols());
+    omap(s).foldl(acc, |acc, origin, thms| {
+        if erased(s).contains(origin) {
+            return acc;
+        }
+        thms.iter().fold(acc, |acc, thm| {
+            let syms = List::<HeadIndex>::from_obj(get_symbols.apply1(thm.clone()));
+            syms.iter().fold(acc, |acc, sym| match sym.view() {
+                HeadIndexView::Const { const_name } => {
+                    acc.insert(slean_rt::containers::name::quick_cmp, const_name.clone())
+                }
+                _ => acc,
+            })
+        })
+    })
+}
+
 /// `l₁ ++ l₂`.
 fn append(l1: &List<Obj>, l2: List<Obj>) -> List<Obj> {
     if l2.is_nil() {

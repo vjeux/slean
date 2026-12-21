@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/ForallProp.lean` (Copyright Microsoft
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/ForallProp.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the propagators for `∀`/`→` and `∃`, and the local
 //! E-matching theorems of a true `∀`. The `simpForall`/`simpExists` simprocs and
 //! `addForallSimproc` stay Lean's.
@@ -274,7 +274,11 @@ fn new_thms_size(g: &mut GoalM<'_>) -> usize {
 fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let proof = crate::grind::goal_types::mk_eq_true_proof(g, e.clone())?;
     let origin = get_origin(g, &proof)?;
-    let proof = crate::meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), proof);
+    // `mkOfEqTrueCore` may return the original hypothesis, whose type is not preprocessed.
+    let proof = crate::meta::app_builder::mk_expected_prop_hint(
+        crate::meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), proof),
+        e.clone(),
+    );
     if !check_anchor_refs_ematch_theorem_proof(grind(g), proof.clone())? {
         return Ok(());
     }

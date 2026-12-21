@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Intro.lean`, part one: `isAlreadyNorm?`,
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Intro.lean`, part one: `isAlreadyNorm?`,
 //! `preprocessHypothesis`, `mkBaseName`, `mkCleanName` and `intro1`. `introNext`, the
 //! hypothesis assertion and the `intro`/`assert` actions stay Lean's (and call these).
 //!
@@ -459,6 +459,21 @@ fn intro_next_step(
                 let fvar_id = intro1(g)?;
                 return Ok(Next::Done(IR::new_local(fvar_id, get_goal(g))));
             }
+            if let Some(atoms) =
+                crate::grind::relevance::check_irrelevant_q(g, p.clone(), generation.clone())?
+                    .get()
+                    .cloned()
+            {
+                let fvar_id = intro1(g)?;
+                crate::grind::relevance::skip_fact(
+                    g,
+                    Expr::fvar(fvar_id),
+                    p,
+                    atoms,
+                    generation.clone(),
+                )?;
+                return Ok(Next::Done(IR::new_dep_hyp(get_goal(g))));
+            }
             let mvar_id = get_goal(g).mvar_id().clone();
             let tag = crate::meta::tactic_util::exports::get_tag(meta(g), mvar_id.clone())?;
             let fvar_id = meta(g).mk_fresh_fvar_id();
@@ -855,7 +870,17 @@ pub fn action_intro(
     match r.view() {
         V::Done { goal } => {
             let goal = exfalso_if_not_prop(m, goal.clone())?;
-            let goal = simp_target(m, goal)?;
+            // An irrelevant target is not normalized, and its negation is skipped by `introNext`.
+            let target =
+                crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
+            let (irrelevant, goal) = crate::grind::action::goal_m_run(m, goal, |g| {
+                crate::grind::relevance::check_irrelevant_q(g, target, Nat::small(0))
+            })?;
+            let goal = if irrelevant.get().is_none() {
+                simp_target(m, goal)?
+            } else {
+                goal
+            };
             let target =
                 crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
             if matches!(
@@ -958,6 +983,7 @@ fn assert_at(
     }
     with_goal_context(m, &goal.clone(), |m| {
         let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
+            crate::grind::relevance::register_relevant_fact(g, prop.clone(), generation.clone())?;
             let r = crate::grind::simp::preprocess_impl(g, prop.clone())?;
             let h = crate::simp::types::exports::result_get_proof(meta(g), r.clone())?;
             let c = Expr::r#const(

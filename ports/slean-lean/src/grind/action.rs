@@ -1221,7 +1221,6 @@ pub fn check_tactic(
 }
 
 pub mod relevance_consts {
-    use lean_obj::Value as _;
     use lean_types::derive::Inhabited as _;
     lean_obj::lean_const! {
         #[lean_obj::lean_export("Lean.Meta.Grind.Relevance.instInhabitedSkippedFact.default", module = "Lean.Meta.Tactic.Grind.Types")]

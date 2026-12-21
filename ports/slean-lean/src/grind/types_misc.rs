@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, small helpers of the goal
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Types.lean`, small helpers of the goal
 //! and its E-graph: `isInterpreted` (with `LitKind`/`getLitKind`), `ENode.isRoot`, `ENode.isCongrRoot`, `ParentSet`'s
 //! operations, the context flags (`isDebugEnabled`, `isEmatchDiagEnabled`), `getTarget?`, `throwNonInternalizedExpr`,
 //! `MVarId.assignFalseProof`, `closeGoal`, `internalizeLocalDecl` and `getExtTheorems`.
@@ -782,6 +782,11 @@ pub fn is_interpreted(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     }
     if let ExprView::Lit { a0 } = e.view()
         && matches!(a0.view(), LiteralView::StrVal { .. })
+    {
+        return Ok(true);
+    }
+    if let ExprView::Lit { a0 } = e.view()
+        && matches!(a0.view(), LiteralView::ByteArrayVal { .. })
     {
         return Ok(true);
     }

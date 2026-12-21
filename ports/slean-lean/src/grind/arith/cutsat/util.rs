@@ -137,6 +137,11 @@ pub fn is_supported_type(_g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
     Ok(supported_type(&ty))
 }
 
+/// `cutsatExt`'s `isRelevantAtom?` (`Arith/Cutsat.lean`): a relation over a supported type.
+pub fn is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+    crate::grind::relevance::is_relation_over_with(g, &e, is_supported_type)
+}
+
 pub fn supported_type(ty: &Expr) -> bool {
     if is_nat_type(ty) || is_int_type(ty) {
         return true;

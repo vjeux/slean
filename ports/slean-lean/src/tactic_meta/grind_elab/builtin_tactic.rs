@@ -2006,10 +2006,15 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let goal = get_main_goal(t)?;
     let recover = t.ctx().to_context().recover();
+    // `withRecover` encloses `closeUsingOrAdmit`, which admits the goal on failure only when
+    // recovery is enabled; `Tactic.run` alone starts with recovery enabled.
     let x = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
         vec![tk.into_obj(), arr.into_obj(), seq.into_obj()],
         0,
         move |tac, caps, _| {
+            // `Tactic.withRecover recover`
+            let ctx = tac.ctx().clone().with_recover(recover);
+            let mut tac = tac.rebind(&ctx);
             let (arr2, seq2) = (
                 Syntax::from_obj(caps[1].clone()),
                 Syntax::from_obj(caps[2].clone()),
@@ -2026,11 +2031,8 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                                 vec![caps[2].clone()],
                                 0,
                                 move |tac, caps, _| {
-                                    // `Tactic.withRecover recover (evalTactic seq)`
-                                    let ctx = tac.ctx().clone().with_recover(recover);
-                                    let mut tac2 = tac.rebind(&ctx);
                                     crate::tactic::elab::tactic::basic::exports::eval_tactic_obj(
-                                        &mut tac2,
+                                        tac,
                                         Syntax::from_obj(caps[0].clone()),
                                     )
                                     .map_err(|e| e.into_obj())
@@ -2058,7 +2060,7 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             );
             // `withCaseRef arr seq`: `withRef (mkNullNode #[arr, seq])`.
             crate::tactic::elab::tactic::basic::with_ref(
-                tac,
+                &mut tac,
                 &mk_null_node(vec![arr2, seq2]),
                 |tac| inner.call(tac, vec![]),
             )

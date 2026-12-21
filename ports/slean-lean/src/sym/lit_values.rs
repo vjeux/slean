@@ -202,6 +202,17 @@ pub fn get_string_value(e: &Expr) -> Option<LString> {
     }
 }
 
+/// `getByteArrayValue? e` (Lean v4.38.0-rc2): `b` for `.lit (.byteArrayVal b)`.
+pub fn get_byte_array_value(e: &Expr) -> Option<lean_types::ByteArray> {
+    match e.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::ByteArrayVal { val } => Some(val.clone()),
+            LiteralView::NatVal { .. } | LiteralView::StrVal { .. } => None,
+        },
+        _ => None,
+    }
+}
+
 /// `getBoolValue? e`: `Bool.true` or `Bool.false` with no universe levels.
 pub fn get_bool_value(e: &Expr) -> Option<bool> {
     let ExprView::Const { us, .. } = e.view() else {
@@ -319,6 +330,11 @@ pub fn entry_get_char_value(e: &Expr) -> Obj {
 #[lean_obj::lean_export("Lean.Meta.Sym.getStringValue?")]
 pub fn entry_get_string_value(e: Expr) -> LOption<LString> {
     LOption::from_option(get_string_value(&e))
+}
+
+#[lean_obj::lean_export("Lean.Meta.Sym.getByteArrayValue?")]
+pub fn entry_get_byte_array_value(e: Expr) -> LOption<lean_types::ByteArray> {
+    LOption::from_option(get_byte_array_value(&e))
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.getBoolValue?", boxed)]

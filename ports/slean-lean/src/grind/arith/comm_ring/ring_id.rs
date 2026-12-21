@@ -62,3 +62,14 @@ pub fn get_non_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
         _ => None,
     })
 }
+
+/// `ringExt`'s `isRelevantAtom?` (`Arith/CommRing.lean`): a relation over a type with a
+/// commutative or non-commutative (semi)ring structure.
+pub fn is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Result<bool, Exception> {
+    crate::grind::relevance::is_relation_over_with(g, &e, |g, a| {
+        Ok(get_comm_ring_id(g, a.clone())?.get().is_some()
+            || get_comm_semiring_id(g, a.clone())?.get().is_some()
+            || get_non_comm_ring_id(g, a.clone())?.get().is_some()
+            || get_non_comm_semiring_id(g, a)?.get().is_some())
+    })
+}

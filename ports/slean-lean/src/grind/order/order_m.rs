@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
 //! from `src/Lean/Meta/Tactic/Grind/Order/Types.lean` and the `Weight` operations of `src/Lean/Meta/Tactic/Grind/Order/Util.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the order solver's state, its per-structure graphs, and
 //! the `OrderM` reader (the structure id).
@@ -194,19 +194,32 @@ pub fn cnstrs(s: &Struct) -> &PersistentHashMap<ExprPtr, Cnstr<Nat>> {
     PersistentHashMap::cast_ref(s.cnstrs())
 }
 
-/// `s.targets`: per node, an [`super::omap`] of `NodeId → Weight` (declared as `AssocList`).
-pub fn targets(s: &Struct) -> &PersistentArray<Obj> {
+/// `s.targets`: per node `u`, the pairs `(v, k)` of a path from `u` to `v` of weight `k` that does
+/// not have `zero?` as an intermediate node.
+pub fn targets(s: &Struct) -> &PersistentArray<PersistentHashMap<Nat, Weight>> {
     PersistentArray::cast_ref(s.targets())
 }
 
-/// `s.sources`: per node, an [`super::omap`] of `NodeId → Weight` (declared as `AssocList`).
-pub fn sources(s: &Struct) -> &PersistentArray<Obj> {
+/// `s.sources`: per node `u`, the pairs `(v, k)` of a path from `v` to `u` of weight `k`.
+pub fn sources(s: &Struct) -> &PersistentArray<PersistentHashMap<Nat, Weight>> {
     PersistentArray::cast_ref(s.sources())
 }
 
-/// `s.proofs`: per node, an [`super::omap`] of `NodeId → ProofInfo` (declared as `AssocList`).
-pub fn proofs(s: &Struct) -> &PersistentArray<Obj> {
+/// `s.proofs`: per node `u`, the pairs `(v, { w, proof })` of a path from `u` to `v` whose
+/// penultimate node is `w`, `proof` justifying its last edge.
+pub fn proofs(s: &Struct) -> &PersistentArray<PersistentHashMap<Nat, ProofInfo>> {
     PersistentArray::cast_ref(s.proofs())
+}
+
+/// `s.cnstrPeers`: per node `u`, the nodes `v` such that `cnstrsOf` has an entry for `(u, v)` or
+/// `(v, u)`.
+pub fn cnstr_peers(s: &Struct) -> &PersistentArray<List<Nat>> {
+    PersistentArray::cast_ref(s.cnstr_peers())
+}
+
+/// `s.fixed`: the nodes `u` with `u = k`, by `k`.
+pub fn fixed(s: &Struct) -> &PersistentHashMap<Int, List<Nat>> {
+    PersistentHashMap::cast_ref(s.fixed())
 }
 
 fn idx(n: &Nat) -> usize {
@@ -223,14 +236,71 @@ pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
     }
 }
 
-/// `getDist? u v`: the weight of the shortest known path from `u` to `v`.
+/// `getTableDist? u v`: the weight of the shortest path from `u` to `v` that does not have
+/// `zero?` as an intermediate node (the tables').
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getTableDist?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
+pub fn get_table_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
+    let s = get_struct(m)?;
+    match targets(&s).get(idx(u)) {
+        Some(es) => Ok(LOption::from_option(es.find(v).cloned())),
+        None => panic_m(OUT_OF_BOUNDS),
+    }
+}
+
+/// `s.targets[u]!.find? v`, `targets[u]!`'s panic for an absent node.
+fn table_find(s: &Struct, u: &Nat, v: &Nat) -> Res<Option<Weight>> {
+    match targets(s).get(idx(u)) {
+        Some(es) => Ok(es.find(v).cloned()),
+        None => panic_m(OUT_OF_BOUNDS),
+    }
+}
+
+/// `getDist? u v` (`Order/Util.lean`): the weight of the shortest path from `u` to `v`, the
+/// tables' or the one through `zero?`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getDist?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
     let s = get_struct(m)?;
-    match targets(&s).get(idx(u)) {
-        Some(es) => Ok(LOption::from_option(super::omap::find::<Weight>(es, v))),
-        None => panic_m(OUT_OF_BOUNDS),
+    let k = table_find(&s, u, v)?;
+    let Some(z) = s.zero_q().get().cloned() else {
+        return Ok(LOption::from_option(k));
+    };
+    if *u == z || *v == z {
+        return Ok(LOption::from_option(k));
     }
+    let Some(k1) = table_find(&s, u, &z)? else {
+        return Ok(LOption::from_option(k));
+    };
+    let Some(k2) = table_find(&s, &z, v)? else {
+        return Ok(LOption::from_option(k));
+    };
+    let k_via = weight_add(&k1, &k2);
+    Ok(LOption::some(match k {
+        Some(k) if !weight_lt(&k_via, &k) => k,
+        _ => k_via,
+    }))
+}
+
+/// `isPathViaZero u v` (`Order/Util.lean`): the shortest path from `u` to `v` goes through
+/// `zero?`, i.e., it is shorter than the tables'.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.isPathViaZero", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
+pub fn is_path_via_zero(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<bool> {
+    let s = get_struct(m)?;
+    let Some(z) = s.zero_q().get().cloned() else {
+        return Ok(false);
+    };
+    if *u == z || *v == z {
+        return Ok(false);
+    }
+    let Some(k1) = table_find(&s, u, &z)? else {
+        return Ok(false);
+    };
+    let Some(k2) = table_find(&s, &z, v)? else {
+        return Ok(false);
+    };
+    let Some(k) = table_find(&s, u, v)? else {
+        return Ok(true);
+    };
+    Ok(weight_lt(&weight_add(&k1, &k2), &k))
 }
 
 /// `getProof? u v`.
@@ -238,7 +308,7 @@ pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> 
 pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
     let s = get_struct(m)?;
     match proofs(&s).get(idx(u)) {
-        Some(es) => Ok(LOption::from_option(super::omap::find::<ProofInfo>(es, v))),
+        Some(es) => Ok(LOption::from_option(es.find(v).cloned())),
         None => panic_m(OUT_OF_BOUNDS),
     }
 }

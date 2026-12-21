@@ -785,37 +785,25 @@ pub fn register_solver_extension(
     Ok(ext)
 }
 
-/// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv`.
-#[allow(clippy::too_many_arguments)]
-pub fn solver_extension_set_methods(
-    ext: &SolverExtension<Obj>,
-    enabled: Obj,
-    internalize: Obj,
-    new_eq: Obj,
-    new_diseq: Obj,
-    mbtc: Obj,
-    action: Obj,
-    check: Obj,
-    check_inv: Obj,
-) -> Result<(), lean_types::init::system::io_error::Error> {
-    solver_extension_set_methods_export(
-        ext,
-        enabled,
-        internalize,
-        new_eq,
-        new_diseq,
-        mbtc,
-        action,
-        check,
-        check_inv,
-        lean_types::Option::none(),
+/// `isRelevantAtom? := some fun e => p e`: a solver's relevance check of an atom, as the
+/// `GoalM Bool` closure `SolverExtension.setMethods` stores.
+pub fn relevant_atom_check(p: fn(&mut GoalM<'_>, Expr) -> Res<bool>) -> lean_types::Option<Obj> {
+    lean_types::Option::some(
+        Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(1, move |g, args| {
+            let e = Expr::cast_ref(&args[0]).clone();
+            match p(g, e) {
+                Ok(b) => Ok(Obj::boxed(b as usize)),
+                Err(ex) => Err(ex.into_obj()),
+            }
+        })
+        .into_obj(),
     )
 }
 
 /// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv isRelevantAtom?`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, x9, x10, void), red_arg_boxed)]
-pub fn solver_extension_set_methods_export(
+pub fn solver_extension_set_methods(
     ext: &SolverExtension<Obj>,
     enabled: Obj,
     internalize: Obj,
@@ -877,8 +865,8 @@ pub fn solvers_is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     Ok(false)
 }
 
-/// `Solvers.allSupportRelevanceFilter ids`: `true` if every solver in `ids` defines `isRelevantAtom?`.
-pub fn solvers_all_support_relevance_filter(
+/// `Solvers.haveRelevanceChecks ids`: `true` if every solver in `ids` implements `isRelevantAtom?`.
+pub fn solvers_have_relevance_checks(
     ids: &LArray<Nat>,
 ) -> Result<bool, lean_types::init::system::io_error::Error> {
     let exts = extensions();

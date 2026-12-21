@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's Gröbner basis procedure —
 //! equations and disequalities, their simplification by the basis, superposition, the basis and
 //! queue, implied equalities, the Rabinowitsch transformation of field disequalities, and the
@@ -1545,7 +1545,14 @@ fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: Rin
         CLS_DEBUG_IMP_EQ.get(),
         m!(a, ", ", of_text(&ks), ", ", poly_denote(m, &dp)?)
     );
-    let key = PropKey::new(k.clone(), dp);
+    // The key is only used to find candidates: `k*a = d.p` and `3*k*a = 3*d.p` must collide.
+    // Soundness is ensured by checking that `a - b` simplifies to `0` below.
+    let g = Int::of_nat(&k.nat_abs().gcd(&cs::gcd_coeffs(&dp)));
+    let key = if g > int(1) {
+        PropKey::new(k.ediv(&g), cs::div_const(dp, &g))
+    } else {
+        PropKey::new(k.clone(), dp)
+    };
     if let Some((b, rb)) = st.map.get(&key).cloned() {
         if !crate::grind::goal_types::is_eqv(goal(m), &a, &b)? {
             let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
@@ -1585,7 +1592,7 @@ fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: Rin
                         ", noZeroDivisors: false"
                     )
                 );
-                st.map.insert(PropKey::new(k, dp), (a, ra));
+                st.map.insert(key, (a, ra));
                 return Ok(());
             }
             trace_goal_lazy!(

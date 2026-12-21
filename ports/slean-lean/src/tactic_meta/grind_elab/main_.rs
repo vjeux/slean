@@ -810,6 +810,8 @@ fn default_cutsat_config() -> lean_types::init::grind::config::Config {
     let d = default_config();
     default_noop_config()
         .with_lia(true)
+        .with_filter_facts(true)
+        .with_split_match(false)
         .with_branches(d.branches().clone())
         .with_ematch(d.ematch().clone())
         .with_gen_local(Nat::small(0))
@@ -834,6 +836,7 @@ pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let init = default_noop_config()
         .with_order(true)
+        .with_filter_facts(true)
         .with_branches(default_config().branches().clone());
     let config = crate::tactic_meta::grind_elab::config::elab_order_config(
         t,
@@ -873,6 +876,7 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let init = default_noop_config()
         .with_linarith(true)
+        .with_filter_facts(true)
         .with_branches(default_config().branches().clone());
     let config = crate::tactic_meta::grind_elab::config::elab_linarith_config(
         t,
@@ -912,7 +916,9 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let params = opt_params(&arg(&stx, 2));
-    let noop = default_noop_config().with_ring(true);
+    let noop = default_noop_config()
+        .with_ring(true)
+        .with_filter_facts(true);
     if params.get().is_some() {
         // `init := { ematch := ({} : Grind.Config).ematch, genLocal := 0 }`
         let init = noop
@@ -1870,6 +1876,8 @@ pub fn elab_grind_pattern_elab_cnstr_rhs(
             crate::m!("invalid constraint, rhs contains a synthetic `sorry`"),
         );
     }
+    // Normalized like the patterns, since it is compared with the terms the patterns match.
+    let e = crate::grind::normalizer::normalize_imp(m.inner_mut(), e, default_config())?;
     let e = crate::data::vocab::expr3::eta(e);
     let r = crate::meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
     let num_mvars = Nat::small(r.mvars().len());

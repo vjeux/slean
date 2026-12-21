@@ -1,4 +1,4 @@
-//! Ports of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Model.lean` and `src/Lean/Meta/Tactic/Grind/Arith/Linear/MBTC.lean`
+//! Ports of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Model.lean` and `src/Lean/Meta/Tactic/Grind/Arith/Linear/MBTC.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the values linarith's
 //! candidate assignment gives terms (variables, and the int-module terms over them), and the
 //! classifiers of model-based theory combination. `mkModel` (`finalizeModel` takes a closure) and
@@ -93,16 +93,16 @@ pub fn entry_to_q_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(to_q(e))
 }
 
-/// `evalTermAt?.go e`: `e`'s value from the model and the structure's operations; `None` is
-/// `failure`.
+/// `evalTermWith?.go e`: the value of a linear term built from `+`, `-`, numeral products and
+/// scalar multiplications, its atoms valued by `val`; `None` is `failure`.
 fn eval_go(
     m: &mut MetaM<'_>,
     e: &Expr,
     s: &Struct,
-    model: &HashMap<Expr, Rat>,
+    val: &dyn Fn(&Expr) -> Option<Rat>,
 ) -> Res<Option<Rat>> {
-    if let Some(v) = model.get(e) {
-        return Ok(Some(v.clone()));
+    if let Some(v) = val(e) {
+        return Ok(Some(v));
     }
     let (head, args) = spine(e);
     if let Some([_, i, a]) = app_of(&head, &args, NEG.get(), 3) {
@@ -110,13 +110,13 @@ fn eval_go(
             return Ok(None);
         }
         let a = a.clone();
-        return Ok(eval_go(m, &a, s, model)?.map(rat::neg));
+        return Ok(eval_go(m, &a, s, val)?.map(rat::neg));
     }
     let bin = |m: &mut MetaM<'_>, a: &Expr, b: &Expr, f: fn(Rat, Rat) -> Rat| -> Res<Option<Rat>> {
-        let Some(va) = eval_go(m, a, s, model)? else {
+        let Some(va) = eval_go(m, a, s, val)? else {
             return Ok(None);
         };
-        let Some(vb) = eval_go(m, b, s, model)? else {
+        let Some(vb) = eval_go(m, b, s, val)? else {
             return Ok(None);
         };
         Ok(Some(f(va, vb)))
@@ -163,7 +163,7 @@ fn eval_go(
         } else {
             return Ok(None);
         };
-        let Some(vb) = eval_go(m, &b, s, model)? else {
+        let Some(vb) = eval_go(m, &b, s, val)? else {
             return Ok(None);
         };
         return Ok(Some(rat::mul(&k, vb)));
@@ -184,14 +184,22 @@ fn eval_go(
     Ok(None)
 }
 
-/// `evalTermAt? e s model` (private).
+/// `evalTermAt? e s model` (private): a term processed by `internalize` but not added to any
+/// constraint, evaluated over the model.
 pub fn eval_term_at_q(
     m: &mut MetaM<'_>,
     e: &Expr,
     s: &Struct,
     model: &HashMap<Expr, Rat>,
 ) -> Res<LOption<Rat>> {
-    Ok(LOption::from_option(eval_go(m, e, s, model)?))
+    Ok(LOption::from_option(eval_go(m, e, s, &|e| {
+        model.get(e).cloned()
+    })?))
+}
+
+/// `evalTerm? s e`: `e` evaluated over the current assignment of the linarith variables.
+pub fn eval_term_q(m: &mut MetaM<'_>, s: &Struct, e: &Expr) -> Res<Option<Rat>> {
+    eval_go(m, e, s, &|e| get_assignment_q(s, e).get().cloned())
 }
 
 fn state_of_goal(goal: &Goal) -> Option<State> {
@@ -239,7 +247,7 @@ pub fn assign_terms(
     let mut model = model;
     for (e, sid) in entries {
         if *struct_id == sid && model.get(&e).is_none() {
-            if let Some(v) = eval_go(m, &e, &st, &model)? {
+            if let Some(v) = eval_term_at_q(m, &e, &st, &model)?.get().cloned() {
                 model = crate::grind::arith::model_util::assign_eqc(goal, &e, &v, model);
             }
         }
@@ -289,11 +297,12 @@ pub fn entry_to_rat_value_q(a: Expr) -> LOption<Rat> {
 }
 
 /// `getAssignmentExt? s a` (private).
-fn get_assignment_ext(s: &Struct, a: &Expr) -> Option<Rat> {
-    get_assignment_q(s, a)
-        .get()
-        .cloned()
-        .or_else(|| to_rat_value(a))
+fn get_assignment_ext(m: &mut MetaM<'_>, s: &Struct, a: &Expr) -> Res<Option<Rat>> {
+    if let Some(v) = to_rat_value(a) {
+        return Ok(Some(v));
+    }
+    // `a` may be a linear term such as `2 * x`, which is not a variable.
+    eval_term_q(m, s, a)
 }
 
 /// `hasTheoryVar e` (private).
@@ -348,10 +357,10 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     if s.is_linear_inst_q().get().is_none() {
         return Ok(false);
     }
-    let Some(v1) = get_assignment_ext(&s, &a) else {
+    let Some(v1) = get_assignment_ext(crate::grind::handles::meta(g), &s, &a)? else {
         return Ok(false);
     };
-    let Some(v2) = get_assignment_ext(&s, &b) else {
+    let Some(v2) = get_assignment_ext(crate::grind::handles::meta(g), &s, &b)? else {
         return Ok(false);
     };
     Ok(
@@ -456,9 +465,9 @@ pub fn entry_mk_model(
     boxed
 )]
 pub fn entry_get_assignment_ext(
-    _m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut lean_types::monad::MetaM<'_>,
     s: Struct,
     a: Expr,
 ) -> Result<LOption<Rat>, lean_types::lean::exception::Exception> {
-    Ok(LOption::from_option(get_assignment_ext(&s, &a)))
+    Ok(LOption::from_option(get_assignment_ext(m, &s, &a)?))
 }

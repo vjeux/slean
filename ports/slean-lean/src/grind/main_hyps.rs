@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the hypotheses' processing:
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Main.lean`, the hypotheses' processing:
 //! `processHypotheses` (when `Config.revert := false`, the local declarations from
 //! `goal.nextDeclIdx` preprocessed and added to the goal, at most `num?` of them) and
 //! `assertExtra` (the extra facts and theorems of the parameters).
@@ -60,8 +60,16 @@ fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
         if !crate::data::vocab::local_context::is_implementation_detail(&local_decl) {
             let ty = crate::data::vocab::local_context::ty(&local_decl);
             if crate::grind::meta_calls::is_prop(crate::grind::handles::meta(g), ty.clone())? {
-                let r = crate::grind::intro::preprocess_hypothesis(g, ty.clone())?;
                 let fvar = crate::data::vocab::local_context::to_expr(local_decl.clone());
+                if !crate::grind::relevance::filter_fact(
+                    g,
+                    ty.clone(),
+                    fvar.clone(),
+                    Nat::small(0),
+                )? {
+                    continue;
+                }
+                let r = crate::grind::intro::preprocess_hypothesis(g, ty.clone())?;
                 let proof = match r.proof_q().get() {
                     None => fvar,
                     Some(h) => {

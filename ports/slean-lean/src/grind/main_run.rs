@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
 //! `grind` run on a goal, under the profiler's `grind` category), `GrindM.runAtGoal`,
 //! `checkUnusedActivations`, `collectUsedOrigins`, `mkResult`, `traceEMatchDiagsCompact` and
 //! `GrindM.run` (the context of the parameters and the empty state, run in `SymM`; its `{}`
@@ -627,7 +627,11 @@ pub fn grind_m_run<R>(
                     let thms =
                         crate::grind::norm_sym::get_norm_sym_theorems(s.inner_mut().inner_mut())?;
                     (
-                        crate::grind::norm_sym::mk_norm_sym_methods(&config, thms.clone()),
+                        {
+                            use crate::core::rt::core_m::CoreOps as _;
+                            let env = s.inner_mut().inner_mut().env();
+                            crate::grind::norm_sym::mk_norm_sym_methods(&env, &config, thms.clone())
+                        },
                         crate::grind::norm_sym::mk_norm_sym_d_simp_methods(&config, thms),
                     )
                 };
@@ -635,15 +639,26 @@ pub fn grind_m_run<R>(
                 let anchors =
                     config.trace() || anchor_refs_q.get().is_some() || params.interactive();
                 let identity = params.identity().clone();
-                let active_solvers = crate::grind::types_solvers::solvers_active_ids(&config)
-                    .map_err(|e| {
-                        let core = s.inner_mut().inner_mut();
-                        let r = crate::core::rt::core_m::CoreOps::ref_(core);
-                        let msg = crate::core::rt::imports::string_to_message_data(
-                            slean_init::system::init::system::io_error::to_string(e),
-                        );
-                        Exception::error(r, msg)
-                    })?;
+                // `activeSolvers ← Solvers.activeIds config` and `filterFacts ← pure
+                // config.filterFacts <&&> Solvers.haveRelevanceChecks activeSolvers`.
+                let (active_solvers, filter_facts) =
+                    crate::grind::types_solvers::solvers_active_ids(&config)
+                        .and_then(|ids| {
+                            let filter = config.filter_facts()
+                                && crate::grind::types_solvers::solvers_have_relevance_checks(
+                                    &ids,
+                                )?;
+                            Ok((ids, filter))
+                        })
+                        .map_err(|e| {
+                            let core = s.inner_mut().inner_mut();
+                            let r = crate::core::rt::core_m::CoreOps::ref_(core);
+                            let msg = crate::core::rt::imports::string_to_message_data(
+                                slean_init::system::init::system::io_error::to_string(e),
+                            );
+                            Exception::error(r, msg)
+                        })?;
+                let relevant_symbols = relevant_symbols(&params, &config, filter_facts);
                 let debug =
                     flag(crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get());
                 let ematch_diag =
@@ -661,10 +676,8 @@ pub fn grind_m_run<R>(
                     config.clone(),
                     identity,
                     active_solvers,
-                    false,
-                    <lean_types::lean_std::data::tree_set::basic::TreeSet<
-                        lean_types::init::prelude::Name,
-                    > as slean_rt::containers::TreeSetExt<_>>::empty(),
+                    filter_facts,
+                    relevant_symbols,
                     anchor_refs_q,
                     anchors,
                     false,
@@ -686,6 +699,59 @@ pub fn grind_m_run<R>(
             })
         })
     })
+}
+
+/// `GrindM.run`'s `relevantSymbols`: with `filterFacts` and E-matching on, the symbols of the
+/// active E-matching theorems (the extensions' and the extra ones); facts containing them are
+/// relevant.
+fn relevant_symbols(
+    params: &lean_types::lean::meta::tactic::grind::main::Params,
+    config: &lean_types::init::grind::config::Config,
+    filter_facts: bool,
+) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
+    use lean_types::init::grind::config::ConfigApi as _;
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheorem, EMatchTheoremApi as _, ExtensionStateApi as _,
+    };
+    use lean_types::lean::meta::tactic::grind::main::ParamsApi as _;
+    use slean_rt::containers::TreeSetExt as _;
+    let empty = lean_types::lean_std::data::tree_set::basic::TreeSet::<
+        lean_types::init::prelude::Name,
+    >::empty();
+    if !filter_facts || config.ematch().is_zero() {
+        return empty;
+    }
+    let inst = crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_E_MATCH_THEOREM
+        .get()
+        .clone();
+    let inst =
+        lean_types::lean::meta::tactic::grind::theorems::TheoremLike::<lean_obj::Obj>::from_obj(
+            lean_obj::Value::into_obj(inst),
+        );
+    let symbols = params.extensions().iter().fold(empty, |symbols, ext| {
+        crate::grind::theorems::collect_symbols(
+            &inst,
+            lean_types::lean::meta::tactic::grind::theorems::Theorems::<lean_obj::Obj>::cast_ref(
+                lean_obj::Value::as_obj(ext.ematch()),
+            ),
+            symbols,
+        )
+    });
+    let extra =
+        lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::cast_ref(
+            params.extra(),
+        );
+    let mut symbols = symbols;
+    use slean_rt::containers::PersistentArrayExt;
+    for i in 0..PersistentArrayExt::size(extra) {
+        let Some(thm) = extra.get(i) else { break };
+        for sym in thm.symbols().iter() {
+            if let lean_types::lean::head_index::HeadIndexView::Const { const_name } = sym.view() {
+                symbols = symbols.insert(slean_rt::containers::name::quick_cmp, const_name.clone());
+            }
+        }
+    }
+    symbols
 }
 
 /// `GrindM.run x params evalTactic?`'s C entry (`x` a compiled `GrindM` action).

@@ -23,3 +23,10 @@ pub fn get_struct_id(g: &mut GoalM<'_>, ty: Expr) -> Result<LOption<Nat>, Except
 
     crate::sym::arith::classify::entry_classify_order_q(sym(g), ty)
 }
+
+/// `orderExt`'s `isRelevantAtom?` (`Order.lean`): a relation over an order structure.
+pub fn is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Result<bool, Exception> {
+    crate::grind::relevance::is_relation_over_with(g, &e, |g, a| {
+        Ok(get_struct_id(g, a)?.get().is_some())
+    })
+}

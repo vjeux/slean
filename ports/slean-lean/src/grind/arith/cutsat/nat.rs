@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Nat` terms as `Int` terms (`natToInt`,
 //! with proofs of `↑e = e'`), and the nonnegativity facts of `↑a` and of terms built from
 //! nonnegative parts.
@@ -97,11 +97,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
         sym(g),
         crate::data::vocab::expr3::mk_int_nat_cast(e.clone()),
     )?;
-    let refl = Expr::r#const(
-        EQ_REFL.get().clone(),
-        List::cons(Level::succ(Level::zero()), List::nil()),
-    );
-    let he = apps(refl, [int_type(), e2.clone()]);
+    let (e2, he) = nat_cast_refl(e2);
     let r = Prod::new(e2.clone(), he);
     let r2 = r.clone();
     modify(g, |s| {
@@ -128,12 +124,28 @@ fn nat_image(g: &mut GoalM<'_>, e: &Expr, e2: Expr) -> Res<Expr> {
     Ok(e2)
 }
 
-/// `natToInt' e` (private): `(e', h)` with `h : ↑e = e'`.
-fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
-    let var = |g: &mut GoalM<'_>| -> Res<(Expr, Expr)> {
-        let r = mk_nat_var(g, e.clone())?;
-        Ok((r.fst().clone(), r.snd().clone()))
-    };
+/// `natCastRefl e` (private): `(e, Eq.refl e)`.
+fn nat_cast_refl(e: Expr) -> (Expr, Expr) {
+    let refl = Expr::r#const(
+        EQ_REFL.get().clone(),
+        List::cons(Level::succ(Level::zero()), List::nil()),
+    );
+    let h = apps(refl, [int_type(), e.clone()]);
+    (e, h)
+}
+
+/// The callbacks of `natToIntAux` (Lean's `@[specialize]` monad parameter): the monad's `MetaM`,
+/// `toVar` and `image`.
+trait NatToIntCtx<'a> {
+    fn meta(&mut self) -> &mut lean_types::monad::MetaM<'a>;
+    /// `toVar e`: `(e', h)` with `h : ↑e = e'` for a term `natToIntAux` does not decompose.
+    fn to_var(&mut self, e: &Expr) -> Res<(Expr, Expr)>;
+    /// `image e e'`: the integer image `e'` of `e`, a nonlinear term.
+    fn image(&mut self, e: &Expr, e2: Expr) -> Res<Expr>;
+}
+
+/// `natToIntAux toVar image e` (private): `(e', h)` with `h : ↑e = e'`.
+fn nat_to_int_aux<'a, C: NatToIntCtx<'a>>(c: &mut C, e: &Expr) -> Res<(Expr, Expr)> {
     let (head, args) = spine(e);
     type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;
     let bins: [(&Name, Tester, &Name); 4] = [
@@ -160,11 +172,11 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
     ];
     for (i, (op, tester, congr)) in bins.into_iter().enumerate() {
         if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) {
-            if !tester(meta(g), inst.clone())? {
-                return var(g);
+            if !tester(c.meta(), inst.clone())? {
+                return c.to_var(e);
             }
-            let (a2, h1) = nat_to_int_aux(g, a)?;
-            let (b2, h2) = nat_to_int_aux(g, b)?;
+            let (a2, h1) = nat_to_int_aux(c, a)?;
+            let (b2, h2) = nat_to_int_aux(c, b)?;
             let h = apps(
                 konst(congr),
                 [a.clone(), b.clone(), a2.clone(), b2.clone(), h1, h2],
@@ -172,55 +184,98 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
             let r = match i {
                 0 => crate::data::vocab::expr3::mk_int_add(a2, b2),
                 1 => crate::data::vocab::expr3::mk_int_mul(a2, b2),
-                2 => nat_image(g, e, crate::data::vocab::expr3::mk_int_div(a2, b2))?,
-                _ => nat_image(g, e, crate::data::vocab::expr3::mk_int_mod(a2, b2))?,
+                2 => c.image(e, crate::data::vocab::expr3::mk_int_div(a2, b2))?,
+                _ => c.image(e, crate::data::vocab::expr3::mk_int_mod(a2, b2))?,
             };
             return Ok((r, h));
         }
     }
     if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
-        return match crate::meta::lit_values::exports::get_nat_value_q(meta(g), e)?.get() {
+        return match crate::meta::lit_values::exports::get_nat_value_q(c.meta(), e)?.get() {
             Some(n) => {
                 let h = Expr::app(konst(NAT_CAST_OF_NAT.get()), e.clone());
                 Ok((crate::data::vocab::expr3::mk_int_lit(&n.to_int()), h))
             }
-            None => var(g),
+            None => c.to_var(e),
         };
     }
     if let Some([_, _, _, inst, a, k]) = app_of(&head, &args, HPOW.get(), 6) {
-        if !crate::meta::inst_testers::exports::nat_s_is_inst_h_pow_nat(meta(g), inst.clone())? {
-            return var(g);
+        if !crate::meta::inst_testers::exports::nat_s_is_inst_h_pow_nat(c.meta(), inst.clone())? {
+            return c.to_var(e);
         }
-        let (a2, h1) = nat_to_int_aux(g, a)?;
+        let (a2, h1) = nat_to_int_aux(c, a)?;
         let h = apps(
             konst(POW_CONGR.get()),
             [a.clone(), k.clone(), a2.clone(), h1],
         );
-        let r = nat_image(
-            g,
-            e,
-            crate::data::vocab::expr3::mk_int_pow_nat(a2, k.clone()),
-        )?;
+        let r = c.image(e, crate::data::vocab::expr3::mk_int_pow_nat(a2, k.clone()))?;
         return Ok((r, h));
     }
-    if let Some([n, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
+    c.to_var(e)
+}
+
+/// `natToInt`'s callbacks: `Nat` variables registered in the goal (a `Fin.val` term also asserts
+/// its bound), images internalized.
+struct GoalNatToInt<'g, 'a>(&'g mut GoalM<'a>);
+
+impl<'g, 'a> NatToIntCtx<'a> for GoalNatToInt<'g, 'a> {
+    fn meta(&mut self) -> &mut lean_types::monad::MetaM<'a> {
+        meta(self.0)
+    }
+    fn to_var(&mut self, e: &Expr) -> Res<(Expr, Expr)> {
+        let g = &mut *self.0;
+        let t = if e.has_expr_mvar() {
+            crate::meta::offset::instantiate_mvars_if_mvar_app(meta(g), e)
+        } else {
+            e.clone()
+        };
+        let (head, args) = spine(&t);
+        let Some([n, a]) = app_of(&head, &args, FIN_VAL.get(), 2) else {
+            let r = mk_nat_var(g, e.clone())?;
+            return Ok((r.fst().clone(), r.snd().clone()));
+        };
         let already = nat_to_int_map(&get(g)?).contains(&ExprPtr::mk(e.clone()));
-        let r = var(g)?;
+        let r = mk_nat_var(g, e.clone())?;
         if !already {
             let fact = apps(konst(FIN_IS_LT.get()), [n.clone(), a.clone()]);
             crate::grind::simp::push_new_fact(g, fact, Nat::small(0))?;
         }
-        return Ok(r);
+        Ok((r.fst().clone(), r.snd().clone()))
     }
-    var(g)
+    fn image(&mut self, e: &Expr, e2: Expr) -> Res<Expr> {
+        nat_image(self.0, e, e2)
+    }
 }
 
 /// `natToInt a`: `(a', h)` with `a' : Int` maximally shared and `h : ↑a = a'`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.natToInt", boxed)]
 pub fn nat_to_int(g: &mut GoalM<'_>, a: Expr) -> Res<Prod<Expr, Expr>> {
-    let (b, h) = nat_to_int_aux(g, &a)?;
+    let (b, h) = nat_to_int_aux(&mut GoalNatToInt(g), &a)?;
     let b = crate::sym::sym_m::share_common(sym(g), b)?;
     Ok(Prod::new(b, h))
+}
+
+/// `natToIntExpr`'s callbacks: atoms cast to `Int`, nothing registered.
+struct MetaNatToInt<'m, 'a>(&'m mut lean_types::monad::MetaM<'a>);
+
+impl<'m, 'a> NatToIntCtx<'a> for MetaNatToInt<'m, 'a> {
+    fn meta(&mut self) -> &mut lean_types::monad::MetaM<'a> {
+        self.0
+    }
+    fn to_var(&mut self, e: &Expr) -> Res<(Expr, Expr)> {
+        Ok(nat_cast_refl(crate::data::vocab::expr3::mk_int_nat_cast(
+            e.clone(),
+        )))
+    }
+    fn image(&mut self, _e: &Expr, e2: Expr) -> Res<Expr> {
+        Ok(e2)
+    }
+}
+
+/// `natToIntExpr e`: the integer image of the natural-number expression `e`, without registering
+/// solver terms.
+pub fn nat_to_int_expr(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<Expr> {
+    Ok(nat_to_int_aux(&mut MetaNatToInt(m), e)?.0)
 }
 
 /// `-x ≤ 0` (`.add (-1) x (.num 0)`).

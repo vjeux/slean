@@ -1448,3 +1448,10 @@ pub fn get_nat_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 fn _unused(_: TreeSet<Nat>) -> bool {
     TreeSetExt::is_empty(&TreeSet::<Nat>::empty())
 }
+
+/// `linearExt`'s `isRelevantAtom?` (`Arith/Linear.lean`): a relation over a `linarith` structure.
+pub fn is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+    crate::grind::relevance::is_relation_over_with(g, &e, |g, a| {
+        Ok(get_struct_id_q(g, a)?.get().is_some())
+    })
+}

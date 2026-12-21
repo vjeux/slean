@@ -82,6 +82,10 @@ pub fn init_fn_ac_set_methods() -> IoResult {
         ac_action().into_obj(),
         ac_check().into_obj(),
         ac_check_inv().into_obj(),
+        {
+            use lean_types::OptionApi as _;
+            lean_types::Option::<Obj>::none()
+        },
     )
     .map(|()| Obj::boxed(0))
 }
@@ -109,6 +113,9 @@ pub fn init_fn_order_set_methods() -> IoResult {
         crate::grind::types_solvers::default_action(),
         crate::grind::types_solvers::default_return_false(),
         crate::grind::types_solvers::default_return_unit(),
+        crate::grind::types_solvers::relevant_atom_check(
+            crate::grind::order::struct_id::is_relevant_atom,
+        ),
     )
     .map(|()| Obj::boxed(0))
 }
