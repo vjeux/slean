@@ -685,9 +685,10 @@ fn splice(
     // its own commands at the same positions), all of them.
     let _ = new_state.env().checked().get();
     // `edited` holds the commands before the cut, the latest first: those starting at or after the
-    // first edited command's start are the edited ones.
-    // By fingerprint, with how many edited commands have it (two equal commands need a frame each).
-    let mut wanted: HashMap<slean_record::Fp, usize> = HashMap::new();
+    // first edited command's start are the edited ones, each matched to the frame of its own
+    // elaboration by its syntax (a version cancelled midway may have left a frame for the same text
+    // at the same position, missing the reads it never made).
+    let mut wanted: Vec<lean_obj::Obj> = Vec::new();
     for stx in edited.iter() {
         let Some(p) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
             .get()
@@ -699,9 +700,7 @@ fn splice(
             break;
         }
         if (p as usize) < a.cut {
-            *wanted
-                .entry(slean_record::syntax_fp_of(stx.as_obj()))
-                .or_default() += 1;
+            wanted.push(stx.as_obj().clone());
         }
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -709,20 +708,12 @@ fn splice(
         let stash_cell = STASH.get();
         let mut stash = stash_cell.lock().unwrap_or_else(|e| e.into_inner());
         stash.extend(slean_record::take_collected());
-        // The latest frame at each position, for each fingerprint wanted.
-        let mut mine: HashMap<(u64, slean_record::Fp), &CollectedCommand> = HashMap::new();
-        for c in stash.iter().filter(|c| {
-            (c.pos as usize) >= spans[i].0
-                && (c.pos as usize) < a.cut
-                && wanted.contains_key(&c.syntax)
-        }) {
-            mine.insert((c.pos, c.syntax), c);
-        }
-        let complete = wanted
+        let mine: Vec<Option<&CollectedCommand>> = wanted
             .iter()
-            .all(|(fp, n)| mine.keys().filter(|(_, f)| f == fp).count() == *n);
-        if complete && mine.values().all(|c| c.settled()) {
-            let recs: Vec<Recording> = mine.values().map(|c| c.recording()).collect();
+            .map(|stx| stash.iter().find(|c| c.is_for(stx)))
+            .collect();
+        if mine.iter().all(|c| c.is_some_and(|c| c.settled())) {
+            let recs: Vec<Recording> = mine.iter().flatten().map(|c| c.recording()).collect();
             break merged(recs.iter());
         }
         drop(stash);

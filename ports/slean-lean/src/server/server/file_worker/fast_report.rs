@@ -110,29 +110,26 @@ pub fn turn_off(why: String) {
     FAST.with(|f| *lock(&f.off) = Some(why));
 }
 
-/// The recording collected for `cmd` (starting at `pos`): the latest settled frame of a command
-/// at that position with that syntax.
-fn collected_for(pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
-    let fp = slean_record::syntax_fp_of(cmd.stx().as_obj());
-    // The commands collected and not used yet, with the fingerprint of the syntax each was
-    // collected for: a version cancelled by the next one may still end commands, whose frames
-    // must not pass for the next version's commands at the same position.
+/// The recording collected for `cmd`: its own elaboration's frame, once settled. The frame is
+/// matched by the command's syntax itself: a version cancelled midway may have left a frame for
+/// the same text at the same position, missing the reads it never made, and another version's
+/// elaboration of it read another environment.
+fn collected_for(cmd: &CommandParsedSnapshot) -> Option<Recording> {
     crate::reuse::batch::with_stash(|stash| {
         stash
             .iter()
-            .rev()
-            .find(|c| c.pos == pos && c.syntax == fp && c.settled())
+            .find(|c| c.is_for(cmd.stx().as_obj()))
+            .filter(|c| c.settled())
             .map(CollectedCommand::recording)
     })
 }
 
 /// Whether a command's frame was collected but has not settled yet.
-fn collected_unsettled(pos: u64, cmd: &CommandParsedSnapshot) -> bool {
-    let fp = slean_record::syntax_fp_of(cmd.stx().as_obj());
+fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
     crate::reuse::batch::with_stash(|stash| {
         stash
             .iter()
-            .any(|c| c.pos == pos && c.syntax == fp && !c.settled())
+            .any(|c| c.is_for(cmd.stx().as_obj()) && !c.settled())
     })
 }
 
@@ -179,7 +176,7 @@ pub(crate) fn keep(
         let mut unsettled = 0usize;
         for (n, (c, &(start, end))) in cmds.cmds.iter().zip(&spans).enumerate() {
             let pos = start as u64;
-            let r = collected_for(pos, c)
+            let r = collected_for(c)
                 .or_else(|| {
                     prev.as_ref()
                         .filter(|_| end as u64 <= reused_below)
@@ -190,7 +187,7 @@ pub(crate) fn keep(
                 Some(r) => {
                     recs.insert(pos, r);
                 }
-                None => unsettled += usize::from(collected_unsettled(pos, c)),
+                None => unsettled += usize::from(collected_unsettled(c)),
             }
         }
         (recs, unsettled)
@@ -205,8 +202,17 @@ pub(crate) fn keep(
     if slean_rt::session::interrupted() || kept.as_ref().is_some_and(|k| k.version > version) {
         return;
     }
-    // The stash keeps what a later version may still claim: frames that have not settled.
-    crate::reuse::batch::with_stash(|stash| stash.retain(|c| !c.settled()));
+    // The stash keeps what a later version may still claim: the frames of this version's commands
+    // that have not settled, and those of commands of versions still running (a later version's
+    // edited command, which this keep must not take from its decision). It drops this version's
+    // settled frames (their recordings are kept) and every frame no snapshot holds the syntax of
+    // any more (a cancelled version's).
+    crate::reuse::batch::with_stash(|stash| {
+        stash.retain(|c| {
+            !c.orphaned()
+                && !(c.settled() && cmds.cmds.iter().any(|cmd| c.is_for(cmd.stx().as_obj())))
+        })
+    });
     dlog(&format!(
         "kept a version of {} commands, {} recorded",
         cmds.cmds.len(),
@@ -454,7 +460,7 @@ fn decide(
     // the decision runs in a task of the worker's session, whose collected commands it reads
     for (c, &(start, _)) in nc.cmds[i..k].iter().zip(&nspans[i..k]) {
         let r = loop {
-            if let Some(r) = collected_for(start as u64, c) {
+            if let Some(r) = collected_for(c) {
                 break r;
             }
             if Instant::now() > deadline {

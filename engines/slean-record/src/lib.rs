@@ -567,7 +567,17 @@ pub struct CollectedCommand {
     /// The fingerprint of the command's syntax.
     pub syntax: Fp,
     frame: Frame,
+    /// The command's syntax itself, held ([`CollectedCommand::is_for`]).
+    stx: StxKeep,
 }
+
+/// A command's syntax, held while its frame is open or collected: a command elaborated again, even
+/// to the same text at the same position, is parsed again into a syntax of its own, so the syntax's
+/// identity names one elaboration of the command (held, so that no later syntax takes its address).
+#[cfg(feature = "keyed")]
+type StxKeep = Option<lean_obj::Shared<lean_obj::Obj>>;
+#[cfg(not(feature = "keyed"))]
+type StxKeep = ();
 
 impl CollectedCommand {
     /// Whether nothing can record into the command's frame any more: its thread popped it, and
@@ -579,6 +589,24 @@ impl CollectedCommand {
     /// What the command recorded so far.
     pub fn recording(&self) -> Recording {
         self.frame.clone().into_recording()
+    }
+
+    /// Whether this is the frame of the elaboration of the command whose syntax is `stx` (the very
+    /// object: a version that elaborated the same text at the same position has a syntax of its
+    /// own, and a version cancelled midway left a frame missing the reads it never made).
+    #[cfg(feature = "keyed")]
+    pub fn is_for(&self, stx: &lean_obj::Obj) -> bool {
+        self.stx.as_ref().is_some_and(|s| s.get().ptr_eq(stx))
+    }
+
+    /// Whether nothing but this frame holds the command's syntax any more: the snapshot that held
+    /// it is gone (a cancelled version's, an earlier version's not reused), so no version can ask
+    /// for this frame.
+    #[cfg(feature = "keyed")]
+    pub fn orphaned(&self) -> bool {
+        self.stx
+            .as_ref()
+            .is_some_and(|s| s.get().is_likely_unshared())
     }
 }
 
@@ -597,8 +625,15 @@ pub fn collecting() -> bool {
     COLLECTING.with(|c| c.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-fn collected(pos: u64, syntax: Fp, frame: Frame) {
-    COLLECTED.with(|c| c.push(CollectedCommand { pos, syntax, frame }));
+fn collected(pos: u64, syntax: Fp, frame: Frame, stx: StxKeep) {
+    COLLECTED.with(|c| {
+        c.push(CollectedCommand {
+            pos,
+            syntax,
+            frame,
+            stx,
+        })
+    });
 }
 
 /// The commands collected since the last call, in the order they ended.
@@ -1660,8 +1695,9 @@ pub unsafe fn syntax_fp(stx: *mut std::ffi::c_void) -> Fp {
 }
 
 thread_local! {
-    /// The syntax fingerprints of the commands whose frames are open on this thread.
-    static COMMANDS: RefCell<Vec<Fp>> = const { RefCell::new(Vec::new()) };
+    /// The syntax fingerprints of the commands whose frames are open on this thread, with their
+    /// syntax ([`CollectedCommand::is_for`]).
+    static COMMANDS: RefCell<Vec<(Fp, StxKeep)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// lean-patches/0070's `sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax`: a
@@ -1676,7 +1712,19 @@ pub unsafe extern "C" fn slean_record_command_begin(
 ) -> *mut std::ffi::c_void {
     if record_log().is_some() || collecting() {
         // SAFETY: `stx` is the `Syntax` Lean passes, alive for the call.
-        COMMANDS.with(|c| c.borrow_mut().push(unsafe { syntax_fp(stx) }));
+        let fp = unsafe { syntax_fp(stx) };
+        #[cfg(feature = "keyed")]
+        let keep: StxKeep = {
+            let slot = stx as *mut lean_obj::ffi::lean_object;
+            // SAFETY: as above; the clone takes a reference of its own (multi-threaded: a collected
+            // command goes to whichever thread reads the stash).
+            Some(lean_obj::Shared::new(
+                unsafe { lean_obj::ffi::borrow::<lean_obj::Obj>(&slot) }.clone(),
+            ))
+        };
+        #[cfg(not(feature = "keyed"))]
+        let keep: StxKeep = ();
+        COMMANDS.with(|c| c.borrow_mut().push((fp, keep)));
         push_frame();
     }
     stx
@@ -1699,7 +1747,7 @@ pub unsafe extern "C" fn slean_record_command_end(
     let Some(frame) = CURRENT.with(|c| c.borrow_mut().pop()) else {
         return s;
     };
-    let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+    let (syntax, stx) = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or_default();
     // Mutated by the keyed build's state check.
     #[cfg_attr(not(feature = "keyed"), allow(unused_mut))]
     let mut rec = frame.clone().into_recording();
@@ -1722,7 +1770,7 @@ pub unsafe extern "C" fn slean_record_command_end(
     #[cfg(not(feature = "keyed"))]
     let noop = 0;
     if collecting() {
-        collected(unbox_nat(pos) as u64, syntax, frame);
+        collected(unbox_nat(pos) as u64, syntax, frame, stx);
     }
     if let Some(log) = log {
         let input = finish(syntax, &rec);
@@ -2361,7 +2409,7 @@ mod tests {
         record(Read::Option { name: 1 }, 7);
         let token = capture();
         let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
-        collected(42, 9, frame);
+        collected(42, 9, frame, Default::default());
         let cmds = take_collected();
         assert_eq!(cmds.len(), 1);
         assert_eq!((cmds[0].pos, cmds[0].syntax), (42, 9));
@@ -2380,5 +2428,27 @@ mod tests {
             vec![(Read::Option { name: 1 }, 7), (Read::Option { name: 2 }, 8)]
         );
         assert!(take_collected().is_empty());
+    }
+
+    /// spec 031 FR99, spec 043 FR12: a collected command answers for the very syntax object it was
+    /// elaborated for, not an equal one parsed again (a later version's elaboration of the same
+    /// text at the same position, or a cancelled version's), and is orphaned once nothing else
+    /// holds that syntax (the snapshot that held it is gone).
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_collected_command_is_for_its_own_syntax_only() {
+        use lean_obj::{LString, Value};
+        let stx = LString::new("theorem t : True := trivial").into_obj();
+        let equal = LString::new("theorem t : True := trivial").into_obj();
+        push_frame();
+        let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
+        collected(0, 1, frame, Some(lean_obj::Shared::new(stx.clone())));
+        let cmds = take_collected();
+        assert_eq!(cmds.len(), 1);
+        assert!(cmds[0].is_for(&stx));
+        assert!(!cmds[0].is_for(&equal));
+        assert!(!cmds[0].orphaned());
+        drop(stx);
+        assert!(cmds[0].orphaned());
     }
 }
