@@ -445,7 +445,9 @@ pub fn simp_if_target(
         let d = m.with_mvar_context(mvar_id, |m| {
             crate::tactic::meta::tactic::split_if::exports::mk_discharge_q(m, use_decide)
         })?;
-        crate::simp::main::exports::simp_target(
+        // `simp` takes time exponential in the length of an `else if` chain if the discharger is
+        // not marked as well behaved (see `Simp.congr`).
+        crate::simp::main::exports::simp_target_export(
             m,
             mvar_id.clone(),
             ctx,
@@ -453,6 +455,7 @@ pub fn simp_if_target(
             lean_types::Option::some(d),
             false,
             default_stats(),
+            true,
         )?
     };
     Ok(r.fst()
@@ -481,7 +484,7 @@ pub fn simp_if_local_decl(
             lean_types::Option::none(),
             false,
             default_stats(),
-            true,
+            false,
         )?
     } else {
         let ctx = crate::tactic::meta::tactic::split_if::exports::get_simp_context(m)?;

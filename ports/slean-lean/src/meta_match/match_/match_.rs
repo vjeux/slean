@@ -1,4 +1,4 @@
-//! `Lean.Meta.Match.Match` (`Lean/Meta/Match/Match.lean`): the backend of match compilation.
+//! `Lean.Meta.Match.Match` (Lean v4.38.0-rc2's `Lean/Meta/Match/Match.lean`): the backend of match compilation.
 //! A `Problem` is processed by `process`, which tries its moves in order (leaf, ex falso,
 //! independent patterns, first variable done, row-major reordering, value expansions, non-variable,
 //! constructor, empty match, value and array literal splits). The `StateRefT State MetaM`
@@ -1646,6 +1646,159 @@ fn move_to_front(p: Problem, i: usize) -> Problem {
     p.with_vars(vars).with_alts(list(alts))
 }
 
+/// `natValue? e` (private): the value of the `Nat` term `e` when known without unfolding
+/// definitions: `T.ctorIdx c` for a constructor application `c` of `T` (the constructor's index),
+/// else `evalNat e`.
+fn nat_value_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Nat>> {
+    if let ExprView::Const { decl_name, .. } = get_app_fn(e).view()
+        && let Some(ind_val) =
+            crate::meta_match::constructions::ctor_idx::is_ctor_idx_q(m, decl_name)
+        && get_app_num_args(e) == small(ind_val.num_params()) + small(ind_val.num_indices()) + 1
+        && let Some(ctor_val) = crate::meta::dec_level::is_constructor_app_q(m, &app_arg(e))?
+    {
+        return Ok(Some(ctor_val.cidx().clone()));
+    }
+    crate::meta::offset::eval_nat(m, e)
+}
+
+/// `isInconsistentEq t s` (private): the equation `t = s` is inconsistent: constructor
+/// applications of different constructors (or of the same one with an inconsistent pair of
+/// fields), different `Nat` values (`natValue?`), or a `Nat` value `n` and an offset `x + k` with
+/// `n < k`.
+fn is_inconsistent_eq(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> R<bool> {
+    if let Some(n) = nat_value_q(m, t)? {
+        return is_nat_value_inconsistent(m, &n, s);
+    }
+    if let Some(n) = nat_value_q(m, s)? {
+        return is_nat_value_inconsistent(m, &n, t);
+    }
+    let Some(t_ctor) = crate::meta::dec_level::is_constructor_app_q(m, t)? else {
+        return Ok(false);
+    };
+    let Some(s_ctor) = crate::meta::dec_level::is_constructor_app_q(m, s)? else {
+        return Ok(false);
+    };
+    if t_ctor.cidx() != s_ctor.cidx() {
+        return Ok(true);
+    }
+    // The same constructor: some pair of fields must be inconsistent. The parameters are skipped.
+    let t = crate::meta::lit_values::lit_to_ctor(m, t.clone())?;
+    let s = crate::meta::lit_values::lit_to_ctor(m, s.clone())?;
+    for i in small(t_ctor.num_params())..get_app_num_args(&t) {
+        if is_inconsistent_eq(m, &get_arg(&t, i), &get_arg(&s, i))? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `isInconsistentEq.isNatValueInconsistent n e`: a `Nat` term with value `n` cannot be equal to
+/// `e`.
+fn is_nat_value_inconsistent(m: &mut MetaM<'_>, n: &Nat, e: &Expr) -> R<bool> {
+    if let Some(k) = nat_value_q(m, e)? {
+        return Ok(*n != k);
+    }
+    if let Some((_, k)) = crate::meta::offset::is_offset_q(m, e)? {
+        return Ok(*n < k);
+    }
+    Ok(false)
+}
+
+/// `isRefutingType type` (private): splitting a variable of type `type` (reduced with `whnfD`)
+/// produces no subproblems: an inductive type without constructors, an inconsistent equation
+/// (`isInconsistentEq`), or an inductive family each of whose constructors has an index
+/// inconsistent with the actual one.
+fn is_refuting_type(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
+    let ty = instantiate_mvars(m, ty.clone());
+    let ty = whnf_d(m, &ty)?;
+    if let Some((_, lhs, rhs)) = crate::meta::meta_tactic::calls::expr_eq_q(&ty) {
+        return is_inconsistent_eq(m, &lhs, &rhs);
+    }
+    if let Some((alpha, lhs, beta, rhs)) = crate::meta::meta_tactic::calls::expr_heq_q(&ty) {
+        return Ok(expr_eqv(&alpha, &beta) && is_inconsistent_eq(m, &lhs, &rhs)?);
+    }
+    let ExprView::Const { decl_name, us } = get_app_fn(&ty).view() else {
+        return Ok(false);
+    };
+    let (decl_name, us) = (decl_name.clone(), us.clone());
+    let Some(val) = env_find(m, &decl_name).and_then(|ci| match ci.view() {
+        ConstantInfoView::InductInfo { val } => Some(val.clone()),
+        _ => None,
+    }) else {
+        return Ok(false);
+    };
+    // `val.numCtors == 0`
+    if val.ctors().is_nil() {
+        return Ok(true);
+    }
+    if small(val.num_indices()) == 0 {
+        return Ok(false);
+    }
+    // An inductive family `I ps is`: no constructor builds a value of this type if, for every
+    // constructor, the equation between some index of its result type and the corresponding
+    // index in `is` is inconsistent.
+    let args = get_app_args(&ty);
+    let num_params = small(val.num_params());
+    let num_indices = small(val.num_indices());
+    let params: Vec<Expr> = args.iter().take(num_params).cloned().collect();
+    let indices: Vec<Expr> = args.iter().skip(num_params).cloned().collect();
+    for ctor_name in val.ctors().iter() {
+        let Some(ctor_val) = env_find(m, ctor_name).and_then(|ci| match ci.view() {
+            ConstantInfoView::CtorInfo { val } => Some(val.clone()),
+            _ => None,
+        }) else {
+            return Ok(false);
+        };
+        let ctor_ty = crate::meta::imports::instantiate_type_level_params(
+            m,
+            ctor_val.to_constant_val().clone(),
+            us.clone(),
+        )?;
+        let ctor_ty =
+            crate::meta::basic_misc::exports::instantiate_forall(m, ctor_ty, &larray(&params))?;
+        // The constructor's fields become local variables, on which `isInconsistentEq` never
+        // decides.
+        let indices = indices.clone();
+        let refuted = m.forall_telescope(ctor_ty, false, move |m, _, ctor_result_type| {
+            let ctor_args = get_app_args(&ctor_result_type);
+            let ctor_indices: Vec<Expr> = ctor_args
+                .iter()
+                .skip(num_params)
+                .take(num_indices)
+                .cloned()
+                .collect();
+            for (i, j) in indices.iter().zip(ctor_indices.iter()) {
+                if is_inconsistent_eq(m, i, j)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })?;
+        if !refuted {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `findRefutingVar? p` (private): the index of a variable of a problem without alternatives that
+/// refutes the problem when split (`isRefutingType`). Splitting the variables before it first
+/// would multiply the subproblems by the numbers of their constructors. Only the problem's
+/// variables are inspected.
+fn find_refuting_var_q(m: &mut MetaM<'_>, p: &Problem) -> R<Option<usize>> {
+    with_goal_of(m, p, |m| {
+        for (i, x) in p.vars().iter().enumerate() {
+            if let ExprView::Fvar { fvar_id } = x.view() {
+                let ty = m.get_fvar_decl(fvar_id)?.type_().clone();
+                if is_refuting_type(m, &ty)? {
+                    return Ok(Some(i));
+                }
+            }
+        }
+        Ok(None)
+    })
+}
+
 fn first_refutable_pattern(p: &Problem) -> Option<usize> {
     p.alts()
         .iter()
@@ -1834,6 +1987,14 @@ fn process(m: &mut MetaM<'_>, p: Problem, st: &mut State) -> R<()> {
         if is_ex_falso_transition(m, &p)? {
             trace_step(m, "ex falso")?;
             p = process_ex_falso(m, p)?;
+            continue;
+        }
+        if p.alts().is_nil()
+            && let Some(i) = find_refuting_var_q(m, &p)?
+            && i > 0
+        {
+            trace_step(m, "move refuting variable to front")?;
+            p = move_to_front(p, i);
             continue;
         }
         if has_independent_patterns(&p) {

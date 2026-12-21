@@ -616,6 +616,63 @@ pub fn try_theorem_q(m: &mut SimpM<'_>, e: &Expr, thm: &SimpTheorem) -> R<Option
     })
 }
 
+/// `tryMatchEqTheorem? info e thm` (Lean v4.38.0-rc2): `tryTheorem?` for an equation theorem `thm`
+/// of the matcher described by `info`, rewriting the matcher application `e`. The parameters,
+/// motive and alternatives of the theorem's left-hand side are instantiated with those of `e`
+/// instead of being unified with them; only the discriminants are unified with the patterns
+/// (unifying the alternatives type-checks them again, which fails when an alternative has its
+/// expected type only after unfolding a definition, lean4#17091).
+pub fn try_match_eq_theorem_q(
+    m: &mut SimpM<'_>,
+    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    e: &Expr,
+    thm: &SimpTheorem,
+) -> R<Option<SimpResult>> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    let e_num_args = e.get_app_num_args();
+    let arity = crate::meta_match::match_::matcher_info::arity(info);
+    if e_num_args < arity {
+        return Ok(None);
+    }
+    m.with_new_mctx_depth(false, |m| {
+        let val = crate::simp::simp_theorems::get_value(m.meta_m(), thm)?;
+        let ty = m.meta_m().infer_type(val.clone())?;
+        let (xs, bis, ty) = crate::simp::main::forall_meta_telescope_reducing(m.meta_m(), ty)?;
+        let Some((_, lhs, _)) = crate::tactic::calls::eq_q(&ty) else {
+            return Ok(None);
+        };
+        let lhs_args: Vec<Expr> = crate::data::vocab::expr::get_app_args(lhs.clone())
+            .iter()
+            .cloned()
+            .collect();
+        if lhs_args.len() != arity {
+            return Ok(None);
+        }
+        let e_args: Vec<Expr> = crate::data::vocab::expr::get_app_args(e.clone())
+            .iter()
+            .cloned()
+            .collect();
+        let num_params = info.num_params().to_small().unwrap_or(usize::MAX);
+        let num_discrs = info.num_discrs().to_small().unwrap_or(usize::MAX);
+        // `getFirstDiscrPos` and `getAltRange`.
+        let first_discr_pos = num_params + 1;
+        let first_alt_pos = first_discr_pos + num_discrs;
+        let num_alts = info.alt_infos().len();
+        for i in (0..first_discr_pos).chain(first_alt_pos..first_alt_pos + num_alts) {
+            if let ExprView::Mvar { mvar_id } = lhs_args[i].view()
+                && !crate::meta::tactic_util::is_assigned(m.meta_m(), mvar_id)
+            {
+                crate::meta::imports::mvar_id_assign(
+                    m.meta_m(),
+                    mvar_id.clone(),
+                    e_args[i].clone(),
+                )?;
+            }
+        }
+        try_theorem_core(m, &lhs, &xs, &bis, &val, &ty, e, thm, e_num_args - arity)
+    })
+}
+
 /// `rewrite? e s erased tag rflOnly`.
 pub fn rewrite_q(
     m: &mut SimpM<'_>,
@@ -1159,7 +1216,7 @@ pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<St
         }
         let thm = eqn_simp_theorem(m, match_eq)?;
         let r = with_transparency(m, crate::meta::basic::TransparencyMode::Reducible, |m| {
-            try_theorem_q(m, e, &thm)
+            try_match_eq_theorem_q(m, &info, e, &thm)
         })?;
         if let Some(r) = r {
             return Ok(Step::visit(r));
@@ -1727,12 +1784,18 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
     let ctx = ctx
         .with_custom_can_unfold_predicate_q(lean_types::Option::none())
         .with_keyed_config(keyed);
-    m.with_meta_ctx(&ctx, |m| {
-        let g = crate::data::vocab::expr::mvar_id_bang(&mvar);
-        match discharge_eqn_thm_hypothesis_go_q(m, g)? {
-            None => Ok(Some(m.instantiate_mvars(mvar.clone()))),
-            Some(_) => Ok(None),
-        }
+    // Keep only the locals `e` depends on: `subst` reverts every local that depends on the
+    // substituted variable, so the proof would mention them (slow, and it breaks the `simp`
+    // cache when `simp` introduced the local itself).
+    let g = crate::tactic::meta::tactic::cleanup::exports::cleanup(
+        m,
+        crate::data::vocab::expr::mvar_id_bang(&mvar),
+        LArray::new(),
+        false,
+    )?;
+    m.with_meta_ctx(&ctx, |m| match discharge_eqn_thm_hypothesis_go_q(m, g)? {
+        None => Ok(Some(m.instantiate_mvars(mvar.clone()))),
+        Some(_) => Ok(None),
     })
 }
 
@@ -2066,6 +2129,18 @@ pub mod exports {
         Ok(lean_types::Option::from_option(super::try_theorem_q(
             m, &e, &thm,
         )?))
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.Simp.tryMatchEqTheorem?", monad = MetaSimpM, boxed)]
+    pub fn try_match_eq_theorem_q(
+        m: &mut SimpM<'_>,
+        info: lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+        e: Expr,
+        thm: SimpTheorem,
+    ) -> R<lean_types::Option<SimpResult>> {
+        Ok(lean_types::Option::from_option(
+            super::try_match_eq_theorem_q(m, &info, &e, &thm)?,
+        ))
     }
 
     #[lean_obj::lean_export("Lean.Meta.Simp.rewrite?", monad = MetaSimpM, boxed)]

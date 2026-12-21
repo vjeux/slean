@@ -1,7 +1,7 @@
-//! Port of Lean v4.37.0's `Lean.Meta.Match.MatchEqs` (`Lean/Meta/Match/MatchEqs.lean`): the
+//! Port of Lean v4.38.0-rc2's `Lean.Meta.Match.MatchEqs` (`Lean/Meta/Match/MatchEqs.lean`): the
 //! equation theorems, splitters and congruence equations of matchers, realized on demand (each
 //! congruence equation on its own; the match equations as their instances), with the `String`
-//! literal machinery (`strLitCodes`, `strLitChain`) and `splitDiteTree` for value patterns.
+//! and `ByteArray` literal machinery (`strLitChain`) and `splitDiteTree` for value patterns.
 
 use crate::core::rt::message::{indent_expr, of_list as msg_of_list};
 use crate::m;
@@ -24,7 +24,7 @@ use lean_types::lean::declaration::{
     ReducibilityHints, TheoremVal, TheoremValApi,
 };
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, Literal, LiteralView, MVarId};
 use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqns, MatchEqnsApi};
 use lean_types::lean::meta::r#match::matcher_info::{
     AltParamInfo, AltParamInfoApi, MatcherInfo, MatcherInfoApi,
@@ -163,21 +163,14 @@ fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
     )
 }
 
-// ----- `String` literals: codes, `dite` rewriting and chains of tests (v4.37) -----
+// ----- `String` and `ByteArray` literals: `dite` rewriting and chains of tests -----
 
 crate::meta_match_name! {
-    STR_LIT_CODES = "strLitCodes",
     STR_LIT_CHAIN = "strLitChain",
-    STRING_INTERNAL_CODE = "String.Internal.code",
-    STRING_INTERNAL_NE_OF_CODE = "String.Internal.ne_of_code",
     EQ_NAME = "Eq",
-    EQ_REFL = "Eq.refl",
-    NAT_NAME = "Nat",
-    BOOL_NAME = "Bool",
-    BOOL_FALSE = "Bool.false",
     AND_NAME = "And",
-    AND_INTRO = "And.intro",
     STRING_NAME = "String",
+    BYTE_ARRAY_NAME = "ByteArray",
     DITE = "dite",
     DITE_EQ_LEFT = "dite_eq_left",
     DITE_EQ_OF_NOT = "dite_eq_of_not",
@@ -193,117 +186,37 @@ crate::meta_match_name! {
     CONTRADICTION = "contradiction",
 }
 
-/// `StrLitCodes` (private): a `String` literal ↦ the numeral `n` with `String.Internal.code s = n`
-/// and a proof of this equation (see `getStrLitCodes`).
-type StrLitCodes = std::collections::HashMap<String, (Expr, Expr)>;
-
-/// The string of a `String` literal (`.lit (.strVal s)`).
-fn str_lit_of(e: &Expr) -> Option<lean_obj::LString> {
-    crate::meta::lit_values::get_string_value_q(e)
-}
-
-/// `hasStrLitCode e`: a `String` literal with at most `256` characters (the kernel evaluates
-/// `String.Internal.codeOfList` with one multiplication per character, on a growing number).
-fn has_str_lit_code(e: &Expr) -> bool {
-    str_lit_of(e).is_some_and(|s| s.as_str().chars().count() <= 256)
-}
-
 /// `minStrLits` (private): the minimum number of `String` literals of a matcher for which the
-/// auxiliary theorems `strLitCodes` and `strLitChain` are generated.
+/// auxiliary theorem `strLitChain` is generated. It reduces the time the kernel takes to check the
+/// equations of a matcher with many literals and pays off from about `32` literals on.
 const MIN_STR_LITS: usize = 32;
 
-/// `ForEachExpr.visit g e`'s cache: the subterms already visited, up to structural equality.
-#[derive(Default)]
-struct VisitedExprs(std::collections::HashMap<u32, Vec<Expr>>);
-
-impl VisitedExprs {
-    fn contains(&self, e: &Expr) -> bool {
-        self.0
-            .get(&(e.data() as u32))
-            .is_some_and(|v| v.iter().any(|x| expr_eqv(x, e)))
-    }
-    fn insert(&mut self, e: &Expr) {
-        self.0.entry(e.data() as u32).or_default().push(e.clone());
+/// `getStrLit? e` (private): the `String` or `ByteArray` literal `e`, whose equations are proved
+/// like those of `String`s.
+fn get_str_lit_q(e: &Expr) -> Option<Literal> {
+    match e.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::StrVal { .. } | LiteralView::ByteArrayVal { .. } => Some(a0.clone()),
+            LiteralView::NatVal { .. } => None,
+        },
+        _ => None,
     }
 }
 
-/// `e.forEach' g` (`Lean.Util.ForEachExpr`): `g` on each subterm (each structurally different one
-/// once), entering the children of those for which it returns `true`: binder domains then bodies,
-/// a `let`'s type, value and body, an application's function then argument, the term of metadata
-/// and projections.
-fn for_each_expr_prime(e: &Expr, g: &mut dyn FnMut(&Expr) -> bool) {
-    fn visit(e: &Expr, g: &mut dyn FnMut(&Expr) -> bool, cache: &mut VisitedExprs) {
-        if cache.contains(e) {
-            return;
+/// `l₁ == l₂` on `String` and `ByteArray` literals.
+fn lit_beq(l1: &Literal, l2: &Literal) -> bool {
+    use lean_obj::Value as _;
+    match (l1.view(), l2.view()) {
+        (LiteralView::StrVal { val: s1 }, LiteralView::StrVal { val: s2 }) => {
+            s1.as_str() == s2.as_str()
         }
-        if g(e) {
-            match e.view() {
-                ExprView::ForallE {
-                    binder_type, body, ..
-                }
-                | ExprView::Lam {
-                    binder_type, body, ..
-                } => {
-                    visit(binder_type, g, cache);
-                    visit(body, g, cache);
-                }
-                ExprView::LetE {
-                    r#type,
-                    value,
-                    body,
-                    ..
-                } => {
-                    visit(r#type, g, cache);
-                    visit(value, g, cache);
-                    visit(body, g, cache);
-                }
-                ExprView::App { r#fn, arg } => {
-                    visit(r#fn, g, cache);
-                    visit(arg, g, cache);
-                }
-                ExprView::Mdata { expr, .. } => visit(expr, g, cache),
-                ExprView::Proj { r#struct, .. } => visit(r#struct, g, cache),
-                _ => {}
-            }
+        (LiteralView::ByteArrayVal { val: b1 }, LiteralView::ByteArrayVal { val: b2 }) => {
+            lean_obj::LByteArray::cast_ref(b1.obj()).as_slice()
+                == lean_obj::LByteArray::cast_ref(b2.obj()).as_slice()
         }
-        cache.insert(e);
+        (LiteralView::NatVal { val: n1 }, LiteralView::NatVal { val: n2 }) => n1 == n2,
+        _ => false,
     }
-    visit(e, g, &mut VisitedExprs::default());
-}
-
-/// `hasMinStrLits e`: at least `minStrLits` different `String` literals with a code occur in `e`.
-fn has_min_str_lits(e: &Expr) -> bool {
-    let mut lits: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for_each_expr_prime(e, &mut |e| {
-        if lits.len() >= MIN_STR_LITS {
-            return false;
-        }
-        if has_str_lit_code(e) {
-            let s = str_lit_of(e).expect("a string literal");
-            lits.insert(s.as_str().to_string());
-        }
-        true
-    });
-    lits.len() >= MIN_STR_LITS
-}
-
-/// `collectStrLits e`: the `String` literals with a code occurring in `e`, without duplicates, in
-/// traversal order.
-fn collect_str_lits(e: &Expr) -> Vec<String> {
-    let mut lits: Vec<String> = Vec::new();
-    let mut visited: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for_each_expr_prime(e, &mut |e| {
-        if has_str_lit_code(e)
-            && let Some(s) = str_lit_of(e)
-        {
-            let s = s.as_str().to_string();
-            if visited.insert(s.clone()) {
-                lits.push(s);
-            }
-        }
-        true
-    });
-    lits
 }
 
 /// `Expr.cleanupAnnotations e`, the discriminant of `let_expr`/`match_expr`.
@@ -334,11 +247,6 @@ fn mk_eq1(alpha: Expr, a: Expr, b: Expr) -> Expr {
     )
 }
 
-/// `mkStrLit s`.
-fn mk_str_lit(s: &str) -> Expr {
-    crate::data::vocab::expr::mk_str_lit(lean_obj::LString::new(s))
-}
-
 /// The value of a definition or theorem (`ConstantInfo.value?` without opaque definitions).
 fn const_value_q(ci: &lean_types::lean::declaration::ConstantInfo) -> Option<Expr> {
     crate::data::vocab::declaration::value_q(ci.clone(), false)
@@ -346,145 +254,32 @@ fn const_value_q(ci: &lean_types::lean::declaration::ConstantInfo) -> Option<Exp
         .cloned()
 }
 
-/// `getStrLitCodes matchDeclName`: the codes of the `String` literals of the matcher's definition
-/// (only those with at most `256` characters), empty when there are fewer than `minStrLits`
-/// different ones. They are computed once, in the auxiliary theorem
-/// `matchDeclName.strLitCodes : code "a" = n₁ ∧ code "b" = n₂ ∧ …` (private), and each proof is a
-/// projection of it.
-fn get_str_lit_codes(_m: &mut MetaM<'_>, _match_decl_name: &Name) -> R<StrLitCodes> {
-    // Lean v4.38: `String.Internal.code` was removed; distinct `String` and `ByteArray` literals
-    // are proved distinct directly via `mkStringLitNeProof` / `mkByteArrayLitNeProof`.
-    Ok(StrLitCodes::new())
-}
-
-#[allow(dead_code)]
-fn get_str_lit_codes_legacy(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<StrLitCodes> {
-    let Some(match_info) = get_matcher_info_core_q(&m.env(), match_decl_name) else {
-        return Ok(StrLitCodes::new());
-    };
-    if crate::meta_match::match_::matcher_info::num_alts(&match_info) < MIN_STR_LITS {
-        return Ok(StrLitCodes::new());
-    }
-    let ci = crate::core::rt::monad_env::get_const_info(m, match_decl_name.clone())?;
-    let Some(value) = const_value_q(&ci) else {
-        return Ok(StrLitCodes::new());
-    };
-    if !has_min_str_lits(&value) {
-        return Ok(StrLitCodes::new());
-    }
-    let thm_name = name_append(
-        &crate::core::modifiers::mk_private_name(&m.env(), match_decl_name.clone()),
-        STR_LIT_CODES.get(),
-    );
-    {
-        let value = lean_obj::Shared::new(value);
-        let thm_name2 = lean_obj::Shared::new(thm_name.clone());
-        let realize = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            let mk_fact = |lit: &str| -> (Expr, Expr) {
-                let (n, h) = crate::meta::string_lit_proof::mk_string_lit_code_proof(lit);
-                let code = Expr::app(mk_const0(STRING_INTERNAL_CODE.get()), mk_str_lit(lit));
-                (mk_eq1(mk_const0(NAT_NAME.get()), code, n), h)
-            };
-            let lits = collect_str_lits(value.get());
-            let (last, init) = lits.split_last().expect("at least `minStrLits` literals");
-            let (ty, val) = init.iter().rev().fold(mk_fact(last), |(ty, val), lit| {
-                let (fact, h) = mk_fact(lit);
-                (
-                    mk_and(fact.clone(), ty.clone()),
-                    mk_app_n(mk_const0(AND_INTRO.get()), &[fact, ty, h, val]),
-                )
-            });
-            add_decl(m, thm_decl(thm_name2.get().clone(), List::nil(), ty, val))
-                .map(|()| Obj::boxed(0))
-                .map_err(Value::into_obj)
-        });
-        crate::meta::realize::exports::realize_const(
-            m,
-            match_decl_name.clone(),
-            thm_name.clone(),
-            realize.into_obj(),
-        )?;
-    }
-    // The literals and their codes, from the statement of the theorem (`code lit = n`).
-    let get_code = |fact: &Expr| -> (String, Expr) {
-        match app_arg(&app_fn(fact)).view() {
-            ExprView::App { arg, .. } if str_lit_of(arg).is_some() => (
-                str_lit_of(arg)
-                    .expect("a string literal")
-                    .as_str()
-                    .to_string(),
-                app_arg(fact),
-            ),
-            _ => unreachable!("`strLitCodes` states `code lit = n`"),
-        }
-    };
-    let mut codes = StrLitCodes::new();
-    let thm_ci = crate::core::rt::monad_env::get_const_info(m, thm_name.clone())?;
-    let mut ty = crate::data::vocab::declaration::to_constant_val(&thm_ci)
-        .r#type()
-        .clone();
-    let mut proof = mk_const0(&thm_name);
-    loop {
-        let t = cleanup(&ty);
-        if !is_app_of_arity(&t, AND_NAME.get(), 2) {
-            break;
-        }
-        let (fact, rest) = (get_arg(&t, 0), get_arg(&t, 1));
-        let (lit, n) = get_code(&fact);
-        codes.insert(
-            lit,
-            (
-                n,
-                Expr::proj(AND_NAME.get().clone(), Nat::small(0), proof.clone()),
-            ),
-        );
-        ty = rest;
-        proof = Expr::proj(AND_NAME.get().clone(), Nat::small(1), proof);
-    }
-    let (lit, n) = get_code(&ty);
-    codes.insert(lit, (n, proof));
-    Ok(codes)
-}
-
-/// `mkStrLitNeProof codes a b s₁ s₂`: a proof of `¬ a = b` for the different `String` literals
-/// `a` (`s₁`) and `b` (`s₂`): their codes compared when both have one, else their characters at
-/// the first position where they differ (`mkStringLitNeProof`).
+/// `mkStrLitNeProof a b l₁ l₂`: a proof of `¬ a = b` for the `String` or `ByteArray` literals
+/// `a` (`l₁`) and `b` (`l₂`), which must be different (`mkStringLitNeProof`,
+/// `mkByteArrayLitNeProof`).
 fn mk_str_lit_ne_proof(
     m: &mut MetaM<'_>,
-    codes: &StrLitCodes,
     a: &Expr,
     b: &Expr,
-    s1: &str,
-    s2: &str,
+    l1: &Literal,
+    l2: &Literal,
 ) -> R<Expr> {
-    if let (Some((n1, h1)), Some((n2, h2))) = (codes.get(s1), codes.get(s2)) {
-        let h = mk_app_n(
-            mk_const(
-                EQ_REFL.get().clone(),
-                list(vec![lean_types::lean::level::Level::succ(
-                    lean_types::lean::level::Level::zero(),
-                )]),
-            ),
-            &[mk_const0(BOOL_NAME.get()), mk_const0(BOOL_FALSE.get())],
-        );
-        return Ok(mk_app_n(
-            mk_const0(STRING_INTERNAL_NE_OF_CODE.get()),
-            &[
-                a.clone(),
-                b.clone(),
-                n1.clone(),
-                n2.clone(),
-                h1.clone(),
-                h2.clone(),
-                h,
-            ],
-        ));
-    }
-    // `mkCharNeProof`.
-    let p = crate::meta::string_lit_proof::mk_string_lit_ne_proof(m, s1, s2)?;
+    let (proof, ty) = match (l1.view(), l2.view()) {
+        (LiteralView::StrVal { val: s1 }, LiteralView::StrVal { val: s2 }) => (
+            crate::meta::string_lit_proof::mk_string_lit_ne_proof(m, s1.as_str(), s2.as_str())?,
+            mk_const0(STRING_NAME.get()),
+        ),
+        (LiteralView::ByteArrayVal { val: b1 }, LiteralView::ByteArrayVal { val: b2 }) => (
+            crate::meta::string_lit_proof::mk_byte_array_lit_ne_proof(b1.clone(), b2.clone()),
+            mk_const0(BYTE_ARRAY_NAME.get()),
+        ),
+        _ => {
+            return throw_error(m, m!("unexpected literals ", a.clone(), " and ", b.clone()));
+        }
+    };
     Ok(crate::meta::app_builder::mk_expected_prop_hint(
-        p,
-        mk_not(mk_eq1(mk_const0(STRING_NAME.get()), a.clone(), b.clone())),
+        proof,
+        mk_not(mk_eq1(ty, a.clone(), b.clone())),
     ))
 }
 
@@ -493,13 +288,10 @@ fn beta1(f: &Expr, a: &Expr) -> Expr {
     crate::data::vocab::expr2::beta(f.clone(), LArray::from_vec(vec![a.clone()]))
 }
 
-/// `rwStringLitDite? codes mvarId`: a goal `dite (a = b) t e = rhs` on `String` literals `a`, `b`
-/// rewritten to the selected branch (distinct literals proved distinct by `mkStrLitNeProof`).
-fn rw_string_lit_dite_q(
-    m: &mut MetaM<'_>,
-    codes: &StrLitCodes,
-    mvar_id: &MVarId,
-) -> R<Option<MVarId>> {
+/// `rwStringLitDite? mvarId`: a goal `dite (a = b) t e = rhs` on `String` or `ByteArray` literals
+/// `a`, `b` rewritten to the selected branch (distinct literals proved distinct by
+/// `mkStrLitNeProof`; reducing the `DecidableEq` instance instead compares them byte by byte).
+fn rw_string_lit_dite_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Option<MVarId>> {
     m.with_mvar_context(mvar_id, |m| {
         let target = get_mvar_type(m, mvar_id)?;
         if !is_app_of_arity(&target, EQ_NAME.get(), 3) {
@@ -523,15 +315,15 @@ fn rw_string_lit_dite_q(
             return Ok(None);
         }
         let (a, b) = (get_arg(&c_clean, 1), get_arg(&c_clean, 2));
-        let Some(s1) = str_lit_of(&a) else {
+        let Some(s1) = get_str_lit_q(&a) else {
             return Ok(None);
         };
-        let Some(s2) = str_lit_of(&b) else {
+        let Some(s2) = get_str_lit_q(&b) else {
             return Ok(None);
         };
         let us = const_levels(&dite);
         let tag = get_tag(m, mvar_id)?;
-        if s1.as_str() == s2.as_str() {
+        if lit_beq(&s1, &s2) {
             let hc = mk_eq_refl(m, a.clone())?;
             let proof = mk_app_n(
                 mk_const(DITE_EQ_LEFT.get().clone(), us),
@@ -543,7 +335,7 @@ fn rw_string_lit_dite_q(
             assign(m, mvar_id, val);
             Ok(Some(mvar_id_of(&mvar_new)))
         } else {
-            let hc = mk_str_lit_ne_proof(m, codes, &a, &b, s1.as_str(), s2.as_str())?;
+            let hc = mk_str_lit_ne_proof(m, &a, &b, &s1, &s2)?;
             // The new goal is `e hc = rhs`, under the binder `dite_eq_of_not` expects without
             // abstracting `hc` (`e h` and `e hc` are definitionally equal by proof irrelevance).
             let new_ty = mk_eq(m, beta1(&e, &hc), rhs.clone())?;
@@ -663,15 +455,15 @@ fn strip_discr_eq_proofs(m: &mut MetaM<'_>, match_decl_name: &Name, mvar_id: MVa
 }
 
 /// `StrLitChain` (private): a matcher whose definition starts with a chain of tests on `String`
-/// literals `dite (x = "a₁") (Eq.ndrec_symm (alt₁ ())) fun _ => dite (x = "a₂") … e`, `x` its only
-/// discriminant.
+/// (or `ByteArray`) literals `dite (x = "a₁") (Eq.ndrec_symm (alt₁ ())) fun _ => dite (x = "a₂")
+/// … e`, `x` its only discriminant.
 struct StrLitChain {
     /// The number of arguments of the matcher.
     arity: usize,
     /// The position of the discriminant in the arguments of the matcher.
     discr_pos: usize,
     /// The literals tested by the chain.
-    lits: Vec<String>,
+    lits: Vec<Literal>,
     /// `alt_pos[i]`: the position, in the arguments of the matcher, of the alternative for
     /// `lits[i]`.
     alt_pos: Vec<usize>,
@@ -733,7 +525,7 @@ fn get_str_lit_chain_q(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Option<St
     }
     // `e` is under `arity + lits.len()` binders: the matcher's arguments, then one hypothesis per
     // failed test (the bound variables with index smaller than `lits.len()`).
-    let mut lits: Vec<String> = Vec::new();
+    let mut lits: Vec<Literal> = Vec::new();
     let mut alt_pos: Vec<usize> = Vec::new();
     loop {
         let depth = arity + lits.len();
@@ -753,7 +545,7 @@ fn get_str_lit_chain_q(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Option<St
             break;
         }
         let (motive, mm) = (get_arg(&t, 2), get_arg(&t, 3));
-        let Some(lit) = str_lit_of(&v) else {
+        let Some(lit) = get_str_lit_q(&v) else {
             break;
         };
         let ExprView::Lam { body: rest, .. } = e2.view() else {
@@ -783,7 +575,7 @@ fn get_str_lit_chain_q(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Option<St
         {
             break;
         }
-        lits.push(lit.as_str().to_string());
+        lits.push(lit);
         alt_pos.push(depth - 1 - alt_idx);
         e = rest.clone();
     }
@@ -986,9 +778,8 @@ fn prove_using_str_lit_chain_q(
             ))
         };
         match a.view() {
-            ExprView::Lit { .. } if str_lit_of(&a).is_some() => {
-                let lit = str_lit_of(&a).expect("a string literal");
-                let Some(i) = chain.lits.iter().position(|l| l == lit.as_str()) else {
+            ExprView::Lit { a0: lit } => {
+                let Some(i) = chain.lits.iter().position(|l| lit_beq(l, lit)) else {
                     return Ok(false);
                 };
                 let expected =
@@ -997,16 +788,8 @@ fn prove_using_str_lit_chain_q(
                     return Ok(false);
                 }
                 let mut proof = mk_chain_thm(m)?;
-                // The first case does not need the codes of the literals.
-                let codes = if i == 0 {
-                    StrLitCodes::new()
-                } else {
-                    get_str_lit_codes(m, match_decl_name)?
-                };
-                for j in 0..i {
-                    let lit2 = &chain.lits[j];
-                    let ne =
-                        mk_str_lit_ne_proof(m, &codes, &a, &mk_str_lit(lit2), lit.as_str(), lit2)?;
+                for lit2 in &chain.lits[..i] {
+                    let ne = mk_str_lit_ne_proof(m, &a, &Expr::lit(lit2.clone()), lit, lit2)?;
                     proof = Expr::app(Expr::proj(AND_NAME.get().clone(), Nat::small(1), proof), ne);
                 }
                 let refl = mk_eq_refl(m, a.clone())?;
@@ -1026,9 +809,9 @@ fn prove_using_str_lit_chain_q(
                 if rhs != expected {
                     return Ok(false);
                 }
-                // The hypotheses `a = "aᵢ" → False`.
-                let mut hyps: std::collections::HashMap<String, Expr> =
-                    std::collections::HashMap::new();
+                // The hypotheses `a = "aᵢ" → False` (`Std.HashMap Literal Expr`: a later
+                // hypothesis for the same literal replaces an earlier one).
+                let mut hyps: Vec<(Literal, Expr)> = Vec::new();
                 for local_decl in lctx_decls(m.lctx()) {
                     let ExprView::ForallE {
                         binder_type: d,
@@ -1043,16 +826,20 @@ fn prove_using_str_lit_chain_q(
                         continue;
                     }
                     let (x, v) = (get_arg(&d, 1), get_arg(&d, 2));
-                    let Some(lit) = str_lit_of(&v) else {
+                    let Some(lit) = get_str_lit_q(&v) else {
                         continue;
                     };
                     if x == a && is_const_of(b, FALSE.get()) {
-                        hyps.insert(lit.as_str().to_string(), local_decl_to_expr(&local_decl));
+                        let h = local_decl_to_expr(&local_decl);
+                        match hyps.iter_mut().find(|(l, _)| lit_beq(l, &lit)) {
+                            Some(slot) => slot.1 = h,
+                            None => hyps.push((lit, h)),
+                        }
                     }
                 }
                 let mut hs = Vec::with_capacity(chain.lits.len());
                 for lit in &chain.lits {
-                    let Some(h) = hyps.get(lit) else {
+                    let Some((_, h)) = hyps.iter().find(|(l, _)| lit_beq(l, lit)) else {
                         return Ok(false);
                     };
                     hs.push(h.clone());
@@ -1137,9 +924,8 @@ fn prove_cond_eq_thm_unfold_and_prove(
         name_eq_closure(match_decl_name),
     )?;
     let mvar_id = crate::meta::meta_tactic::refl::exports::heq_of_eq(m, mvar_id)?;
-    let codes = get_str_lit_codes(m, match_decl_name)?;
     let mvar_id = strip_discr_eq_proofs(m, match_decl_name, mvar_id)?;
-    prove_cond_eq_thm_go(m, match_decl_name, &codes, mvar_id, 0)
+    prove_cond_eq_thm_go(m, match_decl_name, mvar_id, 0)
 }
 
 fn whnf_core_closure() -> Obj {
@@ -1152,11 +938,10 @@ fn whnf_core_closure() -> Obj {
     .into_obj()
 }
 
-/// `proveCondEqThm.go codes mvarId depth`.
+/// `proveCondEqThm.go mvarId depth`.
 fn prove_cond_eq_thm_go(
     m: &mut MetaM<'_>,
     match_decl_name: &Name,
-    codes: &StrLitCodes,
     mvar_id: MVarId,
     depth: usize,
 ) -> R<()> {
@@ -1166,7 +951,7 @@ fn prove_cond_eq_thm_go(
         let mv = &mvar_id;
         let subgoals: Vec<MVarId> = or_else(
             m,
-            |m| match rw_string_lit_dite_q(m, codes, mv)? {
+            |m| match rw_string_lit_dite_q(m, mv)? {
                 Some(g) => Ok(vec![g]),
                 None => throw_error(m, m!("no `String` literal `dite`")),
             },
@@ -1211,7 +996,7 @@ fn prove_cond_eq_thm_go(
             ),
         )?;
         for s in subgoals {
-            prove_cond_eq_thm_go(m, match_decl_name, codes, s, depth + 1)?;
+            prove_cond_eq_thm_go(m, match_decl_name, s, depth + 1)?;
         }
         Ok(())
     })
@@ -2236,10 +2021,6 @@ pub mod exports {
         mvar_id: MVarId,
     ) -> R<()> {
         super::prove_cond_eq_thm_unfold_and_prove(m, &match_decl_name, &mvar_id)
-    }
-
-    pub fn has_str_lit_code(e: &Expr) -> bool {
-        super::has_str_lit_code(e)
     }
 
     #[lean_obj::lean_export(

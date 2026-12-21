@@ -57,7 +57,8 @@ pub fn simp_if_q(
 /// `tryContradiction mvarId`: `contradictionCore` with disequality generation.
 #[lean_obj::lean_export("Lean.Elab.Eqns.tryContradiction", boxed)]
 pub fn try_contradiction(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-    let config = Config::mk(true, true, Nat::from_u64(16), true);
+    // `{ useDecide := false, genDiseq := true }` (Lean v4.38.0-rc2)
+    let config = Config::mk(false, true, Nat::from_u64(16), true);
     crate::tactic::meta::tactic::contradiction::exports::contradiction_core(m, mvar_id, config)
 }
 

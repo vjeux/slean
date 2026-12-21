@@ -158,7 +158,7 @@ pub fn unify_eq_q(
             let g = clear::clear(m, mvar_id, eq_fvar_id)?;
             return Ok(Some(result(g, subst, 0)));
         }
-        // `injection a b`: v4.38 `mkLitNeProof?` for distinct `String` / `ByteArray` literals.
+        // `injection a b`.
         if let Some(hne) = mk_lit_ne_proof_q(m, &a2, &b2)? {
             let target = get_type(m, mvar_id)?;
             let absurd = crate::meta::app_builder::exports::mk_absurd(
@@ -170,8 +170,8 @@ pub fn unify_eq_q(
             calls::assign(m, mvar_id, absurd);
             return Ok(None);
         }
-        if let Some(g) = injection_offset_q(m, mvar_id, eq_fvar_id, &a2, &b2)? {
-            return Ok(Some(result(g, subst, 1)));
+        if let Some(r) = injection_offset_q(m, mvar_id, eq_fvar_id, &a2, &b2)? {
+            return Ok(r.map(|g| result(g, subst, 1)));
         }
         if crate::meta::dec_level::exports::is_constructor_app(m, a2.clone())?
             && crate::meta::dec_level::exports::is_constructor_app(m, b2.clone())?
@@ -215,65 +215,183 @@ pub fn unify_eq_q(
     })
 }
 
-/// `mkLitNeProof? a b` (v4.38): proves `a ≠ b` directly for distinct `String` or `ByteArray` literals.
+/// `mkLitNeProof? a b` (private): a proof of `¬ a = b` when `a` and `b` are different literals of
+/// the same type: `String` and `ByteArray` (`mkStringLitNeProof`, `mkByteArrayLitNeProof`), or a
+/// numeral or character of type `Nat`, `Int`, `Char`, `Fin n`, `BitVec n`, `UInt8`–`UInt64` or
+/// `Int8`–`Int64` in its standard representation (`normLitValue`), proved by a theorem such as
+/// `Nat.ne_of_beq_eq_false` applied to `Eq.refl false`.
 fn mk_lit_ne_proof_q(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>> {
     use lean_types::lean::expr::LiteralView;
-    if let (ExprView::Lit { a0: la }, ExprView::Lit { a0: lb }) = (a.view(), b.view()) {
-        match (la.view(), lb.view()) {
-            (LiteralView::StrVal { val: s1 }, LiteralView::StrVal { val: s2 }) => {
-                if s1.as_str() == s2.as_str() {
-                    return Ok(None);
-                }
-                let thm = crate::core::rt::names::name(&[
-                    "String",
-                    "Internal",
-                    "ne_of_toByteArray_getAsNat!_beq_false",
-                ]);
-                if !crate::env::environment::contains(m.env(), thm, true) {
-                    return Ok(None);
-                }
-                let p = crate::meta::string_lit_proof::mk_string_lit_ne_proof(
-                    m,
-                    s1.as_str(),
-                    s2.as_str(),
-                )?;
-                return Ok(Some(p));
-            }
-            (LiteralView::ByteArrayVal { val: b1 }, LiteralView::ByteArrayVal { val: b2 }) => {
-                use lean_obj::Value as _;
-                let s1 = lean_obj::LByteArray::cast_ref(b1.obj()).as_slice();
-                let s2 = lean_obj::LByteArray::cast_ref(b2.obj()).as_slice();
-                if s1 == s2 {
-                    return Ok(None);
-                }
-                let thm = crate::core::rt::names::name(&[
-                    "ByteArray",
-                    "Internal",
-                    "ne_of_getAsNat!_beq_false",
-                ]);
-                if !crate::env::environment::contains(m.env(), thm, true) {
-                    return Ok(None);
-                }
-                let p = crate::meta::string_lit_proof::mk_byte_array_lit_ne_proof(
-                    b1.clone(),
-                    b2.clone(),
-                );
-                return Ok(Some(p));
-            }
-            _ => {}
+    let lit = |e: &Expr| match e.view() {
+        ExprView::Lit { a0 } => Some(a0.clone()),
+        _ => None,
+    };
+    let contains = |m: &mut MetaM<'_>, parts: &[&str]| {
+        crate::env::environment::contains(m.env(), crate::core::rt::names::name(parts), true)
+    };
+    if let Some(la) = lit(a)
+        && let LiteralView::StrVal { val: s1 } = la.view()
+    {
+        let lb = lit(b);
+        let Some(LiteralView::StrVal { val: s2 }) = lb.as_ref().map(|l| l.view()) else {
+            return Ok(None);
+        };
+        if s1.as_str() == s2.as_str() {
+            return Ok(None);
         }
+        // The theorem used in the proof is not available in the modules that precede its
+        // declaration.
+        if !contains(
+            m,
+            &[
+                "String",
+                "Internal",
+                "ne_of_toByteArray_getAsNat!_beq_false",
+            ],
+        ) {
+            return Ok(None);
+        }
+        let p = crate::meta::string_lit_proof::mk_string_lit_ne_proof(m, s1.as_str(), s2.as_str())?;
+        return Ok(Some(p));
     }
+    if let Some(la) = lit(a)
+        && let LiteralView::ByteArrayVal { val: b1 } = la.view()
+    {
+        let lb = lit(b);
+        let Some(LiteralView::ByteArrayVal { val: b2 }) = lb.as_ref().map(|l| l.view()) else {
+            return Ok(None);
+        };
+        use lean_obj::Value as _;
+        if lean_obj::LByteArray::cast_ref(b1.obj()).as_slice()
+            == lean_obj::LByteArray::cast_ref(b2.obj()).as_slice()
+        {
+            return Ok(None);
+        }
+        if !contains(m, &["ByteArray", "Internal", "ne_of_getAsNat!_beq_false"]) {
+            return Ok(None);
+        }
+        return Ok(Some(
+            crate::meta::string_lit_proof::mk_byte_array_lit_ne_proof(b1.clone(), b2.clone()),
+        ));
+    }
+    // A literal elaborated with a nonstandard instance, such as `(5 : UInt8)` with a local
+    // `OfNat UInt8 5`, may denote a different value: `neThm?` does not inspect the instance.
+    let na = crate::meta::lit_values::norm_lit_value(m, a)?;
+    let nb = crate::meta::lit_values::norm_lit_value(m, b)?;
+    if !(calls::expr_eqv(&na, a) && calls::expr_eqv(&nb, b)) {
+        return Ok(None);
+    }
+    let Some(thm) = ne_thm_q(m, a, b)? else {
+        return Ok(None);
+    };
+    let thm = crate::core::rt::names::name(&thm);
+    if !crate::env::environment::contains(m.env(), thm.clone(), true) {
+        return Ok(None);
+    }
+    let one = lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero());
+    let h = Expr::app(
+        Expr::app(
+            Expr::r#const(
+                crate::core::rt::names::name(&["Eq", "refl"]),
+                List::cons(one, List::nil()),
+            ),
+            Expr::r#const(crate::core::rt::names::name(&["Bool"]), List::nil()),
+        ),
+        Expr::r#const(
+            crate::core::rt::names::name(&["Bool", "false"]),
+            List::nil(),
+        ),
+    );
+    // The theorems for `Fin n` and `BitVec n` have `n` as their first argument.
+    let ty = m.infer_type(a.clone())?;
+    let ty = crate::meta::imports::whnf_r(m, ty)?;
+    let thm = match ty.view() {
+        ExprView::App { arg, .. } => Expr::app(Expr::r#const(thm, List::nil()), arg.clone()),
+        _ => Expr::r#const(thm, List::nil()),
+    };
+    Ok(Some(Expr::app(
+        Expr::app(Expr::app(thm, a.clone()), b.clone()),
+        h,
+    )))
+}
+
+/// `mkLitNeProof?.neThm?`: the theorem proving `a ≠ b` for different literals of a supported type.
+fn ne_thm_q(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Vec<&'static str>>> {
+    use crate::meta::lit_values as lv;
+    fn ne(differ: bool, thm: &[&'static str]) -> Option<Vec<&'static str>> {
+        differ.then(|| thm.to_vec())
+    }
+    if let Some(x) = lv::get_nat_value_q(m, a)? {
+        let Some(y) = lv::get_nat_value_q(m, b)? else {
+            return Ok(None);
+        };
+        return Ok(ne(x != y, &["Nat", "ne_of_beq_eq_false"]));
+    }
+    if let Some(x) = lv::get_int_value_q(m, a)? {
+        let Some(y) = lv::get_int_value_q(m, b)? else {
+            return Ok(None);
+        };
+        if x == y {
+            return Ok(None);
+        }
+        return Ok(Some(if x.to_nat() != y.to_nat() {
+            vec!["Int", "ne_of_toNat_beq_eq_false"]
+        } else {
+            vec!["Int", "ne_of_neg_toNat_beq_eq_false"]
+        }));
+    }
+    if let Some(x) = lv::get_char_value_q(m, a)? {
+        let Some(y) = lv::get_char_value_q(m, b)? else {
+            return Ok(None);
+        };
+        return Ok(ne(x != y, &["Char", "ne_of_toNat_beq_eq_false"]));
+    }
+    if let Some((n, x)) = lv::get_fin_value_q(m, a)? {
+        let Some((n2, y)) = lv::get_fin_value_q(m, b)? else {
+            return Ok(None);
+        };
+        return Ok(ne(n == n2 && x != y, &["Fin", "ne_of_val_beq_eq_false"]));
+    }
+    if let Some((n, x)) = lv::get_bit_vec_value_q(m, a)? {
+        let Some((n2, y)) = lv::get_bit_vec_value_q(m, b)? else {
+            return Ok(None);
+        };
+        return Ok(ne(
+            n == n2 && x != y,
+            &["BitVec", "ne_of_toNat_beq_eq_false"],
+        ));
+    }
+    macro_rules! fixed {
+        ($get:ident, $ty:literal) => {
+            if let Some(x) = lv::$get(m, a)? {
+                let Some(y) = lv::$get(m, b)? else {
+                    return Ok(None);
+                };
+                return Ok(ne(x != y, &[$ty, "ne_of_toNat_beq_eq_false"]));
+            }
+        };
+    }
+    fixed!(get_uint8_value_q, "UInt8");
+    fixed!(get_uint16_value_q, "UInt16");
+    fixed!(get_uint32_value_q, "UInt32");
+    fixed!(get_uint64_value_q, "UInt64");
+    fixed!(get_int8_value_q, "Int8");
+    fixed!(get_int16_value_q, "Int16");
+    fixed!(get_int32_value_q, "Int32");
+    fixed!(get_int64_value_q, "Int64");
     Ok(None)
 }
 
-/// `injectionOffset? a b`: `x + ka = y + kb` (or numerals) reduced by `Nat.Internal.elimOffset`.
+/// `injectionOffset? a b`: `none` if `a = b` is not an offset equality; else `x + ka = y + kb` (or
+/// numerals) reduced by `Nat.Internal.elimOffset` (`some (some g)`), or the goal closed when one
+/// side is `0` and the other `x + k` with `k` positive (`some none`).
 fn injection_offset_q(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     eq_fvar_id: &FVarId,
     a: &Expr,
     b: &Expr,
-) -> MetaResult<Option<MVarId>> {
+) -> MetaResult<Option<Option<MVarId>>> {
     let env = m.env();
     if !crate::env::environment::contains(env, ELIM_OFFSET.get().clone(), true) {
         return Ok(None);
@@ -285,7 +403,54 @@ fn injection_offset_q(
         return Ok(None);
     };
     if ka.is_zero() || kb.is_zero() {
-        return Ok(None);
+        // `x + k = 0` or `0 = x + k`, where `k` is positive: the goal is closed. `x + k` is
+        // definitionally equal to `Nat.succ (x + (k - 1))`.
+        let succ_ne_zero = crate::core::rt::names::name(&["Nat", "succ_ne_zero"]);
+        if !(crate::env::environment::contains(m.env(), succ_ne_zero.clone(), true)
+            && crate::env::environment::contains(
+                m.env(),
+                crate::core::rt::names::name(&["Ne", "symm"]),
+                true,
+            ))
+        {
+            return Ok(None);
+        }
+        let one = Nat::small(1);
+        let zero = Some(Nat::small(0));
+        let hne = if !ka.is_zero()
+            && crate::meta::offset::exports::eval_nat(m, b.clone())?
+                .get()
+                .cloned()
+                == zero
+        {
+            let xk = calls::mk_add(m, xa, crate::data::vocab::expr::mk_nat_lit(ka.sub(&one)))?;
+            Expr::app(Expr::r#const(succ_ne_zero, List::nil()), xk)
+        } else if !kb.is_zero()
+            && crate::meta::offset::exports::eval_nat(m, a.clone())?
+                .get()
+                .cloned()
+                == zero
+        {
+            let xk = calls::mk_add(m, xb, crate::data::vocab::expr::mk_nat_lit(kb.sub(&one)))?;
+            let h = Expr::app(Expr::r#const(succ_ne_zero, List::nil()), xk);
+            crate::meta::app_builder::exports::mk_app_m(
+                m,
+                crate::core::rt::names::name(&["Ne", "symm"]),
+                lean_obj::LArray::from_vec(vec![h]),
+            )?
+        } else {
+            // the default `noConfusion`
+            return Ok(None);
+        };
+        let target = get_type(m, mvar_id)?;
+        let absurd = crate::meta::app_builder::exports::mk_absurd(
+            m,
+            target,
+            Expr::fvar(eq_fvar_id.clone()),
+            hne,
+        )?;
+        calls::assign(m, mvar_id, absurd);
+        return Ok(Some(None));
     }
     let (x, y, k) = if ka < kb {
         let d = crate::data::vocab::expr::mk_nat_lit(nat_sub(&kb, &ka));
@@ -316,7 +481,7 @@ fn injection_offset_q(
     );
     calls::assign(m, mvar_id, val);
     let g = clear::try_clear(m, &mvar_id_of(&new_mvar), eq_fvar_id)?;
-    Ok(Some(g))
+    Ok(Some(Some(g)))
 }
 
 fn nat_sub(a: &Nat, b: &Nat) -> Nat {
