@@ -2290,3 +2290,111 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
         );
     }
 }
+
+/// spec 014 FR20: a malformed constant reference whose universe-level list is shorter (or longer)
+/// than the constant's `level_params` — including inside a `Proj` or `App` where `type_of` calls
+/// `const_type` before `check_v` runs `const_use` — must return a clean rejection instead of
+/// panicking in `subst_level` (`index out of bounds`).
+#[test]
+fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
+    use slean_term::decl::{DefinitionSafety, DefinitionVal, ReducibilityHints};
+    use slean_term::{BinderInfo, LevelId, LevelsId};
+
+    let store = Store::new();
+    let mut b = store.builder();
+    let n_u = b.mk_name_str(NameId::ANONYMOUS, "u");
+    let n_v = b.mk_name_str(NameId::ANONYMOUS, "v");
+    let n_poly = b.mk_name_str(NameId::ANONYMOUS, "Poly");
+    let n_s = b.mk_name_str(NameId::ANONYMOUS, "S");
+    let n_bad1 = b.mk_name_str(NameId::ANONYMOUS, "bad_proj_short");
+    let n_bad2 = b.mk_name_str(NameId::ANONYMOUS, "bad_app_short");
+    let n_bad3 = b.mk_name_str(NameId::ANONYMOUS, "bad_long");
+
+    let l0 = LevelId::ZERO;
+    let l1 = b.mk_succ(l0);
+    let lu = b.mk_param(n_u);
+    let lv = b.mk_param(n_v);
+    let sort_u = b.mk_sort(lu);
+    let sort_v = b.mk_sort(lv);
+    let prop = b.mk_sort(l0);
+    let type0 = b.mk_sort(l1);
+
+    // axiom Poly.{u, v} : Sort u -> Sort v
+    let poly_ty = b.mk_pi(NameId::ANONYMOUS, sort_u, sort_v, BinderInfo::Default);
+    let poly_decl = ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+        cval: ConstantVal {
+            name: n_poly,
+            level_params: vec![n_u, n_v],
+            ty: poly_ty,
+        },
+        is_unsafe: false,
+    }));
+
+    // Constant reference with only 1 level instead of 2 (`us.len() == 1 < 2 == level_params.len()`),
+    // wrapped in `Proj(S, 0, Poly.{0})` so `type_of` enters `const_type` directly before `const_use`.
+    let ls_one = b.intern_levels(&[l0]);
+    let ls_three = b.intern_levels(&[l0, l0, l0]);
+    let poly_short = b.mk_const(n_poly, ls_one);
+    let poly_long = b.mk_const(n_poly, ls_three);
+    let proj_short = b.mk_proj(n_s, 0, poly_short);
+    let app_short = b.mk_app(poly_short, prop);
+
+    let bad_cases = [
+        ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_bad1,
+                level_params: vec![],
+                ty: type0,
+            },
+            value: proj_short,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_bad1],
+        })),
+        ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_bad2,
+                level_params: vec![],
+                ty: type0,
+            },
+            value: app_short,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_bad2],
+        })),
+        ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_bad3,
+                level_params: vec![],
+                ty: type0,
+            },
+            value: poly_long,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_bad3],
+        })),
+    ];
+    drop(b);
+    let frozen = store.freeze();
+
+    for bad in bad_cases {
+        let decls = vec![poly_decl.clone(), bad];
+        for threads in [1, 4] {
+            let opts = CheckOptions {
+                threads,
+                ..CheckOptions::default()
+            };
+            let err = check_export_nbe(&frozen, &decls, &opts)
+                .result
+                .expect_err("mismatched universe level arity must be rejected without panicking");
+            assert!(
+                err.error
+                    .msg
+                    .contains("incorrect number of universe levels parameters"),
+                "unexpected error message: {}",
+                err.error.msg
+            );
+        }
+    }
+    let _ = LevelsId::EMPTY;
+}
