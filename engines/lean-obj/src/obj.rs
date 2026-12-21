@@ -169,11 +169,15 @@ impl Obj {
     /// is never updated again and it is never freed, so any thread may share it as is (spec 017
     /// DEC-9: a pack's objects, built once a process and kept). Objects already persistent end
     /// the walk, so marking an object whose children are persistent visits it alone.
+    #[inline]
     pub fn mark_persistent(&self) {
-        if !self.is_scalar() {
-            // SAFETY: a live object `self` holds a reference to; a persistent object is only
-            // never counted nor freed, which every holder of a reference to it tolerates.
-            unsafe { slean_rt::lean::lean_mark_persistent(self.ptr) }
+        // SAFETY: a live object `self` holds a reference to (or a scalar); a persistent object is
+        // only never counted nor freed, which every holder of a reference to it tolerates. A node
+        // over persistent fields is marked inline (spec 010 FR63), any other walked.
+        unsafe {
+            if !self.is_scalar() && !slean_rt::lean::lean_mark_persistent_node(self.ptr) {
+                slean_rt::lean::lean_mark_persistent(self.ptr)
+            }
         }
     }
 

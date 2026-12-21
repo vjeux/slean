@@ -668,25 +668,40 @@ unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res 
     lean_box(0)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
-    // spec 010 FR63: a constructor whose object fields are all scalars or persistent (one built
-    // bottom-up from persistent parts, as a pack's terms are, each marked as it is stored) takes
-    // the persistent count alone, without the walk and its stack.
+/// spec 010 FR63: marks `o` persistent alone when it is a constructor whose object fields are all
+/// scalars or persistent (one built bottom-up from persistent parts, as a pack's terms are, each
+/// marked as it is stored), without [`lean_mark_persistent`]'s walk and its stack; whether it did
+/// (else `o` is a scalar, persistent already, or needs the walk). Inlined into its callers, so
+/// such a node costs a check of its fields and one store, not a call.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+#[inline(always)]
+pub unsafe fn lean_mark_persistent_node(o: *mut lean_object) -> bool {
     // SAFETY: O1: `o` is a scalar or live (the caller's), and so is each field of a live
     // constructor; zeroing its count makes it persistent, which nothing frees afterwards.
     unsafe {
-        if !lean_is_scalar(o) && lean_has_rc(o) && lean_ptr_tag(o) <= LeanMaxCtorTag {
-            let it = lean_ctor_obj_cptr(o);
-            let fields = lean_ctor_num_objs(o) as usize;
-            if (0..fields).all(|i| {
-                let c = *it.add(i);
-                lean_is_scalar(c) || !lean_has_rc(c)
-            }) {
-                lean_internal_set_rc(o, 0);
-                return;
-            }
+        if lean_is_scalar(o) || !lean_has_rc(o) || lean_ptr_tag(o) > LeanMaxCtorTag {
+            return false;
         }
+        let it = lean_ctor_obj_cptr(o);
+        let fields = lean_ctor_num_objs(o) as usize;
+        if (0..fields).all(|i| {
+            let c = *it.add(i);
+            lean_is_scalar(c) || !lean_has_rc(c)
+        }) {
+            lean_internal_set_rc(o, 0);
+            return true;
+        }
+        false
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
+    // SAFETY: the caller's contract (a scalar or a live object it holds).
+    if unsafe { lean_mark_persistent_node(o) } {
+        return;
     }
     let mut todo = Todo::new(o);
     while let Some(o) = todo.pop() {
