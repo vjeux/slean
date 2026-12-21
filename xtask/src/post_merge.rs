@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -27,7 +27,8 @@ pub const USAGE: &str =
       more files in rotation twice each, comparing their outputs byte for byte (spec 004 FR59;
       `--no-determinism` skips it), and runs the oracle's heartbeats corpus, failing on any command
       charging more than twice Lean's heartbeats (spec 004 FR61, spec 040 FR90; `--no-heartbeats`
-      skips it). Exits 1 on new
+      skips it), and runs the multi-session stress with the cycle's toolchain (`cargo xtask
+      session-stress`, spec 004 FR62, spec 044 FR31; `--no-session-stress` skips it). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -545,6 +546,26 @@ fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
 pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
+}
+
+/// spec 004 FR62: the cycle's multi-session stress: `cargo xtask session-stress` (spec 044 FR31:
+/// a generated package of 144 modules built module by module, then three times in one
+/// `lake build` at 48 threads, every module's outputs identical across all four builds) with the
+/// cycle's toolchain; its line, failing when the stress fails (its builds' logs are kept in
+/// target/session-stress).
+fn session_stress_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    let ok = xtask(root, &["session-stress"])?;
+    let secs = t.elapsed().as_secs();
+    if ok {
+        Ok(format!(
+            "post-merge: {head}: session-stress PASS in {secs} s (spec 044 FR31: every module's outputs identical across the solo and the parallel builds)"
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: session-stress FAIL in {secs} s (spec 044 FR31; the builds' logs are kept in target/session-stress)"
+        ))
+    }
 }
 
 /// spec 004 FR61: the cycle's heartbeat-ratio check: the oracle's heartbeats corpus (its sample of
@@ -1192,6 +1213,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
+    // spec 004 FR62: the multi-session stress (spec 044 FR31) with the cycle's toolchain.
+    let stress = if args.iter().any(|a| a == "--no-session-stress") {
+        Ok(String::new())
+    } else {
+        session_stress_check(&root, &head)
+    };
+    match &stress {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -1267,6 +1299,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     canary?;
     memcheck?;
     heartbeats?;
+    stress?;
     windows?;
     determinism?;
     versions?;
