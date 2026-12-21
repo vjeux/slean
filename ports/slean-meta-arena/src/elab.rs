@@ -3042,13 +3042,63 @@ fn unassigned_target_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> O
     }
 }
 
-/// `synthesizeInstMVarCore` (`TermElabM.lean:1232`) on the session's instance argument
-/// `es.inst_mvars[i]`, unless resolved: whether it is now. One still unassigned (or redirected,
-/// `?m := ?n` by `assign::check_mvar` restricting its local context: `?n`) is synthesized; one
-/// already assigned (by `propagateExpectedType` or an argument's unification, e.g.
-/// `?inst := @instProdMS β MyReal mβ ?mγ` in `Mathlib.Probability.Kernel.Disintegration.StandardBorel`)
-/// gets an instance synthesized for its type and unified with its value (`oldVal =?= val`), which
-/// solves the metavariables inside it, a non-defeq diamond declining to Lean's error.
+/// What [`synthesize_inst_core`] made of an instance metavariable.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InstOutcome {
+    /// Synthesized (and unified with its value when it had one).
+    Resolved,
+    /// The search is stuck: tried again later.
+    Stuck,
+    /// No instance: Lean's `failed to synthesize`.
+    Failed,
+}
+
+/// `synthesizeInstMVarCore` (`TermElabM.lean:1232`) on the instance metavariable `m`. One still
+/// unassigned (or redirected, `?m := ?n` by `assign::check_mvar` restricting its local context:
+/// `?n`) is synthesized; one already assigned (by `propagateExpectedType` or an argument's
+/// unification, e.g. `?inst := @instProdMS β MyReal mβ ?mγ` in
+/// `Mathlib.Probability.Kernel.Disintegration.StandardBorel`, or by closing a binder, `?n x`) gets
+/// an instance synthesized for its type and unified with its value (`oldVal =?= val`), which solves
+/// the metavariables inside it, a non-defeq diamond declining to Lean's error.
+fn synthesize_inst_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<InstOutcome> {
+    if let Some(target) = unassigned_target_mvar(chk, m) {
+        let r = C::synth_inst_mvar_core(chk, target)?;
+        return Ok(
+            if r == crate::InstSynth::Assigned && unassigned_target_mvar(chk, target).is_none() {
+                InstOutcome::Resolved
+            } else if r == crate::InstSynth::Failed {
+                InstOutcome::Failed
+            } else {
+                InstOutcome::Stuck
+            },
+        );
+    }
+    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+        return Ok(InstOutcome::Resolved);
+    };
+    let ty = inst(chk, d.ty);
+    if matches!(chk.st.expr_view(ty), ExprView::MVar(_)) {
+        return Ok(InstOutcome::Stuck);
+    }
+    let cp = chk.ctx.mctx().checkpoint();
+    if let (crate::InstSynth::Assigned, Some(val)) = C::synth_inst_value(chk, m)? {
+        let old_val = inst(chk, m);
+        let val = inst(chk, val);
+        if defeq::is_def_eq(chk, old_val, val)? {
+            return Ok(InstOutcome::Resolved);
+        }
+        chk.ctx.mctx_mut().rollback(cp);
+        if !chk.st.expr(old_val).has_mvar() && !chk.st.expr(val).has_mvar() {
+            return decline("synthesize_inst_mvars: synthesized instance not defeq to inferred");
+        }
+    } else {
+        chk.ctx.mctx_mut().rollback(cp);
+    }
+    Ok(InstOutcome::Stuck)
+}
+
+/// [`synthesize_inst_core`] on the session's instance argument `es.inst_mvars[i]`, unless resolved:
+/// whether it is now.
 fn try_synthesize_inst_at<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -3058,41 +3108,17 @@ fn try_synthesize_inst_at<C: ArenaCtx>(
         return Ok(false);
     }
     let m = es.inst_mvars[i];
-    if let Some(target) = unassigned_target_mvar(chk, m) {
-        let r = C::synth_inst_mvar_core(chk, target)?;
-        if r == crate::InstSynth::Assigned && unassigned_target_mvar(chk, target).is_none() {
+    match synthesize_inst_core(chk, m)? {
+        InstOutcome::Resolved => {
             es.inst_resolved[i] = true;
             es.pending_done.insert(m);
-            return Ok(true);
+            Ok(true)
         }
-        es.inst_failed[i] = r == crate::InstSynth::Failed;
-        return Ok(false);
-    }
-    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-        es.inst_resolved[i] = true;
-        return Ok(false);
-    };
-    let ty = inst(chk, d.ty);
-    if matches!(chk.st.expr_view(ty), ExprView::MVar(_)) {
-        return Ok(false);
-    }
-    let cp = chk.ctx.mctx().checkpoint();
-    if let (crate::InstSynth::Assigned, Some(val)) = C::synth_inst_value(chk, m)? {
-        let old_val = inst(chk, m);
-        let val = inst(chk, val);
-        if defeq::is_def_eq(chk, old_val, val)? {
-            es.inst_resolved[i] = true;
-            es.pending_done.insert(m);
-            return Ok(true);
+        outcome => {
+            es.inst_failed[i] = outcome == InstOutcome::Failed;
+            Ok(false)
         }
-        chk.ctx.mctx_mut().rollback(cp);
-        if !chk.st.expr(old_val).has_mvar() && !chk.st.expr(val).has_mvar() {
-            return decline("synthesize_inst_mvars: synthesized instance not defeq to inferred");
-        }
-    } else {
-        chk.ctx.mctx_mut().rollback(cp);
     }
-    Ok(false)
 }
 
 /// Each of the session's instance arguments from `from` on tried once ([`try_synthesize_inst_at`]):
@@ -3185,11 +3211,11 @@ pub(crate) fn mk_inst_mvar_pending<C: ArenaCtx>(
 }
 
 /// Whether the pending instance `es.pending[k]` is assigned now.
-fn pending_resolved<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &ElabState, k: usize) -> bool {
+fn pending_resolved(es: &ElabState, k: usize) -> bool {
     let p = es.pending[k];
     match p.arg {
         Some(i) => es.inst_resolved[i],
-        None => unassigned_target_mvar(chk, p.mvar).is_none(),
+        None => es.pending_done.contains(&p.mvar),
     }
 }
 
@@ -3234,7 +3260,7 @@ fn synthesize_pending_at<C: ArenaCtx>(
     loop {
         let mut progress = false;
         for &k in ks {
-            if pending_resolved(chk, es, k) {
+            if pending_resolved(es, k) {
                 continue;
             }
             let p = es.pending[k];
@@ -3247,22 +3273,27 @@ fn synthesize_pending_at<C: ArenaCtx>(
                         );
                     }
                 }
-                None => {
-                    if let Some(target) = unassigned_target_mvar(chk, p.mvar) {
-                        C::synth_inst_mvar(chk, target)?;
-                    }
-                    if unassigned_target_mvar(chk, p.mvar).is_none() {
+                // A literal's (`mkInstMVar`), assigned since or not (closing a binder abstracts
+                // it, `?n x`).
+                None => match synthesize_inst_core(chk, p.mvar)? {
+                    InstOutcome::Resolved => {
                         es.pending_done.insert(p.mvar);
                         progress = true;
                     }
-                }
+                    InstOutcome::Failed => {
+                        return decline(
+                            "synthesizeSyntheticMVars: a literal's instance Lean fails to synthesize",
+                        );
+                    }
+                    InstOutcome::Stuck => {}
+                },
             }
         }
         if !progress {
             break;
         }
     }
-    if all && ks.iter().any(|&k| !pending_resolved(chk, es, k)) {
+    if all && ks.iter().any(|&k| !pending_resolved(es, k)) {
         return decline("synthesize_pending_insts: an instance left pending");
     }
     Ok(())
