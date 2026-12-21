@@ -517,7 +517,6 @@ struct LowerCtx {
     check_deprecated: bool,
     save_rec_app_syntax: bool,
     heed_elab_as_elim: bool,
-    section_fvars_empty: bool,
     /// `m.state().pending_m_vars()` is empty at entry: forms whose Lean elaborator drains the
     /// global `syntheticMVars` queue (`binop%`/`binrel%`/`unop%` via `Op.toTree` and `let`/`have`
     /// via `withSynthesize`) decline when pending synthetic mvars exist so postponed elaborations
@@ -1182,7 +1181,6 @@ pub(crate) fn lower_term(
         use crate::elab::info_tree::main::InfoTreeM as _;
         m.get_info_state().enabled()
     };
-    let section_fvars_empty = m.ctx().section_f_vars().as_obj().unbox() == Some(1);
     let synthetic_mvars_empty = {
         use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
         m.with_state(|s| s.pending_m_vars().iter().next().is_none())
@@ -1193,7 +1191,6 @@ pub(crate) fn lower_term(
         check_deprecated: m.ctx().check_deprecated(),
         save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
         heed_elab_as_elim: m.ctx().heed_elab_as_elim(),
-        section_fvars_empty,
         synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
@@ -2252,14 +2249,13 @@ fn lower_ident(
 
     // 2. Preresolved declarations from macro quotations (unambiguous single non-projected decl).
     if !preresolved.is_nil() {
-        if !ctx.section_fvars_empty {
-            return Ok(None);
-        }
         let mut single: Option<Name> = None;
         for p in preresolved.iter() {
             match p.view() {
                 PreresolvedView::Decl { n, fields } => {
-                    if !fields.is_nil() || single.is_some() {
+                    // `resolveName`: a section variable of that name, captured by the quotation,
+                    // shadows the declaration.
+                    if tem::section_fvar(m, n).is_some() || !fields.is_nil() || single.is_some() {
                         return Ok(None);
                     }
                     single = Some(n.clone());
