@@ -212,31 +212,6 @@ pub fn map_ext_contains<T: Value>(
     )
 }
 
-/// `Lean.registerParametricAttributeExt` (drops `log_writes` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn register_parametric_attribute_ext<T: Value>(
-    r#ref: Name,
-    preserve_order: bool,
-    filter_export: Obj,
-    log_writes: bool,
-) -> Result<
-    PersistentEnvExtension<
-        lean_types::Prod<Name, T>,
-        lean_types::Prod<Name, T>,
-        lean_types::Prod<lean_types::List<Name>, Obj>,
-    >,
-    IoError,
-> {
-    let _ = log_writes;
-
-    ::lean_obj::retype_result(crate::env::attributes::register_parametric_attribute_ext(
-        r#ref,
-        preserve_order,
-        filter_export,
-        log_writes,
-    ))
-}
-
 /// `Lean.EnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]
@@ -260,16 +235,6 @@ pub fn env_ext_modify_state<T: Value>(
         bump_gen,
         log,
     )
-}
-
-/// `Core.Context.optionFlags` (>= v4.36) or computed 10-bit flags from `ctx.options` (<= v4.35)
-/// (spec 036 FR4).
-#[inline]
-pub fn core_ctx_option_flags(ctx: &lean_types::lean::core_m::Context) -> u16 {
-    #[allow(unused_imports)]
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-
-    ctx.option_flags()
 }
 
 /// `Core.instMonadOptionsCoreM.checkedOptions ctx` (>= v4.36) or `ctx.options` (<= v4.35)

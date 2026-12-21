@@ -1152,16 +1152,6 @@ pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
     )
 }
 
-/// A file's snapshot tree, through its instance.
-pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
-    crate::elab::language::basic::to_snapshot_tree(
-        Value::from_obj(
-            crate::elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
-        ),
-        snap.clone().into_obj(),
-    )
-}
-
 fn name_str(n: &Name) -> String {
     slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), false)
         .as_str()
