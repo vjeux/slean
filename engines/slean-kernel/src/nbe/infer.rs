@@ -159,8 +159,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let steps = self.steps_taken();
         let t = self.infer_miss(e, &n, env, sub, infer_only)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
-        // for that declaration alone: it is kept for inference (spec 014 FR15).
-        let checked = !infer_only && self.mode_uses == mode_mark;
+        // for that declaration alone, and a query skips universe-parameter scope checks
+        // (`check_level` returns early when `self.query` is true), so neither may cache as
+        // `checked` (it still caches for inference-only queries, spec 014 FR15, FR20, FR29).
+        let checked = !infer_only && !self.query && self.mode_uses == mode_mark;
         let tag = if !checked || self.scoped == mark {
             LevelsId::EMPTY
         } else {
