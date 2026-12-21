@@ -855,7 +855,7 @@ impl PackMat {
         })
     }
 
-    /// Runs `f` with a builder over this pack (one at a time: the builder holds the memo).
+    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64).
     fn with<T>(&self, f: impl FnOnce(&mut Builder<'_>) -> Result<T, Error>) -> Result<T, Error> {
         let mut memo = self.memo.borrow_mut();
         let mut b = Builder {
@@ -865,7 +865,7 @@ impl PackMat {
             scratch: Default::default(),
             vscratch: Default::default(),
         };
-        f(&mut b)
+        slean_rt::alloc::persistent(|| f(&mut b))
     }
 
     /// The pack's [`PartIndex`].

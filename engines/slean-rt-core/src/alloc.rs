@@ -191,6 +191,12 @@ struct Heap {
     /// spec 010 FR18: when a sweep last gave memory back or could have ([`now_ms`]; a growing
     /// heap's sweep does not count), for [`collect_if_due`].
     swept_at: u32,
+    /// spec 010 FR64: a thread's heap's companion, the thread's persistent heap ([`persistent`]):
+    /// null until the thread first asks for it, and in a persistent heap.
+    companion: *mut Heap,
+    /// spec 010 FR64: whether this is a persistent heap, which holds the objects a thread makes
+    /// in [`persistent`] (objects never freed: an import's), apart from objects that die.
+    persistent: bool,
 }
 
 // The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
@@ -285,6 +291,8 @@ static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
     grown_since_sweep: 0,
     grown_since_declaration: 0,
     swept_at: 0,
+    companion: null_mut(),
+    persistent: false,
 });
 
 const fn empty_heap() -> *mut Heap {
@@ -1160,24 +1168,35 @@ impl Drop for WordGuard<'_> {
 }
 
 static ABANDONED: WordLock = WordLock::new(0);
+/// spec 010 FR64: the persistent heaps exited threads abandoned, which only another thread's
+/// persistent heap adopts (never a thread's heap: its pages would mix again).
+static ABANDONED_PERSISTENT: WordLock = WordLock::new(0);
 
-#[cold]
-unsafe fn init_heap() -> *mut Heap {
-    // SAFETY: I3: a heap adopted under `ABANDONED`'s lock (no other thread can take it), whose
-    // segments are retagged with this thread's id, or a fresh heap from the C library, fully
-    // written before it is installed in `TLS`.
+/// A heap for the calling thread: an abandoned one adopted (from [`ABANDONED_PERSISTENT`] for a
+/// persistent one, else [`ABANDONED`]), its segments retagged with this thread's id and what other
+/// threads freed into it since collected, else a fresh one from the C library.
+///
+/// # Safety
+/// The caller installs the heap as this thread's (or its companion) before anything else does.
+unsafe fn new_heap(persistent: bool) -> *mut Heap {
+    // SAFETY: I3: a heap adopted under its list's lock (no other thread can take it), or a fresh
+    // heap fully written before it is returned.
     unsafe {
         let tid = thread_id();
-        // Adopt an abandoned heap if there is one.
         let adopted = {
-            let mut head = ABANDONED.lock();
+            let list = if persistent {
+                &ABANDONED_PERSISTENT
+            } else {
+                &ABANDONED
+            };
+            let mut head = list.lock();
             let h = head.get() as *mut Heap;
             if !h.is_null() {
                 head.set((*h).abandoned_next as usize);
             }
             h
         };
-        let heap = if adopted.is_null() {
+        if adopted.is_null() {
             // from the C library: this allocator can be Rust's global allocator
             let h = libc::malloc(core::mem::size_of::<Heap>()) as *mut Heap;
             if h.is_null() {
@@ -1195,16 +1214,66 @@ unsafe fn init_heap() -> *mut Heap {
                 grown_since_sweep: 0,
                 grown_since_declaration: 0,
                 swept_at: now_ms(),
+                companion: null_mut(),
+                persistent,
             });
-            h
+            return h;
+        }
+        (*adopted).tid = tid;
+        for_each_segment(adopted, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
+        // what other threads freed into it since it was abandoned (its free pages' memory stays:
+        // this thread is about to allocate)
+        sweep_heap(adopted, Purge::No);
+        adopted
+    }
+}
+
+/// spec 010 FR64: runs `f` with the calling thread's small allocations (Lean objects and Rust's
+/// small blocks alike) coming from its persistent heap: a heap of its own, with its own pages, for
+/// the objects that are never freed (an import's, which `pack_read` builds persistent), so that
+/// they do not stay behind on the pages of objects that die (the object allocator's free blocks
+/// in pages that also hold live ones grew 7 MiB a module over an in-process build of FLT,
+/// perf-snapshot's census). The allocation paths do not change: the thread's heap is the
+/// persistent one while `f` runs. Blocks freed later are freed into it, as into any heap; a call
+/// inside another just runs `f`.
+pub fn persistent<R>(f: impl FnOnce() -> R) -> R {
+    let cur = TLS.with(|t| t.heap.get());
+    // SAFETY: I3: the calling thread's heap (installed first if it had none) and its companion,
+    // both live for the rest of the process and this thread's own until it exits; the thread's
+    // heap goes back when `f` returns or unwinds.
+    unsafe {
+        if cur != empty_heap() && (*cur).persistent {
+            return f();
+        }
+        let heap = if cur == empty_heap() {
+            init_heap()
         } else {
-            (*adopted).tid = tid;
-            for_each_segment(adopted, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
-            // what other threads freed into it since it was abandoned (its free pages' memory
-            // stays: this thread is about to allocate)
-            sweep_heap(adopted, Purge::No);
-            adopted
+            cur
         };
+        if (*heap).companion.is_null() {
+            (*heap).companion = new_heap(true);
+        }
+        let companion = (*heap).companion;
+        TLS.with(|t| t.heap.set(companion));
+        struct Back(*mut Heap);
+        impl Drop for Back {
+            fn drop(&mut self) {
+                let h = self.0;
+                let _ = TLS.try_with(|t| t.heap.set(h));
+            }
+        }
+        let _back = Back(heap);
+        f()
+    }
+}
+
+#[cold]
+unsafe fn init_heap() -> *mut Heap {
+    // SAFETY: I3: a heap adopted under `ABANDONED`'s lock (no other thread can take it), whose
+    // segments are retagged with this thread's id, or a fresh heap from the C library, fully
+    // written before it is installed in `TLS`.
+    unsafe {
+        let heap = new_heap(false);
         TLS.with(|t| t.heap.set(heap));
         // The heap is abandoned when the thread exits, after its thread-local destructors.
         #[cfg(unix)]
@@ -1256,12 +1325,24 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 /// than that stays, for a later call (an idle worker collects again after the delay). Does nothing
 /// on a thread that has not allocated.
 pub fn collect() -> bool {
+    sweep_own(Purge::Old)
+}
+
+/// Sweeps the calling thread's heap and its persistent heap (spec 010 FR64), if it has them:
+/// whether free memory younger than the delay stays.
+fn sweep_own(purge: Purge) -> bool {
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
         return false;
     }
-    // SAFETY: I3: the calling thread's own live heap.
-    unsafe { sweep_heap(heap, Purge::Old) }
+    // SAFETY: I3: the calling thread's own live heap and its companion, which only it sweeps (I2).
+    unsafe {
+        let mut pending = sweep_heap(heap, purge);
+        if !(*heap).companion.is_null() {
+            pending |= sweep_heap((*heap).companion, purge);
+        }
+        pending
+    }
 }
 
 /// spec 010 FR18: [`collect`], every free page's and empty segment's memory given back now, not
@@ -1270,12 +1351,7 @@ pub fn collect() -> bool {
 /// was just freed is not about to be used again. With the delay, a file worker kept 46 MiB of
 /// free pages resident across 16 edits of a Mathlib file (frontend's `heap_stats` census).
 pub fn collect_all_free() -> bool {
-    let heap = TLS.with(|t| t.heap.get());
-    if heap == empty_heap() {
-        return false;
-    }
-    // SAFETY: I3: the calling thread's own live heap.
-    unsafe { sweep_heap(heap, Purge::All) }
+    sweep_own(Purge::All)
 }
 
 /// spec 010 FR18: the least time between two sweeps of [`collect_if_due`].
@@ -1292,10 +1368,8 @@ pub fn collect_if_due() {
         return;
     }
     // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
-    unsafe {
-        if now_ms().wrapping_sub((*heap).swept_at) >= SWEEP_EVERY_MS {
-            sweep_heap(heap, Purge::Old);
-        }
+    if now_ms().wrapping_sub(unsafe { (*heap).swept_at }) >= SWEEP_EVERY_MS {
+        sweep_own(Purge::Old);
     }
 }
 
@@ -1718,12 +1792,22 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
 unsafe fn abandon_heap(heap: *mut Heap) {
     // SAFETY: I3: the exiting thread's own heap: swept while it still owns it (its free pages'
     // memory given back: nothing allocates from it until a later thread adopts it), then its
-    // segments lose their owner and the heap goes on the abandoned list under that list's lock.
+    // segments lose their owner and the heap goes on its abandoned list under that list's lock;
+    // its companion (spec 010 FR64) first, on the persistent heaps' list.
     unsafe {
+        let companion = core::mem::replace(&mut (*heap).companion, null_mut());
+        if !companion.is_null() {
+            abandon_heap(companion);
+        }
         sweep_heap(heap, Purge::All);
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
-        let mut head = ABANDONED.lock();
+        let list = if (*heap).persistent {
+            &ABANDONED_PERSISTENT
+        } else {
+            &ABANDONED
+        };
+        let mut head = list.lock();
         (*heap).abandoned_next = head.get() as *mut Heap;
         head.set(heap as usize);
     }
@@ -2022,6 +2106,8 @@ pub struct HeapLine {
     pub tid: usize,
     /// Whether it is the calling thread's.
     pub mine: bool,
+    /// Whether it is a persistent heap (spec 010 FR64).
+    pub persistent: bool,
     pub usage: HeapUse,
 }
 
@@ -2191,10 +2277,11 @@ impl core::fmt::Display for HeapStats {
         };
         line(f, "heaps", &self.total)?;
         for h in &self.heaps {
+            let kind = if h.persistent { " persistent" } else { "" };
             let who = match (h.tid, h.mine) {
-                (0, _) => "  heap (abandoned)".to_string(),
-                (t, true) => format!("  heap {t:#x} (this thread)"),
-                (t, false) => format!("  heap {t:#x}"),
+                (0, _) => format!("  heap{kind} (abandoned)"),
+                (t, true) => format!("  heap{kind} {t:#x} (this thread)"),
+                (t, false) => format!("  heap{kind} {t:#x}"),
             };
             line(f, &who, &h.usage)?;
         }
@@ -2315,6 +2402,9 @@ pub fn heap_stats() -> HeapStats {
             stats.heaps.push(HeapLine {
                 tid: *tid,
                 mine: *heap == me,
+                // SAFETY: I3: a heap is never freed, and its kind is written before any segment
+                // names it.
+                persistent: unsafe { (&raw const (*(*heap as *const Heap)).persistent).read() },
                 usage: HeapUse::default(),
             });
             stats.heaps.len() - 1
