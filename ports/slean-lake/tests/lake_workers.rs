@@ -1,10 +1,15 @@
 //! spec 031 FR66: the lake side of `lean --lake-worker`'s protocol, and the build's process slots.
 //! The module is included on its own (std, serde_json, slean-config and slean-rt's task manager,
-//! which is not started here), so this test needs no Lean runtime.
+//! which is not started here; and `local_pack`, whose handler ends a build at a signal), so this
+//! test needs no Lean runtime.
 
 #[allow(dead_code)]
 #[path = "../src/build/lake_workers.rs"]
 mod lake_workers;
+#[cfg(unix)]
+#[allow(dead_code)]
+#[path = "../src/build/local_pack.rs"]
+mod local_pack;
 
 use lake_workers::{Answer, Kind, answer, count, request, slots_asked, threads, with_slot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -346,4 +351,92 @@ fn a_c_only_run_is_never_a_session_of_this_process() {
     // And the next run is a session again.
     assert!(lake_workers::run(missing, &args, &[]).is_some());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 2);
+}
+
+/// spec 031 FR125: once a signal ends the build nothing starts: neither a module waiting for a
+/// runner, nor one that a running module's end releases. The processes running its modules are
+/// killed, and the process ends of the signal, as stock Lake does.
+#[cfg(unix)]
+#[test]
+fn a_signal_ends_the_build_and_nothing_starts_after_it() {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::os::unix::process::ExitStatusExt as _;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+    const LOG: &str = "LAKE_SIGNAL_CHILD_LOG";
+    fn note(what: &str) {
+        let log = std::env::var_os(LOG).expect("the child's log");
+        let mut f = std::fs::OpenOptions::new().append(true).open(log).unwrap();
+        writeln!(f, "{what}").unwrap();
+    }
+    fn module() {
+        note("module");
+        std::thread::sleep(Duration::from_millis(20));
+        for _ in 0..2 {
+            lake_workers::enqueue_lean_job(1, module);
+        }
+    }
+    if std::env::var_os(LOG).is_some() {
+        let process = Command::new("sleep").arg("120").spawn().unwrap();
+        let _running = lake_workers::ModuleProcess::new(process.id());
+        local_pack::end_at_signals(|| {
+            lake_workers::abandon();
+            // A module that was starting then has noted it.
+            std::thread::sleep(Duration::from_millis(100));
+            note("ending");
+            std::thread::sleep(Duration::from_millis(300));
+        });
+        for _ in 0..4 * count() {
+            lake_workers::enqueue_lean_job(1, module);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        println!("RUNNING {}", process.id());
+        std::thread::sleep(Duration::from_secs(120));
+        panic!("the signal did not end this process");
+    }
+    let log = std::env::temp_dir().join(format!("slean-lake-signal-{}", std::process::id()));
+    std::fs::write(&log, "").unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "a_signal_ends_the_build_and_nothing_starts_after_it",
+        ])
+        .arg("--nocapture")
+        .env(LOG, &log)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let process = lines
+        .find_map(|l| Some(l.unwrap().strip_prefix("RUNNING ")?.to_string()))
+        .expect("the child runs its modules");
+    let sent = std::time::Instant::now();
+    let kill = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status();
+    assert!(kill.unwrap().success());
+    let exit = child.wait().unwrap();
+    assert_eq!(exit.signal(), Some(2), "SIGINT ends it: {exit:?}");
+    assert!(
+        sent.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        sent.elapsed()
+    );
+    let text = std::fs::read_to_string(&log).unwrap();
+    let (before, after) = text.split_once("ending\n").expect("the signal was seen");
+    assert!(before.lines().count() >= count(), "modules ran before it");
+    assert!(
+        !after.contains("module"),
+        "a module started after it:\n{after}"
+    );
+    // Killed: gone, or a zombie nothing waits for.
+    let state = Command::new("ps")
+        .args(["-o", "stat=", "-p", &process])
+        .output();
+    let state = String::from_utf8(state.unwrap().stdout).unwrap();
+    assert!(
+        matches!(state.trim().chars().next(), None | Some('Z')),
+        "a module's process is left running: {state}"
+    );
+    let _ = std::fs::remove_file(&log);
 }

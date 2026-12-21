@@ -24,7 +24,9 @@ slean-ir-capi	name_obj	C	once	immutable	each function id's Lean name, made once 
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
 slean-lake	build::cutoff::enabled	ON	once	immutable	SLEAN_OFF=xfile-cutoff read once (spec 043 FR16): the process's setting, the same whatever ran before
 slean-lake	build::cutoff::state	S	lock	process	lake's own table of its one build (spec 043 FR16): each module's outputs before and after, its delta, its trace file, outside the module sessions it runs
+slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers	IN_PROCESS	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-lake	build::lake_workers	MODULE_PROCESSES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::lean_runner	STATE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::lean_runner	WAKE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lanes, read once
@@ -32,6 +34,7 @@ slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	FLUSHED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::local_pack	FLUSHING	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	SIGNALS_INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	TOUCHED_PACKAGES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::path_free::content_hash	SEEN	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

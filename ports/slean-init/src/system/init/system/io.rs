@@ -8,9 +8,9 @@ use lean_types::init::data::to_string::basic::{ToString, ToStringApi as _};
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::{
-    Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _, Output,
-    OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _, Stream,
-    StreamApi as _,
+    Buffer, BufferApi as _, Child, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _,
+    Output, OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
+    Stream, StreamApi as _,
 };
 use lean_types::init::system::io_error::{Error, ErrorView};
 use lean_types::init::system::st::Ref;
@@ -499,10 +499,13 @@ const PRIORITY_DEDICATED: u64 = 9;
 /// error captured (piped), its standard input `input?` (or null).
 #[lean_obj::lean_export("IO.Process.output", io, boxed)]
 pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
+    output_of(spawn_for_output(args, input)?)
+}
+
+/// [`output`]'s process, started, its standard input written.
+pub fn spawn_for_output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Child> {
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
-    // the configuration of the child once its standard input is taken (or null)
-    let cfg = piped(Stdio::Null);
-    let child = match input.get() {
+    Ok(match input.get() {
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
             let spawned = lean_types::externs::init::system::io::spawn(args)?;
@@ -516,7 +519,13 @@ pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
         None => lean_types::externs::init::system::io::spawn(
             args.with_to_stdio_config(piped(Stdio::Null)),
         )?,
-    };
+    })
+}
+
+/// What [`output`]'s process `child` ([`spawn_for_output`]) wrote, once it ended.
+pub fn output_of(child: Child) -> IoResult<Output> {
+    // the configuration of the child once its standard input is taken (or null)
+    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
     // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
     let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
         est_out(

@@ -1261,6 +1261,7 @@ dependencies = [
  "lean-obj-macros",
  "lean-types",
  "memchr",
+ "nix",
  "rustc-hash",
  "serde_json",
  "signal-hook",

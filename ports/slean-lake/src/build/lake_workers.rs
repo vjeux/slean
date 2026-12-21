@@ -11,6 +11,8 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 
 #[path = "machine_lanes.rs"]
@@ -24,6 +26,54 @@ pub struct Ran {
     pub exit: u32,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+}
+
+/// spec 031 FR125: whether a signal ends the build ([`abandon`]).
+static ENDING: AtomicBool = AtomicBool::new(false);
+
+/// spec 031 FR125: the processes running the build's modules, by id: its workers, and each `lean`
+/// it runs itself.
+static MODULE_PROCESSES: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+/// One of [`MODULE_PROCESSES`], until it was waited for.
+pub(crate) struct ModuleProcess(u32);
+
+impl ModuleProcess {
+    pub(crate) fn new(pid: u32) -> ModuleProcess {
+        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.insert(pid);
+        ModuleProcess(pid)
+    }
+}
+
+impl Drop for ModuleProcess {
+    fn drop(&mut self) {
+        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.remove(&self.0);
+    }
+}
+
+/// spec 031 FR125: a signal ends the build: from now on it starts nothing ([`wait_if_ending`]), and
+/// the processes running its modules are killed. Called once more right before the process ends,
+/// for one that was starting.
+#[cfg(unix)]
+pub fn abandon() {
+    use nix::sys::signal::{Signal, kill};
+    ENDING.store(true, Ordering::Release);
+    let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+    for &pid in all.iter() {
+        let _ = kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGKILL);
+    }
+}
+
+/// spec 031 FR125: where a thread of the build about to start a module or a process stays once a
+/// signal ends the build, until the process does: a module waiting for a runner, one that a
+/// finishing module releases, one whose worker died of the same signal (the terminal's Ctrl-C),
+/// which would run in a `lean` of its own.
+fn wait_if_ending() {
+    while ENDING.load(Ordering::Acquire) {
+        std::thread::park();
+    }
 }
 
 /// spec 031 FR66: ends every worker once it answered what it runs, waits for it, and starts no
@@ -158,6 +208,7 @@ mod lean_runner {
             }
             ON_RUNNER.with(|c| c.set(true));
             let _guard = RunnerGuard;
+            super::wait_if_ending();
             (entry.job)();
         }
     }
@@ -259,6 +310,7 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
     // A `Kind::Lean` job running on `lean_runner` already owns its slot and machine lane without
     // occupying a `TaskManager` worker (spec 044 DEC-8).
     if kind == Kind::Lean && lean_runner::on_runner() {
+        wait_if_ending();
         return f();
     }
     let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
@@ -296,6 +348,7 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
             Kind::Lean => machine().map(|m| m.acquire()),
             Kind::Other => None,
         };
+        wait_if_ending();
         f()
     })
 }
@@ -498,6 +551,8 @@ mod muxed {
         child: Mutex<Child>,
         /// The worker's process id (its memory read from its /proc status, spec 044 FR35).
         pid: u32,
+        /// spec 031 FR125: until the worker was waited for.
+        running: Mutex<Option<super::ModuleProcess>>,
         stdin: Mutex<Option<ChildStdin>>,
         /// The requests sent and not answered yet, each with where its answer goes.
         pending: Mutex<HashMap<u64, mpsc::Sender<Exchange>>>,
@@ -659,9 +714,7 @@ mod muxed {
     fn checkin(w: &Arc<Muxed>) {
         let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
         if left == 0 && w.draining.load(Ordering::Acquire) {
-            // its input closed, it ends at the end of it
-            drop(lock(&w.stdin).take());
-            let _ = lock(&w.child).wait();
+            end(w);
         }
         let _g = lock(&POOL);
         ROOM.notify_all();
@@ -676,9 +729,15 @@ mod muxed {
             std::mem::take(&mut pool.workers)
         };
         for w in workers {
-            drop(lock(&w.stdin).take());
-            let _ = lock(&w.child).wait();
+            end(&w);
         }
+    }
+
+    /// Waits for the worker `w`, which ends at the end of its input, closed here.
+    fn end(w: &Muxed) {
+        drop(lock(&w.stdin).take());
+        let _ = lock(&w.child).wait();
+        lock(&w.running).take();
     }
 
     /// A new worker, once it said it is ready, with its reader thread.
@@ -708,6 +767,7 @@ mod muxed {
         }
         let w = Arc::new(Muxed {
             pid: child.id(),
+            running: Mutex::new(Some(super::ModuleProcess::new(child.id()))),
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),
             pending: Mutex::new(HashMap::new()),

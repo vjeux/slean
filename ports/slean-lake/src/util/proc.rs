@@ -63,15 +63,26 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
     )
 }
 
+lean_obj::import! {
+    /// `IO.Process.Child.pid`
+    fn child_pid(cfg: &Obj, child: &Obj) -> u32 = "lean_io_process_child_pid";
+}
+
 /// `IO.Process.output args input`, in one of the build's process slots of its kind (spec 031
 /// FR66).
 fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    let kind = crate::build::lake_workers::Kind::of(args.cmd().as_str());
-    crate::build::lake_workers::with_slot(kind, || {
-        slean_init::system::init::system::io::output(args, input)
+    use crate::build::lake_workers::{Kind, ModuleProcess, with_slot};
+    use slean_init::system::init::system::io::{output_of, spawn_for_output};
+    let kind = Kind::of(args.cmd().as_str());
+    with_slot(kind, || {
+        let child = spawn_for_output(args, input)?;
+        // spec 031 FR125: a module's `lean` ends with the build a signal ends.
+        let _running = (kind == Kind::Lean)
+            .then(|| ModuleProcess::new(child_pid(&Obj::boxed(0), child.as_obj())));
+        output_of(child)
     })
 }
 
