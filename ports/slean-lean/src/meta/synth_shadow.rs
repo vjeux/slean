@@ -1685,7 +1685,7 @@ impl LeanTiers {
     }
 
     pub(crate) fn drop_kept() {
-        KEPT_TIERS.with(|k| *k.borrow_mut() = None);
+        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = None);
     }
 
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
