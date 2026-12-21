@@ -215,18 +215,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         cs.sort_by_key(|(n, _)| n.raw());
         let mut key = Vec::with_capacity(4 * cs.len());
         for (&n, c) in cs {
-            let ty = c.cval().ty;
+            let bn = super::value::BaseNameId::new(n)?;
+            let bty = super::value::BaseExprId::new(c.cval().ty)?;
             let value = match c {
-                ConstantInfo::Defn(d) => d.value,
+                ConstantInfo::Defn(d) if d.value != ExprId::NONE => {
+                    super::value::BaseExprId::new(d.value)?.get()
+                }
                 _ => ExprId::NONE,
             };
-            if n.is_local() || ty.is_local() || (value != ExprId::NONE && value.is_local()) {
-                return None;
-            }
-            let serial = self.closed_serial(n)?;
+            let serial = self.closed_serial(bn)?;
             key.extend([
-                u64::from(n.raw()),
-                u64::from(ty.raw()),
+                u64::from(bn.get().raw()),
+                u64::from(bty.get().raw()),
                 u64::from(value.raw()),
                 serial,
             ]);
@@ -278,12 +278,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let pts = points(op);
             return self.points_hold(f, pts);
         }
-        let x = self.open_local(nat, V::NONE);
-        let y = self.open_local(nat, V::NONE);
-        let r = self.nat_equations(op, f, x, y, z, s);
-        self.close(y);
-        self.close(x);
-        r
+        self.with_local(nat, V::NONE, |k, x| {
+            k.with_local(nat, V::NONE, |k, y| k.nat_equations(op, f, x, y, z, s))
+        })
     }
 
     /// The defining equations of a structurally recursive `Nat` operation `f` (Lean's
