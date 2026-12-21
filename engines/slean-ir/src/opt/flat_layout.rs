@@ -784,6 +784,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                     }
                 }
             }
+            let empty_jp: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
             propagate_outer_vars(
                 name,
                 body,
@@ -791,6 +792,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                 &live_names,
                 &plans,
                 &const_returns_outer,
+                &empty_jp,
                 &mut vmap,
                 &mut array_elem_outer,
                 &mut fn_param_outer,
@@ -808,10 +810,12 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     }
 
     // Step 3b: Strict closed-world agreement & escape verification!
-    // Every call site to a local `fn_param_outer[f][idx] == Some(on)`, every `Jmp` to a `Jdecl`
-    // param in `vmap`, every `Ret` of `fn_ret_outer[f] == Some(on)`, every `Array.push`/`set` on
-    // `array_elem_outer`, and every escape into `Ctor`/`Reuse`/`Set`/`Pap`/`Ap`/external `Fap`/
-    // `Case` must agree 100%, or `on` is disqualified!
+    // Every call site to a local `fn_param_outer[f][idx]` / `fn_param_arr_outer[f][idx]`, every
+    // `Jmp` to a `Jdecl` param in `vmap` / `array_elem_outer` (across nested `Case` arms), every
+    // `Ret` of `fn_ret_outer[f]` / `fn_ret_arr_outer[f]`, every `Array` op on `array_elem_outer`,
+    // and every escape into `Ctor`/`Reuse`/`Set`/`Pap`/`Ap`/external `Fap`/`Case` must agree 100%,
+    // or `on` is disqualified!
+    let empty_jp: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
     for d in &all_decls {
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
@@ -835,10 +839,13 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
             body,
             has_main,
             &live_names,
+            &empty_jp,
             vmap,
             &array_elem_outer,
             &fn_param_outer,
             &fn_ret_outer,
+            &fn_param_arr_outer,
+            &fn_ret_arr_outer,
             &mut disqualified,
         );
     }
@@ -927,6 +934,7 @@ fn propagate_outer_vars(
     live_names: &HashSet<Name>,
     plans: &HashMap<Name, FlattenedOuterPlan>,
     const_returns_outer: &HashMap<Name, Name>,
+    outer_jp_params: &HashMap<JoinPointId, Vec<VarId>>,
     vmap: &mut HashMap<VarId, Name>,
     array_elem_outer: &mut HashMap<(Name, VarId), Name>,
     fn_param_outer: &mut HashMap<Name, Vec<Option<Name>>>,
@@ -936,11 +944,10 @@ fn propagate_outer_vars(
     disqualified: &mut HashSet<Name>,
     changed: &mut bool,
 ) {
-    let mut jp_params: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
+    let mut jp_params = outer_jp_params.clone();
     for i in &b.instrs {
         match i {
             Instr::Jdecl(j, ps, jb) => {
-                jp_params.insert(*j, ps.iter().map(|p| p.x).collect());
                 propagate_outer_vars(
                     fn_name,
                     jb,
@@ -948,6 +955,7 @@ fn propagate_outer_vars(
                     live_names,
                     plans,
                     const_returns_outer,
+                    &jp_params,
                     vmap,
                     array_elem_outer,
                     fn_param_outer,
@@ -957,6 +965,7 @@ fn propagate_outer_vars(
                     disqualified,
                     changed,
                 );
+                jp_params.insert(*j, ps.iter().map(|p| p.x).collect());
             }
             Instr::Vdecl(x, _, Expr::Ctor(ci, args)) => {
                 // Storing an `Outer` (or an array of `Outer`) inside ANY constructor escapes!
@@ -1089,7 +1098,10 @@ fn propagate_outer_vars(
                     {
                         *changed = true;
                     }
-                } else if !is_array_op_name(f) {
+                } else if !matches!(fs.as_str(), "Array.size" | "Array.isEmpty") {
+                    // Only pure read-only metadata ops (`Array.size`, `Array.isEmpty`) are safe
+                    // without explicit tracking; any other unhandled `Array.*` or external call
+                    // disqualifies `Outer` values and `array_elem_outer` arrays passed to it!
                     for a in args {
                         if let Arg::Var(av) = a {
                             if let Some(on) = vmap.get(av) {
@@ -1265,6 +1277,7 @@ fn propagate_outer_vars(
                     live_names,
                     plans,
                     const_returns_outer,
+                    &jp_params,
                     vmap,
                     array_elem_outer,
                     fn_param_outer,
@@ -1286,32 +1299,57 @@ fn verify_outer_closed_world(
     b: &FnBody,
     has_main: bool,
     live_names: &HashSet<Name>,
+    outer_jp_params: &HashMap<JoinPointId, Vec<VarId>>,
     vmap: &HashMap<VarId, Name>,
     array_elem_outer: &HashMap<(Name, VarId), Name>,
     fn_param_outer: &HashMap<Name, Vec<Option<Name>>>,
     fn_ret_outer: &HashMap<Name, Option<Name>>,
+    fn_param_arr_outer: &HashMap<Name, Vec<Option<Name>>>,
+    fn_ret_arr_outer: &HashMap<Name, Option<Name>>,
     disqualified: &mut HashSet<Name>,
 ) {
-    let mut jp_params: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
+    let mut jp_params = outer_jp_params.clone();
     for i in &b.instrs {
         match i {
             Instr::Jdecl(j, ps, jb) => {
-                jp_params.insert(*j, ps.iter().map(|p| p.x).collect());
                 verify_outer_closed_world(
                     fn_name,
                     jb,
                     has_main,
                     live_names,
+                    &jp_params,
                     vmap,
                     array_elem_outer,
                     fn_param_outer,
                     fn_ret_outer,
+                    fn_param_arr_outer,
+                    fn_ret_arr_outer,
                     disqualified,
                 );
+                jp_params.insert(*j, ps.iter().map(|p| p.x).collect());
             }
             Instr::Vdecl(x, _, Expr::Fap(f, args)) => {
                 let fs = f.to_string();
                 if matches!(
+                    fs.as_str(),
+                    "Array.get!Internal" | "Array.get!InternalBorrowed"
+                ) && args.len() >= 4
+                {
+                    let def_on = match args[1] {
+                        Arg::Var(dv) => vmap.get(&dv),
+                        Arg::Erased => None,
+                    };
+                    let arr_on = match args[2] {
+                        Arg::Var(av) => array_elem_outer.get(&(fn_name.clone(), av)),
+                        Arg::Erased => None,
+                    };
+                    let res_on = vmap.get(x);
+                    if def_on != arr_on || def_on != res_on {
+                        for on in [def_on, arr_on, res_on].into_iter().flatten() {
+                            disqualified.insert(on.clone());
+                        }
+                    }
+                } else if matches!(
                     fs.as_str(),
                     "Array.push" | "Array.set" | "Array.uset" | "Array.fset" | "Array.set!"
                 ) && args.len() >= 3
@@ -1335,21 +1373,38 @@ fn verify_outer_closed_world(
                     {
                         disqualified.insert(on.clone());
                     }
-                } else if live_names.contains(f)
-                    && let Some(pouts) = fn_param_outer.get(f)
-                {
-                    for (idx, a) in args.iter().enumerate() {
-                        let expected = pouts.get(idx).and_then(|o| o.as_ref());
-                        let actual = match a {
-                            Arg::Var(av) => vmap.get(av),
-                            Arg::Erased => None,
-                        };
-                        if expected != actual {
-                            if let Some(on) = expected {
-                                disqualified.insert(on.clone());
+                } else if live_names.contains(f) {
+                    if let Some(pouts) = fn_param_outer.get(f) {
+                        for (idx, a) in args.iter().enumerate() {
+                            let expected = pouts.get(idx).and_then(|o| o.as_ref());
+                            let actual = match a {
+                                Arg::Var(av) => vmap.get(av),
+                                Arg::Erased => None,
+                            };
+                            if expected != actual {
+                                if let Some(on) = expected {
+                                    disqualified.insert(on.clone());
+                                }
+                                if let Some(on) = actual {
+                                    disqualified.insert(on.clone());
+                                }
                             }
-                            if let Some(on) = actual {
-                                disqualified.insert(on.clone());
+                        }
+                    }
+                    if let Some(paouts) = fn_param_arr_outer.get(f) {
+                        for (idx, a) in args.iter().enumerate() {
+                            let expected = paouts.get(idx).and_then(|o| o.as_ref());
+                            let actual = match a {
+                                Arg::Var(av) => array_elem_outer.get(&(fn_name.clone(), *av)),
+                                Arg::Erased => None,
+                            };
+                            if expected != actual {
+                                if let Some(on) = expected {
+                                    disqualified.insert(on.clone());
+                                }
+                                if let Some(on) = actual {
+                                    disqualified.insert(on.clone());
+                                }
                             }
                         }
                     }
@@ -1377,6 +1432,23 @@ fn verify_outer_closed_world(
                     disqualified.insert(on.clone());
                 }
             }
+            let arr_expected = fn_ret_arr_outer.get(fn_name).and_then(|o| o.as_ref());
+            let arr_actual = match a {
+                Arg::Var(rv) => array_elem_outer.get(&(fn_name.clone(), *rv)),
+                Arg::Erased => None,
+            };
+            if (!has_main || fn_name.last_str() == Some("main"))
+                && let Some(on) = arr_actual
+            {
+                disqualified.insert(on.clone());
+            } else if arr_expected != arr_actual {
+                if let Some(on) = arr_expected {
+                    disqualified.insert(on.clone());
+                }
+                if let Some(on) = arr_actual {
+                    disqualified.insert(on.clone());
+                }
+            }
         }
         Terminal::Jmp(j, args) => {
             if let Some(ps) = jp_params.get(j) {
@@ -1394,6 +1466,19 @@ fn verify_outer_closed_world(
                             disqualified.insert(on.clone());
                         }
                     }
+                    let arr_expected = array_elem_outer.get(&(fn_name.clone(), px));
+                    let arr_actual = match a {
+                        Arg::Var(av) => array_elem_outer.get(&(fn_name.clone(), *av)),
+                        Arg::Erased => None,
+                    };
+                    if arr_expected != arr_actual {
+                        if let Some(on) = arr_expected {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Some(on) = arr_actual {
+                            disqualified.insert(on.clone());
+                        }
+                    }
                 }
             }
         }
@@ -1404,10 +1489,13 @@ fn verify_outer_closed_world(
                     a.body(),
                     has_main,
                     live_names,
+                    &jp_params,
                     vmap,
                     array_elem_outer,
                     fn_param_outer,
                     fn_ret_outer,
+                    fn_param_arr_outer,
+                    fn_ret_arr_outer,
                     disqualified,
                 );
             }
@@ -4661,6 +4749,124 @@ mod tests {
             flatten_nested_structs(&mut funcs3, &mut consts3),
             0,
             "Particle.mk flowing into a callee that also receives an unflattened arg must NEVER flatten"
+        );
+
+        // Case 4 (CF-2): `Jmp` inside a `Case` arm passing an unflattened var to an outer `Jdecl`
+        // that also receives a `Particle.mk` from the other arm!
+        let vec2_4 = mk_ctor("Vec2.mk", 0, 0, 16);
+        let part_4 = mk_ctor("Particle.mk", 0, 1, 8);
+        let bool_f = mk_ctor("Bool.false", 0, 0, 0);
+        let bool_t = mk_ctor("Bool.true", 1, 0, 0);
+        let main_case_jmp = mk_fdecl(
+            "main",
+            vec![
+                f64_p(1),
+                obj_p(2),
+                Param {
+                    x: 3,
+                    borrow: false,
+                    ty: IrType::UInt8,
+                },
+            ],
+            IrType::Float,
+            FnBody {
+                instrs: vec![Instr::Jdecl(
+                    1,
+                    vec![obj_p(10)],
+                    FnBody {
+                        instrs: vec![
+                            Instr::Vdecl(11, IrType::Object, Expr::Proj(0, 10)),
+                            Instr::Vdecl(12, IrType::Float, Expr::SProj(0, 0, 11)),
+                        ],
+                        term: Terminal::Ret(Arg::Var(12)),
+                    },
+                )],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 3,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bool_f,
+                            FnBody {
+                                instrs: vec![
+                                    Instr::Vdecl(4, IrType::Object, Expr::Ctor(vec2_4, vec![])),
+                                    Instr::SSet(4, 0, 0, 1, IrType::Float),
+                                    Instr::SSet(4, 0, 8, 1, IrType::Float),
+                                    Instr::Vdecl(
+                                        5,
+                                        IrType::Object,
+                                        Expr::Ctor(part_4, vec![Arg::Var(4)]),
+                                    ),
+                                    Instr::SSet(5, 1, 0, 1, IrType::Float),
+                                ],
+                                term: Terminal::Jmp(1, vec![Arg::Var(5)]),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bool_t,
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Jmp(1, vec![Arg::Var(2)]),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let mut funcs4 = vec![main_case_jmp];
+        let mut consts4 = vec![];
+        assert_eq!(
+            flatten_nested_structs(&mut funcs4, &mut consts4),
+            0,
+            "CF-2: Jmp inside Case arm mixing flattened Particle.mk and unflattened param must NEVER flatten"
+        );
+
+        // Case 5 (CF-3): passing `Array Particle` to an unhandled `Array.*` op (`Array.toList`)!
+        let vec2_5 = mk_ctor("Vec2.mk", 0, 0, 16);
+        let part_5 = mk_ctor("Particle.mk", 0, 1, 8);
+        let main_arr_escape = mk_fdecl(
+            "main",
+            vec![f64_p(1), obj_p(2)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, IrType::Object, Expr::Ctor(vec2_5, vec![])),
+                    Instr::SSet(3, 0, 0, 1, IrType::Float),
+                    Instr::SSet(3, 0, 8, 1, IrType::Float),
+                    Instr::Vdecl(4, IrType::Object, Expr::Ctor(part_5, vec![Arg::Var(3)])),
+                    Instr::SSet(4, 1, 0, 1, IrType::Float),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("Array.mkEmpty"), vec![Arg::Var(2)]),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.push"),
+                            vec![Arg::Erased, Arg::Var(5), Arg::Var(4)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        7,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.toList"),
+                            vec![Arg::Erased, Arg::Var(6)],
+                        ),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(7)),
+            },
+        );
+        let mut funcs5 = vec![main_arr_escape];
+        let mut consts5 = vec![];
+        assert_eq!(
+            flatten_nested_structs(&mut funcs5, &mut consts5),
+            0,
+            "CF-3: Array Particle passed to unhandled Array.toList must NEVER flatten"
         );
     }
 }
