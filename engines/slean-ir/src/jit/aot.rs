@@ -1400,6 +1400,14 @@ fn compile_module_with(
     if let Some(plan) = &uniq_plan {
         all_funcs.extend(plan.clones.iter().cloned());
     }
+    // Map every module function AND synthetic clone to its post-cross_inline / post-uniq_plan body
+    // so `inline_calls_charging`, `stack_alloc::plan`, and `optimize_rc` never fall back to stale
+    // pre-optimization `env.decl(f)` bodies (which undid `_slean_uniq` / `_slean_loop` / `_slean_cspec`
+    // redirects whenever a module function was inlined or self-unrolled!).
+    let all_funcs_map: HashMap<Name, Arc<Decl>> = all_funcs
+        .iter()
+        .map(|d| (d.name().clone(), d.clone()))
+        .collect();
     let empty_ret: HashMap<Name, crate::opt::rc_opt::UniqFact> = HashMap::new();
     let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
     struct PreparedFn {
@@ -1412,6 +1420,9 @@ fn compile_module_with(
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(all_funcs.len());
     for d in &all_funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
+            if let Some(a) = all_funcs_map.get(f) {
+                return Some(a.clone());
+            }
             if let Some(c) = clone_map.get(f) {
                 return Some(c.clone());
             }
@@ -1426,7 +1437,13 @@ fn compile_module_with(
             .map(|(_, charges)| charges.clone())
             .unwrap_or_default();
         let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
-        let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| env.decl(f));
+        let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| {
+            all_funcs_map
+                .get(f)
+                .cloned()
+                .or_else(|| clone_map.get(f).cloned())
+                .or_else(|| env.decl(f))
+        });
         let mut stack_ctors = std::collections::HashSet::new();
         let mut stack_checks = std::collections::HashSet::new();
         let d_stacked = match planned {
@@ -1451,7 +1468,13 @@ fn compile_module_with(
                 pfacts,
                 ret_facts,
                 &summary,
-                &|f: &Name| clone_map.get(f).cloned().or_else(|| env.decl(f)),
+                &|f: &Name| {
+                    all_funcs_map
+                        .get(f)
+                        .cloned()
+                        .or_else(|| clone_map.get(f).cloned())
+                        .or_else(|| env.decl(f))
+                },
             );
             (Arc::new(opt_d), rc_ann)
         } else {

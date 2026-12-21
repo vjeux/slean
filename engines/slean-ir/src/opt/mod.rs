@@ -210,54 +210,71 @@ pub(crate) fn subst_vars(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
     if map.is_empty() {
         return b.clone();
     }
-    let get_arg = |a: &Arg| -> Arg {
-        match a {
-            Arg::Var(x) => map.get(x).copied().unwrap_or(Arg::Var(*x)),
-            Arg::Erased => Arg::Erased,
-        }
-    };
-    let get_var = |x: VarId| -> VarId {
-        match map.get(&x) {
-            Some(Arg::Var(y)) => *y,
-            _ => x,
-        }
-    };
-    let get_args = |args: &[Arg]| -> Vec<Arg> { args.iter().map(get_arg).collect() };
-
-    let instrs = b
-        .instrs
-        .iter()
-        .map(|i| match i {
+    let mut cur_map = map.clone();
+    let mut instrs = Vec::with_capacity(b.instrs.len());
+    for i in &b.instrs {
+        let get_arg = |m: &HashMap<VarId, Arg>, a: &Arg| -> Arg {
+            match a {
+                Arg::Var(x) => m.get(x).copied().unwrap_or(Arg::Var(*x)),
+                Arg::Erased => Arg::Erased,
+            }
+        };
+        let get_var = |m: &HashMap<VarId, Arg>, x: VarId| -> VarId {
+            match m.get(&x) {
+                Some(Arg::Var(y)) => *y,
+                _ => x,
+            }
+        };
+        let get_args = |m: &HashMap<VarId, Arg>, args: &[Arg]| -> Vec<Arg> {
+            args.iter().map(|a| get_arg(m, a)).collect()
+        };
+        let ni = match i {
             Instr::Vdecl(x, ty, e) => {
                 let e = match e {
-                    Expr::Ctor(c, a) => Expr::Ctor(c.clone(), get_args(a)),
-                    Expr::Reset(n, y) => Expr::Reset(*n, get_var(*y)),
-                    Expr::Reuse(y, c, u, a) => Expr::Reuse(get_var(*y), c.clone(), *u, get_args(a)),
-                    Expr::Proj(n, y) => Expr::Proj(*n, get_var(*y)),
-                    Expr::UProj(n, y) => Expr::UProj(*n, get_var(*y)),
-                    Expr::SProj(n, o, y) => Expr::SProj(*n, *o, get_var(*y)),
-                    Expr::Fap(f, a) => Expr::Fap(f.clone(), get_args(a)),
-                    Expr::Pap(f, a) => Expr::Pap(f.clone(), get_args(a)),
-                    Expr::Ap(y, a) => Expr::Ap(get_var(*y), get_args(a)),
-                    Expr::Box(t, y) => Expr::Box(t.clone(), get_var(*y)),
-                    Expr::Unbox(y) => Expr::Unbox(get_var(*y)),
+                    Expr::Ctor(c, a) => Expr::Ctor(c.clone(), get_args(&cur_map, a)),
+                    Expr::Reset(n, y) => Expr::Reset(*n, get_var(&cur_map, *y)),
+                    Expr::Reuse(y, c, u, a) => {
+                        Expr::Reuse(get_var(&cur_map, *y), c.clone(), *u, get_args(&cur_map, a))
+                    }
+                    Expr::Proj(n, y) => Expr::Proj(*n, get_var(&cur_map, *y)),
+                    Expr::UProj(n, y) => Expr::UProj(*n, get_var(&cur_map, *y)),
+                    Expr::SProj(n, o, y) => Expr::SProj(*n, *o, get_var(&cur_map, *y)),
+                    Expr::Fap(f, a) => Expr::Fap(f.clone(), get_args(&cur_map, a)),
+                    Expr::Pap(f, a) => Expr::Pap(f.clone(), get_args(&cur_map, a)),
+                    Expr::Ap(y, a) => Expr::Ap(get_var(&cur_map, *y), get_args(&cur_map, a)),
+                    Expr::Box(t, y) => Expr::Box(t.clone(), get_var(&cur_map, *y)),
+                    Expr::Unbox(y) => Expr::Unbox(get_var(&cur_map, *y)),
                     Expr::Lit(v, o) => Expr::Lit(v.clone(), *o),
-                    Expr::IsShared(y) => Expr::IsShared(get_var(*y)),
+                    Expr::IsShared(y) => Expr::IsShared(get_var(&cur_map, *y)),
                 };
+                // Shadowing hygiene: any subsequent reference to `x` refers to this new binding.
+                cur_map.remove(x);
                 Instr::Vdecl(*x, ty.clone(), e)
             }
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(*j, ps.clone(), subst_vars(jb, map)),
-            Instr::Set(x, n, a) => Instr::Set(get_var(*x), *n, get_arg(a)),
-            Instr::SetTag(x, c) => Instr::SetTag(get_var(*x), *c),
-            Instr::USet(x, n, y) => Instr::USet(get_var(*x), *n, get_var(*y)),
-            Instr::SSet(x, n, o, y, t) => Instr::SSet(get_var(*x), *n, *o, get_var(*y), t.clone()),
+            Instr::Jdecl(j, ps, jb) => {
+                let mut jmap = cur_map.clone();
+                for p in ps {
+                    jmap.remove(&p.x);
+                }
+                Instr::Jdecl(*j, ps.clone(), subst_vars(jb, &jmap))
+            }
+            Instr::Set(x, n, a) => Instr::Set(get_var(&cur_map, *x), *n, get_arg(&cur_map, a)),
+            Instr::SetTag(x, c) => Instr::SetTag(get_var(&cur_map, *x), *c),
+            Instr::USet(x, n, y) => Instr::USet(get_var(&cur_map, *x), *n, get_var(&cur_map, *y)),
+            Instr::SSet(x, n, o, y, t) => Instr::SSet(
+                get_var(&cur_map, *x),
+                *n,
+                *o,
+                get_var(&cur_map, *y),
+                t.clone(),
+            ),
             Instr::Inc {
                 x,
                 n,
                 check,
                 persistent,
             } => Instr::Inc {
-                x: get_var(*x),
+                x: get_var(&cur_map, *x),
                 n: *n,
                 check: *check,
                 persistent: *persistent,
@@ -268,29 +285,43 @@ pub(crate) fn subst_vars(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
                 check,
                 persistent,
             } => Instr::Dec {
-                x: get_var(*x),
+                x: get_var(&cur_map, *x),
                 n: *n,
                 check: *check,
                 persistent: *persistent,
             },
-            Instr::Del(x) => Instr::Del(get_var(*x)),
-        })
-        .collect();
+            Instr::Del(x) => Instr::Del(get_var(&cur_map, *x)),
+        };
+        instrs.push(ni);
+    }
+    let get_arg_t = |a: &Arg| -> Arg {
+        match a {
+            Arg::Var(x) => cur_map.get(x).copied().unwrap_or(Arg::Var(*x)),
+            Arg::Erased => Arg::Erased,
+        }
+    };
+    let get_var_t = |x: VarId| -> VarId {
+        match cur_map.get(&x) {
+            Some(Arg::Var(y)) => *y,
+            _ => x,
+        }
+    };
+    let get_args_t = |args: &[Arg]| -> Vec<Arg> { args.iter().map(get_arg_t).collect() };
     let term = match &b.term {
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
             tid: tid.clone(),
-            x: get_var(*x),
+            x: get_var_t(*x),
             x_ty: x_ty.clone(),
             alts: alts
                 .iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), subst_vars(ab, map)),
-                    Alt::Default(ab) => Alt::Default(subst_vars(ab, map)),
+                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), subst_vars(ab, &cur_map)),
+                    Alt::Default(ab) => Alt::Default(subst_vars(ab, &cur_map)),
                 })
                 .collect(),
         },
-        Terminal::Ret(a) => Terminal::Ret(get_arg(a)),
-        Terminal::Jmp(j, a) => Terminal::Jmp(*j, get_args(a)),
+        Terminal::Ret(a) => Terminal::Ret(get_arg_t(a)),
+        Terminal::Jmp(j, a) => Terminal::Jmp(*j, get_args_t(a)),
         Terminal::Unreachable => Terminal::Unreachable,
     };
     FnBody { instrs, term }

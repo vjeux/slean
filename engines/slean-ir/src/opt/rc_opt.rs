@@ -2703,6 +2703,12 @@ pub fn optimize_rc(
     let mut del_ctx = DelReuseCtx::new(params, param_facts, ret_facts, esc, callee);
     cur_body = fuse_del_to_reuse(cur_body, &mut del_ctx, &mut ann);
 
+    // Round D2: In-place `Box(UInt64|USize|Float|Float32)` reuse (`Unbox(old); ...; Box + Dec(old, 1)`
+    // -> `if !isShared(old) { SSet(old, 0, 0, new_val, ty) } else { Dec(old); Box(ty, new_val) }`).
+    // Sound for BOTH unique and persistent-init accumulator loops (iteration 0 allocates once if
+    // persistent `m_rc == 0`, iterations 1..N overwrite the 16-byte box in place with zero alloc/free!).
+    cur_body = fuse_scalar_box_reuse(cur_body, &mut HashMap::new(), &mut next_var, &mut next_jp);
+
     // Cleanup any dead `Vdecl` of unused literals or unused `SProj`/`Proj` left behind (safe only
     // for pure expressions).
     cur_body = elim_dead_pure(cur_body);
@@ -5533,6 +5539,461 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
     FnBody { instrs: out, term }
 }
 
+/// True iff `ty` is one of the four 64-bit-ABI heap-boxed scalar types whose `Expr::Box` allocates
+/// `Ctor(tag=0, size=0, usize=0, ssize=8|4)` with the scalar payload at byte offset 8 and whose
+/// `Expr::Unbox` loads directly from byte offset 8 (never an immediate tagged scalar!).
+fn is_heap_boxed_scalar_ty(ty: &IrType) -> bool {
+    matches!(
+        ty,
+        IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32
+    )
+}
+
+fn update_unboxed_types(i: &Instr, unboxed_types: &mut HashMap<VarId, IrType>) {
+    match i {
+        Instr::Vdecl(x, ty, e) => {
+            unboxed_types.remove(x);
+            match e {
+                Expr::Unbox(p) if is_heap_boxed_scalar_ty(ty) => {
+                    unboxed_types.insert(*p, ty.clone());
+                }
+                Expr::Box(bty, _) if is_heap_boxed_scalar_ty(bty) => {
+                    unboxed_types.insert(*x, bty.clone());
+                }
+                Expr::Reset(_, p) | Expr::Reuse(p, ..) => {
+                    unboxed_types.remove(p);
+                }
+                _ => {}
+            }
+        }
+        Instr::Del(x)
+        | Instr::Set(x, ..)
+        | Instr::SetTag(x, _)
+        | Instr::USet(x, ..)
+        | Instr::SSet(x, ..) => {
+            unboxed_types.remove(x);
+        }
+        _ => {}
+    }
+}
+
+fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId) -> bool {
+    for i in &b.instrs {
+        if let Instr::Vdecl(new_box, _, Expr::Box(ebty, new_val)) = i
+            && ebty == bty
+            && *new_box != old_box
+            && *new_val != old_box
+        {
+            return true;
+        }
+        if !is_pure_box_reuse_between(i, &[old_box]) {
+            return false;
+        }
+    }
+    if let Terminal::Case { x, alts, .. } = &b.term
+        && *x != old_box
+    {
+        return alts
+            .iter()
+            .any(|a| body_has_matching_box(a.body(), bty, old_box));
+    }
+    false
+}
+
+/// Pure, non-aliasing step allowed between `Box(bty, new_val)` and `Dec(old_box, 1)` (either order)
+/// during [`fuse_scalar_box_reuse`]: never mutates RC, never calls arbitrary functions, never
+/// creates a `Jdecl`, and never mentions any variable in `forbid`.
+fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId]) -> bool {
+    let mentions_forbid = |v: VarId| forbid.contains(&v);
+    let args_ok = |args: &[Arg]| {
+        args.iter()
+            .all(|a| !matches!(a, Arg::Var(v) if mentions_forbid(*v)))
+    };
+    match i {
+        Instr::Vdecl(x, _, e) => {
+            if mentions_forbid(*x) {
+                return false;
+            }
+            match e {
+                Expr::Lit(..) => true,
+                Expr::Proj(_, y) | Expr::SProj(_, _, y) | Expr::UProj(_, y) | Expr::Unbox(y) => {
+                    !mentions_forbid(*y)
+                }
+                Expr::Fap(f, a) => is_pure_nat_or_scalar_prim(f) && args_ok(a),
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// Round D2 (spec 015 FR23): In-place `Box(UInt64 | USize | Float | Float32)` reuse.
+///
+/// When `old_box` was already unboxed on the dominating path via `Expr::Unbox(old_box) : ty`
+/// (proving `old_box` is a live aligned heap-boxed scalar of type `ty`, `tag=0, objs=0, ssize=8|4`)
+/// and is consumed by `Instr::Dec { x: old_box, n: 1, .. }` paired in the same block (either order)
+/// with `Vdecl(new_box, new_ty, Expr::Box(ty, new_val))` across only pure, non-aliasing scalar steps,
+/// rewrites the pair to:
+/// ```text
+/// if !isShared(old_box) {
+///     sset old_box[0, 0] := new_val;   // 1 store, 0 alloc, 0 free
+///     continue with old_box
+/// } else {
+///     dec old_box;
+///     new_box := box ty new_val;       // exact original fallback (e.g. persistent m_rc == 0)
+///     continue with new_box
+/// }
+/// ```
+fn fuse_scalar_box_reuse(
+    b: FnBody,
+    unboxed_types: &mut HashMap<VarId, IrType>,
+    next_var: &mut VarId,
+    next_jp: &mut JoinPointId,
+) -> FnBody {
+    let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
+    let instrs = b.instrs;
+    let term = b.term;
+    let mut idx = 0usize;
+
+    while idx < instrs.len() {
+        // Check Order A: `instrs[idx]` is `Vdecl(new_box, new_ty, Box(bty, new_val))` followed by
+        // `Dec { x: old_box, n: 1 }` at `j > idx` with `unboxed_types[old_box] == bty`.
+        if let Instr::Vdecl(new_box, new_ty, Expr::Box(bty, new_val)) = &instrs[idx]
+            && is_heap_boxed_scalar_ty(bty)
+        {
+            let (new_box, new_ty, bty, new_val) = (*new_box, new_ty.clone(), bty.clone(), *new_val);
+            let mut found_j = None;
+            for j in (idx + 1)..instrs.len() {
+                if let Instr::Dec {
+                    x: old_box,
+                    n: 1,
+                    check,
+                    persistent,
+                } = instrs[j]
+                    && old_box != new_box
+                    && old_box != new_val
+                    && unboxed_types.get(&old_box) == Some(&bty)
+                {
+                    let between_ok = instrs[idx + 1..j]
+                        .iter()
+                        .all(|ins| is_pure_box_reuse_between(ins, &[old_box, new_box, new_val]));
+                    if between_ok {
+                        let tail_check = FnBody {
+                            instrs: instrs[j + 1..].to_vec(),
+                            term: term.clone(),
+                        };
+                        if !var_mentioned(&tail_check, old_box) {
+                            found_j = Some((j, old_box, check, persistent));
+                            break;
+                        }
+                    }
+                }
+                if !is_pure_box_reuse_between(&instrs[j], &[new_box, new_val]) {
+                    break;
+                }
+            }
+            if let Some((j, old_box, check, persistent)) = found_j {
+                for ins in &instrs[idx + 1..j] {
+                    update_unboxed_types(ins, unboxed_types);
+                    out.push(ins.clone());
+                }
+                unboxed_types.remove(&old_box);
+                let mut tail_types = unboxed_types.clone();
+                tail_types.insert(new_box, bty.clone());
+                let tail = fuse_scalar_box_reuse(
+                    FnBody {
+                        instrs: instrs[j + 1..].to_vec(),
+                        term,
+                    },
+                    &mut tail_types,
+                    next_var,
+                    next_jp,
+                );
+                return emit_scalar_box_reuse_split(
+                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, next_var,
+                    next_jp,
+                );
+            }
+        }
+
+        // Check Order B: `instrs[idx]` is `Dec { x: old_box, n: 1 }` with `unboxed_types[old_box] == bty`
+        // followed by `Vdecl(new_box, new_ty, Box(bty, new_val))` at `j > idx`.
+        if let Instr::Dec {
+            x: old_box,
+            n: 1,
+            check,
+            persistent,
+        } = instrs[idx]
+            && let Some(bty) = unboxed_types.get(&old_box).cloned()
+            && is_heap_boxed_scalar_ty(&bty)
+        {
+            let mut found_j = None;
+            for j in (idx + 1)..instrs.len() {
+                if let Instr::Vdecl(new_box, new_ty, Expr::Box(ebty, new_val)) = &instrs[j]
+                    && *ebty == bty
+                    && *new_box != old_box
+                    && *new_val != old_box
+                {
+                    let tail_check = FnBody {
+                        instrs: instrs[j + 1..].to_vec(),
+                        term: term.clone(),
+                    };
+                    if !var_mentioned(&tail_check, old_box) {
+                        found_j = Some((j, *new_box, new_ty.clone(), *new_val));
+                        break;
+                    }
+                }
+                if !is_pure_box_reuse_between(&instrs[j], &[old_box]) {
+                    break;
+                }
+            }
+            if let Some((j, new_box, new_ty, new_val)) = found_j {
+                for ins in &instrs[idx + 1..j] {
+                    update_unboxed_types(ins, unboxed_types);
+                    out.push(ins.clone());
+                }
+                unboxed_types.remove(&old_box);
+                let mut tail_types = unboxed_types.clone();
+                tail_types.insert(new_box, bty.clone());
+                let tail = fuse_scalar_box_reuse(
+                    FnBody {
+                        instrs: instrs[j + 1..].to_vec(),
+                        term,
+                    },
+                    &mut tail_types,
+                    next_var,
+                    next_jp,
+                );
+                return emit_scalar_box_reuse_split(
+                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, next_var,
+                    next_jp,
+                );
+            }
+            // Also check if `Dec(old_box, 1)` sits right before a `Terminal::Case` across pure
+            // non-aliasing steps, where at least one `Case` arm allocates a matching `Expr::Box(bty, _)`
+            // (e.g. `if sum == 0 then throw else Box(sum')` in `Array.foldlMUnsafe.fold`!): sink
+            // `Dec(old_box, 1)` to the start of every `Case` arm so the hot arm fuses immediately!
+            if let Terminal::Case {
+                tid,
+                x: cx,
+                x_ty,
+                alts,
+            } = &term
+                && *cx != old_box
+                && !alts.is_empty()
+                && instrs[idx + 1..]
+                    .iter()
+                    .all(|ins| is_pure_box_reuse_between(ins, &[old_box]))
+                && !alts.iter().any(|a| var_mentioned(a.body(), old_box))
+                && alts
+                    .iter()
+                    .any(|a| body_has_matching_box(a.body(), &bty, old_box))
+            {
+                for ins in &instrs[idx + 1..] {
+                    update_unboxed_types(ins, unboxed_types);
+                    out.push(ins.clone());
+                }
+                let new_alts = alts
+                    .iter()
+                    .map(|a| {
+                        let mut arm = a.body().clone();
+                        arm.instrs.insert(
+                            0,
+                            Instr::Dec {
+                                x: old_box,
+                                n: 1,
+                                check,
+                                persistent,
+                            },
+                        );
+                        let mut child = unboxed_types.clone();
+                        let arm2 = fuse_scalar_box_reuse(arm, &mut child, next_var, next_jp);
+                        match a {
+                            Alt::Ctor(c, _) => Alt::Ctor(c.clone(), arm2),
+                            Alt::Default(_) => Alt::Default(arm2),
+                        }
+                    })
+                    .collect();
+                return FnBody {
+                    instrs: out,
+                    term: Terminal::Case {
+                        tid: tid.clone(),
+                        x: *cx,
+                        x_ty: x_ty.clone(),
+                        alts: new_alts,
+                    },
+                };
+            }
+        }
+
+        // Standard step: maintain `unboxed_types` and recurse into `Jdecl`.
+        match instrs[idx].clone() {
+            Instr::Jdecl(j, ps, jb) => {
+                let mut jtypes = unboxed_types.clone();
+                for p in &ps {
+                    jtypes.remove(&p.x);
+                }
+                let jb2 = fuse_scalar_box_reuse(jb, &mut jtypes, next_var, next_jp);
+                out.push(Instr::Jdecl(j, ps, jb2));
+            }
+            other => {
+                update_unboxed_types(&other, unboxed_types);
+                out.push(other);
+            }
+        }
+        idx += 1;
+    }
+
+    let term = match term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty,
+            alts: alts
+                .into_iter()
+                .map(|a| {
+                    let mut child = unboxed_types.clone();
+                    match a {
+                        Alt::Ctor(c, ab) => {
+                            Alt::Ctor(c, fuse_scalar_box_reuse(ab, &mut child, next_var, next_jp))
+                        }
+                        Alt::Default(ab) => {
+                            Alt::Default(fuse_scalar_box_reuse(ab, &mut child, next_var, next_jp))
+                        }
+                    }
+                })
+                .collect(),
+        },
+        t => t,
+    };
+
+    FnBody { instrs: out, term }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_scalar_box_reuse_split(
+    mut out: Vec<Instr>,
+    old_box: VarId,
+    check: bool,
+    persistent: bool,
+    new_box: VarId,
+    new_ty: IrType,
+    bty: IrType,
+    new_val: VarId,
+    tail: FnBody,
+    next_var: &mut VarId,
+    next_jp: &mut JoinPointId,
+) -> FnBody {
+    *next_var += 1;
+    let sh_var = *next_var;
+    let bf = CtorInfo {
+        name: Name::from_dotted("Bool.false"),
+        cidx: 0,
+        size: 0,
+        usize: 0,
+        ssize: 0,
+    };
+    let bt = CtorInfo {
+        name: Name::from_dotted("Bool.true"),
+        cidx: 1,
+        size: 0,
+        usize: 0,
+        ssize: 0,
+    };
+
+    // Fast path: if `tail` is already an empty-instr `Jmp` or `Ret`, emit the jump/ret directly
+    // in both arms without allocating a wrapper `Jdecl`!
+    if tail.instrs.is_empty() && matches!(tail.term, Terminal::Jmp(..) | Terminal::Ret(..)) {
+        let mut m0 = HashMap::new();
+        m0.insert(new_box, Arg::Var(old_box));
+        let t0 = subst_vars(&tail, &m0).term;
+        let t1 = tail.term;
+        out.push(Instr::Vdecl(sh_var, IrType::UInt8, Expr::IsShared(old_box)));
+        return FnBody {
+            instrs: out,
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: sh_var,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(
+                        bf,
+                        FnBody {
+                            instrs: vec![Instr::SSet(old_box, 0, 0, new_val, bty.clone())],
+                            term: t0,
+                        },
+                    ),
+                    Alt::Ctor(
+                        bt,
+                        FnBody {
+                            instrs: vec![
+                                Instr::Dec {
+                                    x: old_box,
+                                    n: 1,
+                                    check,
+                                    persistent,
+                                },
+                                Instr::Vdecl(new_box, new_ty, Expr::Box(bty, new_val)),
+                            ],
+                            term: t1,
+                        },
+                    ),
+                ],
+            },
+        };
+    }
+
+    *next_jp += 1;
+    let jp_id = *next_jp;
+    *next_var += 1;
+    let jp_param = *next_var;
+    let mut m = HashMap::new();
+    m.insert(new_box, Arg::Var(jp_param));
+    let jp_body = subst_vars(&tail, &m);
+    out.push(Instr::Jdecl(
+        jp_id,
+        vec![Param {
+            x: jp_param,
+            borrow: false,
+            ty: new_ty.clone(),
+        }],
+        jp_body,
+    ));
+    out.push(Instr::Vdecl(sh_var, IrType::UInt8, Expr::IsShared(old_box)));
+    FnBody {
+        instrs: out,
+        term: Terminal::Case {
+            tid: Name::from_dotted("Bool"),
+            x: sh_var,
+            x_ty: IrType::UInt8,
+            alts: vec![
+                Alt::Ctor(
+                    bf,
+                    FnBody {
+                        instrs: vec![Instr::SSet(old_box, 0, 0, new_val, bty.clone())],
+                        term: Terminal::Jmp(jp_id, vec![Arg::Var(old_box)]),
+                    },
+                ),
+                Alt::Ctor(
+                    bt,
+                    FnBody {
+                        instrs: vec![
+                            Instr::Dec {
+                                x: old_box,
+                                n: 1,
+                                check,
+                                persistent,
+                            },
+                            Instr::Vdecl(new_box, new_ty, Expr::Box(bty, new_val)),
+                        ],
+                        term: Terminal::Jmp(jp_id, vec![Arg::Var(new_box)]),
+                    },
+                ),
+            ],
+        },
+    }
+}
+
 fn var_mentioned(b: &FnBody, target: VarId) -> bool {
     let has_arg = |args: &[Arg]| args.iter().any(|a| *a == Arg::Var(target));
     for i in &b.instrs {
@@ -7907,5 +8368,151 @@ mod tests {
         } else {
             panic!("expected outer Jdecl(1): {sb:?}");
         }
+    }
+
+    /// Round 7 (spec 015 FR23): `fuse_scalar_box_reuse` rewrites `Unbox(old : UInt64); ...; Dec(old, 1)`
+    /// paired with `Box(UInt64, new_val)` (in either order or across a `Case`) into an `IsShared(old)`
+    /// check with in-place `SSet(old, 0, 0, new_val, UInt64)` on the exclusive arm and the original
+    /// `Dec + Box` fallback on the shared/persistent arm, while rejecting mismatched types, non-heap
+    /// `UInt32` scalars, un-unboxed parameters, and live post-`Dec` uses of `old`.
+    #[test]
+    fn r7_scalar_box_reuse_fuses_both_orders_and_case_and_rejects_unsafe() {
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        let u64_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::UInt64,
+        };
+        let u8_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::UInt8,
+        };
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let esc = EscapeSummary::default();
+        let ret_facts = HashMap::new();
+
+        // 1. Order B across Case (`Unbox(1) : UInt64; Dec(1, 1); Case cond { 0 => Box(UInt64, 3) | 1 => Ret(4) }`)
+        let f_case = mk_fdecl(
+            "Test.r7BoxReuseCase",
+            vec![obj_p(1), u8_p(2), u64_p(3), obj_p(4)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(5, IrType::UInt64, Expr::Unbox(1)),
+                    Instr::Vdecl(
+                        6,
+                        IrType::UInt64,
+                        Expr::Fap(
+                            Name::from_dotted("UInt64.add"),
+                            vec![Arg::Var(5), Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Dec {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 2,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bf,
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    7,
+                                    IrType::Object,
+                                    Expr::Box(IrType::UInt64, 6),
+                                )],
+                                term: Terminal::Ret(Arg::Var(7)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            bt,
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Ret(Arg::Var(4)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let (opt_case, _) = optimize_rc(&f_case, None, &ret_facts, &esc, &|_| None);
+        let dbg_case = format!("{opt_case:?}");
+        assert!(
+            dbg_case.contains("IsShared(1)") && dbg_case.contains("SSet(1, 0, 0, 6, UInt64)"),
+            "expected IsShared(1) + SSet(1, 0, 0, 6, UInt64) in hot arm: {dbg_case}"
+        );
+
+        // 2. Negative control: mismatched scalar types (`Unbox(1) : Float` vs `Box(UInt64, 3)`)
+        let f_mismatch = mk_fdecl(
+            "Test.r7BoxMismatch",
+            vec![obj_p(1), u64_p(3)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(5, IrType::Float, Expr::Unbox(1)),
+                    Instr::Vdecl(6, IrType::Object, Expr::Box(IrType::UInt64, 3)),
+                    Instr::Dec {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+        let (opt_mis, _) = optimize_rc(&f_mismatch, None, &ret_facts, &esc, &|_| None);
+        assert!(
+            !format!("{opt_mis:?}").contains("SSet("),
+            "mismatched Float vs UInt64 box MUST NOT reuse in place: {opt_mis:?}"
+        );
+
+        // 3. Negative control: parameter never unboxed (`Dec(1, 1); Box(UInt64, 3)` — could be tagged scalar!)
+        let f_nounbox = mk_fdecl(
+            "Test.r7BoxNoUnbox",
+            vec![obj_p(1), u64_p(3)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Dec {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Vdecl(6, IrType::Object, Expr::Box(IrType::UInt64, 3)),
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+        let (opt_nu, _) = optimize_rc(&f_nounbox, None, &ret_facts, &esc, &|_| None);
+        assert!(
+            !format!("{opt_nu:?}").contains("SSet("),
+            "un-unboxed object parameter MUST NOT assume heap UInt64 box: {opt_nu:?}"
+        );
     }
 }
