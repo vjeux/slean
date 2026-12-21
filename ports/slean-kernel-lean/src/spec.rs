@@ -514,7 +514,7 @@ impl SpecEnv {
         let mut env = Environment::from_obj(base.get().clone());
         let mut kept = VecDeque::new();
         for s in pending {
-            if !keep(&env, &s) {
+            if !keep(&env, &s) || env.find(&s.name()).is_some() {
                 continue;
             }
             if let Ok(e) = env.add_unchecked(Declaration::cast_ref(s.decl.get())) {
@@ -582,12 +582,16 @@ impl SpecEnv {
         self.pending = kept;
     }
 
-    /// Adds the declaration of `slot`, unchecked.
+    /// Adds the declaration of `slot`, unchecked, never overwriting an existing constant of the
+    /// same name (spec 014 FR41: a rolled-back branch's pending declaration must never replace a
+    /// checked constant or another branch's constant under the same name).
     fn push(&mut self, slot: Arc<Slot>) {
         let Some(env) = &self.env else { return };
-        if let Ok(e) = Environment::from_obj(env.get().clone())
-            .add_unchecked(Declaration::cast_ref(slot.decl.get()))
-        {
+        let cur = Environment::from_obj(env.get().clone());
+        if cur.find(&slot.name()).is_some() {
+            return;
+        }
+        if let Ok(e) = cur.add_unchecked(Declaration::cast_ref(slot.decl.get())) {
             self.env = Some(share_mt(e.obj()));
             self.pending.push_back(slot);
             if self.pending.len() > MAX_PENDING {
