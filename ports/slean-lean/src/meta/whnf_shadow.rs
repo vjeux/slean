@@ -7294,7 +7294,13 @@ fn shadow_question_on(
             None
         };
         let res = match class {
-            Class::Whnf => chk.whnf(id),
+            Class::Whnf => {
+                // `whnfImp`'s own `withIncRecDepth` ran before the question, so the engine's
+                // outermost `whnf` is that frame: it may go one frame deeper than a `whnf` made
+                // inside another question, whose own frame is still to count.
+                chk.ctx.whnf_rec_budget = chk.ctx.whnf_rec_budget.saturating_add(1);
+                chk.whnf(id)
+            }
             _ => chk.whnf_core(id, false, false),
         };
         if let Err(e) = &res {
