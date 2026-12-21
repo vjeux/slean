@@ -38,6 +38,7 @@ mod inline;
 mod ops;
 mod perf_map;
 pub mod seal;
+pub(crate) mod session_dependence;
 pub mod shim;
 mod stack_alloc;
 
