@@ -59,19 +59,16 @@ pub fn term_binder_default() -> Parser {
 }
 
 /// `Lean.Parser.convParser`
-#[lean_obj::lean_export("Lean.Parser.convParser")]
 pub fn conv_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["conv"]), rbp.clone())
 }
 
 /// `Lean.Parser.Term.structInstFieldDeclParser`
-#[lean_obj::lean_export("Lean.Parser.Term.structInstFieldDeclParser")]
 pub fn term_struct_inst_field_decl_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["structInstFieldDecl"]), rbp.clone())
 }
 
 /// `Lean.Parser.tacticParser`
-#[lean_obj::lean_export("Lean.Parser.tacticParser")]
 pub fn tactic_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["tactic"]), rbp.clone())
 }
@@ -306,7 +303,6 @@ pub fn term_explicit_binder(require_type: bool) -> Parser {
 }
 
 /// `Lean.Parser.Term.binderType`
-#[lean_obj::lean_export("Lean.Parser.Term.binderType", boxed)]
 pub fn term_binder_type(require_type: bool) -> Parser {
     if require_type.clone() { crate::parser::safe::entries::node(
         slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(), crate::parser::safe::entries::andthen(

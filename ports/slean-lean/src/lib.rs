@@ -164,6 +164,11 @@ lean_obj::lean_ports! {
     module "Lean.Meta.SameCtorUtils";
     module "Lean.Meta.SplitSparseCasesOn";
     module "Lean.Meta.Tactic.UnifyEq";
+    module "Lean.Server.Completion";
+    module "Lean.Server.Completion.CompletionCollectors";
+    module "Lean.Server.Completion.CompletionInfoSelection";
+    module "Lean.Server.Completion.ImportCompletion";
+    module "Lean.Server.Completion.SyntheticCompletion";
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
     owns "Lean.Linter.CodeQuality.Basic";

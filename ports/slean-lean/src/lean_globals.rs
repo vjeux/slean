@@ -381,8 +381,6 @@ pub mod lean {
                         pub static INST_TO_JSON_NAME: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::init::prelude::Name> = "l_Lean_instToJsonName";
                         /// `Lean.instFromJsonName`
                         pub static INST_FROM_JSON_NAME: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::init::prelude::Name> = "l_Lean_instFromJsonName";
-                        /// `Lean.instFromJsonUSize`
-                        pub static INST_FROM_JSON_U_SIZE: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<usize>> = "l_Lean_instFromJsonUSize";
                         /// `Lean.instToJsonUSize`
                         pub static INST_TO_JSON_U_SIZE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<usize>> = "l_Lean_instToJsonUSize";
                         /// `Lean.Json.instToJsonStructured`
@@ -393,8 +391,6 @@ pub mod lean {
                         pub static INST_TO_JSON_JSON: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::json::basic::Json> = "l_Lean_instToJsonJson";
                         /// `Lean.instFromJsonJson`
                         pub static INST_FROM_JSON_JSON: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::json::basic::Json> = "l_Lean_instFromJsonJson";
-                        /// `Lean.instFromJsonUInt64`
-                        pub static INST_FROM_JSON_U_INT64: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> = "l_Lean_instFromJsonUInt64";
                         /// `Lean.instToJsonNat`
                         pub static INST_TO_JSON_NAT: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Nat> = "l_Lean_instToJsonNat";
                         /// `Lean.instToJsonUInt64`
@@ -3639,8 +3635,6 @@ pub mod lean {
         }
         pub mod file_worker {
             lean_obj::global! {
-                /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo`
-                pub static INST_INHABITED_PARTIAL_HANDLER_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> = "l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo";
                 /// `Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics`
                 pub static INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS: lean_types::init::dynamic::TypeName<lean_types::lean::server::file_worker::MemorizedInteractiveDiagnostics> = "l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics";
                 /// `Lean.Server.FileWorker.instInhabitedOutputMessage`
@@ -3726,12 +3720,6 @@ pub mod lean {
         pub mod test {
             pub mod cancel {
                 lean_obj::global! {
-                    /// `Lean.Server.Test.Cancel.onceRef`
-                    pub static ONCE_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_onceRef";
-                    /// `Lean.Server.Test.Cancel.unblockedCancelTkRef`
-                    pub static UNBLOCKED_CANCEL_TK_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_unblockedCancelTkRef";
-                    /// `Lean.Server.Test.Cancel.cmdOnceRef`
-                    pub static CMD_ONCE_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_cmdOnceRef";
                     /// `Lean.Server.Test.Cancel.syncPromisesRef`
                     pub static SYNC_PROMISES_REF: lean_obj::Obj = "l_Lean_Server_Test_Cancel_syncPromisesRef";
                     /// `Lean.Server.Test.Cancel.testTasksRef`

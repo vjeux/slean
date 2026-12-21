@@ -70,12 +70,10 @@ pub mod entries {
     }
 
     /// `isVersoDocComment`.
-    #[lean_obj::lean_export("Lean.isVersoDocComment", boxed)]
     pub fn is_verso_doc_comment(stx: &TSyntax) -> bool {
         super::is_verso_doc_comment(stx.raw())
     }
     /// `VersoModuleDocs.Snippet.canNestIn`.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.Snippet.canNestIn", boxed)]
     pub fn snippet_can_nest_in(level: &Nat, snippet: &Snippet) -> bool {
         super::snippet_can_nest_in(level, snippet)
     }
@@ -85,19 +83,12 @@ pub mod entries {
         opt(super::snippet_terminal_nesting(snippet))
     }
     /// `VersoModuleDocs.terminalNesting`.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.terminalNesting", boxed)]
     pub fn terminal_nesting(docs: &VersoModuleDocs) -> lean_types::Option<Nat> {
         opt(super::terminal_nesting(docs))
     }
     /// `VersoModuleDocs.isEmpty`.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.isEmpty", boxed)]
     pub fn is_empty(docs: &VersoModuleDocs) -> bool {
         PersistentArrayExt::size(docs.snippets()) == 0
-    }
-    /// `VersoModuleDocs.canAdd`.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.canAdd", boxed)]
-    pub fn can_add(docs: &VersoModuleDocs, snippet: &Snippet) -> bool {
-        super::can_add(docs, snippet)
     }
     /// `VersoModuleDocs.add`.
     #[lean_obj::lean_export("Lean.VersoModuleDocs.add")]
@@ -117,13 +108,12 @@ pub mod entries {
 pub mod rest {
     use lean_obj::{LArray, LString, Nat, Obj, Value};
     use lean_types::init::core::{Sum, SumApi};
-    use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name, NameApi};
+    use lean_types::init::prelude::{Except, ExceptApi, Name, NameApi};
     use lean_types::init::system::io_error::Error as IoError;
-    use lean_types::lean::doc_string::extension::{
-        DocContext, DocContextApi, DocFrame, DocFrameApi, Snippet, SnippetApi, VersoDocString,
-        VersoDocStringApi, VersoModuleDocs, VersoModuleDocsApi,
-    };
     use lean_types::lean::doc_string::extension::{ElabBlock, ElabInline};
+    use lean_types::lean::doc_string::extension::{
+        Snippet, SnippetApi, VersoDocString, VersoDocStringApi, VersoModuleDocs, VersoModuleDocsApi,
+    };
     use lean_types::lean::doc_string::types::{Block, Part, PartApi};
     use lean_types::lean::environment::LeanEnvironment;
     use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
@@ -164,21 +154,11 @@ pub mod rest {
     }
 
     /// `removeBuiltinDocString declName`.
-    #[lean_obj::lean_export("Lean.removeBuiltinDocString", io, boxed)]
     pub fn remove_builtin_doc_string(decl_name: &Name) -> Result<(), IoError> {
         io_ref(crate::lean_globals::lean::doc_string::extension::BUILTIN_DOC_STRINGS.get()).modify(
             |m| slean_rt::containers::tree_map::raw::erase(&name_cmp, m, decl_name.as_obj()),
         );
         Ok(())
-    }
-
-    /// `getBuiltinVersoDocStrings`.
-    #[lean_obj::lean_export("Lean.getBuiltinVersoDocStrings", io, boxed)]
-    pub fn get_builtin_verso_doc_strings() -> Result<Obj, IoError> {
-        Ok(io_ref(
-            crate::lean_globals::lean::doc_string::extension::BUILTIN_VERSO_DOC_STRINGS.get(),
-        )
-        .get())
     }
 
     /// `MapDeclarationExtension.find? (level := .server) env declName` with `inh` the default.
@@ -265,7 +245,6 @@ pub mod rest {
 
     /// `VersoModuleDocs.Snippet.addBlock snippet block`: the block appended to the last section's
     /// content, or to the text when there is no section.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.Snippet.addBlock")]
     pub fn snippet_add_block(snippet: Snippet, block: Blk) -> Snippet {
         let n = snippet.sections().len();
         if n == 0 {
@@ -284,7 +263,6 @@ pub mod rest {
     }
 
     /// `VersoModuleDocs.Snippet.addPart snippet level range part`.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.Snippet.addPart")]
     pub fn snippet_add_part(
         snippet: Snippet,
         level: Nat,
@@ -292,150 +270,6 @@ pub mod rest {
         part: Prt,
     ) -> Snippet {
         snippet.update_sections(|sections| sections.push(Prod::new(level, Prod::new(range, part))))
-    }
-
-    /// `DocContext.level ctx`: the number of open frames.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.level",
-        boxed
-    )]
-    pub fn doc_context_level(ctx: &DocContext) -> Nat {
-        Nat::small(ctx.context().len())
-    }
-
-    /// `DocContext.close ctx`: the innermost frame closed into a part of its parent.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.close"
-    )]
-    pub fn doc_context_close(ctx: DocContext) -> Except<LString, DocContext> {
-        if ctx.context().is_empty() {
-            return Except::error(LString::new("Can't close a section: none are open"));
-        }
-        let mut frames: Vec<DocFrame> = ctx.context().iter().cloned().collect();
-        let last = frames.pop().unwrap();
-        let part = Prt::mk(
-            last.title().clone(),
-            last.title_string().clone(),
-            LOption::none(),
-            ctx.content().clone(),
-            ctx.prior_parts().clone(),
-        );
-        Except::ok(DocContext::mk(
-            last.content().clone(),
-            last.prior_parts().clone().push(part),
-            LArray::from_vec(frames),
-        ))
-    }
-
-    /// `DocContext.closeAll ctx`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.closeAll"
-    )]
-    pub fn doc_context_close_all(ctx: DocContext) -> Except<LString, DocContext> {
-        let mut ctx = ctx;
-        while !ctx.context().is_empty() {
-            match doc_context_close(ctx).view() {
-                ExceptView::Ok { a0 } => ctx = a0.clone(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                ExceptView::_Phantom(..) => unreachable!(),
-            }
-        }
-        Except::ok(ctx)
-    }
-
-    /// `DocContext.addPart ctx partLevel part`: frames closed down to the part's level, the part
-    /// added there.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart"
-    )]
-    pub fn doc_context_add_part(
-        ctx: DocContext,
-        part_level: Nat,
-        part: Prt,
-    ) -> Except<LString, DocContext> {
-        let mut ctx = ctx;
-        loop {
-            let level = doc_context_level(&ctx);
-            if part_level > level {
-                let msg = format!("Invalid nesting: expected at most {level} but got {part_level}");
-                return Except::error(LString::new(&msg));
-            }
-            if part_level == level {
-                return Except::ok(ctx.update_prior_parts(|parts| parts.push(part)));
-            }
-            match doc_context_close(ctx).view() {
-                ExceptView::Ok { a0 } => ctx = a0.clone(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                ExceptView::_Phantom(..) => unreachable!(),
-            }
-        }
-    }
-
-    /// `DocContext.addBlocks ctx blocks`: blocks before any sub-part.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addBlocks",
-        boxed
-    )]
-    pub fn doc_context_add_blocks(
-        ctx: DocContext,
-        blocks: &LArray<Blk>,
-    ) -> Except<LString, DocContext> {
-        if ctx.prior_parts().is_empty() {
-            let mut content: Vec<Blk> = ctx.content().iter().cloned().collect();
-            content.extend(blocks.iter().cloned());
-            Except::ok(ctx.with_content(LArray::from_vec(content)))
-        } else {
-            Except::error(LString::new("Can't add content after sub-parts"))
-        }
-    }
-
-    /// `DocContext.addSnippet ctx snippet`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addSnippet",
-        boxed
-    )]
-    pub fn doc_context_add_snippet(
-        ctx: DocContext,
-        snippet: &Snippet,
-    ) -> Except<LString, DocContext> {
-        let mut ctx = match doc_context_add_blocks(ctx, snippet.text()).view() {
-            ExceptView::Ok { a0 } => a0.clone(),
-            ExceptView::Error { a0 } => return Except::error(a0.clone()),
-            ExceptView::_Phantom(..) => unreachable!(),
-        };
-        for s in snippet.sections().iter() {
-            let (l, p) = (s.fst().clone(), s.snd().snd().clone());
-            ctx = match doc_context_add_part(ctx, l, p).view() {
-                ExceptView::Ok { a0 } => a0.clone(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                ExceptView::_Phantom(..) => unreachable!(),
-            };
-        }
-        Except::ok(ctx)
-    }
-
-    /// `VersoModuleDocs.assemble docs`: the snippets as one Verso docstring.
-    #[lean_obj::lean_export("Lean.VersoModuleDocs.assemble", boxed)]
-    pub fn assemble(docs: &VersoModuleDocs) -> Except<LString, VersoDocString> {
-        let mut ctx = DocContext::mk(LArray::new(), LArray::new(), LArray::new());
-        let snippets = docs.snippets();
-        for i in 0..PersistentArrayExt::size(snippets) {
-            let s = snippets.get(i).expect("in range");
-            ctx = match doc_context_add_snippet(ctx, s).view() {
-                ExceptView::Ok { a0 } => a0.clone(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                ExceptView::_Phantom(..) => unreachable!(),
-            };
-        }
-        let ctx = match doc_context_close_all(ctx).view() {
-            ExceptView::Ok { a0 } => a0.clone(),
-            ExceptView::Error { a0 } => return Except::error(a0.clone()),
-            ExceptView::_Phantom(..) => unreachable!(),
-        };
-        Except::ok(VersoDocString::mk(
-            ctx.content().clone(),
-            ctx.prior_parts().clone(),
-        ))
     }
 
     /// The module docs' extension (`moduleDocExt`) as its type.
@@ -470,7 +304,6 @@ pub mod rest {
     }
 
     /// `addMainModuleDoc env doc`.
-    #[lean_obj::lean_export("Lean.addMainModuleDoc")]
     pub fn add_main_module_doc(
         env: LeanEnvironment,
         doc: lean_types::lean::doc_string::extension::ModuleDoc,
@@ -538,62 +371,6 @@ pub mod rest {
         ))
     }
 
-    /// `getVersoModuleDocs` (`@getMainVersoModuleDocs`).
-    /// `Doc.Inline.custom val content` (`@[inline]`): `.other (.custom (.mk val)) content`, `val`'s
-    /// type named by its `TypeName` instance (a `Dynamic` is the name and the value).
-    #[lean_obj::lean_export("Lean.Doc.Inline.custom", erased = [0], red_arg(x1, x2, x3))]
-    pub fn inline_custom(
-        inst: lean_types::init::dynamic::TypeName<Obj>,
-        val: Obj,
-        content: LArray<lean_types::lean::doc_string::types::Inline<ElabInline>>,
-    ) -> lean_types::lean::doc_string::types::Inline<ElabInline> {
-        use lean_types::lean::doc_string::extension::ElabInlineApi as _;
-        use lean_types::lean::doc_string::types::{Inline, InlineApi as _};
-        // A single-field class: the instance is its `typeName`.
-        let type_name = Name::from_obj(inst.into_obj());
-        let dynamic = Prod::<Name, Obj>::new(type_name, val).into_obj();
-        Inline::other(ElabInline::custom(Value::from_obj(dynamic)), content)
-    }
-
-    /// `Doc.Inline.deferred index content` (`@[inline]`): `.other (.deferred index) content`.
-    #[lean_obj::lean_export("Lean.Doc.Inline.deferred")]
-    pub fn inline_deferred(
-        index: Nat,
-        content: LArray<lean_types::lean::doc_string::types::Inline<ElabInline>>,
-    ) -> lean_types::lean::doc_string::types::Inline<ElabInline> {
-        use lean_types::lean::doc_string::extension::ElabInlineApi as _;
-        use lean_types::lean::doc_string::types::{Inline, InlineApi as _};
-        Inline::other(ElabInline::deferred(index), content)
-    }
-
-    /// `Doc.Block.custom val content` (`@[inline]`): `.other (.custom (.mk val)) content`.
-    #[lean_obj::lean_export("Lean.Doc.Block.custom", erased = [0], red_arg(x1, x2, x3))]
-    pub fn block_custom(
-        inst: lean_types::init::dynamic::TypeName<Obj>,
-        val: Obj,
-        content: LArray<Blk>,
-    ) -> Blk {
-        use lean_types::lean::doc_string::extension::ElabBlockApi as _;
-        use lean_types::lean::doc_string::types::BlockApi as _;
-        // A single-field class: the instance is its `typeName`.
-        let type_name = Name::from_obj(inst.into_obj());
-        let dynamic = Prod::<Name, Obj>::new(type_name, val).into_obj();
-        Blk::other(ElabBlock::custom(Value::from_obj(dynamic)), content)
-    }
-
-    /// `Doc.Block.deferred index content` (`@[inline]`): `.other (.deferred index) content`.
-    #[lean_obj::lean_export("Lean.Doc.Block.deferred")]
-    pub fn block_deferred(index: Nat, content: LArray<Blk>) -> Blk {
-        use lean_types::lean::doc_string::extension::ElabBlockApi as _;
-        use lean_types::lean::doc_string::types::BlockApi as _;
-        Blk::other(ElabBlock::deferred(index), content)
-    }
-
-    #[lean_obj::lean_export("Lean.getVersoModuleDocs")]
-    pub fn get_verso_module_docs(env: LeanEnvironment) -> VersoModuleDocs {
-        get_main_verso_module_docs(env)
-    }
-
     /// `VersoModuleDocs.add! docs snippet`: the snippet added; a panic (with `default`) when it
     /// cannot nest at the docs' terminal level.
     #[lean_obj::lean_export("Lean.VersoModuleDocs.add!")]
@@ -637,7 +414,6 @@ pub mod rest {
     }
 
     /// `getVersoModuleDoc? env moduleName`.
-    #[lean_obj::lean_export("Lean.getVersoModuleDoc?", boxed)]
     pub fn get_verso_module_doc_q(
         env: &LeanEnvironment,
         module_name: &Name,
@@ -674,7 +450,6 @@ pub mod rest {
 
     /// `addVersoModuleDocSnippet env snippet`: the snippet added when it nests after the docs so
     /// far.
-    #[lean_obj::lean_export("Lean.addVersoModuleDocSnippet")]
     pub fn add_verso_module_doc_snippet(
         env: LeanEnvironment,
         snippet: Snippet,
@@ -737,33 +512,6 @@ pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     }
 }
 
-/// `getDocStringText stx` (live from Lean.DocString.Add's compiled code; from build, Dec 10): the
-/// text of a Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else
-/// `throwErrorAt stx "unexpected doc string{indentD stx}"`.
-#[lean_obj::lean_export("Lean.getDocStringText", erased = [0], red_arg(x1, x2, x3))]
-pub fn get_doc_string_text(
-    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
-    stx: TSyntax,
-) -> lean_obj::Obj {
-    use lean_obj::{Obj, Value};
-    let raw = Syntax::from_obj(stx.into_obj());
-    if let Some(text) = extract_doc_string_text(&raw) {
-        let pure =
-            lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure());
-        return pure.apply2(Obj::boxed(0), text.into_obj());
-    }
-    let msg = lean_types::lean::message::MessageData::compose(
-        crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-            "unexpected doc string",
-        )),
-        crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
-            raw.clone(),
-        )),
-    );
-    crate::env::exception::throw_error_at(inst_monad, inst_error, raw, msg)
-}
-
 // ---------------------------------------------------------------------------------------------
 // The monad-generic docstring writers of Lean.DocString.Extension, over the caller's instances.
 
@@ -773,409 +521,11 @@ pub fn get_doc_string_text(
 /// the docstring lookup of `addInheritedDocString`): every `← getEnv` and `modifyEnv` is one of
 /// the instance's, in the original's order.
 pub mod writers {
-    use crate::data::monad::Dict;
-    use lean_obj::closure::Closure;
-    use lean_obj::{LString, Obj, Value};
-    use lean_types::init::core::{Sum, SumView};
-    use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Name, NameApi};
-    use lean_types::lean::doc_string::extension::VersoDocString;
-    use lean_types::lean::env_extension::{MapDeclarationExtension, MapDeclarationExtensionApi};
-    use lean_types::lean::environment::{
-        AsyncMode, AsyncModeApi, LeanEnvironment, MonadEnv, MonadEnvApi,
-    };
-    use lean_types::lean::exception::MonadError;
-    use lean_types::lean::message::{MessageData, MessageDataApi};
-    use lean_types::{Option as LOption, OptionApi};
 
     // The Lean globals and declarations these writers use that slean-parser's dependencies do
     // not port (slean-env ports them), each named once (spec 016).
 
-    fn doc_string_ext() -> &'static MapDeclarationExtension<LString> {
-        crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get()
-    }
-
-    fn verso_doc_string_ext() -> &'static MapDeclarationExtension<VersoDocString> {
-        crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get()
-    }
-
-    fn inherit_doc_string_ext() -> &'static MapDeclarationExtension<Name> {
-        crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT.get()
-    }
-
-    /// `isPrivateName n`.
-    fn is_private(n: &Name) -> bool {
-        crate::core::private_name::is_private_name(n)
-    }
-
-    /// `(env.getModuleIdxFor? declName).isSome`.
-    fn imported(env: &LeanEnvironment, decl: &Name) -> bool {
-        crate::env::environment::get_module_idx_for_q(env, decl)
-            .get()
-            .is_some()
-    }
-
-    /// `throwError msg` of the captured `Monad m` and `MonadError m`.
-    fn throw(c: &[Obj], msg: MessageData) -> Obj {
-        crate::env::exception::throw_error(
-            Monad::<Obj>::cast_ref(&c[MONAD]).clone(),
-            MonadError::<Obj>::cast_ref(&c[ERR]).clone(),
-            msg,
-        )
-    }
-
-    /// `ext.insert env declName val allowOverwrite`.
-    fn insert<T: Value>(
-        ext: &MapDeclarationExtension<T>,
-        env: Obj,
-        decl: &Name,
-        val: T,
-        allow_overwrite: bool,
-    ) -> Obj {
-        crate::core::rt::compat::map_ext_insert(
-            ext.clone(),
-            LeanEnvironment::from_obj(env),
-            decl.clone(),
-            val,
-            allow_overwrite,
-        )
-        .into_obj()
-    }
-
-    /// `ext.contains (asyncMode := .local) env declName` (the `Inhabited` default is only the
-    /// unread value of the search key's pair).
-    fn contains_local<T: Value>(
-        ext: &MapDeclarationExtension<T>,
-        env: &LeanEnvironment,
-        decl: &Name,
-    ) -> bool {
-        crate::env::env_extension::map_contains(
-            Inhabited::from_obj(LString::new("").into_obj()),
-            MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj()),
-            env.clone(),
-            decl.clone(),
-            &AsyncMode::local(),
-        )
-    }
-
-    /// `docStringExt.modifyState env (·.erase declName) (asyncMode := .mainOnly)`.
-    fn erase_doc_string(env: LeanEnvironment, decl: Obj) -> LeanEnvironment {
-        // `(·.erase declName)` on the extension's `NameMap`
-        let erase = Closure::from_fn_with(vec![decl], 1, |k, mut args| {
-            slean_rt::containers::tree_map::raw::erase(
-                &|a: &Obj, b: &Obj| {
-                    slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
-                },
-                args.remove(0),
-                &k[0],
-            )
-        });
-        crate::env::environment::persistent_modify_state(
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                doc_string_ext().to_persistent_env_extension().clone(),
-            )),
-            env,
-            erase.into_obj(),
-            &AsyncMode::main_only(),
-            Name::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
-        )
-    }
-
     // The captures every continuation starts with.
-    const MONAD: usize = 0;
-    const ERR: usize = 1;
-    const ENV: usize = 2;
-    const DECL: usize = 3;
-
-    fn caps(monad: Monad<Obj>, err: MonadError<Obj>, menv: MonadEnv<Obj>, decl: Name) -> Vec<Obj> {
-        vec![
-            monad.into_obj(),
-            err.into_obj(),
-            menv.into_obj(),
-            decl.into_obj(),
-        ]
-    }
-
-    fn decl(c: &[Obj]) -> &Name {
-        Name::cast_ref(&c[DECL])
-    }
-
-    /// `← getEnv` of the captured `MonadEnv m`.
-    fn get_env(c: &[Obj]) -> Obj {
-        MonadEnv::<Obj>::cast_ref(&c[ENV]).get_env().clone()
-    }
-
-    /// `modifyEnv f` of the captured `MonadEnv m`.
-    fn modify_env(c: &[Obj], f: Closure) -> Obj {
-        Closure::cast_ref(MonadEnv::<Obj>::cast_ref(&c[ENV]).modify_env()).apply1(f.into_obj())
-    }
-
-    fn pure_unit(c: &[Obj]) -> Obj {
-        Dict::of(&c[MONAD]).pure(Obj::boxed(0))
-    }
-
-    fn text(s: &str) -> MessageData {
-        crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-    }
-
-    /// `m!"{before}{.ofConstName declName}{after}"`.
-    fn msg_const(before: &str, decl: &Name, after: &str) -> MessageData {
-        let name = crate::data::vocab::message_format::of_const_name_port(decl.clone(), false);
-        MessageData::compose(MessageData::compose(text(before), name), text(after))
-    }
-
-    /// `throwIfHasDocString declName`: the error when the declaration has a Markdown or a Verso
-    /// docstring on this branch (`asyncMode := .local`).
-    #[lean_obj::lean_export("Lean.throwIfHasDocString", erased = [0], red_arg(x1, x2, x3, x4))]
-    pub fn throw_if_has_doc_string(
-        monad: Monad<Obj>,
-        err: MonadError<Obj>,
-        menv: MonadEnv<Obj>,
-        decl_name: Name,
-    ) -> Obj {
-        let c = caps(monad, err, menv, decl_name);
-        let get = get_env(&c);
-        Dict::of(&c[MONAD]).bind_with(get, c, |c, env| {
-            let env = LeanEnvironment::from_obj(env);
-            if contains_local(doc_string_ext(), &env, decl(c))
-                || contains_local(verso_doc_string_ext(), &env, decl(c))
-            {
-                return throw(
-                    c,
-                    msg_const(
-                        "invalid doc string, declaration `",
-                        decl(c),
-                        "` already has one",
-                    ),
-                );
-            }
-            pure_unit(c)
-        })
-    }
-
-    /// `addDocStringCore declName docString`: the error for an imported declaration, else the
-    /// docstring (its leading spaces removed) set, replacing an existing one.
-    #[lean_obj::lean_export("Lean.addDocStringCore", erased = [0], boxed, red_arg(x1, x2, x3, x5, x6))]
-    pub fn add_doc_string_core(
-        monad: Monad<Obj>,
-        err: MonadError<Obj>,
-        menv: MonadEnv<Obj>,
-        _lift: &MonadLiftT<Obj, Obj>,
-        decl_name: Name,
-        doc_string: LString,
-    ) -> Obj {
-        let mut c = caps(monad, err, menv, decl_name);
-        let get = get_env(&c);
-        c.push(doc_string.into_obj());
-        Dict::of(&c[MONAD]).bind_with(get, c, |c, env| {
-            if imported(LeanEnvironment::cast_ref(&env), decl(c)) {
-                return throw(
-                    c,
-                    msg_const(
-                        "invalid doc string, declaration `",
-                        decl(c),
-                        "` is in an imported module",
-                    ),
-                );
-            }
-            let f = Closure::from_fn_with(vec![c[DECL].clone(), c[4].clone()], 1, |k, mut args| {
-                let doc =
-                    slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(
-                        LString::cast_ref(&k[1]).clone(),
-                    );
-                insert(
-                    doc_string_ext(),
-                    args.remove(0),
-                    Name::cast_ref(&k[0]),
-                    doc,
-                    true,
-                )
-            });
-            modify_env(c, f)
-        })
-    }
-
-    /// `removeDocStringCore declName`: the error for an imported declaration, else its docstring
-    /// erased from `docStringExt`'s state (`asyncMode := .mainOnly`).
-    #[lean_obj::lean_export("Lean.removeDocStringCore", erased = [0], boxed, red_arg(x1, x2, x3, x5))]
-    pub fn remove_doc_string_core(
-        monad: Monad<Obj>,
-        err: MonadError<Obj>,
-        menv: MonadEnv<Obj>,
-        _lift: &MonadLiftT<Obj, Obj>,
-        decl_name: Name,
-    ) -> Obj {
-        let c = caps(monad, err, menv, decl_name);
-        let get = get_env(&c);
-        Dict::of(&c[MONAD]).bind_with(get, c, |c, env| {
-            if imported(LeanEnvironment::cast_ref(&env), decl(c)) {
-                return throw(
-                    c,
-                    msg_const(
-                        "invalid doc string removal, declaration `",
-                        decl(c),
-                        "` is in an imported module",
-                    ),
-                );
-            }
-            let f = Closure::from_fn_with(vec![c[DECL].clone()], 1, |k, mut args| {
-                erase_doc_string(LeanEnvironment::from_obj(args.remove(0)), k[0].clone()).into_obj()
-            });
-            modify_env(c, f)
-        })
-    }
-
-    /// `addDocStringCore' declName docString?`: `addDocStringCore` of a docstring, else nothing.
-    #[lean_obj::lean_export("Lean.addDocStringCore'", erased = [0], boxed, red_arg(x1, x2, x3, x5, x6))]
-    pub fn add_doc_string_core_prime(
-        monad: Monad<Obj>,
-        err: MonadError<Obj>,
-        menv: MonadEnv<Obj>,
-        lift: &MonadLiftT<Obj, Obj>,
-        decl_name: Name,
-        doc_string: LOption<LString>,
-    ) -> Obj {
-        match doc_string.get() {
-            Some(d) => add_doc_string_core(monad, err, menv, lift, decl_name, d.clone()),
-            None => Dict::new(&monad).pure(Obj::boxed(0)),
-        }
-    }
-
-    /// `inheritDocStringExt.find? (level := .server) env declName`.
-    fn inherited_target(env: &Obj, decl: &Name) -> LOption<Name> {
-        super::rest::map_decl_find(
-            Name::anonymous().into_obj(),
-            inherit_doc_string_ext(),
-            LeanEnvironment::cast_ref(env),
-            decl,
-        )
-    }
-
-    /// `addInheritedDocString declName target`: the `[inherit_doc]` errors (an imported
-    /// declaration, one with an `[inherit_doc]` already, a cycle), then the alias recorded in
-    /// `inheritDocStringExt`, or, for a public declaration inheriting from a private one, the
-    /// target's docstring copied (its own alias when it has none).
-    #[lean_obj::lean_export("Lean.addInheritedDocString", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
-    pub fn add_inherited_doc_string(
-        monad: Monad<Obj>,
-        err: MonadError<Obj>,
-        menv: MonadEnv<Obj>,
-        lift: MonadLiftT<Obj, Obj>,
-        decl_name: Name,
-        target: Name,
-    ) -> Obj {
-        // captures: monad, err, env, declName, target, lift
-        let mut c = caps(monad, err, menv, decl_name);
-        c.push(target.into_obj());
-        c.push(lift.into_obj());
-        let get = get_env(&c);
-        Dict::of(&c[MONAD]).bind_with(get, c, |c, env| {
-            if imported(LeanEnvironment::cast_ref(&env), decl(c)) {
-                return throw(
-                    c,
-                    msg_const(
-                        "invalid `[inherit_doc]` attribute, declaration `",
-                        decl(c),
-                        "` is in an imported module",
-                    ),
-                );
-            }
-            let get = get_env(c);
-            Dict::of(&c[MONAD]).bind_with(get, c.to_vec(), |c, env| {
-                if inherited_target(&env, decl(c)).get().is_some() {
-                    return throw(
-                        c,
-                        msg_const(
-                            "invalid `[inherit_doc]` attribute, declaration `",
-                            decl(c),
-                            "` already has an `[inherit_doc]` attribute",
-                        ),
-                    );
-                }
-                let get = get_env(c);
-                Dict::of(&c[MONAD]).bind_with(get, c.to_vec(), |c, env| {
-                    let target = Name::cast_ref(&c[4]);
-                    if inherited_target(&env, target)
-                        .get()
-                        .is_some_and(|t| lean_types::derive::BEq::beq(t, decl(c)))
-                    {
-                        return throw(c, text("invalid `[inherit_doc]` attribute, cycle detected"));
-                    }
-                    if !is_private(decl(c)) && is_private(target) {
-                        return copy_private_doc(c);
-                    }
-                    modify_env(c, insert_alias(c))
-                })
-            })
-        })
-    }
-
-    /// `modifyEnv (inheritDocStringExt.insert · declName target)`'s function.
-    fn insert_alias(c: &[Obj]) -> Closure {
-        Closure::from_fn_with(vec![c[DECL].clone(), c[4].clone()], 1, |k, mut args| {
-            insert(
-                inherit_doc_string_ext(),
-                args.remove(0),
-                Name::cast_ref(&k[0]),
-                Name::cast_ref(&k[1]).clone(),
-                false,
-            )
-        })
-    }
-
-    /// `match ← findInternalDocString? (← getEnv) target with …`: the target's resolved Markdown
-    /// or Verso docstring copied to `declName`, or the alias when it has none.
-    fn copy_private_doc(c: &[Obj]) -> Obj {
-        let get = get_env(c);
-        Dict::of(&c[MONAD]).bind_with(get, c.to_vec(), |c, env| {
-            // the `IO` lookup, lifted into `m` (`MonadLiftT IO m`, its type argument erased)
-            let find = Closure::from_fn_with(vec![env, c[4].clone()], 1, |k, _world| {
-                lean_obj::closure::est_out(
-                    super::rest::find_internal_doc_string_q(
-                        LeanEnvironment::cast_ref(&k[0]).clone(),
-                        Name::cast_ref(&k[1]).clone(),
-                        true,
-                    )
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj),
-                )
-            });
-            let lifted = Closure::cast_ref(MonadLiftT::<Obj, Obj>::cast_ref(&c[5]).monad_lift())
-                .apply2(Obj::boxed(0), find.into_obj());
-            Dict::of(&c[MONAD]).bind_with(lifted, c.to_vec(), |c, found| {
-                let found = LOption::<Sum<LString, VersoDocString>>::from_obj(found);
-                let f = match found.get().map(|s| s.view()) {
-                    Some(SumView::Inl { val }) => {
-                        let md = val.clone().into_obj();
-                        Closure::from_fn_with(vec![c[DECL].clone(), md], 1, |k, mut a| {
-                            insert(
-                                doc_string_ext(),
-                                a.remove(0),
-                                Name::cast_ref(&k[0]),
-                                LString::cast_ref(&k[1]).clone(),
-                                false,
-                            )
-                        })
-                    }
-                    Some(SumView::Inr { val }) => {
-                        let v = val.clone().into_obj();
-                        Closure::from_fn_with(vec![c[DECL].clone(), v], 1, |k, mut a| {
-                            insert(
-                                verso_doc_string_ext(),
-                                a.remove(0),
-                                Name::cast_ref(&k[0]),
-                                VersoDocString::cast_ref(&k[1]).clone(),
-                                false,
-                            )
-                        })
-                    }
-                    _ => insert_alias(c),
-                };
-                modify_env(c, f)
-            })
-        })
-    }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

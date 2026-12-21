@@ -637,19 +637,6 @@ pub fn with_stack_drop(
     with_drop(s, init_drop)
 }
 
-/// `withStackDrop drop p c s` with Lean's `Nat` drop, from compiled code: the stack's own drop
-/// object is put back afterwards, whatever its size.
-pub fn with_stack_drop_nat(
-    drop: Nat,
-    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let init_drop = s.stx_stack().drop().clone();
-    let s = p(c, modify_stack(s, |st| st.with_drop(drop)));
-    modify_stack(s, |st| st.with_drop(init_drop))
-}
-
 /// `withResetCacheFn p c s`.
 pub fn with_reset_cache_fn(
     p: impl FnOnce(&ParserContext, ParserState) -> ParserState,

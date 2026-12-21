@@ -958,7 +958,6 @@ pub fn handle_resolve_import_all_unknown_identifiers_code_action_q(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Server.FileWorker.handleUnknownIdentifierCodeAction", io, boxed)]
     pub fn handle_unknown_identifier_code_action(
         id: lean_types::lean::data::json_rpc::RequestID,
         params: CodeActionParams,
@@ -976,11 +975,6 @@ pub mod exports {
             )?,
         ))
     }
-    #[lean_obj::lean_export(
-        "Lean.Server.FileWorker.handleResolveImportAllUnknownIdentifiersCodeAction?",
-        io,
-        boxed
-    )]
     pub fn handle_resolve_import_all_unknown_identifiers_code_action_q(
         id: lean_types::lean::data::json_rpc::RequestID,
         action: CodeAction,
@@ -995,14 +989,6 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.mkImportText"
-    )]
-    pub fn mk_import_text(ctx: ContextInfo, module: Name) -> lean_obj::LString {
-        lean_obj::LString::new(&super::mk_import_text(&ctx, &module))
-    }
-
-    #[lean_obj::lean_export("Lean.Server.FileWorker.waitUnknownIdentifierRanges", world, boxed)]
     pub fn wait_unknown_identifier_ranges(
         doc: EditableDocument,
         requested_range: Range,
@@ -1010,65 +996,10 @@ pub mod exports {
         let (r, any) = super::wait_unknown_identifier_ranges(&doc, &requested_range);
         lean_types::Prod::new(LArray::from_vec(r), lean_types::Boxed::new(any))
     }
-    #[lean_obj::lean_export(
-        "Lean.Server.FileWorker.waitAllUnknownIdentifierMessageRanges",
-        world,
-        boxed
-    )]
     pub fn wait_all_unknown_identifier_message_ranges(doc: EditableDocument) -> LArray<Range> {
         LArray::from_vec(super::wait_all_unknown_identifier_message_ranges(&doc))
     }
 
-    #[lean_obj::lean_export("Lean.Server.FileWorker.computeDotQuery?", io, boxed)]
-    pub fn compute_dot_query_q(
-        doc: EditableDocument,
-        ctx: ContextInfo,
-        ti: lean_types::lean::elab::info_tree::types::TermInfo,
-    ) -> Result<lean_types::Option<Query>, lean_types::init::system::io_error::Error> {
-        Ok(lean_types::Option::from_option(super::compute_dot_query_q(
-            &doc, &ctx, &ti,
-        )?))
-    }
-    #[lean_obj::lean_export("Lean.Server.FileWorker.computeDotIdQuery?", io, boxed)]
-    pub fn compute_dot_id_query_q(
-        doc: EditableDocument,
-        ctx: ContextInfo,
-        stx: &Syntax,
-        id: Name,
-        lctx: lean_types::lean::local_context::LocalContext,
-        expected_type_q: lean_types::Option<lean_types::lean::expr::Expr>,
-    ) -> Result<lean_types::Option<Query>, lean_types::init::system::io_error::Error> {
-        Ok(lean_types::Option::from_option(
-            super::compute_dot_id_query_q(
-                &doc,
-                &ctx,
-                stx,
-                &id,
-                &lctx,
-                expected_type_q.get().cloned(),
-            )?,
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Server.FileWorker.computeQueries", io, boxed)]
-    pub fn compute_queries(
-        doc: EditableDocument,
-        requested_pos: lean_types::init::prelude::PosRaw,
-        rc: &lean_types::lean::server::requests::RequestContext,
-    ) -> Result<LArray<Query>, lean_types::lean::server::requests::RequestError> {
-        Ok(LArray::from_vec(super::compute_queries(
-            &doc,
-            &requested_pos,
-            rc,
-        )?))
-    }
-    #[lean_obj::lean_export("Lean.Server.FileWorker.mkUnknownIdentifierCodeActionData")]
-    pub fn mk_unknown_identifier_code_action_data(
-        params: lean_types::lean::data::lsp::code_actions::CodeActionParams,
-        name: Name,
-    ) -> lean_types::lean::server::code_actions::basic::CodeActionResolveData {
-        super::mk_unknown_identifier_code_action_data(params, name)
-    }
-    #[lean_obj::lean_export("Lean.Server.FileWorker.importAllUnknownIdentifiersCodeAction")]
     pub fn import_all_unknown_identifiers_code_action(
         params: lean_types::lean::data::lsp::code_actions::CodeActionParams,
         kind: lean_obj::LString,
@@ -1076,32 +1007,4 @@ pub mod exports {
         super::import_all_unknown_identifiers_code_action(params, kind)
     }
     use super::*;
-
-    #[lean_obj::lean_export("_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.compareRanges", boxed, ret_repr = u8)]
-    pub fn compare_ranges(r1: &Range, r2: &Range) -> u8 {
-        match super::compare_ranges(r1, r2) {
-            Ordering::Less => 0,
-            Ordering::Equal => 1,
-            Ordering::Greater => 2,
-        }
-    }
-    #[lean_obj::lean_export("Lean.Server.FileWorker.collectOpenNamespaces")]
-    pub fn collect_open_namespaces(
-        current_namespace: Name,
-        open_decls: List<OpenDecl>,
-    ) -> LArray<OpenNamespace> {
-        LArray::from_vec(super::collect_open_namespaces(
-            &current_namespace,
-            &open_decls,
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Server.FileWorker.computeIdQuery?", boxed)]
-    pub fn compute_id_query_q(
-        doc: EditableDocument,
-        ctx: ContextInfo,
-        stx: &Syntax,
-        id: Name,
-    ) -> lean_types::Option<Query> {
-        lean_types::Option::from_option(super::compute_id_query_q(&doc, &ctx, stx, &id))
-    }
 }

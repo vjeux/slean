@@ -5,11 +5,10 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::closure::Closure;
-use lean_obj::{LString, LeanLazy, Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use slean_rt::containers::phash_map::PersistentHashMapExt;
@@ -19,31 +18,6 @@ fn qn(dotted: &str) -> Name {
     dotted
         .split('.')
         .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
-}
-
-/// `OrderedListType.all`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all",
-    module = "Lean.DocString.Parser"
-)]
-pub fn ordered_list_type_all() -> List<lean_types::Boxed<OrderedListType>> {
-    List::from_vec(vec![
-        lean_types::Boxed::new(OrderedListType::NumDot),
-        lean_types::Boxed::new(OrderedListType::ParenAfter),
-    ])
-}
-
-/// `UnorderedListType.all`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.UnorderedListType.all",
-    module = "Lean.DocString.Parser"
-)]
-pub fn unordered_list_type_all() -> List<lean_types::Boxed<UnorderedListType>> {
-    List::from_vec(vec![
-        lean_types::Boxed::new(UnorderedListType::Asterisk),
-        lean_types::Boxed::new(UnorderedListType::Dash),
-        lean_types::Boxed::new(UnorderedListType::Plus),
-    ])
 }
 
 /// `Ordering`'s constructor indices: `lt`, `eq`, `gt`.
@@ -133,26 +107,6 @@ pub fn metadata_contents() -> Parser {
         super::basic::symbol(&LString::new(", ")),
         true,
     ))
-}
-
-/// `fun c => { c with tokens := c.tokens.insert "%%%" "%%%" }`.
-static ADD_PERCENTS: LeanLazy<Obj> = LeanLazy::new(|| {
-    Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
-        let core = ParserContextCore::from_obj(args.pop().expect("the parser context"));
-        let tokens = lean_obj::retype(crate::data::data::trie::insert(
-            lean_obj::retype(core.tokens().clone()),
-            &LString::new("%%%"),
-            lean_obj::Value::into_obj(LString::new("%%%")),
-        ));
-        core.with_tokens(tokens).into_obj()
-    })
-    .into_obj()
-});
-
-/// `withPercents p`: `p` with `%%%` a token.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents")]
-pub fn with_percents(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
-    crate::parser::safe::entries::adapt_uncacheable_context_fn(ADD_PERCENTS.get().clone(), p, c, s)
 }
 
 /// `documentKinds`: the syntax kinds that the Verso parser produces.

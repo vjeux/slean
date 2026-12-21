@@ -79,10 +79,6 @@ fn mk_const(n: Name) -> Expr {
 /// `elabWidgetInstanceSpecAux mod props`: `{ id := $(quote mod.getId), javascriptHash :=
 /// (ToModule.toModule $mod).javascriptHash, props := Server.RpcEncodable.rpcEncode $props }`
 /// elaborated as a `WidgetInstance`.
-#[lean_obj::lean_export(
-    "_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux",
-    boxed
-)]
 pub fn elab_widget_instance_spec_aux(m: &mut TermM<'_>, md: TSyntax, props: TSyntax) -> R<Expr> {
     let q = crate::elab::syntax::term_quot(m);
     let md = Syntax::from_obj(md.into_obj());

@@ -336,7 +336,6 @@ pub fn strip_tags(tt: TT) -> LString {
 
 /// `Lean.Widget.TaggedText.stripTags.go acc ts`: the texts of the stack `ts` (top last) appended
 /// to `acc`.
-#[lean_obj::lean_export("_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.stripTags.go", erased = [0], red_arg(x1, x2))]
 pub fn strip_tags_go(acc: LString, ts: LArray<TT>) -> LString {
     let mut acc = acc;
     let mut ts: Vec<TT> = ts.iter().cloned().collect();

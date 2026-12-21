@@ -153,16 +153,6 @@ pub fn ls(s: &str) -> LString {
     LString::new(s)
 }
 
-/// Port entries of `Lean.DocString.Links`, with abi-gen's signatures.
-/// `fallbackManualRoot` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Links.0.Lean.fallbackManualRoot",
-    module = "Lean.DocString.Links"
-)]
-pub fn fallback_manual_root() -> lean_obj::LString {
-    lean_obj::LString::new("https://lean-lang.org/doc/reference/latest/")
-}
-
 /// `errorExplanationManualDomain`: the manual domain of error explanations.
 #[lean_obj::lean_export("Lean.errorExplanationManualDomain", module = "Lean.DocString.Links")]
 pub fn error_explanation_manual_domain() -> lean_obj::LString {
@@ -175,22 +165,6 @@ pub fn error_explanation_manual_domain() -> lean_obj::LString {
 pub fn manual_domains() -> lean_types::List<lean_obj::LString> {
     use lean_types::ListApi as _;
     lean_types::List::from_vec(DOMAINS.iter().map(|(k, _)| LString::new(k)).collect())
-}
-
-/// `validateBuiltinDocString docString`: an error listing the manual links that do not resolve.
-pub fn validate_builtin_doc_string(doc: &str) -> Result<(), String> {
-    let (errs, _) = rewrite_manual_links_core(doc);
-    if errs.is_empty() {
-        return Ok(());
-    }
-    let mut msg = String::from("Errors in builtin documentation comment:\n");
-    for ((b, e), m) in errs {
-        let quoted = slean_init::core_data::init::data::repr::string_quote(lean_obj::LString::new(
-            &doc[b..e],
-        ));
-        msg.push_str(&format!(" * {}:\n    {m}\n", quoted.as_str()));
-    }
-    Err(msg)
 }
 
 pub mod entries {
@@ -220,40 +194,18 @@ pub mod entries {
     }
 
     /// `manualLink`.
-    #[lean_obj::lean_export("Lean.manualLink", boxed)]
     pub fn manual_link(kind: &LString, name: &LString) -> Except<LString, LString> {
         except(super::manual_link(kind.as_str(), name.as_str()))
     }
 
     /// `rewriteManualLinks`.
-    #[lean_obj::lean_export("Lean.rewriteManualLinks", world, boxed)]
     pub fn rewrite_manual_links(doc: LString) -> LString {
         LString::new(&super::rewrite_manual_links(doc.as_str()))
     }
 
     /// `rw` (private).
-    #[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.rw")]
     pub fn rw(path: LString) -> Except<LString, LString> {
         except(super::rw(path.as_str()))
-    }
-
-    /// `rewriteManualLinksCore.urlChar` (private; tactic-meta).
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar",
-        boxed
-    )]
-    pub fn url_char(c: char) -> bool {
-        super::url_char(c)
-    }
-
-    /// `validateBuiltinDocString`.
-    #[lean_obj::lean_export("Lean.validateBuiltinDocString", io, boxed, types(ret = "()"))]
-    pub fn validate_builtin_doc_string(
-        doc: LString,
-    ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-        super::validate_builtin_doc_string(doc.as_str())
-            .map(|()| Obj::boxed(0))
-            .map_err(|m| slean_init::system::init::system::io_error::user_error(LString::new(&m)))
     }
 }
 

@@ -55,9 +55,6 @@ fn ok_list(l: Cmds) -> Obj {
 
 /// `Lean.Server.FileWorker.mkCmdSnaps initSnap`: the old list of snapshots, from the header's on,
 /// each command's when its elaboration finishes.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.Utils.0.Lean.Server.FileWorker.mkCmdSnaps"
-)]
 pub fn mk_cmd_snaps(init_snap: HeaderParsedSnapshot) -> Cmds {
     let Some(header_parsed) = init_snap.result_q().get().cloned() else {
         return Cmds::nil();
@@ -95,9 +92,6 @@ pub fn mk_cmd_snaps(init_snap: HeaderParsedSnapshot) -> Cmds {
 
 /// `Lean.Server.FileWorker.mkCmdSnaps.go cmdParsed`: the command's snapshot once its result is
 /// there, then the next command's.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.Utils.0.Lean.Server.FileWorker.mkCmdSnaps.go"
-)]
 pub fn mk_cmd_snaps_go(cmd_parsed: CommandParsedSnapshot) -> ServerTask<Obj> {
     let cmd = Shared::new(cmd_parsed.clone());
     let k = crate::server::support::closure_fn(1, move |a| {
@@ -129,18 +123,7 @@ pub fn mk_cmd_snaps_go(cmd_parsed: CommandParsedSnapshot) -> ServerTask<Obj> {
     )
 }
 
-/// `EditableDocumentCore.cmdSnaps`'s default value: `mkCmdSnaps initSnap`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.EditableDocumentCore._private_1")]
-pub fn editable_document_core_private_1(init_snap: HeaderParsedSnapshot) -> Cmds {
-    mk_cmd_snaps(init_snap)
-}
-
 /// `Lean.Server.FileWorker.EditableDocumentCore.appendDiagnostics doc diags` (BaseIO).
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.EditableDocumentCore.appendDiagnostics",
-    world,
-    boxed
-)]
 pub fn editable_document_core_append_diagnostics(
     doc: EditableDocumentCore,
     diags: LArray<InteractiveDiagnostic>,
@@ -163,11 +146,6 @@ fn strip(d: &InteractiveDiagnostic) -> LString {
 
 /// `Lean.Server.FileWorker.EditableDocumentCore.appendStickyDiagnostic doc diagnostic` (BaseIO):
 /// replaces a sticky diagnostic with the same text, and makes the next publish non-incremental.
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.EditableDocumentCore.appendStickyDiagnostic",
-    world,
-    boxed
-)]
 pub fn editable_document_core_append_sticky_diagnostic(
     doc: EditableDocumentCore,
     diagnostic: InteractiveDiagnostic,
@@ -209,11 +187,6 @@ fn pa_append<T: Value>(t1: PersistentArray<T>, t2: &PersistentArray<T>) -> Persi
 
 /// `Lean.Server.FileWorker.EditableDocumentCore.collectCurrentDiagnostics doc` (BaseIO): sticky
 /// then per-version diagnostics.
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.EditableDocumentCore.collectCurrentDiagnostics",
-    world,
-    boxed
-)]
 pub fn editable_document_core_collect_current_diagnostics(
     doc: EditableDocumentCore,
 ) -> PersistentArray<InteractiveDiagnostic> {
@@ -229,7 +202,6 @@ pub fn editable_document_core_collect_current_diagnostics(
 
 /// `Lean.Server.FileWorker.EditableDocumentCore.update doc newMeta newInitSnap` (BaseIO): a new
 /// version sharing the sticky diagnostics.
-#[lean_obj::lean_export("Lean.Server.FileWorker.EditableDocumentCore.update", world, boxed)]
 pub fn editable_document_core_update(
     doc: EditableDocumentCore,
     new_meta: DocumentMeta,
@@ -254,11 +226,6 @@ pub fn editable_document_core_update(
 /// `Lean.Server.FileWorker.EditableDocumentCore.publishDiagnostics doc incrementalDiagnosticSupport
 /// writeDiagnostics` (BaseIO): the diagnostics not yet published (or all of them) written as a
 /// `textDocument/publishDiagnostics` notification, state update and write under the mutex.
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.EditableDocumentCore.publishDiagnostics",
-    world,
-    boxed
-)]
 pub fn editable_document_core_publish_diagnostics(
     doc: EditableDocumentCore,
     incremental_diagnostic_support: bool,
@@ -313,7 +280,6 @@ pub fn editable_document_core_publish_diagnostics(
 }
 
 /// `Lean.Server.FileWorker.EditableDocument.versionedIdentifier ed`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.EditableDocument.versionedIdentifier")]
 pub fn editable_document_versioned_identifier(
     ed: EditableDocument,
 ) -> VersionedTextDocumentIdentifier {

@@ -72,30 +72,12 @@ pub mod entries {
     use super::*;
 
     /// `isTactic`.
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.isTactic", boxed)]
     pub fn is_tactic(env: LeanEnvironment, kind: &Name) -> bool {
         super::is_tactic(&env, kind)
     }
     /// `getTacticExtensionString`.
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.getTacticExtensionString")]
     pub fn get_tactic_extension_string(env: LeanEnvironment, tactic: Name) -> LString {
         LString::new(&super::get_tactic_extension_string(env, tactic))
-    }
-    /// `getTacticExtensionString.bullet str` (private; tactic-meta, module handed over by runtime).
-    #[lean_obj::lean_export(
-        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.bullet"
-    )]
-    pub fn bullet(s: LString) -> LString {
-        LString::new(&super::bullet(s.as_str()))
-    }
-    /// `getTacticExtensionString.indentLine str` (private; its slice copied).
-    #[lean_obj::lean_export(
-        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.indentLine",
-        boxed
-    )]
-    pub fn indent_line(s: &lean_types::init::data::string::defs::Slice) -> LString {
-        let s = slean_init::core_data::init::data::string::basic::string_slice_copy(s);
-        LString::new(&super::indent_line(s.as_str()))
     }
 }
 
@@ -389,47 +371,6 @@ pub fn name_map_state_find(
     st.get(slean_rt::containers::name::quick_cmp, key).cloned()
 }
 
-/// Entries of `tagInfo` and `customTacticName`.
-pub mod lookup_entries {
-    use super::*;
-    use lean_obj::Value as _;
-
-    fn find_entry(
-        ext: &lean_obj::Obj,
-        caps: &[lean_obj::Obj],
-        env: LeanEnvironment,
-    ) -> lean_obj::Obj {
-        match name_map_ext_find(ext, env, Name::cast_ref(&caps[0])) {
-            Some(v) => lean_types::Option::some(v).into_obj(),
-            None => lean_types::Option::<lean_obj::Obj>::none().into_obj(),
-        }
-    }
-
-    /// `tagInfo tag`: the tag's user-facing name and docstring (`knownTacticTagExt`).
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.tagInfo", erased = [0], red_arg(x1, x2, x3))]
-    pub fn tag_info(
-        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
-        tag: Name,
-    ) -> lean_obj::Obj {
-        with_env_pure(inst_monad, inst_env, vec![tag.into_obj()], |caps, env| {
-            find_entry(KNOWN_TACTIC_TAG_EXT.get(), caps, env)
-        })
-    }
-
-    /// `customTacticName tac`: the tactic's custom name (`tacticNameExt`).
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.customTacticName", erased = [0], red_arg(x1, x2, x3))]
-    pub fn custom_tactic_name(
-        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
-        tac: Name,
-    ) -> lean_obj::Obj {
-        with_env_pure(inst_monad, inst_env, vec![tac.into_obj()], |caps, env| {
-            find_entry(TACTIC_NAME_EXT.get(), caps, env)
-        })
-    }
-}
-
 /// Entries of `aliases`, `allTags` and `allTagsWithInfo` (tactic-meta track).
 pub mod enumerate_entries {
     use super::*;
@@ -471,7 +412,6 @@ pub mod enumerate_entries {
     }
 
     /// `aliases tac`: the tactics whose canonical form is `tac` (`tacticAlternativeExt`).
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.aliases", erased = [0], red_arg(x1, x2, x3))]
     pub fn aliases(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -486,17 +426,6 @@ pub mod enumerate_entries {
                 }
             }
             found.into_obj()
-        })
-    }
-
-    /// `allTags`: the known tactic tags, sorted by their strings.
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.allTags", erased = [0], red_arg(x1, x2))]
-    pub fn all_tags(
-        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
-    ) -> lean_obj::Obj {
-        with_env_pure(inst_monad, inst_env, vec![], |_, env| {
-            lean_types::List::from_vec(all_tags_in(env)).into_obj()
         })
     }
 
@@ -518,18 +447,6 @@ pub mod enumerate_entries {
         });
         names.sort_by_cached_key(name_string);
         names
-    }
-
-    /// `allTagsWithInfo`: the known tactic tags with their names and docstrings, sorted by the
-    /// tags' strings.
-    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.allTagsWithInfo", erased = [0], red_arg(x1, x2))]
-    pub fn all_tags_with_info(
-        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
-    ) -> lean_obj::Obj {
-        with_env_pure(inst_monad, inst_env, vec![], |_, env| {
-            all_tags_with_info_in(env)
-        })
     }
 
     /// `allTagsWithInfo` on an environment (the generic entry's pure core).

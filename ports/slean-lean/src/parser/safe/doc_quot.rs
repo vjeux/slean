@@ -152,8 +152,6 @@ lean_obj::import! {
     pap fn metadata_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_metadataQuot" / 2;
     /// `commandQuot`.
     pap fn command_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_commandQuot" / 2;
-    /// `TSyntax.getVersoBlocks`.
-    pap fn get_verso_blocks_pap() -> Closure = "l_Lean_TSyntax_getVersoBlocks___boxed" / 1;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1364,7 +1362,6 @@ pub fn inline_role() -> Parser {
     quot_parser(role_quot_pap())
 }
 /// `inline`.
-#[lean_obj::lean_export("Lean.Doc.Parser.inline", module = "Lean.DocString.Syntax")]
 pub fn inline() -> Parser {
     quot_parser(inline_quot_pap())
 }
@@ -1603,152 +1600,10 @@ pub fn document() -> Parser {
 // ---------------------------------------------------------------------------------------------
 // The `Coe` instances
 
-/// `fun s => ⟨s⟩`, the coercion of every inline or block element into `inline` or `block`: one
-/// closure, which every instance shares.
-static COE_ID: LeanLazy<Obj> = LeanLazy::new(|| {
-    Closure::from_fn_with(Vec::new(), 1, |_, mut args| args.pop().expect("the syntax")).into_obj()
-});
-/// The `Coe (TSyntax k) (TSyntax ``inline)` and `Coe (TSyntax k) (TSyntax ``block)` instances.
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_22",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_21",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_20",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_19",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_18",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_17",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_16",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_15",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_14",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_13",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_12",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_11",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_10",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_9",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_8",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_7",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_6",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_5",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_4",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_3",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_2",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_1",
-    module = "Lean.DocString.Syntax"
-)]
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean",
-    module = "Lean.DocString.Syntax"
-)]
-pub fn inst_coe_t_syntax() -> Obj {
-    COE_ID.get().clone()
-}
-/// `instance : Coe VersoDocument (TSyntaxArray ``Parser.block)`: `getVersoBlocks`.
-#[lean_obj::lean_export(
-    "Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil",
-    module = "Lean.DocString.Syntax"
-)]
-pub fn inst_coe_verso_document() -> Obj {
-    get_verso_blocks_pap().into_obj()
-}
-
 /// The entries' signatures (owned arguments, as Lean passes them).
 pub mod entries {
     use super::*;
 
-    /// `atomOf s`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.atomOf")]
-    pub fn atom_of(lit: LString) -> Parser {
-        super::atom_of(lit)
-    }
-    /// `charRun ch`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.charRun", boxed)]
-    pub fn char_run(ch: char) -> Parser {
-        super::char_run(ch as u32)
-    }
-    /// `runLength stx`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.runLength", boxed)]
-    pub fn run_length(stx: &Syntax) -> lean_types::Option<Nat> {
-        match super::run_length(stx) {
-            Some(n) => lean_types::Option::some(n),
-            None => lean_types::Option::none(),
-        }
-    }
-    /// `matchingDelimiterLengths delim ch contents c s`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.matchingDelimiterLengths",
-        boxed
-    )]
-    pub fn matching_delimiter_lengths(
-        delim: Parser,
-        ch: char,
-        contents: Parser,
-        c: ParserContext,
-        st: ParserState,
-    ) -> ParserState {
-        super::matching_delimiter_lengths(&delim, ch as u32, &contents, &c, st)
-    }
     /// `listItemQuot marker c s`.
     #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.listItemQuot")]
     pub fn list_item_quot(marker: Parser, c: ParserContext, st: ParserState) -> ParserState {

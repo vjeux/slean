@@ -175,72 +175,6 @@ pub fn go(
     }
 }
 
-/// `findTactic? preferred range root`.
-pub fn find_tactic_q(
-    preferred: &dyn Fn(&PosRaw) -> bool,
-    range: &Range,
-    root: &Syntax,
-) -> Option<FindTacticResult> {
-    visit(range, root, None)?;
-    go(preferred, range, &List::nil(), root, None)?
-}
-
-/// `findInfoTree? kind tgtRange ctx? t f canonicalOnly`.
-pub fn find_info_tree_q(
-    kind_name: &Name,
-    tgt_range: &Range,
-    ctx: Option<ContextInfo>,
-    t: &InfoTree,
-    f: &dyn Fn(&ContextInfo, &Info) -> bool,
-    canonical_only: bool,
-) -> Option<(ContextInfo, InfoTree)> {
-    match t.view() {
-        InfoTreeView::Context { i, t } => {
-            let ctx = crate::elab::info_tree::basic::merge_into_outer_q(
-                i.clone(),
-                LOption::from_option(ctx),
-            )
-            .get()
-            .cloned();
-            find_info_tree_q(kind_name, tgt_range, ctx, t, f, canonical_only)
-        }
-        InfoTreeView::Node { i, children } => {
-            if let Some(c) = &ctx {
-                let stx = crate::elab::info_tree::basic::info_stx(i);
-                if let Some(range) =
-                    crate::data::vocab::syntax::get_range_q(&stx, canonical_only).get()
-                    && kind(&stx) == *kind_name
-                    && byte_idx(range.start()) == byte_idx(tgt_range.start())
-                    && byte_idx(range.stop()) == byte_idx(tgt_range.stop())
-                    && f(c, i)
-                {
-                    return Some((c.clone(), t.clone()));
-                }
-            }
-            let child_ctx = crate::elab::info_tree::basic::update_context_q(
-                LOption::from_option(ctx.clone()),
-                i,
-            )
-            .get()
-            .cloned();
-            use slean_rt::containers::PersistentArrayExt as _;
-            children.foldl(None, |found, c| {
-                found.or_else(|| {
-                    find_info_tree_q(
-                        kind_name,
-                        tgt_range,
-                        child_ctx.clone(),
-                        c,
-                        f,
-                        canonical_only,
-                    )
-                })
-            })
-        }
-        _ => None,
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The builtin providers
 
@@ -515,10 +449,6 @@ pub mod exports {
         }
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit",
-        boxed
-    )]
     pub fn visit(
         range: &Range,
         stx: &Syntax,
@@ -526,16 +456,9 @@ pub mod exports {
     ) -> LOption<lean_types::Boxed<bool>> {
         LOption::from_option(super::visit(range, stx, prev.get()).map(lean_types::Boxed::new))
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.merge",
-        boxed
-    )]
     pub fn merge(r1: &LOption<FindTacticResult>, r2: &FindTacticResult) -> FindTacticResult {
         super::merge(r1.get(), r2)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.go"
-    )]
     pub fn go(
         preferred: Obj,
         range: Range,
@@ -546,31 +469,6 @@ pub mod exports {
         let p = pred(&preferred);
         LOption::from_option(
             super::go(&p, &range, &stack, &stx, prev.get()).map(LOption::from_option),
-        )
-    }
-    #[lean_obj::lean_export("Lean.CodeAction.findTactic?")]
-    pub fn find_tactic_q(preferred: Obj, range: Range, root: Syntax) -> LOption<FindTacticResult> {
-        let p = pred(&preferred);
-        LOption::from_option(super::find_tactic_q(&p, &range, &root))
-    }
-    #[lean_obj::lean_export("Lean.CodeAction.findInfoTree?", boxed)]
-    pub fn find_info_tree_q(
-        kind: &Name,
-        tgt_range: &Range,
-        ctx: LOption<ContextInfo>,
-        t: InfoTree,
-        f: Obj,
-        canonical_only: bool,
-    ) -> LOption<Prod<ContextInfo, InfoTree>> {
-        let g = |c: &ContextInfo, i: &Info| {
-            Closure::cast_ref(&f)
-                .apply2(c.clone().into_obj(), i.clone().into_obj())
-                .unbox()
-                == Some(1)
-        };
-        LOption::from_option(
-            super::find_info_tree_q(kind, tgt_range, ctx.get().cloned(), &t, &g, canonical_only)
-                .map(|(c, t)| Prod::new(c, t)),
         )
     }
 }

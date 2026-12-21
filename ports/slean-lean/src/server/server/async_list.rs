@@ -188,7 +188,6 @@ pub fn get_finished_prefix_with_timeout(
 }
 
 /// `Lean.AsyncList.getFinishedPrefixWithTimeout.go`.
-#[lean_obj::lean_export("_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithTimeout.go", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
 pub fn get_finished_prefix_with_timeout_go(
     cancel_tks: List<ServerTask<Obj>>,
     timeout_task: ServerTask<Sum<Obj, Except<Obj, AL>>>,
@@ -272,11 +271,6 @@ pub fn get_finished_prefix_with_consistent_latency(
 }
 
 /// `Lean.AsyncList.getFinishedPrefixWithConsistentLatency.sleepWithCancellation` (BaseIO).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithConsistentLatency.sleepWithCancellation",
-    world,
-    boxed
-)]
 pub fn get_finished_prefix_with_consistent_latency_sleep_with_cancellation(
     cancel_tks: List<ServerTask<Obj>>,
     sleep_duration_ms: u32,

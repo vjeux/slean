@@ -1288,18 +1288,6 @@ fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoE
     Ok(attr.into_obj())
 }
 
-/// `mkAttr` (`initFn._lam_4`): as the `initFn` calls it.
-#[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn widget_module_lam_4(leaf: Obj, builtin: u8, name: Obj) -> Obj {
-    lean_obj::closure::est_out(
-        mk_widget_module_attr(leaf, builtin != 0, name).map_err(lean_obj::Value::into_obj),
-    )
-}
-
 /// The attributes' `add := fun decl stx kind => Prod.fst <$> MetaM.run do withoutExporting do …`
 /// (`initFn._lam_3`, over `builtin`, `true`, `"Lean"`, `"Widget"`, the attribute's name and the
 /// empty tree the `{}` context is built with).
@@ -1337,11 +1325,6 @@ pub fn widget_module_attr_add(
 /// evaluated, the hash-collision warnings, then `declareBuiltin` of `addBuiltinModule` (builtin)
 /// or `moduleRegistry.addEntry`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
 pub fn widget_module_add_body(
     m: &mut lean_types::monad::MetaM<'_>,
     builtin: u8,

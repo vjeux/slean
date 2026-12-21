@@ -1974,19 +1974,6 @@ pub fn peek_token(c: &ParserContext, s: ParserState) -> (ParserState, Result<Syn
     }
 }
 
-/// `(s, r)` as Lean's `ParserState × Except ParserState Syntax`.
-pub fn peek_result(
-    r: (ParserState, Result<Syntax, ParserState>),
-) -> lean_types::Prod<ParserState, lean_types::init::prelude::Except<ParserState, Syntax>> {
-    use lean_types::init::prelude::{Except, ExceptApi};
-    // not a Lean exception: the parser's own result.
-    let e = match r.1 {
-        Ok(stx) => Except::ok(stx),
-        Err(s) => Except::error(s),
-    };
-    lean_types::Prod::new(r.0, e)
-}
-
 /// `rawIdentFn includeWhitespace c s`.
 pub fn raw_ident_fn(include_whitespace: bool, c: &ParserContext, s: ParserState) -> ParserState {
     let i = state_pos(&s);
@@ -2040,21 +2027,6 @@ pub fn satisfy_symbol_fn(
     }
     // this is a very hot `mkUnexpectedTokenErrors` call, so explicitly pass `iniPos`
     mk_unexpected_token_errors(s, expected.clone(), ini_pos)
-}
-
-/// `symbolFnAux sym errorMsg c s`.
-pub fn symbol_fn_aux(
-    sym: &LString,
-    error_msg: &LString,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    satisfy_symbol_fn(
-        SymPred::Eq(sym.as_str()),
-        &List::from_vec(vec![error_msg.clone()]),
-        c,
-        s,
-    )
 }
 
 /// `symbolFn sym c s`: `symbolFnAux sym ("'" ++ sym ++ "'")`.
@@ -2155,22 +2127,6 @@ pub fn trim_ascii(sym: &LString) -> LString {
 pub fn symbol_no_antiquot(sym: &LString) -> Parser {
     let sym = trim_ascii(sym);
     mk_parser(symbol_info(&sym), imp::symbol_fn_pap(sym.into_obj()))
-}
-
-/// `nonReservedSymbolFnAux sym errorMsg c s`.
-pub fn non_reserved_symbol_fn_aux(
-    sym: &LString,
-    error_msg: &LString,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    non_reserved_symbol_fn_with(
-        sym,
-        error_msg,
-        &List::from_vec(vec![error_msg.clone()]),
-        c,
-        s,
-    )
 }
 
 /// `nonReservedSymbolFnAux sym errorMsg c s`, `[errorMsg]` given.
@@ -2590,11 +2546,6 @@ pub fn merge_errors(s: ParserState, old_stack_size: usize, old_error: &Error) ->
         error_merge(old_error, &err)
     };
     set_error(shrink_stack(s, old_stack_size), new_error)
-}
-
-/// `ParserState.keepLatest s startStackSize`.
-pub fn keep_latest(s: ParserState, start_stack_size: usize) -> ParserState {
-    keep_top(s, start_stack_size).with_error_msg(LOption::none())
 }
 
 /// `invalidLongestMatchParser s`.

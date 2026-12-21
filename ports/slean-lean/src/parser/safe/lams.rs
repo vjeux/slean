@@ -10,8 +10,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::parser::types::{
-    CacheableParserContext, CacheableParserContextApi as _, ParserCacheApi as _, ParserInfo,
-    ParserInfoApi as _, ParserState, ParserStateApi as _,
+    CacheableParserContext, CacheableParserContextApi as _, ParserInfo, ParserInfoApi as _,
+    ParserState, ParserStateApi as _,
 };
 use lean_types::prelude::*;
 
@@ -76,11 +76,6 @@ pub fn andthen_info_lam_0(f: Obj, g: Obj, s: Obj) -> Obj {
 pub fn andthen_info_lam_1(f: Obj, g: Obj, s: Obj) -> Obj {
     collect_part(&g, collect_part(&f, s))
 }
-/// `binNumberFn`'s `fun c => c == '0' || c == '1'`.
-#[lean_obj::lean_export("Lean.Parser.binNumberFn._lam_0", boxed)]
-pub fn bin_number_fn_lam_0(c: u32) -> u8 {
-    (c == '0' as u32 || c == '1' as u32) as u8
-}
 /// `categoryParser`'s `fun c => { c with prec }`.
 #[lean_obj::lean_export("Lean.Parser.categoryParser._lam_0")]
 pub fn category_parser_lam_0(prec: Obj, c: Obj) -> Obj {
@@ -90,19 +85,6 @@ pub fn category_parser_lam_0(prec: Obj, c: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Parser.chFn._lam_0", boxed)]
 pub fn ch_fn_lam_0(c: u32, d: u32) -> u8 {
     (c == d) as u8
-}
-/// `dbgTraceStateFn`'s `fun _ => s`.
-#[lean_obj::lean_export("Lean.Parser.dbgTraceStateFn._lam_0", boxed)]
-pub fn dbg_trace_state_fn_lam_0(s: &Obj, _u: Obj) -> Obj {
-    s.clone()
-}
-/// `hexNumberFn`'s hexadecimal digit test (`0-9`, `a-f`, `A-F`).
-#[lean_obj::lean_export("Lean.Parser.hexNumberFn._lam_0", boxed)]
-pub fn hex_number_fn_lam_0(c: u32) -> u8 {
-    let ch = |x: char| x as u32;
-    ((ch('0') <= c && c <= ch('9'))
-        || (ch('a') <= c && c <= ch('f'))
-        || (ch('A') <= c && c <= ch('F'))) as u8
 }
 /// `many1Unbox`'s `fun stx => if stx.getNumArgs == 1 then stx[0] else stx`.
 #[lean_obj::lean_export("Lean.Parser.many1Unbox._lam_0", boxed)]
@@ -120,11 +102,6 @@ pub fn node_info_lam_0(f: Obj, n: Obj, s: Obj) -> Obj {
     let kinds = collect_part(&f, s);
     super::entries::syntax_node_kind_set_insert(Value::from_obj(kinds), Value::from_obj(n))
         .into_obj()
-}
-/// `octalNumberFn`'s `fun c => '0' ≤ c && c ≤ '7'`.
-#[lean_obj::lean_export("Lean.Parser.octalNumberFn._lam_0", boxed)]
-pub fn octal_number_fn_lam_0(c: u32) -> u8 {
-    ('0' as u32 <= c && c <= '7' as u32) as u8
 }
 /// `recover`'s `fun _ => handler` (the constant parser).
 #[lean_obj::lean_export("Lean.Parser.recover._lam_0", boxed)]
@@ -152,21 +129,10 @@ pub fn suppress_inside_quot_lam_0(c: Obj) -> Obj {
         c.into_obj()
     }
 }
-/// `symbolFnAux sym`'s `fun s => s == sym`.
-#[lean_obj::lean_export("Lean.Parser.symbolFnAux._lam_0", boxed)]
-pub fn symbol_fn_aux_lam_0(sym: &Obj, s: &Obj) -> u8 {
-    (LString::cast_ref(s).as_str() == LString::cast_ref(sym).as_str()) as u8
-}
 /// `symbolInfo sym`'s `fun tks => sym :: tks`.
 #[lean_obj::lean_export("Lean.Parser.symbolInfo._lam_0")]
 pub fn symbol_info_lam_0(sym: Obj, tks: Obj) -> Obj {
     lean_types::List::<Obj>::cons(sym, Value::from_obj(tks)).into_obj()
-}
-/// `takeWhileFn p`'s `fun c => !p c`.
-#[lean_obj::lean_export("Lean.Parser.takeWhileFn._lam_0", boxed)]
-pub fn take_while_fn_lam_0(p: Obj, c: u32) -> u8 {
-    let r = app1(&p, Obj::boxed(c as usize));
-    (r.unbox() != Some(1)) as u8
 }
 /// `tokenWithAntiquot`'s `fun c s => let s := fn c s; if c.input.get s.pos == '%' then
 /// tokenAntiquotFn c s else s`.
@@ -190,22 +156,11 @@ pub fn token_with_antiquot_lam_0(fun: Obj, c: Obj, s: Obj) -> Obj {
         s
     }
 }
-/// `unicodeSymbolFnAux sym asciiSym`'s `fun s => s == sym || s == asciiSym`.
-#[lean_obj::lean_export("Lean.Parser.unicodeSymbolFnAux._lam_0", boxed)]
-pub fn unicode_symbol_fn_aux_lam_0(sym: &Obj, ascii: &Obj, s: &Obj) -> u8 {
-    let s = LString::cast_ref(s).as_str();
-    (s == LString::cast_ref(sym).as_str() || s == LString::cast_ref(ascii).as_str()) as u8
-}
 /// `unicodeSymbolInfo sym asciiSym`'s `fun tks => asciiSym :: sym :: tks`.
 #[lean_obj::lean_export("Lean.Parser.unicodeSymbolInfo._lam_0")]
 pub fn unicode_symbol_info_lam_0(sym: Obj, ascii: Obj, tks: Obj) -> Obj {
     let l = lean_types::List::<Obj>::cons(sym, Value::from_obj(tks));
     lean_types::List::<Obj>::cons(ascii, l).into_obj()
-}
-/// `whitespace`'s `fun c => c == '\n'`.
-#[lean_obj::lean_export("Lean.Parser.whitespace._lam_0", boxed)]
-pub fn whitespace_lam_0(c: u32) -> u8 {
-    (c == '\n' as u32) as u8
 }
 /// `withAntiquotSuffixSplice kind p suffix`'s `fun c s => let s := p.fn c s; if s.hasError then
 /// s else if s.stxStack.back.isAntiquots then withAntiquotSuffixSpliceFn kind suffix c s else s`.
@@ -346,29 +301,4 @@ pub fn without_position_lam_0(c: Obj) -> Obj {
     ctx(c)
         .with_saved_pos_q(lean_types::Option::none())
         .into_obj()
-}
-/// `adaptUncacheableContextFn f p`'s `fun c s => p (f c) s`.
-#[lean_obj::lean_export("Lean.Parser.adaptUncacheableContextFn._lam_0")]
-pub fn adapt_uncacheable_context_fn_lam_0(f: Obj, p: Obj, c: Obj, s: Obj) -> Obj {
-    // `f` released before `p` runs (see types::adapt_cacheable_context_fn).
-    let c = app1(&f, c);
-    drop(f);
-    app2(&p, c, s)
-}
-/// `withResetCacheFn p`'s `fun c s => …`: `p` run with an empty parser cache (the token cache
-/// kept), the original parser cache put back afterwards.
-#[lean_obj::lean_export("Lean.Parser.withResetCacheFn._lam_0")]
-pub fn with_reset_cache_fn_lam_0(p: Obj, c: Obj, s: Obj) -> Obj {
-    use slean_rt::containers::HashMapExt as _;
-    let s = ParserState::from_obj(s);
-    let cache = s.cache().clone();
-    let saved = cache.parser_cache().clone();
-    let empty = lean_types::lean_std::data::hash_map::basic::HashMap::<
-        lean_types::init::prelude::Name,
-        Obj,
-    >::empty();
-    let s = s.with_cache(cache.with_parser_cache(Value::from_obj(empty.into_obj())));
-    let s = ParserState::from_obj(app2(&p, c, s.into_obj()));
-    let cache = s.cache().clone();
-    s.with_cache(cache.with_parser_cache(saved)).into_obj()
 }

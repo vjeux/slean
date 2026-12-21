@@ -3,8 +3,7 @@
 //! or not.
 
 use crate::core::rt::core_m::CoreOps as _;
-use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::exception::Exception;
@@ -13,7 +12,6 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_rt::containers::{TreeMapExt as _, TreeSetExt as _};
 
 type R<T> = Result<T, Exception>;
@@ -42,20 +40,6 @@ pub fn weighted_score_with(
     m / (m + r_prime)
 }
 
-/// `Lean.LibrarySuggestions.MePo.weightedScore weight relevant candidate`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightedScore",
-    boxed
-)]
-pub fn weighted_score(weight: Obj, relevant: TreeSet<Name>, candidate: TreeSet<Name>) -> f64 {
-    let f = Closure::from_obj(weight);
-    weighted_score_with(
-        &|n| Boxed::<f64>::from_obj(f.apply1(n.clone().into_obj())).get(),
-        &relevant,
-        &candidate,
-    )
-}
-
 /// `Nat.log2 n`.
 fn log2(n: &Nat) -> u64 {
     let v = n.to_u64().unwrap_or(u64::MAX);
@@ -67,10 +51,6 @@ fn log2(n: &Nat) -> u64 {
 }
 
 /// `Lean.LibrarySuggestions.MePo.weightFunction n`: `1 + 2 / (log2 n + 1)`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightFunction",
-    boxed
-)]
 pub fn weight_function(n: &Nat) -> f64 {
     1.0 + 2.0 / (log2(n) as f64 + 1.0)
 }
@@ -82,29 +62,6 @@ fn frequency_score_with(
     candidate: &NameSet,
 ) -> f64 {
     weighted_score_with(&|n| weight_function(&frequency(n)), relevant, candidate)
-}
-
-/// `Lean.LibrarySuggestions.MePo.frequencyScore frequency relevant candidate`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.frequencyScore",
-    boxed
-)]
-pub fn frequency_score(frequency: Obj, relevant: TreeSet<Name>, candidate: TreeSet<Name>) -> f64 {
-    let f = Closure::from_obj(frequency);
-    frequency_score_with(
-        &|n| Nat::from_obj(f.apply1(n.clone().into_obj())),
-        &relevant,
-        &candidate,
-    )
-}
-
-/// `Lean.LibrarySuggestions.MePo.unweightedScore relevant candidate`: every symbol weighs 1.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.unweightedScore",
-    boxed
-)]
-pub fn unweighted_score(relevant: TreeSet<Name>, candidate: TreeSet<Name>) -> f64 {
-    weighted_score_with(&|_| 1.0, &relevant, &candidate)
 }
 
 /// `Float.toString` (`lean_float_to_string`): `NaN`, `inf`, `-inf`, else `std::to_string`'s `%f`.
@@ -240,46 +197,6 @@ fn mepo_core(
         p += (1.0 - p) / cc;
     }
     Ok(accepted)
-}
-
-/// `Lean.LibrarySuggestions.MePo.mepo initialRelevant score accept maxSuggestions p c`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.mepo",
-    boxed
-)]
-pub fn mepo(
-    c: &mut CoreM<'_>,
-    initial_relevant: TreeSet<Name>,
-    score: Obj,
-    accept: Obj,
-    max_suggestions: &Nat,
-    p: f64,
-    cc: f64,
-) -> R<LArray<Suggestion>> {
-    let score = Closure::from_obj(score);
-    let accept = Closure::from_obj(accept);
-    let max = max_suggestions.to_u64().map_or(usize::MAX, |v| v as usize);
-    let r = mepo_core(
-        c,
-        initial_relevant,
-        &|r, s| {
-            Ok(
-                Boxed::<f64>::from_obj(score.apply2(r.clone().into_obj(), s.clone().into_obj()))
-                    .get(),
-            )
-        },
-        &mut |c, ci| {
-            let b = accept
-                .clone()
-                .call(c, vec![ci.clone().into_obj()])
-                .map_err(Exception::from_obj)?;
-            Ok(b.unbox() == Some(1))
-        },
-        max,
-        p,
-        cc,
-    )?;
-    Ok(LArray::from_vec(r))
 }
 
 /// `Lean.LibrarySuggestions.mepoSelector useRarity p c g config`: MePo from the goal's relevant

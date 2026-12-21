@@ -207,7 +207,6 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
 
 /// `Lean.Server.wrapRpcProcedure method paramType respType handler`: the handler on decoded
 /// parameters of the call's RPC session, its result encoded in the session.
-#[lean_obj::lean_export("Lean.Server.wrapRpcProcedure", erased = [1, 2], red_arg(x0, x3, x4, x5))]
 pub fn wrap_rpc_procedure(
     method: Name,
     inst_param: RpcEncodable<Obj>,
@@ -347,10 +346,6 @@ fn _unused(_: LOption<Obj>) {}
 
 /// `evalRpcProcedureUnsafe env opts procName` (`evalRpcProcedure`'s implementation): the
 /// constant `procName` evaluated, checked to be an `RpcProcedure`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.evalRpcProcedureUnsafe",
-    boxed
-)]
 pub fn eval_rpc_procedure_unsafe(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,

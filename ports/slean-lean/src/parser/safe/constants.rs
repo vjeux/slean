@@ -31,7 +31,6 @@ lean_obj::import! {
     pap fn eoi_fn_pap() -> Closure = "l_Lean_Parser_eoiFn___boxed" / 2;
     pap fn field_idx_fn_pap() -> Closure = "l_Lean_Parser_fieldIdxFn" / 2;
     pap fn raw_ident_fn_pap(include_whitespace: Obj) -> Closure = "l_Lean_Parser_rawIdentFn___boxed" / 3;
-    pap fn symbol_pap() -> Closure = "l_Lean_Parser_symbol" / 1;
     pap fn skip_lam_pap() -> Closure = "l_Lean_Parser_skip___lam__0___boxed" / 2;
     pap fn push_none_lam_pap() -> Closure = "l_Lean_Parser_pushNone___lam__0___boxed" / 2;
     pap fn check_no_immediate_colon_lam_pap() -> Closure =
@@ -48,8 +47,6 @@ lean_obj::import! {
     pap fn coe_unary_lam_pap() -> Closure = "l_Lean_Parser_instCoeForallParserParserAliasValue___lam__0" / 1;
     pap fn coe_binary_lam_pap() -> Closure =
         "l_Lean_Parser_instCoeForallParserForallParserAliasValue___lam__0" / 1;
-    pap fn error_to_string_pap() -> Closure = "l_Lean_Parser_Error_toString" / 1;
-    pap fn first_tokens_to_str_pap() -> Closure = "l_Lean_Parser_FirstTokens_toStr___boxed" / 1;
     pap fn coe_parser_context_input_context_lam_pap() -> Closure =
         "l_Lean_Parser_instCoeParserContextInputContext___lam__0___boxed" / 1;
     pap fn h_append_syntax_stack_lam_pap() -> Closure =
@@ -75,12 +72,6 @@ pub fn lead_prec() -> Nat {
 #[lean_obj::lean_export("Lean.Parser.minPrec", module = "Lean.Parser.Types")]
 pub fn min_prec() -> Nat {
     Nat::from_u64(10)
-}
-
-/// `SyntaxStack.empty`: `{ raw := #[], drop := 0 }`.
-#[lean_obj::lean_export("Lean.Parser.SyntaxStack.empty", module = "Lean.Parser.Types")]
-pub fn syntax_stack_empty() -> SyntaxStack {
-    SyntaxStack::mk(LArray::new(), Nat::from_u64(0))
 }
 
 /// `instInhabitedParserFn`: `default := fun _ s => s`.
@@ -241,11 +232,6 @@ pub fn inst_and_then_parser_fn() -> Obj {
 pub fn inst_or_else_parser_fn() -> Obj {
     inst_or_else_parser_fn_lam_pap().into_obj()
 }
-/// `instCoeStringParser`: `coe := symbol`.
-#[lean_obj::lean_export("Lean.Parser.instCoeStringParser", module = "Lean.Parser.Basic")]
-pub fn inst_coe_string_parser() -> Obj {
-    symbol_pap().into_obj()
-}
 
 /// `instCoeParserParserAliasValue`: `coe := AliasValue.const`.
 #[lean_obj::lean_export(
@@ -272,16 +258,6 @@ pub fn inst_coe_forall_forall_parser_alias_value() -> Obj {
     coe_binary_lam_pap().into_obj()
 }
 
-/// `Error.instToString`: `toString := Error.toString`.
-#[lean_obj::lean_export("Lean.Parser.Error.instToString", module = "Lean.Parser.Types")]
-pub fn error_inst_to_string() -> Obj {
-    error_to_string_pap().into_obj()
-}
-/// `FirstTokens.instToString`: `toString := toStr`.
-#[lean_obj::lean_export("Lean.Parser.FirstTokens.instToString", module = "Lean.Parser.Types")]
-pub fn first_tokens_inst_to_string() -> Obj {
-    first_tokens_to_str_pap().into_obj()
-}
 /// `instCoeParserContextInputContext`: `⟨(·.toInputContext)⟩`.
 #[lean_obj::lean_export(
     "Lean.Parser.instCoeParserContextInputContext",

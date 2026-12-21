@@ -122,29 +122,6 @@ pub fn init_fn_builtin_cmd_code_actions() -> Result<Obj, IoError> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkHoleCodeAction.unsafe_1",
-        boxed
-    )]
-    pub fn mk_hole_code_action_unsafe_1(n: Name, env: LeanEnvironment, opts: &Options) -> Obj {
-        super::mk_hole_code_action_unsafe_1(n, env, opts)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkCommandCodeAction.unsafe_1",
-        boxed
-    )]
-    pub fn mk_command_code_action_unsafe_1(n: Name, env: LeanEnvironment, opts: &Options) -> Obj {
-        super::mk_command_code_action_unsafe_1(n, env, opts)
-    }
-    #[lean_obj::lean_export("Lean.CodeAction.mkHoleCodeAction", io, boxed)]
-    pub fn mk_hole_code_action(n: Name, ctx: &ImportContext) -> Result<Obj, IoError> {
-        super::mk_hole_code_action(n, ctx)
-    }
-    #[lean_obj::lean_export("Lean.CodeAction.mkCommandCodeAction", io, boxed)]
-    pub fn mk_command_code_action(n: Name, ctx: &ImportContext) -> Result<Obj, IoError> {
-        super::mk_command_code_action(n, ctx)
-    }
-    #[lean_obj::lean_export("Lean.CodeAction.CommandCodeActions.insert", boxed)]
     pub fn insert(
         this: CommandCodeActions,
         tactic_kinds: &LArray<Name>,
@@ -152,7 +129,6 @@ pub mod exports {
     ) -> CommandCodeActions {
         super::insert(this, tactic_kinds, action)
     }
-    #[lean_obj::lean_export("Lean.CodeAction.insertBuiltin", io, boxed)]
     pub fn insert_builtin(args: &LArray<Name>, proc_: Obj) -> Result<(), IoError> {
         super::insert_builtin(args, proc_)
     }

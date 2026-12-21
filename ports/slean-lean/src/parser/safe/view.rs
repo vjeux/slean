@@ -846,11 +846,6 @@ pub mod entries {
         #[lean_obj::lean_export("Lean.Doc.BlockView.of")] block_view_of => block_view_of: BlockView;
     }
 
-    /// `OrderedListItemView.number`.
-    #[lean_obj::lean_export("Lean.Doc.OrderedListItemView.number")]
-    pub fn ordered_list_item_view_number(v: OrderedListItemView) -> lean_types::Option<Nat> {
-        opt(super::ordered_list_item_number(v.marker().raw()))
-    }
     /// `mkVersoTextFrom`.
     #[lean_obj::lean_export("Lean.Doc.mkVersoTextFrom", boxed)]
     pub fn mk_verso_text_from(src: &Syntax, value: &LString, canonical: bool) -> TSyntax {
@@ -894,21 +889,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Doc.mkVersoLinebreakFrom", boxed)]
     pub fn mk_verso_linebreak_from(src: &Syntax, canonical: bool) -> TSyntax {
         ts(super::mk_verso_linebreak_from(src, canonical))
-    }
-    /// `emptyContentInfo` (private).
-    #[lean_obj::lean_export("_private.Lean.DocString.View.0.Lean.Doc.emptyContentInfo", boxed)]
-    pub fn empty_content_info(tok: &Syntax) -> SourceInfo {
-        super::empty_content_info(tok)
-    }
-    /// `escapeVersoText` (private).
-    #[lean_obj::lean_export("_private.Lean.DocString.View.0.Lean.Doc.escapeVersoText", boxed)]
-    pub fn escape_verso_text(value: &LString) -> LString {
-        ls(&super::escape_verso_text(value.as_str()))
-    }
-    /// `codeLinesFrom` (private).
-    #[lean_obj::lean_export("_private.Lean.DocString.View.0.Lean.Doc.codeLinesFrom", boxed)]
-    pub fn code_lines_from(info: SourceInfo, value: &LString) -> LArray<Syntax> {
-        LArray::from_vec(super::code_lines_from(&info, value.as_str()))
     }
 }
 
@@ -1227,64 +1207,10 @@ pub mod getters {
     use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi as _};
     use lean_types::lean::doc_string::view::*;
 
-    /// `ArgView.stx`.
-    #[lean_obj::lean_export("Lean.Doc.ArgView.stx", boxed)]
-    pub fn arg_view_stx(v: &ArgView) -> TSyntax {
-        match v.view() {
-            ArgViewView::Anon { stx, .. }
-            | ArgViewView::Named { stx, .. }
-            | ArgViewView::Flag { stx, .. } => stx.clone(),
-            ArgViewView::_Phantom(..) => unreachable!(),
-        }
-    }
-
-    /// `InlineView.stx`.
-    #[lean_obj::lean_export("Lean.Doc.InlineView.stx", boxed)]
-    pub fn inline_view_stx(v: &InlineView) -> TSyntax {
-        match v.view() {
-            InlineViewView::Text { view_ } => view_.stx().clone(),
-            InlineViewView::Emph { view_ } => view_.stx().clone(),
-            InlineViewView::Bold { view_ } => view_.stx().clone(),
-            InlineViewView::Code { view_ } => view_.stx().clone(),
-            InlineViewView::Math { view_ } => view_.stx().clone(),
-            InlineViewView::Link { view_ } => view_.stx().clone(),
-            InlineViewView::Image { view_ } => view_.stx().clone(),
-            InlineViewView::Footnote { view_ } => view_.stx().clone(),
-            InlineViewView::Linebreak { view_ } => view_.stx().clone(),
-            InlineViewView::Role { view_ } => view_.stx().clone(),
-            InlineViewView::_Phantom(..) => unreachable!(),
-        }
-    }
-
-    /// `BlockView.stx`.
-    #[lean_obj::lean_export("Lean.Doc.BlockView.stx", boxed)]
-    pub fn block_view_stx(v: &BlockView) -> TSyntax {
-        match v.view() {
-            BlockViewView::Para { view_ } => view_.stx().clone(),
-            BlockViewView::Ul { view_ } => view_.stx().clone(),
-            BlockViewView::Ol { view_ } => view_.stx().clone(),
-            BlockViewView::Dl { view_ } => view_.stx().clone(),
-            BlockViewView::Blockquote { view_ } => view_.stx().clone(),
-            BlockViewView::Codeblock { view_ } => view_.stx().clone(),
-            BlockViewView::Directive { view_ } => view_.stx().clone(),
-            BlockViewView::Command { view_ } => view_.stx().clone(),
-            BlockViewView::Header { view_ } => view_.stx().clone(),
-            BlockViewView::LinkRef { view_ } => view_.stx().clone(),
-            BlockViewView::FootnoteRef { view_ } => view_.stx().clone(),
-            BlockViewView::Metadata { view_ } => view_.stx().clone(),
-            BlockViewView::_Phantom(..) => unreachable!(),
-        }
-    }
-
     /// `TextView.getVersoText`.
     #[lean_obj::lean_export("Lean.Doc.TextView.getVersoText", boxed)]
     pub fn text_view_get_verso_text(v: &TextView) -> LString {
         syn::get_verso_text(v.content())
-    }
-    /// `TextView.getVersoTextSource`.
-    #[lean_obj::lean_export("Lean.Doc.TextView.getVersoTextSource", boxed)]
-    pub fn text_view_get_verso_text_source(v: &TextView) -> LString {
-        syn::get_verso_text_source(v.content())
     }
     /// `CodeView.getVersoCode`.
     #[lean_obj::lean_export("Lean.Doc.CodeView.getVersoCode", boxed)]
