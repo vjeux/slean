@@ -982,6 +982,36 @@ mod tests {
         assert_eq!(std::mem::size_of::<LevelNode>(), 24);
         assert_eq!(std::mem::size_of::<NameNode>(), 24);
     }
+
+    /// spec 017 FR54, DEC-11: `view_row` is `from_le_bytes`, then `view` with the cold fields
+    /// exactly when the kind has them, for every kind byte, flag bits and cold entry or none.
+    #[test]
+    fn a_row_s_view_is_its_node_s_view() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for kind in 0..=16u8 {
+            for bits in [0, 0x5, 0xF, BITS_EXTRA, BITS_EXTRA | 0xA, 0x20, 0x80] {
+                for cold in [None, Some([next() as u32, next() as u32])] {
+                    let mut r = [0u8; 16];
+                    r[..8].copy_from_slice(&next().to_le_bytes());
+                    r[8..].copy_from_slice(&next().to_le_bytes());
+                    (r[0], r[1]) = (kind, bits);
+                    let by_node =
+                        ExprNode::from_le_bytes(&r).and_then(|n| match (n.has_cold(), cold) {
+                            (true, Some([x, y])) => Some(n.view(Cold { x, y })),
+                            (false, None) => Some(n.view(Cold::default())),
+                            _ => None,
+                        });
+                    assert_eq!(ExprNode::view_row(&r, cold), by_node, "{r:?} {cold:?}");
+                }
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1103,6 +1133,40 @@ impl ExprNode {
             a: w(4),
             b: w(8),
             sup: w(12),
+        })
+    }
+
+    /// The view of the row [`ExprNode::from_le_bytes`] reads with the cold fields `cold`
+    /// (exactly when its kind has them), as that node's [`ExprNode::view`] gives it; `None` for
+    /// what `from_le_bytes` refuses or a cold entry where the kind has none, or none where it has.
+    /// One match on the kind byte, the fields read in place: a pack's import decodes every row
+    /// it builds this way (spec 017 FR54).
+    #[inline]
+    pub fn view_row(b: &[u8; 16], cold: Option<[u32; 2]>) -> Option<ExprView> {
+        if b[1] & !(0xF | BITS_EXTRA) != 0 {
+            return None;
+        }
+        let w = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+        let (x, y, extra) = (w(4), w(8), b[1] & BITS_EXTRA != 0);
+        let bi = |c: u32| BinderInfo::from_bits(c as u8);
+        Some(match (b[0], cold) {
+            (1, None) => ExprView::BVar(x),
+            (2, None) => ExprView::FVar(FVarId(x)),
+            (3, None) => ExprView::MVar(NameId(x)),
+            (4, None) => ExprView::Sort(LevelId(x)),
+            (5, None) => ExprView::Const(NameId(x), LevelsId(y)),
+            (6, None) => ExprView::App(ExprId(x), ExprId(y)),
+            (7, Some([n, i])) => ExprView::Lam(NameId(n), ExprId(x), ExprId(y), bi(i)),
+            (8, Some([n, i])) => ExprView::Pi(NameId(n), ExprId(x), ExprId(y), bi(i)),
+            (9, Some([n, body])) => {
+                ExprView::Let(NameId(n), ExprId(x), ExprId(y), ExprId(body), extra)
+            }
+            (10, None) if extra => ExprView::NatBig(NatId(x)),
+            (10, None) => ExprView::NatSmall(u64::from(x) | (u64::from(y) << 32)),
+            (11, None) => ExprView::Str(StrId(x)),
+            (12, None) => ExprView::MData(MDataId(x), ExprId(y)),
+            (13, Some([n, _])) => ExprView::Proj(NameId(n), x, ExprId(y)),
+            _ => return None,
         })
     }
 }

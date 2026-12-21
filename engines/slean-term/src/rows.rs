@@ -93,13 +93,9 @@ pub fn split_view(v: &ExprView) -> ([u8; ROW], Option<[u32; 2]>) {
 
 /// The view of a row [`split_view`] (or [`ExprNode::to_le_bytes`]) wrote, with the cold fields
 /// `cold` (exactly when its kind has them); `None` for an unused slot or a row no node has.
+#[inline]
 pub fn join_view(r: &[u8; ROW], cold: Option<[u32; 2]>) -> Option<ExprView> {
-    let n = ExprNode::from_le_bytes(r)?;
-    match (n.has_cold(), cold) {
-        (true, Some([x, y])) => Some(n.view(Cold { x, y })),
-        (false, None) => Some(n.view(Cold::default())),
-        _ => None,
-    }
+    ExprNode::view_row(r, cold)
 }
 
 /// An environment of no node: [`split_view`]'s build reads its children's cached data from it,
