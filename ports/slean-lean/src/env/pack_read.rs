@@ -360,6 +360,7 @@ impl<T: lean_obj::Value> Default for Table<T> {
 }
 
 impl<T: lean_obj::Value> Table<T> {
+    #[inline]
     fn get(&self, i: usize) -> Option<T> {
         match self {
             Table::Local(l) => l.get(i).and_then(|s| s.as_ref()).cloned(),
@@ -467,7 +468,13 @@ impl<T: lean_obj::Value> Shared<T> {
         if t.load(Acquire) & (1 << (i / CHUNK % 64)) == 0 {
             t.fetch_or(1 << (i / CHUNK % 64), Release);
         }
-        cell.set(p).to_owned()
+        // The object stored: `v` itself, unless another thread stored the row first.
+        let stored = cell.set(p);
+        if stored.get().as_obj().addr() == v.as_obj().addr() {
+            v
+        } else {
+            stored.to_owned()
+        }
     }
 }
 
@@ -1420,11 +1427,17 @@ impl Builder<'_> {
     }
 
     /// Name `id`, its unbuilt prefixes first.
+    #[inline]
     fn name(&mut self, id: u32) -> Result<Name, Error> {
-        use slean_term::NameView as V;
         if let Some(n) = self.m.names.get(id as usize) {
             return Ok(n);
         }
+        self.build_name(id)
+    }
+
+    /// Name `id`, not built yet ([`Builder::name`]).
+    fn build_name(&mut self, id: u32) -> Result<Name, Error> {
+        use slean_term::NameView as V;
         // The unbuilt rows up from `id`, each decoded once, to the first prefix built (or the
         // anonymous name); then each built on the one before it.
         let (mut chain, mut n) = (std::mem::take(&mut self.scratch.1), id);
