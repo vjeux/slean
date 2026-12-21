@@ -4143,6 +4143,37 @@ pub fn whnf_native(
 /// `withInferTypeConfig`, its caches followed as Meta's are): the type, the question's effects
 /// written into Meta's state; a question the engine declines throws (FR20's rule).
 pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<Expr> {
+    let key = match infer_type_front(m, e)? {
+        Ok(ty) => return Ok(ty),
+        Err(key) => key,
+    };
+    let ty = native_term(m, Class::Infer, e)?;
+    if let Some(k) = key
+        && !ty.has_mvar()
+    {
+        let t = ty.clone();
+        crate::meta::imports::modify_meta_cache_field(
+            m,
+            crate::meta::imports::CACHE_INFER_TYPE,
+            |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+                lean_types::lean::meta::basic::ExprConfigCacheKey,
+                Expr,
+            >| c.insert(k, t),
+        );
+    }
+    Ok(ty)
+}
+
+/// `inferTypeImp`'s body where it asks nothing of the engine (spec 027 FR41): `Ok(type)` for
+/// the terms Meta types itself and for a hit of Meta's inference cache (a constant with levels
+/// typed and filed there on a miss, as Meta does); `Err(key)` for a term the engine infers, with
+/// the key its answer is filed under (`None`: Meta's cache keeps nothing for it).
+fn infer_type_front(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<
+    Result<Expr, Option<lean_types::lean::meta::basic::ExprConfigCacheKey>>,
+> {
     use lean_types::lean::meta::basic::{CacheApi as _, ContextApi as _, StateApi as _};
     let mut x = e;
     while let ExprView::Mdata { expr, .. } = x.view() {
@@ -4156,22 +4187,22 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
             return match crate::meta::meta_basic::lctx_find(m.lctx(), fvar_id) {
                 Some(d) => {
                     use crate::meta::basic::LocalDeclExt as _;
-                    Ok(d.type_().clone())
+                    Ok(Ok(d.type_().clone()))
                 }
-                None => crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone()),
+                None => crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone()).map(Ok),
             };
         }
         ExprView::Mvar { mvar_id } => {
             return match crate::meta::imports::metavar_context_find_decl_q(&m.mctx(), mvar_id) {
-                Some(d) => Ok(d.r#type().clone()),
-                None => throw_infer(m, InferThrow::UnknownMVar(x.clone())),
+                Some(d) => Ok(Ok(d.r#type().clone())),
+                None => throw_infer(m, InferThrow::UnknownMVar(x.clone())).map(Ok),
             };
         }
-        ExprView::Sort { u } => return Ok(Expr::sort(Level::succ(u.clone()))),
-        ExprView::Lit { a0 } => return Ok(crate::data::vocab::expr::literal_type(a0)),
-        ExprView::Bvar { .. } => return throw_infer(m, InferThrow::LooseBVar(x.clone())),
+        ExprView::Sort { u } => return Ok(Ok(Expr::sort(Level::succ(u.clone())))),
+        ExprView::Lit { a0 } => return Ok(Ok(crate::data::vocab::expr::literal_type(a0))),
+        ExprView::Bvar { .. } => return throw_infer(m, InferThrow::LooseBVar(x.clone())).map(Ok),
         ExprView::Const { decl_name, us } if us.is_nil() => {
-            return crate::meta::infer_type::infer_const_type(m, decl_name, us);
+            return crate::meta::infer_type::infer_const_type(m, decl_name, us).map(Ok);
         }
         _ => {}
     }
@@ -4201,15 +4232,13 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
     };
     if let Some(k) = &key {
         if let Some(t) = m.with_state(|s| s.cache().infer_type().find(k).cloned()) {
-            return Ok(t);
+            return Ok(Ok(t));
         }
     }
-    let ty = match x.view() {
-        ExprView::Const { decl_name, us } => {
-            crate::meta::infer_type::infer_const_type(m, decl_name, us)?
-        }
-        _ => native_term(m, Class::Infer, e)?,
+    let ExprView::Const { decl_name, us } = x.view() else {
+        return Ok(Err(key));
     };
+    let ty = crate::meta::infer_type::infer_const_type(m, decl_name, us)?;
     if let Some(k) = key
         && !ty.has_mvar()
     {
@@ -4223,7 +4252,7 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
             >| c.insert(k, t),
         );
     }
-    Ok(ty)
+    Ok(Ok(ty))
 }
 
 /// A native question that answers a term (`whnf`, `whnfCore`, `inferType`, `getLevel`'s sort),
@@ -4350,12 +4379,38 @@ pub fn is_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::Meta
     native_answer(m, Class::IsType, e)
 }
 
-/// spec 027 FR41: Meta's `isTypeFormer e` answered natively.
+/// spec 027 FR44: Meta's `isTypeFormer e`, `isTypeFormerType (← inferType e)`. The inference
+/// stays on Meta's front door where it asks nothing of the engine (a term Meta types itself, a hit
+/// of its inference cache: [`infer_type_front`], under `inferType`'s `withIncRecDepth`); the type
+/// is then `typeFormerTypeLevelQuick`'s `∀ xs, Sort u` or, where that is `none`, one
+/// `typeFormerTypeLevel` question. Any other term is one native question (FR41).
 pub fn is_type_former_native(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> crate::meta::imports::MetaResult<bool> {
-    native_answer(m, Class::IsTypeFormer, e)
+    let mut front = None;
+    m.with_inc_rec_depth(|m| {
+        front = Some(infer_type_front(m, e)?);
+        Ok(())
+    })?;
+    match front.expect("set by the closure") {
+        Ok(ty) if type_former_type_level_quick(&ty) => Ok(true),
+        Ok(ty) => Ok(type_former_type_level_native(m, &ty)?.is_some()),
+        Err(_) => native_answer(m, Class::IsTypeFormer, e),
+    }
+}
+
+/// `(typeFormerTypeLevelQuick type).isSome`: `type` is syntactically `∀ xs, Sort u` (Lean v4.36.0
+/// `src/Lean/Meta/InferType.lean`).
+fn type_former_type_level_quick(ty: &Expr) -> bool {
+    let mut t = ty;
+    loop {
+        match t.view() {
+            ExprView::ForallE { body, .. } => t = body,
+            ExprView::Sort { .. } => return true,
+            _ => return false,
+        }
+    }
 }
 
 /// spec 027 FR41: Meta's `typeFormerTypeLevel type` answered natively: `u` when `type` is
