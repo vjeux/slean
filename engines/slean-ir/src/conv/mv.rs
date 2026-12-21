@@ -9,7 +9,7 @@
 //! charge no heartbeats, spec 017 DEC-10: libraries and just-in-time code would have to charge the
 //! heartbeat of each allocation it removes, spec 046 FR6).
 
-use std::collections::{HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
 
 use crate::name::Name;
 use crate::types::*;
@@ -56,8 +56,8 @@ pub fn plans(
     decls: &[&Decl],
     eligible: &dyn Fn(&Decl) -> bool,
     constant: &dyn Fn(&Name) -> Option<CtorInfo>,
-) -> HashMap<Name, Layout> {
-    let mut own: HashMap<Name, (Vec<CtorInfo>, Vec<Name>)> = HashMap::new();
+) -> FxMap<Name, Layout> {
+    let mut own: FxMap<Name, (Vec<CtorInfo>, Vec<Name>)> = FxMap::default();
     for d in decls.iter().filter(|d| eligible(d)) {
         let Decl::Fdecl { name, ty, body, .. } = d else {
             continue;
@@ -67,7 +67,7 @@ pub fn plans(
         }
         let uses = use_counts(body);
         let mut rets = Vec::new();
-        collect_rets(body, &HashMap::new(), &uses, constant, &mut rets);
+        collect_rets(body, &FxMap::default(), &uses, constant, &mut rets);
         let mut ctors: Vec<CtorInfo> = Vec::new();
         let mut calls = Vec::new();
         let mut ok = !rets.is_empty();
@@ -90,7 +90,7 @@ pub fn plans(
     // A function calling a non-candidate in tail position does not qualify; then each function
     // and the candidates it calls share the union of their constructors, to a fixed point.
     loop {
-        let names: HashSet<Name> = own.keys().cloned().collect();
+        let names: FxSet<Name> = own.keys().cloned().collect();
         let before = own.len();
         own.retain(|_, (_, calls)| calls.iter().all(|g| names.contains(g)));
         if own.len() == before {
@@ -119,7 +119,7 @@ pub fn plans(
             }
         }
     }
-    let mut layouts: HashMap<Name, Layout> = own
+    let mut layouts: FxMap<Name, Layout> = own
         .into_iter()
         .filter_map(|(n, (mut ctors, _))| {
             ctors.sort_by_key(|c| c.cidx);
@@ -135,8 +135,8 @@ pub fn plans(
     // callers elsewhere would pay its wrapper for nothing. Dropping one drops the functions that
     // pass its result on (their `ret` of its call), so to a fixed point.
     loop {
-        let mut used: HashSet<Name> = HashSet::new();
-        let mut broken: HashSet<Name> = HashSet::new();
+        let mut used: FxSet<Name> = FxSet::default();
+        let mut broken: FxSet<Name> = FxSet::default();
         for d in decls {
             if let Decl::Fdecl { name, body, .. } = d {
                 let mine = layouts.get(name).map(|l| l.leaves);
@@ -158,11 +158,11 @@ pub fn plans(
 /// the layouts differ).
 fn calls_of(
     body: &FnBody,
-    layouts: &HashMap<Name, Layout>,
+    layouts: &FxMap<Name, Layout>,
     mine: Option<usize>,
     me: &Name,
-    used: &mut HashSet<Name>,
-    broken: &mut HashSet<Name>,
+    used: &mut FxSet<Name>,
+    broken: &mut FxSet<Name>,
 ) {
     for (k, i) in body.instrs.iter().enumerate() {
         match i {
@@ -195,8 +195,8 @@ fn calls_of(
 /// The `ret`s of `body` (with the declarations `defs` in scope), classified.
 fn collect_rets(
     body: &FnBody,
-    defs: &HashMap<VarId, Expr>,
-    uses: &HashMap<VarId, usize>,
+    defs: &FxMap<VarId, Expr>,
+    uses: &FxMap<VarId, usize>,
     constant: &dyn Fn(&Name) -> Option<CtorInfo>,
     out: &mut Vec<Ret>,
 ) {
@@ -258,14 +258,14 @@ fn is_last_def(body: &FnBody, v: VarId) -> bool {
 
 /// How many times each variable of `body` is used (as an argument, an operand or a terminal's
 /// discriminant or result).
-pub fn use_counts(body: &FnBody) -> HashMap<VarId, usize> {
-    let mut n = HashMap::new();
+pub fn use_counts(body: &FnBody) -> FxMap<VarId, usize> {
+    let mut n = FxMap::default();
     count_uses(body, &mut n);
     n
 }
 
-fn count_uses(body: &FnBody, n: &mut HashMap<VarId, usize>) {
-    let arg = |a: &Arg, n: &mut HashMap<VarId, usize>| {
+fn count_uses(body: &FnBody, n: &mut FxMap<VarId, usize>) {
+    let arg = |a: &Arg, n: &mut FxMap<VarId, usize>| {
         if let Arg::Var(v) = a {
             *n.entry(*v).or_insert(0) += 1;
         }
@@ -374,18 +374,18 @@ fn body_takes_apart(b: &FnBody, x: VarId, returns_same: bool) -> bool {
 
 /// The constructors `body` returns (used by nothing else), which a function returning in registers
 /// never allocates: the ones [`plans`] counts as fresh.
-pub fn returned_ctors(body: &FnBody) -> HashSet<VarId> {
+pub fn returned_ctors(body: &FnBody) -> FxSet<VarId> {
     let uses = use_counts(body);
-    let mut out = HashSet::new();
-    fresh_rets(body, &HashMap::new(), &uses, &mut out);
+    let mut out = FxSet::default();
+    fresh_rets(body, &FxMap::default(), &uses, &mut out);
     out
 }
 
 fn fresh_rets(
     body: &FnBody,
-    defs: &HashMap<VarId, Expr>,
-    uses: &HashMap<VarId, usize>,
-    out: &mut HashSet<VarId>,
+    defs: &FxMap<VarId, Expr>,
+    uses: &FxMap<VarId, usize>,
+    out: &mut FxSet<VarId>,
 ) {
     let mut defs = defs.clone();
     for i in &body.instrs {

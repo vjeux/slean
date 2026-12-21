@@ -12,7 +12,7 @@
 //!   declaration order; a constant cannot depend on a later `[init]` declaration.
 //! - Simple ground declarations (static objects in C) are such constants too.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -38,11 +38,11 @@ pub struct Unit {
     /// (spec 015 FR13); the module defining Lean's `main` also defines C's ([`main_fn`]).
     executable: bool,
     /// Constants of this module that compiled code reads.
-    consts: HashMap<FnId, LocalConst>,
+    consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
-    data: HashMap<String, DataId>,
+    data: FxMap<String, DataId>,
     /// Read-only C strings (literals), by contents.
-    cstrings: HashMap<String, DataId>,
+    cstrings: FxMap<String, DataId>,
     /// Unwind information of the functions defined.
     #[allow(dead_code)]
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
@@ -55,20 +55,20 @@ pub struct Unit {
     /// Variables holding this module's string and big-number literals, by contents: built once,
     /// persistent ([`define_literal_init`]), as the interpreter uses the IR's own literal objects
     /// and allocates nothing for them.
-    lits: HashMap<String, DataId>,
+    lits: FxMap<String, DataId>,
     lit_values: Vec<(DataId, LitVal)>,
     /// The once-guarded function building them, declared at the first literal ([`Jit::literals_once`]):
     /// its result variable, its once-cell and the function.
     lits_once: Option<(DataId, DataId, FuncId)>,
     /// spec 015 FR4, spec 044 OQ1: whether a constant's value may be a session's, by
     /// declaration ([`Jit::session_dependent`]).
-    session_dependent: HashMap<FnId, bool>,
+    session_dependent: FxMap<FnId, bool>,
     /// Whether the reference `lean` runs a function natively, by symbol (see
     /// [`Jit::reference_native`]).
-    reference_native: HashMap<String, bool>,
+    reference_native: FxMap<String, bool>,
     /// The lazy slots of the symbols of other modules of the library this object refers to, by
     /// symbol (spec 015 FR13).
-    lazy: HashMap<String, DataId>,
+    lazy: FxMap<String, DataId>,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -130,7 +130,7 @@ enum GroundNode {
 /// The value the body of the constant `d` builds, as the objects it makes and its result, when it
 /// builds it from literals, constructors without scalar fields, boxed small literals and the
 /// constants `known` has the values of; `None` for any other body.
-fn ground_body(d: &Decl, known: &HashMap<FnId, Ground>) -> Option<(Vec<GroundNode>, GroundVal)> {
+fn ground_body(d: &Decl, known: &FxMap<FnId, Ground>) -> Option<(Vec<GroundNode>, GroundVal)> {
     let Decl::Fdecl {
         params, ty, body, ..
     } = d
@@ -142,7 +142,7 @@ fn ground_body(d: &Decl, known: &HashMap<FnId, Ground>) -> Option<(Vec<GroundNod
     }
     let tagged =
         |n: u64| (n <= crate::facts::MAX_SMALL as u64).then(|| GroundVal::Tagged((n << 1) | 1));
-    let mut vals: HashMap<VarId, GroundVal> = HashMap::new();
+    let mut vals: FxMap<VarId, GroundVal> = FxMap::default();
     let mut nodes = Vec::new();
     for i in &body.instrs {
         match i {
@@ -883,7 +883,7 @@ pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
 /// An environment that records the declarations of other modules the compiler looks up.
 struct Recording {
     inner: Arc<dyn JitEnv>,
-    local: std::collections::HashSet<Name>,
+    local: crate::code::FxSet<Name>,
     reads: std::sync::Mutex<std::collections::BTreeSet<Name>>,
 }
 
@@ -1004,7 +1004,7 @@ fn compile_module_opts(
 /// take the rewritten functions and the copies, `copies` the copies.
 fn closure_specialize(
     funcs: &mut Vec<Arc<Decl>>,
-    overlay: &mut HashMap<Name, Arc<Decl>>,
+    overlay: &mut FxMap<Name, Arc<Decl>>,
     copies: &mut Vec<Arc<Decl>>,
     env: &dyn JitEnv,
 ) {
@@ -1067,32 +1067,32 @@ fn compile_module_with(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
-            consts: HashMap::new(),
-            data: HashMap::new(),
-            cstrings: HashMap::new(),
-            lits: HashMap::new(),
+            consts: FxMap::default(),
+            data: FxMap::default(),
+            cstrings: FxMap::default(),
+            lits: FxMap::default(),
             lit_values: Vec::new(),
             lits_once: None,
-            reference_native: HashMap::new(),
-            session_dependent: HashMap::new(),
-            lazy: HashMap::new(),
+            reference_native: FxMap::default(),
+            session_dependent: FxMap::default(),
+            lazy: FxMap::default(),
             unwind: Vec::new(),
             #[cfg(windows)]
             win_unwind: Vec::new(),
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
-        funcs: HashMap::new(),
-        rt: HashMap::new(),
-        defined: HashMap::new(),
+        funcs: FxMap::default(),
+        rt: FxMap::default(),
+        defined: FxMap::default(),
         inline_rc: true,
         counts_runs: false,
         counter: None,
         hb_helper: None,
         throw_helper: None,
-        static_closures: HashMap::new(),
-        tail_helpers: HashMap::new(),
-        mv: HashMap::new(),
+        static_closures: FxMap::default(),
+        tail_helpers: FxMap::default(),
+        mv: FxMap::default(),
         mv_returns: None,
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
@@ -1102,7 +1102,7 @@ fn compile_module_with(
         flat_ann: Default::default(),
     };
     let mut stats = Stats::default();
-    let regular_init: std::collections::HashSet<&Name> = info
+    let regular_init: crate::code::FxSet<&Name> = info
         .inits
         .iter()
         .filter(|(_, _, builtin)| !builtin)
@@ -1117,8 +1117,8 @@ fn compile_module_with(
     // spec 015 FR56: the constants whose bodies build them from literals alone, laid out as static
     // data, each once the constants it reads are (a pass over the others until none is added);
     // never one an initializer sets.
-    let inits: std::collections::HashSet<&Name> = info.inits.iter().map(|(d, _, _)| d).collect();
-    let mut grounds: HashMap<FnId, Ground> = HashMap::new();
+    let inits: crate::code::FxSet<&Name> = info.inits.iter().map(|(d, _, _)| d).collect();
+    let mut grounds: FxMap<FnId, Ground> = FxMap::default();
     loop {
         let mut added = false;
         for n in &info.decls {
@@ -1229,7 +1229,7 @@ fn compile_module_with(
     // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
     // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
-    let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
+    let mut overlay_decls: FxMap<Name, Arc<Decl>> = FxMap::default();
     // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
     // its callee specialized on it: before inlining (which may move the closure out of sight, into
     // a loop's state) and after it (which brings such calls from other modules).
@@ -1246,7 +1246,7 @@ fn compile_module_with(
         closure_specialize(&mut funcs, &mut overlay_decls, &mut closure_copies, &*env);
     }
     let cross_plan = if executable {
-        let local_const_names: std::collections::HashSet<Name> =
+        let local_const_names: crate::code::FxSet<Name> =
             consts.iter().map(|(d, _, _)| d.name().clone()).collect();
         Some(crate::opt::cross_inline::optimize_module(
             &funcs,
@@ -1316,7 +1316,7 @@ fn compile_module_with(
         jit.declare_defined(c, Linkage::Local)?;
     }
     // spec 015 FR23: small callees of this module inlined.
-    let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
+    let module_fns: crate::code::FxSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
     // let an argument escape, and the constructors passed only to those, kept on the stack.
     let summary = if let Some(s) = batch_summary {
@@ -1347,7 +1347,7 @@ fn compile_module_with(
     // do not spuriously poison `UniqFact::REC`, then specialize unique clones!
     // Keep `overlay_decls` restricted to synthetic clones (never insert original module decls into
     // `OverlayEnv`, whose `symbol_stem` drops package prefixes for overlay-only symbols).
-    let mut pre_map: HashMap<Name, Arc<Decl>> = HashMap::new();
+    let mut pre_map: FxMap<Name, Arc<Decl>> = FxMap::default();
     if executable {
         let pre_lookup = |f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f));
         crate::opt::rc_opt::pre_sink_incs(&mut mid_funcs, &summary, &pre_lookup);
@@ -1373,7 +1373,7 @@ fn compile_module_with(
     } else {
         None
     };
-    let mut clone_map: HashMap<Name, Arc<Decl>> = overlay_decls.clone();
+    let mut clone_map: FxMap<Name, Arc<Decl>> = overlay_decls.clone();
     if let Some(plan) = &uniq_plan {
         for clone in &plan.clones {
             clone_map.insert(clone.name().clone(), clone.clone());
@@ -1404,17 +1404,17 @@ fn compile_module_with(
     // so `inline_calls_charging`, `stack_alloc::plan`, and `optimize_rc` never fall back to stale
     // pre-optimization `env.decl(f)` bodies (which undid `_slean_uniq` / `_slean_loop` / `_slean_cspec`
     // redirects whenever a module function was inlined or self-unrolled!).
-    let all_funcs_map: HashMap<Name, Arc<Decl>> = all_funcs
+    let all_funcs_map: FxMap<Name, Arc<Decl>> = all_funcs
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
-    let empty_ret: HashMap<Name, crate::opt::rc_opt::UniqFact> = HashMap::new();
+    let empty_ret: FxMap<Name, crate::opt::rc_opt::UniqFact> = FxMap::default();
     let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
     struct PreparedFn {
         decl: Arc<Decl>,
-        alloc_charges: std::collections::HashSet<crate::types::VarId>,
-        stack_ctors: std::collections::HashSet<crate::types::VarId>,
-        stack_checks: std::collections::HashSet<crate::types::VarId>,
+        alloc_charges: crate::code::FxSet<crate::types::VarId>,
+        stack_ctors: crate::code::FxSet<crate::types::VarId>,
+        stack_checks: crate::code::FxSet<crate::types::VarId>,
         rc_ann: crate::opt::rc_opt::RcOptAnnotations,
     }
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(all_funcs.len());
@@ -1444,8 +1444,8 @@ fn compile_module_with(
                 .or_else(|| clone_map.get(f).cloned())
                 .or_else(|| env.decl(f))
         });
-        let mut stack_ctors = std::collections::HashSet::new();
-        let mut stack_checks = std::collections::HashSet::new();
+        let mut stack_ctors = crate::code::FxSet::default();
+        let mut stack_checks = crate::code::FxSet::default();
         let d_stacked = match planned {
             // The escape analysis's check: allocated as usual, asserted exclusive where they die.
             Some((_, stack)) if slean_base::env::debug("stack-sentinel") => {
@@ -1992,21 +1992,21 @@ pub(super) fn define_with(
         let mut t = Translator {
             jit: &mut *jit,
             b,
-            vars: HashMap::new(),
+            vars: FxMap::default(),
             self_id: intern(name),
             params: Vec::new(),
             header: None,
-            callees: HashMap::new(),
-            defs: HashMap::new(),
+            callees: FxMap::default(),
+            defs: FxMap::default(),
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
             hb: 0,
             versioned: 0,
             virt: Default::default(),
-            multi: HashMap::new(),
-            gvs: HashMap::new(),
-            frefs: HashMap::new(),
+            multi: FxMap::default(),
+            gvs: FxMap::default(),
+            frefs: FxMap::default(),
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -2248,21 +2248,21 @@ fn init_fn(
         let t = Translator {
             jit: &mut *jit,
             b,
-            vars: HashMap::new(),
+            vars: FxMap::default(),
             self_id: intern(&info.name),
             params: Vec::new(),
             header: None,
-            callees: HashMap::new(),
-            defs: HashMap::new(),
+            callees: FxMap::default(),
+            defs: FxMap::default(),
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
             hb: 0,
             versioned: 0,
             virt: Default::default(),
-            multi: HashMap::new(),
-            gvs: HashMap::new(),
-            frefs: HashMap::new(),
+            multi: FxMap::default(),
+            gvs: FxMap::default(),
+            frefs: FxMap::default(),
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -2338,7 +2338,7 @@ fn init_fn(
             }
             // The other constants of this phase, but closed terms (computed on first use, as
             // in C) and `[builtin_init]` ones (computed when used if not initialized above).
-            let builtin_init: std::collections::HashSet<&Name> = info
+            let builtin_init: crate::code::FxSet<&Name> = info
                 .inits
                 .iter()
                 .filter(|(_, _, b)| *b)
@@ -2433,21 +2433,21 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         let t = Translator {
             jit: &mut *jit,
             b,
-            vars: HashMap::new(),
+            vars: FxMap::default(),
             self_id: intern(&info.name),
             params: Vec::new(),
             header: None,
-            callees: HashMap::new(),
-            defs: HashMap::new(),
+            callees: FxMap::default(),
+            defs: FxMap::default(),
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
             hb: 0,
             versioned: 0,
             virt: Default::default(),
-            multi: HashMap::new(),
-            gvs: HashMap::new(),
-            frefs: HashMap::new(),
+            multi: FxMap::default(),
+            gvs: FxMap::default(),
+            frefs: FxMap::default(),
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -2509,21 +2509,21 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         let mut t = Translator {
             jit: &mut *jit,
             b,
-            vars: HashMap::new(),
+            vars: FxMap::default(),
             self_id: intern(&info.name),
             params: Vec::new(),
             header: None,
-            callees: HashMap::new(),
-            defs: HashMap::new(),
+            callees: FxMap::default(),
+            defs: FxMap::default(),
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
             hb: 0,
             versioned: 0,
             virt: Default::default(),
-            multi: HashMap::new(),
-            gvs: HashMap::new(),
-            frefs: HashMap::new(),
+            multi: FxMap::default(),
+            gvs: FxMap::default(),
+            frefs: FxMap::default(),
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.
@@ -3109,7 +3109,7 @@ pub struct LibraryIndex {
     pub lib: PathBuf,
     pub compiler: String,
     /// Module key ([`slean_base::modname`]) → the IR hash its object was compiled from.
-    pub members: std::collections::HashMap<String, String>,
+    pub members: crate::code::FxMap<String, String>,
 }
 
 impl LibraryIndex {
@@ -3626,8 +3626,8 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
 /// library directories of `search_path`, when they are up to date and sealed under this user's
 /// key (spec 003 FR14). Returns, per manifest found, the library loaded or why it was not.
 pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
-    let mut seen = std::collections::HashSet::new();
-    let mut libs = std::collections::HashSet::new();
+    let mut seen = crate::code::FxSet::default();
+    let mut libs = crate::code::FxSet::default();
     let mut out = Vec::new();
     for dir in search_path {
         let Some(m) = manifest_for_lib_dir(dir) else {
@@ -4052,7 +4052,7 @@ mod tests {
             let index = LibraryIndex {
                 lib: lib.clone(),
                 compiler: compiler.to_string(),
-                members: [("A.B".to_string(), hash.to_string())].into(),
+                members: crate::code::FxMap::from_iter([("A.B".to_string(), hash.to_string())]),
             };
             let path = slean_dir.join(LIBRARY_FILE);
             index.write(&path).unwrap();

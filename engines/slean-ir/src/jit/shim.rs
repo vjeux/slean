@@ -7,7 +7,8 @@
 //! process lacks too, into a shared library loaded globally first, so that the plugin's
 //! references resolve to it. The library is cached, by the symbols it defines and the compiler.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -71,7 +72,7 @@ pub fn shim_decls(
     whole: &BTreeSet<Name>,
     has: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<Name>, String> {
-    let mut found: HashMap<String, Name> = HashMap::new();
+    let mut found: FxMap<String, Name> = FxMap::default();
     // A function's symbol is its name mangled (`l_` and `Name.mangle`) unless an `@[export]`
     // names it otherwise, so a wanted symbol demangled is the declaration's name, looked up by its
     // hash (spec 015 FR34): no other declaration is decoded.
@@ -104,7 +105,7 @@ pub fn shim_decls(
         .map(|f| (f, true))
         .chain(whole.iter().map(|f| (f.clone(), false)))
         .collect();
-    let mut seen: HashSet<Name> = HashSet::new();
+    let mut seen: FxSet<Name> = FxSet::default();
     let mut set: BTreeSet<Name> = BTreeSet::new();
     while let Some((f, own)) = queue.pop() {
         if !seen.insert(f.clone()) {
@@ -165,7 +166,7 @@ fn initialized_modules(
 ) -> Result<Vec<ModuleInfo>, String> {
     let init_of =
         |m: &Name, pkg: Option<&str>| crate::name::module_init_fn_name(m, pkg, IrPhases::All);
-    let headers: HashMap<&Name, (Option<&str>, &[(Name, bool)])> = env
+    let headers: FxMap<&Name, (Option<&str>, &[(Name, bool)])> = env
         .module_headers()
         .map(|(m, pkg, imports)| (m, (pkg, imports)))
         .collect();
@@ -178,7 +179,7 @@ fn initialized_modules(
             .ok_or_else(|| format!("{s}: the initializer of no module the search path has"))?;
         work.push(m);
     }
-    let mut names: HashSet<Name> = HashSet::new();
+    let mut names: FxSet<Name> = FxSet::default();
     while let Some(m) = work.pop() {
         if !names.insert(m.clone()) {
             continue;
@@ -418,7 +419,7 @@ pub fn compile_objects(
         imports: vec![],
         decls,
         inits: vec![],
-        meta: HashSet::new(),
+        meta: FxSet::default(),
         uses_lean: false,
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
@@ -645,7 +646,7 @@ fn defines_all(path: &Path, names: &[String]) -> Result<bool, String> {
     let file = cranelift_object::object::File::parse(&*data)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let macho = file.format() == BinaryFormat::MachO;
-    let defined: std::collections::HashSet<String> = if macho {
+    let defined: crate::code::FxSet<String> = if macho {
         file.symbols()
             .filter(|s| s.is_definition() && s.is_global())
             .filter_map(|s| s.name().ok())

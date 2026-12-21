@@ -2648,7 +2648,7 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
     // and one interpreter over it whose constant cache its steps share. A later module inside an
     // already-loaded closure reuses that environment and interpreter. (One environment per package
     // root made a single interpreted startup constant load all of `Lean`'s IR: 1.9 s, 1.1 GB.)
-    type Loaded = (std::rc::Rc<Interp>, std::collections::HashSet<String>);
+    type Loaded = (std::rc::Rc<Interp>, crate::code::FxSet<String>);
     thread_local! {
         static INTERPS: std::cell::RefCell<Vec<Loaded>> = const { std::cell::RefCell::new(Vec::new()) };
     }

@@ -9,7 +9,8 @@
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
 //! the toolchain's IR as a plugin's is (spec 015 FR18), which the executable needs beside it.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -56,9 +57,9 @@ fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
 
 /// The symbols slean's DLLs export, together (spec 035 FR10 on Windows), from the toolchain's
 /// `bin` beside `lib_dir` (its `lib/lean`).
-fn windows_library_symbols(lib_dir: &Path) -> Result<HashSet<String>, String> {
+fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
     let bin = lib_dir.join("..").join("..").join("bin");
-    let mut all = HashSet::new();
+    let mut all = FxSet::default();
     for (dll, _) in WINDOWS_DLLS {
         let path = bin.join(dll);
         if path.is_file() {
@@ -95,7 +96,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         .filter(|s| !defined.contains(*s))
         .cloned()
         .collect();
-    let lib: Arc<HashSet<String>> = if cfg!(windows) {
+    let lib: Arc<FxSet<String>> = if cfg!(windows) {
         Arc::new(windows_library_symbols(&lib_dir)?)
     } else {
         library_symbols(&shared)?
@@ -323,12 +324,12 @@ fn inputs(args: &[String]) -> Vec<PathBuf> {
 
 /// The global symbols the inputs need (undefined) and define, by name: object files' and archive
 /// members' symbol tables, shared libraries' dynamic ones (definitions only).
-fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<String>), String> {
+fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, FxSet<String>), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
     use object::read::archive::ArchiveFile;
     let mut undefined = BTreeSet::new();
-    let mut defined = HashSet::new();
+    let mut defined = FxSet::default();
     let mut add = |data: &[u8], file: &Path| -> Result<(), String> {
         let f = cranelift_object::object::File::parse(data)
             .map_err(|e| format!("{}: {e}", file.display()))?;
@@ -383,9 +384,9 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
 /// many executables in one).
-pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
+pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    static CACHE: Mutex<Option<HashMap<PathBuf, Arc<HashSet<String>>>>> = Mutex::new(None);
+    static CACHE: Mutex<Option<FxMap<PathBuf, Arc<FxSet<String>>>>> = Mutex::new(None);
     if let Some(s) = CACHE
         .lock()
         .unwrap()
@@ -403,7 +404,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let cache = object::read::ReadCache::new(file);
         let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
-        let syms: HashSet<String> = f
+        let syms: FxSet<String> = f
             .exports()
             .map_err(|e| format!("{}: {e}", path.display()))?
             .filter_map(Result::ok)
@@ -418,7 +419,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         CACHE
             .lock()
             .unwrap()
-            .get_or_insert_with(HashMap::new)
+            .get_or_insert_with(FxMap::default)
             .insert(path.to_path_buf(), syms.clone());
         return Ok(syms);
     }
@@ -428,7 +429,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     // A Mach-O library's exports are its symbol table's global definitions, named with a leading
     // underscore (spec 035 FR7).
-    let syms: HashSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
+    let syms: FxSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
         f.symbols()
             .filter(|s| s.is_definition() && s.is_global())
             .filter_map(|s| s.name().ok())
@@ -444,7 +445,7 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
     CACHE
         .lock()
         .unwrap()
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(FxMap::default)
         .insert(path.to_path_buf(), syms.clone());
     Ok(syms)
 }

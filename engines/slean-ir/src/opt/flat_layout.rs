@@ -14,7 +14,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use crate::code::{FxMap, FxSet};
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use crate::name::Name;
@@ -59,10 +60,10 @@ pub trait FlatShapeProvider {
 #[derive(Clone, Debug, Default)]
 pub struct FlatArrayAnnotations {
     /// `Vdecl(dest, _, Expr::Fap(..))` lowered as an inline contiguous `lean_sarray_object` op.
-    pub ops: HashMap<VarId, FlatArrayOp>,
+    pub ops: FxMap<VarId, FlatArrayOp>,
     /// Variables holding raw element pointers (`arr + 24 + idx * elem_size`, or `def + 8`) rather
     /// than `lean_object*` headers: `Expr::SProj(0, off, ptr)` loads directly from `[ptr + off]`.
-    pub raw_sproj_ptrs: HashSet<VarId>,
+    pub raw_sproj_ptrs: FxSet<VarId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,11 +106,11 @@ pub enum FlatArrayOp {
 #[derive(Default)]
 pub struct FlatArrayPlan {
     /// Rewritten original functions (e.g. `runArrayVec3`, `spec_0._slean_loop`).
-    pub rewritten: HashMap<Name, Decl>,
+    pub rewritten: FxMap<Name, Decl>,
     /// Newly created `Linkage::Local` clones (`<f>._slean_flat`) preserving exported ABI.
     pub clones: Vec<Arc<Decl>>,
     /// Per-function side-table annotations for `Jit`.
-    pub annotations: HashMap<Name, FlatArrayAnnotations>,
+    pub annotations: FxMap<Name, FlatArrayAnnotations>,
 }
 
 fn scalar_type_size(t: &IrType) -> u32 {
@@ -197,19 +198,16 @@ fn should_skip_fn(name: &Name) -> bool {
 /// or projected anywhere in `decls`, plus which nullary module constants return each flat struct!
 fn collect_flat_struct_shapes(
     decls: &[Arc<Decl>],
-) -> (
-    HashMap<Name, FlatStructShape>,
-    HashMap<Name, FlatStructShape>,
-) {
-    let mut ctor_map: HashMap<Name, CtorInfo> = HashMap::new();
-    let mut fields_by_ctor: HashMap<Name, BTreeMap<u32, IrType>> = HashMap::new();
-    let mut const_returns_flat: HashMap<Name, Name> = HashMap::new();
+) -> (FxMap<Name, FlatStructShape>, FxMap<Name, FlatStructShape>) {
+    let mut ctor_map: FxMap<Name, CtorInfo> = FxMap::default();
+    let mut fields_by_ctor: FxMap<Name, BTreeMap<u32, IrType>> = FxMap::default();
+    let mut const_returns_flat: FxMap<Name, Name> = FxMap::default();
 
     fn scan_body(
         b: &FnBody,
-        var_ctor: &mut HashMap<VarId, Name>,
-        ctor_map: &mut HashMap<Name, CtorInfo>,
-        fields_by_ctor: &mut HashMap<Name, BTreeMap<u32, IrType>>,
+        var_ctor: &mut FxMap<VarId, Name>,
+        ctor_map: &mut FxMap<Name, CtorInfo>,
+        fields_by_ctor: &mut FxMap<Name, BTreeMap<u32, IrType>>,
     ) {
         for i in &b.instrs {
             match i {
@@ -273,7 +271,7 @@ fn collect_flat_struct_shapes(
         else {
             continue;
         };
-        let mut vc = HashMap::new();
+        let mut vc = FxMap::default();
         scan_body(body, &mut vc, &mut ctor_map, &mut fields_by_ctor);
         if params.is_empty()
             && let Terminal::Ret(Arg::Var(rv)) = body.term
@@ -318,7 +316,7 @@ fn collect_flat_struct_shapes(
 
     // Verify field coverage: every flat shape must have non-empty, non-overlapping fields within
     // `0..ci.ssize`.
-    let mut shapes: HashMap<Name, FlatStructShape> = HashMap::new();
+    let mut shapes: FxMap<Name, FlatStructShape> = FxMap::default();
     for (cn, ci) in ctor_map {
         let Some(fmap) = fields_by_ctor.get(&cn) else {
             continue;
@@ -336,7 +334,7 @@ fn collect_flat_struct_shapes(
         }
     }
 
-    let mut const_shapes: HashMap<Name, FlatStructShape> = HashMap::new();
+    let mut const_shapes: FxMap<Name, FlatStructShape> = FxMap::default();
     for (cname, cn) in const_returns_flat {
         if let Some(sh) = shapes.get(&cn) {
             const_shapes.insert(cname, sh.clone());
@@ -355,15 +353,15 @@ struct FlattenedOuterPlan {
     old_ctor: CtorInfo,
     new_ctor: CtorInfo,
     /// `old_obj_idx -> new_obj_idx` for object fields NOT inlined.
-    kept_obj_map: HashMap<u32, u32>,
+    kept_obj_map: FxMap<u32, u32>,
     /// `old_obj_idx -> (inline_byte_offset_in_new_scalar_payload, inner_shape)`.
-    inlined_slots: HashMap<u32, (u32, FlatStructShape)>,
+    inlined_slots: FxMap<u32, (u32, FlatStructShape)>,
 }
 
-fn reachable_decl_names(decls: &[Arc<Decl>]) -> Option<HashSet<Name>> {
+fn reachable_decl_names(decls: &[Arc<Decl>]) -> Option<FxSet<Name>> {
     let main_d = decls.iter().find(|d| d.name().last_str() == Some("main"))?;
-    let by_name: HashMap<&Name, &Decl> = decls.iter().map(|d| (d.name(), &**d)).collect();
-    let mut vis = HashSet::new();
+    let by_name: FxMap<&Name, &Decl> = decls.iter().map(|d| (d.name(), &**d)).collect();
+    let mut vis = FxSet::default();
     let mut q = VecDeque::new();
     vis.insert(main_d.name().clone());
     q.push_back(main_d.name().clone());
@@ -391,7 +389,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
         return 0;
     }
 
-    let local_names: HashSet<Name> = all_decls.iter().map(|d| d.name().clone()).collect();
+    let local_names: FxSet<Name> = all_decls.iter().map(|d| d.name().clone()).collect();
     // When compiling an executable module (`main` present), restrict closed-world analysis to
     // decls reachable from `main` so unused compiler-generated wrappers (`Particle.mk`,
     // `Particle.ctorElim`, `._boxed`) do not poison live structs!
@@ -400,7 +398,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     let is_live = |name: &Name| -> bool {
         !should_skip_fn(name) && reachable.as_ref().is_none_or(|r| r.contains(name))
     };
-    let live_names: HashSet<Name> = all_decls
+    let live_names: FxSet<Name> = all_decls
         .iter()
         .map(|d| d.name().clone())
         .filter(|n| is_live(n))
@@ -409,8 +407,8 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     // Collect every constructor name seen per inductive type across ALL decls in the module so
     // multi-constructor inductives (`Value.prim`/`Value.set`, `Prim.bool`/`Prim.int`, ...) are
     // never mistaken for single-constructor structures.
-    let mut all_ctors_by_type: HashMap<Name, HashSet<Name>> = HashMap::new();
-    fn record_nested_ctors(b: &FnBody, out: &mut HashMap<Name, HashSet<Name>>) {
+    let mut all_ctors_by_type: FxMap<Name, FxSet<Name>> = FxMap::default();
+    fn record_nested_ctors(b: &FnBody, out: &mut FxMap<Name, FxSet<Name>>) {
         for i in &b.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::Ctor(ci, _) | Expr::Reuse(_, ci, _, _)) => {
@@ -448,11 +446,11 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                     .is_none_or(|cs| cs.len() == 1 && cs.contains(ctor_name))
             })
     };
-    let flat_shapes: HashMap<Name, FlatStructShape> = flat_shapes
+    let flat_shapes: FxMap<Name, FlatStructShape> = flat_shapes
         .into_iter()
         .filter(|(k, _)| is_single_mk_struct(k))
         .collect();
-    let const_flat_shapes: HashMap<Name, FlatStructShape> = const_flat_shapes
+    let const_flat_shapes: FxMap<Name, FlatStructShape> = const_flat_shapes
         .into_iter()
         .filter(|(_, sh)| flat_shapes.contains_key(&sh.ctor.name))
         .collect();
@@ -465,12 +463,12 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     // Also detect any multi-ctor type (`cidx != 0` or `Case` with `cidx != 0`), `Reset`/`Reuse`,
     // wrapper/container storage (`Ctor`/`Reuse`/`Set`), closure capture (`Pap`/`Ap`), or
     // external escape of an `Outer` value.
-    let mut outer_ctors: HashMap<Name, CtorInfo> = HashMap::new();
-    let mut slot_shapes: HashMap<Name, Vec<Option<Option<Name>>>> = HashMap::new(); // None=unseen, Some(Some(inner))=unique, Some(None)=conflict
-    let mut disqualified: HashSet<Name> = HashSet::new();
+    let mut outer_ctors: FxMap<Name, CtorInfo> = FxMap::default();
+    let mut slot_shapes: FxMap<Name, Vec<Option<Option<Name>>>> = FxMap::default(); // None=unseen, Some(Some(inner))=unique, Some(None)=conflict
+    let mut disqualified: FxSet<Name> = FxSet::default();
 
     // First identify `Outer` nullary constants too (e.g. `instInhabitedParticle.default`).
-    let mut const_returns_outer: HashMap<Name, Name> = HashMap::new();
+    let mut const_returns_outer: FxMap<Name, Name> = FxMap::default();
 
     // Helper: track `var -> flat_inner_name` and `var -> outer_name` inside each decl.
     for d in &all_decls {
@@ -483,35 +481,34 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
         if !is_live(name) {
             continue;
         }
-        let mut var_flat: HashMap<VarId, Name> = HashMap::new();
-        let mut var_outer: HashMap<VarId, Name> = HashMap::new();
+        let mut var_flat: FxMap<VarId, Name> = FxMap::default();
+        let mut var_outer: FxMap<VarId, Name> = FxMap::default();
 
         #[allow(clippy::too_many_arguments)]
         fn scan_outer(
             b: &FnBody,
             fn_name: &Name,
             has_main: bool,
-            flat_shapes: &HashMap<Name, FlatStructShape>,
-            const_flat_shapes: &HashMap<Name, FlatStructShape>,
-            all_ctors_by_type: &HashMap<Name, HashSet<Name>>,
-            live_names: &HashSet<Name>,
-            var_flat: &mut HashMap<VarId, Name>,
-            var_outer: &mut HashMap<VarId, Name>,
-            outer_ctors: &mut HashMap<Name, CtorInfo>,
-            slot_shapes: &mut HashMap<Name, Vec<Option<Option<Name>>>>,
-            disqualified: &mut HashSet<Name>,
+            flat_shapes: &FxMap<Name, FlatStructShape>,
+            const_flat_shapes: &FxMap<Name, FlatStructShape>,
+            all_ctors_by_type: &FxMap<Name, FxSet<Name>>,
+            live_names: &FxSet<Name>,
+            var_flat: &mut FxMap<VarId, Name>,
+            var_outer: &mut FxMap<VarId, Name>,
+            outer_ctors: &mut FxMap<Name, CtorInfo>,
+            slot_shapes: &mut FxMap<Name, Vec<Option<Option<Name>>>>,
+            disqualified: &mut FxSet<Name>,
         ) {
-            let disq_args = |args: &[Arg],
-                             var_outer: &HashMap<VarId, Name>,
-                             disqualified: &mut HashSet<Name>| {
-                for a in args {
-                    if let Arg::Var(v) = a
-                        && let Some(on) = var_outer.get(v)
-                    {
-                        disqualified.insert(on.clone());
+            let disq_args =
+                |args: &[Arg], var_outer: &FxMap<VarId, Name>, disqualified: &mut FxSet<Name>| {
+                    for a in args {
+                        if let Arg::Var(v) = a
+                            && let Some(on) = var_outer.get(v)
+                        {
+                            disqualified.insert(on.clone());
+                        }
                     }
-                }
-            };
+                };
             for i in &b.instrs {
                 match i {
                     Instr::Vdecl(x, _, Expr::Ctor(ci, args)) => {
@@ -721,7 +718,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     }
 
     // Step 2: Build `FlattenedOuterPlan` for every qualifying outer struct!
-    let mut plans: HashMap<Name, FlattenedOuterPlan> = HashMap::new();
+    let mut plans: FxMap<Name, FlattenedOuterPlan> = FxMap::default();
     for (oname, oci) in &outer_ctors {
         if disqualified.contains(oname) {
             continue;
@@ -747,7 +744,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
             continue;
         }
         let mut cur_off = oci.ssize;
-        let mut inlined_slots = HashMap::new();
+        let mut inlined_slots = FxMap::default();
         for (old_k, sh) in inlined {
             cur_off = align_up(cur_off, sh.max_align());
             inlined_slots.insert(old_k, (cur_off, sh.clone()));
@@ -756,7 +753,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
         if cur_off > 127 {
             continue;
         }
-        let mut kept_obj_map = HashMap::new();
+        let mut kept_obj_map = FxMap::default();
         for (new_k, old_k) in kept.iter().enumerate() {
             kept_obj_map.insert(*old_k, new_k as u32);
         }
@@ -782,11 +779,11 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     // constant!) that every variable holding a planned `Outer` can be unambiguously identified and
     // rewritten, and that no `Outer` is accessed via `Reset`/`Reuse` or passed to an unknown extern.
     // Identify every `(decl_name, var_id) -> outer_name` via a small module-wide fixpoint!
-    let mut fn_outer_vars: HashMap<Name, HashMap<VarId, Name>> = HashMap::new();
-    let mut fn_param_outer: HashMap<Name, Vec<Option<Name>>> = HashMap::new();
-    let mut fn_ret_outer: HashMap<Name, Option<Name>> = HashMap::new();
-    let mut fn_param_arr_outer: HashMap<Name, Vec<Option<Name>>> = HashMap::new();
-    let mut fn_ret_arr_outer: HashMap<Name, Option<Name>> = HashMap::new();
+    let mut fn_outer_vars: FxMap<Name, FxMap<VarId, Name>> = FxMap::default();
+    let mut fn_param_outer: FxMap<Name, Vec<Option<Name>>> = FxMap::default();
+    let mut fn_ret_outer: FxMap<Name, Option<Name>> = FxMap::default();
+    let mut fn_param_arr_outer: FxMap<Name, Vec<Option<Name>>> = FxMap::default();
+    let mut fn_ret_arr_outer: FxMap<Name, Option<Name>> = FxMap::default();
     for d in &all_decls {
         if let Decl::Fdecl { name, params, .. } = &**d {
             fn_param_outer.insert(name.clone(), vec![None; params.len()]);
@@ -805,7 +802,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
 
     // Propagate `outer_name` through `Ctor`, `Array.get!*` (using `def` arg!), `Fap`, `Jdecl`/`Jmp`,
     // `Prod`/`Proj` across 6 rounds until fixpoint.
-    let mut array_elem_outer: HashMap<(Name, VarId), Name> = HashMap::new();
+    let mut array_elem_outer: FxMap<(Name, VarId), Name> = FxMap::default();
     for _round in 0..6 {
         let mut changed = false;
         for d in &all_decls {
@@ -839,7 +836,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                     }
                 }
             }
-            let empty_jp: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
+            let empty_jp: FxMap<JoinPointId, Vec<VarId>> = FxMap::default();
             propagate_outer_vars(
                 name,
                 body,
@@ -870,7 +867,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     // `Ret` of `fn_ret_outer[f]` / `fn_ret_arr_outer[f]`, every `Array` op on `array_elem_outer`,
     // and every escape into `Ctor`/`Reuse`/`Set`/`Pap`/`Ap`/external `Fap`/`Case` must agree 100%,
     // or `on` is disqualified!
-    let empty_jp: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
+    let empty_jp: FxMap<JoinPointId, Vec<VarId>> = FxMap::default();
     for d in &all_decls {
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
@@ -887,7 +884,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
             }
             continue;
         }
-        let empty = HashMap::new();
+        let empty = FxMap::default();
         let vmap = fn_outer_vars.get(name).unwrap_or(&empty);
         verify_outer_closed_world(
             name,
@@ -949,8 +946,8 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                 continue;
             }
             let (mut next_var, _) = recompute_max_ids(params, body);
-            let mut inlined_projs: HashMap<VarId, InlinedProjInfo> = HashMap::new();
-            let mut local_inners: HashMap<VarId, LocalInnerCtor> = HashMap::new();
+            let mut inlined_projs: FxMap<VarId, InlinedProjInfo> = FxMap::default();
+            let mut local_inners: FxMap<VarId, LocalInnerCtor> = FxMap::default();
             let rewritten = rewrite_nested_body(
                 body,
                 vmap,
@@ -986,17 +983,17 @@ fn propagate_outer_vars(
     fn_name: &Name,
     b: &FnBody,
     has_main: bool,
-    live_names: &HashSet<Name>,
-    plans: &HashMap<Name, FlattenedOuterPlan>,
-    const_returns_outer: &HashMap<Name, Name>,
-    outer_jp_params: &HashMap<JoinPointId, Vec<VarId>>,
-    vmap: &mut HashMap<VarId, Name>,
-    array_elem_outer: &mut HashMap<(Name, VarId), Name>,
-    fn_param_outer: &mut HashMap<Name, Vec<Option<Name>>>,
-    fn_ret_outer: &mut HashMap<Name, Option<Name>>,
-    fn_param_arr_outer: &mut HashMap<Name, Vec<Option<Name>>>,
-    fn_ret_arr_outer: &mut HashMap<Name, Option<Name>>,
-    disqualified: &mut HashSet<Name>,
+    live_names: &FxSet<Name>,
+    plans: &FxMap<Name, FlattenedOuterPlan>,
+    const_returns_outer: &FxMap<Name, Name>,
+    outer_jp_params: &FxMap<JoinPointId, Vec<VarId>>,
+    vmap: &mut FxMap<VarId, Name>,
+    array_elem_outer: &mut FxMap<(Name, VarId), Name>,
+    fn_param_outer: &mut FxMap<Name, Vec<Option<Name>>>,
+    fn_ret_outer: &mut FxMap<Name, Option<Name>>,
+    fn_param_arr_outer: &mut FxMap<Name, Vec<Option<Name>>>,
+    fn_ret_arr_outer: &mut FxMap<Name, Option<Name>>,
+    disqualified: &mut FxSet<Name>,
     changed: &mut bool,
 ) {
     let mut jp_params = outer_jp_params.clone();
@@ -1353,15 +1350,15 @@ fn verify_outer_closed_world(
     fn_name: &Name,
     b: &FnBody,
     has_main: bool,
-    live_names: &HashSet<Name>,
-    outer_jp_params: &HashMap<JoinPointId, Vec<VarId>>,
-    vmap: &HashMap<VarId, Name>,
-    array_elem_outer: &HashMap<(Name, VarId), Name>,
-    fn_param_outer: &HashMap<Name, Vec<Option<Name>>>,
-    fn_ret_outer: &HashMap<Name, Option<Name>>,
-    fn_param_arr_outer: &HashMap<Name, Vec<Option<Name>>>,
-    fn_ret_arr_outer: &HashMap<Name, Option<Name>>,
-    disqualified: &mut HashSet<Name>,
+    live_names: &FxSet<Name>,
+    outer_jp_params: &FxMap<JoinPointId, Vec<VarId>>,
+    vmap: &FxMap<VarId, Name>,
+    array_elem_outer: &FxMap<(Name, VarId), Name>,
+    fn_param_outer: &FxMap<Name, Vec<Option<Name>>>,
+    fn_ret_outer: &FxMap<Name, Option<Name>>,
+    fn_param_arr_outer: &FxMap<Name, Vec<Option<Name>>>,
+    fn_ret_arr_outer: &FxMap<Name, Option<Name>>,
+    disqualified: &mut FxSet<Name>,
 ) {
     let mut jp_params = outer_jp_params.clone();
     for i in &b.instrs {
@@ -1571,7 +1568,7 @@ struct InlinedProjInfo {
 #[derive(Clone)]
 struct LocalInnerCtor {
     ctor_name: Name,
-    field_vals: HashMap<u32, VarId>,
+    field_vals: FxMap<u32, VarId>,
 }
 
 fn materialize_inlined_inner(
@@ -1605,17 +1602,17 @@ fn materialize_inlined_inner(
 
 fn rewrite_nested_body(
     b: &FnBody,
-    vmap: &HashMap<VarId, Name>,
-    plans: &HashMap<Name, FlattenedOuterPlan>,
-    flat_shapes: &HashMap<Name, FlatStructShape>,
-    inlined_projs: &mut HashMap<VarId, InlinedProjInfo>,
-    local_inners: &mut HashMap<VarId, LocalInnerCtor>,
+    vmap: &FxMap<VarId, Name>,
+    plans: &FxMap<Name, FlattenedOuterPlan>,
+    flat_shapes: &FxMap<Name, FlatStructShape>,
+    inlined_projs: &mut FxMap<VarId, InlinedProjInfo>,
+    local_inners: &mut FxMap<VarId, LocalInnerCtor>,
     next_var: &mut u32,
 ) -> FnBody {
     let mut out = Vec::with_capacity(b.instrs.len() + 8);
 
     let ensure_real = |v: VarId,
-                       inlined_projs: &mut HashMap<VarId, InlinedProjInfo>,
+                       inlined_projs: &mut FxMap<VarId, InlinedProjInfo>,
                        next_var: &mut u32,
                        out: &mut Vec<Instr>|
      -> VarId {
@@ -1634,7 +1631,7 @@ fn rewrite_nested_body(
                         *x,
                         LocalInnerCtor {
                             ctor_name: ci.name.clone(),
-                            field_vals: HashMap::new(),
+                            field_vals: FxMap::default(),
                         },
                     );
                     out.push(Instr::Vdecl(
@@ -2022,22 +2019,18 @@ fn rewrite_nested_body(
 /// Removes dead freshly allocated flat scalar structs whose ONLY remaining uses in `b` are
 /// `SSet(x, ..)` and `Dec { x, .. }` (left over right after Part 3A or Part 3B scalarizes `x`!).
 fn cleanup_dead_flat_inners(b: FnBody) -> FnBody {
-    let mut flat_ctors: HashSet<VarId> = HashSet::new();
-    let mut real_uses: HashSet<VarId> = HashSet::new();
+    let mut flat_ctors: FxSet<VarId> = FxSet::default();
+    let mut real_uses: FxSet<VarId> = FxSet::default();
     collect_flat_ctor_uses(&b, &mut flat_ctors, &mut real_uses);
-    let dead: HashSet<VarId> = flat_ctors.difference(&real_uses).copied().collect();
+    let dead: FxSet<VarId> = flat_ctors.difference(&real_uses).copied().collect();
     if dead.is_empty() {
         return b;
     }
     strip_dead_vars(b, &dead)
 }
 
-fn collect_flat_ctor_uses(
-    b: &FnBody,
-    flat_ctors: &mut HashSet<VarId>,
-    real_uses: &mut HashSet<VarId>,
-) {
-    let mark_args = |args: &[Arg], real_uses: &mut HashSet<VarId>| {
+fn collect_flat_ctor_uses(b: &FnBody, flat_ctors: &mut FxSet<VarId>, real_uses: &mut FxSet<VarId>) {
+    let mark_args = |args: &[Arg], real_uses: &mut FxSet<VarId>| {
         for a in args {
             if let Arg::Var(v) = a {
                 real_uses.insert(*v);
@@ -2107,7 +2100,7 @@ fn collect_flat_ctor_uses(
     }
 }
 
-fn strip_dead_vars(b: FnBody, dead: &HashSet<VarId>) -> FnBody {
+fn strip_dead_vars(b: FnBody, dead: &FxSet<VarId>) -> FnBody {
     let instrs = b
         .instrs
         .into_iter()
@@ -2144,13 +2137,13 @@ fn strip_dead_vars(b: FnBody, dead: &HashSet<VarId>) -> FnBody {
 struct VarKey(Name, VarId);
 
 struct UnionFind {
-    parent: HashMap<VarKey, VarKey>,
+    parent: FxMap<VarKey, VarKey>,
 }
 
 impl UnionFind {
     fn new() -> Self {
         Self {
-            parent: HashMap::new(),
+            parent: FxMap::default(),
         }
     }
 
@@ -2178,7 +2171,7 @@ impl UnionFind {
 
 /// Structural `FlatShapeProvider` built directly from IR (ready to swap/combine with `DeclFacts`).
 struct IrShapeProvider {
-    var_shapes: HashMap<VarKey, FlatStructShape>,
+    var_shapes: FxMap<VarKey, FlatStructShape>,
 }
 
 impl FlatShapeProvider for IrShapeProvider {
@@ -2240,8 +2233,8 @@ pub fn flatten_monomorphic_arrays(
     // of `S` seen anywhere in `all_decls` (not only those in `flat_shapes`) so multi-ctor
     // inductives combining a flat `cidx=0` ctor with an empty or boxed `cidx=1` ctor are excluded
     // directly at the source!
-    let mut all_ctors_by_type: HashMap<Name, HashSet<Name>> = HashMap::new();
-    fn record_all_ctors(b: &FnBody, out: &mut HashMap<Name, HashSet<Name>>) {
+    let mut all_ctors_by_type: FxMap<Name, FxSet<Name>> = FxMap::default();
+    fn record_all_ctors(b: &FnBody, out: &mut FxMap<Name, FxSet<Name>>) {
         for i in &b.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::Ctor(ci, _) | Expr::Reuse(_, ci, _, _)) => {
@@ -2269,7 +2262,7 @@ pub fn flatten_monomorphic_arrays(
             record_all_ctors(body, &mut all_ctors_by_type);
         }
     }
-    let mut type_to_shape: HashMap<Name, FlatStructShape> = HashMap::new();
+    let mut type_to_shape: FxMap<Name, FlatStructShape> = FxMap::default();
     for (ctor_name, shape) in &flat_shapes {
         if ctor_name.last_str() == Some("mk")
             && let Some(ty_name) = ctor_inductive_name(ctor_name)
@@ -2311,14 +2304,14 @@ pub fn flatten_monomorphic_arrays(
         )
         .cloned()
         .collect();
-    let func_map: HashMap<Name, &Decl> = live_decls
+    let func_map: FxMap<Name, &Decl> = live_decls
         .iter()
         .map(|d| (d.name().clone(), &**d))
         .collect();
 
     // Step 1: Infer `elem_shape(fn_name, var)` structurally for every local flat-struct value.
     let mut provider = IrShapeProvider {
-        var_shapes: HashMap::new(),
+        var_shapes: FxMap::default(),
     };
     for d in &live_decls {
         let Decl::Fdecl { name, body, .. } = &**d else {
@@ -2331,9 +2324,9 @@ pub fn flatten_monomorphic_arrays(
     // tracking `elem_shape` constraints and poisoning any `ArrayClass` that escapes to an unknown
     // function, `Pap`, `main` return, or receives a non-flat element!
     let mut uf = UnionFind::new();
-    let mut is_array_var: HashSet<VarKey> = HashSet::new();
+    let mut is_array_var: FxSet<VarKey> = FxSet::default();
     let mut array_creators: Vec<VarKey> = Vec::new();
-    let mut poisoned_vars: HashSet<VarKey> = HashSet::new();
+    let mut poisoned_vars: FxSet<VarKey> = FxSet::default();
     // Element shape observations attached to an `Array` variable: `Some(shape)` = flat, `None` = non-flat!
     let mut elem_obs: Vec<(VarKey, Option<FlatStructShape>)> = Vec::new();
     // Track `Prod.mk` container field `0`/`1` AND `Proj(k, p)` edges across the whole module so
@@ -2341,20 +2334,20 @@ pub fn flatten_monomorphic_arrays(
     let mut prod_edges: Vec<(VarKey, u32, VarKey)> = Vec::new(); // (prod_var, field_k, field_val)
     let mut inherit_edges: Vec<(VarKey, VarKey)> = Vec::new(); // (post_set_var, prev_container_var)
     let mut proj_edges: Vec<(VarKey, u32, VarKey)> = Vec::new(); // (proj_dst, field_k, prod_var)
-    let mut fn_ret_vars: HashMap<Name, Vec<VarKey>> = HashMap::new();
+    let mut fn_ret_vars: FxMap<Name, Vec<VarKey>> = FxMap::default();
 
     // Pass 2a: Collect array-producing ops (`emptyWithCapacity`/`mkEmpty`/`push`/`set!`/`get!*`/`size`),
     // `Prod`/`EST.Out.ok` links, `Jmp`/`Jdecl` links, and return vars.
     let mut synth_var_id: u32 = 1_000_000;
-    let mut var_versions: HashMap<(Name, VarId), Vec<VarKey>> = HashMap::new();
+    let mut var_versions: FxMap<(Name, VarId), Vec<VarKey>> = FxMap::default();
     let mut set_versions: Vec<(Name, VarId, VarKey)> = Vec::new();
     for d in &live_decls {
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
         };
-        let mut jp_params: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
-        let mut cur_ver: HashMap<VarId, VarKey> = HashMap::new();
-        let mut cur_slots: HashMap<VarId, [Option<VarKey>; 2]> = HashMap::new();
+        let mut jp_params: FxMap<JoinPointId, Vec<VarId>> = FxMap::default();
+        let mut cur_ver: FxMap<VarId, VarKey> = FxMap::default();
+        let mut cur_slots: FxMap<VarId, [Option<VarKey>; 2]> = FxMap::default();
         collect_array_graph(
             name,
             body,
@@ -2372,7 +2365,7 @@ pub fn flatten_monomorphic_arrays(
             &mut jp_params,
             &mut cur_ver,
             &mut cur_slots,
-            &HashSet::new(),
+            &FxSet::default(),
             &mut synth_var_id,
             &mut var_versions,
             &mut set_versions,
@@ -2427,7 +2420,7 @@ pub fn flatten_monomorphic_arrays(
         link_call_returns(name, body, &func_map, &fn_ret_vars, &mut uf);
     }
     for _ in 0..6 {
-        let mut root_field_vals: HashMap<(VarKey, u32), Vec<VarKey>> = HashMap::new();
+        let mut root_field_vals: FxMap<(VarKey, u32), Vec<VarKey>> = FxMap::default();
         for (pv, k, fv) in &prod_edges {
             let pr = uf.find(pv);
             root_field_vals
@@ -2454,8 +2447,8 @@ pub fn flatten_monomorphic_arrays(
 
     // Pass 2c: Track every `Prod` equivalence class that transitively contains an `array_roots`
     // array, then audit every use of BOTH `array_roots` AND `prod_contains_arr` for escapes!
-    let mut array_roots: HashSet<VarKey> = is_array_var.iter().map(|k| uf.find(k)).collect();
-    let mut prod_contains_arr: HashMap<VarKey, Vec<VarKey>> = HashMap::new();
+    let mut array_roots: FxSet<VarKey> = is_array_var.iter().map(|k| uf.find(k)).collect();
+    let mut prod_contains_arr: FxMap<VarKey, Vec<VarKey>> = FxMap::default();
     for _ in 0..6 {
         let mut changed = false;
         for (pv, _k, fv) in &prod_edges {
@@ -2495,8 +2488,7 @@ pub fn flatten_monomorphic_arrays(
             break;
         }
     }
-    let known_prod_roots: HashSet<VarKey> =
-        prod_edges.iter().map(|(pv, _, _)| uf.find(pv)).collect();
+    let known_prod_roots: FxSet<VarKey> = prod_edges.iter().map(|(pv, _, _)| uf.find(pv)).collect();
     // Bonus closed-world check: if any non-live / skipped decl that CAN be reached from outside
     // `live_decls` (i.e., any non-`._closed_*` decl or any `._closed_*` reachable from one, OR any
     // dead `._closed_*` whose init body itself runs non-trivial calls/projections) references a
@@ -2504,14 +2496,14 @@ pub fn flatten_monomorphic_arrays(
     // return values! A dead `Linkage::Local` `._closed_*` constant whose init body only builds a
     // `Pap`/`Ctor` (e.g. `main._closed_2` after `cross_inline` beta-reduces it out of `main`) is
     // unreachable from every exported or live function and never inspects the array during init.
-    let live_names: HashSet<Name> = live_decls.iter().map(|d| d.name().clone()).collect();
-    let mut non_live_map: HashMap<Name, &Decl> = HashMap::new();
+    let live_names: FxSet<Name> = live_decls.iter().map(|d| d.name().clone()).collect();
+    let mut non_live_map: FxMap<Name, &Decl> = FxMap::default();
     for d in funcs.iter().chain(consts.iter()) {
         if !live_names.contains(d.name()) {
             non_live_map.insert(d.name().clone(), d);
         }
     }
-    let mut reachable_non_live: HashSet<Name> = HashSet::new();
+    let mut reachable_non_live: FxSet<Name> = FxSet::default();
     let mut nl_work: Vec<Name> = non_live_map
         .keys()
         .filter(|n| !is_local_closed_const(n))
@@ -2569,7 +2561,7 @@ pub fn flatten_monomorphic_arrays(
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
         };
-        let mut cur_ver: HashMap<VarId, VarKey> = HashMap::new();
+        let mut cur_ver: FxMap<VarId, VarKey> = FxMap::default();
         audit_array_escapes(
             name,
             body,
@@ -2583,18 +2575,18 @@ pub fn flatten_monomorphic_arrays(
             &mut set_ver_cursor,
             &mut cur_ver,
             false,
-            &HashSet::new(),
-            &HashSet::new(),
+            &FxSet::default(),
+            &FxSet::default(),
             &mut poisoned_vars,
         );
     }
 
-    let poisoned_roots: HashSet<VarKey> = poisoned_vars.iter().map(|k| uf.find(k)).collect();
+    let poisoned_roots: FxSet<VarKey> = poisoned_vars.iter().map(|k| uf.find(k)).collect();
 
     // Pass 2d: Check that every surviving `ArrayClass` has at least one `Array.emptyWithCapacity` /
     // `Array.mkEmpty` creator AND a single unique `FlatStructShape` across all `elem_obs`!
-    let creator_roots: HashSet<VarKey> = array_creators.iter().map(|k| uf.find(k)).collect();
-    let mut root_shape: HashMap<VarKey, Option<FlatStructShape>> = HashMap::new();
+    let creator_roots: FxSet<VarKey> = array_creators.iter().map(|k| uf.find(k)).collect();
+    let mut root_shape: FxMap<VarKey, Option<FlatStructShape>> = FxMap::default();
     for (vk, sh_opt) in elem_obs {
         let r = uf.find(&vk);
         if poisoned_roots.contains(&r) {
@@ -2612,7 +2604,7 @@ pub fn flatten_monomorphic_arrays(
         }
     }
 
-    let mut approved_roots: HashMap<VarKey, FlatStructShape> = HashMap::new();
+    let mut approved_roots: FxMap<VarKey, FlatStructShape> = FxMap::default();
     for r in array_roots.drain() {
         if poisoned_roots.contains(&r) || !creator_roots.contains(&r) {
             continue;
@@ -2627,7 +2619,7 @@ pub fn flatten_monomorphic_arrays(
     }
 
     // Step 3: Map every `(fn_name, var_id)` belonging to an approved root to its `FlatStructShape`.
-    let mut flat_arr_vars: HashMap<Name, HashMap<VarId, FlatStructShape>> = HashMap::new();
+    let mut flat_arr_vars: FxMap<Name, FxMap<VarId, FlatStructShape>> = FxMap::default();
     let all_keys: Vec<VarKey> = uf.parent.keys().cloned().collect();
     for k in all_keys {
         let r = uf.find(&k);
@@ -2642,7 +2634,7 @@ pub fn flatten_monomorphic_arrays(
     // Identify exported functions that take OR return a flat `Array` (directly or inside a `Prod`)
     // and are NOT already `Linkage::Local` `._slean_*` clones: clone them as `<f>._slean_flat` so
     // EVERY exported symbol preserves its exact boxed `LeanArray (246)` ABI!
-    let mut flat_prod_vars: HashMap<Name, HashSet<VarId>> = HashMap::new();
+    let mut flat_prod_vars: FxMap<Name, FxSet<VarId>> = FxMap::default();
     for k in uf.parent.keys().cloned().collect::<Vec<_>>() {
         let r = uf.find(&k);
         if let Some(ars) = prod_contains_arr.get(&r)
@@ -2652,7 +2644,7 @@ pub fn flatten_monomorphic_arrays(
         }
     }
 
-    let mut flat_clone_names: HashMap<Name, Name> = HashMap::new();
+    let mut flat_clone_names: FxMap<Name, Name> = FxMap::default();
     for d in funcs {
         let Decl::Fdecl { name, params, .. } = &**d else {
             continue;
@@ -2691,7 +2683,7 @@ pub fn flatten_monomorphic_arrays(
     // If any function has a `*Borrowed` getter whose `elem_ptr_is_safe` fails (cannot use
     // zero-alloc `ElemPtr` without leaking `GetCtor`), abort cleanly so no partial plan leaks!
     let mut plan = FlatArrayPlan::default();
-    let empty_prod_set: HashSet<VarId> = HashSet::new();
+    let empty_prod_set: FxSet<VarId> = FxSet::default();
     for d in &live_decls {
         let Decl::Fdecl {
             name,
@@ -2731,7 +2723,7 @@ pub fn flatten_monomorphic_arrays(
 
         if let Some(cname) = flat_clone_names.get(name) {
             // Keep original exported `name` untouched; emit `Linkage::Local` `cname`!
-            let Some(mut cloned) = clone_decl(d, cname.clone(), &HashMap::new()) else {
+            let Some(mut cloned) = clone_decl(d, cname.clone(), &FxMap::default()) else {
                 continue;
             };
             if let Decl::Fdecl {
@@ -2760,7 +2752,7 @@ pub fn flatten_monomorphic_arrays(
 
     // Prune any `_slean_flat` clone that is never called by any rewritten function or other clone.
     if !plan.clones.is_empty() {
-        let mut reach = HashSet::new();
+        let mut reach = FxSet::default();
         let mut q = VecDeque::new();
         for d in plan.rewritten.values() {
             if let Decl::Fdecl { body, .. } = d {
@@ -2773,7 +2765,7 @@ pub fn flatten_monomorphic_arrays(
                 }
             }
         }
-        let cmap: HashMap<Name, Arc<Decl>> = plan
+        let cmap: FxMap<Name, Arc<Decl>> = plan
             .clones
             .iter()
             .map(|c| (c.name().clone(), c.clone()))
@@ -2800,11 +2792,11 @@ pub fn flatten_monomorphic_arrays(
 fn infer_var_flat_shapes(
     fn_name: &Name,
     b: &FnBody,
-    flat_shapes: &HashMap<Name, FlatStructShape>,
-    const_flat_shapes: &HashMap<Name, FlatStructShape>,
+    flat_shapes: &FxMap<Name, FlatStructShape>,
+    const_flat_shapes: &FxMap<Name, FlatStructShape>,
     provider: &mut IrShapeProvider,
 ) {
-    let mut jp_params: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
+    let mut jp_params: FxMap<JoinPointId, Vec<VarId>> = FxMap::default();
     for i in &b.instrs {
         match i {
             Instr::Jdecl(j, ps, jb) => {
@@ -2868,26 +2860,26 @@ fn infer_var_flat_shapes(
 fn collect_array_graph(
     fn_name: &Name,
     b: &FnBody,
-    func_map: &HashMap<Name, &Decl>,
+    func_map: &FxMap<Name, &Decl>,
     provider: &IrShapeProvider,
     uf: &mut UnionFind,
-    is_array_var: &mut HashSet<VarKey>,
+    is_array_var: &mut FxSet<VarKey>,
     array_creators: &mut Vec<VarKey>,
-    poisoned_vars: &mut HashSet<VarKey>,
+    poisoned_vars: &mut FxSet<VarKey>,
     elem_obs: &mut Vec<(VarKey, Option<FlatStructShape>)>,
     prod_edges: &mut Vec<(VarKey, u32, VarKey)>,
     inherit_edges: &mut Vec<(VarKey, VarKey)>,
     proj_edges: &mut Vec<(VarKey, u32, VarKey)>,
-    fn_ret_vars: &mut HashMap<Name, Vec<VarKey>>,
-    jp_params: &mut HashMap<JoinPointId, Vec<VarId>>,
-    cur_ver: &mut HashMap<VarId, VarKey>,
-    cur_slots: &mut HashMap<VarId, [Option<VarKey>; 2]>,
-    nonzero_tag_vars: &HashSet<VarId>,
+    fn_ret_vars: &mut FxMap<Name, Vec<VarKey>>,
+    jp_params: &mut FxMap<JoinPointId, Vec<VarId>>,
+    cur_ver: &mut FxMap<VarId, VarKey>,
+    cur_slots: &mut FxMap<VarId, [Option<VarKey>; 2]>,
+    nonzero_tag_vars: &FxSet<VarId>,
     synth_var_id: &mut u32,
-    var_versions: &mut HashMap<(Name, VarId), Vec<VarKey>>,
+    var_versions: &mut FxMap<(Name, VarId), Vec<VarKey>>,
     set_versions: &mut Vec<(Name, VarId, VarKey)>,
 ) {
-    let vk_of = |cur: &HashMap<VarId, VarKey>, v: VarId| -> VarKey {
+    let vk_of = |cur: &FxMap<VarId, VarKey>, v: VarId| -> VarKey {
         cur.get(&v)
             .cloned()
             .unwrap_or_else(|| VarKey(fn_name.clone(), v))
@@ -3163,8 +3155,8 @@ fn collect_array_graph(
 fn link_call_returns(
     fn_name: &Name,
     b: &FnBody,
-    func_map: &HashMap<Name, &Decl>,
-    fn_ret_vars: &HashMap<Name, Vec<VarKey>>,
+    func_map: &FxMap<Name, &Decl>,
+    fn_ret_vars: &FxMap<Name, Vec<VarKey>>,
     uf: &mut UnionFind,
 ) {
     let vk = |v: VarId| VarKey(fn_name.clone(), v);
@@ -3192,7 +3184,7 @@ fn var_is_in_array_roots(
     fn_name: &Name,
     v: VarId,
     uf: &mut UnionFind,
-    array_roots: &HashSet<VarKey>,
+    array_roots: &FxSet<VarKey>,
 ) -> bool {
     let k = VarKey(fn_name.clone(), v);
     let r = uf.find(&k);
@@ -3204,12 +3196,12 @@ fn poison_if_arr_or_prod(
     fn_name: &Name,
     v: VarId,
     uf: &mut UnionFind,
-    array_roots: &HashSet<VarKey>,
-    prod_contains_arr: &HashMap<VarKey, Vec<VarKey>>,
-    var_versions: &HashMap<(Name, VarId), Vec<VarKey>>,
-    cur_ver: &HashMap<VarId, VarKey>,
+    array_roots: &FxSet<VarKey>,
+    prod_contains_arr: &FxMap<VarKey, Vec<VarKey>>,
+    var_versions: &FxMap<(Name, VarId), Vec<VarKey>>,
+    cur_ver: &FxMap<VarId, VarKey>,
     in_jdecl: bool,
-    poisoned_vars: &mut HashSet<VarKey>,
+    poisoned_vars: &mut FxSet<VarKey>,
 ) {
     let mut check_key = |k: VarKey| {
         let r = uf.find(&k);
@@ -3245,19 +3237,19 @@ fn poison_if_arr_or_prod(
 fn audit_array_escapes(
     fn_name: &Name,
     b: &FnBody,
-    func_map: &HashMap<Name, &Decl>,
+    func_map: &FxMap<Name, &Decl>,
     uf: &mut UnionFind,
-    array_roots: &HashSet<VarKey>,
-    prod_contains_arr: &HashMap<VarKey, Vec<VarKey>>,
-    known_prod_roots: &HashSet<VarKey>,
-    var_versions: &HashMap<(Name, VarId), Vec<VarKey>>,
+    array_roots: &FxSet<VarKey>,
+    prod_contains_arr: &FxMap<VarKey, Vec<VarKey>>,
+    known_prod_roots: &FxSet<VarKey>,
+    var_versions: &FxMap<(Name, VarId), Vec<VarKey>>,
     set_versions: &[(Name, VarId, VarKey)],
     set_ver_cursor: &mut usize,
-    cur_ver: &mut HashMap<VarId, VarKey>,
+    cur_ver: &mut FxMap<VarId, VarKey>,
     in_jdecl: bool,
-    known_tracked_vars: &HashSet<VarId>,
-    nonzero_tag_vars: &HashSet<VarId>,
-    poisoned_vars: &mut HashSet<VarKey>,
+    known_tracked_vars: &FxSet<VarId>,
+    nonzero_tag_vars: &FxSet<VarId>,
+    poisoned_vars: &mut FxSet<VarKey>,
 ) {
     let mut tracked_vars = known_tracked_vars.clone();
     let mut nz = nonzero_tag_vars.clone();
@@ -3526,16 +3518,16 @@ fn audit_array_escapes(
 /// Rewrites flat `Array` operations inside one function body and populates `ann`.
 fn rewrite_flat_array_body(
     b: &FnBody,
-    fvars: &HashMap<VarId, FlatStructShape>,
-    pvars: &HashSet<VarId>,
-    flat_clone_names: &HashMap<Name, Name>,
+    fvars: &FxMap<VarId, FlatStructShape>,
+    pvars: &FxSet<VarId>,
+    flat_clone_names: &FxMap<Name, Name>,
     ann: &mut FlatArrayAnnotations,
     next_var: &mut u32,
 ) -> (FnBody, bool) {
     // Pass A: Rewrite `MkEmpty`, `Push`, `Set` (pulling scalar fields directly from local `SSet`s
     // when available!), and redirect local calls to `_slean_flat` clones (whether flat arrays flow
     // through arguments, return values, or `Prod` wrappers).
-    let mut local_ssets: HashMap<VarId, HashMap<u32, VarId>> = HashMap::new();
+    let mut local_ssets: FxMap<VarId, FxMap<u32, VarId>> = FxMap::default();
     let b1 = rewrite_flat_writes(
         b,
         fvars,
@@ -3558,14 +3550,14 @@ fn rewrite_flat_array_body(
     //   could free, mutate, or reallocate the array (or any alias in `fvars`) -> `ElemPtr` (0 alloc!).
     // - Else -> `GetCtor` for owned getters (or bail out for `*Borrowed` getters so a newly
     //   allocated `Ctor` is never leaked!).
-    let mut non_sproj_uses: HashSet<VarId> = HashSet::new();
+    let mut non_sproj_uses: FxSet<VarId> = FxSet::default();
     collect_non_sproj_uses(&b2, &mut non_sproj_uses);
     let mut borrowed_fallback_failed = false;
     let b3 = rewrite_flat_reads_with_ptrs(
         b2,
         fvars,
         &non_sproj_uses,
-        &HashSet::new(),
+        &FxSet::default(),
         ann,
         &mut borrowed_fallback_failed,
     );
@@ -3575,7 +3567,7 @@ fn rewrite_flat_array_body(
 fn extract_scalar_args(
     elem_var: VarId,
     shape: &FlatStructShape,
-    local_ssets: &HashMap<VarId, HashMap<u32, VarId>>,
+    local_ssets: &FxMap<VarId, FxMap<u32, VarId>>,
     next_var: &mut u32,
     out: &mut Vec<Instr>,
     drop_elem: bool,
@@ -3616,10 +3608,10 @@ fn extract_scalar_args(
 
 fn rewrite_flat_writes(
     b: &FnBody,
-    fvars: &HashMap<VarId, FlatStructShape>,
-    pvars: &HashSet<VarId>,
-    flat_clone_names: &HashMap<Name, Name>,
-    local_ssets: &mut HashMap<VarId, HashMap<u32, VarId>>,
+    fvars: &FxMap<VarId, FlatStructShape>,
+    pvars: &FxSet<VarId>,
+    flat_clone_names: &FxMap<Name, Name>,
+    local_ssets: &mut FxMap<VarId, FxMap<u32, VarId>>,
     ann: &mut FlatArrayAnnotations,
     next_var: &mut u32,
 ) -> FnBody {
@@ -3793,18 +3785,18 @@ fn drop_dead_jp_params_and_is_shared(b: FnBody, changed: &mut bool) -> FnBody {
     // Look for `Jdecl(j, ps, jb)` where `p` in `ps` is ONLY used in `SSet(p, ..)` and `Dec(p)`
     // (dead after `Array.set!` was scalarized!): strip `SSet(p, ..)` and `Dec(p)` inside `jb`, and
     // erase the dead `Ctor` / `isShared` case that existed solely to supply `p`!
-    let mut dead_jp_param_idx: HashMap<JoinPointId, HashSet<usize>> = HashMap::new();
+    let mut dead_jp_param_idx: FxMap<JoinPointId, FxSet<usize>> = FxMap::default();
     let mut instrs = Vec::with_capacity(b.instrs.len());
-    let mut dead_is_shared_vars: HashSet<VarId> = HashSet::new();
+    let mut dead_is_shared_vars: FxSet<VarId> = FxSet::default();
 
     for i in b.instrs {
         match i {
             Instr::Jdecl(j, ps, jb) => {
                 let jb = drop_dead_jp_params_and_is_shared(jb, changed);
-                let mut dead_pvars = HashSet::new();
-                let mut dead_idxs = HashSet::new();
-                let mut real_uses = HashSet::new();
-                let mut dummy_ctors = HashSet::new();
+                let mut dead_pvars = FxSet::default();
+                let mut dead_idxs = FxSet::default();
+                let mut real_uses = FxSet::default();
+                let mut dummy_ctors = FxSet::default();
                 collect_flat_ctor_uses(&jb, &mut dummy_ctors, &mut real_uses);
                 for (idx, p) in ps.iter().enumerate() {
                     if p.ty.is_obj() && !real_uses.contains(&p.x) {
@@ -3920,7 +3912,7 @@ fn drop_dead_jp_params_and_is_shared(b: FnBody, changed: &mut bool) -> FnBody {
 
 fn collapse_identical_jmp_case(
     b: FnBody,
-    dead_jp_param_idx: &HashMap<JoinPointId, HashSet<usize>>,
+    dead_jp_param_idx: &FxMap<JoinPointId, FxSet<usize>>,
     changed: &mut bool,
 ) -> FnBody {
     if let Terminal::Case { alts, .. } = &b.term
@@ -3963,8 +3955,8 @@ fn collapse_identical_jmp_case(
 }
 
 /// Records every variable `v` that has ANY use other than `Expr::SProj(0, _, v)` or `Instr::Dec(v)`.
-fn collect_non_sproj_uses(b: &FnBody, out: &mut HashSet<VarId>) {
-    let mark = |args: &[Arg], out: &mut HashSet<VarId>| {
+fn collect_non_sproj_uses(b: &FnBody, out: &mut FxSet<VarId>) {
+    let mark = |args: &[Arg], out: &mut FxSet<VarId>| {
         for a in args {
             if let Arg::Var(v) = a {
                 out.insert(*v);
@@ -4053,7 +4045,7 @@ fn instr_may_mutate_or_free_array(
     instr: &Instr,
     arr: VarId,
     def_var: Option<VarId>,
-    fvars: &HashMap<VarId, FlatStructShape>,
+    fvars: &FxMap<VarId, FlatStructShape>,
 ) -> bool {
     let is_watched = |v: VarId| v == arr || Some(v) == def_var || fvars.contains_key(&v);
     match instr {
@@ -4099,8 +4091,8 @@ fn elem_ptr_is_safe(
     def_var: Option<VarId>,
     rest: &[Instr],
     term: &Terminal,
-    fvars: &HashMap<VarId, FlatStructShape>,
-    non_sproj_uses: &HashSet<VarId>,
+    fvars: &FxMap<VarId, FlatStructShape>,
+    non_sproj_uses: &FxSet<VarId>,
 ) -> bool {
     if non_sproj_uses.contains(&elem_var) {
         return false;
@@ -4144,9 +4136,9 @@ fn elem_ptr_is_safe(
 
 fn rewrite_flat_reads_with_ptrs(
     b: FnBody,
-    fvars: &HashMap<VarId, FlatStructShape>,
-    non_sproj_uses: &HashSet<VarId>,
-    outer_ptrs: &HashSet<VarId>,
+    fvars: &FxMap<VarId, FlatStructShape>,
+    non_sproj_uses: &FxSet<VarId>,
+    outer_ptrs: &FxSet<VarId>,
     ann: &mut FlatArrayAnnotations,
     borrowed_fallback_failed: &mut bool,
 ) -> FnBody {
@@ -5066,7 +5058,7 @@ mod tests {
         let mut f_boxed = crate::facts::DeclFacts::none(1);
         f_boxed.elems = vec![Some(Name::from_dotted("Nat")), None];
 
-        let mut facts_map: HashMap<Name, Arc<crate::facts::DeclFacts>> = HashMap::new();
+        let mut facts_map: FxMap<Name, Arc<crate::facts::DeclFacts>> = FxMap::default();
         facts_map.insert(Name::from_dotted("Test.readFirst"), Arc::new(f_first));
         facts_map.insert(Name::from_dotted("Test.readBoxed"), Arc::new(f_boxed));
 

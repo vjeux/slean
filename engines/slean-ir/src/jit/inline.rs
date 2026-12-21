@@ -6,7 +6,7 @@
 //! reference counts, so the callee's `inc`/`dec`s keep their meaning: an owned parameter is
 //! consumed by the inlined body as by the call, a borrowed one is not.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::name::Name;
@@ -36,7 +36,7 @@ pub(super) fn inline_calls(
 pub(super) fn inline_calls_charging(
     decl: &Decl,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-) -> Option<(Decl, std::collections::HashSet<VarId>)> {
+) -> Option<(Decl, crate::code::FxSet<VarId>)> {
     let Decl::Fdecl {
         name,
         params,
@@ -64,10 +64,10 @@ pub(super) fn inline_calls_charging(
     // callee and taken apart by the caller) is not allocated.
     let mut removed = Vec::new();
     let body = {
-        let mut jumps = HashMap::new();
+        let mut jumps = FxMap::default();
         count_jumps(&body, &mut jumps);
         scalar_replace(
-            thread_jumps(body, &jumps, &mut HashMap::new()),
+            thread_jumps(body, &jumps, &mut FxMap::default()),
             &mut removed,
         )
     };
@@ -182,7 +182,7 @@ impl Cx<'_> {
                     ));
                     let mut r = Rename {
                         vars: params.iter().zip(args).map(|(p, a)| (p.x, *a)).collect(),
-                        jps: HashMap::new(),
+                        jps: FxMap::default(),
                         ret: k,
                         keep_binders: false,
                         cx: self,
@@ -264,8 +264,8 @@ fn used_as_var(b: &FnBody, x: VarId) -> bool {
 /// A callee's body renamed into the caller: its parameters bound to the arguments, its other
 /// variables and its join points fresh, each `ret v` a jump to `ret`.
 struct Rename<'a, 'b> {
-    vars: HashMap<VarId, Arg>,
-    jps: HashMap<JoinPointId, JoinPointId>,
+    vars: FxMap<VarId, Arg>,
+    jps: FxMap<JoinPointId, JoinPointId>,
     ret: JoinPointId,
     /// Substitution only: binders, join points and `ret`s kept.
     keep_binders: bool,
@@ -401,7 +401,7 @@ impl Rename<'_, '_> {
 }
 
 /// How many jumps target each join point of `b`.
-fn count_jumps(b: &FnBody, out: &mut HashMap<JoinPointId, usize>) {
+fn count_jumps(b: &FnBody, out: &mut FxMap<JoinPointId, usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
             count_jumps(jb, out);
@@ -423,8 +423,8 @@ fn count_jumps(b: &FnBody, out: &mut HashMap<JoinPointId, usize>) {
 /// free variables are still in scope at its jump.
 fn thread_jumps(
     b: FnBody,
-    jumps: &HashMap<JoinPointId, usize>,
-    moved: &mut HashMap<JoinPointId, (Vec<Param>, FnBody)>,
+    jumps: &FxMap<JoinPointId, usize>,
+    moved: &mut FxMap<JoinPointId, (Vec<Param>, FnBody)>,
 ) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
@@ -441,7 +441,7 @@ fn thread_jumps(
     let term = match b.term {
         Terminal::Jmp(j, args) => match moved.remove(&j) {
             Some((ps, jb)) if !args.contains(&Arg::Erased) => {
-                let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
+                let map: FxMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                 let jb = thread_jumps(subst(&jb, &map), jumps, moved);
                 instrs.extend(jb.instrs);
                 jb.term
@@ -472,7 +472,7 @@ fn thread_jumps(
 
 /// `b` with the variables of `map` replaced (their uses: binders are unique, so none is bound in
 /// `b`).
-fn subst(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
+fn subst(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
     let mut cx = Cx {
         callee: &|_: &Name| None,
         me: &Name::anonymous(),
@@ -483,7 +483,7 @@ fn subst(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
     };
     let mut r = Rename {
         vars: map.clone(),
-        jps: HashMap::new(),
+        jps: FxMap::default(),
         ret: 0,
         keep_binders: true,
         cx: &mut cx,
@@ -538,7 +538,7 @@ fn sr_rewrite(
     p: VarId,
     cidx: u32,
     fields: &[Arg],
-    map: &mut HashMap<VarId, Arg>,
+    map: &mut FxMap<VarId, Arg>,
 ) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
@@ -622,7 +622,7 @@ fn scalar_replace(b: FnBody, removed: &mut Vec<VarId>) -> FnBody {
                         Default::default(),
                     ),
                 ));
-                let mut map = HashMap::new();
+                let mut map = FxMap::default();
                 let rest = sr_rewrite(rest, *p, c.cidx, fields, &mut map);
                 let rest = scalar_replace(subst(&rest, &map), removed);
                 instrs.extend(rest.instrs);
@@ -942,7 +942,7 @@ mod sr_tests {
         let Instr::Vdecl(p, _, Expr::Lit(..)) = &body.instrs[0] else {
             panic!("{body:?}");
         };
-        assert_eq!(charged, std::collections::HashSet::from([*p]));
+        assert_eq!(charged, crate::code::FxSet::from_iter([*p]));
         assert_eq!(body.instrs[1..], [inc, dec(1), dec(2)], "{body:?}");
         assert_eq!(body.term, Terminal::Ret(Arg::Var(1)));
     }

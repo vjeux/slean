@@ -9,7 +9,7 @@
 //! closes `instBEqOfDecidableEq` over it for `List.beq`, then compares strings by direct calls, not
 //! through `lean_apply_2` and the boxed wrapper.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::jit::aot::is_closed_term;
@@ -26,7 +26,7 @@ const MAX_COPIES: usize = 16;
 #[derive(Default)]
 pub struct Plan {
     /// Functions of the unit rewritten to call copies, by name.
-    pub rewritten: HashMap<Name, Decl>,
+    pub rewritten: FxMap<Name, Decl>,
     /// The copies, local to the unit.
     pub copies: Vec<Decl>,
 }
@@ -34,9 +34,9 @@ pub struct Plan {
 /// The plan for the unit's functions `funcs`, reading callees with `decl` (the unit's and other
 /// modules' declarations).
 pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Plan {
-    let local: std::collections::HashSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
+    let local: crate::code::FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
     let mut plan = Plan::default();
-    let mut made: HashMap<(Name, usize, Name), Option<(Name, bool)>> = HashMap::new();
+    let mut made: FxMap<(Name, usize, Name), Option<(Name, bool)>> = FxMap::default();
     for d in funcs {
         let Decl::Fdecl {
             name,
@@ -52,7 +52,7 @@ pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> P
         let constant = |k: &Name| decl(k).and_then(|d| constant_closure(&d));
         let new_body = rewrite_calls(
             body,
-            &HashMap::new(),
+            &FxMap::default(),
             &constant,
             &mut |g: &Name, i: usize, h: &Name| -> Option<(Name, bool)> {
                 let key = (g.clone(), i, h.clone());
@@ -97,7 +97,7 @@ pub fn plan(funcs: &[Arc<Decl>], decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> P
 /// owned, the closure then released after the call, as the callee would have).
 fn rewrite_calls(
     body: &FnBody,
-    known: &HashMap<VarId, Name>,
+    known: &FxMap<VarId, Name>,
     constant: &dyn Fn(&Name) -> Option<Name>,
     copy: &mut dyn FnMut(&Name, usize, &Name) -> Option<(Name, bool)>,
     changed: &mut bool,
@@ -208,7 +208,7 @@ fn copy_for(
     i: usize,
     h: &Name,
     decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-    local: &std::collections::HashSet<Name>,
+    local: &crate::code::FxSet<Name>,
 ) -> Option<(Vec<Decl>, bool)> {
     let arity = decl(h)?.params().len();
     let mut todo = vec![(g.clone(), i)];

@@ -23,7 +23,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use crate::code::{FxMap, FxSet};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use crate::fileenv::ModuleInfo;
@@ -47,16 +48,16 @@ pub struct RcOptAnnotations {
     /// `Vdecl(x, _, Expr::Reuse(slot, ..))` variables whose `slot` is statically proven to be a
     /// live, non-scalar, uniquely-owned (`rc == 1`) heap object: omit the `slot & 1` branch and
     /// the fresh-allocation fallback block.
-    pub branchless_reuses: HashSet<VarId>,
+    pub branchless_reuses: FxSet<VarId>,
     /// For a branchless `Reuse` variable `x`, bit `k` is set if `slot[k]` already holds the exact
     /// same value `ys[k]` (so storing `ys[k]` back to `slot[k]` is a no-op).
-    pub reuse_skip_fields: HashMap<VarId, u64>,
+    pub reuse_skip_fields: FxMap<VarId, u64>,
     /// `Vdecl(x, _, Expr::Reset(n, obj))` variables whose `obj` is statically proven exclusive
     /// (`rc == 1`): omit the `is_exclusive` branch and the shared fallback.
-    pub branchless_resets: HashSet<VarId>,
+    pub branchless_resets: FxSet<VarId>,
     /// Variables statically proven to be non-persistent heap objects (`m_rc != 0`): `emit_dec`
     /// under `single_threaded` can skip the `rc == 0` persistent check.
-    pub non_persistent: HashSet<VarId>,
+    pub non_persistent: FxSet<VarId>,
 }
 
 // -----------------------------------------------------------------------------
@@ -230,10 +231,10 @@ pub fn is_single_threaded_exe(
         return false;
     }
 
-    let mut visited: HashSet<Name> = HashSet::new();
+    let mut visited: FxSet<Name> = FxSet::default();
     let mut queue: VecDeque<Name> = VecDeque::new();
 
-    let enqueue = |n: Name, visited: &mut HashSet<Name>, queue: &mut VecDeque<Name>| {
+    let enqueue = |n: Name, visited: &mut FxSet<Name>, queue: &mut VecDeque<Name>| {
         if visited.insert(n.clone()) {
             queue.push_back(n);
         }
@@ -242,7 +243,7 @@ pub fn is_single_threaded_exe(
     // Track the set of `[init]`-initialized declarations whose initializer is audited in `queue`
     // (such as `IO.stdGenRef` initialized by `Init.Data.Random.initFn`): an `ExternEntry::Opaque`
     // with no C call is ONLY accepted if it is one of those audited `[init]` globals!
-    let mut init_decls: HashSet<Name> = HashSet::new();
+    let mut init_decls: FxSet<Name> = FxSet::default();
     enqueue(main_name, &mut visited, &mut queue);
     for (decl, init, _) in &info.inits {
         init_decls.insert(decl.clone());
@@ -629,17 +630,17 @@ pub struct UniqModulePlan {
     /// module's original functions.
     pub clones: Vec<Arc<Decl>>,
     /// Per function name (original OR clone): rewritten `Decl` (calls to `_uniq` clones redirected).
-    pub rewritten: HashMap<Name, Decl>,
+    pub rewritten: FxMap<Name, Decl>,
     /// Per function name (clone): known-unique parameter facts (`param_idx -> UniqFact`).
-    pub param_facts: HashMap<Name, Vec<UniqFact>>,
+    pub param_facts: FxMap<Name, Vec<UniqFact>>,
     /// Per function name (original OR clone): proven return-value uniqueness fact.
-    pub ret_facts: HashMap<Name, UniqFact>,
+    pub ret_facts: FxMap<Name, UniqFact>,
 }
 
 /// Checks whether a variable `v` is ever `Inc`'d anywhere in `b` (other than in a dead branch or
 /// cancelled pattern). Used for conservative linearity checks during interprocedural analysis.
-fn count_var_uses(b: &FnBody, out: &mut HashMap<VarId, VarUseStats>) {
-    fn touch_arg(out: &mut HashMap<VarId, VarUseStats>, a: &Arg, owned: bool) {
+fn count_var_uses(b: &FnBody, out: &mut FxMap<VarId, VarUseStats>) {
+    fn touch_arg(out: &mut FxMap<VarId, VarUseStats>, a: &Arg, owned: bool) {
         if let Arg::Var(v) = a {
             let e = out.entry(*v).or_default();
             if owned {
@@ -766,54 +767,54 @@ fn is_borrowed_no_escape(
 ///   cancels `p`'s field `Dec` and leaves `f` linearly owned!
 #[derive(Clone)]
 struct UniqEnv<'a> {
-    facts: HashMap<VarId, UniqFact>,
+    facts: FxMap<VarId, UniqFact>,
     /// Variables that are known non-scalar heap objects (created by `Ctor(is_ref)`, `Reuse`,
     /// `Box(U64/USize/Float/F32)`, or scrutinized as a ref `Ctor` in `Case`).
-    non_scalar: HashSet<VarId>,
+    non_scalar: FxSet<VarId>,
     /// Variables DEFINITELY known at runtime to hold an immediate tagged scalar (not a heap
     /// pointer): `Lit(Small)`, nullary `!ci.is_ref()` `Ctor`/`Reuse`, or a `Case` arm matching a
     /// nullary `!ci.is_ref()` `Ctor`. Never seeded optimistically; intersected at join points.
-    known_scalar: HashSet<VarId>,
+    known_scalar: FxSet<VarId>,
     /// Known constructor tag `cidx` for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
-    known_tags: HashMap<VarId, u32>,
+    known_tags: FxMap<VarId, u32>,
     /// Known object-field count (`ci.size`) for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
-    known_sizes: HashMap<VarId, u32>,
+    known_sizes: FxMap<VarId, u32>,
     /// Maps `x -> p` for `x := Expr::IsShared(p)` so entering `Case x of Bool.false => ...`
     /// dynamically proves `m_rc(p) == 1` (`UniqFact::SHALLOW`).
-    is_shared_of: HashMap<VarId, VarId>,
+    is_shared_of: FxMap<VarId, VarId>,
     /// Per-cell tracker for `Set(p, k, a)` overwriting all `0..known_sizes[p]` object slots of a
     /// unique cell `p` (Lean `ExpandResetReuse`). Once every slot `0..sz` is overwritten, zero old
     /// children survive in `p`, so `p`'s fact is soundly equivalent to `UniqFact::from_ctor(tag, slots)`.
-    written_slots: HashMap<VarId, Vec<Option<UniqFact>>>,
+    written_slots: FxMap<VarId, Vec<Option<UniqFact>>>,
     /// Bitmask of constructor tags a variable is guaranteed NOT to hold (inside `Alt::Default`).
-    not_tags: HashMap<VarId, u64>,
+    not_tags: FxMap<VarId, u64>,
     /// Variables known to hold constant `u8` (`0` or `1`), e.g. folded `isShared` results.
-    const_u8: HashMap<VarId, u8>,
+    const_u8: FxMap<VarId, u8>,
     /// `v -> (parent, field_idx)` for `v := Proj(k, parent)`.
-    proj_of: HashMap<VarId, (VarId, u32)>,
+    proj_of: FxMap<VarId, (VarId, u32)>,
     /// `parent -> set of projected field indices` (ensures slot `k` isn't projected twice).
-    projected_slots: HashMap<VarId, HashSet<u32>>,
+    projected_slots: FxMap<VarId, FxSet<u32>>,
     /// Variables whose unique ownership has ALREADY been consumed (moved) on this path.
-    moved: HashSet<VarId>,
+    moved: FxSet<VarId>,
     /// Variables with a pending `inc f` (from `proj[k] p`) waiting for `dec p` to cancel it.
     /// Unioned at join points (negative blocker preventing false `isShared -> 0`).
-    pending_parent_inc: HashMap<VarId, (VarId, u32)>,
+    pending_parent_inc: FxMap<VarId, (VarId, u32)>,
     /// Definite (all-paths) pending `inc f` whose parent `p` and child `f` are both live and
     /// unmoved. Intersected at join points (positive fact enabling sound `isShared f -> 1`).
-    must_pending_inc: HashMap<VarId, (VarId, u32)>,
+    must_pending_inc: FxMap<VarId, (VarId, u32)>,
     /// Variables proven `non_scalar` that have received `Instr::Inc { x, n >= 1 }` with ZERO
     /// intervening refcount-decrementing instructions (`Dec`/`Del`/`Reset`/`Reuse`/`Fap`/`Ap`)
     /// on ALL reaching paths (intersected in `meet_uniq_env`, cleared on every `Dec`/`Del`/
     /// `Reset`/`Reuse`/`Fap`/`Ap`). Guarantees `m_rc(x) != 1`, so `Expr::IsShared(x) == 1`.
-    must_shared: HashSet<VarId>,
+    must_shared: FxSet<VarId>,
     /// Per-cell bitmask of field slots `k` whose ownership was released by `v_unused = proj[k] p;
     /// dec v_unused` during `ExpandResetReuse` and not yet overwritten by `Set(p, k, _)`. Kept
     /// separate from the recursive `fields_of_tag` invariant so `SetTag(p, _); Set(p, k, _)`
     /// cleanly restores slot `k` without poisoning descendants, while any consumption of `p` with
     /// a still-dead slot soundly masks out those bits.
-    dead_slots: HashMap<VarId, u64>,
+    dead_slots: FxMap<VarId, u64>,
     /// Known return-value facts for module functions (including `_uniq` candidates).
-    ret_facts: &'a HashMap<Name, UniqFact>,
+    ret_facts: &'a FxMap<Name, UniqFact>,
     /// Escape summary for borrowed non-escaping checks.
     esc: &'a EscapeSummary,
     /// Callee IR lookup.
@@ -924,9 +925,9 @@ impl<'a> UniqEnv<'a> {
         &mut self,
         caller: &Name,
         b: &FnBody,
-        call_obs: &mut HashMap<Name, Vec<(bool, Vec<UniqFact>)>>,
+        call_obs: &mut FxMap<Name, Vec<(bool, Vec<UniqFact>)>>,
         ret_acc: &mut Option<UniqFact>,
-        jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
+        jp_incoming: &mut FxMap<JoinPointId, JpIncoming<'a>>,
     ) {
         let mut deferred_jps: Vec<(JoinPointId, &[Param], &FnBody)> = Vec::new();
         for instr in &b.instrs {
@@ -1417,15 +1418,15 @@ pub fn specialize_unique_module(
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> UniqModulePlan {
-    let mod_map: HashMap<Name, Arc<Decl>> = funcs
+    let mod_map: FxMap<Name, Arc<Decl>> = funcs
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
 
     // Step 1: Identify functions in `funcs` with at least one owned object parameter (candidates
     // for `_uniq` specialization), excluding `._boxed` wrappers and `main`.
-    let mut candidate_params: HashMap<Name, Vec<UniqFact>> = HashMap::new();
-    let mut ret_facts: HashMap<Name, UniqFact> = HashMap::new();
+    let mut candidate_params: FxMap<Name, Vec<UniqFact>> = FxMap::default();
+    let mut ret_facts: FxMap<Name, UniqFact> = FxMap::default();
 
     for d in funcs {
         let Decl::Fdecl { name, params, .. } = &**d else {
@@ -1470,15 +1471,15 @@ pub fn specialize_unique_module(
     // (e.g. `RBMap.insert` once inlined into `RBMap.mkMapAux`) are uncalled ABI stubs — just like
     // `._boxed` wrappers, they always call the original exported symbols and must NOT poison
     // `call_obs` for `._slean_uniq` clones!
-    let reachable_from_main: Option<HashSet<Name>> = funcs
+    let reachable_from_main: Option<FxSet<Name>> = funcs
         .iter()
         .find(|d| d.name().last_str() == Some("main"))
         .map(|main_decl| {
-            let mut vis = HashSet::new();
+            let mut vis = FxSet::default();
             let mut q = VecDeque::new();
             vis.insert(main_decl.name().clone());
             q.push_back(main_decl.name().clone());
-            let local_by_name: HashMap<&Name, &Decl> =
+            let local_by_name: FxMap<&Name, &Decl> =
                 funcs.iter().map(|d| (d.name(), &**d)).collect();
             let mut cs = Vec::new();
             while let Some(cur) = q.pop_front() {
@@ -1512,11 +1513,11 @@ pub fn specialize_unique_module(
     let rc_param_mask = compute_rc_param_masks(funcs);
 
     for _iter in 0..16 {
-        let mut call_obs: HashMap<Name, Vec<(bool, Vec<UniqFact>)>> = candidate_params
+        let mut call_obs: FxMap<Name, Vec<(bool, Vec<UniqFact>)>> = candidate_params
             .keys()
             .map(|n| (n.clone(), Vec::new()))
             .collect();
-        let mut next_ret: HashMap<Name, UniqFact> = HashMap::new();
+        let mut next_ret: FxMap<Name, UniqFact> = FxMap::default();
 
         for d in funcs {
             let Decl::Fdecl {
@@ -1536,22 +1537,22 @@ pub fn specialize_unique_module(
                 continue;
             }
             let mut env = UniqEnv {
-                facts: HashMap::new(),
-                non_scalar: HashSet::new(),
-                known_scalar: HashSet::new(),
-                known_tags: HashMap::new(),
-                known_sizes: HashMap::new(),
-                is_shared_of: HashMap::new(),
-                written_slots: HashMap::new(),
-                not_tags: HashMap::new(),
-                const_u8: HashMap::new(),
-                proj_of: HashMap::new(),
-                projected_slots: HashMap::new(),
-                moved: HashSet::new(),
-                pending_parent_inc: HashMap::new(),
-                must_pending_inc: HashMap::new(),
-                must_shared: HashSet::new(),
-                dead_slots: HashMap::new(),
+                facts: FxMap::default(),
+                non_scalar: FxSet::default(),
+                known_scalar: FxSet::default(),
+                known_tags: FxMap::default(),
+                known_sizes: FxMap::default(),
+                is_shared_of: FxMap::default(),
+                written_slots: FxMap::default(),
+                not_tags: FxMap::default(),
+                const_u8: FxMap::default(),
+                proj_of: FxMap::default(),
+                projected_slots: FxMap::default(),
+                moved: FxSet::default(),
+                pending_parent_inc: FxMap::default(),
+                must_pending_inc: FxMap::default(),
+                must_shared: FxSet::default(),
+                dead_slots: FxMap::default(),
                 ret_facts: &ret_facts,
                 esc,
                 callee,
@@ -1564,7 +1565,7 @@ pub fn specialize_unique_module(
                 }
             }
             let mut ret_acc = None;
-            let mut jp_incoming = HashMap::new();
+            let mut jp_incoming = FxMap::default();
             env.eval_body(name, body, &mut call_obs, &mut ret_acc, &mut jp_incoming);
             next_ret.insert(name.clone(), ret_acc.unwrap_or(UniqFact::NONE));
         }
@@ -1631,7 +1632,7 @@ pub fn specialize_unique_module(
 
     // Step 3: Filter to functions that ACTUALLY have >= 1 proven-unique parameter AND either
     // contain `isShared`/`Reset`/`Dec` or call another qualifying function.
-    let mut active: HashSet<Name> = candidate_params
+    let mut active: FxSet<Name> = candidate_params
         .iter()
         .filter(|(_, pfs)| pfs.iter().any(|f| f.is_useful()))
         .map(|(n, _)| n.clone())
@@ -1639,7 +1640,7 @@ pub fn specialize_unique_module(
 
     // Only keep functions that have RC/isShared/Reset work or call one that does (avoids useless
     // code duplication).
-    let mut useful: HashSet<Name> = active
+    let mut useful: FxSet<Name> = active
         .iter()
         .filter(|n| mod_map.get(*n).is_some_and(|d| has_rc_opportunity(d)))
         .cloned()
@@ -1670,11 +1671,11 @@ pub fn specialize_unique_module(
     if active.is_empty() {
         // Still compute unconditional return facts (with empty param facts) for intraprocedural
         // optimizations!
-        let base_ret = compute_ret_facts_for(funcs, &HashMap::new(), esc, callee);
+        let base_ret = compute_ret_facts_for(funcs, &FxMap::default(), esc, callee);
         return UniqModulePlan {
             clones: Vec::new(),
-            rewritten: HashMap::new(),
-            param_facts: HashMap::new(),
+            rewritten: FxMap::default(),
+            param_facts: FxMap::default(),
             ret_facts: base_ret,
         };
     }
@@ -1685,15 +1686,15 @@ pub fn specialize_unique_module(
     // And every call site INSIDE a cloned `g._uniq` MUST satisfy `candidate_params[f]` under
     // `candidate_params[g]` (guaranteed by the fixpoint above — UNLESS we dropped some caller from
     // `active`, so we verify strictly!).
-    let mut clone_names: HashMap<Name, Name> = HashMap::new();
+    let mut clone_names: FxMap<Name, Name> = FxMap::default();
     for n in &active {
         clone_names.insert(n.clone(), n.str("_slean_uniq"));
     }
 
     let mut clones = Vec::new();
-    let mut rewritten = HashMap::new();
-    let mut param_facts = HashMap::new();
-    let base_ret = compute_ret_facts_for(funcs, &HashMap::new(), esc, callee);
+    let mut rewritten = FxMap::default();
+    let mut param_facts = FxMap::default();
+    let base_ret = compute_ret_facts_for(funcs, &FxMap::default(), esc, callee);
     // Co-inductive greatest-fixpoint verification (R2-4):
     // Seed `guess_ret` optimistically for clones (`clone_name -> ret_facts[orig]`) and for
     // non-cloned functions (`!clone_names.contains_key(f)` -> `ret_facts[f]`, e.g. recursive
@@ -1703,7 +1704,7 @@ pub fn specialize_unique_module(
     // accept once `verified_ret[f].satisfies(guess_ret[f])` holds for EVERY function `f`, proving
     // by co-induction that zero redirect relies on a return fact stronger than what the actual
     // emitted post-redirect code achieves!
-    let mut guess_ret: HashMap<Name, UniqFact> = base_ret;
+    let mut guess_ret: FxMap<Name, UniqFact> = base_ret;
     for (orig, clone_name) in &clone_names {
         let pfs = candidate_params[orig].clone();
         param_facts.insert(clone_name.clone(), pfs);
@@ -1729,17 +1730,17 @@ pub fn specialize_unique_module(
 
     // Rewrite call sites inside each `_uniq` clone AND inside original functions (ONLY at call
     // sites where the caller's actual argument facts satisfy `candidate_params[callee]`!).
-    let active_params: HashMap<Name, Vec<UniqFact>> = active
+    let active_params: FxMap<Name, Vec<UniqFact>> = active
         .iter()
         .map(|n| (n.clone(), candidate_params[n].clone()))
         .collect();
 
-    let mut final_ret_facts = HashMap::new();
+    let mut final_ret_facts = FxMap::default();
     let mut converged = false;
     for _iter in 0..8 {
         clones.clear();
         rewritten.clear();
-        let clone_ret_by_orig: HashMap<Name, UniqFact> = clone_names
+        let clone_ret_by_orig: FxMap<Name, UniqFact> = clone_names
             .iter()
             .map(|(orig, cn)| {
                 (
@@ -1765,7 +1766,7 @@ pub fn specialize_unique_module(
                     callee,
                 );
                 if let Some(mut cloned) =
-                    clone_decl(&redirected, clone_name.clone(), &HashMap::new())
+                    clone_decl(&redirected, clone_name.clone(), &FxMap::default())
                 {
                     if let Decl::Fdecl {
                         params, body, info, ..
@@ -1804,7 +1805,7 @@ pub fn specialize_unique_module(
             })
             .collect();
         post_funcs.extend(clones.iter().cloned());
-        let post_map: HashMap<Name, Arc<Decl>> = post_funcs
+        let post_map: FxMap<Name, Arc<Decl>> = post_funcs
             .iter()
             .map(|d| (d.name().clone(), d.clone()))
             .collect();
@@ -1833,11 +1834,11 @@ pub fn specialize_unique_module(
         clones.clear();
         rewritten.clear();
         param_facts.clear();
-        final_ret_facts = compute_ret_facts_for(funcs, &HashMap::new(), esc, callee);
+        final_ret_facts = compute_ret_facts_for(funcs, &FxMap::default(), esc, callee);
     }
 
     // Prune any clone that is never called from any original function (transitively).
-    let mut reachable_clones: HashSet<Name> = HashSet::new();
+    let mut reachable_clones: FxSet<Name> = FxSet::default();
     let mut q: VecDeque<Name> = VecDeque::new();
     for d in rewritten.values() {
         if let Decl::Fdecl { body, .. } = d {
@@ -1850,7 +1851,7 @@ pub fn specialize_unique_module(
             }
         }
     }
-    let clone_by_name: HashMap<Name, Arc<Decl>> = clones
+    let clone_by_name: FxMap<Name, Arc<Decl>> = clones
         .iter()
         .map(|c| (c.name().clone(), c.clone()))
         .collect();
@@ -1890,8 +1891,8 @@ pub fn specialize_unique_module(
 /// (`IsShared`/`Reset`/`Case`/`Proj`/`Del`, or transitively into a module callee's RC-relevant
 /// parameter). Purely an optimization heuristic for call-site-sensitive filtering — Step 4 still
 /// strictly verifies every redirect and every return fact over actual emitted bodies.
-fn compute_rc_param_masks(funcs: &[Arc<Decl>]) -> HashMap<Name, Vec<bool>> {
-    fn collect_direct(b: &FnBody, direct: &mut HashSet<VarId>, calls: &mut Vec<(Name, Vec<Arg>)>) {
+fn compute_rc_param_masks(funcs: &[Arc<Decl>]) -> FxMap<Name, Vec<bool>> {
+    fn collect_direct(b: &FnBody, direct: &mut FxSet<VarId>, calls: &mut Vec<(Name, Vec<Arg>)>) {
         for i in &b.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::IsShared(p) | Expr::Reset(_, p) | Expr::Proj(_, p)) => {
@@ -1917,7 +1918,7 @@ fn compute_rc_param_masks(funcs: &[Arc<Decl>]) -> HashMap<Name, Vec<bool>> {
         }
     }
 
-    let mut masks: HashMap<Name, Vec<bool>> = HashMap::new();
+    let mut masks: FxMap<Name, Vec<bool>> = FxMap::default();
     let mut fn_calls: Vec<(Name, Vec<VarId>, Vec<(Name, Vec<Arg>)>)> = Vec::new();
     for d in funcs {
         let Decl::Fdecl {
@@ -1926,7 +1927,7 @@ fn compute_rc_param_masks(funcs: &[Arc<Decl>]) -> HashMap<Name, Vec<bool>> {
         else {
             continue;
         };
-        let mut direct = HashSet::new();
+        let mut direct = FxSet::default();
         let mut calls = Vec::new();
         collect_direct(body, &mut direct, &mut calls);
         let mask: Vec<bool> = params
@@ -1992,17 +1993,17 @@ fn has_rc_opportunity(d: &Decl) -> bool {
 /// other function.
 fn compute_ret_facts_for(
     funcs: &[Arc<Decl>],
-    known_param_facts: &HashMap<Name, Vec<UniqFact>>,
+    known_param_facts: &FxMap<Name, Vec<UniqFact>>,
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-) -> HashMap<Name, UniqFact> {
-    let mut ret_facts: HashMap<Name, UniqFact> = funcs
+) -> FxMap<Name, UniqFact> {
+    let mut ret_facts: FxMap<Name, UniqFact> = funcs
         .iter()
         .map(|d| (d.name().clone(), UniqFact::SCALAR))
         .collect();
     for _ in 0..8 {
         let mut changed = false;
-        let mut dummy_obs = HashMap::new();
+        let mut dummy_obs = FxMap::default();
         for d in funcs {
             let Decl::Fdecl {
                 name, params, body, ..
@@ -2010,7 +2011,7 @@ fn compute_ret_facts_for(
             else {
                 continue;
             };
-            let mut init_facts = HashMap::new();
+            let mut init_facts = FxMap::default();
             if let Some(pfs) = known_param_facts.get(name) {
                 for (p, pf) in params.iter().zip(pfs) {
                     if pf.is_useful() {
@@ -2020,27 +2021,27 @@ fn compute_ret_facts_for(
             }
             let mut env = UniqEnv {
                 facts: init_facts,
-                non_scalar: HashSet::new(),
-                known_scalar: HashSet::new(),
-                known_tags: HashMap::new(),
-                known_sizes: HashMap::new(),
-                is_shared_of: HashMap::new(),
-                written_slots: HashMap::new(),
-                not_tags: HashMap::new(),
-                const_u8: HashMap::new(),
-                proj_of: HashMap::new(),
-                projected_slots: HashMap::new(),
-                moved: HashSet::new(),
-                pending_parent_inc: HashMap::new(),
-                must_pending_inc: HashMap::new(),
-                must_shared: HashSet::new(),
-                dead_slots: HashMap::new(),
+                non_scalar: FxSet::default(),
+                known_scalar: FxSet::default(),
+                known_tags: FxMap::default(),
+                known_sizes: FxMap::default(),
+                is_shared_of: FxMap::default(),
+                written_slots: FxMap::default(),
+                not_tags: FxMap::default(),
+                const_u8: FxMap::default(),
+                proj_of: FxMap::default(),
+                projected_slots: FxMap::default(),
+                moved: FxSet::default(),
+                pending_parent_inc: FxMap::default(),
+                must_pending_inc: FxMap::default(),
+                must_shared: FxSet::default(),
+                dead_slots: FxMap::default(),
                 ret_facts: &ret_facts,
                 esc,
                 callee,
             };
             let mut acc = None;
-            let mut jp_incoming = HashMap::new();
+            let mut jp_incoming = FxMap::default();
             env.eval_body(name, body, &mut dummy_obs, &mut acc, &mut jp_incoming);
             let nr = acc.unwrap_or(UniqFact::NONE);
             let cur = ret_facts[name];
@@ -2128,7 +2129,7 @@ fn record_jmp_incoming<'a>(
     env: &mut UniqEnv<'a>,
     j: JoinPointId,
     args: &[Arg],
-    jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
+    jp_incoming: &mut FxMap<JoinPointId, JpIncoming<'a>>,
 ) {
     let pending: Vec<VarId> = env.pending_parent_inc.keys().copied().collect();
     for v in pending {
@@ -2275,10 +2276,10 @@ fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
 fn redirect_unique_calls(
     decl: &Decl,
     self_param_facts: Option<&[UniqFact]>,
-    active_params: &HashMap<Name, Vec<UniqFact>>,
-    clone_names: &HashMap<Name, Name>,
-    ret_facts: &HashMap<Name, UniqFact>,
-    uncond_ret_facts: &HashMap<Name, UniqFact>,
+    active_params: &FxMap<Name, Vec<UniqFact>>,
+    clone_names: &FxMap<Name, Name>,
+    ret_facts: &FxMap<Name, UniqFact>,
+    uncond_ret_facts: &FxMap<Name, UniqFact>,
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> Decl {
@@ -2293,22 +2294,22 @@ fn redirect_unique_calls(
         return decl.clone();
     };
     let mut env = UniqEnv {
-        facts: HashMap::new(),
-        non_scalar: HashSet::new(),
-        known_scalar: HashSet::new(),
-        known_tags: HashMap::new(),
-        known_sizes: HashMap::new(),
-        is_shared_of: HashMap::new(),
-        written_slots: HashMap::new(),
-        not_tags: HashMap::new(),
-        const_u8: HashMap::new(),
-        proj_of: HashMap::new(),
-        projected_slots: HashMap::new(),
-        moved: HashSet::new(),
-        pending_parent_inc: HashMap::new(),
-        must_pending_inc: HashMap::new(),
-        must_shared: HashSet::new(),
-        dead_slots: HashMap::new(),
+        facts: FxMap::default(),
+        non_scalar: FxSet::default(),
+        known_scalar: FxSet::default(),
+        known_tags: FxMap::default(),
+        known_sizes: FxMap::default(),
+        is_shared_of: FxMap::default(),
+        written_slots: FxMap::default(),
+        not_tags: FxMap::default(),
+        const_u8: FxMap::default(),
+        proj_of: FxMap::default(),
+        projected_slots: FxMap::default(),
+        moved: FxSet::default(),
+        pending_parent_inc: FxMap::default(),
+        must_pending_inc: FxMap::default(),
+        must_shared: FxSet::default(),
+        dead_slots: FxMap::default(),
         ret_facts,
         esc,
         callee,
@@ -2320,7 +2321,7 @@ fn redirect_unique_calls(
             }
         }
     }
-    let mut jp_incoming: HashMap<JoinPointId, JpIncoming<'_>> = HashMap::new();
+    let mut jp_incoming: FxMap<JoinPointId, JpIncoming<'_>> = FxMap::default();
     let body = redirect_body(
         body,
         &mut env,
@@ -2341,10 +2342,10 @@ fn redirect_unique_calls(
 fn redirect_body<'a>(
     b: &FnBody,
     env: &mut UniqEnv<'a>,
-    active_params: &HashMap<Name, Vec<UniqFact>>,
-    clone_names: &HashMap<Name, Name>,
-    uncond_ret_facts: &HashMap<Name, UniqFact>,
-    jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
+    active_params: &FxMap<Name, Vec<UniqFact>>,
+    clone_names: &FxMap<Name, Name>,
+    uncond_ret_facts: &FxMap<Name, UniqFact>,
+    jp_incoming: &mut FxMap<JoinPointId, JpIncoming<'a>>,
 ) -> FnBody {
     // Lean IR `Jdecl`s are strictly lexically scoped and non-recursive: every `Jmp(j, args)` lives
     // in the tail of `b` (or in a later `Jdecl` in `b`). Defer rewriting each `Jdecl` body until
@@ -2394,13 +2395,13 @@ fn redirect_body<'a>(
             }
             other => {
                 // Advance abstract state for this single instruction.
-                let mut dummy_obs = HashMap::new();
+                let mut dummy_obs = FxMap::default();
                 let mut dummy_ret = None;
                 let single = FnBody {
                     instrs: vec![other.clone()],
                     term: Terminal::Unreachable,
                 };
-                let mut dummy_jps = HashMap::new();
+                let mut dummy_jps = FxMap::default();
                 let dummy_name = Name::anonymous();
                 env.eval_body(
                     &dummy_name,
@@ -2570,9 +2571,9 @@ fn redirect_body<'a>(
 struct KnownCtor {
     info: CtorInfo,
     /// `field_idx -> VarId` for object projections `f := Proj(k, obj)` still matching `obj[k]`.
-    proj_vars: HashMap<u32, VarId>,
+    proj_vars: FxMap<u32, VarId>,
     /// `(n, off) -> VarId` for scalar projections `s := SProj(n, off, obj)` still matching.
-    sproj_vars: HashMap<(u32, u32), VarId>,
+    sproj_vars: FxMap<(u32, u32), VarId>,
 }
 
 /// Runs all intraprocedural RC optimizations on `decl`:
@@ -2593,7 +2594,7 @@ pub fn pre_simplify_dead_shared_rc(
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> bool {
-    let empty_ret = HashMap::new();
+    let empty_ret = FxMap::default();
     let mut any = false;
     for d in funcs.iter_mut() {
         let Decl::Fdecl {
@@ -2627,7 +2628,7 @@ pub fn pre_simplify_dead_shared_rc(
 pub fn optimize_rc(
     decl: &Decl,
     param_facts: Option<&[UniqFact]>,
-    ret_facts: &HashMap<Name, UniqFact>,
+    ret_facts: &FxMap<Name, UniqFact>,
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> (Decl, RcOptAnnotations) {
@@ -2707,7 +2708,7 @@ pub fn optimize_rc(
     // -> `if !isShared(old) { SSet(old, 0, 0, new_val, ty) } else { Dec(old); Box(ty, new_val) }`).
     // Sound for BOTH unique and persistent-init accumulator loops (iteration 0 allocates once if
     // persistent `m_rc == 0`, iterations 1..N overwrite the 16-byte box in place with zero alloc/free!).
-    cur_body = fuse_scalar_box_reuse(cur_body, &mut HashMap::new(), &mut next_var, &mut next_jp);
+    cur_body = fuse_scalar_box_reuse(cur_body, &mut FxMap::default(), &mut next_var, &mut next_jp);
 
     // Cleanup any dead `Vdecl` of unused literals or unused `SProj`/`Proj` left behind (safe only
     // for pure expressions).
@@ -2774,7 +2775,7 @@ fn check_jp_const_bool_jmps(
     term: &Terminal,
     jp: JoinPointId,
     flag_idx: usize,
-    consts: &HashMap<VarId, u8>,
+    consts: &FxMap<VarId, u8>,
     seen0: &mut bool,
     seen1: &mut bool,
 ) -> bool {
@@ -2859,7 +2860,7 @@ fn rewrite_split_jp_jmps(
     flag_idx: usize,
     jp0: JoinPointId,
     jp1: JoinPointId,
-    consts: &HashMap<VarId, u8>,
+    consts: &FxMap<VarId, u8>,
 ) {
     let mut local = consts.clone();
     for i in instrs.iter_mut() {
@@ -2982,13 +2983,13 @@ fn fold_flag_cases_in_body(b: FnBody, flag_var: VarId, val: u8) -> FnBody {
 
 fn alpha_rename_jp_body(
     b: &FnBody,
-    vmap: &HashMap<VarId, VarId>,
-    jmap: &HashMap<JoinPointId, JoinPointId>,
+    vmap: &FxMap<VarId, VarId>,
+    jmap: &FxMap<JoinPointId, JoinPointId>,
     next_var: &mut VarId,
     next_jp: &mut JoinPointId,
 ) -> FnBody {
-    let rv = |v: VarId, m: &HashMap<VarId, VarId>| m.get(&v).copied().unwrap_or(v);
-    let ra = |a: &Arg, m: &HashMap<VarId, VarId>| match a {
+    let rv = |v: VarId, m: &FxMap<VarId, VarId>| m.get(&v).copied().unwrap_or(v);
+    let ra = |a: &Arg, m: &FxMap<VarId, VarId>| match a {
         Arg::Var(v) => Arg::Var(rv(*v, m)),
         Arg::Erased => Arg::Erased,
     };
@@ -3111,7 +3112,7 @@ fn alpha_rename_jp_body(
 
 fn split_const_bool_jps_rec(
     mut b: FnBody,
-    consts: &HashMap<VarId, u8>,
+    consts: &FxMap<VarId, u8>,
     next_var: &mut VarId,
     next_jp: &mut JoinPointId,
     budget: &mut usize,
@@ -3196,7 +3197,7 @@ fn split_const_bool_jps_rec(
                                     Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(1)),
                                 ),
                             );
-                            let mut vmap = HashMap::new();
+                            let mut vmap = FxMap::default();
                             let mut ps1 = Vec::with_capacity(ps0.len());
                             for p in &ps0 {
                                 *next_var += 1;
@@ -3211,7 +3212,7 @@ fn split_const_bool_jps_rec(
                             let jb1 = alpha_rename_jp_body(
                                 &jb1_raw,
                                 &vmap,
-                                &HashMap::new(),
+                                &FxMap::default(),
                                 next_var,
                                 next_jp,
                             );
@@ -3307,25 +3308,25 @@ fn split_const_bool_jps_rec(
 
 fn split_const_bool_jps(b: FnBody, next_var: &mut VarId, next_jp: &mut JoinPointId) -> FnBody {
     let mut budget = 4usize;
-    split_const_bool_jps_rec(b, &HashMap::new(), next_var, next_jp, &mut budget)
+    split_const_bool_jps_rec(b, &FxMap::default(), next_var, next_jp, &mut budget)
 }
 
 #[derive(Clone)]
 struct FoldEnv<'a> {
-    facts: HashMap<VarId, UniqFact>,
-    non_scalar: HashSet<VarId>,
-    known_tags: HashMap<VarId, u32>,
-    const_u8: HashMap<VarId, u8>,
-    proj_of: HashMap<VarId, (VarId, u32)>,
-    projected_slots: HashMap<VarId, HashSet<u32>>,
-    moved: HashSet<VarId>,
-    pending_parent_inc: HashMap<VarId, (VarId, u32)>,
-    must_pending_inc: HashMap<VarId, (VarId, u32)>,
+    facts: FxMap<VarId, UniqFact>,
+    non_scalar: FxSet<VarId>,
+    known_tags: FxMap<VarId, u32>,
+    const_u8: FxMap<VarId, u8>,
+    proj_of: FxMap<VarId, (VarId, u32)>,
+    projected_slots: FxMap<VarId, FxSet<u32>>,
+    moved: FxSet<VarId>,
+    pending_parent_inc: FxMap<VarId, (VarId, u32)>,
+    must_pending_inc: FxMap<VarId, (VarId, u32)>,
     /// Variables proven `non_scalar` that have received `Instr::Inc { x, n >= 1 }` with zero
     /// intervening refcount-decrementing instructions (`Dec`/`Del`/`Reset`/`Reuse`/`Fap`/`Ap`).
-    must_shared: HashSet<VarId>,
-    dead_slots: HashMap<VarId, u64>,
-    ret_facts: &'a HashMap<Name, UniqFact>,
+    must_shared: FxSet<VarId>,
+    dead_slots: FxMap<VarId, u64>,
+    ret_facts: &'a FxMap<Name, UniqFact>,
     esc: &'a EscapeSummary,
     callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
 }
@@ -3334,11 +3335,11 @@ impl<'a> FoldEnv<'a> {
     fn new(
         params: &[Param],
         param_facts: Option<&[UniqFact]>,
-        ret_facts: &'a HashMap<Name, UniqFact>,
+        ret_facts: &'a FxMap<Name, UniqFact>,
         esc: &'a EscapeSummary,
         callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
     ) -> Self {
-        let mut facts = HashMap::new();
+        let mut facts = FxMap::default();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
                 if pf.is_useful() {
@@ -3348,16 +3349,16 @@ impl<'a> FoldEnv<'a> {
         }
         Self {
             facts,
-            non_scalar: HashSet::new(),
-            known_tags: HashMap::new(),
-            const_u8: HashMap::new(),
-            proj_of: HashMap::new(),
-            projected_slots: HashMap::new(),
-            moved: HashSet::new(),
-            pending_parent_inc: HashMap::new(),
-            must_pending_inc: HashMap::new(),
-            must_shared: HashSet::new(),
-            dead_slots: HashMap::new(),
+            non_scalar: FxSet::default(),
+            known_tags: FxMap::default(),
+            const_u8: FxMap::default(),
+            proj_of: FxMap::default(),
+            projected_slots: FxMap::default(),
+            moved: FxSet::default(),
+            pending_parent_inc: FxMap::default(),
+            must_pending_inc: FxMap::default(),
+            must_shared: FxSet::default(),
+            dead_slots: FxMap::default(),
             ret_facts,
             esc,
             callee,
@@ -3459,16 +3460,16 @@ fn incoming_must_shared_for_jp(
     instrs: &[Instr],
     term: &Terminal,
     target_jp: JoinPointId,
-    init_must_shared: &HashSet<VarId>,
-    init_non_scalar: &HashSet<VarId>,
-) -> HashSet<VarId> {
+    init_must_shared: &FxSet<VarId>,
+    init_non_scalar: &FxSet<VarId>,
+) -> FxSet<VarId> {
     fn walk(
         instrs: &[Instr],
         term: &Terminal,
         target_jp: JoinPointId,
-        mut ms: HashSet<VarId>,
-        mut ns: HashSet<VarId>,
-        acc: &mut Option<HashSet<VarId>>,
+        mut ms: FxSet<VarId>,
+        mut ns: FxSet<VarId>,
+        acc: &mut Option<FxSet<VarId>>,
         bailed: &mut bool,
     ) {
         if *bailed {
@@ -3560,7 +3561,7 @@ fn incoming_must_shared_for_jp(
         &mut bailed,
     );
     if bailed {
-        HashSet::new()
+        FxSet::default()
     } else {
         acc.unwrap_or_default()
     }
@@ -4022,7 +4023,7 @@ fn body_mentions_var(b: &FnBody, target: VarId) -> bool {
     }
 }
 
-fn count_jp_jumps(b: &FnBody, out: &mut HashMap<JoinPointId, usize>) {
+fn count_jp_jumps(b: &FnBody, out: &mut FxMap<JoinPointId, usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
             count_jp_jumps(jb, out);
@@ -4064,9 +4065,9 @@ fn thread_and_prune_jps(
     next_var: &mut u32,
     next_jp: &mut u32,
 ) -> (FnBody, bool) {
-    let mut counts = HashMap::new();
+    let mut counts = FxMap::default();
     count_jp_jumps(&b, &mut counts);
-    let mut moved: HashMap<JoinPointId, (Vec<Param>, FnBody, bool)> = HashMap::new();
+    let mut moved: FxMap<JoinPointId, (Vec<Param>, FnBody, bool)> = FxMap::default();
     let mut changed = false;
     let out = thread_jps_go(
         b,
@@ -4082,9 +4083,9 @@ fn thread_and_prune_jps(
 
 fn thread_jps_go(
     b: FnBody,
-    counts: &HashMap<JoinPointId, usize>,
+    counts: &FxMap<JoinPointId, usize>,
     dup_small_ctor_jps: bool,
-    moved: &mut HashMap<JoinPointId, (Vec<Param>, FnBody, bool)>,
+    moved: &mut FxMap<JoinPointId, (Vec<Param>, FnBody, bool)>,
     next_var: &mut u32,
     next_jp: &mut u32,
     changed: &mut bool,
@@ -4142,7 +4143,7 @@ fn thread_jps_go(
                     } else {
                         jb
                     };
-                    let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
+                    let map: FxMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                     let jb2 = thread_jps_go(
                         subst_vars(&jb_use, &map),
                         counts,
@@ -4211,14 +4212,14 @@ fn thread_jps_go(
 
 #[derive(Clone)]
 struct RcCleanCtx<'a> {
-    facts: HashMap<VarId, UniqFact>,
-    scalars: HashSet<VarId>,
-    non_persistent: HashSet<VarId>,
-    known_ctors: HashMap<VarId, KnownCtor>,
+    facts: FxMap<VarId, UniqFact>,
+    scalars: FxSet<VarId>,
+    non_persistent: FxSet<VarId>,
+    known_ctors: FxMap<VarId, KnownCtor>,
     /// `boxed_var -> unboxed_src_var` for `let b := Box(t, src)` (only for heap-boxed scalars
     /// `UInt64`/`USize`/`Float`/`Float32` or small scalars).
-    boxed_from: HashMap<VarId, (IrType, VarId)>,
-    ret_facts: &'a HashMap<Name, UniqFact>,
+    boxed_from: FxMap<VarId, (IrType, VarId)>,
+    ret_facts: &'a FxMap<Name, UniqFact>,
     esc: &'a EscapeSummary,
     callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
 }
@@ -4227,12 +4228,12 @@ impl<'a> RcCleanCtx<'a> {
     fn new(
         params: &[Param],
         param_facts: Option<&[UniqFact]>,
-        ret_facts: &'a HashMap<Name, UniqFact>,
+        ret_facts: &'a FxMap<Name, UniqFact>,
         esc: &'a EscapeSummary,
         callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
     ) -> Self {
-        let mut facts = HashMap::new();
-        let non_persistent = HashSet::new();
+        let mut facts = FxMap::default();
+        let non_persistent = FxSet::default();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
                 if pf.is_useful() {
@@ -4247,10 +4248,10 @@ impl<'a> RcCleanCtx<'a> {
         }
         Self {
             facts,
-            scalars: HashSet::new(),
+            scalars: FxSet::default(),
             non_persistent,
-            known_ctors: HashMap::new(),
-            boxed_from: HashMap::new(),
+            known_ctors: FxMap::default(),
+            boxed_from: FxMap::default(),
             ret_facts,
             esc,
             callee,
@@ -4413,7 +4414,7 @@ fn is_fresh_leaf_nat_prim(f: &Name) -> bool {
 ///
 /// Updates `fresh_nats` with any locally created leaf `Nat` (which has zero object children, so a
 /// subsequent `Dec` on it cannot reach `target` or observe `target->m_rc`).
-fn is_rc_transparent_step(instr: &Instr, target: VarId, fresh_nats: &mut HashSet<VarId>) -> bool {
+fn is_rc_transparent_step(instr: &Instr, target: VarId, fresh_nats: &mut FxSet<VarId>) -> bool {
     match instr {
         Instr::Vdecl(x, _, Expr::Fap(f, args)) => {
             if is_pure_nat_or_scalar_prim(f) && !args.iter().any(|a| *a == Arg::Var(target)) {
@@ -4451,7 +4452,7 @@ fn tail_always_jmps_rc_transparent(
     term: &Terminal,
     jp: JoinPointId,
     target: VarId,
-    fresh_nats: &HashSet<VarId>,
+    fresh_nats: &FxSet<VarId>,
 ) -> bool {
     let mut f = fresh_nats.clone();
     for i in instrs {
@@ -4481,7 +4482,7 @@ fn tail_always_jmps_rc_transparent(
 /// Finds the index of a leading `Instr::Dec { x: target, n: 1 }` inside `jb` reachable across
 /// ONLY `Jdecl`s and `is_rc_transparent_step(_, target, _)` instructions.
 fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
-    let mut fresh = HashSet::new();
+    let mut fresh = FxSet::default();
     for (idx, ins) in jb.instrs.iter().enumerate() {
         if let Instr::Dec { x, n: 1, .. } = ins
             && *x == target
@@ -4497,12 +4498,7 @@ fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
 
 /// Checks whether sinking `Inc { x, n: 1 }` through `b` (up to `depth` nested `Case`s) can cancel
 /// a matching `Dec { x, n: 1 }` on at least one reachable arm across purely RC-transparent ops.
-fn body_can_cancel_inc(
-    b: &FnBody,
-    target: VarId,
-    depth: usize,
-    fresh_nats: &HashSet<VarId>,
-) -> bool {
+fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize, fresh_nats: &FxSet<VarId>) -> bool {
     let mut f = fresh_nats.clone();
     for instr in &b.instrs {
         if let Instr::Dec { x, n: 1, .. } = instr
@@ -4540,7 +4536,7 @@ pub fn pre_sink_incs(
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) {
-    let empty_ret: HashMap<Name, UniqFact> = HashMap::new();
+    let empty_ret: FxMap<Name, UniqFact> = FxMap::default();
     for d in funcs.iter_mut() {
         let Decl::Fdecl {
             name,
@@ -4556,17 +4552,17 @@ pub fn pre_sink_incs(
             continue;
         }
         let mut fenv = FoldEnv {
-            facts: HashMap::new(),
-            non_scalar: HashSet::new(),
-            known_tags: HashMap::new(),
-            const_u8: HashMap::new(),
-            proj_of: HashMap::new(),
-            projected_slots: HashMap::new(),
-            moved: HashSet::new(),
-            pending_parent_inc: HashMap::new(),
-            must_pending_inc: HashMap::new(),
-            must_shared: HashSet::new(),
-            dead_slots: HashMap::new(),
+            facts: FxMap::default(),
+            non_scalar: FxSet::default(),
+            known_tags: FxMap::default(),
+            const_u8: FxMap::default(),
+            proj_of: FxMap::default(),
+            projected_slots: FxMap::default(),
+            moved: FxSet::default(),
+            pending_parent_inc: FxMap::default(),
+            must_pending_inc: FxMap::default(),
+            must_shared: FxSet::default(),
+            dead_slots: FxMap::default(),
             ret_facts: &empty_ret,
             esc,
             callee,
@@ -4603,7 +4599,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         let len = b.instrs.len();
         'outer: for i in 0..len {
             if let Instr::Inc { x, n: 1, .. } = b.instrs[i] {
-                let mut fresh = HashSet::new();
+                let mut fresh = FxSet::default();
                 for j in (i + 1)..len {
                     if let Instr::Dec { x: dx, n: 1, .. } = b.instrs[j]
                         && dx == x
@@ -4635,7 +4631,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         'jp_outer: for i in 0..len {
             if let Instr::Inc { x, n: 1, .. } = b.instrs[i] {
                 // Case A: `Jdecl(j)` appears AFTER `Inc(x)` (`k > i`).
-                let mut fresh = HashSet::new();
+                let mut fresh = FxSet::default();
                 for k in (i + 1)..len {
                     if let Instr::Jdecl(j, ps, jb) = &b.instrs[k] {
                         if !ps.iter().any(|p| p.x == x)
@@ -4664,7 +4660,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                 // Case B: `Jdecl(j)` appears BEFORE `Inc(x)` (`k < i`), with ZERO jumps to `j`
                 // in `b.instrs[k + 1..i]` and ALL paths after `i` reaching `Jmp(j)` across
                 // purely RC-transparent ops!
-                let empty_fresh = HashSet::new();
+                let empty_fresh = FxSet::default();
                 for k in (0..i).rev() {
                     if let Instr::Jdecl(j, ps, jb) = &b.instrs[k]
                         && !ps.iter().any(|p| p.x == x)
@@ -4707,7 +4703,7 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
         while idx > 0 {
             idx -= 1;
             if let Instr::Inc { x, n: 1, .. } = b.instrs[idx] {
-                let mut fresh = HashSet::new();
+                let mut fresh = FxSet::default();
                 let tail_ok = b.instrs[idx + 1..]
                     .iter()
                     .all(|ins| is_rc_transparent_step(ins, x, &mut fresh));
@@ -4767,8 +4763,8 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     // Pending `inc[1]` instructions emitted into `out`: `var -> (out_index, parent_obj, field_idx)`.
     // Valid ONLY while nothing between `inc` and `dec parent` could observe `var`'s refcount!
-    let mut pending_proj_inc: HashMap<VarId, (usize, VarId, u32)> = HashMap::new();
-    let mut unbox_subst: HashMap<VarId, Arg> = HashMap::new();
+    let mut pending_proj_inc: FxMap<VarId, (usize, VarId, u32)> = FxMap::default();
+    let mut unbox_subst: FxMap<VarId, Arg> = FxMap::default();
 
     let mut it = b.instrs.into_iter();
     while let Some(instr) = it.next() {
@@ -4873,7 +4869,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                     && ctx.facts.get(&x).is_some_and(|f| f.is_unique())
                     && let Some(kc) = ctx.known_ctors.get(&x).cloned()
                 {
-                    let mut cancelled_slots: HashSet<u32> = HashSet::new();
+                    let mut cancelled_slots: FxSet<u32> = FxSet::default();
                     let mut inc_indices_to_nop: Vec<usize> = Vec::new();
                     pending_proj_inc.retain(|_, (idx, p, k)| {
                         if *p == x && *k < kc.info.size && cancelled_slots.insert(*k) {
@@ -4948,7 +4944,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                             ctx.facts
                                 .insert(x, UniqFact::from_ctor(ci.cidx, &arg_facts));
                             ctx.non_persistent.insert(x);
-                            let mut proj_vars = HashMap::new();
+                            let mut proj_vars = FxMap::default();
                             for (k, a) in args.iter().enumerate() {
                                 if let Arg::Var(v) = a {
                                     proj_vars.insert(k as u32, *v);
@@ -4959,7 +4955,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                                 KnownCtor {
                                     info: ci.clone(),
                                     proj_vars,
-                                    sproj_vars: HashMap::new(),
+                                    sproj_vars: FxMap::default(),
                                 },
                             );
                         }
@@ -4986,7 +4982,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                         if ci.is_ref() {
                             ctx.facts.insert(x, UniqFact::SHALLOW);
                             ctx.non_persistent.insert(x);
-                            let mut proj_vars = HashMap::new();
+                            let mut proj_vars = FxMap::default();
                             for (k, a) in args.iter().enumerate() {
                                 if let Arg::Var(v) = a {
                                     proj_vars.insert(k as u32, *v);
@@ -4997,7 +4993,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                                 KnownCtor {
                                     info: ci.clone(),
                                     proj_vars,
-                                    sproj_vars: HashMap::new(),
+                                    sproj_vars: FxMap::default(),
                                 },
                             );
                         } else {
@@ -5152,8 +5148,8 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                         }
                         child.known_ctors.entry(x).or_insert_with(|| KnownCtor {
                             info: ci.clone(),
-                            proj_vars: HashMap::new(),
-                            sproj_vars: HashMap::new(),
+                            proj_vars: FxMap::default(),
+                            sproj_vars: FxMap::default(),
                         });
                     } else if let Alt::Ctor(ci, _) = &a
                         && is_obj
@@ -5180,10 +5176,10 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
 
 #[derive(Clone)]
 struct DelReuseCtx<'a> {
-    facts: HashMap<VarId, UniqFact>,
-    non_scalar: HashSet<VarId>,
-    known_ctors: HashMap<VarId, KnownCtor>,
-    ret_facts: &'a HashMap<Name, UniqFact>,
+    facts: FxMap<VarId, UniqFact>,
+    non_scalar: FxSet<VarId>,
+    known_ctors: FxMap<VarId, KnownCtor>,
+    ret_facts: &'a FxMap<Name, UniqFact>,
     esc: &'a EscapeSummary,
     callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
 }
@@ -5192,11 +5188,11 @@ impl<'a> DelReuseCtx<'a> {
     fn new(
         params: &[Param],
         param_facts: Option<&[UniqFact]>,
-        ret_facts: &'a HashMap<Name, UniqFact>,
+        ret_facts: &'a FxMap<Name, UniqFact>,
         esc: &'a EscapeSummary,
         callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
     ) -> Self {
-        let mut facts = HashMap::new();
+        let mut facts = FxMap::default();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
                 if pf.is_useful() {
@@ -5206,8 +5202,8 @@ impl<'a> DelReuseCtx<'a> {
         }
         Self {
             facts,
-            non_scalar: HashSet::new(),
-            known_ctors: HashMap::new(),
+            non_scalar: FxSet::default(),
+            known_ctors: FxMap::default(),
             ret_facts,
             esc,
             callee,
@@ -5394,7 +5390,7 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                     Expr::Ctor(ci, args) if ci.is_ref() => {
                         ctx.facts.insert(x, UniqFact::SHALLOW);
                         ctx.non_scalar.insert(x);
-                        let mut proj_vars = HashMap::new();
+                        let mut proj_vars = FxMap::default();
                         for (k, a) in args.iter().enumerate() {
                             if let Arg::Var(v) = a {
                                 proj_vars.insert(k as u32, *v);
@@ -5405,7 +5401,7 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                             KnownCtor {
                                 info: ci.clone(),
                                 proj_vars,
-                                sproj_vars: HashMap::new(),
+                                sproj_vars: FxMap::default(),
                             },
                         );
                     }
@@ -5413,7 +5409,7 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                         ctx.facts.remove(slot);
                         ctx.facts.insert(x, UniqFact::SHALLOW);
                         ctx.non_scalar.insert(x);
-                        let mut proj_vars = HashMap::new();
+                        let mut proj_vars = FxMap::default();
                         for (k, a) in args.iter().enumerate() {
                             if let Arg::Var(v) = a {
                                 proj_vars.insert(k as u32, *v);
@@ -5424,7 +5420,7 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                             KnownCtor {
                                 info: ci.clone(),
                                 proj_vars,
-                                sproj_vars: HashMap::new(),
+                                sproj_vars: FxMap::default(),
                             },
                         );
                     }
@@ -5521,8 +5517,8 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                         }
                         child.known_ctors.entry(x).or_insert_with(|| KnownCtor {
                             info: ci.clone(),
-                            proj_vars: HashMap::new(),
-                            sproj_vars: HashMap::new(),
+                            proj_vars: FxMap::default(),
+                            sproj_vars: FxMap::default(),
                         });
                     }
                     match a {
@@ -5549,7 +5545,7 @@ fn is_heap_boxed_scalar_ty(ty: &IrType) -> bool {
     )
 }
 
-fn update_unboxed_types(i: &Instr, unboxed_types: &mut HashMap<VarId, IrType>) {
+fn update_unboxed_types(i: &Instr, unboxed_types: &mut FxMap<VarId, IrType>) {
     match i {
         Instr::Vdecl(x, ty, e) => {
             unboxed_types.remove(x);
@@ -5646,7 +5642,7 @@ fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId]) -> bool {
 /// ```
 fn fuse_scalar_box_reuse(
     b: FnBody,
-    unboxed_types: &mut HashMap<VarId, IrType>,
+    unboxed_types: &mut FxMap<VarId, IrType>,
     next_var: &mut VarId,
     next_jp: &mut JoinPointId,
 ) -> FnBody {
@@ -5904,7 +5900,7 @@ fn emit_scalar_box_reuse_split(
     // Fast path: if `tail` is already an empty-instr `Jmp` or `Ret`, emit the jump/ret directly
     // in both arms without allocating a wrapper `Jdecl`!
     if tail.instrs.is_empty() && matches!(tail.term, Terminal::Jmp(..) | Terminal::Ret(..)) {
-        let mut m0 = HashMap::new();
+        let mut m0 = FxMap::default();
         m0.insert(new_box, Arg::Var(old_box));
         let t0 = subst_vars(&tail, &m0).term;
         let t1 = tail.term;
@@ -5947,7 +5943,7 @@ fn emit_scalar_box_reuse_split(
     let jp_id = *next_jp;
     *next_var += 1;
     let jp_param = *next_var;
-    let mut m = HashMap::new();
+    let mut m = FxMap::default();
     m.insert(new_box, Arg::Var(jp_param));
     let jp_body = subst_vars(&tail, &m);
     out.push(Instr::Jdecl(
@@ -6038,12 +6034,12 @@ fn var_mentioned(b: &FnBody, target: VarId) -> bool {
 
 /// Removes dead pure `Vdecl`s (literals, projections, `IsShared`) whose result is never used.
 fn elim_dead_pure(b: FnBody) -> FnBody {
-    let mut stats = HashMap::new();
+    let mut stats = FxMap::default();
     count_var_uses(&b, &mut stats);
     elim_dead_pure_go(b, &stats)
 }
 
-fn elim_dead_pure_go(b: FnBody, stats: &HashMap<VarId, VarUseStats>) -> FnBody {
+fn elim_dead_pure_go(b: FnBody, stats: &FxMap<VarId, VarUseStats>) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
         match i {
@@ -6097,7 +6093,7 @@ mod tests {
             imports: Vec::new(),
             decls: decls.iter().map(|s| Name::from_dotted(s)).collect(),
             inits: Vec::new(),
-            meta: HashSet::new(),
+            meta: FxSet::default(),
             uses_lean: false,
         }
     }
@@ -6403,7 +6399,7 @@ mod tests {
         );
 
         let funcs = vec![bump, run];
-        let map: HashMap<Name, Arc<Decl>> = funcs
+        let map: FxMap<Name, Arc<Decl>> = funcs
             .iter()
             .map(|d| (d.name().clone(), d.clone()))
             .collect();
@@ -6527,7 +6523,7 @@ mod tests {
             },
         );
         let funcs = vec![bump, caller];
-        let map: HashMap<Name, Arc<Decl>> = funcs
+        let map: FxMap<Name, Arc<Decl>> = funcs
             .iter()
             .map(|d| (d.name().clone(), d.clone()))
             .collect();
@@ -6609,7 +6605,7 @@ mod tests {
             },
         );
         let funcs = vec![foo, caller];
-        let map: HashMap<Name, Arc<Decl>> = funcs
+        let map: FxMap<Name, Arc<Decl>> = funcs
             .iter()
             .map(|d| (d.name().clone(), d.clone()))
             .collect();
@@ -6657,13 +6653,13 @@ mod tests {
             },
         );
         let funcs2 = vec![set_fn.clone()];
-        let map2: HashMap<Name, Arc<Decl>> = funcs2
+        let map2: FxMap<Name, Arc<Decl>> = funcs2
             .iter()
             .map(|d| (d.name().clone(), d.clone()))
             .collect();
         let lookup2 = |n: &Name| map2.get(n).cloned();
         let esc2 = escape::analyze(&funcs2, &lookup2);
-        let (opt_d, _) = optimize_rc(&set_fn, None, &HashMap::new(), &esc2, &lookup2);
+        let (opt_d, _) = optimize_rc(&set_fn, None, &FxMap::default(), &esc2, &lookup2);
         let Decl::Fdecl { body, .. } = opt_d else {
             panic!("expected Fdecl");
         };
@@ -6690,7 +6686,7 @@ mod tests {
             decls: vec![Name::from_dotted("main")],
             inits: vec![],
             is_module: false,
-            meta: HashSet::new(),
+            meta: FxSet::default(),
             uses_lean: false,
         };
         for (tag, bad_decl) in [
@@ -6741,7 +6737,7 @@ mod tests {
                     term: Terminal::Ret(Arg::Var(1)),
                 },
             );
-            let mut map = HashMap::new();
+            let mut map = FxMap::default();
             map.insert(main.name().clone(), main);
             map.insert(bad_decl.name().clone(), bad_decl);
             assert!(
@@ -7011,7 +7007,7 @@ mod tests {
             },
         );
         let funcs = vec![step.clone(), run.clone()];
-        let map: HashMap<Name, Arc<Decl>> = funcs
+        let map: FxMap<Name, Arc<Decl>> = funcs
             .iter()
             .map(|d| (d.name().clone(), d.clone()))
             .collect();
@@ -7100,7 +7096,7 @@ mod tests {
             },
         );
         let esc = EscapeSummary::default();
-        let ret = HashMap::new();
+        let ret = FxMap::default();
         let (opt_f, _) = optimize_rc(&f, None, &ret, &esc, &|_| None);
         let Decl::Fdecl { body, .. } = opt_f else {
             panic!("expected Fdecl");
@@ -7511,7 +7507,7 @@ mod tests {
             },
         );
         let esc = EscapeSummary::default();
-        let ret = compute_ret_facts_for(&[ok_fn, bad_fn], &HashMap::new(), &esc, &|_| None);
+        let ret = compute_ret_facts_for(&[ok_fn, bad_fn], &FxMap::default(), &esc, &|_| None);
         let f_ok = ret[&Name::from_dotted("T.fullOverwrite")];
         assert!(
             f_ok.is_unique() && (f_ok.fields_of_tag[0] & 0b11) == 0b11,
@@ -7708,7 +7704,7 @@ mod tests {
         );
 
         let esc = EscapeSummary::default();
-        let ret = compute_ret_facts_for(&[r3_1, r3_2, r3_3], &HashMap::new(), &esc, &|_| None);
+        let ret = compute_ret_facts_for(&[r3_1, r3_2, r3_3], &FxMap::default(), &esc, &|_| None);
         assert!(
             !ret[&Name::from_dotted("T.r3_1")].is_unique(),
             "R3-1: stale isShared after Inc(p) must NOT upgrade p to UNIQUE"
@@ -7945,7 +7941,7 @@ mod tests {
 
         // 2. Pure jump threading (`split_const_bool_jps`) on original shared `T.f` splits `jp 1`
         //    on `is_shared` flag `x_4`, eliminating the `case x_4` dispatch while passing SSA check!
-        let (opt_f, _) = optimize_rc(&f, None, &HashMap::new(), &esc, &|_| None);
+        let (opt_f, _) = optimize_rc(&f, None, &FxMap::default(), &esc, &|_| None);
         let Decl::Fdecl {
             params: fp,
             body: fb,
@@ -8094,7 +8090,7 @@ mod tests {
             },
         );
         let esc = EscapeSummary::default();
-        let ret_facts = HashMap::new();
+        let ret_facts = FxMap::default();
         for pf in [
             UniqFact::SCALAR,
             UniqFact::SHALLOW,
@@ -8407,7 +8403,7 @@ mod tests {
             ssize: 0,
         };
         let esc = EscapeSummary::default();
-        let ret_facts = HashMap::new();
+        let ret_facts = FxMap::default();
 
         // 1. Order B across Case (`Unbox(1) : UInt64; Dec(1, 1); Case cond { 0 => Box(UInt64, 3) | 1 => Ret(4) }`)
         let f_case = mk_fdecl(

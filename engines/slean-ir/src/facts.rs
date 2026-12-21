@@ -14,12 +14,12 @@
 //!   calls whose callee's type bounds them, join point parameters (a fixpoint over the jumps,
 //!   widened).
 
+use crate::code::FxMap;
 use crate::decode::{Decoder, Result, View};
 use crate::name::Name;
 use crate::types::{
     Arg, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Nat, Param, Terminal, VarId,
 };
-use std::collections::HashMap;
 
 /// The largest natural number a tagged scalar holds (`LEAN_MAX_SMALL_NAT` on a 64-bit platform).
 /// Lean keeps every natural number up to it a scalar and every larger one a big number object,
@@ -668,7 +668,7 @@ fn code_root(f: &Name) -> Option<Name> {
 /// and calls only such declarations; a constant (a nullary declaration with a body) is read, not
 /// run. Past [`PURITY_BUDGET`] declarations, the answer is no. `memo` keeps the answers across
 /// questions.
-pub fn is_pure(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> bool {
+pub fn is_pure(env: &dyn Callees, f: &Name, memo: &mut FxMap<Name, bool>) -> bool {
     effect_free(env, f, memo) && takes_no_proof(env, f)
 }
 
@@ -698,7 +698,7 @@ fn takes_no_proof(env: &dyn Callees, f: &Name) -> bool {
 /// members are and so is every component they call). `memo` keeps every decided declaration across
 /// questions; a question that would explore more than [`PURITY_BUDGET`] new declarations answers
 /// no, keeping only the components it finished.
-fn effect_free(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> bool {
+fn effect_free(env: &dyn Callees, f: &Name, memo: &mut FxMap<Name, bool>) -> bool {
     if let Some(&b) = memo.get(f) {
         return b;
     }
@@ -739,7 +739,7 @@ fn effect_free(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> b
         }
     };
     let mut nodes: Vec<Node> = vec![node(f, 0)];
-    let mut ids: HashMap<Name, usize> = HashMap::from([(f.clone(), 0)]);
+    let mut ids: FxMap<Name, usize> = FxMap::from_iter([(f.clone(), 0)]);
     let mut stack = vec![0];
     let mut path = vec![0];
     while let Some(&v) = path.last() {
@@ -974,11 +974,11 @@ pub fn bool_alts(alts: &[crate::types::Alt]) -> Vec<bool> {
 /// meaningless and never read: only `Nat` primitives' arguments are asked for).
 #[derive(Default, Debug)]
 pub struct FnRanges {
-    vars: HashMap<VarId, Range>,
+    vars: FxMap<VarId, Range>,
     /// The variables the IR defines as natural number literals, with their values.
-    lits: HashMap<VarId, u128>,
+    lits: FxMap<VarId, u128>,
     /// The variables the IR defines as comparisons of natural numbers, with their operands.
-    cmps: HashMap<VarId, (Cmp, Arg, Arg)>,
+    cmps: FxMap<VarId, (Cmp, Arg, Arg)>,
 }
 
 impl FnRanges {
@@ -1028,9 +1028,9 @@ const WIDEN_AFTER: usize = 3;
 struct Analysis<'a> {
     /// The function's parameters.
     params: Vec<VarId>,
-    vars: HashMap<VarId, Range>,
-    lits: HashMap<VarId, u128>,
-    cmps: HashMap<VarId, (Cmp, Arg, Arg)>,
+    vars: FxMap<VarId, Range>,
+    lits: FxMap<VarId, u128>,
+    cmps: FxMap<VarId, (Cmp, Arg, Arg)>,
     /// The function whose self tail calls are recorded in `back` (the loop's back edges).
     self_name: Option<&'a Name>,
     /// The hull of each parameter's arguments in the self tail calls (`None`: none seen).
@@ -1038,12 +1038,12 @@ struct Analysis<'a> {
     /// Whether every self tail call passes each parameter on unchanged.
     passed_on: Option<Vec<bool>>,
     /// Ranges assumed of variables the body defines (a loop guard's checks, FR11).
-    assume: &'a HashMap<VarId, Range>,
+    assume: &'a FxMap<VarId, Range>,
     /// Each join point's parameters and the hull of the arguments of the jumps seen to it (`None`:
     /// no jump yet).
-    jps: HashMap<JoinPointId, (Vec<VarId>, Vec<Option<Range>>)>,
+    jps: FxMap<JoinPointId, (Vec<VarId>, Vec<Option<Range>>)>,
     /// How many rounds each join point's parameters grew.
-    grew: HashMap<JoinPointId, usize>,
+    grew: FxMap<JoinPointId, usize>,
     changed: bool,
     ret_of: &'a dyn Fn(&Name, &[Range]) -> Option<Range>,
 }
@@ -1211,7 +1211,7 @@ pub fn analyze(
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
 ) -> FnRanges {
-    run(params, param_ranges, &HashMap::new(), body, ret_of, None).0
+    run(params, param_ranges, &FxMap::default(), body, ret_of, None).0
 }
 
 /// [`analyze`] assuming the ranges `assume` of variables the body defines (spec 047 FR11: the
@@ -1219,7 +1219,7 @@ pub fn analyze(
 pub fn analyze_assuming(
     params: &[Param],
     param_ranges: &[Range],
-    assume: &HashMap<VarId, Range>,
+    assume: &FxMap<VarId, Range>,
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
 ) -> FnRanges {
@@ -1235,22 +1235,22 @@ type BackEdges = (Vec<Range>, Vec<bool>);
 fn run(
     params: &[Param],
     param_ranges: &[Range],
-    assume: &HashMap<VarId, Range>,
+    assume: &FxMap<VarId, Range>,
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
     self_name: Option<&Name>,
 ) -> (FnRanges, Option<BackEdges>) {
     let mut a = Analysis {
         params: params.iter().map(|p| p.x).collect(),
-        vars: HashMap::new(),
-        lits: HashMap::new(),
-        cmps: HashMap::new(),
+        vars: FxMap::default(),
+        lits: FxMap::default(),
+        cmps: FxMap::default(),
         self_name,
         back: None,
         passed_on: None,
         assume,
-        jps: HashMap::new(),
-        grew: HashMap::new(),
+        jps: FxMap::default(),
+        grew: FxMap::default(),
         changed: true,
         ret_of,
     };
@@ -1314,7 +1314,7 @@ pub struct FieldGuard {
 
 impl LoopGuards {
     /// The ranges the guarded fields' variables have where the guard held.
-    pub fn assumed(&self) -> HashMap<VarId, Range> {
+    pub fn assumed(&self) -> FxMap<VarId, Range> {
         self.fields.iter().map(|g| (g.var, g.range)).collect()
     }
 }
@@ -1349,8 +1349,8 @@ pub fn loop_guards(
     let base = |i: usize| own.get(i).copied().unwrap_or(Range::ANY);
     let object = |ty: &IrType| matches!(ty, IrType::Object | IrType::TObject);
     let plain: Vec<Range> = (0..n).map(base).collect();
-    let (_, passed_on) = run(params, &plain, &HashMap::new(), body, ret_of, Some(name)).1?;
-    let mut used = std::collections::HashSet::new();
+    let (_, passed_on) = run(params, &plain, &FxMap::default(), body, ret_of, Some(name)).1?;
+    let mut used = crate::code::FxSet::default();
     nat_operands(body, &mut used);
     // Invariant numbers: parameters passed on unchanged, and fields of them read first.
     let invariant: Vec<bool> = params
@@ -1375,7 +1375,7 @@ pub fn loop_guards(
             _ => None,
         })
         .collect();
-    let assume: HashMap<VarId, Range> = fields.iter().map(|g| (g.var, g.range)).collect();
+    let assume: FxMap<VarId, Range> = fields.iter().map(|g| (g.var, g.range)).collect();
     let mut r: Vec<Option<Range>> = (0..n).map(|i| invariant[i].then_some(INVARIANT)).collect();
     let mut grew = vec![0usize; n];
     for _ in 0..4 * (WIDEN_AFTER + 1) {
@@ -1419,7 +1419,7 @@ pub fn loop_guards(
 }
 
 /// The variables a body uses as operands of natural number primitives or comparisons.
-fn nat_operands(b: &FnBody, out: &mut std::collections::HashSet<VarId>) {
+fn nat_operands(b: &FnBody, out: &mut crate::code::FxSet<VarId>) {
     for i in &b.instrs {
         match i {
             Instr::Vdecl(_, _, Expr::Fap(f, ys)) => {
@@ -1964,7 +1964,7 @@ mod tests {
 
     /// Declarations by name, and which names are safe definitions.
     struct Env {
-        decls: HashMap<Name, std::sync::Arc<crate::types::Decl>>,
+        decls: FxMap<Name, std::sync::Arc<crate::types::Decl>>,
         safe: Vec<Name>,
     }
 
@@ -2053,7 +2053,7 @@ mod tests {
     #[test]
     fn purity_follows_the_code_a_call_may_run() {
         let ret = || Terminal::Ret(Arg::Var(3));
-        let decls = HashMap::from([
+        let decls = FxMap::from_iter([
             ext("Nat.add", "lean_nat_add"),
             ext("panicCore", "lean_panic_fn"),
             fdecl("T.add", vec![fap(3, "Nat.add", &[1, 2])], ret()),
@@ -2106,9 +2106,9 @@ mod tests {
         .map(|s| Name::from_dotted(s))
         .collect();
         let env = Env { decls, safe };
-        let mut memo = HashMap::new();
+        let mut memo = FxMap::default();
         let pure =
-            |memo: &mut HashMap<Name, bool>, f: &str| is_pure(&env, &Name::from_dotted(f), memo);
+            |memo: &mut FxMap<Name, bool>, f: &str| is_pure(&env, &Name::from_dotted(f), memo);
         assert!(pure(&mut memo, "T.add._redArg"));
         assert_eq!(memo.get(&Name::from_dotted("T.add")), Some(&true));
         assert!(pure(&mut memo, "T.rec"));

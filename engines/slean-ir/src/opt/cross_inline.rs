@@ -7,7 +7,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use crate::code::{FxMap, FxSet};
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use crate::name::Name;
@@ -23,7 +24,7 @@ use super::{alpha_rename_body, clone_decl, recompute_max_ids, subst_vars};
 pub struct CrossInlinePlan {
     /// Original functions whose bodies were rewritten (inlining, clone redirection, or loop entry
     /// wrapper).
-    pub rewritten: HashMap<Name, Decl>,
+    pub rewritten: FxMap<Name, Decl>,
     /// Newly generated `Linkage::Local` clones (`<f>._slean_loop`, `<f>._slean_mono_N`).
     pub clones: Vec<Arc<Decl>>,
 }
@@ -35,19 +36,19 @@ pub struct CrossInlinePlan {
 /// 4. Constant-constructor / scalar-flag monomorphic cloning (`<f>._slean_mono_N`).
 pub fn optimize_module(
     funcs: &[Arc<Decl>],
-    local_const_names: &HashSet<Name>,
+    local_const_names: &FxSet<Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
 ) -> CrossInlinePlan {
-    let mut local_map: HashMap<Name, Arc<Decl>> = funcs
+    let mut local_map: FxMap<Name, Arc<Decl>> = funcs
         .iter()
         .map(|d| (d.name().clone(), d.clone()))
         .collect();
-    let mut local_names: HashSet<Name> = local_map.keys().cloned().collect();
+    let mut local_names: FxSet<Name> = local_map.keys().cloned().collect();
     let mut all_local_names = local_names.clone();
     all_local_names.extend(local_const_names.iter().cloned());
 
-    let mut rewritten: HashMap<Name, Decl> = HashMap::new();
+    let mut rewritten: FxMap<Name, Decl> = FxMap::default();
     let mut clones: Vec<Arc<Decl>> = Vec::new();
 
     // Pass 1: Whole-module & cross-module small-callee inlining + known-ctor Case folding.
@@ -121,7 +122,7 @@ pub fn optimize_module(
     // lambda body straight into the inner loop! Two rounds handle nested `forIn` wrappers
     // (`forIn._lam_0` wrapping the user's loop body lambda!).
     let mut cspec_counter: usize = 0;
-    let mut cspec_cache: HashMap<(Name, usize, ClosureSpecKey), Name> = HashMap::new();
+    let mut cspec_cache: FxMap<(Name, usize, ClosureSpecKey), Name> = FxMap::default();
     for _cspec_round in 0..2 {
         let new_clones = specialize_known_closures_round(
             &mut local_map,
@@ -408,8 +409,8 @@ fn is_small_inlinable_callee(
 }
 
 fn body_applies_param(b: &FnBody, params: &[Param]) -> bool {
-    let pset: HashSet<VarId> = params.iter().map(|p| p.x).collect();
-    fn go(b: &FnBody, pset: &HashSet<VarId>) -> bool {
+    let pset: FxSet<VarId> = params.iter().map(|p| p.x).collect();
+    fn go(b: &FnBody, pset: &FxSet<VarId>) -> bool {
         for i in &b.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::Ap(f, _)) if pset.contains(f) => return true,
@@ -433,7 +434,7 @@ fn body_applies_param(b: &FnBody, params: &[Param]) -> bool {
 fn callee_refs_resolvable(
     callee: &Name,
     b: &FnBody,
-    local_names: &HashSet<Name>,
+    local_names: &FxSet<Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> bool {
     if local_names.contains(callee) {
@@ -553,7 +554,7 @@ fn inline_pure_scalar_const(
 fn inline_in_body(
     caller: &Name,
     b: FnBody,
-    local_names: &HashSet<Name>,
+    local_names: &FxSet<Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     next_var: &mut u32,
     next_jp: &mut u32,
@@ -580,7 +581,8 @@ fn inline_in_body(
                     *budget = budget.saturating_sub(cost);
                     // Alpha-rename callee's params and locally bound vars to fresh IDs, then
                     // substitute callee params -> call `args`.
-                    let mut pmap: HashMap<VarId, Arg> = HashMap::with_capacity(params.len());
+                    let mut pmap: FxMap<VarId, Arg> =
+                        FxMap::with_capacity_and_hasher(params.len(), Default::default());
                     for (p, a) in params.iter().zip(args.iter()) {
                         pmap.insert(p.x, a.clone());
                     }
@@ -594,7 +596,7 @@ fn inline_in_body(
                             instrs: it.collect(),
                             term: b.term,
                         };
-                        let mut dmap = HashMap::with_capacity(1);
+                        let mut dmap = FxMap::with_capacity_and_hasher(1, Default::default());
                         dmap.insert(dest, ret_arg);
                         rest = subst_vars(&rest, &dmap);
                         let (rest2, _) = inline_in_body(
@@ -736,7 +738,7 @@ struct KnownCtorVal {
 /// (like `ForInStep` dispatch `block_1` in `repeatM` loops) when jumped to with a known `Ctor`,
 /// folds `Proj(k, known_ctor) -> fields[k]`, and eliminates the dead wrapper `Ctor` + `inc`/`dec`
 /// pair (`let y := Ctor(x); inc x; dec y` -> nothing!).
-fn count_jp_jmps(b: &FnBody, counts: &mut HashMap<JoinPointId, usize>) {
+fn count_jp_jmps(b: &FnBody, counts: &mut FxMap<JoinPointId, usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
             count_jp_jmps(jb, counts);
@@ -770,17 +772,17 @@ fn body_contains_jp_jmp(b: &FnBody, target: JoinPointId) -> bool {
 
 type JpEntry = Arc<(Vec<Param>, FnBody)>;
 
-/// Lexically-scoped undo guard over a `HashMap<JoinPointId, JpEntry>` so `fold_kc_go` preserves
+/// Lexically-scoped undo guard over a `FxMap<JoinPointId, JpEntry>` so `fold_kc_go` preserves
 /// exact `Jdecl` / `Case`-arm shadowing isolation (`R6-4a`) in O(1) time and zero `FnBody` clones
 /// (preventing exponential `Vec<Instr>::to_vec` blowups on deep macro-generated `Init`/`Std` match
 /// trees such as `Init.Simproc` / `Init.CbvSimproc` / `Init.Grind.Propagator`).
 struct ScopedJpMap<'a> {
-    map: &'a mut HashMap<JoinPointId, JpEntry>,
+    map: &'a mut FxMap<JoinPointId, JpEntry>,
     undo: Vec<(JoinPointId, Option<JpEntry>)>,
 }
 
 impl<'a> ScopedJpMap<'a> {
-    fn new(map: &'a mut HashMap<JoinPointId, JpEntry>) -> Self {
+    fn new(map: &'a mut FxMap<JoinPointId, JpEntry>) -> Self {
         Self {
             map,
             undo: Vec::new(),
@@ -833,14 +835,14 @@ fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (F
             break;
         }
         let mut iter_changed = false;
-        let mut jp_counts = HashMap::new();
+        let mut jp_counts = FxMap::default();
         count_jp_jmps(&cur, &mut jp_counts);
-        let mut known: HashMap<VarId, KnownCtorVal> = HashMap::new();
-        let mut fresh_unique: HashSet<VarId> = HashSet::new();
-        let mut owned_children: HashMap<VarId, Vec<VarId>> = HashMap::new();
-        let mut already_stored: HashSet<VarId> = HashSet::new();
-        let mut jps_backing: HashMap<JoinPointId, JpEntry> = HashMap::new();
-        let mut su_backing: HashMap<JoinPointId, JpEntry> = HashMap::new();
+        let mut known: FxMap<VarId, KnownCtorVal> = FxMap::default();
+        let mut fresh_unique: FxSet<VarId> = FxSet::default();
+        let mut owned_children: FxMap<VarId, Vec<VarId>> = FxMap::default();
+        let mut already_stored: FxSet<VarId> = FxSet::default();
+        let mut jps_backing: FxMap<JoinPointId, JpEntry> = FxMap::default();
+        let mut su_backing: FxMap<JoinPointId, JpEntry> = FxMap::default();
         let mut jps = ScopedJpMap::new(&mut jps_backing);
         let mut single_use_jps = ScopedJpMap::new(&mut su_backing);
         cur = fold_kc_go(
@@ -885,10 +887,10 @@ fn fold_known_ctor_cases(b: FnBody, next_var: &mut u32, next_jp: &mut u32) -> (F
 /// Preserves exact lifetimes and RC parity across branches (e.g. `Prod.mk` dropped in both arms
 /// of `if sum == 0`), eliminating dead `Prod.mk`, `ForInStep.yield`, and `EST.Out.ok` wrappers.
 fn elim_dead_ctor_decs(b: FnBody) -> (FnBody, bool) {
-    let mut non_dec_uses: HashSet<VarId> = HashSet::new();
-    let mut dec1_counts: HashMap<VarId, usize> = HashMap::new();
+    let mut non_dec_uses: FxSet<VarId> = FxSet::default();
+    let mut dec1_counts: FxMap<VarId, usize> = FxMap::default();
     collect_ctor_dec_use_kinds(&b, &mut non_dec_uses, &mut dec1_counts);
-    let mut to_drop: HashMap<VarId, Vec<VarId>> = HashMap::new();
+    let mut to_drop: FxMap<VarId, Vec<VarId>> = FxMap::default();
     collect_dead_ctors(&b, &non_dec_uses, &dec1_counts, &mut to_drop);
     if to_drop.is_empty() {
         return (b, false);
@@ -899,10 +901,10 @@ fn elim_dead_ctor_decs(b: FnBody) -> (FnBody, bool) {
 
 fn collect_ctor_dec_use_kinds(
     b: &FnBody,
-    non_dec: &mut HashSet<VarId>,
-    dec1_counts: &mut HashMap<VarId, usize>,
+    non_dec: &mut FxSet<VarId>,
+    dec1_counts: &mut FxMap<VarId, usize>,
 ) {
-    fn mark_args(non_dec: &mut HashSet<VarId>, args: &[Arg]) {
+    fn mark_args(non_dec: &mut FxSet<VarId>, args: &[Arg]) {
         for a in args {
             if let Arg::Var(v) = a {
                 non_dec.insert(*v);
@@ -969,9 +971,9 @@ fn collect_ctor_dec_use_kinds(
 
 fn collect_dead_ctors(
     b: &FnBody,
-    non_dec: &HashSet<VarId>,
-    dec1_counts: &HashMap<VarId, usize>,
-    to_drop: &mut HashMap<VarId, Vec<VarId>>,
+    non_dec: &FxSet<VarId>,
+    dec1_counts: &FxMap<VarId, usize>,
+    to_drop: &mut FxMap<VarId, Vec<VarId>>,
 ) {
     for i in &b.instrs {
         match i {
@@ -1000,7 +1002,7 @@ fn collect_dead_ctors(
     }
 }
 
-fn apply_dead_ctor_decs(b: FnBody, to_drop: &HashMap<VarId, Vec<VarId>>) -> FnBody {
+fn apply_dead_ctor_decs(b: FnBody, to_drop: &FxMap<VarId, Vec<VarId>>) -> FnBody {
     let mut out = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
         match i {
@@ -1049,13 +1051,13 @@ fn apply_dead_ctor_decs(b: FnBody, to_drop: &HashMap<VarId, Vec<VarId>>) -> FnBo
 /// refcounts match `Pap`/`Ap` at every program point.
 fn beta_reduce_known_paps(
     b: FnBody,
-    local_names: &HashSet<Name>,
+    local_names: &FxSet<Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     next_var: &mut u32,
 ) -> (FnBody, bool) {
-    let mut bad_local_vars: HashSet<VarId> = HashSet::new();
-    let mut bad_const_vars: HashSet<VarId> = HashSet::new();
-    let mut ap_arities: HashMap<VarId, Vec<usize>> = HashMap::new();
+    let mut bad_local_vars: FxSet<VarId> = FxSet::default();
+    let mut bad_const_vars: FxSet<VarId> = FxSet::default();
+    let mut ap_arities: FxMap<VarId, Vec<usize>> = FxMap::default();
     collect_pap_use_kinds(
         &b,
         &mut bad_local_vars,
@@ -1065,14 +1067,14 @@ fn beta_reduce_known_paps(
     // For local `Pap` vars: require ZERO non-(Ap|Dec) uses AND exactly ONE `Ap` site whose
     // `call_args.len()` is recorded up-front so we only admit `pv` into `local_paps` when
     // `cap_args.len() + call_args.len() == target.params.len()` is guaranteed!
-    let eligible_local_paps: HashMap<VarId, usize> = ap_arities
+    let eligible_local_paps: FxMap<VarId, usize> = ap_arities
         .iter()
         .filter(|(v, arities)| arities.len() == 1 && !bad_local_vars.contains(*v))
         .map(|(&v, arities)| (v, arities[0]))
         .collect();
     // For persistent nullary const `Fap(c, [])` returning `Pap`: allow `Inc` as well as `Dec`,
     // and require ZERO other uses + every `Ap` site having the same exact call arity!
-    let eligible_const_paps: HashMap<VarId, usize> = ap_arities
+    let eligible_const_paps: FxMap<VarId, usize> = ap_arities
         .iter()
         .filter(|(v, arities)| {
             !arities.is_empty()
@@ -1085,14 +1087,14 @@ fn beta_reduce_known_paps(
         return (b, false);
     }
     let mut changed = false;
-    let mut consumed_paps: HashSet<VarId> = HashSet::new();
+    let mut consumed_paps: FxSet<VarId> = FxSet::default();
     let out = beta_reduce_paps_go(
         b,
         local_names,
         &eligible_local_paps,
         &eligible_const_paps,
-        &HashMap::new(),
-        &HashMap::new(),
+        &FxMap::default(),
+        &FxMap::default(),
         &mut consumed_paps,
         lookup,
         next_var,
@@ -1105,15 +1107,15 @@ fn beta_reduce_known_paps(
 /// (`bad_const`), plus the `call_args.len()` at every `Expr::Ap(v, args)` site.
 fn collect_pap_use_kinds(
     b: &FnBody,
-    bad_local: &mut HashSet<VarId>,
-    bad_const: &mut HashSet<VarId>,
-    ap_arities: &mut HashMap<VarId, Vec<usize>>,
+    bad_local: &mut FxSet<VarId>,
+    bad_const: &mut FxSet<VarId>,
+    ap_arities: &mut FxMap<VarId, Vec<usize>>,
 ) {
-    let mark_both = |v: VarId, l: &mut HashSet<VarId>, c: &mut HashSet<VarId>| {
+    let mark_both = |v: VarId, l: &mut FxSet<VarId>, c: &mut FxSet<VarId>| {
         l.insert(v);
         c.insert(v);
     };
-    let mark_args = |args: &[Arg], l: &mut HashSet<VarId>, c: &mut HashSet<VarId>| {
+    let mark_args = |args: &[Arg], l: &mut FxSet<VarId>, c: &mut FxSet<VarId>| {
         for a in args {
             if let Arg::Var(v) = a {
                 mark_both(*v, l, c);
@@ -1275,19 +1277,19 @@ fn extract_const_pap(cd: &Decl) -> Option<(Vec<Instr>, Name, Vec<Arg>)> {
 #[allow(clippy::too_many_arguments)]
 fn beta_reduce_paps_go(
     b: FnBody,
-    local_names: &HashSet<Name>,
-    eligible_local_paps: &HashMap<VarId, usize>,
-    eligible_const_paps: &HashMap<VarId, usize>,
-    outer_local_paps: &HashMap<VarId, (Name, Vec<Arg>)>,
-    outer_const_paps: &HashMap<VarId, Name>,
-    consumed_paps: &mut HashSet<VarId>,
+    local_names: &FxSet<Name>,
+    eligible_local_paps: &FxMap<VarId, usize>,
+    eligible_const_paps: &FxMap<VarId, usize>,
+    outer_local_paps: &FxMap<VarId, (Name, Vec<Arg>)>,
+    outer_const_paps: &FxMap<VarId, Name>,
+    consumed_paps: &mut FxSet<VarId>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     next_var: &mut u32,
     changed: &mut bool,
 ) -> FnBody {
     let mut local_paps = outer_local_paps.clone();
     let mut const_paps = outer_const_paps.clone();
-    let mut declared_here: HashSet<VarId> = HashSet::new();
+    let mut declared_here: FxSet<VarId> = FxSet::default();
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
 
     for i in b.instrs {
@@ -1416,7 +1418,7 @@ fn beta_reduce_paps_go(
                     } = &*decl
                     && params.len() == cap_args.len() + call_args.len()
                 {
-                    let mut vmap: HashMap<VarId, Arg> = HashMap::new();
+                    let mut vmap: FxMap<VarId, Arg> = FxMap::default();
                     let dummy_body = FnBody {
                         instrs: prefix,
                         term: Terminal::Unreachable,
@@ -1611,11 +1613,11 @@ enum ClosureSpecKey {
     ConstPap { const_name: Name },
 }
 
-fn count_all_var_uses_in_body(b: &FnBody, counts: &mut HashMap<VarId, usize>) {
-    fn bump(counts: &mut HashMap<VarId, usize>, v: VarId) {
+fn count_all_var_uses_in_body(b: &FnBody, counts: &mut FxMap<VarId, usize>) {
+    fn bump(counts: &mut FxMap<VarId, usize>, v: VarId) {
         *counts.entry(v).or_insert(0) += 1;
     }
-    fn bump_args(counts: &mut HashMap<VarId, usize>, args: &[Arg]) {
+    fn bump_args(counts: &mut FxMap<VarId, usize>, args: &[Arg]) {
         for a in args {
             if let Arg::Var(v) = a {
                 bump(counts, *v);
@@ -1677,7 +1679,7 @@ fn discover_and_verify_ho_scc(
     entry_p_idx: usize,
     cap_count: usize,
     target_params: &[Param],
-    local_map: &HashMap<Name, Arc<Decl>>,
+    local_map: &FxMap<Name, Arc<Decl>>,
 ) -> Option<BTreeMap<Name, usize>> {
     const MAX_SCC_FNS: usize = 6;
     const MAX_SCC_INSTRS: usize = 600;
@@ -1871,7 +1873,7 @@ fn rewrite_ho_clone_body(
     target_params: &[Param],
     target_ty: &IrType,
     scc: &BTreeMap<Name, usize>,
-    clone_names: &HashMap<Name, Name>,
+    clone_names: &FxMap<Name, Name>,
     get_decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     next_var: &mut u32,
 ) -> FnBody {
@@ -1980,7 +1982,7 @@ fn rewrite_ho_clone_body(
                 ClosureSpecKey::ConstPap { const_name } => {
                     let cd = get_decl(const_name).expect("verified const pap");
                     let (prefix, _, cap_args) = extract_const_pap(&cd).expect("verified const pap");
-                    let mut vmap: HashMap<VarId, Arg> = HashMap::new();
+                    let mut vmap: FxMap<VarId, Arg> = FxMap::default();
                     let dummy_body = FnBody {
                         instrs: prefix,
                         term: Terminal::Unreachable,
@@ -2115,13 +2117,13 @@ fn rewrite_ho_clone_body(
 
 #[allow(clippy::too_many_arguments)]
 fn specialize_known_closures_round(
-    local_map: &mut HashMap<Name, Arc<Decl>>,
-    local_names: &mut HashSet<Name>,
-    all_local_names: &mut HashSet<Name>,
-    rewritten: &mut HashMap<Name, Decl>,
+    local_map: &mut FxMap<Name, Arc<Decl>>,
+    local_names: &mut FxSet<Name>,
+    all_local_names: &mut FxSet<Name>,
+    rewritten: &mut FxMap<Name, Decl>,
     clones: &mut Vec<Arc<Decl>>,
     cspec_counter: &mut usize,
-    cspec_cache: &mut HashMap<(Name, usize, ClosureSpecKey), Name>,
+    cspec_cache: &mut FxMap<(Name, usize, ClosureSpecKey), Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> Vec<Name> {
     let mut created_clones: Vec<Name> = Vec::new();
@@ -2145,18 +2147,18 @@ fn specialize_known_closures_round(
             continue;
         };
 
-        let mut use_counts = HashMap::new();
+        let mut use_counts = FxMap::default();
         count_all_var_uses_in_body(body, &mut use_counts);
 
         // Scan caller body for `Fap(callee, args)` where an owned closure argument is a known
         // single-use `LocalPap(g, cap_args)` or persistent `ConstPap(c)`!
-        let mut removed_paps: HashSet<VarId> = HashSet::new();
+        let mut removed_paps: FxSet<VarId> = FxSet::default();
         let mut changed = false;
         let new_body = rewrite_caller_ho_calls(
             body.clone(),
             &use_counts,
-            &HashMap::new(),
-            &HashMap::new(),
+            &FxMap::default(),
+            &FxMap::default(),
             local_map,
             local_names,
             all_local_names,
@@ -2196,23 +2198,23 @@ fn specialize_known_closures_round(
 #[allow(clippy::too_many_arguments)]
 fn rewrite_caller_ho_calls(
     b: FnBody,
-    use_counts: &HashMap<VarId, usize>,
-    outer_local_paps: &HashMap<VarId, (Name, Vec<VarId>)>,
-    outer_const_paps: &HashMap<VarId, Name>,
-    local_map: &mut HashMap<Name, Arc<Decl>>,
-    local_names: &mut HashSet<Name>,
-    all_local_names: &mut HashSet<Name>,
+    use_counts: &FxMap<VarId, usize>,
+    outer_local_paps: &FxMap<VarId, (Name, Vec<VarId>)>,
+    outer_const_paps: &FxMap<VarId, Name>,
+    local_map: &mut FxMap<Name, Arc<Decl>>,
+    local_names: &mut FxSet<Name>,
+    all_local_names: &mut FxSet<Name>,
     clones: &mut Vec<Arc<Decl>>,
     created_clones: &mut Vec<Name>,
     cspec_counter: &mut usize,
-    cspec_cache: &mut HashMap<(Name, usize, ClosureSpecKey), Name>,
+    cspec_cache: &mut FxMap<(Name, usize, ClosureSpecKey), Name>,
     lookup: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-    removed_paps: &mut HashSet<VarId>,
+    removed_paps: &mut FxSet<VarId>,
     changed: &mut bool,
 ) -> FnBody {
     let mut local_paps = outer_local_paps.clone();
     let mut const_paps = outer_const_paps.clone();
-    let mut declared_here: HashSet<VarId> = HashSet::new();
+    let mut declared_here: FxSet<VarId> = FxSet::default();
     let mut out = Vec::with_capacity(b.instrs.len());
 
     for i in b.instrs {
@@ -2362,7 +2364,7 @@ fn rewrite_caller_ho_calls(
                         let id = *cspec_counter;
                         *cspec_counter += 1;
                         let suffix = format!("_slean_cspec_{id}");
-                        let mut clone_names: HashMap<Name, Name> = HashMap::new();
+                        let mut clone_names: FxMap<Name, Name> = FxMap::default();
                         for h in scc.keys() {
                             clone_names.insert(h.clone(), h.str(&suffix));
                         }
@@ -2549,8 +2551,8 @@ fn jp_discriminates_param(ps: &[Param], jb: &FnBody) -> Option<usize> {
 
 fn kill_fresh_recursive(
     v: VarId,
-    fu: &mut HashSet<VarId>,
-    owned_children: &mut HashMap<VarId, Vec<VarId>>,
+    fu: &mut FxSet<VarId>,
+    owned_children: &mut FxMap<VarId, Vec<VarId>>,
 ) {
     fu.remove(&v);
     if let Some(children) = owned_children.remove(&v) {
@@ -2563,11 +2565,11 @@ fn kill_fresh_recursive(
 #[allow(clippy::too_many_arguments)]
 fn fold_kc_go(
     b: FnBody,
-    jp_counts: &HashMap<JoinPointId, usize>,
-    known: &mut HashMap<VarId, KnownCtorVal>,
-    fresh_unique: &mut HashSet<VarId>,
-    owned_children: &mut HashMap<VarId, Vec<VarId>>,
-    already_stored: &mut HashSet<VarId>,
+    jp_counts: &FxMap<JoinPointId, usize>,
+    known: &mut FxMap<VarId, KnownCtorVal>,
+    fresh_unique: &mut FxSet<VarId>,
+    owned_children: &mut FxMap<VarId, Vec<VarId>>,
+    already_stored: &mut FxSet<VarId>,
     jps: &mut ScopedJpMap<'_>,
     single_use_jps: &mut ScopedJpMap<'_>,
     next_var: &mut u32,
@@ -2581,10 +2583,10 @@ fn fold_kc_go(
     const MAX_INLINE_DEPTH: usize = 16;
 
     let mut out = Vec::with_capacity(b.instrs.len());
-    let mut aliases: HashMap<VarId, Arg> = HashMap::new();
-    let mut pending_inc_from_ctor: HashMap<VarId, (VarId, usize)> = HashMap::new();
+    let mut aliases: FxMap<VarId, Arg> = FxMap::default();
+    let mut pending_inc_from_ctor: FxMap<VarId, (VarId, usize)> = FxMap::default();
 
-    let kill_args = |fu: &mut HashSet<VarId>, oc: &mut HashMap<VarId, Vec<VarId>>, args: &[Arg]| {
+    let kill_args = |fu: &mut FxSet<VarId>, oc: &mut FxMap<VarId, Vec<VarId>>, args: &[Arg]| {
         for a in args {
             if let Arg::Var(v) = a {
                 kill_fresh_recursive(*v, fu, oc);
@@ -2609,9 +2611,9 @@ fn fold_kc_go(
         match i {
             Instr::Jdecl(j, ps, jb) => {
                 let mut inner_known = known.clone();
-                let mut inner_fu = HashSet::new();
-                let mut inner_oc = HashMap::new();
-                let mut inner_as = HashSet::new();
+                let mut inner_fu = FxSet::default();
+                let mut inner_oc = FxMap::default();
+                let mut inner_as = FxSet::default();
                 for p in &ps {
                     inner_known.remove(&p.x);
                 }
@@ -2885,7 +2887,7 @@ fn fold_kc_go(
                 *fold_budget -= 1;
                 *changed = true;
                 let jb_fresh = alpha_rename_body(jb, next_var, next_jp);
-                let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
+                let map: FxMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                 let jb_sub = subst_vars(&jb_fresh, &map);
                 let jb_folded = fold_kc_go(
                     jb_sub,
@@ -2941,7 +2943,7 @@ fn fold_kc_go(
                     combined_arm.instrs = pre;
                 }
                 let arm_fresh = alpha_rename_body(&combined_arm, next_var, next_jp);
-                let map: HashMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
+                let map: FxMap<VarId, Arg> = ps.iter().map(|p| p.x).zip(args).collect();
                 let arm_sub = subst_vars(&arm_fresh, &map);
                 let arm_folded = fold_kc_go(
                     arm_sub,
@@ -3066,7 +3068,7 @@ fn fold_kc_go(
 /// folded across a join-point boundary) when `w` is dead after `dec w`.
 fn cleanup_single_field_ctor_dec(b: FnBody) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
-    let mut ctors: HashMap<VarId, (usize, VarId)> = HashMap::new();
+    let mut ctors: FxMap<VarId, (usize, VarId)> = FxMap::default();
     for i in b.instrs {
         match i {
             Instr::Vdecl(x, ty, Expr::Ctor(ci, args))
@@ -3148,12 +3150,12 @@ fn body_mentions_var(b: &FnBody, v: VarId) -> bool {
 }
 
 fn prune_dead_jps(b: FnBody) -> FnBody {
-    let mut counts: HashMap<JoinPointId, usize> = HashMap::new();
+    let mut counts: FxMap<JoinPointId, usize> = FxMap::default();
     count_jmps(&b, &mut counts);
     prune_jps_go(b, &counts)
 }
 
-fn count_jmps(b: &FnBody, counts: &mut HashMap<JoinPointId, usize>) {
+fn count_jmps(b: &FnBody, counts: &mut FxMap<JoinPointId, usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
             count_jmps(jb, counts);
@@ -3170,7 +3172,7 @@ fn count_jmps(b: &FnBody, counts: &mut HashMap<JoinPointId, usize>) {
     }
 }
 
-fn prune_jps_go(b: FnBody, counts: &HashMap<JoinPointId, usize>) -> FnBody {
+fn prune_jps_go(b: FnBody, counts: &FxMap<JoinPointId, usize>) -> FnBody {
     let instrs = b
         .instrs
         .into_iter()
@@ -3277,16 +3279,16 @@ fn check_strict_tail_rec(b: &FnBody, me: &Name) -> (usize, bool) {
 /// `root_var` inside `body`. Returns `None` if `root_var` has no unpackable `Ctor`/`Box` shape.
 fn infer_state_tree(body: &FnBody, root_var: VarId, root_ty: &IrType) -> Option<StateTree> {
     // Collect `proj_kids[v][k] = proj_var` and `unbox_ty[v] = scalar_ty` and `ctor_info_for_size`.
-    let mut proj_kids: HashMap<VarId, HashMap<u32, (VarId, IrType)>> = HashMap::new();
-    let mut unbox_tys: HashMap<VarId, HashSet<IrType>> = HashMap::new();
-    let mut ctor_by_arity: HashMap<u32, CtorInfo> = HashMap::new();
+    let mut proj_kids: FxMap<VarId, FxMap<u32, (VarId, IrType)>> = FxMap::default();
+    let mut unbox_tys: FxMap<VarId, FxSet<IrType>> = FxMap::default();
+    let mut ctor_by_arity: FxMap<u32, CtorInfo> = FxMap::default();
     let mut prod_ctor: Option<CtorInfo> = None;
 
     fn scan(
         b: &FnBody,
-        proj_kids: &mut HashMap<VarId, HashMap<u32, (VarId, IrType)>>,
-        unbox_tys: &mut HashMap<VarId, HashSet<IrType>>,
-        ctor_by_arity: &mut HashMap<u32, CtorInfo>,
+        proj_kids: &mut FxMap<VarId, FxMap<u32, (VarId, IrType)>>,
+        unbox_tys: &mut FxMap<VarId, FxSet<IrType>>,
+        ctor_by_arity: &mut FxMap<u32, CtorInfo>,
         prod_ctor: &mut Option<CtorInfo>,
     ) {
         for i in &b.instrs {
@@ -3331,9 +3333,9 @@ fn infer_state_tree(body: &FnBody, root_var: VarId, root_ty: &IrType) -> Option<
         v: VarId,
         ty: &IrType,
         depth: usize,
-        proj_kids: &HashMap<VarId, HashMap<u32, (VarId, IrType)>>,
-        unbox_tys: &HashMap<VarId, HashSet<IrType>>,
-        ctor_by_arity: &HashMap<u32, CtorInfo>,
+        proj_kids: &FxMap<VarId, FxMap<u32, (VarId, IrType)>>,
+        unbox_tys: &FxMap<VarId, FxSet<IrType>>,
+        ctor_by_arity: &FxMap<u32, CtorInfo>,
         prod_ctor: &Option<CtorInfo>,
     ) -> StateTree {
         if depth >= 8 {
@@ -3413,9 +3415,9 @@ enum VObj {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct VState {
-    heap: HashMap<VarId, VObj>,
-    aliases: HashMap<VarId, Arg>,
-    const_u8: HashMap<VarId, u8>,
+    heap: FxMap<VarId, VObj>,
+    aliases: FxMap<VarId, Arg>,
+    const_u8: FxMap<VarId, u8>,
 }
 
 impl VState {
@@ -3678,10 +3680,10 @@ struct LoopLowerCx<'a> {
     worker_name: &'a Name,
     state_idx: usize,
     tree: &'a StateTree,
-    virtual_ctors: HashSet<(u32, u32)>, // `(cidx, size)` layouts safe to virtualize (from `tree`)
-    jp_defs: HashMap<JoinPointId, (Vec<Param>, FnBody)>,
+    virtual_ctors: FxSet<(u32, u32)>, // `(cidx, size)` layouts safe to virtualize (from `tree`)
+    jp_defs: FxMap<JoinPointId, (Vec<Param>, FnBody)>,
     /// Shared (non-inlined) JPs already lowered under a recorded `VState` snapshot.
-    shared_jp_states: HashMap<JoinPointId, VState>,
+    shared_jp_states: FxMap<JoinPointId, VState>,
     next_var: u32,
     next_jp: u32,
     tail_rewrites: usize,
@@ -3689,7 +3691,7 @@ struct LoopLowerCx<'a> {
     failed: bool,
 }
 
-fn collect_tree_ctors(tree: &StateTree, set: &mut HashSet<(u32, u32)>) {
+fn collect_tree_ctors(tree: &StateTree, set: &mut FxSet<(u32, u32)>) {
     if let StateTree::Ctor { info, fields } = tree {
         set.insert((info.cidx, info.size));
         for f in fields {
@@ -3736,7 +3738,7 @@ impl<'a> LoopLowerCx<'a> {
                         instrs: b.instrs[idx + 1..].to_vec(),
                         term: b.term.clone(),
                     };
-                    let mut jc = HashMap::new();
+                    let mut jc = FxMap::default();
                     count_jmps(&rest, &mut jc);
                     let uses = jc.get(j).copied().unwrap_or(0);
                     if uses == 0 {
@@ -4204,9 +4206,9 @@ fn try_unpack_tail_loop(d: &Decl) -> Option<(Decl, Decl)> {
 
     // Initialize `VState` with virtual `tree` rooted at `params[state_idx].x`.
     let mut vstate = VState {
-        heap: HashMap::new(),
-        aliases: HashMap::new(),
-        const_u8: HashMap::new(),
+        heap: FxMap::default(),
+        aliases: FxMap::default(),
+        const_u8: FxMap::default(),
     };
     let mut cursor = 0usize;
     let root_virt = build_virtual_tree(&tree, &leaf_vars, &mut cursor, &mut next_var, &mut vstate);
@@ -4214,7 +4216,7 @@ fn try_unpack_tail_loop(d: &Decl) -> Option<(Decl, Decl)> {
         .aliases
         .insert(params[state_idx].x, Arg::Var(root_virt));
 
-    let mut virtual_ctors = HashSet::new();
+    let mut virtual_ctors = FxSet::default();
     collect_tree_ctors(&tree, &mut virtual_ctors);
 
     let mut cx = LoopLowerCx {
@@ -4223,8 +4225,8 @@ fn try_unpack_tail_loop(d: &Decl) -> Option<(Decl, Decl)> {
         state_idx,
         tree: &tree,
         virtual_ctors,
-        jp_defs: HashMap::new(),
-        shared_jp_states: HashMap::new(),
+        jp_defs: FxMap::default(),
+        shared_jp_states: FxMap::default(),
         next_var,
         next_jp,
         tail_rewrites: 0,
@@ -4376,7 +4378,7 @@ fn analyze_self_tail_calls(
     (tail, non_tail)
 }
 
-fn collect_scalar_lits(b: &FnBody, lits: &mut HashMap<VarId, PureScalarLit>) {
+fn collect_scalar_lits(b: &FnBody, lits: &mut FxMap<VarId, PureScalarLit>) {
     for instr in &b.instrs {
         match instr {
             Instr::Jdecl(_, _, jb) => collect_scalar_lits(jb, lits),
@@ -4402,11 +4404,11 @@ fn collect_scalar_lits(b: &FnBody, lits: &mut HashMap<VarId, PureScalarLit>) {
 fn collect_hoistable_pure_calls(
     self_name: &Name,
     b: &FnBody,
-    inv_params: &HashSet<VarId>,
-    lits: &HashMap<VarId, PureScalarLit>,
+    inv_params: &FxSet<VarId>,
+    lits: &FxMap<VarId, PureScalarLit>,
     facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
     out: &mut Vec<LicmCallKey>,
-    seen: &mut HashSet<LicmCallKey>,
+    seen: &mut FxSet<LicmCallKey>,
 ) {
     const MAX_HOISTED: usize = 8;
     for instr in &b.instrs {
@@ -4463,11 +4465,11 @@ fn rewrite_licm_worker_body(
     self_name: &Name,
     worker_name: &Name,
     b: &FnBody,
-    inv_params: &HashSet<VarId>,
-    lits: &HashMap<VarId, PureScalarLit>,
-    key_to_param: &HashMap<LicmCallKey, VarId>,
+    inv_params: &FxSet<VarId>,
+    lits: &FxMap<VarId, PureScalarLit>,
+    key_to_param: &FxMap<LicmCallKey, VarId>,
     hoisted_params: &[VarId],
-    var_map: &mut HashMap<VarId, Arg>,
+    var_map: &mut FxMap<VarId, Arg>,
 ) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     let len = b.instrs.len();
@@ -4598,15 +4600,15 @@ fn try_hoist_pure_loop_calls(
     if tail == 0 || non_tail > 0 {
         return None;
     }
-    let inv_params: HashSet<VarId> = params
+    let inv_params: FxSet<VarId> = params
         .iter()
         .zip(&inv_mask)
         .filter_map(|(p, &inv)| inv.then_some(p.x))
         .collect();
-    let mut lits = HashMap::new();
+    let mut lits = FxMap::default();
     collect_scalar_lits(body, &mut lits);
     let mut hoisted = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = FxSet::default();
     collect_hoistable_pure_calls(
         name,
         body,
@@ -4624,7 +4626,7 @@ fn try_hoist_pure_loop_calls(
     let (mut next_var, _) = recompute_max_ids(params, body);
     let mut worker_params = params.clone();
     let mut hoisted_param_ids = Vec::with_capacity(hoisted.len());
-    let mut key_to_param = HashMap::with_capacity(hoisted.len());
+    let mut key_to_param = FxMap::with_capacity_and_hasher(hoisted.len(), Default::default());
     for key in &hoisted {
         next_var += 1;
         let hp = next_var;
@@ -4637,7 +4639,7 @@ fn try_hoist_pure_loop_calls(
         key_to_param.insert(key.clone(), hp);
     }
 
-    let mut var_map = HashMap::new();
+    let mut var_map = FxMap::default();
     let raw_worker_body = rewrite_licm_worker_body(
         name,
         &worker_name,
@@ -4766,12 +4768,12 @@ struct ConstSpecKey {
 /// nullary `Ctor` for `p_k` (folding the dead branch away).
 fn specialize_const_args(
     funcs: &[Arc<Decl>],
-    local_map: &HashMap<Name, Arc<Decl>>,
-    local_names: &HashSet<Name>,
-) -> (HashMap<Name, Decl>, Vec<Arc<Decl>>) {
+    local_map: &FxMap<Name, Arc<Decl>>,
+    local_names: &FxSet<Name>,
+) -> (FxMap<Name, Decl>, Vec<Arc<Decl>>) {
     // Step 1: Identify candidate `(callee, param_idx)` where `callee` is medium-sized (<= 120
     // instrs, not tiny enough to already inline, not `_boxed`) and branches directly on `param`.
-    let mut branch_params: HashMap<Name, HashSet<usize>> = HashMap::new();
+    let mut branch_params: FxMap<Name, FxSet<usize>> = FxMap::default();
     for name in local_names {
         if should_skip_caller(name) {
             continue;
@@ -4786,20 +4788,20 @@ fn specialize_const_args(
         if sz == 0 || sz > 120 {
             continue;
         }
-        let mut set = HashSet::new();
+        let mut set = FxSet::default();
         collect_cased_params(body, params, &mut set);
         if !set.is_empty() {
             branch_params.insert(name.clone(), set);
         }
     }
     if branch_params.is_empty() {
-        return (HashMap::new(), Vec::new());
+        return (FxMap::default(), Vec::new());
     }
 
     // Step 2: Scan call sites across the module for constant `u8`/nullary-ctor args hitting a
     // `branch_params` slot.
-    let mut specs: HashMap<ConstSpecKey, Name> = HashMap::new();
-    let mut clones_per_fn: HashMap<Name, usize> = HashMap::new();
+    let mut specs: FxMap<ConstSpecKey, Name> = FxMap::default();
+    let mut clones_per_fn: FxMap<Name, usize> = FxMap::default();
     for d in funcs {
         let name = d.name();
         if should_skip_caller(name) {
@@ -4809,7 +4811,7 @@ fn specialize_const_args(
         let Decl::Fdecl { body, .. } = &**cur else {
             continue;
         };
-        let mut consts = HashMap::new();
+        let mut consts = FxMap::default();
         find_const_calls(
             body,
             &mut consts,
@@ -4819,7 +4821,7 @@ fn specialize_const_args(
         );
     }
     if specs.is_empty() {
-        return (HashMap::new(), Vec::new());
+        return (FxMap::default(), Vec::new());
     }
 
     // Step 3: Materialize each specialized clone (folding the constant `Case`!).
@@ -4828,7 +4830,7 @@ fn specialize_const_args(
         let Some(d) = local_map.get(&key.callee) else {
             continue;
         };
-        let Some(mut cloned) = clone_decl(d, clone_name.clone(), &HashMap::new()) else {
+        let Some(mut cloned) = clone_decl(d, clone_name.clone(), &FxMap::default()) else {
             continue;
         };
         if let Decl::Fdecl {
@@ -4846,7 +4848,7 @@ fn specialize_const_args(
     }
 
     // Step 4: Redirect matching call sites in module functions.
-    let mut rewritten = HashMap::new();
+    let mut rewritten = FxMap::default();
     for d in funcs {
         let name = d.name();
         if should_skip_caller(name) {
@@ -4863,7 +4865,7 @@ fn specialize_const_args(
         else {
             continue;
         };
-        let mut consts = HashMap::new();
+        let mut consts = FxMap::default();
         let (nb, ch) = redirect_const_calls(body, &mut consts, &specs);
         if ch {
             rewritten.insert(
@@ -4882,7 +4884,7 @@ fn specialize_const_args(
     (rewritten, clones)
 }
 
-fn collect_cased_params(b: &FnBody, params: &[Param], out: &mut HashSet<usize>) {
+fn collect_cased_params(b: &FnBody, params: &[Param], out: &mut FxSet<usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
             collect_cased_params(jb, params, out);
@@ -4898,7 +4900,7 @@ fn collect_cased_params(b: &FnBody, params: &[Param], out: &mut HashSet<usize>) 
     }
 }
 
-fn record_const_vdecl(x: VarId, e: &Expr, consts: &mut HashMap<VarId, u8>) {
+fn record_const_vdecl(x: VarId, e: &Expr, consts: &mut FxMap<VarId, u8>) {
     match e {
         Expr::Lit(LitVal::Num(Nat::Small(n)), _) if *n <= 255 => {
             consts.insert(x, *n as u8);
@@ -4914,10 +4916,10 @@ fn record_const_vdecl(x: VarId, e: &Expr, consts: &mut HashMap<VarId, u8>) {
 
 fn find_const_calls(
     b: &FnBody,
-    consts: &mut HashMap<VarId, u8>,
-    branch_params: &HashMap<Name, HashSet<usize>>,
-    specs: &mut HashMap<ConstSpecKey, Name>,
-    clones_per_fn: &mut HashMap<Name, usize>,
+    consts: &mut FxMap<VarId, u8>,
+    branch_params: &FxMap<Name, FxSet<usize>>,
+    specs: &mut FxMap<ConstSpecKey, Name>,
+    clones_per_fn: &mut FxMap<Name, usize>,
 ) {
     for i in &b.instrs {
         match i {
@@ -4969,8 +4971,8 @@ fn find_const_calls(
 
 fn redirect_const_calls(
     b: &FnBody,
-    consts: &mut HashMap<VarId, u8>,
-    specs: &HashMap<ConstSpecKey, Name>,
+    consts: &mut FxMap<VarId, u8>,
+    specs: &FxMap<ConstSpecKey, Name>,
 ) -> (FnBody, bool) {
     let mut out = Vec::with_capacity(b.instrs.len());
     let mut changed = false;
@@ -5254,10 +5256,11 @@ mod tests {
         );
 
         let funcs = vec![caller];
-        let helper_map: HashMap<Name, Arc<Decl>> = [(helper.name().clone(), helper)].into();
+        let helper_map: FxMap<Name, Arc<Decl>> =
+            FxMap::from_iter([(helper.name().clone(), helper)]);
         let plan = optimize_module(
             &funcs,
-            &HashSet::new(),
+            &FxSet::default(),
             &|n| helper_map.get(n).cloned(),
             &|_| None,
         );
@@ -5476,7 +5479,7 @@ mod tests {
         );
 
         let funcs = vec![loop_fn];
-        let plan = optimize_module(&funcs, &HashSet::new(), &|_| None, &|_| None);
+        let plan = optimize_module(&funcs, &FxSet::default(), &|_| None, &|_| None);
 
         let worker = plan
             .clones
@@ -5536,7 +5539,7 @@ mod tests {
             },
         );
         let funcs = vec![non_tail];
-        let plan = optimize_module(&funcs, &HashSet::new(), &|_| None, &|_| None);
+        let plan = optimize_module(&funcs, &FxSet::default(), &|_| None, &|_| None);
         assert!(
             plan.clones.is_empty(),
             "negative control: non-tail recursion must NOT produce _slean_loop"
@@ -5635,7 +5638,7 @@ mod tests {
                 None
             }
         };
-        let plan = optimize_module(&[loop_fn], &HashSet::new(), &|_| None, &facts);
+        let plan = optimize_module(&[loop_fn], &FxSet::default(), &|_| None, &facts);
         let worker = plan
             .clones
             .iter()
@@ -5799,7 +5802,7 @@ mod tests {
         ];
         let lookup =
             |n: &Name| -> Option<Arc<Decl>> { all.iter().find(|d| d.name() == n).cloned() };
-        let plan = optimize_module(&all, &HashSet::new(), &lookup, &|_| None);
+        let plan = optimize_module(&all, &FxSet::default(), &lookup, &|_| None);
         let rw_full = plan
             .rewritten
             .get(&Name::from_dotted("Test.callerFull"))
@@ -5895,7 +5898,7 @@ mod tests {
                         .cloned()
                 })
         };
-        let plan_r53 = optimize_module(&local_only, &HashSet::new(), &ext_lookup, &|_| None);
+        let plan_r53 = optimize_module(&local_only, &FxSet::default(), &ext_lookup, &|_| None);
         assert!(
             !plan_r53
                 .rewritten
@@ -6240,7 +6243,7 @@ mod tests {
         );
         let all = vec![lam_base, lam_boxed, loop_a, loop_b, esc_loop, caller];
         let lookup = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
-        let plan = optimize_module(&all, &HashSet::new(), &lookup, &|_| None);
+        let plan = optimize_module(&all, &FxSet::default(), &lookup, &|_| None);
 
         let b_clone = plan
             .clones
@@ -6418,7 +6421,7 @@ mod tests {
         );
         let all = vec![lam, caller];
         let lookup = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
-        let plan = optimize_module(&all, &HashSet::new(), &lookup, &|_| None);
+        let plan = optimize_module(&all, &FxSet::default(), &lookup, &|_| None);
         if let Some(Decl::Fdecl { body, .. }) =
             plan.rewritten.get(&Name::from_dotted("Test.r64bCaller"))
         {

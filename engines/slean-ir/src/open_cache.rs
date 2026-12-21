@@ -4,7 +4,8 @@
 //! one file never waits behind another file being opened, and threads asking for the same file
 //! wait for the one opening it rather than opening it again.
 
-use std::collections::{HashMap, VecDeque};
+use crate::code::FxMap;
+use std::collections::VecDeque;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
@@ -16,7 +17,7 @@ pub(crate) struct OpenCache<K, I, T> {
 }
 
 struct Inner<K, I, T> {
-    entries: HashMap<K, Entry<I, T>>,
+    entries: FxMap<K, Entry<I, T>>,
     /// The values used last, at most `keep`, the most recent last.
     kept: VecDeque<Arc<T>>,
     /// How many entries the last sweep of closed values left ([`Inner::sweep`]).
@@ -67,7 +68,7 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
         let slot = {
             let mut guard = self.lock();
             let inner = guard.get_or_insert_with(|| Inner {
-                entries: HashMap::new(),
+                entries: FxMap::default(),
                 kept: VecDeque::new(),
                 swept: 0,
             });

@@ -12,7 +12,7 @@
 //! [`Jit`] compiles into the running process and registers the functions under their C
 //! symbols, where the interpreter's native lookup finds them.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::sync::Arc;
 
 use cranelift_codegen::Context;
@@ -280,7 +280,7 @@ fn hot_batch(
 ) -> Result<Option<(usize, usize)>, String> {
     let mut names: Vec<Name> = Vec::new();
     let mut size = 0;
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::code::FxSet::default();
     let mut claims = Claims(Vec::new());
     let mut in_batch = crate::code::FxSet::default();
     let mut work = vec![code.name.clone()];
@@ -363,7 +363,7 @@ fn hot_batch(
             return Err(e);
         }
     };
-    let addr: HashMap<Name, usize> = compiled.into_iter().collect();
+    let addr: FxMap<Name, usize> = compiled.into_iter().collect();
     // Every entry slot first: quick code calls its own batch through them, and none of it runs
     // before its `Code::jit` is set below.
     for n in &names {
@@ -527,7 +527,7 @@ fn tier_up(f: FnId) -> bool {
     let r = compile_batch(env, &batch.names, batch.size, false);
     let line = match r {
         Ok((jit, compiled)) => {
-            let addr: HashMap<Name, usize> = compiled.into_iter().collect();
+            let addr: FxMap<Name, usize> = compiled.into_iter().collect();
             for n in &batch.names {
                 let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
                     continue;
@@ -936,10 +936,10 @@ pub struct Jit {
     fctx: FunctionBuilderContext,
     env: Arc<dyn JitEnv>,
     /// Functions declared in the module, by symbol.
-    funcs: HashMap<String, FuncId>,
-    rt: HashMap<&'static str, FuncId>,
+    funcs: FxMap<String, FuncId>,
+    rt: FxMap<&'static str, FuncId>,
     /// Functions defined by this compiler, with their symbols and declarations.
-    defined: HashMap<FnId, (FuncId, String)>,
+    defined: FxMap<FnId, (FuncId, String)>,
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
     /// of the shared helpers ([`rc_inline_for`]: large JIT batches).
     inline_rc: bool,
@@ -957,23 +957,23 @@ pub struct Jit {
     throw_helper: Option<(FuncId, bool)>,
     /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
     /// declared where a function first needs one, and whether defined yet.
-    tail_helpers: HashMap<usize, (FuncId, bool)>,
+    tail_helpers: FxMap<usize, (FuncId, bool)>,
     /// spec 046 FR3: the unit's functions returning a constructor in registers: their internal
     /// entries and layouts.
-    mv: HashMap<FnId, (FuncId, Arc<crate::conv::mv::Layout>)>,
+    mv: FxMap<FnId, (FuncId, Arc<crate::conv::mv::Layout>)>,
     /// spec 046 FR3: the layout the function being defined returns in registers (it is an internal
     /// entry), if any.
     mv_returns: Option<Arc<crate::conv::mv::Layout>>,
     /// spec 046 FR7: the unit's persistent closures capturing nothing, by function.
-    static_closures: HashMap<FuncId, DataId>,
+    static_closures: FxMap<FuncId, DataId>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
-    stack_ctors: std::collections::HashSet<VarId>,
+    stack_ctors: crate::code::FxSet<VarId>,
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
     /// checked exclusive where they die.
-    stack_checks: std::collections::HashSet<VarId>,
+    stack_checks: crate::code::FxSet<VarId>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
-    alloc_charges: std::collections::HashSet<VarId>,
+    alloc_charges: crate::code::FxSet<VarId>,
     /// Whole-program single-threadedness flag (no `Task` / `UV` / unknown extern reachable from
     /// `main` or module `[init]`s): drops MT `slow`/`atomic` (`lock xadd`) paths in `inc`/`dec`.
     single_threaded: bool,
@@ -1322,17 +1322,17 @@ impl Jit {
             },
             fctx: FunctionBuilderContext::new(),
             env,
-            funcs: HashMap::new(),
-            rt: HashMap::new(),
-            defined: HashMap::new(),
+            funcs: FxMap::default(),
+            rt: FxMap::default(),
+            defined: FxMap::default(),
             inline_rc: true,
             counts_runs: quick,
             counter: None,
             hb_helper: None,
             throw_helper: None,
-            static_closures: HashMap::new(),
-            tail_helpers: HashMap::new(),
-            mv: HashMap::new(),
+            static_closures: FxMap::default(),
+            tail_helpers: FxMap::default(),
+            mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
@@ -1657,10 +1657,10 @@ impl Jit {
         todo: &[Arc<Decl>],
     ) -> Vec<(
         Option<Decl>,
-        std::collections::HashSet<VarId>,
-        std::collections::HashSet<VarId>,
+        crate::code::FxSet<VarId>,
+        crate::code::FxSet<VarId>,
     )> {
-        let batch: std::collections::HashSet<&Name> = todo.iter().map(|d| d.name()).collect();
+        let batch: crate::code::FxSet<&Name> = todo.iter().map(|d| d.name()).collect();
         let lookup = |f: &Name| -> Option<Arc<Decl>> {
             if batch.contains(f) {
                 self.decl(f)
@@ -1916,7 +1916,7 @@ impl Jit {
     /// (local to the unit: only its own calls reach them).
     pub(super) fn declare_mv(
         &mut self,
-        plans: HashMap<Name, crate::conv::mv::Layout>,
+        plans: FxMap<Name, crate::conv::mv::Layout>,
     ) -> Result<(), String> {
         for (n, layout) in plans {
             let Some(d) = self.decl(&n) else { continue };
@@ -2016,21 +2016,21 @@ impl Jit {
             let mut t = Translator {
                 jit: self,
                 b,
-                vars: HashMap::new(),
+                vars: FxMap::default(),
                 self_id: intern(name),
                 params: params.clone(),
                 header: None,
-                callees: HashMap::new(),
-                defs: HashMap::new(),
+                callees: FxMap::default(),
+                defs: FxMap::default(),
                 facts: Facts::default(),
                 ranges,
                 versions,
                 hb: 0,
                 versioned: 0,
                 virt,
-                multi: HashMap::new(),
-                gvs: HashMap::new(),
-                frefs: HashMap::new(),
+                multi: FxMap::default(),
+                gvs: FxMap::default(),
+                frefs: FxMap::default(),
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -2315,14 +2315,14 @@ fn fde_offsets(eh: &[u8]) -> Vec<usize> {
 struct Translator<'a, 'b> {
     jit: &'b mut Jit,
     b: FunctionBuilder<'a>,
-    vars: HashMap<VarId, (Variable, ir::Type)>,
+    vars: FxMap<VarId, (Variable, ir::Type)>,
     self_id: FnId,
     params: Vec<Param>,
     /// The block a self tail call jumps to.
     header: Option<ir::Block>,
-    callees: HashMap<Name, Callee>,
+    callees: FxMap<Name, Callee>,
     /// The definitions of the function's variables that versioning reads (spec 015 FR46).
-    defs: HashMap<VarId, NatDef>,
+    defs: FxMap<VarId, NatDef>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
     /// spec 047 FR3: the ranges of the function's natural numbers.
@@ -2338,16 +2338,16 @@ struct Translator<'a, 'b> {
     versioned: usize,
     /// spec 046 FR3: the constructors this function returns in registers (an internal entry's),
     /// never allocated.
-    virt: std::collections::HashSet<VarId>,
+    virt: crate::code::FxSet<VarId>,
     /// spec 046 FR3: the values held in registers rather than as objects: those constructors, and
     /// the results of calls of internal entries that are only taken apart; their tag and fields.
-    multi: HashMap<VarId, (ir::Value, Vec<ir::Value>)>,
+    multi: FxMap<VarId, (ir::Value, Vec<ir::Value>)>,
     /// spec 015 FR57: each data object's and function's reference in the function being built,
     /// declared once ([`Translator::data_addr`], [`Translator::func_ref`]), so that every read of
     /// one symbol's address is one value: a reference declared per read made each read's address a
     /// value of its own, which the optimizer hoisted out of the function's loop one by one.
-    gvs: HashMap<cranelift_module::DataId, ir::GlobalValue>,
-    frefs: HashMap<FuncId, ir::FuncRef>,
+    gvs: FxMap<cranelift_module::DataId, ir::GlobalValue>,
+    frefs: FxMap<FuncId, ir::FuncRef>,
 }
 
 /// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
@@ -2371,7 +2371,7 @@ fn ranges_of(
         .map(|f| f.param_ranges())
         .unwrap_or_default();
     // Each callee's facts once (the analysis visits a call once per round).
-    let seen = std::cell::RefCell::new(HashMap::<Name, Option<Arc<facts::DeclFacts>>>::new());
+    let seen = std::cell::RefCell::new(FxMap::<Name, Option<Arc<facts::DeclFacts>>>::default());
     let ret_of = |f: &Name, args: &[Range]| {
         let d = seen
             .borrow_mut()
@@ -2395,7 +2395,7 @@ fn ranges_of(
 }
 
 /// Join points in scope: their block and parameters.
-type JpScope = HashMap<JoinPointId, (ir::Block, Vec<VarId>)>;
+type JpScope = FxMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
 /// What the code knows of its variables where it runs: a block's, inherited by the blocks it
 /// queues.
@@ -2405,23 +2405,23 @@ struct Facts {
     /// `ExplicitRC.addDec`), with that constructor's number of object fields: one a heap
     /// constructor made (`ctor`, `reuse`), and a `case`'s discriminant in its constructor's
     /// alternative.
-    ctors: HashMap<VarId, u32>,
+    ctors: FxMap<VarId, u32>,
     /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
     /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
-    small: HashMap<VarId, u64>,
+    small: FxMap<VarId, u64>,
     /// spec 047 FR11: the ranges a case alternative knows of its comparison's operands, over the
     /// function's ([`Translator::ranges`]).
-    ranges: HashMap<VarId, crate::facts::Range>,
+    ranges: FxMap<VarId, crate::facts::Range>,
     /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
     /// and initializer), read where they are used rather than where they are bound.
-    consts: HashMap<VarId, Name>,
+    consts: FxMap<VarId, Name>,
     /// spec 015 FR49: the small numbers this code boxed, each with the value it boxed, which their
     /// unboxing ([`Translator::unbox_small`]) gives back rather than shifting the box.
-    unboxed: HashMap<ir::Value, ir::Value>,
+    unboxed: FxMap<ir::Value, ir::Value>,
     /// spec 015 FR49: the declared variables whose value is such a box, with the value it boxed:
     /// read in another block, a variable comes back as a new value (the block's parameter until
     /// the block is sealed), which [`Translator::get`] makes known as the same box.
-    boxed_vars: HashMap<VarId, ir::Value>,
+    boxed_vars: FxMap<VarId, ir::Value>,
 }
 
 /// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
@@ -2862,7 +2862,7 @@ impl Translator<'_, '_> {
             self.count_run(counter);
         }
         let mut work: Vec<(ir::Block, &FnBody, JpScope, Facts)> = Vec::new();
-        self.body(body, JpScope::new(), Facts::default(), &mut work)?;
+        self.body(body, JpScope::default(), Facts::default(), &mut work)?;
         while let Some((blk, b, scope, facts)) = work.pop() {
             self.b.switch_to_block(blk);
             self.body(b, scope, facts, &mut work)?;
@@ -3309,7 +3309,7 @@ impl Translator<'_, '_> {
                     if runs.len() <= MAX_RANGE_CHECKS + 1 {
                         for &(last, blk) in &runs[..runs.len() - 1] {
                             let next = self.b.create_block();
-                            let within = self.b.ins().icmp_imm(
+                            let within = self.b.ins().icmp_imm_u(
                                 IntCC::UnsignedLessThanOrEqual,
                                 tag,
                                 last as i64,
@@ -5033,12 +5033,12 @@ mod case_tests {
     #[test]
     fn tags_going_to_one_block_are_one_run() {
         let (a, b, c) = (ir::Block::new(1), ir::Block::new(2), ir::Block::new(3));
-        let entries: HashMap<u128, ir::Block> = [(0, a), (1, a), (2, b), (3, b), (4, b)]
+        let entries: FxMap<u128, ir::Block> = [(0, a), (1, a), (2, b), (3, b), (4, b)]
             .into_iter()
             .collect();
         assert_eq!(tag_runs(&entries, c), vec![(1, a), (4, b), (u128::MAX, c)]);
         // A gap goes to the default, merged with a run of the default's own block.
-        let entries: HashMap<u128, ir::Block> = [(1, a), (3, c), (4, b)].into_iter().collect();
+        let entries: FxMap<u128, ir::Block> = [(1, a), (3, c), (4, b)].into_iter().collect();
         assert_eq!(
             tag_runs(&entries, c),
             vec![(0, c), (1, a), (3, c), (4, b), (u128::MAX, c)]
@@ -5717,12 +5717,12 @@ mod test_env {
     /// An environment holding a few declarations, nothing else: what the JIT's tests compile.
     /// Each declaration's code is made once, so what the JIT records on it is there for the test.
     pub(super) struct Decls(
-        HashMap<Name, Arc<Decl>>,
-        std::sync::Mutex<HashMap<FnId, Arc<Code>>>,
+        FxMap<Name, Arc<Decl>>,
+        std::sync::Mutex<FxMap<FnId, Arc<Code>>>,
     );
 
     impl Decls {
-        pub(super) fn new(decls: HashMap<Name, Arc<Decl>>) -> Self {
+        pub(super) fn new(decls: FxMap<Name, Arc<Decl>>) -> Self {
             Decls(decls, Default::default())
         }
     }
@@ -5862,7 +5862,7 @@ mod extern_boxed_tests {
         // `lean_` and `slean_` names in this file).
         abi::register_symbol("extern_test_add_small", add_small as *const () as usize);
         abi::register_symbol("extern_test_size_and", size_and as *const () as usize);
-        let mut decls = HashMap::new();
+        let mut decls = FxMap::default();
         decls.extend(extern_and_boxed(
             "Init.TestExt.add",
             "extern_test_add_small",
@@ -5974,7 +5974,7 @@ mod release_order_tests {
     }
 
     /// The unboxed entry of `name`, compiled just in time from `decls`.
-    fn compiled(decls: &HashMap<Name, Arc<Decl>>, name: &str) -> usize {
+    fn compiled(decls: &FxMap<Name, Arc<Decl>>, name: &str) -> usize {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls.clone()));
         let code = env.code(intern(&Name::from_dotted(name))).unwrap();
         compile_hot(env, &code, &Default::default());
@@ -5996,7 +5996,7 @@ mod release_order_tests {
         // SAFETY: the loaded runtime's function, which takes no arguments, run once.
         INIT.call_once(|| unsafe { abi::lean_initialize_runtime_module() });
         let uset = Name::from_dotted("T.uset");
-        let mut decls = HashMap::new();
+        let mut decls = FxMap::default();
         decls.insert(
             uset.clone(),
             Arc::new(Decl::Extern {

@@ -27,7 +27,7 @@ pub struct PackSrc {
     key: usize,
     /// spec 047 FR1: the constant rows by their names' hashes, for a pack without an INDEX (a
     /// module pack), made once a declaration's facts are asked for.
-    const_hashes: std::sync::OnceLock<std::collections::HashMap<u64, Vec<u32>>>,
+    const_hashes: std::sync::OnceLock<crate::code::FxMap<u64, Vec<u32>>>,
 }
 
 /// A mapped pack file, as the pack's bytes.
@@ -174,7 +174,7 @@ impl PackSrc {
             Ok(index) => index.consts(h).collect(),
             Err(_) => {
                 let by_hash = self.const_hashes.get_or_init(|| {
-                    let mut m: std::collections::HashMap<u64, Vec<u32>> = Default::default();
+                    let mut m: crate::code::FxMap<u64, Vec<u32>> = Default::default();
                     for row in 0..consts.len() {
                         if let Ok(c) = consts.get(row)
                             && let Ok(n) = tt.name(c.name)

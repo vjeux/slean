@@ -3,7 +3,7 @@
 //! arms of `count`'s `Add f g | Mul f g | Pow f g`, each with its own variables) then compiles them
 //! once (spec 046 FR12).
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 
 use crate::types::*;
 
@@ -17,10 +17,10 @@ pub fn alpha_eq(a: &FnBody, b: &FnBody) -> bool {
 /// bound in `b`.
 #[derive(Default)]
 struct Renaming {
-    vars: HashMap<VarId, VarId>,
-    vars_back: HashMap<VarId, VarId>,
-    jps: HashMap<JoinPointId, JoinPointId>,
-    jps_back: HashMap<JoinPointId, JoinPointId>,
+    vars: FxMap<VarId, VarId>,
+    vars_back: FxMap<VarId, VarId>,
+    jps: FxMap<JoinPointId, JoinPointId>,
+    jps_back: FxMap<JoinPointId, JoinPointId>,
 }
 
 impl Renaming {

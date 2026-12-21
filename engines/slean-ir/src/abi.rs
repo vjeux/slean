@@ -611,8 +611,8 @@ fn open_global(path: &Path) -> Result<*mut c_void, String> {
 /// ([`lookup_native`]), by canonical path: the libraries slean-ir opened (sealed ahead-of-time
 /// libraries and shims, the toolchain's runtime library) and those the user named (`--plugin`,
 /// `--load-dynlib`, `Lean.loadDynlib`).
-fn native_objects() -> &'static std::sync::RwLock<std::collections::HashSet<PathBuf>> {
-    static S: std::sync::OnceLock<std::sync::RwLock<std::collections::HashSet<PathBuf>>> =
+fn native_objects() -> &'static std::sync::RwLock<crate::code::FxSet<PathBuf>> {
+    static S: std::sync::OnceLock<std::sync::RwLock<crate::code::FxSet<PathBuf>>> =
         std::sync::OnceLock::new();
     S.get_or_init(Default::default)
 }

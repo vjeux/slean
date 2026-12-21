@@ -5,7 +5,7 @@
 //! provides the `[builtin_init]` and `[export]` attributes the interpreter consults, read once a
 //! declaration of the module is asked about.
 
-use std::collections::{HashMap, HashSet};
+use crate::code::FxSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -66,10 +66,10 @@ fn held_by_pack(
 /// The package packs of the search-path directory `dir` (its top-level `*.slean` files whose header
 /// says package pack), listed once a process.
 fn package_packs(dir: &Path) -> Vec<PathBuf> {
-    static FOUND: std::sync::Mutex<Option<HashMap<PathBuf, Vec<PathBuf>>>> =
+    static FOUND: std::sync::Mutex<Option<FxMap<PathBuf, Vec<PathBuf>>>> =
         std::sync::Mutex::new(None);
     let mut found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
-    let found = found.get_or_insert_with(HashMap::new);
+    let found = found.get_or_insert_with(FxMap::default);
     if let Some(v) = found.get(dir) {
         return v.clone();
     }
@@ -132,7 +132,7 @@ struct Kernel {
     img: Option<Image>,
     names: Vec<Ptr>,
     consts: Vec<Ptr>,
-    by_hash: HashMap<u64, Vec<u32>>,
+    by_hash: FxMap<u64, Vec<u32>>,
 }
 
 /// Where a module's `.olean` is.
@@ -414,7 +414,7 @@ struct Attrs {
     /// `[export]` names.
     exports: FxMap<Name, String>,
     /// Declarations marked `meta` (`Lean.metaExt`).
-    meta: HashSet<Name>,
+    meta: FxSet<Name>,
 }
 
 impl Module {
@@ -470,7 +470,8 @@ impl Module {
         };
         let m = &self.name;
         let md = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
-        let mut by_hash: HashMap<u64, Vec<u32>> = HashMap::with_capacity(md.const_names.len());
+        let mut by_hash: FxMap<u64, Vec<u32>> =
+            FxMap::with_capacity_and_hasher(md.const_names.len(), Default::default());
         for (i, &n) in md.const_names.iter().enumerate() {
             let h = name_obj_hash(AnyObj::File(FileObj { img: o, ptr: n }))?;
             by_hash.entry(h).or_default().push(i as u32);
@@ -619,7 +620,7 @@ pub struct ModuleInfo {
     pub decls: Vec<Name>,
     /// `[builtin_init]` then `[init]` pairs, in attribute order, and whether they are `[builtin_init]`.
     pub inits: Vec<(Name, Name, bool)>,
-    pub meta: HashSet<Name>,
+    pub meta: FxSet<Name>,
     /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
     pub uses_lean: bool,
 }
@@ -640,18 +641,18 @@ pub struct FileEnv {
     /// 180,000 names was most of a plugin shim's time).
     by_hash: Vec<(u64, u32, u32)>,
     /// `[init]` declarations → their initializer (anonymous for `IO Unit` initializers).
-    init: HashMap<Name, Name>,
+    init: FxMap<Name, Name>,
     /// Modules in import order (dependencies first), with their `[init]` pairs.
     pub module_order: Vec<(Name, Vec<(Name, Name)>)>,
     main_returns_uint32: bool,
     prefer_native: bool,
-    codes: RwLock<HashMap<FnId, Option<Arc<Code>>>>,
+    codes: RwLock<FxMap<FnId, Option<Arc<Code>>>>,
     /// spec 047 FR1: the declarations' kernel type facts, as asked for.
-    facts: RwLock<HashMap<Name, Option<Arc<DeclFacts>>>>,
+    facts: RwLock<FxMap<Name, Option<Arc<DeclFacts>>>>,
     /// spec 047 FR10: the declarations known pure or not.
-    purity: std::sync::Mutex<HashMap<Name, bool>>,
+    purity: std::sync::Mutex<FxMap<Name, bool>>,
     /// The declarations decoded so far: the compiler and the facts read each callee's many times.
-    decoded: RwLock<HashMap<Name, Option<Arc<Decl>>>>,
+    decoded: RwLock<FxMap<Name, Option<Arc<Decl>>>>,
     reg: OnceLock<usize>,
     /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
     me: OnceLock<std::sync::Weak<FileEnv>>,
@@ -660,7 +661,7 @@ pub struct FileEnv {
     /// looked in, held by nothing, left the process's eight kept packs as other walks went on, so
     /// that each module looked it up again (compfiles' 121 parallel `:c.o` jobs opened each of
     /// their ten dependencies' packs 5,548 times, 139 s of the build's time).
-    packs: HashMap<PathBuf, Arc<PackSrc>>,
+    packs: FxMap<PathBuf, Arc<PackSrc>>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -784,7 +785,7 @@ impl FileEnv {
     pub fn open_modules(roots: &[Name], search_path: &[PathBuf]) -> Result<FileEnv, String> {
         let mut env = FileEnv::empty();
         let mut dec = Decoder::new();
-        let mut seen = HashSet::new();
+        let mut seen = FxSet::default();
         for m in roots {
             env.load_module(m, search_path, &mut seen, &mut dec)?;
         }
@@ -826,17 +827,17 @@ impl FileEnv {
         FileEnv {
             mods: Vec::new(),
             by_hash: Vec::new(),
-            init: HashMap::new(),
+            init: FxMap::default(),
             module_order: Vec::new(),
             main_returns_uint32: false,
             prefer_native: true,
-            codes: RwLock::new(HashMap::new()),
-            facts: RwLock::new(HashMap::new()),
-            decoded: RwLock::new(HashMap::new()),
-            purity: std::sync::Mutex::new(HashMap::new()),
+            codes: RwLock::new(FxMap::default()),
+            facts: RwLock::new(FxMap::default()),
+            decoded: RwLock::new(FxMap::default()),
+            purity: std::sync::Mutex::new(FxMap::default()),
             reg: OnceLock::new(),
             me: OnceLock::new(),
-            packs: HashMap::new(),
+            packs: FxMap::default(),
         }
     }
 
@@ -869,7 +870,7 @@ impl FileEnv {
             env.main_returns_uint32 = r;
         }
         let md = ModuleData::read(&ir_img, ir_img.root()).map_err(err(main))?;
-        let mut seen = HashSet::new();
+        let mut seen = FxSet::default();
         // Imports first (depth-first, dependencies before dependents), then the main module.
         for m in Self::imports(&ir_img, &md, &mut dec)? {
             env.load_module(&m, search_path, &mut seen, &mut dec)?;
@@ -920,7 +921,7 @@ impl FileEnv {
         &mut self,
         m: &Name,
         search_path: &[PathBuf],
-        seen: &mut HashSet<Name>,
+        seen: &mut FxSet<Name>,
         dec: &mut Decoder,
     ) -> Result<(), String> {
         if !seen.insert(m.clone()) {
@@ -1109,7 +1110,7 @@ impl FileEnv {
     /// [`FileEnv::module_infos`] decodes).
     pub fn module_infos_of(
         &self,
-        names: &HashSet<Name>,
+        names: &FxSet<Name>,
         whole: &dyn Fn(&ModuleInfo) -> bool,
     ) -> Result<Vec<ModuleInfo>, String> {
         let by_name = self.module_index();
@@ -1137,7 +1138,7 @@ impl FileEnv {
     }
 
     /// Each module's index, by name.
-    fn module_index(&self) -> HashMap<&Name, usize> {
+    fn module_index(&self) -> FxMap<&Name, usize> {
         self.mods
             .iter()
             .enumerate()
@@ -1146,7 +1147,7 @@ impl FileEnv {
     }
 
     /// `usesModuleFrom env Lean` of each module: a module of package `Lean` in its import closure.
-    fn uses_lean(&self, by_name: &HashMap<&Name, usize>) -> Vec<bool> {
+    fn uses_lean(&self, by_name: &FxMap<&Name, usize>) -> Vec<bool> {
         let lean = Name::from_dotted("Lean");
         let mut uses_lean = vec![false; self.mods.len()];
         for (i, m) in self.mods.iter().enumerate() {
@@ -1161,7 +1162,7 @@ impl FileEnv {
     fn module_info(
         &self,
         i: usize,
-        by_name: &HashMap<&Name, usize>,
+        by_name: &FxMap<&Name, usize>,
         uses_lean: &[bool],
         decls: Vec<Name>,
     ) -> Result<ModuleInfo, String> {
@@ -1224,7 +1225,7 @@ impl FileEnv {
                 );
             }
         }
-        let mut seen = std::collections::HashSet::with_capacity(out.len());
+        let mut seen = crate::code::FxSet::with_capacity_and_hasher(out.len(), Default::default());
         out.retain(|n| seen.insert(n.clone()));
         Ok(out)
     }

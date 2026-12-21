@@ -233,7 +233,7 @@ fn compile_main_module(
         let mut groups: Vec<slean_ir::Name> = names.iter().map(base).collect();
         groups.sort_by_key(|n| n.to_string());
         groups.dedup();
-        let keep: std::collections::HashSet<_> = groups[a.min(groups.len())..b.min(groups.len())]
+        let keep: slean_ir::code::FxSet<_> = groups[a.min(groups.len())..b.min(groups.len())]
             .iter()
             .cloned()
             .collect();
@@ -255,11 +255,11 @@ fn compile_main_module(
 /// FR18) for this process, as if it lacked the `--lack` symbols too, into DIR.
 fn shim(args: &[String]) -> Result<u32, String> {
     let mut plugin = None;
-    let mut lack = std::collections::HashSet::new();
+    let mut lack = slean_ir::code::FxSet::default();
     let mut out = std::env::temp_dir().join("slean-plugin-shims");
     // `--exports FILE`: the symbols the target process defines, one per line, instead of this
     // process's.
-    let mut exports: Option<std::collections::HashSet<String>> = None;
+    let mut exports: Option<slean_ir::code::FxSet<String>> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -278,7 +278,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
                 exports = Some(
                     text.lines()
                         .map(str::to_string)
-                        .collect::<std::collections::HashSet<_>>(),
+                        .collect::<slean_ir::code::FxSet<_>>(),
                 );
             }
             p => plugin = Some(PathBuf::from(p)),

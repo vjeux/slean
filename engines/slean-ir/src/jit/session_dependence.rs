@@ -2,7 +2,7 @@
 //! process ([`SessionDependence`]), which decides which constants a module's once-cell keeps for
 //! every session. An analysis of the environment's declarations, apart from code generation.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::sync::Arc;
 
 use super::c_extern_entry;
@@ -36,7 +36,7 @@ const EFFECT_PREFIXES: [&str; 2] = ["lean_io_", "lean_st_"];
 impl SessionDependence<'_> {
     /// Whether constant `f`'s value may differ between sessions; `memo` keeps the answers (keyed
     /// by the constant, and by Lean's own functions with a marker bit for [`Self::effectful`]).
-    pub fn constant(&self, f: &Name, memo: &mut HashMap<FnId, bool>) -> bool {
+    pub fn constant(&self, f: &Name, memo: &mut FxMap<FnId, bool>) -> bool {
         let id = intern(f);
         if let Some(&r) = memo.get(&id) {
             return r;
@@ -59,7 +59,7 @@ impl SessionDependence<'_> {
     }
 
     /// Whether a constant's body reads a value that may be a session's.
-    fn body(&self, b: &FnBody, memo: &mut HashMap<FnId, bool>) -> bool {
+    fn body(&self, b: &FnBody, memo: &mut FxMap<FnId, bool>) -> bool {
         for i in &b.instrs {
             let dependent = match i {
                 Instr::Vdecl(_, _, Expr::Fap(g, ys)) => match (self.decl)(g) {
@@ -89,7 +89,7 @@ impl SessionDependence<'_> {
     /// Whether calling Lean's own function `g` runs an effect ([`EFFECT_PREFIXES`]): an extern
     /// that is one, or a function whose code calls one, directly or through Lean's functions it
     /// calls (`on` holds those being decided: a cycle adds nothing).
-    fn effectful(&self, g: &Name, memo: &mut HashMap<FnId, bool>, on: &mut Vec<FnId>) -> bool {
+    fn effectful(&self, g: &Name, memo: &mut FxMap<FnId, bool>, on: &mut Vec<FnId>) -> bool {
         let key = intern(g) | EFFECTFUL_BIT;
         if let Some(&r) = memo.get(&key) {
             return r;
@@ -117,12 +117,7 @@ impl SessionDependence<'_> {
         r
     }
 
-    fn body_effectful(
-        &self,
-        b: &FnBody,
-        memo: &mut HashMap<FnId, bool>,
-        on: &mut Vec<FnId>,
-    ) -> bool {
+    fn body_effectful(&self, b: &FnBody, memo: &mut FxMap<FnId, bool>, on: &mut Vec<FnId>) -> bool {
         for i in &b.instrs {
             let effectful = match i {
                 Instr::Vdecl(_, _, Expr::Fap(g, _)) => match (self.decl)(g) {
@@ -204,7 +199,7 @@ mod tests {
     /// session, so the first session's reference, mutex or closure result was every session's.
     #[test]
     fn a_constant_is_the_same_in_every_session_only_without_session_values_or_effects() {
-        let decls: HashMap<Name, Arc<Decl>> = [
+        let decls: FxMap<Name, Arc<Decl>> = [
             fdecl("Pkg.initVal", vec![]),
             fdecl("Pkg.lit", vec![fap("Nat.add", 2)]),
             fdecl("Pkg.fromInit", vec![fap("Pkg.initVal", 0)]),
@@ -233,7 +228,7 @@ mod tests {
             package: &package,
             regular_init: &regular_init,
         };
-        let mut memo = HashMap::new();
+        let mut memo = FxMap::default();
         let mut dependent = |c: &str| analysis.constant(&Name::from_dotted(c), &mut memo);
         assert!(
             dependent("Pkg.initVal"),

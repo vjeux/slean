@@ -3,7 +3,7 @@
 //! frame: its header says persistent (`m_rc` 0), so `inc`/`dec` skip it, no callee can take it as
 //! exclusive, and nothing frees it; its release releases the fields it owned instead.
 
-use std::collections::HashSet;
+use crate::code::FxSet;
 use std::sync::Arc;
 
 use super::escape::{Summary, arg_escapes};
@@ -19,7 +19,7 @@ pub(super) fn plan(
     d: &Decl,
     s: &Summary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-) -> Option<(Decl, HashSet<VarId>)> {
+) -> Option<(Decl, FxSet<VarId>)> {
     let Decl::Fdecl {
         name,
         params,
@@ -30,7 +30,7 @@ pub(super) fn plan(
     else {
         return None;
     };
-    let mut found = HashSet::new();
+    let mut found = FxSet::default();
     let body = visit(body.clone(), s, callee, &mut found);
     if found.is_empty() {
         return None;
@@ -51,7 +51,7 @@ fn visit(
     b: FnBody,
     s: &Summary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-    found: &mut HashSet<VarId>,
+    found: &mut FxSet<VarId>,
 ) -> FnBody {
     let mut instrs: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     let mut it = b.instrs.into_iter();
@@ -266,7 +266,7 @@ mod tests {
             info: DeclInfo::default(),
         };
         let (d, stack) = plan(&main("M.reader"), &s, &|_: &Name| None).expect("planned");
-        assert_eq!(stack, HashSet::from([3]));
+        assert_eq!(stack, FxSet::from_iter([3]));
         let Decl::Fdecl { body, .. } = d else {
             unreachable!()
         };

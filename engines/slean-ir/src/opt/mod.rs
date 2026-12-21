@@ -11,7 +11,7 @@ pub mod cross_inline;
 pub mod flat_layout;
 pub mod rc_opt;
 
-use std::collections::{HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
 use std::sync::Arc;
 
 use crate::code::{Code, FnId, name_of};
@@ -24,11 +24,11 @@ use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Term
 /// `<f>._slean_uniq`) to `Jit::callee` without mutating the underlying `FileEnv`.
 pub struct OverlayEnv {
     base: Arc<dyn JitEnv>,
-    extra: HashMap<Name, Arc<Decl>>,
+    extra: FxMap<Name, Arc<Decl>>,
 }
 
 impl OverlayEnv {
-    pub fn new(base: Arc<dyn JitEnv>, extra: HashMap<Name, Arc<Decl>>) -> Self {
+    pub fn new(base: Arc<dyn JitEnv>, extra: FxMap<Name, Arc<Decl>>) -> Self {
         Self { base, extra }
     }
 }
@@ -118,7 +118,7 @@ impl JitEnv for OverlayEnv {
 ///
 /// Designed as a clean shared helper usable by uniqueness specialization (`_uniq`), constant/tag
 /// cloning, and calling-convention specialization.
-pub fn clone_decl(decl: &Decl, new_name: Name, call_remap: &HashMap<Name, Name>) -> Option<Decl> {
+pub fn clone_decl(decl: &Decl, new_name: Name, call_remap: &FxMap<Name, Name>) -> Option<Decl> {
     let Decl::Fdecl {
         params,
         ty,
@@ -142,7 +142,7 @@ pub fn clone_decl(decl: &Decl, new_name: Name, call_remap: &HashMap<Name, Name>)
 /// Rewrites every direct `Expr::Fap(f, args)` in `b` whose `f` appears in `remap` to its mapped
 /// target name. Partial applications (`Expr::Pap`) keep the original exported function so closure
 /// ABI and equality are preserved.
-pub fn remap_calls(b: &FnBody, remap: &HashMap<Name, Name>) -> FnBody {
+pub fn remap_calls(b: &FnBody, remap: &FxMap<Name, Name>) -> FnBody {
     if remap.is_empty() {
         return b.clone();
     }
@@ -206,26 +206,26 @@ pub(crate) fn recompute_max_ids(params: &[Param], b: &FnBody) -> (VarId, JoinPoi
 }
 
 /// Substitutes variable occurrences in `b` according to `map` (binders unchanged).
-pub(crate) fn subst_vars(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
+pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, Arg>) -> FnBody {
     if map.is_empty() {
         return b.clone();
     }
     let mut cur_map = map.clone();
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in &b.instrs {
-        let get_arg = |m: &HashMap<VarId, Arg>, a: &Arg| -> Arg {
+        let get_arg = |m: &FxMap<VarId, Arg>, a: &Arg| -> Arg {
             match a {
                 Arg::Var(x) => m.get(x).copied().unwrap_or(Arg::Var(*x)),
                 Arg::Erased => Arg::Erased,
             }
         };
-        let get_var = |m: &HashMap<VarId, Arg>, x: VarId| -> VarId {
+        let get_var = |m: &FxMap<VarId, Arg>, x: VarId| -> VarId {
             match m.get(&x) {
                 Some(Arg::Var(y)) => *y,
                 _ => x,
             }
         };
-        let get_args = |m: &HashMap<VarId, Arg>, args: &[Arg]| -> Vec<Arg> {
+        let get_args = |m: &FxMap<VarId, Arg>, args: &[Arg]| -> Vec<Arg> {
             args.iter().map(|a| get_arg(m, a)).collect()
         };
         let ni = match i {
@@ -330,27 +330,27 @@ pub(crate) fn subst_vars(b: &FnBody, map: &HashMap<VarId, Arg>) -> FnBody {
 /// Alpha-renames every `VarId` and `JoinPointId` locally bound inside `b` to fresh ids starting
 /// at `*next_var` / `*next_jp`. Free variables (outer bindings / parameters) are left untouched.
 pub fn alpha_rename_body(b: &FnBody, next_var: &mut u32, next_jp: &mut u32) -> FnBody {
-    let mut vmap: HashMap<VarId, VarId> = HashMap::new();
-    let mut jmap: HashMap<JoinPointId, JoinPointId> = HashMap::new();
+    let mut vmap: FxMap<VarId, VarId> = FxMap::default();
+    let mut jmap: FxMap<JoinPointId, JoinPointId> = FxMap::default();
     alpha_rename_go(b, &mut vmap, &mut jmap, next_var, next_jp)
 }
 
-fn rename_v(v: VarId, vmap: &HashMap<VarId, VarId>) -> VarId {
+fn rename_v(v: VarId, vmap: &FxMap<VarId, VarId>) -> VarId {
     vmap.get(&v).copied().unwrap_or(v)
 }
 
-fn rename_arg(a: &Arg, vmap: &HashMap<VarId, VarId>) -> Arg {
+fn rename_arg(a: &Arg, vmap: &FxMap<VarId, VarId>) -> Arg {
     match a {
         Arg::Var(v) => Arg::Var(rename_v(*v, vmap)),
         Arg::Erased => Arg::Erased,
     }
 }
 
-fn rename_args(args: &[Arg], vmap: &HashMap<VarId, VarId>) -> Vec<Arg> {
+fn rename_args(args: &[Arg], vmap: &FxMap<VarId, VarId>) -> Vec<Arg> {
     args.iter().map(|a| rename_arg(a, vmap)).collect()
 }
 
-fn rename_expr(e: &Expr, vmap: &HashMap<VarId, VarId>) -> Expr {
+fn rename_expr(e: &Expr, vmap: &FxMap<VarId, VarId>) -> Expr {
     match e {
         Expr::Ctor(ci, args) => Expr::Ctor(ci.clone(), rename_args(args, vmap)),
         Expr::Reset(n, x) => Expr::Reset(*n, rename_v(*x, vmap)),
@@ -375,8 +375,8 @@ fn rename_expr(e: &Expr, vmap: &HashMap<VarId, VarId>) -> Expr {
 
 fn alpha_rename_go(
     b: &FnBody,
-    vmap: &mut HashMap<VarId, VarId>,
-    jmap: &mut HashMap<JoinPointId, JoinPointId>,
+    vmap: &mut FxMap<VarId, VarId>,
+    jmap: &mut FxMap<JoinPointId, JoinPointId>,
     next_var: &mut u32,
     next_jp: &mut u32,
 ) -> FnBody {
@@ -487,16 +487,16 @@ fn alpha_rename_go(
 /// targets a dominating `Instr::Jdecl`. Returns `Err(bad_var)` on the first undefined `VarId` (or
 /// `Err(u32::MAX)` on an undefined `JoinPointId`).
 pub fn verify_vars_defined(params: &[Param], body: &FnBody) -> Result<(), VarId> {
-    let mut vars: HashSet<VarId> = params.iter().map(|p| p.x).collect();
-    let mut jps: HashSet<JoinPointId> = HashSet::new();
+    let mut vars: FxSet<VarId> = params.iter().map(|p| p.x).collect();
+    let mut jps: FxSet<JoinPointId> = FxSet::default();
     verify_body_go(body, &mut vars, &mut jps)
 }
 
-fn check_var(v: VarId, vars: &HashSet<VarId>) -> Result<(), VarId> {
+fn check_var(v: VarId, vars: &FxSet<VarId>) -> Result<(), VarId> {
     if vars.contains(&v) { Ok(()) } else { Err(v) }
 }
 
-fn check_args(args: &[Arg], vars: &HashSet<VarId>) -> Result<(), VarId> {
+fn check_args(args: &[Arg], vars: &FxSet<VarId>) -> Result<(), VarId> {
     for a in args {
         if let Arg::Var(v) = a {
             check_var(*v, vars)?;
@@ -507,8 +507,8 @@ fn check_args(args: &[Arg], vars: &HashSet<VarId>) -> Result<(), VarId> {
 
 fn verify_body_go(
     b: &FnBody,
-    vars: &mut HashSet<VarId>,
-    jps: &mut HashSet<JoinPointId>,
+    vars: &mut FxSet<VarId>,
+    jps: &mut FxSet<JoinPointId>,
 ) -> Result<(), VarId> {
     for i in &b.instrs {
         match i {

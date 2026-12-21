@@ -11,7 +11,7 @@
 //! runtime primitive of the audited table [`PRIMITIVES`]; any other (another module's function, a
 //! ported one whose code is Rust's, an extern) is taken to let every argument escape.
 
-use std::collections::HashMap;
+use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::name::Name;
@@ -66,7 +66,7 @@ pub(super) const PRIMITIVES: &[&str] = &[
 ];
 
 /// Per function compiled together, per parameter: whether it is borrowed and never escapes.
-pub(crate) type Summary = HashMap<Name, Vec<bool>>;
+pub(crate) type Summary = FxMap<Name, Vec<bool>>;
 
 /// The summary of `fns` (the functions compiled together); `callee` gives the IR of any other
 /// function a body calls, for its extern names.
