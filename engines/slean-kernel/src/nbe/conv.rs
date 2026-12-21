@@ -137,6 +137,10 @@ const PAST: usize = 4;
 /// side, when it lands on the same head.
 const PAST_PROBE: u64 = 1 << 10;
 
+/// spec 014 FR70: the steps that tell a sum's addend a literal, or `HAdd.hAdd Nat Nat Nat i` the
+/// built-in `Nat.add` (an instance unfolds in a few).
+const OFFSET_PROBE: u64 = 1 << 8;
+
 /// The forms one lazy delta run unfolded through, each side's apart (spec 014 FR33): one list
 /// for both let the side that unfolds most fill it, and the other side's first form, the one the
 /// first side lands on, was not remembered (a CFSG certificate's `Function.update … =?=
@@ -552,12 +556,152 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // spec 014 FR59: both sides' predecessors only when both have one (Lean's
         // `is_def_eq_offset` tests both first): a literal's is a value made for nothing otherwise.
         if !(self.is_nat_offset(t) && self.is_nat_offset(s)) || !self.builtins().nat {
-            return Ok(None);
+            return self.def_eq_sum_offset(t, s);
         }
         let (Some(a), Some(b)) = (self.nat_pred(t), self.nat_pred(s)) else {
             return Ok(None);
         };
         Ok(Some(self.def_eq_core(a, b)?))
+    }
+
+    /// spec 014 FR70: `t` and `s` compared as `b₁ + k₁` and `b₂ + k₂` (literal `k`s past zero)
+    /// when one of them is a sum of a literal (`Nat.add a k`, `HAdd.hAdd Nat Nat Nat i a k` whose
+    /// instance unfolds to the built-in `Nat.add`, nested, with `Nat.succ` and literals): the
+    /// smaller offset taken off both, as Lean's `is_def_eq_offset` takes one `Nat.succ` off both
+    /// (`Nat.succ` is a constructor: `b₁ + k₁ ≡ b₂ + k₂` exactly when what is left is). Lazy delta
+    /// unfolded `x + 57344 =?= x + 57343 + 1` through `Nat.add`'s structural recursion, one level of
+    /// the literal at a time, when the two forms never met (Batteries' `Char.any._proof_1`: 32 to
+    /// 48 s, as a worker's session had made the types).
+    fn def_eq_sum_offset(&mut self, t: V, s: V) -> R<Option<bool>> {
+        if !self.builtins().nat
+            || !(self.may_be_sum(t) || self.may_be_sum(s))
+            || !(self.may_be_offset(t) && self.may_be_offset(s))
+        {
+            return Ok(None);
+        }
+        let Some((bt, kt)) = self.nat_offset(t)? else {
+            return Ok(None);
+        };
+        let Some((bs, ks)) = self.nat_offset(s)? else {
+            return Ok(None);
+        };
+        let m = kt.min(ks);
+        let (a, b) = (self.offset_value(bt, kt - m), self.offset_value(bs, ks - m));
+        Ok(Some(self.def_eq_core(a, b)?))
+    }
+
+    /// Whether `v` may be a sum [`Vk::nat_offset`] reads: `Nat.add` or `HAdd.hAdd` applied to
+    /// all their arguments (told by the head's name alone: the reading checks what it unfolds to).
+    #[inline]
+    fn may_be_sum(&self, v: V) -> bool {
+        matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.nat_add)
+            || matches!(self.const_head(v), Some((c, _, 6)) if c == self.names.hadd_hadd)
+    }
+
+    /// Whether `v` may be an offset of [`Vk::nat_offset`]'s: a literal past zero, `Nat.succ`
+    /// applied, or [`Vk::may_be_sum`].
+    #[inline]
+    fn may_be_offset(&self, v: V) -> bool {
+        self.is_nat_offset(v) || self.may_be_sum(v)
+    }
+
+    /// spec 014 FR70: `v` as `b + k` with `k` past zero (`b` `None`: zero): a literal, `Nat.succ`
+    /// of an offset or of anything, a sum of an offset or anything and a literal.
+    fn nat_offset(&mut self, v: V) -> R<Option<(Option<V>, u64)>> {
+        let (mut b, mut k) = (v, 0u64);
+        loop {
+            if self.is_nat_zero(b) {
+                return Ok((k > 0).then_some((None, k)));
+            }
+            if let Some(x) = self.nat_small(b) {
+                return Ok(k.checked_add(x).map(|s| (None, s)));
+            }
+            match self.offset_step(b)? {
+                Some((a, j)) => match k.checked_add(j) {
+                    Some(s) => (b, k) = (a, s),
+                    None => return Ok(None),
+                },
+                None => return Ok((k > 0).then_some((Some(b), k))),
+            }
+        }
+    }
+
+    /// One step of [`Vk::nat_offset`]: `v` as `a + j` (`j` past zero), when it is `Nat.succ a`,
+    /// `Nat.add a c` or a `HAdd.hAdd Nat Nat Nat i a c` that is `Nat.add a c` once its head
+    /// unfolds, with `c` a literal in weak head normal form.
+    fn offset_step(&mut self, v: V) -> R<Option<(V, u64)>> {
+        let n = self.node(v);
+        if n.tag != Tag::App {
+            return Ok(None);
+        }
+        if n.c == 1 && V::of_field(n.a) == self.w.nat_succ {
+            return Ok(Some((self.arg(v, 0), 1)));
+        }
+        let (a, c) = match self.const_head(v) {
+            Some((f, ls, 2))
+                if f == self.names.nat_add
+                    && self.st.levels(ls).is_empty()
+                    && self.builtins().nat_op(0) =>
+            {
+                (self.arg(v, 0), self.arg(v, 1))
+            }
+            Some((f, _, 6)) if f == self.names.hadd_hadd && self.adds_nat(v)? => {
+                (self.arg(v, 4), self.arg(v, 5))
+            }
+            _ => return Ok(None),
+        };
+        let j = match self.nat_small(c) {
+            Some(j) => Some(j),
+            None => match self.probe(OFFSET_PROBE, |k| k.whnf(c))? {
+                Some(w) => self.nat_small(w),
+                None => None,
+            },
+        };
+        Ok(j.filter(|&j| j > 0).map(|j| (a, j)))
+    }
+
+    /// Whether `v`, `HAdd.hAdd Nat Nat Nat i a c`, is `Nat.add a c` once its head unfolds (the
+    /// instance `instHAdd Nat instAddNat`, or any that unfolds so): told by the kernel's own
+    /// reductions, never by names, so that a forged prelude's instance is an ordinary definition
+    /// (FR63), and only for the built-in `Nat.add`.
+    fn adds_nat(&mut self, v: V) -> R<bool> {
+        let nat = self.w.nat;
+        if !self.builtins().nat_op(0) || (0..3).any(|i| self.arg(v, i) != nat) {
+            return Ok(false);
+        }
+        let (a, c, add) = (self.arg(v, 4), self.arg(v, 5), self.names.nat_add);
+        let r = self.probe(OFFSET_PROBE, |k| {
+            let mut w = v;
+            for _ in 0..8 {
+                let u = k.whnf_core(w)?;
+                if let Some((h, ls, 2)) = k.const_head(u)
+                    && h == add
+                    && k.st.levels(ls).is_empty()
+                {
+                    return Ok(k.arg(u, 0) == a && k.arg(u, 1) == c);
+                }
+                match k.unfold(u)? {
+                    Some(x) => w = x,
+                    None => return Ok(false),
+                }
+            }
+            Ok(false)
+        })?;
+        Ok(r == Some(true))
+    }
+
+    /// The value `b + j` of an offset ([`Vk::nat_offset`]): `b` when `j` is zero, a literal
+    /// when `b` is zero, `Nat.add b j` otherwise.
+    fn offset_value(&mut self, b: Option<V>, j: u64) -> V {
+        match b {
+            None => self.mk_nat_small(j),
+            Some(b) if j == 0 => b,
+            Some(b) => {
+                let add = self.mk_const(self.names.nat_add, LevelsId::EMPTY);
+                let lit = self.mk_nat_small(j);
+                self.mk_apps(add, &[b, lit])
+            }
+        }
     }
 
     /// Whether [`Vk::nat_pred`] of `v` is a value: a literal past zero, or `Nat.succ` applied.
@@ -1606,8 +1750,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
 #[cfg(test)]
 mod tests {
+    use super::super::value::V;
     use super::super::{EnvId, Sub, Vk};
-    use slean_term::{BinderInfo, LevelId, NameId, TermsMut};
+    use slean_term::{BinderInfo, LevelId, LevelsId, NameId, TermsMut};
 
     /// spec 014 FR59: a value has a predecessor for the offset comparison only when it is a
     /// literal past zero or `Nat.succ` applied to one argument, and comparing one that has with
@@ -1628,6 +1773,64 @@ mod tests {
         assert_eq!(w.def_eq_offset(five, sort).expect("no failure"), None);
         assert_eq!(w.def_eq_offset(sort, succ).expect("no failure"), None);
         assert_eq!(w.vals.len(), made, "no value made");
+    }
+
+    /// spec 014 FR70: in Lean's prelude (the arena's `nat-native` export), `x + 57344` and
+    /// `x + 57343 + 1` (`HAdd.hAdd` with `instHAdd Nat instAddNat`, numerals `OfNat.ofNat`) compare
+    /// as offsets, equal, and `x + 57343 + 2` unequal; an `HAdd.hAdd` whose instance unfolds to
+    /// another operation than `Nat.add` (`instMulNat`'s) is no sum (positive control: the same
+    /// terms with `instAddNat`).
+    #[test]
+    fn a_sum_of_a_literal_compares_as_an_offset() {
+        let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
+        let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
+        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&ex.store, &env);
+        assert!(w.builtins().nat_op(0), "Lean's `Nat.add` is native");
+        let nat = w.w.nat;
+        let zero1 = w.st.intern_levels(&[LevelId::ZERO]);
+        let zero3 = w.st.intern_levels(&[LevelId::ZERO; 3]);
+        let mut cst = |w: &mut Vk<'_>, s: &str, ls: LevelsId| {
+            let n = w.st.mk_name_from_dotted(s);
+            w.mk_const(n, ls)
+        };
+        let (hadd, inst_hadd, add_nat, mul_nat) = (
+            cst(&mut w, "HAdd.hAdd", zero3),
+            cst(&mut w, "instHAdd", zero1),
+            cst(&mut w, "instAddNat", LevelsId::EMPTY),
+            cst(&mut w, "instMulNat", LevelsId::EMPTY),
+        );
+        let (of_nat, inst_of_nat) = (
+            cst(&mut w, "OfNat.ofNat", zero1),
+            cst(&mut w, "instOfNatNat", LevelsId::EMPTY),
+        );
+        let lit = |w: &mut Vk<'_>, n: u64| {
+            let raw = w.mk_nat_small(n);
+            let inst = w.mk_app(inst_of_nat, raw);
+            w.mk_apps(of_nat, &[nat, raw, inst])
+        };
+        let x = w.open_local(nat, V::NONE);
+        let plus = w.mk_apps(inst_hadd, &[nat, add_nat]);
+        let times = w.mk_apps(inst_hadd, &[nat, mul_nat]);
+        let add = |w: &mut Vk<'_>, i: V, a: V, b: V| w.mk_apps(hadd, &[nat, nat, nat, i, a, b]);
+        let (k0, k1, k1m, k2) = (
+            lit(&mut w, 57344),
+            lit(&mut w, 1),
+            lit(&mut w, 57343),
+            lit(&mut w, 2),
+        );
+        let t = add(&mut w, plus, x, k0);
+        let inner = add(&mut w, plus, x, k1m);
+        let s = add(&mut w, plus, inner, k1);
+        let s2 = add(&mut w, plus, inner, k2);
+        assert_eq!(w.def_eq_sum_offset(t, s).expect("no failure"), Some(true));
+        assert_eq!(w.def_eq_sum_offset(t, s2).expect("no failure"), Some(false));
+        // The same sums with `instMulNat`: no offsets.
+        let tm = add(&mut w, times, x, k0);
+        let inner_m = add(&mut w, times, x, k1m);
+        let sm = add(&mut w, times, inner_m, k1);
+        assert_eq!(w.def_eq_sum_offset(tm, sm).expect("no failure"), None);
     }
 
     /// spec 014 FR33: a side that reaches the very form the other side unfolded through settles
