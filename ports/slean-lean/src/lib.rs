@@ -145,6 +145,12 @@ lean_obj::lean_ports! {
     module "Lean.Compiler.LCNF";
     module "Lean.Compiler.LCNF.Simp.Config";
     module "Lean.Compiler";
+    module "Lean.Meta.Tactic.Simp.Arith";
+    module "Lean.Meta.Tactic.Simp.Arith.Int.Simp";
+    module "Lean.Meta.Tactic.Simp.Arith.Nat.Simp";
+    module "Lean.Meta.Tactic.Simp.Arith.Util";
+    module "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Util";
+    module "Lean.Meta.Tactic.Simp.Diagnostics";
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
     owns "Lean.Linter.CodeQuality.Basic";

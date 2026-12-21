@@ -161,13 +161,6 @@ pub fn with_new_lemmas<T>(
     }
 }
 
-/// `withParent e x`.
-fn with_parent<T>(m: &mut SimpM<'_>, e: &Expr, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
-    let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx())
-        .with_parent_q(lean_types::Option::from_option(Some(e.clone())));
-    m.with_simp_ctx(&ctx, f)
-}
-
 /// `simpImpl e` (`@[export lean_simp]`): a call Lean's code makes (a simproc's or a tactic's
 /// methods' `Simp.simp` on a subterm, from a closure the native simp runs or not), answered by the
 /// native engine as `Simp.main`'s are (spec 027 FR27).
@@ -1018,150 +1011,6 @@ pub fn dsimp_goal(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
-    /// Runs the Lean action `x : SimpM α`.
-    fn run_simp_action(m: &mut SimpM<'_>, x: &lean_obj::Obj) -> R<lean_obj::Obj> {
-        lean_obj::closure::Closure::cast_ref(x)
-            .call(m, Vec::new())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    }
-    /// `withSimpIndexConfig x`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withSimpIndexConfig", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_simp_index_config_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_simp_index_config(m, |m| run_simp_action(m, &x))
-    }
-    /// `withSimpMetaConfig x`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withSimpMetaConfig", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_simp_meta_config_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_simp_meta_config(m, |m| run_simp_action(m, &x))
-    }
-    /// `withFreshCache x`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withFreshCache", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_fresh_cache_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_fresh_cache(m, |m| run_simp_action(m, &x))
-    }
-    /// `withParent parent f`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withParent", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn with_parent_e(m: &mut SimpM<'_>, parent: Expr, f: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_parent(m, &parent, |m| run_simp_action(m, &f))
-    }
-    /// `withIncDischargeDepth x`: `dischargeDepth + 1` (UInt32, wrapping).
-    #[lean_obj::lean_export("Lean.Meta.Simp.withIncDischargeDepth", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_inc_discharge_depth_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx());
-        let d = ctx.discharge_depth().wrapping_add(1);
-        let ctx = ctx.with_discharge_depth(d);
-        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
-    }
-    /// `withSimpTheorems s x`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withSimpTheorems", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn with_simp_theorems_e(
-        m: &mut SimpM<'_>,
-        s: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
-        x: lean_obj::Obj,
-    ) -> R<lean_obj::Obj> {
-        let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx()).with_simp_theorems(s);
-        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
-    }
-    /// `withInDSimp x`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withInDSimp", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_in_dsimp_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx()).with_in_d_simp(true);
-        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
-    }
-    /// `withUserConfig f x`: the context's user options mapped by the Lean function `f`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withUserConfig", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn with_user_config_e(
-        m: &mut SimpM<'_>,
-        f: lean_obj::Obj,
-        x: lean_obj::Obj,
-    ) -> R<lean_obj::Obj> {
-        let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx());
-        let opts = lean_obj::closure::Closure::from_obj(f)
-            .apply1(lean_obj::Value::into_obj(ctx.user_config().clone()));
-        let ctx = ctx.with_user_config(
-            <lean_types::lean::data::options::Options as lean_obj::Value>::from_obj(opts),
-        );
-        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
-    }
-    /// `withDischarger discharge? wellBehavedDischarge x`: in a fresh cache, the methods with
-    /// the Lean discharger and its flag.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withDischarger", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn with_discharger_e(
-        m: &mut SimpM<'_>,
-        discharge_q: lean_obj::Obj,
-        well_behaved_discharge: bool,
-        x: lean_obj::Obj,
-    ) -> R<lean_obj::Obj> {
-        use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
-        super::with_fresh_cache(m, |m| {
-            let methods = m
-                .methods()
-                .clone()
-                .with_discharge_q(discharge_q)
-                .with_well_behaved_discharge(well_behaved_discharge);
-            m.with_methods(&methods, |m| run_simp_action(m, &x))
-        })
-    }
-    /// `getMethods`: the methods of the reader (`MethodsRef.toMethods`).
-    #[lean_obj::lean_export("Lean.Meta.Simp.getMethods", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-    pub fn get_methods_e(
-        m: &mut SimpM<'_>,
-    ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
-        Ok(m.methods().clone())
-    }
-    /// `modifyDiag f`: with diagnostics enabled, the state's diagnostics mapped by the Lean
-    /// function `f`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.modifyDiag", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn modify_diag_e(m: &mut SimpM<'_>, f: lean_obj::Obj) -> R<()> {
-        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        if crate::simp::types::diag_enabled(m) {
-            m.modify_simp_state(|s| {
-                let d = s.diag().clone();
-                let d =
-                    lean_obj::closure::Closure::from_obj(f).apply1(lean_obj::Value::into_obj(d));
-                s.with_diag(lean_obj::Value::from_obj(d))
-            });
-        }
-        Ok(())
-    }
-    /// `getUserConfigOption opt` (with its `KVMap.Value` instance): the option's value in the
-    /// context's user options, else in the options (`getOptions`, checked: it panics inside a
-    /// computation recording its dependencies) with its default.
-    #[lean_obj::lean_export("Lean.Meta.Simp.getUserConfigOption", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x4 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn get_user_config_option_e(
-        m: &mut SimpM<'_>,
-        inst: lean_types::lean::data::kv_map::Value<lean_obj::Obj>,
-        opt: &lean_types::lean::data::options::Option<lean_obj::Obj>,
-    ) -> R<lean_obj::Obj> {
-        use lean_types::lean::data::options::OptionApi as _;
-        let uc = m.simp_ctx().user_config().clone();
-        if let Some(v) = crate::data::data::options::options_get_q(inst.clone(), &uc, opt.name())
-            .get()
-            .cloned()
-        {
-            return Ok(v);
-        }
-        let opts = crate::env::core_m_ops::checked_options(m.meta_m().inner().ctx());
-        Ok(crate::data::data::options::option_get(inst, &opts, &opt))
-    }
-    /// `getUserConfig`: the context's user options.
-    #[lean_obj::lean_export("Lean.Meta.Simp.getUserConfig", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn get_user_config_e(m: &mut SimpM<'_>) -> R<lean_types::lean::data::options::Options> {
-        Ok(m.simp_ctx().user_config().clone())
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.simpCore", boxed)]
-    pub fn meta_simp_core(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        ctx: Context,
-        simprocs: crate::simp::simproc::SimprocsArray,
-        discharge_q: lean_types::Option<lean_obj::Obj>,
-        s: lean_types::lean::meta::tactic::simp::types::State,
-    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::State>> {
-        let (r, s) = super::meta_simp_core(m, e, ctx, simprocs, discharge_q, s)?;
-        Ok(lean_types::Prod::new(r, s))
-    }
     #[lean_obj::lean_export("Lean.Meta.simp", boxed)]
     pub fn meta_simp(
         m: &mut MetaM<'_>,
@@ -1234,7 +1083,6 @@ pub mod exports {
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
-    #[lean_obj::lean_export("Lean.Meta.simpStep", boxed)]
     pub fn meta_simp_step(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1315,7 +1163,6 @@ pub mod exports {
             s,
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.simpTargetStar", boxed)]
     pub fn simp_target_star(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1327,7 +1174,6 @@ pub mod exports {
         let (r, s) = super::simp_target_star(m, mvar_id, ctx, simprocs, discharge_q, stats)?;
         Ok(lean_types::Prod::new(r, s))
     }
-    #[lean_obj::lean_export("Lean.Meta.dsimpGoal", boxed)]
     pub fn dsimp_goal(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1349,25 +1195,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(opt(g), s))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Simp.withCatchingRuntimeEx", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_catching_runtime_ex(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_catching_runtime_ex(m, |m| {
-            lean_obj::closure::Closure::cast_ref(&x)
-                .call(m, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.recordSimpUses",
-        boxed
-    )]
-    pub fn record_simp_uses(
-        m: &mut MetaM<'_>,
-        s: &lean_types::lean::meta::tactic::simp::types::State,
-    ) -> R<()> {
-        super::record_simp_uses(m, s)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.mainCore", boxed)]
     pub fn main_core(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1389,7 +1216,6 @@ pub mod exports {
         let (r, s) = super::main(m, e, ctx, stats, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.dsimpMainCore", boxed)]
     pub fn dsimp_main_core(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1400,7 +1226,6 @@ pub mod exports {
         let (r, s) = super::dsimp_main_core(m, e, ctx, s, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.dsimpMain", boxed)]
     pub fn dsimp_main(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1412,9 +1237,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(r, s))
     }
 
-    fn opt_pair(o: Option<(Expr, Expr)>) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
-        lean_types::Option::from_option(o.map(|(a, b)| lean_types::Prod::new(a, b)))
-    }
     fn opt_pair_fm(
         o: Option<(FVarId, MVarId)>,
     ) -> lean_types::Option<lean_types::Prod<FVarId, MVarId>> {
@@ -1428,53 +1250,6 @@ pub mod exports {
         r: SimpResult,
     ) -> R<MVarId> {
         super::apply_simp_result_to_target(m, mvar_id, target, &r)
-    }
-    #[lean_obj::lean_export("Lean.Meta.applySimpResult", boxed)]
-    pub fn apply_simp_result(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        val: Expr,
-        ty: Expr,
-        r: SimpResult,
-        may_close_goal: bool,
-    ) -> R<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
-        Ok(opt_pair(super::apply_simp_result(
-            m,
-            &mvar_id,
-            val,
-            ty,
-            &r,
-            may_close_goal,
-        )?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.applySimpResultToFVarId", boxed)]
-    pub fn apply_simp_result_to_fvar_id(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        r: SimpResult,
-        may_close_goal: bool,
-    ) -> R<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
-        Ok(opt_pair(super::apply_simp_result_to_fvar_id(
-            m,
-            &mvar_id,
-            &fvar_id,
-            &r,
-            may_close_goal,
-        )?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.applySimpResultToLocalDeclCore", boxed)]
-    pub fn apply_simp_result_to_local_decl_core(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        r: lean_types::Option<lean_types::Prod<Expr, Expr>>,
-    ) -> R<lean_types::Option<lean_types::Prod<FVarId, MVarId>>> {
-        use lean_types::ProdApi as _;
-        let r = r.get().map(|p| (p.fst().clone(), p.snd().clone()));
-        Ok(opt_pair_fm(super::apply_simp_result_to_local_decl_core(
-            m, mvar_id, fvar_id, r,
-        )?))
     }
     #[lean_obj::lean_export("Lean.Meta.applySimpResultToLocalDecl", boxed)]
     pub fn apply_simp_result_to_local_decl(
@@ -1516,15 +1291,12 @@ pub mod exports {
     pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_impl(m, e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.isOfNatNatLit", boxed)]
     pub fn is_of_nat_nat_lit(e: &Expr) -> bool {
         super::is_of_nat_nat_lit(e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.isOfScientificLit", boxed)]
     pub fn is_of_scientific_lit(e: &Expr) -> bool {
         super::is_of_scientific_lit(e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.isCharLit", boxed)]
     pub fn is_char_lit(e: &Expr) -> bool {
         super::is_char_lit(e)
     }

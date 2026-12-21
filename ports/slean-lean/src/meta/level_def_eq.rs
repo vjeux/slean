@@ -14,8 +14,7 @@ use lean_types::lean::level::LevelMVarId;
 use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
 use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen};
 use slean_term::{
-    Frozen, LevelId, LevelView as TLevelView, Local, NameId, NameView as TNameView, Store,
-    Terms as _, TermsMut as _,
+    Frozen, LevelId, LevelView as TLevelView, Local, Store, Terms as _, TermsMut as _,
 };
 
 crate::static_name! {

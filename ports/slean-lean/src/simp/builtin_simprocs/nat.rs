@@ -621,13 +621,6 @@ pub mod exports {
     }
     use super::*;
 
-    /// `Lean.Nat.fromExpr? e`: `getNatValue? e`.
-    #[lean_obj::lean_export("Lean.Nat.fromExpr?", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn from_expr_q(m: &mut SimpM<'_>, e: &Expr) -> R<lean_types::Option<Nat>> {
-        use lean_types::containers::OptionApi as _;
-        Ok(lean_types::Option::from_option(super::from_expr(m, e)?))
-    }
-
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceSucc",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:52",

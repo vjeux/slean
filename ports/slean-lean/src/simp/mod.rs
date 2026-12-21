@@ -22,7 +22,6 @@ pub mod simp_congr_theorems;
 pub mod simp_theorems;
 pub mod simp_theorems_startup;
 pub mod simproc;
-pub mod specializations;
 pub mod types;
 
 pub mod options_startup;
