@@ -39,13 +39,18 @@ const fn bin_of(sz: usize) -> usize {
     }
 }
 
-/// The bin of each small object's size by its 8-byte slot (`sz / 8`, up to `lean.h`'s
-/// `LEAN_MAX_SMALL_OBJECT_SIZE`; a class boundary is a multiple of 8, so every size of a slot is in
-/// one bin): [`bin_of`] at compile time, so that [`alloc_small`] looks its bin up in one load
-/// instead of computing it (`lean.h`'s `lean_get_slot_idx`).
+/// The largest small block: `lean.h`'s `LEAN_MAX_SMALL_OBJECT_SIZE`, which the heap's own build
+/// (spec 010 FR51, without the runtime) does not import.
+const SMALL_MAX: usize = 4096;
 #[cfg(feature = "runtime")]
-static SMALL_BINS: [u8; LEAN_MAX_SMALL_OBJECT_SIZE / 8 + 1] = {
-    let mut t = [0u8; LEAN_MAX_SMALL_OBJECT_SIZE / 8 + 1];
+const _: () = assert!(SMALL_MAX == LEAN_MAX_SMALL_OBJECT_SIZE);
+
+/// The bin of each small block's size by its 8-byte slot (`sz / 8`, up to [`SMALL_MAX`]; a class
+/// boundary is a multiple of 8, so every size of a slot is in one bin): [`bin_of`] at compile time,
+/// so that [`alloc_small`] looks its bin up in one load instead of computing it (`lean.h`'s
+/// `lean_get_slot_idx`), as [`RustAlloc`] does a small block's.
+static SMALL_BINS: [u8; SMALL_MAX / 8 + 1] = {
+    let mut t = [0u8; SMALL_MAX / 8 + 1];
     let mut i = 1;
     while i < t.len() {
         t[i] = bin_of(i * 8) as u8;
@@ -2211,6 +2216,83 @@ unsafe extern "C" {
     fn _aligned_free(memblock: *mut libc::c_void);
 }
 
+/// [`RustAlloc`]'s allocation of anything but a small block taken without the census: a medium
+/// block, a block of the C library, or any block with the census on (`SLEAN_LOG=heap-sites`) or
+/// in a `memcheck` build.
+///
+/// # Safety
+/// `l` has a nonzero size (`GlobalAlloc::alloc`'s contract).
+#[cold]
+#[inline(never)]
+unsafe fn rust_alloc_other(l: core::alloc::Layout) -> *mut u8 {
+    // SAFETY: as `RustAlloc`'s `GlobalAlloc` impl states (the block routed by `from_heap`).
+    unsafe {
+        if from_heap(l.size(), l.align()) {
+            let p = alloc_block(heap_size(l.size(), l.align()));
+            if crate::heap_sites::on() {
+                sites_alloc(p, l.size());
+            }
+            p
+        } else {
+            #[cfg(unix)]
+            let p = {
+                let mut p = null_mut();
+                // spec 010 FR14: out of memory ends the process here, never through Rust's
+                // allocation error handler (whose report takes std's backtrace lock)
+                if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
+                    out_of_memory();
+                }
+                p as *mut u8
+            };
+            #[cfg(windows)]
+            let p = {
+                // UCRT `malloc` is 16-byte aligned on x86_64; only over-aligned blocks need
+                // `_aligned_malloc` (paired with `_aligned_free` in `dealloc`).
+                let p = if l.align() <= 16 {
+                    libc::malloc(l.size().max(1))
+                } else {
+                    _aligned_malloc(l.size().max(1), l.align())
+                };
+                if p.is_null() {
+                    out_of_memory();
+                }
+                p as *mut u8
+            };
+            #[cfg(feature = "memcheck")]
+            crate::memcheck::on_alloc(p);
+            if crate::heap_sites::on() {
+                sites_alloc(p, l.size());
+            }
+            p
+        }
+    }
+}
+
+/// [`RustAlloc`]'s release of a block of the C library, or of any block with the census on.
+///
+/// # Safety
+/// `p` was allocated by [`RustAlloc`] with layout `l`.
+#[cold]
+#[inline(never)]
+unsafe fn rust_dealloc_other(p: *mut u8, l: core::alloc::Layout) {
+    if crate::heap_sites::on() {
+        crate::heap_sites::forget(p);
+    }
+    // SAFETY: `p` was allocated by `alloc` with layout `l` (the caller's contract).
+    unsafe {
+        if from_heap(l.size(), l.align()) {
+            free_block(p)
+        } else {
+            #[cfg(windows)]
+            if l.align() > 16 {
+                _aligned_free(p as *mut libc::c_void);
+                return;
+            }
+            free_malloc(p, l.size())
+        }
+    }
+}
+
 // SAFETY: `alloc` returns null or a block of at least `l.size()` bytes aligned to `l.align()`
 // (this heap's blocks are 8-aligned, others come from `posix_memalign` on Unix or
 // `malloc`/`_aligned_malloc` on Windows), and `dealloc` and `realloc` route each block back by the
@@ -2226,46 +2308,29 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
     // in an executable (spec 035 FR12).
     #[inline(never)]
     unsafe fn alloc(&self, l: core::alloc::Layout) -> *mut u8 {
-        // SAFETY: as the impl states.
+        // spec 010 FR4: a small block (most of Rust's: 5.5 M of 5.6 M compiling
+        // `Mathlib.Algebra.Group.Basic`) is popped from its bin's page with no register saved, its
+        // bin looked up by its slot; anything else is a call of its own
+        let (size, align) = (l.size(), l.align());
+        if cfg!(feature = "memcheck") || crate::heap_sites::on() || align > 16 || size > SMALL_MAX {
+            // SAFETY: as the impl states.
+            return unsafe { rust_alloc_other(l) };
+        }
+        // SAFETY: as `alloc_block_now`; the block's size (`size` rounded up to 16 when 16-aligned)
+        // is at most `SMALL_MAX`, so its slot is one of `SMALL_BINS`, whose bins are
+        // below `NBINS`.
         unsafe {
-            if from_heap(l.size(), l.align()) {
-                let p = alloc_block(heap_size(l.size(), l.align()));
-                if crate::heap_sites::on() {
-                    sites_alloc(p, l.size());
+            let bin = *SMALL_BINS.get_unchecked((heap_size(size, align) + 7) >> 3) as usize;
+            TLS.with(|t| {
+                let pg = *(*t.heap.get()).direct.get_unchecked(bin);
+                let b = (*pg).free;
+                if b.is_null() {
+                    return alloc_slow(bin);
                 }
-                p
-            } else {
-                #[cfg(unix)]
-                let p = {
-                    let mut p = null_mut();
-                    // spec 010 FR14: out of memory ends the process here, never through Rust's
-                    // allocation error handler (whose report takes std's backtrace lock)
-                    if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
-                        out_of_memory();
-                    }
-                    p as *mut u8
-                };
-                #[cfg(windows)]
-                let p = {
-                    // UCRT `malloc` is 16-byte aligned on x86_64; only over-aligned blocks need
-                    // `_aligned_malloc` (paired with `_aligned_free` in `dealloc`).
-                    let p = if l.align() <= 16 {
-                        libc::malloc(l.size().max(1))
-                    } else {
-                        _aligned_malloc(l.size().max(1), l.align())
-                    };
-                    if p.is_null() {
-                        out_of_memory();
-                    }
-                    p as *mut u8
-                };
-                #[cfg(feature = "memcheck")]
-                crate::memcheck::on_alloc(p);
-                if crate::heap_sites::on() {
-                    sites_alloc(p, l.size());
-                }
-                p
-            }
+                (*pg).free = (*b).next;
+                (*pg).used += 1;
+                b as *mut u8
+            })
         }
     }
 
@@ -2298,22 +2363,16 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 
     #[inline]
     unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
-        if crate::heap_sites::on() {
-            crate::heap_sites::forget(p);
+        // spec 010 FR4: a block of this heap goes back with no register saved (the page's slow
+        // paths are tail calls); the census's note and the C library's blocks are a call of their
+        // own
+        if crate::heap_sites::on() || !from_heap(l.size(), l.align()) {
+            // SAFETY: as below.
+            return unsafe { rust_dealloc_other(p, l) };
         }
-        // SAFETY: `p` was allocated by `alloc` with layout `l` (`GlobalAlloc`'s contract).
-        unsafe {
-            if from_heap(l.size(), l.align()) {
-                free_block(p)
-            } else {
-                #[cfg(windows)]
-                if l.align() > 16 {
-                    _aligned_free(p as *mut libc::c_void);
-                    return;
-                }
-                free_malloc(p, l.size())
-            }
-        }
+        // SAFETY: `p` was allocated by `alloc` with layout `l` (`GlobalAlloc`'s contract): a block
+        // of this heap (`from_heap`).
+        unsafe { free_block(p) }
     }
 
     #[inline(never)]
@@ -2529,11 +2588,43 @@ mod tests {
         }
     }
 
+    /// spec 010 FR4: `RustAlloc` serves a layout of up to the small objects' bound from a block of
+    /// the bin of its size (rounded up to 16 when 16-aligned), aligned as asked, and a larger or more
+    /// aligned one from a medium block or the C library.
+    #[test]
+    fn rust_blocks_take_their_sizes_bin() {
+        use core::alloc::{GlobalAlloc, Layout};
+        for align in [1, 2, 4, 8, 16, 32] {
+            let sizes = (1..=SMALL_MAX + 200).chain([MEDIUM_MAX, MEDIUM_MAX + 1]);
+            for size in sizes {
+                let l = Layout::from_size_align(size, align).unwrap();
+                // SAFETY: a block of `l`, written within its size and freed with `l`.
+                unsafe {
+                    let p = RustAlloc.alloc(l);
+                    assert_eq!(p as usize % align, 0, "size {size} align {align}");
+                    if from_heap(size, align) {
+                        let pg = page_of(segment_of(p), p);
+                        if size <= SMALL_MAX {
+                            let bin = bin_of(heap_size(size, align));
+                            assert_eq!((*pg).bin as usize, bin, "size {size} align {align}");
+                        }
+                        assert!(
+                            (*pg).block_size as usize >= size,
+                            "size {size} align {align}"
+                        );
+                    }
+                    core::ptr::write_bytes(p, 0x5a, size);
+                    RustAlloc.dealloc(p, l);
+                }
+            }
+        }
+    }
+
     /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse; a small
     /// object's bin looked up by its 8-byte slot is its size's.
     #[test]
     fn bins_cover_sizes() {
-        for sz in 1..=LEAN_MAX_SMALL_OBJECT_SIZE {
+        for sz in 1..=SMALL_MAX {
             assert_eq!(SMALL_BINS[sz.div_ceil(8)] as usize, bin_of(sz), "size {sz}");
         }
         for sz in 1..=MEDIUM_MAX {

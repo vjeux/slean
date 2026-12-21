@@ -468,25 +468,69 @@ pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: 
     }
 }
 
+/// spec 010 FR1: the release of an object's last single-threaded reference or of a
+/// multi-threaded one. A multi-threaded release that is not the last (most of them: 3.5 M of 6.5 M
+/// calls compiling `Mathlib.Algebra.Group.Basic`) returns without having saved a register: freeing,
+/// and the census, are calls of their own.
 #[abi]
-pub unsafe extern "C-unwind" fn lean_dec_ref_cold(mut o: *mut lean_object) {
+pub unsafe extern "C-unwind" fn lean_dec_ref_cold(o: *mut lean_object) {
     // SAFETY: O3, O4: `o` is freed only when this release took its count to zero (exclusive, or
-    // the atomic decrement saw the last reference); the worklist frees what it reaches.
+    // the atomic decrement saw the last reference).
     unsafe {
-        if lean_internal_get_rc(o) != 1 {
-            if lean_is_never_freed(o) {
+        let rc = lean_internal_get_rc(o);
+        if rc != 1 {
+            // `lean_is_never_freed`, of the count read
+            if (rc as u32) <= (LEAN_RC_STICKY_DROP as u32) {
                 return;
             }
             let last = lean_rc_atomic(o).fetch_add(1, Ordering::AcqRel) == -1;
             if crate::rc_census::on() {
-                crate::rc_census::mt_release(o, last);
+                return census_release(o, Some(last));
             }
             if !last {
                 return;
             }
         } else if crate::rc_census::on() {
-            crate::rc_census::st_last();
+            return census_release(o, None);
         }
+        del(o)
+    }
+}
+
+/// [`lean_dec_ref_cold`] with the census on: the release noted (`last`, of a multi-threaded one),
+/// then the object freed if it was the last.
+///
+/// # Safety
+/// As [`del`] when the release was the last.
+#[cold]
+#[inline(never)]
+unsafe fn census_release(o: *mut lean_object, mt: Option<bool>) {
+    let last = match mt {
+        Some(last) => {
+            // SAFETY: `o`'s header, read right after this thread's release of it, before `del`
+            // frees it when the release was the last (the census's read where it always was).
+            unsafe { crate::rc_census::mt_release(o, last) };
+            last
+        }
+        None => {
+            crate::rc_census::st_last();
+            true
+        }
+    };
+    if last {
+        // SAFETY: the last reference, released (the caller's contract).
+        unsafe { del(o) }
+    }
+}
+
+/// Frees `o`, whose count reached zero, and what it alone reached, with a worklist.
+///
+/// # Safety
+/// `o` is dead: its last reference was released.
+#[inline(never)]
+unsafe fn del(mut o: *mut lean_object) {
+    // SAFETY: O4: `o` is dead (the caller's contract); the worklist frees what it reaches.
+    unsafe {
         let mut todo: *mut lean_object = core::ptr::null_mut();
         loop {
             todo = lean_del_core(o, todo);
