@@ -386,7 +386,7 @@ pub(crate) fn components(m: &Name) -> Option<Vec<String>> {
     Some(parts)
 }
 
-/// A module name's components, unescaped, joined with `.`.
+/// A module name's key ([`slean_base::modname::join`] of its components: `Fc.Arxiv.«2607.27197»`).
 pub(crate) fn dotted(m: &Name) -> Option<String> {
-    components(m).map(|p| p.join("."))
+    components(m).map(|p| slean_base::modname::join(&p))
 }

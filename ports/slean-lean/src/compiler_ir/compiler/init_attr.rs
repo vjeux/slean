@@ -31,7 +31,8 @@ pub fn parse_native_imports(text: &str) -> std::collections::HashSet<String> {
         .collect()
 }
 
-/// `n`'s components joined by `.`, unescaped: a module name as Lake's planner writes it.
+/// `n`'s module key ([`slean_base::modname::join`] of its components): a module name as Lake's
+/// planner writes it.
 fn dotted(n: &Name) -> String {
     let mut comps = Vec::new();
     let mut cur = n.clone();
@@ -50,7 +51,7 @@ fn dotted(n: &Name) -> String {
         cur = next;
     }
     comps.reverse();
-    comps.join(".")
+    slean_base::modname::join(&comps)
 }
 
 /// spec 015 FR21: whether `module` is one of the imports whose native code stock Lake loads into

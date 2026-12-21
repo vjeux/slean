@@ -14,6 +14,7 @@ pub mod fsgate;
 pub mod hash;
 pub mod lru;
 pub mod mem;
+pub mod modname;
 pub mod natives;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;

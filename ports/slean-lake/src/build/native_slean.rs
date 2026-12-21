@@ -91,13 +91,9 @@ fn list_search_dirs(lib: &Path) -> Vec<PathBuf> {
 
 /// The module's dotted name, from its `.olean` path under its library directory.
 fn dotted(lib: &Path, olean: &Path) -> Option<String> {
-    let rel = olean.strip_prefix(lib).ok()?.with_extension("");
-    Some(
-        rel.components()
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("."),
-    )
+    // (spec 017 FR45: its path's components, `Fc/Arxiv/2607.27197` the key
+    // `Fc.Arxiv.«2607.27197»`, never split at the `.` of a component)
+    slean_base::modname::of_path(&olean.strip_prefix(lib).ok()?.with_extension(""))
 }
 
 /// Where module `m` is held natively, in native mode: the place, its dotted name and the search

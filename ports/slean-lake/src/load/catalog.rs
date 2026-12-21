@@ -457,7 +457,7 @@ fn module_graph(libs: &[Lib], out: &mut Vec<String>) {
         seen.insert(m, format!("lib={} file={file} {line}", lib.label));
     }
     for (m, line) in seen {
-        out.push(format!("module {} {line}", m.join(".")));
+        out.push(format!("module {} {line}", slean_base::modname::join(&m)));
     }
 }
 
