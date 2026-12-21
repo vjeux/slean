@@ -232,3 +232,30 @@ fn marking_a_shared_dag_marks_each_object_once() {
         lean_dec(arr);
     }
 }
+
+/// spec 010 FR63: marking persistent a constructor whose fields are scalars or persistent sets its
+/// count alone, and one with a counted field still marks that field, as the walk does.
+#[test]
+fn marking_a_node_over_persistent_fields_sets_its_count_alone() {
+    // SAFETY: fresh objects, held here; persistent ones are never freed.
+    unsafe {
+        let child = ctor(&[lean_box(1)]);
+        lean_mark_persistent(child);
+        let node = ctor(&[child, lean_box(2)]);
+        lean_mark_persistent(node);
+        assert_eq!(
+            lean_internal_get_rc(node),
+            0,
+            "the node over a persistent field"
+        );
+        let counted = ctor(&[lean_box(3)]);
+        let parent = ctor(&[counted, node]);
+        lean_mark_persistent(parent);
+        assert_eq!(lean_internal_get_rc(parent), 0);
+        assert_eq!(
+            lean_internal_get_rc(counted),
+            0,
+            "a counted field is walked"
+        );
+    }
+}
