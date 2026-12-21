@@ -57,7 +57,10 @@ pub const USAGE: &str =
       release's notes, in place of the ones it has (FR31);
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
-      the latest release once every platform is attached, refusing a draft with no release notes. --attach-late gives a published release
+      the latest release once every platform is attached, refusing a draft with no release notes,
+      or whose commit has not passed the release gate (release-gate.yml, FR34), lacks one of
+      main's soundness fixes (FR35) or has no green ci.yml run (FR37). --draft and --notes refuse
+      notes naming an issue the release's commit does not fix (FR36). --attach-late gives a published release
       a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
       it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
       superset of its lines, then checks GitHub's digests. --dry-run prints the writes instead.
@@ -4220,7 +4223,13 @@ fn publish(args: &Args) -> Result<(), String> {
     // --attach-late: the assets GitHub must then hold, by name and SHA-256.
     let mut expect: Vec<(String, String)> = Vec::new();
     let actions = if notes_only {
-        plan_notes(&remote, &tag, notes.as_deref().unwrap_or_default())?
+        let notes = notes.as_deref().unwrap_or_default();
+        // spec 035 FR36: the notes name only what the release's commit fixes.
+        if let Some(r) = remote.release(&tag) {
+            let root = util::repo_root();
+            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &r.target, notes)?;
+        }
+        plan_notes(&remote, &tag, notes)?
     } else if args.has("draft") {
         let root = util::repo_root();
         let commit = git(
@@ -4242,6 +4251,12 @@ fn publish(args: &Args) -> Result<(), String> {
                 "{commit} is not on {}: a release names a published commit",
                 homes.join(" or ")
             ));
+        }
+        // spec 035 FR35, FR36: main's soundness fixes are on the commit, and the notes name only
+        // what it fixes.
+        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &commit)?;
+        if let Some(n) = notes.as_deref() {
+            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &commit, n)?;
         }
         plan_draft(&remote, &tag, repo, &commit, notes.as_deref())?
     } else if args.has("attach") {
@@ -4285,6 +4300,21 @@ fn publish(args: &Args) -> Result<(), String> {
         };
         let file = sums_dir.join(SUMS);
         let (actions, content) = plan_finalize(&remote, &tag, &platforms, &file)?;
+        // spec 035 DEC-19: a release is published only from a gated commit (FR34), holding main's
+        // soundness fixes (FR35), with notes naming only what it fixes (FR36), and green
+        // post-merge CI (FR37).
+        let r = draft(&remote, &tag)?;
+        let root = util::repo_root();
+        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &r.target)?;
+        crate::release_gate::notes_backed(
+            &root,
+            "origin/main",
+            &tag.name(),
+            &r.target,
+            release_notes(&r.body).unwrap_or_default(),
+        )?;
+        crate::release_gate::gated(repo, &tag.name(), &r.target)?;
+        crate::release_gate::post_merge_green(repo, &r.target)?;
         std::fs::write(&file, content).map_err(|e| e.to_string())?;
         actions
     };
@@ -4401,7 +4431,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 21] = [
+const FLAGS: [&str; 24] = [
     "tag",
     "profile",
     "pgo-profile",
@@ -4423,6 +4453,9 @@ const FLAGS: [&str; 21] = [
     "local",
     "local-platforms",
     "notes",
+    "checks",
+    "shard",
+    "merge",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -4445,6 +4478,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
         "ship" => known(&["dry-run"]).and_then(|_| crate::release_cut::ship(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
+        "gate" => known(&["tests"]).and_then(|_| crate::release_gate::gate(&args)),
         "llvm" => known(&[]).and_then(|_| llvm(&args)),
         "llvm-mingw" => known(&[]).and_then(|_| {
             let out = PathBuf::from(args.value("out").ok_or("release llvm-mingw: --out DIR")?);
@@ -4452,7 +4486,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{}", bin.display());
             Ok(())
         }),
-        _ => Err(format!("usage:\n{USAGE}{}", crate::release_cut::USAGE)),
+        _ => Err(format!(
+            "usage:\n{USAGE}{}{}",
+            crate::release_cut::USAGE,
+            crate::release_gate::USAGE
+        )),
     }
 }
 
