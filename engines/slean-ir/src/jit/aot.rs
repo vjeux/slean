@@ -1275,23 +1275,6 @@ fn compile_module_with(
             mid_funcs.push(clone.clone());
         }
     }
-    // Deliverable 3a (`opt::flat_layout::flatten_nested_structs`): inline flat non-recursive
-    // scalar sub-structs directly into closed-world enclosing structs (standard IR, before RC opt).
-    // Only sound in a closed-world executable root module (one defining `main`): dependency
-    // library `.c.o` objects export functions and global constants whose constructors cross
-    // module boundaries.
-    if executable && info.decls.contains(&Name::from_dotted("main")) {
-        let mut const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
-        if crate::opt::flat_layout::flatten_nested_structs(&mut mid_funcs, &mut const_decls) > 0 {
-            for ((slot, _, _), updated) in consts.iter_mut().zip(const_decls.into_iter()) {
-                overlay_decls.insert(updated.name().clone(), updated.clone());
-                *slot = updated;
-            }
-            for d in &mid_funcs {
-                overlay_decls.insert(d.name().clone(), d.clone());
-            }
-        }
-    }
     if executable {
         closure_specialize(
             &mut mid_funcs,
@@ -1488,7 +1471,7 @@ fn compile_module_with(
         });
     }
 
-    // Deliverable 3b (`opt::flat_layout::flatten_monomorphic_arrays`): specialize closed-world
+    // `opt::flat_layout::flatten_monomorphic_arrays`: specialize closed-world
     // monomorphic `Array Struct` onto contiguous `lean_sarray_object` right before lowering!
     let flat_arr_plan = if executable {
         let post_rc_funcs: Vec<Arc<Decl>> = prepared.iter().map(|p| p.decl.clone()).collect();
