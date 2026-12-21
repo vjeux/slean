@@ -638,11 +638,11 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_nat_add`. Two small numbers add on their boxed forms: `(a - 1) + b` is `lean_box(x +
-    /// y)`, and it carries out of 64 bits exactly when `x + y` is past `LEAN_MAX_SMALL_NAT`.
+    /// y)`, and it carries out of 64 bits exactly when `x + y` is past `LEAN_MAX_SMALL_NAT`, where
+    /// `lean_usize_to_nat` makes a big number of it (`lean_big_usize_to_nat`).
     ///
-    /// The common case, both small and no carry, is one branch; the rest is one cold call of
-    /// `lean_nat_add` itself (spec 015 FR58). spec 047 FR3/FR4: two known scalars whose sum is
-    /// known small add with neither test.
+    /// The common case, both small and no carry, is one branch; the rest is cold. spec 047
+    /// FR3/FR4: two known scalars whose sum is known small add with neither test.
     fn nat_add(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         if ka.scalar() && kb.scalar() && ka.range.hi.saturating_add(kb.range.hi) <= MAX_SMALL {
             let s = self.b.ins().iadd(a, b);
@@ -656,15 +656,25 @@ impl Translator<'_, '_> {
         let carry = self.b.ins().uextend(types::I64, carry);
         let ok = self.b.ins().icmp(IntCC::UnsignedGreaterThan, scalar, carry);
         let slow = self.b.create_block();
+        let small = self.b.create_block();
+        let big = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
         self.b.set_cold_block(slow);
+        self.b.set_cold_block(small);
+        self.b.set_cold_block(big);
         self.b.ins().brif(ok, join, &[sum.into()], slow, &[]);
         self.b.switch_to_block(slow);
-        // Two small numbers whose sum is big, or a big operand: `lean_nat_add` itself, one call
-        // for both (where each had its own, two call sites per addition).
+        self.b.ins().brif(scalar, small, &[], big, &[]);
+        self.b.switch_to_block(small);
+        let x = self.unbox_small(a);
+        let y = self.unbox_small(b);
+        let n = self.b.ins().iadd(x, y);
+        let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(big);
         let v = self.call_c(
-            "lean_nat_add",
+            "lean_nat_big_add",
             &[a, b],
             &[types::I64, types::I64],
             types::I64,
