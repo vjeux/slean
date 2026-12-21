@@ -457,6 +457,9 @@ pub struct ElabState {
     /// in the order Lean registers them: a literal's (`mkInstMVar`), dot notation's, and each
     /// application's own instance arguments its `synthesizeAppInstMVars` does not assign.
     pending: Vec<PendingInst>,
+    /// Set while an operator tree's own operand (`binop%`/`unop%`, which `Op.toTree`'s `go`
+    /// takes into the same tree) is elaborated: that operand's tree is its parent's.
+    op_child: bool,
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
@@ -492,6 +495,7 @@ impl ElabState {
             inst_resolved: Vec::new(),
             inst_failed: Vec::new(),
             pending: Vec::new(),
+            op_child: false,
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -511,6 +515,7 @@ impl ElabState {
             inst_resolved: Vec::new(),
             inst_failed: Vec::new(),
             pending: Vec::new(),
+            op_child: false,
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -1305,6 +1310,10 @@ fn elab_term_inner<C: ArenaCtx>(
             rhs,
             info_idx,
         } => {
+            // The tree's root, and the instances pending before the tree
+            // ([`synthesize_pending_before`]).
+            let root = !std::mem::take(&mut es.op_child);
+            let tree_from = es.pending_count();
             // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
                 ElabTerm::FVar { id, .. } => *id,
@@ -1325,8 +1334,8 @@ fn elab_term_inner<C: ArenaCtx>(
             let rhs_poly = is_binop_poly(rhs);
             let (lhs_e, rhs_e) = match (lhs_poly, rhs_poly) {
                 (true, true) => {
-                    let le = elab_binop_operand(chk, es, lhs, concrete_et)?;
-                    let re = elab_binop_operand(chk, es, rhs, concrete_et)?;
+                    let le = elab_op_operand(chk, es, lhs, concrete_et, true)?;
+                    let re = elab_op_operand(chk, es, rhs, concrete_et, true)?;
                     (le, re)
                 }
                 // `analyze`'s maximal type, which the numeral takes (`applyCoe`): the expected
@@ -1334,29 +1343,32 @@ fn elab_term_inner<C: ArenaCtx>(
                 // + 1`'s numeral is a `MacroScope`, though `firstFrontendMacroScope` is a `Nat`),
                 // otherwise the other operand's type, its annotations peeled.
                 (false, true) => {
-                    let le = elab_term_go(chk, es, lhs, None)?;
+                    let le = elab_op_operand(chk, es, lhs, None, false)?;
                     let lt = infer::infer_type(chk, le)?;
                     let rhs_et = concrete_et.or_else(|| unwrap_concrete(chk, es, lt));
-                    let re = elab_binop_operand(chk, es, rhs, rhs_et)?;
+                    let re = elab_op_operand(chk, es, rhs, rhs_et, true)?;
                     (le, re)
                 }
                 (true, false) => {
                     let start = es.infos.len();
-                    let re = elab_term_go(chk, es, rhs, None)?;
+                    let re = elab_op_operand(chk, es, rhs, None, false)?;
                     let mid = es.infos.len();
                     let rt = infer::infer_type(chk, re)?;
                     let lhs_et = concrete_et.or_else(|| unwrap_concrete(chk, es, rt));
-                    let le = elab_binop_operand(chk, es, lhs, lhs_et)?;
+                    let le = elab_op_operand(chk, es, lhs, lhs_et, true)?;
                     // `toTree` elaborates the leaves left to right: the info of `lhs` first.
                     es.move_infos_before(start, mid);
                     (le, re)
                 }
                 (false, false) => {
-                    let le = elab_term_go(chk, es, lhs, None)?;
-                    let re = elab_term_go(chk, es, rhs, None)?;
+                    let le = elab_op_operand(chk, es, lhs, None, false)?;
+                    let re = elab_op_operand(chk, es, rhs, None, false)?;
                     (le, re)
                 }
             };
+            if root {
+                synthesize_pending_before(chk, es, tree_from)?;
+            }
             // Match `Lean.Elab.Term.Op.elabOp` (`extra.rs`): when the two operands do not share a
             // common type (e.g. `dir / "idx"` with `FilePath` and `String`, where `Div FilePath`
             // and `Coe String FilePath` coerce `"idx"` to `FilePath` before `HDiv FilePath String`),
@@ -1412,8 +1424,12 @@ fn elab_term_inner<C: ArenaCtx>(
             // `elabBinRelCore` runs under `withSynthesizeLight`: the instances its operands leave
             // pending (literals' and applications') are synthesized at its end.
             let pending_from = es.pending_count();
+            // `toTree lhs`, then `toTree rhs`, each ending with `synthesizeSyntheticMVars`
+            // ([`synthesize_pending_before`]).
             let le = elab_term_go(chk, es, lhs, None)?;
+            synthesize_pending_before(chk, es, pending_from)?;
             let re = elab_term_go(chk, es, rhs, None)?;
+            synthesize_pending_before(chk, es, pending_from)?;
             let lt_raw = infer::infer_type(chk, le)?;
             let lt = inst(chk, lt_raw);
             let rt_raw = infer::infer_type(chk, re)?;
@@ -1507,6 +1523,9 @@ fn elab_term_inner<C: ArenaCtx>(
             crate::elab_lval::elab_lvals(chk, es, f, lvals, args, expected_ty, *info_idx)
         }
         ElabTerm::UnOp { f, arg, info_idx } => {
+            // The tree's root, and the instances pending before it ([`synthesize_pending_before`]).
+            let root = !std::mem::take(&mut es.op_child);
+            let tree_from = es.pending_count();
             // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
                 ElabTerm::FVar { id, .. } => *id,
@@ -1532,10 +1551,13 @@ fn elab_term_inner<C: ArenaCtx>(
             });
             let concrete_et = et.filter(|t| !chk.st.expr(*t).has_mvar());
             let arg_e = if is_binop_poly(arg) {
-                elab_binop_operand(chk, es, arg, concrete_et)?
+                elab_op_operand(chk, es, arg, concrete_et, true)?
             } else {
-                elab_term_go(chk, es, arg, None)?
+                elab_op_operand(chk, es, arg, None, false)?
             };
+            if root {
+                synthesize_pending_before(chk, es, tree_from)?;
+            }
 
             let at_raw = infer::infer_type(chk, arg_e)?;
             let at = inst(chk, at_raw);
@@ -1700,6 +1722,35 @@ fn cleanup_annotations<C: ArenaCtx>(
         if t == before {
             return t;
         }
+    }
+}
+
+/// An operand of `binop%`/`unop%`: [`elab_binop_operand`] against `et` when `typed` (a numeral,
+/// hole or operator the tree types), else elaborated with no expected type; an operator operand
+/// marked as its tree's ([`ElabState::op_child`]).
+fn elab_op_operand<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    t: &ElabTerm,
+    et: Option<ExprId>,
+    typed: bool,
+) -> R<ExprId> {
+    es.op_child = is_op_tree_node(t);
+    let r = if typed {
+        elab_binop_operand(chk, es, t, et)
+    } else {
+        elab_term_go(chk, es, t, None)
+    };
+    es.op_child = false;
+    r
+}
+
+/// Whether `Op.toTree`'s `go` takes `t` into the tree it is in (`binop%`, `unop%`, parenthesized).
+fn is_op_tree_node(t: &ElabTerm) -> bool {
+    match t {
+        ElabTerm::BinOp { .. } | ElabTerm::UnOp { .. } => true,
+        ElabTerm::Paren { inner, .. } => is_op_tree_node(inner),
+        _ => false,
     }
 }
 
@@ -3175,9 +3226,34 @@ pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
     from: usize,
     all: bool,
 ) -> R<()> {
+    let until = es.pending.len();
+    synthesize_pending_range(chk, es, from, until, all)
+}
+
+/// `Op.toTree`'s `synthesizeSyntheticMVars (postpone := .yes)` once its leaves are elaborated, over
+/// the instances left pending before the tree (`until`): the tree's own are not, Lean's leaves
+/// having no expected type there (a numeral's `OfNat ?α n` is stuck until `applyCoe`), where the
+/// native tree gave them the type `applyCoe` gives later. An earlier term's are, as Lean's
+/// synthesis takes them (`⟨n, n + 1, n + 2⟩`'s `1` is synthesized at `n + 2`'s tree).
+fn synthesize_pending_before<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    until: usize,
+) -> R<()> {
+    synthesize_pending_range(chk, es, 0, until, false)
+}
+
+/// [`synthesize_pending_insts`] over `es.pending[from..until]`.
+fn synthesize_pending_range<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    from: usize,
+    until: usize,
+    all: bool,
+) -> R<()> {
     loop {
         let mut progress = false;
-        for k in from..es.pending.len() {
+        for k in from..until {
             if pending_resolved(chk, es, k) {
                 continue;
             }
@@ -3203,7 +3279,7 @@ pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
             break;
         }
     }
-    if all && (from..es.pending.len()).any(|k| !pending_resolved(chk, es, k)) {
+    if all && (from..until).any(|k| !pending_resolved(chk, es, k)) {
         return decline("synthesize_pending_insts: an instance left pending");
     }
     Ok(())
