@@ -1115,7 +1115,7 @@ impl JobPlan {
 /// levels down: a library's configuration, which holds closures, is a target declaration's), by
 /// address, with their place: the package's index and the field path.
 struct WsRefs {
-    by_addr: HashMap<usize, (u16, Vec<u16>)>,
+    by_addr: rustc_hash::FxHashMap<usize, (u16, Vec<u16>)>,
     /// spec 031 FR123: for a table another workspace takes, each package's name (references name
     /// their package by it) and the recording workspace's root.
     cdn: Option<Cdn>,
@@ -1172,7 +1172,7 @@ impl WsRefs {
     }
 
     fn walk(ws: &Obj, cdn: Option<Cdn>) -> WsRefs {
-        let mut by_addr = HashMap::new();
+        let mut by_addr = rustc_hash::FxHashMap::default();
         let root = crate::config::workspace::root(ws);
         let mut order: Vec<(u16, Obj)> = crate::config::workspace::packages(ws)
             .iter()
@@ -1287,6 +1287,8 @@ struct Table<'a> {
     out: Vec<u8>,
     /// A node's bytes as they are made.
     scratch: Vec<u8>,
+    /// [`Table::add`]'s walk, kept from one object to the next.
+    stack: Vec<(Obj, bool)>,
 }
 
 impl<'a> Table<'a> {
@@ -1299,6 +1301,7 @@ impl<'a> Table<'a> {
             starts: Vec::new(),
             out: Vec::new(),
             scratch: Vec::new(),
+            stack: Vec::new(),
         }
     }
 
@@ -1395,16 +1398,34 @@ impl<'a> Table<'a> {
         Ok(())
     }
 
-    /// `o`'s node, its subobjects first (post-order, without recursion).
+    /// `o`'s node, its subobjects first (post-order, without recursion): an object is written once
+    /// every field it holds is, at its first visit when they all were already (spec 031 FR112: a
+    /// Mathlib plan's 690,000 objects, most of them sharing fields written before).
     fn add(&mut self, o: &Obj) -> Result<u32, String> {
-        let mut stack: Vec<(Obj, bool)> = vec![(o.clone(), false)];
+        if let Some(&i) = self.by_addr.get(&o.addr()) {
+            return Ok(i);
+        }
+        let mut stack = std::mem::take(&mut self.stack);
+        stack.clear();
+        stack.push((o.clone(), false));
+        let r = self.add_all(&mut stack);
+        stack.clear();
+        self.stack = stack;
+        r?;
+        self.by_addr
+            .get(&o.addr())
+            .copied()
+            .ok_or_else(|| "an object not added".into())
+    }
+
+    fn add_all(&mut self, stack: &mut Vec<(Obj, bool)>) -> Result<(), String> {
         while let Some((o, expanded)) = stack.pop() {
             if self.by_addr.contains_key(&o.addr()) {
                 continue;
             }
             let mut b = std::mem::take(&mut self.scratch);
             b.clear();
-            if let Some((pkg, path)) = self.refs.by_addr.get(&o.addr()) {
+            if !expanded && let Some((pkg, path)) = self.refs.by_addr.get(&o.addr()) {
                 match &self.refs.cdn {
                     None => {
                         b.push(4);
@@ -1434,23 +1455,27 @@ impl<'a> Table<'a> {
                 self.by_addr.insert(o.addr(), i);
                 continue;
             }
-            match node(&o) {
+            let n = node(&o);
+            // The fields not written yet first (this object again below them).
+            if !expanded && let Node::Ctor { fields, .. } | Node::Array(fields) = &n {
+                let at = stack.len();
+                for f in fields.iter().rev() {
+                    if f.tag().is_some() && !self.by_addr.contains_key(&f.addr()) {
+                        stack.push((f.clone(), false));
+                    }
+                }
+                if stack.len() > at {
+                    stack.insert(at, (o.clone(), true));
+                    self.scratch = b;
+                    continue;
+                }
+            }
+            match n {
                 Node::Ctor {
                     tag,
                     fields,
                     scalars,
                 } => {
-                    if !expanded {
-                        stack.push((o.clone(), true));
-                        stack.extend(
-                            fields
-                                .iter()
-                                .rev()
-                                .filter(|f| f.tag().is_some())
-                                .map(|f| (f.clone(), false)),
-                        );
-                        continue;
-                    }
                     b.extend_from_slice(&[1, tag]);
                     b.extend_from_slice(&(fields.len() as u16).to_le_bytes());
                     for f in fields {
@@ -1460,17 +1485,6 @@ impl<'a> Table<'a> {
                     b.extend_from_slice(scalars);
                 }
                 Node::Array(elems) => {
-                    if !expanded {
-                        stack.push((o.clone(), true));
-                        stack.extend(
-                            elems
-                                .iter()
-                                .rev()
-                                .filter(|f| f.tag().is_some())
-                                .map(|f| (f.clone(), false)),
-                        );
-                        continue;
-                    }
                     b.push(2);
                     b.extend_from_slice(&(elems.len() as u32).to_le_bytes());
                     for f in elems {
@@ -1508,10 +1522,7 @@ impl<'a> Table<'a> {
             self.scratch = b;
             self.by_addr.insert(o.addr(), i);
         }
-        self.by_addr
-            .get(&o.addr())
-            .copied()
-            .ok_or_else(|| "an object not added".into())
+        Ok(())
     }
 
     /// A field already added (its node) or a scalar, as a reference.
@@ -2280,7 +2291,7 @@ mod tests {
     #[test]
     fn a_table_started_as_a_plans_writes_only_new_objects() {
         let refs = WsRefs {
-            by_addr: HashMap::new(),
+            by_addr: Default::default(),
             cdn: None,
         };
         let shared = LString::new("/work/Mathlib/Order/Basic.lean").into_obj();
@@ -2346,7 +2357,7 @@ mod tests {
             LArray::from_vec(vals.iter().map(|v| LString::new(v).into_obj()).collect()).into_obj()
         };
         let cdn = WsRefs {
-            by_addr: HashMap::new(),
+            by_addr: Default::default(),
             cdn: Some(Cdn {
                 names: Vec::new(),
                 root: root.to_string(),
@@ -2376,7 +2387,7 @@ mod tests {
         }
         // An object only the root package reaches: the recording fails.
         let mine = LString::new("the root package's").into_obj();
-        let mut by_addr = HashMap::new();
+        let mut by_addr = rustc_hash::FxHashMap::default();
         by_addr.insert(mine.addr(), (ROOT_PACKAGE, Vec::new()));
         let rooted = WsRefs {
             by_addr,
@@ -2389,7 +2400,7 @@ mod tests {
         assert!(Table::new(&rooted).put(&held, &mut Vec::new()).is_err());
         // A workspace's own table keeps its strings.
         let own = WsRefs {
-            by_addr: HashMap::new(),
+            by_addr: Default::default(),
             cdn: None,
         };
         let mut t = Table::new(&own);
