@@ -388,7 +388,7 @@ fn tcb_checks() -> Result<(), String> {
         std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
     let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, budget).map_err(stopped)?;
     cargo(&["xtask", "oracle", "soundness-corpus"])?;
-    let exports = crate::tcb::core_exports(&root).map_err(stopped)?;
+    let exports = crate::tcb::exports(&root, false).map_err(stopped)?;
     eprintln!("pre-push: the kernel's checks: {tests}; the soundness corpus; {exports}");
     Ok(())
 }

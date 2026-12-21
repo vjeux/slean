@@ -13,9 +13,10 @@ use std::time::Duration;
 /// The kernel's crates.
 pub(crate) const KERNEL_CRATES: &[&str] = &["slean-kernel", "slean-kernel-lean"];
 
-/// One export's time limit on one thread count: over ten times what `Std` takes on one (8 s, Dec
-/// 21).
-const EXPORT_LIMIT: Duration = Duration::from_secs(120);
+/// The time limits of one check of an export: `Init`'s and `Std`'s over ten times what `Std` takes on
+/// one thread (8 s, Dec 21), Mathlib's five times what it takes there (112 s).
+const CORE_LIMIT: Duration = Duration::from_secs(120);
+const MATHLIB_LIMIT: Duration = Duration::from_secs(600);
 
 /// The toolchain built from `root`'s sources, with stock Lean and Lean's own sources beside it (the
 /// tests compare with the one and read the other's test files): built now when `target/` holds
@@ -123,10 +124,10 @@ fn verdict(output: &str, succeeded: bool) -> Result<String, String> {
     Ok(format!("{passed} tests passed, none skipped"))
 }
 
-/// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std`, on one thread and on
-/// every processor: a worker keeps what its earlier checks learnt, so a declaration can pass on one
-/// count and never finish on another.
-pub(crate) fn core_exports(root: &Path) -> Result<String, String> {
+/// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std` (of Mathlib too with
+/// `mathlib`), on one thread and on every processor: a worker keeps what its earlier checks learnt,
+/// so a declaration can pass on one count and never finish on another.
+pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
     cargo(
         root,
         &[
@@ -141,7 +142,12 @@ pub(crate) fn core_exports(root: &Path) -> Result<String, String> {
     let kcheck = root.join("target/release/slean-kcheck");
     let many = std::thread::available_parallelism().map_or(16, |n| n.get());
     let mut checked = Vec::new();
-    for library in ["Init", "Std"] {
+    let libraries: &[(&str, Duration)] = &[
+        ("Init", CORE_LIMIT),
+        ("Std", CORE_LIMIT),
+        ("Mathlib", MATHLIB_LIMIT),
+    ];
+    for &(library, limit) in &libraries[..if mathlib { 3 } else { 2 }] {
         let export = export(library)?;
         let mut counts = Vec::new();
         for threads in [1, many] {
@@ -149,7 +155,7 @@ pub(crate) fn core_exports(root: &Path) -> Result<String, String> {
                 Command::new(&kcheck)
                     .arg(&export)
                     .args(["-j", &threads.to_string()]),
-                EXPORT_LIMIT,
+                limit,
             )
             .map_err(|e| format!("stock Lean's {library} on {threads} thread(s): {e}"))?;
             counts.push(n);
@@ -196,14 +202,20 @@ fn accepted(c: &mut Command, limit: Duration) -> Result<u64, String> {
         .ok_or_else(|| format!("the kernel checked no declaration: {}", text.trim()))
 }
 
-/// Stock Lean's export of its `library`, made once per machine and Lean version with its own
-/// `leanexport`.
+/// Stock Lean's export of `library` (`Init` or `Std` of its toolchain, or the oracle's Mathlib), made
+/// once per machine and version with its own `leanexport`.
 fn export(library: &str) -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
     let dir = PathBuf::from(home)
         .join(".cache/slean/kernel-exports")
         .join(crate::lean_src::DEFAULT_LEAN_VERSION);
-    let at = dir.join(format!("{library}.ndjson"));
+    let (version, lean_path) = if library == "Mathlib" {
+        let (commit, path) = mathlib()?;
+        (format!("-{commit}"), Some(path))
+    } else {
+        (String::new(), None)
+    };
+    let at = dir.join(format!("{library}{version}.ndjson"));
     if at.is_file() {
         return Ok(at);
     }
@@ -216,12 +228,13 @@ fn export(library: &str) -> Result<PathBuf, String> {
     let mut path = std::ffi::OsString::from(&bin);
     path.push(":");
     path.push(std::env::var_os("PATH").unwrap_or_default());
-    let made = Command::new(bin.join("leanexport"))
-        .arg(library)
-        .env("PATH", path)
-        .env_remove("LEAN_PATH")
-        .stdout(file)
-        .status();
+    let mut leanexport = Command::new(bin.join("leanexport"));
+    leanexport.arg(library).env("PATH", path).stdout(file);
+    match lean_path {
+        Some(p) => leanexport.env("LEAN_PATH", p),
+        None => leanexport.env_remove("LEAN_PATH"),
+    };
+    let made = leanexport.status();
     match made {
         Ok(s) if s.success() => std::fs::rename(&part, &at)
             .map(|()| at.clone())
@@ -234,6 +247,38 @@ fn export(library: &str) -> Result<PathBuf, String> {
             })
         }
     }
+}
+
+/// The oracle's Mathlib, whose `.olean` files stock Lean compiled: its commit, and the search path of
+/// its files and its packages'.
+fn mathlib() -> Result<(String, std::ffi::OsString), String> {
+    let dir = crate::oracle::work_dir(None).join("src").join("mathlib4");
+    let head = Command::new("git")
+        .args(["rev-parse", "--short=12", "HEAD"])
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let own = dir.join(".lake/build/lib/lean");
+    if !head.status.success() || !own.join("Mathlib.olean").is_file() {
+        return Err(format!(
+            "no built Mathlib at {}: run `cargo xtask oracle mathlib-modules` once",
+            dir.display()
+        ));
+    }
+    let mut paths = vec![own];
+    let packages = dir.join(".lake/packages");
+    for p in std::fs::read_dir(&packages).map_err(|e| format!("{}: {e}", packages.display()))? {
+        let lib = p
+            .map_err(|e| format!("{}: {e}", packages.display()))?
+            .path()
+            .join(".lake/build/lib/lean");
+        if lib.is_dir() {
+            paths.push(lib);
+        }
+    }
+    let path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
+    let commit = String::from_utf8_lossy(&head.stdout).trim().to_string();
+    Ok((commit, path))
 }
 
 fn cargo_command(root: &Path) -> Command {

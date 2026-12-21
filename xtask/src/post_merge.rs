@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -32,7 +32,11 @@ pub const USAGE: &str =
       with the nightly the box holds; `--no-tsan` skips it, `--no-session-stress` both), and builds
       Lean's compile_bench programs as executables with the cycle's toolchain and runs them
       against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
-      last check and does not now (`--no-executables` skips it). Exits 1 on new
+      last check and does not now (`--no-executables` skips it), and runs the trusted crates'
+      tests, the adversarial soundness corpus and the soundness fuzzers against stock Lean (`oracle
+      soundness-corpus`, `oracle soundness-fuzz`), and the kernel on stock Lean's exports of `Init`,
+      `Std` and Mathlib, failing on any red one (spec 004 FR68; `--no-soundness`
+      skips them). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -611,6 +615,68 @@ fn executables_check(root: &Path, head: &str, state: &mut State) -> Result<Strin
             "post-merge: {head}: executables FAIL in {secs} s: {} program(s) no longer run: {}{still}",
             fresh.len(),
             fresh.join(", ")
+        ))
+    }
+}
+
+/// spec 004 FR68: the trusted crates whose tests every cycle runs.
+const TRUSTED_CRATES: &[&str] = &[
+    "slean-kernel",
+    "slean-kernel-lean",
+    "slean-meta-arena",
+    "slean-olean",
+    "slean-pack",
+];
+
+/// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain:
+/// the trusted crates' tests, the adversarial soundness corpus, the differential soundness fuzzers
+/// against stock Lean, and the kernel on stock Lean's exports of `Init`, `Std` and Mathlib; its
+/// line, failing on any red part.
+fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    let oracle = |corpus: &str| match xtask(root, &["oracle", corpus]) {
+        Ok(true) => Ok("OK".into()),
+        Ok(false) => Err("red, see above".into()),
+        Err(e) => Err(e),
+    };
+    let tests = crate::tcb::toolchain(root).and_then(|_| {
+        crate::tcb::tests(root, TRUSTED_CRATES, std::time::Duration::from_secs(3600))
+    });
+    let parts = [
+        ("the trusted crates' tests", tests),
+        ("soundness-corpus", oracle("soundness-corpus")),
+        ("soundness-fuzz", oracle("soundness-fuzz")),
+        ("stock Lean's exports", crate::tcb::exports(root, true)),
+    ];
+    soundness_line(head, t.elapsed().as_secs(), &parts)
+}
+
+/// The soundness check's line: PASS with what each part checked, or FAIL with what each red one
+/// reported.
+fn soundness_line(
+    head: &str,
+    secs: u64,
+    parts: &[(&str, Result<String, String>)],
+) -> Result<String, String> {
+    let said = |red: bool| {
+        parts
+            .iter()
+            .filter(|(_, r)| r.is_err() == red)
+            .map(|(name, r)| match r {
+                Ok(what) | Err(what) => format!("{name}: {what}"),
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let red = said(true);
+    if red.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: soundness PASS in {secs} s ({}; spec 004 FR68)",
+            said(false)
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: soundness FAIL in {secs} s: {red} (spec 004 FR68)"
         ))
     }
 }
@@ -1344,6 +1410,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
+    // spec 004 FR68: the trusted crates' tests, the soundness corpus and the soundness fuzzers.
+    let soundness = if args.iter().any(|a| a == "--no-soundness") {
+        Ok(String::new())
+    } else {
+        soundness_check(&root, &head)
+    };
+    match &soundness {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -1415,6 +1492,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
+    soundness?;
     perf?;
     canary?;
     memcheck?;
@@ -2929,6 +3007,37 @@ mod tests {
             vec!["tests/elab/a.lean: line 3 `instance`: slean 9000, Lean 100 (×90.0)".to_string()]
         );
         assert_eq!(super::failing_in(&v).len(), 3);
+    }
+
+    /// spec 004 FR68: a cycle's soundness check passes when its four parts pass, saying what each
+    /// checked, and fails with what each red part reported otherwise, naming no green one.
+    #[test]
+    fn a_red_soundness_part_fails_the_cycle() {
+        let mut parts = [
+            (
+                "the trusted crates' tests",
+                Ok("900 tests passed, none skipped".to_string()),
+            ),
+            ("soundness-corpus", Ok("OK".to_string())),
+            ("soundness-fuzz", Ok("OK".to_string())),
+            (
+                "stock Lean's exports",
+                Ok("Init (58547 declarations)".to_string()),
+            ),
+        ];
+        let pass = super::soundness_line("abc", 9, &parts).unwrap();
+        assert!(
+            pass.contains("soundness PASS in 9 s") && pass.contains("900 tests"),
+            "{pass}"
+        );
+        parts[0].1 = Err("test a ... FAILED".into());
+        parts[3].1 = Err("Std on 1 thread(s): did not finish".into());
+        let fail = super::soundness_line("abc", 9, &parts).unwrap_err();
+        assert!(
+            fail.contains("soundness FAIL in 9 s: the trusted crates' tests: test a ... FAILED; stock Lean's exports: Std"),
+            "{fail}"
+        );
+        assert!(!fail.contains("soundness-corpus"), "{fail}");
     }
 
     /// spec 004 FR59: a cycle checks the two fixed files first, then six consecutive files from where
