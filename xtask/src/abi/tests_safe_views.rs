@@ -27,33 +27,44 @@ fn hot_views_are_inline() {
 }
 
 /// spec 016: a structure's object field gets an in-place `update_<field>` only when asked
-/// for (Core.Cache's instLevelType here, not its sibling instLevelValue): the view's
-/// `lean_structure!` model lists it as `update update_<field> <object slot>`.
+/// for — both on the declarative `lean_structure!` macro path (`Core.Cache.instLevelType` here,
+/// not its sibling `instLevelValue`) and on the expanded `safe_structure` path
+/// (`Core.Context.currRecDepth` here, not its sibling `ref`).
 #[test]
 fn in_place_updates_on_request() {
     let sysroot =
         std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
-    tdb.updates = ["Lean.Core.Cache.instLevelType".to_string()]
-        .into_iter()
-        .collect();
+    tdb.updates = [
+        "Lean.Core.Cache.instLevelType".to_string(),
+        "Lean.Core.Context.currRecDepth".to_string(),
+    ]
+    .into_iter()
+    .collect();
     let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.CoreM");
     let code: String = views.files.values().cloned().collect();
+    // Macro path (`lean_structure!`): emits `update update_<field> <idx>;` only for requested fields.
     assert!(
         code.contains(" update update_inst_level_type 0;"),
-        "instLevelType's update, at object slot 0"
+        "instLevelType's macro update"
     );
     assert!(
-        !code.contains("update update_inst_level_value"),
-        "not asked for"
+        !code.contains("update_inst_level_value"),
+        "instLevelValue not asked for"
     );
+    // Expanded path (`Lean.Core.Context`): emits `fn update_<field>(self, f: impl FnOnce(...)` with `.take(`.
     assert!(
-        tdb.updates_emitted
-            .lock()
-            .unwrap()
-            .contains("Lean.Core.Cache.instLevelType")
+        code.contains("fn update_curr_rec_depth(self, f: impl FnOnce("),
+        "currRecDepth's expanded update"
     );
+    assert!(code.contains(".take("), "the field is taken out");
+    assert!(!code.contains("fn update_ref("), "ref not asked for");
+    let emitted = tdb.updates_emitted.lock().unwrap();
+    assert!(emitted.contains("Lean.Core.Cache.instLevelType"));
+    assert!(emitted.contains("Lean.Core.Context.currRecDepth"));
+    assert!(!emitted.contains("Lean.Core.Cache.instLevelValue"));
+    assert!(!emitted.contains("Lean.Core.Context.ref"));
 }
 
 /// spec 036 FR5: `Prop` inductives (`Sort 0`) never emit Rust views even on Lean releases

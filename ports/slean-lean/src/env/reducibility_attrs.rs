@@ -164,7 +164,16 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
     let state_inst = || Inhabited::mk(CORE_DEFAULT.get().clone());
     match get_module_idx_for_q(env, n).get() {
         Some(idx) => {
-            let es = get_module_entries(state_inst(), core, env, idx, OLeanLevel::Exported);
+            // spec 043 FR13: a read of the key `n` of the imports' state.
+            crate::env::environment::sink_ext_key(
+                lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+                    core.to_env_extension().as_obj(),
+                ),
+                n,
+            );
+            let es = slean_record::unrecorded(|| {
+                get_module_entries(state_inst(), core, env, idx, OLeanLevel::Exported)
+            });
             bin_search(&es, n)
                 .map(|p| status_of(Prod::<Name, Obj>::cast_ref(p).snd()))
                 .unwrap_or(ReducibilityStatus::Semireducible)
@@ -172,10 +181,8 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
         None => {
             let cmode = core.to_env_extension().async_mode().clone();
             // spec 031 FR99: a read of the key `n` only (the local state is a map by name).
-            if slean_record::active() {
-                let name =
-                    lean_types::lean::environment::EnvExtensionApi::name(core.to_env_extension())
-                        .clone();
+            if slean_record::wants_reads() {
+                let name = lean_types::compat::env_ext_name(core.to_env_extension());
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), n);
             }
             let s = slean_record::unrecorded(|| {

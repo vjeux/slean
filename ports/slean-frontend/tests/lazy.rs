@@ -6,11 +6,18 @@
 use slean_cadical as _;
 use std::path::PathBuf;
 
-/// The library of `cargo xtask slean`'s toolchain, when it is built.
+/// A library of Lean v4.36.0's core as `.olean` files: `cargo xtask slean`'s toolchain's when it
+/// holds them, else the reference toolchain's (`LEAN_SYSROOT`; a toolchain whose core is a
+/// package pack alone holds no `.olean` file).
 fn library() -> Option<PathBuf> {
     let lib =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/slean-toolchain/lib/lean");
-    lib.join("Init.olean").exists().then_some(lib)
+    if lib.join("Init.olean").exists() {
+        return Some(lib);
+    }
+    std::env::var_os("LEAN_SYSROOT")
+        .map(|p| PathBuf::from(p).join("lib/lean"))
+        .filter(|l| l.join("Init.olean").exists())
 }
 
 /// spec 014 FR16: without `--fresh`, only the targets' constants (and the copies of the theorems
@@ -19,7 +26,7 @@ fn library() -> Option<PathBuf> {
 #[test]
 fn only_the_targets_constants_are_decoded_before_the_checks() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no target/slean-toolchain (`cargo xtask slean`)");
+        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Data", "List", "Lemmas"]
@@ -39,7 +46,7 @@ fn only_the_targets_constants_are_decoded_before_the_checks() {
 #[test]
 fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     let Some(lib) = library() else {
-        eprintln!("skipped: no target/slean-toolchain (`cargo xtask slean`)");
+        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
         return;
     };
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
@@ -76,4 +83,114 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     assert_eq!(from_pack.modules, from_files.modules, "{from_pack:?}");
     assert_eq!(from_pack.records, from_files.records, "{from_pack:?}");
     assert_eq!(from_pack.decoded, from_files.decoded, "{from_pack:?}");
+}
+
+/// The packs of the modules of `closure` that `held` takes: each module's own pack, as
+/// slean-pack writes it from the module's `.olean` files.
+fn module_packs(
+    closure: &[slean_olean::closure::ClosureModule],
+    held: impl Fn(&str) -> bool,
+) -> Vec<slean_pack::raw::Pack> {
+    closure
+        .iter()
+        .filter(|m| held(&m.name.join(".")))
+        .map(|m| {
+            let bytes =
+                slean_pack::adapter::module_pack(&m.name.join("."), &m.image, None, Vec::new())
+                    .expect("a module pack");
+            slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).expect("its pack")
+        })
+        .collect()
+}
+
+/// The closure of `target` in the toolchain's library `lib`, opened.
+fn closure_of(
+    lib: &std::path::Path,
+    target: &[String],
+) -> Vec<slean_olean::closure::ClosureModule> {
+    slean_olean::closure::open_closure(
+        &slean_olean::closure::SearchPath::new(vec![lib.to_path_buf()]),
+        std::slice::from_ref(&target.to_vec()),
+    )
+    .expect("the closure")
+}
+
+/// spec 014 FR16, spec 017 FR53, DEC-12: a closure whose modules several packs hold (a release's
+/// `core.slean` with a package's own pack beside it, and a module's own `.slean` that overrides
+/// them) is read from their rows, each pack's names through the ids the store gives them, and the
+/// fast kernel accepts the same declarations as on the modules' `.olean` files, with `--fresh` and
+/// without (a target a pack holds checked in the environment of its imports). The fast path declined
+/// every such closure (one package pack at most, no module's own pack, no target in a pack without
+/// `--fresh`), and `leanchecker` replayed every declaration on one thread instead.
+#[test]
+fn a_closure_several_packs_hold_is_read_from_their_rows() {
+    let Some(lib) = library() else {
+        eprintln!("skipped: no core library as .olean files (`cargo xtask slean`, LEAN_SYSROOT)");
+        return;
+    };
+    let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
+    let closure = closure_of(&lib, &target);
+    // `Init.Prelude` and the modules after it up to the middle of the closure in `core.slean`, the
+    // others but the target in a second package pack, the target in its own `.slean`.
+    let half: std::collections::HashSet<String> = closure[..closure.len() / 2]
+        .iter()
+        .map(|m| m.name.join("."))
+        .collect();
+    let first = module_packs(&closure, |n| half.contains(n));
+    let second = module_packs(&closure, |n| !half.contains(n) && n != "Init.Core");
+    let dir = std::env::temp_dir().join(format!("slean-lchk-packs-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("Init")).expect("the packs' directory");
+    std::fs::write(
+        dir.join("core.slean"),
+        slean_pack::merge::package_of(first.iter()).expect("the first package pack"),
+    )
+    .expect("core.slean");
+    std::fs::write(
+        dir.join("Rest.package.slean"),
+        slean_pack::merge::package_of(second.iter()).expect("the second package pack"),
+    )
+    .expect("the second package pack's file");
+    let own_bytes = slean_pack::adapter::module_pack(
+        "Init.Core",
+        &closure
+            .iter()
+            .find(|m| m.name == target)
+            .expect("the target")
+            .image,
+        None,
+        Vec::new(),
+    )
+    .expect("the target's own pack");
+    std::fs::write(dir.join("Init").join("Core.slean"), own_bytes).expect("Init/Core.slean");
+    for fresh in [true, false] {
+        let from_files = slean_frontend::leanchecker::fast::check(
+            std::slice::from_ref(&lib),
+            &[target.clone()],
+            fresh,
+            4,
+        )
+        .expect("accepted from the .olean files");
+        let from_packs = slean_frontend::leanchecker::fast::check(
+            std::slice::from_ref(&dir),
+            &[target.clone()],
+            fresh,
+            4,
+        );
+        let from_packs = match from_packs {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                panic!("fresh {fresh}: declined from the packs: {e}");
+            }
+        };
+        assert_eq!(
+            from_packs.modules, from_files.modules,
+            "fresh {fresh}: {from_packs:?}"
+        );
+        assert_eq!(
+            from_packs.records, from_files.records,
+            "fresh {fresh}: {from_packs:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

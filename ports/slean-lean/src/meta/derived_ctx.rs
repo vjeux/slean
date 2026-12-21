@@ -71,9 +71,9 @@ fn site_memo(key: usize) -> Option<&'static std::thread::LocalKey<SiteMemo<MetaC
 
 /// `derive()` with the heartbeats it counted.
 fn counted<T>(derive: impl FnOnce() -> T) -> (T, u64) {
-    let mark = slean_leanobj::abi::HeartbeatMark::now();
+    let h0 = slean_leanobj::abi::heartbeats();
     let v = derive();
-    (v, mark.run_count())
+    (v, slean_leanobj::abi::heartbeats().saturating_sub(h0))
 }
 
 /// The derivations memoized, one key each.
@@ -125,7 +125,7 @@ pub(crate) fn with_derived_ctx_key<R>(
         None => id_memoized(&DERIVED, ctx.obj(), &Obj::boxed(key), derive),
     };
     if !ran {
-        slean_leanobj::abi::replay_heartbeats(cost);
+        slean_leanobj::abi::add_heartbeats(cost);
     }
     m.with_meta_ctx(&derived, k)
 }
@@ -143,7 +143,7 @@ pub(crate) fn derived_core_ctx(
         counted(|| derive(ctx))
     });
     if !ran {
-        slean_leanobj::abi::replay_heartbeats(cost);
+        slean_leanobj::abi::add_heartbeats(cost);
     }
     derived
 }

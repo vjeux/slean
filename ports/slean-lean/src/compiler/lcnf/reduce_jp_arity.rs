@@ -4,22 +4,49 @@
 //! `withReader` scopes it.
 
 use crate::compiler::lcnf::basic::{
-    FKey, FVarIdHashSet, alt_code, alt_update_code, code_update_alts, code_update_fun,
-    code_update_let, code_used, collect_used_at_expr, map_mono_m,
+    FKey, UsedSink, alt_code, alt_update_code, code_fvars, code_update_alts, code_update_fun,
+    code_update_let, map_mono_m, type_fvars,
 };
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     Arg, Code, CodeView, Decl, DeclValue, DeclValueView, LetDecl, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
-use slean_rt::containers::hash_set::HashSetExt;
+use slean_rt::containers::key::Key as _;
 
 type Res<T> = Result<T, Exception>;
 
 const PURE: u8 = Purity::Pure as u8;
+
+/// Which of a join point's parameters `collectUsed` meets.
+struct ParamsUsed<'a> {
+    params: &'a [Param],
+    used: Vec<bool>,
+}
+
+impl<'a> ParamsUsed<'a> {
+    fn new(params: &'a [Param]) -> Self {
+        ParamsUsed {
+            params,
+            used: vec![false; params.len()],
+        }
+    }
+}
+
+impl UsedSink for ParamsUsed<'_> {
+    fn add(&mut self, x: &FVarId) {
+        if let Some(i) = self.params.iter().position(|p| p.fvar_id().key_eq(x)) {
+            self.used[i] = true;
+        }
+    }
+    fn clear(&mut self) {
+        self.used.fill(false);
+    }
+}
 
 /// `ReduceJpArity.reduce`: a `let`'s continuation is the rest of the walk.
 fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &Code) -> Res<Code> {
@@ -48,13 +75,16 @@ fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &
             }
             CodeView::Jp { decl, k } => {
                 let value = reduce(m, masks, decl.value())?;
-                let mut used = code_used(&value, FVarIdHashSet::empty());
+                let params: Vec<Param> = decl.params().iter().cloned().collect();
+                // `value.collectUsed {}`, asked only of the parameters (and, as each is kept, its
+                // type's variables added): which of them are used is all the set answers.
+                let mut used = ParamsUsed::new(&params);
+                code_fvars(&value, &mut used);
                 let mut mask = Vec::new();
                 let mut params_new: Vec<Param> = Vec::new();
-                let params: Vec<Param> = decl.params().iter().cloned().collect();
-                for param in params.iter().rev() {
-                    if used.contains(param.fvar_id()) {
-                        used = collect_used_at_expr(used, param.r#type().clone());
+                for (i, param) in params.iter().enumerate().rev() {
+                    if used.used[i] {
+                        type_fvars(param.r#type(), &mut used);
                         mask.push(true);
                         params_new.push(param.clone());
                     } else {

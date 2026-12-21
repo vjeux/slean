@@ -451,12 +451,28 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     };
     // spec 040 FR8: report-only until heartbeat parity is taken up after the port (spec 001
     // FR5, DEC-6): overcharges on reference-stable commands, other differences, undercharges,
-    // the ratios and the exact share are reported; the file never fails.
+    // the ratios and the exact share are reported. spec 040 FR90: a command charging more than
+    // twice Lean's heartbeats fails the file.
     let ratios = Ratios::of(&reference, &slean);
-    res.status = Status::Pass;
+    let over = over_twice(&reference, &slean);
+    res.status = if over.is_empty() {
+        Status::Pass
+    } else {
+        Status::Fail
+    };
     let n = problems.len();
     problems.truncate(4);
     let mut lines = vec![ratios.line(), variation];
+    if !over.is_empty() {
+        lines.insert(
+            0,
+            format!(
+                "{} command(s) charge more than twice Lean's heartbeats (spec 040 FR90): {}",
+                over.len(),
+                over.iter().take(4).cloned().collect::<Vec<_>>().join("; ")
+            ),
+        );
+    }
     if n > 0 {
         lines.push(format!(
             "{n} difference(s) reported (heartbeat parity is deferred until after the port):"
@@ -480,6 +496,50 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     }
     res.detail = lines.join("\n");
     Ok(res)
+}
+
+/// spec 040 FR90: the heartbeats under which a command is never taken for charging more than
+/// twice Lean's (a few allocations' difference on a tiny command is not a regression).
+pub const OVER_TWICE_FLOOR: i64 = 1000;
+
+/// spec 040 FR90: the commands of one file where slean's median heartbeats over its runs pass
+/// twice Lean's median (and [`OVER_TWICE_FLOOR`]'s double), each `line L `kind`: slean S, Lean R
+/// (×X)` (vjeux, Dec 20 16:45 PT, relayed by the coordinator: a 97× repeated instance search on
+/// a tiny file would have hit 200000 on a user's larger one).
+fn over_twice(reference: &[Run], slean: &[Run]) -> Vec<String> {
+    let median = |mut v: Vec<i64>| {
+        v.sort();
+        v[v.len() / 2]
+    };
+    let refs: Vec<Vec<Command>> = reference.iter().map(|r| parse(&r.output).1).collect();
+    let sls: Vec<Vec<Command>> = slean.iter().map(|r| parse(&r.output).1).collect();
+    let mut out = vec![];
+    for (i, c) in refs[0].iter().enumerate() {
+        let r: Vec<i64> = refs
+            .iter()
+            .filter_map(|x| x.get(i))
+            .map(|x| x.heartbeats)
+            .collect();
+        let s: Vec<i64> = sls
+            .iter()
+            .filter_map(|x| x.get(i))
+            .filter(|x| (&x.line, &x.kind) == (&c.line, &c.kind))
+            .map(|x| x.heartbeats)
+            .collect();
+        if s.is_empty() {
+            continue;
+        }
+        let (r, s) = (median(r), median(s));
+        if s > 2 * r.max(OVER_TWICE_FLOOR) {
+            out.push(format!(
+                "line {} `{}`: slean {s}, Lean {r} (×{:.1})",
+                c.line,
+                c.kind,
+                s as f64 / r.max(1) as f64
+            ));
+        }
+    }
+    out
 }
 
 /// Per-command heartbeat ratios of slean to Lean in one file (medians over each side's runs).
@@ -905,6 +965,44 @@ mod tests {
             "{}",
             r.line()
         );
+    }
+
+    /// spec 040 FR90: a command whose median heartbeats over slean's runs pass twice Lean's median
+    /// fails its file, named with both counts; exactly twice, a tiny command under the floor's
+    /// double, and a command charging less pass (positive controls).
+    #[test]
+    fn a_command_charging_more_than_twice_leans_heartbeats_fails() {
+        let runs = |text: &str| -> Vec<Run> { (0..5).map(|_| run_of(text)).collect() };
+        let reference = runs("1 decl 50000\n2 instance 300\n3 eval 9000\n");
+        assert!(
+            over_twice(
+                &reference,
+                &runs("1 decl 100000\n2 instance 300\n3 eval 9000\n")
+            )
+            .is_empty()
+        );
+        assert!(
+            over_twice(
+                &reference,
+                &runs("1 decl 50000\n2 instance 1900\n3 eval 100\n")
+            )
+            .is_empty()
+        );
+        let over = over_twice(
+            &reference,
+            &runs("1 decl 4850000\n2 instance 2100\n3 eval 9000\n"),
+        );
+        assert_eq!(
+            over,
+            vec![
+                "line 1 `decl`: slean 4850000, Lean 50000 (×97.0)".to_string(),
+                "line 2 `instance`: slean 2100, Lean 300 (×7.0)".to_string()
+            ]
+        );
+        // The median of slean's runs: one slow run alone does not fail it.
+        let mut once = runs("1 decl 50000\n2 instance 300\n3 eval 9000\n");
+        once[2] = run_of("1 decl 900000\n2 instance 300\n3 eval 9000\n");
+        assert!(over_twice(&reference, &once).is_empty());
     }
 
     /// spec 040 FR8, the controls: one heartbeat more on a command that is stable over

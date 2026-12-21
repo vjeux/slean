@@ -4,7 +4,7 @@
 //! - elab: every module compiled again on each side with Lake's own command line and setup file
 //!   (messages and every output, see `crate::modules`);
 //! - kernel: the export of the whole project (every module its build compiled), checked by
-//!   `slean check`;
+//!   `leanchecker --from-export`;
 //! - decls: `slean export` of the same modules against the reference export.
 
 use super::{Corpus, Options, Prepared};

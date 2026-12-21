@@ -3,7 +3,7 @@ name: macbench
 # slean-kcheck's speed on Apple Silicon (vjeux, Dec 15: "Can we optimize for mac too?"). By hand
 # only: Actions, "Run workflow", or `gh workflow run macbench.yml --ref main -f head=REF -f
 # base=REF`. Builds slean-kcheck at `head` (default: the run's ref) and, if given, at `base`,
-# checks the Lean v4.37.0 toolchain's own .olean files with them (`slean check --olean`), timed
+# checks the Lean v4.37.0 toolchain's own .olean files with them (`slean-kcheck --olean`), timed
 # in alternation so that both see the same runner, then profiles one check of `head` with macOS's
 # `sample`. Reports in the job summary; the whole profile is an artifact. Nothing is written to
 # the repository.
@@ -66,7 +66,7 @@ jobs:
           L=$HOME/.elan/toolchains/leanprover--lean4---v4.37.0/lib/lean
           # Each side is built in a worktree of its own commit: a release build into the one target
           # directory (a side builds again only what differs), a dist or pgo build by
-          # `xtask kbench-build --kcheck` in the worktree's own.
+          # `xtask kbench-build` in the worktree's own.
           build() {
             git worktree add --detach "/tmp/src-$1" "$2"
             echo "$1: $3 build of $(git -C "/tmp/src-$1" log --oneline -1)" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -74,8 +74,8 @@ jobs:
               release)
                 (cd "/tmp/src-$1" && cargo build --release -p slean-kernel --features "$FEATURES" --target-dir "$GITHUB_WORKSPACE/target")
                 cp target/release/slean-kcheck "/tmp/kcheck-$1" ;;
-              dist) (cd "/tmp/src-$1" && cargo xtask kbench-build --kcheck --out "/tmp/kcheck-$1") ;;
-              pgo) (cd "/tmp/src-$1" && cargo xtask kbench-build --kcheck --pgo --train-olean "$L" --out "/tmp/kcheck-$1") ;;
+              dist) (cd "/tmp/src-$1" && cargo xtask kbench-build --out "/tmp/kcheck-$1") ;;
+              pgo) (cd "/tmp/src-$1" && cargo xtask kbench-build --pgo --train-olean "$L" --out "/tmp/kcheck-$1") ;;
               *) echo "unknown build $3"; exit 1 ;;
             esac
           }
@@ -93,7 +93,7 @@ jobs:
           # back-to-back runs was the faster by up to 10% on a macos-15 runner (Dec 15), so a fixed
           # order favors one side.
           # A first, untimed check reads the .olean files into the page cache.
-          /tmp/kcheck-head check --olean --roots=Lean "$L" -j 3 > /dev/null
+          /tmp/kcheck-head --olean --roots=Lean "$L" -j 3 > /dev/null
           echo '| side | closure | -j | run | verdict | real s | user s | max RSS |' >> "$GITHUB_STEP_SUMMARY"
           echo '|---|---|---|---|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
           for spec in "Lean 3" "Init 1"; do
@@ -102,7 +102,7 @@ jobs:
               order=$sides
               if [ $((i % 2)) -eq 0 ] && [ -n "$BASE_REF" ]; then order="head base"; fi
               for side in $order; do
-                v=$(/usr/bin/time -l "/tmp/kcheck-$side" check --olean --roots=$1 "$L" -j $2 2> /tmp/t.txt | tail -1)
+                v=$(/usr/bin/time -l "/tmp/kcheck-$side" --olean --roots=$1 "$L" -j $2 2> /tmp/t.txt | tail -1)
                 real=$(awk '/ real /{print $1}' /tmp/t.txt)
                 user=$(awk '/ real /{print $3}' /tmp/t.txt)
                 rss=$(awk '/maximum resident set size/{print $1}' /tmp/t.txt)
@@ -113,7 +113,7 @@ jobs:
       - name: Profile
         run: |
           L=$HOME/.elan/toolchains/leanprover--lean4---v4.37.0/lib/lean
-          /tmp/kcheck-head check --olean --roots=Init "$L" -j 1 > /dev/null &
+          /tmp/kcheck-head --olean --roots=Init "$L" -j 1 > /dev/null &
           pid=$!
           sleep 2
           sudo sample "$pid" 4 1 -file /tmp/profile.txt || true

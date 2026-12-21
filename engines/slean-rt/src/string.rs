@@ -225,7 +225,33 @@ pub fn hash(s: &LString) -> u64 {
 
 /// `toString n` for a `USize` (`lean_string_of_usize`).
 pub fn of_usize(n: usize) -> LString {
-    LString::new(&n.to_string())
+    // The digits two at a time from a table into a buffer on the stack, as Lean's runtime does
+    // (`std::to_string`, then `mk_ascii_string_unchecked`): `n.to_string()` allocated a Rust
+    // string through the formatting machinery, and freed it, for every `Nat.repr` of a small
+    // number, and `LString::new` checked and counted its characters.
+    const PAIRS: &[u8; 200] = b"0001020304050607080910111213141516171819\
+        2021222324252627282930313233343536373839\
+        4041424344454647484950515253545556575859\
+        6061626364656667686970717273747576777879\
+        8081828384858687888990919293949596979899";
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    let mut n = n;
+    while n >= 100 {
+        let r = (n % 100) * 2;
+        n /= 100;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&PAIRS[r..r + 2]);
+    }
+    if n >= 10 {
+        let r = n * 2;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&PAIRS[r..r + 2]);
+    } else {
+        i -= 1;
+        buf[i] = b'0' + n as u8;
+    }
+    LString::from_ascii(&buf[i..])
 }
 
 /// `String.mk cs` (`lean_string_mk`).
@@ -457,6 +483,22 @@ pub fn slice_hash_obj(s: &lean_types::init::data::string::defs::Slice) -> u64 {
 
 #[cfg(test)]
 mod eq_tests {
+    /// spec 010 FR11: `String` of a machine-word number (`lean_string_of_usize`) is its decimal
+    /// digits, at every digit count and at each one's bounds.
+    #[test]
+    fn of_usize_is_the_decimal_digits() {
+        let mut ns = vec![0usize, 1, 9, usize::MAX, usize::MAX - 1];
+        let mut p = 1usize;
+        while let Some(q) = p.checked_mul(10) {
+            ns.extend([p - 1, p, p + 1, q - 1]);
+            p = q;
+        }
+        ns.extend([p - 1, p, p + 1]);
+        for n in ns {
+            assert_eq!(super::of_usize(n).as_str(), n.to_string(), "{n}");
+        }
+    }
+
     use super::*;
 
     /// spec 010 FR11: string equality, read by whole words, agrees with comparing the bytes at

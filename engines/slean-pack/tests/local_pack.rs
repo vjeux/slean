@@ -549,6 +549,72 @@ fn served_hash(lib: &std::path::Path, pkg: &str, dotted: &str) -> Option<u64> {
         .map(|(_, h)| *h)
 }
 
+/// spec 017 FR61: a compaction with nothing to merge (no overlay, no in-memory module, no records:
+/// another process's compaction merged and removed them first) leaves the package pack as it is,
+/// rather than writing the same pack again.
+#[test]
+fn a_compaction_with_nothing_to_merge_leaves_the_package_pack() {
+    let lib = tmp_dir("nothing");
+    let (a_bytes, _) = make_module_pack("Pkg.A", 1, None, Some(b"ta"));
+    let p_a = Pack::open(Arc::new(a_bytes)).unwrap();
+    let first = local_pack::compact_package(&lib, "Pkg", &[&p_a], &Records::new()).unwrap();
+    let before = std::fs::metadata(&first.pack_path).unwrap();
+    let again = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
+    let after = std::fs::metadata(&again.pack_path).unwrap();
+    assert_eq!(again.bytes_written, 0);
+    assert_eq!(again.overlays_compacted, 0);
+    assert_eq!(
+        (before.len(), before.modified().ok()),
+        (after.len(), after.modified().ok()),
+        "the same file, untouched"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        assert_eq!(
+            before.ino(),
+            after.ino(),
+            "not written again under the same name"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 017 FR61: a module overlay of a Lake package is renamed into place under its package's
+/// compaction lock, held shared: while a compaction holds it (exclusive, from its listing to its
+/// removal of the overlays it merged), the rename waits, so the compaction never removes a rebuild
+/// renamed in after its check; the write completes once the compaction lets go.
+#[test]
+fn an_overlay_write_waits_for_a_compaction_s_removals() {
+    let ws = tmp_dir("overlay-lock");
+    let lib = ws.join("P/.lake/build/lib/lean");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let overlay = lib.join("P/M.slean");
+    std::fs::write(&overlay, b"v1").unwrap();
+    // A compaction's lock (`lock_package`'s file beside `P.package.slean`), held exclusive.
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lib.join("P.package.slean.lock"))
+        .unwrap();
+    lock.lock().unwrap();
+    let writer = {
+        let overlay = overlay.clone();
+        std::thread::spawn(move || slean_pack::local_pack::atomic_write(&overlay, b"v2"))
+    };
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(
+        std::fs::read(&overlay).unwrap(),
+        b"v1",
+        "the rename waits for the compaction"
+    );
+    lock.unlock().unwrap();
+    writer.join().unwrap().unwrap();
+    assert_eq!(std::fs::read(&overlay).unwrap(), b"v2");
+    let _ = std::fs::remove_dir_all(&ws);
+}
+
 /// spec 017 FR61: compactions of one package running at once (two Lake processes, each past the
 /// threshold) while its modules are rebuilt into overlays (`atomic_write`, as `lean` writes them,
 /// into a directory the compactions prune when empty) lose no build: afterwards each module is
@@ -716,5 +782,35 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
     local_pack::atomic_write(&lib.join("Q/Sub/B.slean"), &b).unwrap();
     assert_eq!(served_hash(&lib, "Q", "Q.Sub.B"), Some(b_hash));
     assert_eq!(served_hash(&lib, "Q", "Q.A"), Some(a_hash));
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 015 FR4, spec 017 FR50: a module part's hash where a pack holds it (`held_part_hash`, the
+/// key slean's ahead-of-time libraries record for a module's IR) is Lake's hash of the part: the
+/// same in the module's own pack and once that pack is compacted into its package pack. The
+/// package pack's identity (`held_part_identity`, the key before) changes with the compaction, so
+/// every module of a compacted package (Mathlib's) was stale in its library and it never loaded.
+#[test]
+fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
+    let lib = tmp_dir("held-hash");
+    let (a_bytes, a_hash) = make_module_pack("Pkg.A", 1, None, None);
+    let (b_bytes, b_hash) = make_module_pack("Pkg.B", 2, None, None);
+    std::fs::create_dir_all(lib.join("Pkg")).unwrap();
+    std::fs::write(lib.join("Pkg/A.slean"), &a_bytes).unwrap();
+    std::fs::write(lib.join("Pkg/B.slean"), &b_bytes).unwrap();
+    let a = lib.join("Pkg/A.olean");
+    let b = lib.join("Pkg/B.olean");
+    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
+    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    // A part the module has no record of (no `.ir` in this pack).
+    assert_eq!(adapter::held_part_hash(&lib.join("Pkg/A.ir")), None);
+    let loose = adapter::held_part_identity(&a).unwrap();
+
+    let stats = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
+    assert_eq!(stats.overlays_compacted, 2);
+    assert!(!lib.join("Pkg/A.slean").exists());
+    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
+    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
     let _ = std::fs::remove_dir_all(&lib);
 }

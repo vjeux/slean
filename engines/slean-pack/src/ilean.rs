@@ -955,11 +955,27 @@ pub fn encode_prepared(mut items: Vec<(String, Vec<u8>, Prepared)>) -> Vec<u8> {
 /// A section read: its bytes, its strings' and each `.ilean`'s place in them (opening one copies
 /// only the keys: a Mathlib package pack's section opens in milliseconds).
 pub struct Section {
-    bytes: Vec<u8>,
+    bytes: Bytes,
     /// Each string's offset and length in `bytes` (checked UTF-8).
     spans: Vec<(usize, usize)>,
     /// Key → (form, payload's range in `bytes`).
     entries: BTreeMap<String, (u8, std::ops::Range<usize>)>,
+}
+
+/// A section's bytes: read into memory, or a range of the pack file's mapping ([`held_of`]).
+enum Bytes {
+    Owned(Vec<u8>),
+    Mapped(slean_olean::archive::ReadOnlyMap, std::ops::Range<usize>),
+}
+
+impl std::ops::Deref for Bytes {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        match self {
+            Bytes::Owned(b) => b,
+            Bytes::Mapped(m, r) => &m[r.clone()],
+        }
+    }
 }
 
 /// The section bytes `b` read (none: not a section of this layout, or cut short).
@@ -969,6 +985,18 @@ pub fn open(b: &[u8]) -> Option<Section> {
 
 /// [`open`], the bytes kept.
 pub fn open_owned(bytes: Vec<u8>) -> Option<Section> {
+    open_bytes(Bytes::Owned(bytes))
+}
+
+/// [`open`] of the bytes `range` of the mapping `map`, kept mapped.
+fn open_mapped(
+    map: slean_olean::archive::ReadOnlyMap,
+    range: std::ops::Range<usize>,
+) -> Option<Section> {
+    open_bytes(Bytes::Mapped(map, range))
+}
+
+fn open_bytes(bytes: Bytes) -> Option<Section> {
     let mut r = Reader { b: &bytes, at: 0 };
     if r.take(8)? != MAGIC {
         return None;
@@ -1005,6 +1033,12 @@ pub fn open_owned(bytes: Vec<u8>) -> Option<Section> {
 }
 
 impl Section {
+    /// Whether the section's bytes are the pack file's mapping ([`held_of`]).
+    #[cfg(test)]
+    fn mapped(&self) -> bool {
+        matches!(self.bytes, Bytes::Mapped(..))
+    }
+
     /// The keys of the `.ilean` files the section holds, in order.
     pub fn keys(&self) -> impl Iterator<Item = &str> {
         self.entries.keys().map(String::as_str)
@@ -1025,7 +1059,7 @@ impl Section {
                 let mut out = Vec::with_capacity(payload.len() * 4);
                 let mut r = Reader { b: payload, at: 0 };
                 let strings = Spans {
-                    bytes: &self.bytes,
+                    bytes: &self.bytes[..],
                     spans: &self.spans,
                 };
                 decode_value(&mut r, &strings, &mut out)?;
@@ -1048,7 +1082,7 @@ impl Section {
             at: 0,
         };
         let strings = Spans {
-            bytes: &self.bytes,
+            bytes: &self.bytes[..],
             spans: &self.spans,
         };
         let t = tree_value(&mut r, &strings)?;
@@ -1153,6 +1187,9 @@ type HeldCell = Option<std::sync::Arc<Section>>;
 static HELD: std::sync::RwLock<Option<HashMap<std::path::PathBuf, (Stamp, HeldCell)>>> =
     std::sync::RwLock::new(None);
 
+/// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
+const MAPPED_SECTION_MIN: usize = 32 << 20;
+
 fn held_of(pack: &std::path::Path) -> HeldCell {
     let stamp: Stamp = match std::fs::metadata(pack) {
         Ok(m) => (m.len(), m.modified().ok()),
@@ -1177,9 +1214,14 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
     if let Some(c) = cached() {
         return c;
     }
-    let cell = crate::lake_traces::read_slot(pack, crate::format::SectionKind::Ilean)
-        .and_then(open_owned)
-        .map(std::sync::Arc::new);
+    // A package pack's section (Mathlib's: 450 MB) is mapped; a module pack's, which a build may
+    // fill in place (`fill_slot`), is read.
+    let kind = crate::format::SectionKind::Ilean;
+    let cell = match crate::lake_traces::map_slot(pack, kind) {
+        Some((map, range)) if range.len() >= MAPPED_SECTION_MIN => open_mapped(map, range),
+        _ => crate::lake_traces::read_slot(pack, kind).and_then(open_owned),
+    }
+    .map(std::sync::Arc::new);
     HELD.write()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(HashMap::new)
@@ -1541,6 +1583,47 @@ mod tests {
             br#"{"module":"A.B","own":true}"#
         );
         assert!(held(&other.join("Prelude.ilean")) && !held(&other.join("Core.ilean")));
+        forget();
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 017 FR62: a package pack's large `Ilean` section is kept mapped from the pack file, not
+    /// read into the process's heap (Mathlib's, 450 MB, was held by every lake build), and its
+    /// `.ilean` files read from it as from a section read; a module pack's small one is read.
+    #[test]
+    fn a_large_ilean_section_is_kept_mapped() {
+        use crate::format::SectionKind;
+        let d = std::env::temp_dir().join(format!("slean-pack-mapped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("ws/.lake/packages/dep/.lake/build/lib/lean");
+        std::fs::create_dir_all(lib.join("A")).unwrap();
+        let str_section = crate::write::Section {
+            kind: SectionKind::Str,
+            level: 0,
+            rows: 1,
+            bytes: vec![7u8; 10],
+        };
+        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &[str_section]).0;
+        let package = lib.join(crate::cdn::install::PACK_FILE);
+        crate::lake_traces::write_with_slots(&bare, &package).unwrap();
+        let big = format!(
+            r#"{{"module":"A.B","pad":"{}"}}"#,
+            "x".repeat(MAPPED_SECTION_MIN)
+        );
+        let mut all = BTreeMap::new();
+        all.insert(
+            "dep/lib/lean/A/B.ilean".to_string(),
+            big.clone().into_bytes(),
+        );
+        crate::lake_traces::fill_slot(&package, SectionKind::Ilean, &encode(&all), 1).unwrap();
+        forget();
+        let section = held_of(&package).expect("the package pack's section");
+        assert!(
+            section.mapped(),
+            "a section of {} bytes is mapped",
+            big.len()
+        );
+        assert_eq!(get(&lib.join("A/B.ilean")), Some(big.into_bytes()));
         forget();
         let _ = std::fs::remove_dir_all(d);
     }

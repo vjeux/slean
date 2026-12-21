@@ -403,6 +403,61 @@ fn fetch_main(dir: &Path, remote: &str) -> Result<String, String> {
     Ok(sha)
 }
 
+/// The first words of a push the lander's union must not make ([`withdrawn`]); the lander
+/// bounces no branch for it and composes again.
+pub const WITHDRAWN: &str = "push: withdrawn";
+
+/// spec 004 FR16: the branches a lander's union holds with the tips the round composed, from
+/// SLEAN_LANDER_TIPS (`<holder>=<tip>`, separated by spaces); none outside the lander.
+fn lander_tips(spec: &str) -> Vec<(String, String)> {
+    spec.split_whitespace()
+        .filter_map(|p| p.split_once('='))
+        .map(|(h, t)| (h.to_string(), t.to_string()))
+        .collect()
+}
+
+/// spec 004 FR16: why a lander's union must not land: a branch it holds was deleted since the
+/// round fetched it (its owner withdrew it) or rewritten (its tip no longer contains the composed
+/// one). A branch that only gained commits lands the composed tip and keeps the rest for the
+/// next round. None while every branch still holds its composed tip.
+fn withdrawn(
+    dir: &Path,
+    remote: &str,
+    tips: &[(String, String)],
+) -> Result<Option<String>, String> {
+    for (holder, tip) in tips {
+        let r = format!("refs/heads/land/{holder}");
+        let (ok, out) = git(dir, &["ls-remote", remote, &r])?;
+        if !ok {
+            return Err(format!("push: listing {remote}'s {r} failed:\n{out}"));
+        }
+        let Some(now) = out
+            .lines()
+            .find(|l| l.ends_with(&r))
+            .and_then(|l| l.split_whitespace().next())
+        else {
+            return Ok(Some(format!(
+                "land/{holder} was deleted since the round fetched it"
+            )));
+        };
+        if now == tip {
+            continue;
+        }
+        let (ok, out) = git(dir, &["fetch", "-q", remote, &r])?;
+        if !ok {
+            return Err(format!("push: fetching {remote}'s {r} failed:\n{out}"));
+        }
+        let (contains, _) = git(dir, &["merge-base", "--is-ancestor", tip, "FETCH_HEAD"])?;
+        if !contains {
+            return Ok(Some(format!(
+                "land/{holder} was rewritten since the round fetched it (now {})",
+                &now[..now.len().min(9)]
+            )));
+        }
+    }
+    Ok(None)
+}
+
 fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
     let sha = fetch_main(dir, remote)?;
     rebase_with(dir, &["rebase", &sha]).map_err(|out| {
@@ -656,6 +711,12 @@ pub fn push_until_landed(
             }
             checked_on = base;
         }
+        // spec 004 FR16: a lander's union lands only while every branch it holds still holds
+        // the tip the round composed (Dec 20: a backout its owner had deleted landed anyway).
+        let tips = lander_tips(&std::env::var("SLEAN_LANDER_TIPS").unwrap_or_default());
+        if let Some(why) = withdrawn(dir, remote, &tips)? {
+            return Err(format!("{WITHDRAWN}: {why}; nothing was pushed"));
+        }
         attempt += 1;
         set_step("push");
         let mut args: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
@@ -865,6 +926,80 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR16: a lander's union does not land once a branch it holds was deleted or
+    /// rewritten since the round fetched it; a branch that did not move, and one that only gained
+    /// commits, let it land (positive controls).
+    #[test]
+    fn a_withdrawn_or_rewritten_branch_keeps_the_union_from_landing() {
+        assert_eq!(
+            lander_tips("ir=abc tactics=def"),
+            vec![
+                ("ir".to_string(), "abc".to_string()),
+                ("tactics".to_string(), "def".to_string())
+            ]
+        );
+        assert!(lander_tips("").is_empty());
+        let base = std::env::temp_dir().join(format!("slean-withdrawn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+            out
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let a = base.join("a");
+        run(
+            &base,
+            &["clone", "-q", origin.to_str().unwrap(), a.to_str().unwrap()],
+        );
+        run(&a, &["config", "user.email", "t@example.com"]);
+        run(&a, &["config", "user.name", "t"]);
+        let commit = |msg: &str| {
+            std::fs::write(a.join("f"), msg).unwrap();
+            run(&a, &["add", "f"]);
+            run(&a, &["commit", "-q", "-m", msg]);
+            run(&a, &["rev-parse", "HEAD"]).trim().to_string()
+        };
+        let one = commit("one");
+        run(&a, &["push", "-q", "origin", "HEAD:refs/heads/land/x"]);
+        run(&a, &["push", "-q", "origin", "HEAD:refs/heads/land/y"]);
+        let tips = vec![
+            ("x".to_string(), one.clone()),
+            ("y".to_string(), one.clone()),
+        ];
+        assert_eq!(withdrawn(&a, "origin", &tips).unwrap(), None);
+        // y gains a commit: the composed tip is still in it.
+        commit("two");
+        run(&a, &["push", "-q", "origin", "HEAD:refs/heads/land/y"]);
+        assert_eq!(withdrawn(&a, "origin", &tips).unwrap(), None);
+        // y is rewritten: a new root no longer holds the composed tip.
+        run(&a, &["checkout", "-q", "--orphan", "rewrite"]);
+        commit("one again");
+        run(
+            &a,
+            &["push", "-q", "-f", "origin", "HEAD:refs/heads/land/y"],
+        );
+        let why = withdrawn(&a, "origin", &tips).unwrap().unwrap();
+        assert!(why.starts_with("land/y was rewritten"), "{why}");
+        // x is deleted: its owner withdrew it.
+        run(&a, &["push", "-q", "origin", ":refs/heads/land/x"]);
+        let why = withdrawn(&a, "origin", &tips).unwrap().unwrap();
+        assert!(why.starts_with("land/x was deleted"), "{why}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// spec 004 FR19: before the rebase, a Cargo.lock cargo rewrote is committed, any other
     /// changed tracked file fails the push with a pre-push failure naming it, and a clean tree

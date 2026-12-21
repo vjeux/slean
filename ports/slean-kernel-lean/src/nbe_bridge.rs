@@ -439,6 +439,18 @@ fn rejection(
     // earlier error's sorry (Lean v4.37's tests/elab/bitvec_huge_width).
     let lean = match lean {
         Some(ex) if matches!(*ex, K::Other(_)) => return ex,
+        // Lean's kernel raises these before it checks a value's type (`check_name`,
+        // `check_no_metavar_no_fvar`), and their messages name the declaration alone: an earlier
+        // error's sorry in it hides none of them (Aesop's `SafeExtractionCopyIntroducedMVars`:
+        // "(kernel) declaration has metavariables '_example'" after the unsolved goals' errors).
+        Some(ex)
+            if matches!(
+                *ex,
+                K::AlreadyDeclared { .. } | K::DeclHasMVars { .. } | K::DeclHasFVars { .. }
+            ) =>
+        {
+            return ex;
+        }
         lean => lean,
     };
     match synthetic_sorry(env, d) {
@@ -1499,6 +1511,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Ok(None);
         }
         let n = lean_name(name, &*local, self.names);
+        // spec 043 FR13: the check depends on the constant, whatever the environment holds of it.
+        sink_const(&n);
         let Some(ci) = self.find(&n) else {
             return Ok(None);
         };
@@ -1564,6 +1578,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
         let n = lean_name(name, &*local, self.names);
+        sink_const(&n);
         let Some(ci) = self.find(&n) else {
             return Err("a value of a constant the environment no longer has".into());
         };
@@ -1588,6 +1603,18 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
+    }
+}
+
+/// spec 043 FR13: a constant a check loaded, sunk (when the run sinks its reads of its imports'
+/// state) as a read of its whole value: the store keeps an imported constant for the rest of the
+/// session, so its first load in a file stands for every later use.
+fn sink_const(n: &lean_types::init::prelude::Name) {
+    if slean_record::import_reads::on() {
+        slean_record::import_reads::record_imported(
+            slean_record::keyed::name_fp(n),
+            slean_record::ConstPart::Body,
+        );
     }
 }
 
@@ -1642,7 +1669,7 @@ struct Known {
     /// Theorems are decoded with their values.
     theorems: bool,
     memo: Memo,
-    env: slean_kernel::Env,
+    env: slean_kernel::Env<'static>,
     /// The object each constant was decoded from (kept alive), by name.
     objs: FxHashMap<NameId, SharedObj>,
     /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
@@ -2199,8 +2226,18 @@ fn decode_own<B: TermsMut>(
             })));
         }
         LDeclView::MutualDefnDecl { defns } => {
+            // `add_mutual` adds every member of the block before it checks any value, whatever
+            // the members' `all` say: Mathlib's `compile_inductive` gives its partial
+            // definitions (`Foo.rec✝`, `Foo.rec_1✝`, calling each other) their inductive types'
+            // `all`, where slean-kernel looks for a partial definition's block.
+            let block: Vec<NameId> = defns
+                .iter()
+                .map(|v| dec.const_name(v.to_constant_val().name()))
+                .collect();
             for v in defns.iter() {
-                own.push(ExportDecl::Constant(ConstantInfo::Defn(dec.defn(v, true))));
+                let mut d = dec.defn(v, true);
+                d.all = block.clone();
+                own.push(ExportDecl::Constant(ConstantInfo::Defn(d)));
             }
         }
         LDeclView::InductDecl {
@@ -2458,6 +2495,7 @@ fn bring_base<B: TermsMut>(
             .iter()
             .map(|path| {
                 let n = mk_name(path);
+                sink_const(&n);
                 dec.queue_name(&n);
                 dec.name(&n)
             })
@@ -2530,7 +2568,7 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
 /// declaration, added to the environment by the fast kernel (spec 014 FR15). `None` for a
 /// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
 /// past 2^64).
-struct Enc<'t, T: Terms> {
+pub(crate) struct Enc<'t, T: Terms> {
     t: &'t T,
     names: FxHashMap<NameId, Name>,
     levels: FxHashMap<LevelId, Level>,
@@ -2551,7 +2589,7 @@ struct Enc<'t, T: Terms> {
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
-    fn new(t: &'t T) -> Self {
+    pub(crate) fn new(t: &'t T) -> Self {
         Enc {
             t,
             names: FxHashMap::default(),
@@ -2565,7 +2603,7 @@ impl<'t, T: Terms> Enc<'t, T> {
         }
     }
 
-    fn name(&mut self, n: NameId) -> Name {
+    pub(crate) fn name(&mut self, n: NameId) -> Name {
         if let Some(o) = self.names.get(&n) {
             return o.clone();
         }
@@ -2744,10 +2782,11 @@ impl<'t, T: Terms> Enc<'t, T> {
         self.exprs.get(&root).cloned()
     }
 
-    /// A generated constant as Lean's `ConstantInfo`.
-    fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
+    /// A constant as Lean's `ConstantInfo` (a generated one, or an export's: [`crate::exported_env`]).
+    pub(crate) fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
         use lean_types::lean::declaration::{
-            ConstructorVal, InductiveVal, QuotVal, RecursorRule, RecursorVal,
+            AxiomVal, ConstructorVal, InductiveVal, OpaqueVal, QuotVal, RecursorRule, RecursorVal,
+            TheoremVal,
         };
         let cv = c.cval();
         let n = self.name(cv.name);
@@ -2773,6 +2812,45 @@ impl<'t, T: Terms> Enc<'t, T> {
         // The record's `ConstantVal` is made after the fields Lean's `mk*ValEx` takes, as its
         // allocations are ordered.
         Some(match c {
+            ConstantInfo::Axiom(v) => {
+                LInfo::axiom_info(AxiomVal::mk(LConstantVal::mk(n, lps, ty), v.is_unsafe))
+            }
+            ConstantInfo::Defn(v) => {
+                let value = self.expr(v.value)?;
+                let hints = match v.hints {
+                    td::ReducibilityHints::Opaque => LHints::opaque(),
+                    td::ReducibilityHints::Abbrev => LHints::abbrev(),
+                    td::ReducibilityHints::Regular(h) => LHints::regular(h),
+                };
+                let safety = match v.safety {
+                    td::DefinitionSafety::Unsafe => LSafety::Unsafe,
+                    td::DefinitionSafety::Safe => LSafety::Safe,
+                    td::DefinitionSafety::Partial => LSafety::Partial,
+                };
+                let all = self.names(&v.all);
+                LInfo::defn_info(LDefn::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    value,
+                    hints,
+                    safety,
+                    all,
+                ))
+            }
+            ConstantInfo::Thm(v) => {
+                let value = self.expr(v.value)?;
+                let all = self.names(&v.all);
+                LInfo::thm_info(TheoremVal::mk(LConstantVal::mk(n, lps, ty), value, all))
+            }
+            ConstantInfo::Opaque(v) => {
+                let value = self.expr(v.value)?;
+                let all = self.names(&v.all);
+                LInfo::opaque_info(OpaqueVal::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    value,
+                    v.is_unsafe,
+                    all,
+                ))
+            }
             ConstantInfo::Induct(v) => {
                 let all = self.names(&v.all);
                 let ctors = self.names(&v.ctors);
@@ -2837,7 +2915,6 @@ impl<'t, T: Terms> Enc<'t, T> {
                     v.is_unsafe,
                 ))
             }
-            _ => return None,
         })
     }
 }
@@ -3630,6 +3707,34 @@ fn stopped_at_limit(
         .flatten()
 }
 
+/// The first of `d`'s types and values, in the order Lean's kernel checks them for metavariables
+/// (`check_no_metavar_no_fvar`: a block's types, then its values), that holds one.
+fn own_term_with_mvar(d: &LDecl) -> Option<Expr> {
+    let has = |e: &Expr| e.has_expr_mvar() || e.has_level_mvar();
+    let pick = |ty: &Expr, value: Option<&Expr>| -> Option<Expr> {
+        if has(ty) {
+            Some(ty.clone())
+        } else {
+            value.filter(|v| has(v)).cloned()
+        }
+    };
+    match d.view() {
+        LDeclView::AxiomDecl { val } => pick(val.to_constant_val().r#type(), None),
+        LDeclView::DefnDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
+        LDeclView::ThmDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
+        LDeclView::OpaqueDecl { val } => pick(val.to_constant_val().r#type(), Some(val.value())),
+        LDeclView::MutualDefnDecl { defns } => defns
+            .iter()
+            .find_map(|v| pick(v.to_constant_val().r#type(), None))
+            .or_else(|| {
+                defns
+                    .iter()
+                    .find_map(|v| Some(v.value()).filter(|e| has(e)).cloned())
+            }),
+        _ => None,
+    }
+}
+
 /// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
 /// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
 /// thread has, and past it reports `deepRecursion` ([`limit_exception`]; spec 014 FR31). The
@@ -3727,8 +3832,14 @@ fn encode_rejection<T: Terms>(
         D::UnknownConstant(n) => K::unknown_constant(&ex_env, enc.name(n).obj()),
         D::AlreadyDeclared(n) => K::already_declared(&ex_env, enc.name(n).obj()),
         D::DeclTypeMismatch(g) => K::definition_type_mismatch(&ex_env, d?.obj(), &o(enc.expr(g)?)),
+        // The encoder holds no metavariable: the term is the declaration's own type or value
+        // (`check_no_metavar_no_fvar`'s), the first of them in Lean's order with one.
         D::DeclHasMVars(n, e) => {
-            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))
+            let ex = match enc.expr(e) {
+                Some(ex) => ex,
+                None => own_term_with_mvar(d?)?,
+            };
+            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(ex))
         }
         D::DeclHasFVars(n, e) => {
             K::declaration_has_free_vars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))

@@ -235,10 +235,10 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
         && let Some((o, cost)) = rec.borrow().as_ref()
         && o.ptr_eq(&options)
     {
-        slean_leanobj::abi::replay_heartbeats(*cost);
+        slean_leanobj::abi::add_heartbeats(*cost);
         return Ok(false);
     }
-    let mark = slean_leanobj::abi::HeartbeatMark::now();
+    let h0 = slean_leanobj::abi::heartbeats();
     let candidates: LArray<Name> = {
         use lean_types::lean::meta::basic::ContextApi as _;
         crate::meta::derived_ctx::with_derived_ctx(
@@ -256,7 +256,7 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     if candidates.is_empty()
         && let Some(rec) = no_match
     {
-        let cost = mark.run_count();
+        let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
         *rec.borrow_mut() = Some((options, cost));
     }
     for c in candidates.iter() {

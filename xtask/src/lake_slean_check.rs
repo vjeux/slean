@@ -50,7 +50,7 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
                     l[..i].to_string()
                 }
-                _ => without_c_arg(l),
+                _ => object_built(l).unwrap_or_else(|| without_c_arg(l)),
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -62,6 +62,24 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
 /// native mode a module's build writes no C, which its `:c` compiles on its own).
 fn c_only_run(l: &str) -> bool {
     l.contains("trace: .> ") && l.contains("/lean ") && l.contains(" -c ") && !l.contains(" -o ")
+}
+
+/// A verbose log line `l` of a module's object file built as one line: stock Lake's C compiler run
+/// (`.> cc -c -o M.c.o.export M.c ...`) and slean's compile of the module's IR (`M: compiled from
+/// its IR to M.c.o.export`, spec 017 FR64) both `trace: built <object>`.
+fn object_built(l: &str) -> Option<String> {
+    const IR: &str = ": compiled from its IR to ";
+    if l.starts_with("trace: ")
+        && let Some(i) = l.find(IR)
+    {
+        return Some(format!("trace: built {}", &l[i + IR.len()..]));
+    }
+    let after = &l[l.find("trace: .> ")?..];
+    let object = after[after.find(" -c -o ")? + " -c -o ".len()..]
+        .split(' ')
+        .next()?;
+    (object.ends_with(".c.o.export") || object.ends_with(".c.o.noexport"))
+        .then(|| format!("trace: built {object}"))
 }
 
 /// A verbose log line `l` without its `lean` run's `-c FILE`, or its `leantar` run's `-i N FILE.c`
@@ -509,6 +527,18 @@ fn without_job_number(l: &str) -> String {
         }
         _ => l.to_string(),
     }
+}
+
+/// An outcome as [`without_durations`] gives it, its jobs' finishing order aside (their numbers
+/// and the order of their lines), as [`comparable`] compares builds.
+fn finishing_order_aside(o: &(i32, String, String)) -> (i32, Vec<String>) {
+    let mut lines: Vec<String> =
+        o.1.lines()
+            .chain(o.2.lines())
+            .map(without_job_number)
+            .collect();
+    lines.sort();
+    (o.0, lines)
 }
 
 /// [`comparable`]'s lines with each job's total blanked too (`[_/_]`): Lake's monitor prints a
@@ -5280,7 +5310,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
     // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
-    // beside the `.slean`. Each as stock Lake.
+    // beside the `.slean`, its output stock Lake's but for its jobs' finishing order. Each as stock
+    // Lake.
     let pp = scratch.join("postponed-native");
     let _ = std::fs::remove_dir_all(&pp);
     let mut pp_wrong = Vec::new();
@@ -5362,7 +5393,9 @@ pub fn run(args: &Args) -> Result<(), String> {
             as_slean_toolchain(&trace(&ppo), &stock_root, Path::new(native_env[0].1)),
         );
         let (fnat, fref) = (ir_files(&ppn), ir_files(&ppo));
-        if rn != ro || tn != to || fnat != fref {
+        // (slean's objects come from the modules' IR, spec 017 FR64, with `.olean` files too, so
+        // its jobs finish in another order, as in native mode below.)
+        if finishing_order_aside(&rn) != finishing_order_aside(&ro) || tn != to || fnat != fref {
             pp_wrong.push(format!(
                 "lake {}: slean {rn:?} {fnat:?}, stock Lake {ro:?} {fref:?}{}",
                 args.join(" "),
@@ -5382,9 +5415,10 @@ pub fn run(args: &Args) -> Result<(), String> {
                 out: rd.out.replace(".slean", ".olean"),
                 err: rd.err.replace(".slean", ".olean"),
             };
-            // (Both name their workspace `<ws>`.)
+            // (Both name their workspace `<ws>`; the native build's objects come from the
+            // modules' IR, spec 017 FR64, so its jobs finish in another order.)
             let rd = without_durations(&rd, &ppd);
-            if rd != ro {
+            if finishing_order_aside(&rd) != finishing_order_aside(&ro) {
                 pp_wrong.push(format!(
                     "lake {} in native mode: {rd:?}, stock Lake {ro:?}",
                     args.join(" ")
@@ -6128,6 +6162,90 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a configuration elaborated once is taken by a fresh workspace (FR120)",
         cfg_wrong.is_empty(),
         cfg_wrong.join("\n"),
+    );
+    // 90. A package's ahead-of-time library runs in the session server's sessions (spec 015 FR4,
+    // FR37, spec 044 OQ1): a workspace requiring `dep` (a dependency is what makes `lake` link a
+    // library) whose module holds `initialize counter : IO.Ref Nat` and a command bumping it. With
+    // the library linked (`lean build --aot`), each served run counts 1 then 2: a session's `[init]`
+    // values are its own. Once `dep`'s command changed and was built again while the server lives,
+    // the next served run prints the new message, and the server retired the library it had loaded
+    // (`SLEAN_LOG=aot`: "retired"), whose code was the old one's.
+    let sa = scratch.join("session-aot");
+    let _ = std::fs::remove_dir_all(&sa);
+    let sa_runtime = std::env::temp_dir().join(format!("slean-lsc-aot-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&sa_runtime);
+    let _ = std::fs::create_dir_all(&sa_runtime);
+    let mut sa_wrong = Vec::new();
+    self::write(
+        &sa.join("dep/lakefile.toml"),
+        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n[[lean_lib]]\nname = \"Dep\"\n",
+    )?;
+    self::write(&sa.join("dep/lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    let dep_src = |version: u32| {
+        format!(
+            "import Lean\nopen Lean Elab Command\n\ninitialize counter : IO.Ref Nat ← IO.mkRef 0\n\n\
+             elab \"#bump\" : command => do\n  let v ← counter.modifyGet fun c => (c + 1, c + 1)\n  \
+             logInfo m!\"counter {{v}} version {version}\"\n"
+        )
+    };
+    self::write(&sa.join("dep/Dep.lean"), &dep_src(1))?;
+    self::write(
+        &sa.join("lakefile.toml"),
+        "name = \"w\"\ndefaultTargets = [\"M\"]\n[[require]]\nname = \"dep\"\npath = \"dep\"\n[[lean_lib]]\nname = \"M\"\n",
+    )?;
+    self::write(&sa.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&sa.join("M.lean"), "import Dep\n")?;
+    self::write(&sa.join("U.lean"), "import Dep\n\n#bump\n#bump\n")?;
+    let sa_log = sa.join("aot.log").to_string_lossy().into_owned();
+    let sa_log_env = format!("aot={sa_log}");
+    let sa_runtime_s = sa_runtime.to_string_lossy().into_owned();
+    let sa_on = [
+        ("XDG_RUNTIME_DIR", sa_runtime_s.as_str()),
+        ("SLEAN_LOG", sa_log_env.as_str()),
+        native_env[0],
+    ];
+    let built = run_in(&sa, &lake, &["build"], &native_env)?;
+    let linked = run_in(&sa, &lean, &["build", "--aot"], &native_env)?;
+    if built.code != 0 || linked.code != 0 {
+        sa_wrong.push(format!(
+            "lake build: exit {}\n{}{}\nlean build --aot: exit {}\n{}{}",
+            built.code, built.out, built.err, linked.code, linked.out, linked.err
+        ));
+    } else {
+        let counts = |o: &Outcome, version: u32| {
+            o.code == 0
+                && o.out.contains(&format!("counter 1 version {version}"))
+                && o.out.contains(&format!("counter 2 version {version}"))
+                && !o.out.contains("counter 3")
+        };
+        // the environment's first run runs by itself (its server starting beside it), the next
+        // ones are served
+        let runs: Vec<Outcome> = (0..3)
+            .map(|_| run_in(&sa, &lake, &["env", "lean", "U.lean"], &sa_on))
+            .collect::<Result<_, _>>()?;
+        for (i, o) in runs.iter().enumerate() {
+            if !counts(o, 1) {
+                sa_wrong.push(format!("run {i}: exit {}\n{}{}", o.code, o.out, o.err));
+            }
+        }
+        self::write(&sa.join("dep/Dep.lean"), &dep_src(2))?;
+        let rebuilt = run_in(&sa, &lake, &["build"], &native_env)?;
+        let again = run_in(&sa, &lake, &["env", "lean", "U.lean"], &sa_on)?;
+        let log = std::fs::read_to_string(&sa_log).unwrap_or_default();
+        if rebuilt.code != 0 || !counts(&again, 2) || !log.contains("retired:") {
+            sa_wrong.push(format!(
+                "after Dep changed: build exit {}\nserved: exit {}\n{}{}\nlog:\n{log}",
+                rebuilt.code, again.code, again.out, again.err
+            ));
+        }
+    }
+    // Its socket gone, the server is left to end when idle.
+    let _ = std::fs::remove_dir_all(&sa_runtime);
+    step(
+        90,
+        "a package's AOT library runs in sessions, each with its own `[init]` values, and is retired once a module of it is rebuilt (spec 015 FR4, spec 044 OQ1)",
+        sa_wrong.is_empty(),
+        sa_wrong.join("\n"),
     );
     if failures.is_empty() {
         Ok(())

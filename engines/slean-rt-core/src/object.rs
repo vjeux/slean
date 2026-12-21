@@ -848,34 +848,83 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
     // the value lives as long as the thunk.
     unsafe {
         let th = lean_to_thunk(t);
-        let c = (*th)
-            .m_closure
-            .swap(core::ptr::null_mut(), Ordering::SeqCst);
-        if !c.is_null() {
-            let r = lean_apply_1(c, lean_box(0));
-            let rc = lean_internal_get_rc(t);
-            if rc <= 0 && lean_is_never_freed(t) {
-                // spec 010 FR36: a thunk never freed (persistent, as the imported environment's lazy
-                // states are, or sticky) keeps its value, and so everything the value reaches,
-                // until the process ends: the value is frozen (no count kept) rather than marked
-                // multi-threaded, so that the threads reading it touch no count (marked, each of
-                // their references costs an atomic operation)
-                freeze_persistent(r);
-            } else {
-                lean_mark_mt(r);
+        loop {
+            let c = (*th)
+                .m_closure
+                .swap(core::ptr::null_mut(), Ordering::SeqCst);
+            if !c.is_null() {
+                return force_thunk(t, th, c);
             }
-            (*th).m_value.store(r, Ordering::SeqCst);
-            r
-        } else {
-            // Another thread is executing the closure.
+            // Another thread is executing the closure: its value, once stored, or the closure
+            // again, put back when its run unwound (spec 010 FR62), which this thread then runs.
             loop {
                 let v = (*th).m_value.load(Ordering::SeqCst);
                 if !v.is_null() {
                     return v;
                 }
+                if !(*th).m_closure.load(Ordering::SeqCst).is_null() {
+                    break;
+                }
                 std::thread::yield_now();
             }
         }
+    }
+}
+
+/// [`lean_thunk_get_core`] on the thread that took the thunk's closure `c` out: runs it and stores
+/// its value.
+///
+/// # Safety
+/// `th` is the live thunk `t`, whose closure `c` (owned) this thread swapped out.
+unsafe fn force_thunk(
+    t: b_lean_obj_arg,
+    th: *mut lean_thunk_object,
+    c: lean_obj_arg,
+) -> b_lean_obj_res {
+    // spec 010 FR62: a closure whose run unwinds (a build that unwinds: dev, test, gate; a release
+    // aborts on a panic, spec 010 DEC-4) is put back, with a reference of its own taken before the
+    // run consumes the thunk's, so that the next force runs it again: the threads waiting for the
+    // value would otherwise wait forever for one that no thread stores any more.
+    #[cfg(panic = "unwind")]
+    struct PutBack {
+        th: *mut lean_thunk_object,
+        c: lean_obj_arg,
+    }
+    #[cfg(panic = "unwind")]
+    impl Drop for PutBack {
+        fn drop(&mut self) {
+            // SAFETY: the guard's own reference to the closure moves into the slot it came from,
+            // which no thread fills meanwhile (it stays empty while a run holds the closure).
+            unsafe { (*self.th).m_closure.store(self.c, Ordering::SeqCst) };
+        }
+    }
+    // SAFETY: the caller's contract; `apply_1` consumes the reference the thunk held.
+    unsafe {
+        #[cfg(panic = "unwind")]
+        let put_back = {
+            lean_inc(c);
+            PutBack { th, c }
+        };
+        let r = lean_apply_1(c, lean_box(0));
+        #[cfg(panic = "unwind")]
+        {
+            let c = put_back.c;
+            core::mem::forget(put_back);
+            lean_dec(c);
+        }
+        let rc = lean_internal_get_rc(t);
+        if rc <= 0 && lean_is_never_freed(t) {
+            // spec 010 FR36: a thunk never freed (persistent, as the imported environment's lazy
+            // states are, or sticky) keeps its value, and so everything the value reaches,
+            // until the process ends: the value is frozen (no count kept) rather than marked
+            // multi-threaded, so that the threads reading it touch no count (marked, each of
+            // their references costs an atomic operation)
+            freeze_persistent(r);
+        } else {
+            lean_mark_mt(r);
+        }
+        (*th).m_value.store(r, Ordering::SeqCst);
+        r
     }
 }
 
@@ -1318,6 +1367,13 @@ pub(crate) unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
 
+thread_local! {
+    /// spec 010 FR61: the shared references whose value this thread took out (`ST.Ref.take`, the
+    /// first half of `modify`), innermost last: only this thread fills their slots again, at once
+    /// (`st_ref_put_raw`), where any other thread's write waits for the value to be back.
+    static TAKEN: core::cell::RefCell<Vec<usize>> = const { core::cell::RefCell::new(Vec::new()) };
+}
+
 /// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
 /// another thread has it out. The waiting threads only read the slot until it is filled again
 /// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between
@@ -1378,12 +1434,15 @@ unsafe fn st_ref_get_raw(r: b_lean_obj_arg) -> lean_obj_res {
             // replace the value and free it in between
             let v = mt_take(a);
             lean_inc(v);
-            // A value another thread stored meanwhile (only v4.33/v4.34's `lean_st_ref_set`
-            // stores into a taken slot) is dropped, as their runtime does: this read's put-back
-            // wins.
-            let displaced = a.swap(v, Ordering::SeqCst);
-            if !displaced.is_null() {
-                lean_dec(displaced);
+            // spec 010 FR61: `v` goes back only into the slot this read emptied. A value another
+            // thread stored meanwhile (`lean_st_ref_put`, v4.33's and v4.34's `ST.Ref.set`, stores
+            // into a taken slot) stays: the read comes before that write, and the slot's
+            // reference to `v`, which the read took, is released. Lean's runtime puts `v` back
+            // over the newer value, and that write is lost.
+            if a.compare_exchange(core::ptr::null_mut(), v, Ordering::SeqCst, Ordering::SeqCst)
+                .is_err()
+            {
+                lean_dec(v);
             }
             v
         } else {
@@ -1404,6 +1463,8 @@ unsafe fn st_ref_take_raw(r: b_lean_obj_arg) -> lean_obj_res {
         crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             let v = mt_take(mt_ref_val(r));
+            // spec 010 FR61: this thread fills the slot again (`modify`'s put)
+            TAKEN.with(|t| t.borrow_mut().push(r as usize));
             crate::init_watch::note_write(r);
             v
         } else {
@@ -1425,18 +1486,50 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
         crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
-            let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
+            let slot = mt_ref_val(r);
+            // spec 010 FR61: the slot this thread emptied (`modify`'s take) takes `a` at once;
+            // another thread's put (`ST.Ref.set` in v4.33 and v4.34, Rust callers that set a
+            // cell) waits while a thread has the value out, as `swap` does, and replaces the
+            // value: stored into a slot that a read had emptied, it was lost when the read put
+            // its value back.
+            let own = TAKEN.with(|t| {
+                let mut t = t.borrow_mut();
+                match t.iter().rposition(|&c| c == r as usize) {
+                    Some(i) => {
+                        t.swap_remove(i);
+                        true
+                    }
+                    None => false,
+                }
+            });
+            let old = if own {
+                slot.swap(a, Ordering::SeqCst)
+            } else {
+                loop {
+                    let old = slot.load(Ordering::SeqCst);
+                    if old.is_null() {
+                        mt_wait(slot);
+                    } else if slot
+                        .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
+                        .is_ok()
+                    {
+                        break old;
+                    }
+                }
+            };
             crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
         } else {
+            // spec 010 FR59: the ref holds `a` before its old value is released, as the shared
+            // ref's swap above has it.
             let old = (*lean_to_ref(r)).m_value;
             crate::init_watch::note_write(r);
+            (*lean_to_ref(r)).m_value = a;
             if !old.is_null() {
                 lean_dec(old);
             }
-            (*lean_to_ref(r)).m_value = a;
         }
     }
     lean_box(0)

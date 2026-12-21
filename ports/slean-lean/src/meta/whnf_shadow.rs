@@ -409,8 +409,9 @@ struct MetaCtx<'a> {
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
     /// The native metavariable context: the unassigned metavariables decoded and what the
-    /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context.
-    arena: slean_meta_arena::MCtx,
+    /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context: the
+    /// thread's warm slot's, borrowed, so that a context moves no kilobytes (spec 027 FR39).
+    arena: &'a mut slean_meta_arena::MCtx,
     mvar_ids: Vec<(ExprId, lean_types::lean::expr::MVarId)>,
     /// Non-base `LocalContext`s of decoded metavariables (`(lctx_codes, LocalContext)`), so
     /// `write_back` can reconstruct auxiliary metavariables created in a decoded metavariable's
@@ -603,11 +604,11 @@ fn of_arena_transparency(
 
 impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn mctx(&self) -> &slean_meta_arena::MCtx {
-        &self.arena
+        self.arena
     }
 
     fn mctx_mut(&mut self) -> &mut slean_meta_arena::MCtx {
-        &mut self.arena
+        self.arena
     }
 
     fn local_instances<'c>(
@@ -638,6 +639,30 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             ProjMode::AtMostInstances => slean_meta_arena::ProjMode::YesWithDeltaI,
         };
         c
+    }
+
+    fn with_realize_value_ctx<T>(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+    ) -> T {
+        // No custom predicate (`customCanUnfoldPredicate?`), nor `canUnfoldAtMatcher`
+        // (`canUnfoldPredicateConfig` is a field of the default configuration).
+        let custom = chk.ctx.custom_can_unfold.take();
+        let cfg = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx).with_meta_defaults();
+        let r = if chk.ctx.at_matcher {
+            let ko = cache_key(&chk.ctx);
+            chk.ctx.at_matcher = false;
+            let kc = cache_key(&chk.ctx);
+            switch_caches(chk, ko, kc);
+            let r = Self::with_config(chk, cfg, f);
+            chk.ctx.at_matcher = true;
+            switch_caches(chk, kc, ko);
+            r
+        } else {
+            Self::with_config(chk, cfg, f)
+        };
+        chk.ctx.custom_can_unfold = custom;
+        r
     }
 
     fn with_config<T>(
@@ -1972,11 +1997,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn replay_heartbeats(&self, n: u64) {
-        slean_leanobj::abi::replay_heartbeats(n);
-    }
-
-    fn replayed_heartbeats(&self) -> u64 {
-        slean_leanobj::abi::replayed_heartbeats()
+        slean_leanobj::abi::add_heartbeats(n);
     }
 
     fn lean_cached_names(&mut self, n: u32) {
@@ -4393,7 +4414,6 @@ pub(crate) fn rewrite_rule(
         &[ExprId],
     ) -> slean_meta_arena::elab::ElabTerm,
     record_info: bool,
-    app_checkpoint: bool,
     goal: &Expr,
     e: &Expr,
     symm: bool,
@@ -4413,7 +4433,6 @@ pub(crate) fn rewrite_rule(
                 chk,
                 term,
                 record_info,
-                app_checkpoint,
                 extra[0],
                 extra[1],
                 symm,
@@ -4779,9 +4798,9 @@ fn run_arena_term<U, T>(
             kept: kept_caches,
             synth_memo,
             meta_locals,
-            spare_mctx: _,
-        } = &mut persist;
-        let mut ctx = new_meta_ctx(m, dec);
+            spare_mctx,
+        } = &mut *persist;
+        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
         ctx.lval_scope = Some({
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let c = m.inner().ctx().to_cold();
@@ -4799,6 +4818,8 @@ fn run_arena_term<U, T>(
                 crate::meta::synth_instance::nested_key_template(m),
             )),
             lazy_lean: None,
+            nested_telescope: Default::default(),
+            id: synth_shadow::SynthSeed::next_id(),
         }));
         let menv = ctx.env.clone();
         let fallback = move |n: &Obj| -> Option<Obj> {
@@ -4940,7 +4961,7 @@ fn run_arena_term<U, T>(
                     for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
                         a.add_delayed(m, da);
                     }
-                    chk.ctx.arena = a;
+                    *chk.ctx.arena = a;
                     chk.ctx.mvar_ids = ids;
                     chk.ctx.mvar_lctxs = mvar_lctxs;
 
@@ -5980,7 +6001,11 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
     }
 }
 
-fn new_meta_ctx<'a>(m: &MetaM<'_>, dec: &'a mut Dec) -> MetaCtx<'a> {
+fn new_meta_ctx<'a>(
+    m: &MetaM<'_>,
+    dec: &'a mut Dec,
+    arena: &'a mut slean_meta_arena::MCtx,
+) -> MetaCtx<'a> {
     use lean_types::lean::meta::basic::ContextApi as _;
     let ov = option_values(m);
     let cv = config_values(m);
@@ -6020,7 +6045,7 @@ fn new_meta_ctx<'a>(m: &MetaM<'_>, dec: &'a mut Dec) -> MetaCtx<'a> {
         env: m.with_env_ref(|e| e.clone()),
         transparency: cv.transparency,
         at_matcher: cv.at_matcher,
-        arena: slean_meta_arena::MCtx::default(),
+        arena,
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
         acfg,
@@ -6223,8 +6248,8 @@ fn shadow_at(
             synth_memo,
             meta_locals,
             spare_mctx,
-        } = &mut persist;
-        let mut ctx = new_meta_ctx(m, dec);
+        } = &mut *persist;
+        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
         if matches!(
             want,
             Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
@@ -6264,6 +6289,8 @@ fn shadow_at(
                 base_local_instances: Some(m.local_instances().clone()),
                 lean: None,
                 lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
+                nested_telescope: Default::default(),
+                id: synth_shadow::SynthSeed::next_id(),
             }));
         }
         // A constant Meta's environment has that its kernel environment lacks (this file's, not
@@ -6282,7 +6309,6 @@ fn shadow_at(
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
                 was_kept = kept;
-                chk.ctx.arena = std::mem::take(spare_mctx);
                 if !kept {
                     chk.ctx.dec.reset(lctx.clone());
                     *session = None;
@@ -6324,7 +6350,6 @@ fn shadow_at(
                     *kept_caches = Some(keep_caches(chk));
                 }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                *spare_mctx = std::mem::take(&mut chk.ctx.arena);
                 too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
                     || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -6456,23 +6481,28 @@ const SPARE_ROOM: usize = 1 << 16;
 /// The question's starting caches: the last question's [`KeptCaches`] when the overlay, Meta's
 /// environment and options are the same (the set for this question's settings in the checker,
 /// the others parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier
-/// questions grew).
+/// questions grew). Inside [`rerun_with_diagnostics`], an environment whose kernel environments
+/// read the same ([`same_kernel_reads`]) and options that differ only in `diagnostics` are the
+/// same.
 fn take_kept_caches(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     kept: Option<KeptCaches>,
 ) {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let key = cache_key(&chk.ctx);
+    let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
     match kept {
         Some(k)
-            if k.base.ptr_eq(chk.ctx.env.base().as_obj())
+            if (k.base.ptr_eq(chk.ctx.env.base().as_obj())
+                || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
                 && k.async_consts_map
                     .ptr_eq(chk.ctx.env.async_consts_map().as_obj())
                 && k.local_realization_ctx_map
                     .ptr_eq(chk.ctx.env.local_realization_ctx_map().as_obj())
                 && k.all_realizations
                     .ptr_eq(chk.ctx.env.all_realizations().as_obj())
-                && k.options.addr() == chk.ctx.options.addr() =>
+                && (k.options.addr() == chk.ctx.options.addr()
+                    || rerun && same_options_but_diagnostics(&k.options, &chk.ctx.options)) =>
         {
             for (k2, mut c) in k.sets {
                 if chk.ctx.diag_on {
@@ -6738,28 +6768,130 @@ struct KeptCaches {
     sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
 }
 
+thread_local! {
+    /// Whether this thread's questions are `mkUnfoldAxiomsNote`'s check again
+    /// ([`rerun_with_diagnostics`]).
+    static DIAGNOSTICS_RERUN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `f`, `mkUnfoldAxiomsNote`'s `isDefEq` again under `withSetOption diagnostics true` (to
+/// count the definitions it tries to unfold that are not exposed), on the caches the failed check
+/// left. Lean runs it in the failed check's own Meta state, whose cache (`Meta.State.cache`: the
+/// `whnf` of every closed term the check reduced) neither the option nor the kernel's diagnostics
+/// (`Kernel.enableDiag`, which `withSetOption diagnostics` switches on in the environment's kernel
+/// environment) touch: an unexposed definition the check reached only through such a term is not
+/// tried again, and not counted. Here, the engine's kept caches outlive those two changes (and
+/// only those) for `f`'s questions.
+pub fn rerun_with_diagnostics<T>(f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            DIAGNOSTICS_RERUN.with(|c| c.set(self.0));
+        }
+    }
+    let _reset = Reset(DIAGNOSTICS_RERUN.with(|c| c.replace(true)));
+    f()
+}
+
+/// Whether the options `a` and `b` (`Lean.Options`) differ at most in `diagnostics`: the same
+/// `hasTrace`, and the same entries in key order, by identity, that one left out (setting an
+/// option shares every other entry's value).
+fn same_options_but_diagnostics(a: &Obj, b: &Obj) -> bool {
+    use lean_types::lean::data::options::{Options, OptionsApi as _};
+    if a.ptr_eq(b) {
+        return true;
+    }
+    let (a, b) = (Options::cast_ref(a), Options::cast_ref(b));
+    if a.has_trace() != b.has_trace() {
+        return false;
+    }
+    let diag = crate::meta::check::N_DIAGNOSTICS_OPT.get();
+    // An in-order walk of `Std.DTreeMap.Internal.Impl`: `inner size k v l r` (a constructor with
+    // five fields), `leaf` (a scalar).
+    let entries = |map: &Obj| -> Option<Vec<(Obj, Obj)>> {
+        let mut out = Vec::new();
+        let mut stack: Vec<(Obj, bool)> = vec![(map.clone(), false)];
+        while let Some((node, visit)) = stack.pop() {
+            if node.is_scalar() {
+                continue;
+            }
+            let c = node.ctor()?;
+            let [_, k, v, l, r] = c.fields() else {
+                return None;
+            };
+            if !visit {
+                stack.push((r.clone(), false));
+                stack.push((node.clone(), true));
+                stack.push((l.clone(), false));
+                continue;
+            }
+            if lean_types::externs::init::prelude::name_beq(
+                <lean_types::init::prelude::Name as Value>::cast_ref(k),
+                diag,
+            ) {
+                continue;
+            }
+            out.push((k.clone(), v.clone()));
+        }
+        Some(out)
+    };
+    let (Some(ea), Some(eb)) = (entries(a.map()), entries(b.map())) else {
+        return false;
+    };
+    ea.len() == eb.len()
+        && ea.iter().zip(&eb).all(|((ka, va), (kb, vb))| {
+            va.ptr_eq(vb)
+                && (ka.ptr_eq(kb)
+                    || lean_types::externs::init::prelude::name_beq(
+                        <lean_types::init::prelude::Name as Value>::cast_ref(ka),
+                        <lean_types::init::prelude::Name as Value>::cast_ref(kb),
+                    ))
+        })
+}
+
+/// Whether the kernel environments `base` (an `Environment.base`) and `env`'s read the same to a
+/// reduction: the same constants and extension states, in their private and public views. Their
+/// diagnostics may differ (`Kernel.enableDiag`, and the unfold counters a check under diagnostics
+/// moves).
+fn same_kernel_reads(base: &Obj, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+    use lean_types::lean::environment::{
+        KernelEnvironment, KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMap,
+        VisibilityMapApi as _,
+    };
+    let a = <VisibilityMap<KernelEnvironment> as Value>::cast_ref(base);
+    let b = env.base();
+    let same = |x: &KernelEnvironment, y: &KernelEnvironment| {
+        x.constants().as_obj().ptr_eq(y.constants().as_obj())
+            && x.extensions().as_obj().ptr_eq(y.extensions().as_obj())
+    };
+    same(a.private(), b.private()) && same(a.public(), b.public())
+}
+
 /// The largest room a kept cache set may have (keeping it costs its room at every question).
 const KEPT_ROOM: usize = 1 << 16;
 
 thread_local! {
-    static PERSIST: RefCell<Vec<Persist>> = const { RefCell::new(Vec::new()) };
+    // Boxed: a question takes and gives back a pointer, not the slot's kilobytes (spec 027 FR39).
+    static PERSIST: RefCell<Vec<Box<Persist>>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
 /// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
-pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Persist {
+pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
     PERSIST
         .with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.pop()))
-        .unwrap_or_else(|| Persist {
-            arena: Default::default(),
-            dec: dec_seal::persist_new_dec(lctx.clone()),
-            session: None,
-            imported: ImportedMemo::default(),
-            spare: Vec::new(),
-            kept: None,
-            synth_memo: None,
-            meta_locals: Vec::new(),
-            spare_mctx: slean_meta_arena::MCtx::default(),
+        .unwrap_or_else(|| {
+            Box::new(Persist {
+                arena: Default::default(),
+                dec: dec_seal::persist_new_dec(lctx.clone()),
+                session: None,
+                imported: ImportedMemo::default(),
+                spare: Vec::new(),
+                kept: None,
+                synth_memo: None,
+                meta_locals: Vec::new(),
+                spare_mctx: slean_meta_arena::MCtx::default(),
+            })
         })
 }
 
@@ -6774,7 +6906,7 @@ pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthI
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
-pub(super) fn put_persist(persist: Persist) {
+pub(super) fn put_persist(persist: Box<Persist>) {
     let _ = PERSIST.with(|p| {
         p.try_borrow_mut().map(|mut g| {
             if g.len() < 2 {
@@ -7037,7 +7169,7 @@ fn shadow_question_on(
             !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
         chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
     } else {
-        chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
+        *chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
         if lazy_all {
             chk.ctx.arena.has_lazy_expr_assigns =
                 !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;

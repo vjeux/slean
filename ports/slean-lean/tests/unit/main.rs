@@ -33,11 +33,13 @@ mod env_fs_view;
 mod env_lazy_import;
 mod env_native_slean;
 mod env_pack_read;
+mod env_session_registries;
 mod env_v4_37_layouts;
 mod grind_pool_safety;
 
 mod meta_exact_index;
 mod parser_safe_units;
+mod reuse_cross;
 mod reuse_fast;
 mod reuse_lean;
 mod server_file_worker_fast_report;

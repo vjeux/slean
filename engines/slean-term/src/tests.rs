@@ -446,3 +446,50 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), None);
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), None);
 }
+
+/// spec 014 FR15: a store frozen and thawed around each check (as `lean` checks a file, one
+/// declaration at a time) keeps its index through both: what any round interned is found
+/// again by the frozen store's lookups, through an overlay on it, and by the thawed store's
+/// interning, with the ids it had.
+#[test]
+fn a_store_keeps_its_index_across_freezes_and_thaws() {
+    let mut store = Store::new();
+    let mut made: Vec<(String, NameId, ExprId)> = Vec::new();
+    for round in 0..4u32 {
+        let mut b = store.builder();
+        for (s, n, e) in &made {
+            let n2 = b.mk_name_from_dotted(s);
+            assert_eq!(n2, *n, "round {round}: the thawed store's name {s}");
+            let l = b.mk_param(n2);
+            assert_eq!(
+                b.mk_sort(l),
+                *e,
+                "round {round}: the thawed store's sort of {s}"
+            );
+        }
+        let s = format!("Round{round}.x");
+        let n = b.mk_name_from_dotted(&s);
+        let l = b.mk_param(n);
+        let e = b.mk_sort(l);
+        made.push((s, n, e));
+        b.give_back();
+        drop(b);
+        let frozen = store.freeze();
+        {
+            let mut local = frozen.local();
+            for (s, n, e) in &made {
+                let n2 = local.mk_name_from_dotted(s);
+                assert_eq!(n2, *n, "round {round}: the frozen store's name {s}");
+                let l = local.mk_param(n2);
+                assert_eq!(
+                    local.mk_sort(l),
+                    *e,
+                    "round {round}: the frozen store's sort of {s}"
+                );
+            }
+        }
+        store = frozen
+            .thaw()
+            .unwrap_or_else(|_| panic!("a store built in memory thaws"));
+    }
+}

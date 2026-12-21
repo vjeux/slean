@@ -104,7 +104,7 @@ fn a_theorem_value_without_a_source_is_declined() {
     assert_eq!(given, 0);
 }
 
-/// spec 014 FR26: `slean check --olean --cold-proofs` accepts the toolchain's `Init.Core`
+/// spec 014 FR26: `slean-kcheck --olean --cold-proofs` accepts the toolchain's `Init.Core`
 /// closure with its theorems' proofs left out of the store, each decoded from its module's
 /// `.olean` file when its check needs it.
 #[test]

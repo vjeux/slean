@@ -2,8 +2,9 @@
 //!
 //! The oracle relies on these commands of the `slean` binary (each track implements its own):
 //!
-//! - `slean check <export.ndjson>`: type checks every declaration of a lean4export file.
-//!   Exit code 0 accepts, 1 rejects, 2 declines (the Lean Kernel Arena's protocol).
+//! - `leanchecker --from-export <export.ndjson>` (the toolchain's, on slean-kernel): type checks
+//!   every declaration of a lean4export file. Exit code 0 accepts, 1 rejects, 2 declines (the
+//!   Lean Kernel Arena's protocol).
 //! - `slean lean <lean arguments…>`: behaves like Lean v4.37.0's `lean` with the same
 //!   arguments: the same messages on stdout and stderr, the same exit code, the same files
 //!   written (`-o`, `-i`, `--c`, …).
@@ -210,8 +211,8 @@ pub fn padding_slots(own: usize) -> usize {
 
 /// Whether a run declined, and why: exit code 2 and the text after `slean: unsupported:` on
 /// the first line that has it. With `marker_required` (commands whose own exit code can be 2,
-/// like `slean lean`), a run without that line did not decline; otherwise (`slean check`,
-/// where 2 always means declined) the reason defaults to the first line of the output.
+/// like `slean lean`), a run without that line did not decline; otherwise (`leanchecker
+/// --from-export`, where 2 always means declined) the reason defaults to the first line of the output.
 pub fn decline_reason(
     exit_code: Option<i32>,
     output: &str,

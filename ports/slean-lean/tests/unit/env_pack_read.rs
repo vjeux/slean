@@ -482,6 +482,59 @@ fn a_module_s_private_part_is_built_only_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58, FR65: the build ahead of a module kept only in part (an import at the exported
+/// level built its exported part alone) extends the chain to the parts a later import at the private
+/// level reads, from the part kept: it built nothing, the chain counted as built, and the later
+/// import built the private parts one module after another on its own thread.
+#[test]
+fn the_build_ahead_extends_a_chain_kept_in_part() {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::OLeanLevel;
+    use slean_lean::env::pack_read::{PackMat, build_ahead, read_package, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ahead-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(path) = core_pack(&dir) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    let coe = name("Init.Coe");
+    let exported = read_package(&dir, &coe, false, 1)
+        .expect("the pack holds it")
+        .expect("its exported part");
+    assert_eq!(exported.len(), 1, "the exported part alone");
+    let row = PackMat::open(&path)
+        .expect("the pack opens")
+        .module_row(&coe)
+        .expect("its modules")
+        .expect("Init.Coe's row");
+    let [data, _] = build_ahead(&path, row, OLeanLevel::Private).expect("the build ahead");
+    assert_eq!(data, 2, "the server and private parts built ahead");
+    assert_eq!(
+        build_ahead(&path, row, OLeanLevel::Private).expect("again"),
+        [0, 0],
+        "kept that far: nothing built again"
+    );
+    let all = read_package(&dir, &coe, false, 3)
+        .expect("the pack holds it")
+        .expect("its parts");
+    assert_eq!(
+        all.len(),
+        3,
+        "Init.Coe's exported, server and private parts"
+    );
+    assert!(
+        exported
+            .get(0)
+            .unwrap()
+            .as_obj()
+            .ptr_eq(all.get(0).unwrap().as_obj()),
+        "extended from the exported part, not built again"
+    );
+    release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
 /// file that is not a `module` imports everything, its imports' proofs included).

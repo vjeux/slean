@@ -39,7 +39,7 @@ pub trait EnvLoader {
     }
 }
 
-/// Loads nothing: the environment holds every constant (`slean check`, the arena,
+/// Loads nothing: the environment holds every constant (an export's check, the arena,
 /// `leanchecker`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoLoader;

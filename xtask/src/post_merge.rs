@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -25,7 +25,9 @@ pub const USAGE: &str =
       the workspace for Windows (x86_64-pc-windows-gnullvm, with mingw's C compiler; spec 004 FR57;
       `--no-windows` skips it), and compiles stdlib's Init/NotationExtra, Std/Sat/AIG/Basic and six
       more files in rotation twice each, comparing their outputs byte for byte (spec 004 FR59;
-      `--no-determinism` skips it). Exits 1 on new
+      `--no-determinism` skips it), and runs the oracle's heartbeats corpus, failing on any command
+      charging more than twice Lean's heartbeats (spec 004 FR61, spec 040 FR90; `--no-heartbeats`
+      skips it). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -543,6 +545,68 @@ fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
 pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
+}
+
+/// spec 004 FR61: the cycle's heartbeat-ratio check: the oracle's heartbeats corpus (its sample of
+/// Lean's tests/elab, lean-bench and the ports' tests, five runs a side), whose files fail when a
+/// command charges more than twice Lean's heartbeats (spec 040 FR90); its line, failing on those
+/// files (its other non-passing items, a timeout among them, are named, not failed on).
+fn heartbeat_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    let report = state_path().with_file_name("post-merge-heartbeats.json");
+    let report_s = report.to_string_lossy().to_string();
+    let _ = std::fs::remove_file(&report);
+    xtask(
+        root,
+        &[
+            "oracle",
+            "heartbeats",
+            "--no-latest",
+            "--busy-ok",
+            "--json",
+            &report_s,
+        ],
+    )?;
+    let secs = t.elapsed().as_secs();
+    let text = std::fs::read_to_string(&report).unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let over = over_twice_in(&v);
+    let others = failing_in(&v).len() - over.len();
+    let also = if others > 0 {
+        format!("; {others} other item(s) not passing")
+    } else {
+        String::new()
+    };
+    if over.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: heartbeat ratio PASS in {secs} s (no command over twice Lean's heartbeats, spec 040 FR90{also})"
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: heartbeat ratio FAIL in {secs} s: {} file(s) with a command over twice Lean's heartbeats (spec 040 FR90{also}): {}",
+            over.len(),
+            over.iter().take(6).cloned().collect::<Vec<_>>().join("; ")
+        ))
+    }
+}
+
+/// spec 004 FR61: the files of a heartbeats report failing spec 040 FR90, each `<id>: <its first
+/// command over twice Lean's>` (from the first line of its detail).
+pub fn over_twice_in(v: &serde_json::Value) -> Vec<String> {
+    v["results"]
+        .as_array()
+        .map(|xs| {
+            xs.iter()
+                .filter(|x| x["status"].as_str() == Some("fail"))
+                .filter_map(|x| {
+                    let id = x["id"].as_str()?;
+                    let first = x["detail"].as_str()?.lines().next()?;
+                    let cmd = first.split_once("(spec 040 FR90): ")?.1;
+                    Some(format!("{id}: {}", cmd.split("; ").next()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The failing items of a plain landing-gate report (fail, timeout or error).
@@ -1116,6 +1180,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
+    // spec 004 FR61: the oracle's heartbeats corpus each cycle; a file with a command charging
+    // more than twice Lean's heartbeats fails it (spec 040 FR90).
+    let heartbeats = if args.iter().any(|a| a == "--no-heartbeats") {
+        Ok(String::new())
+    } else {
+        heartbeat_check(&root, &head)
+    };
+    match &heartbeats {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -1190,6 +1266,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     perf?;
     canary?;
     memcheck?;
+    heartbeats?;
     windows?;
     determinism?;
     versions?;
@@ -2666,6 +2743,24 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR61: the heartbeat-ratio check fails on the files a heartbeats report fails for
+    /// spec 040 FR90, each named with its first command over twice Lean's; a file failing for
+    /// another reason, a timeout and a pass are not among them (positive controls).
+    #[test]
+    fn the_heartbeat_ratio_check_names_files_over_twice_leans() {
+        let v = serde_json::json!({"results": [
+            {"id": "tests/elab/a.lean", "status": "fail", "detail": "2 command(s) charge more than twice Lean's heartbeats (spec 040 FR90): line 3 `instance`: slean 9000, Lean 100 (×90.0); line 9 `decl`: slean 5000, Lean 2000 (×2.5)\nheartbeats against Lean: …"},
+            {"id": "tests/elab/b.lean", "status": "fail", "detail": "slean ends with [Code(1)], the reference with exit code 0"},
+            {"id": "tests/elab/c.lean", "status": "timeout", "detail": ""},
+            {"id": "tests/elab/d.lean", "status": "pass", "detail": "heartbeats against Lean: …"}
+        ]});
+        assert_eq!(
+            super::over_twice_in(&v),
+            vec!["tests/elab/a.lean: line 3 `instance`: slean 9000, Lean 100 (×90.0)".to_string()]
+        );
+        assert_eq!(super::failing_in(&v).len(), 3);
     }
 
     /// spec 004 FR59: a cycle checks the two fixed files first, then six consecutive files from where

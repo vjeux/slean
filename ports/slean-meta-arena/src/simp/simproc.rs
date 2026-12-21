@@ -508,6 +508,8 @@ fn run<C: SimpHost>(
     e: ExprId,
     in_dsimp: bool,
 ) -> R<Step> {
+    // `inDSimp`: the call's context's too.
+    let in_dsimp = in_dsimp || s.in_dsimp_ctx;
     let n_str = chk.st.name_to_string(n);
     let r = match n_str.as_str() {
         "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
@@ -543,7 +545,7 @@ fn run<C: SimpHost>(
         "Nat.reduceOr" => reduce_bin(chk, e, "HOr.hOr", 6, |a, b| Some(a | b))?,
         "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
         "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(gcd(a, b)))?,
-        "Nat.reducePow" => reduce_pow(chk, e)?,
+        "Nat.reducePow" => reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
         "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
         "Nat.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, from_expr, |a, b| a < b)?,
@@ -561,7 +563,7 @@ fn run<C: SimpHost>(
         "Int.reduceSub" => int_reduce_bin(chk, e, "HSub.hSub", |a, b| a - b)?,
         "Int.reduceDiv" => int_reduce_bin(chk, e, "HDiv.hDiv", |a, b| int_ediv_emod(a, b).0)?,
         "Int.reduceMod" => int_reduce_bin(chk, e, "HMod.hMod", |a, b| int_ediv_emod(a, b).1)?,
-        "Int.reducePow" => int_reduce_pow(chk, e)?,
+        "Int.reducePow" => int_reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Int.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, int_from_expr, |a, b| a < b)?,
         "Int.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, int_from_expr, |a, b| a <= b)?,
         "Int.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, int_from_expr, |a, b| a > b)?,
@@ -1048,8 +1050,9 @@ fn reduce_bin<C: SimpHost>(
     }
 }
 
-/// `Nat.reducePow`: `checkExponent` past `exponentiation.threshold` warns (declined).
-fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Nat.reducePow`: past `exponentiation.threshold`, `.continue`, and `checkExponent`'s warning
+/// under `warnExponents` (`warn`), which the host logs as Lean does.
+fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
         return Ok(Step::Continue(None));
     };
@@ -1059,12 +1062,26 @@ fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(m) = from_expr(chk, a[5])? else {
         return Ok(Step::Continue(None));
     };
-    let threshold = C::exponent_threshold(chk);
-    let Some(m) = u64::try_from(&m).ok().filter(|&m| m <= threshold) else {
-        return decline("simp: Nat.reducePow past exponentiation.threshold (Meta warns)");
+    let Some(m) = checked_exponent(chk, &m, warn) else {
+        return Ok(Step::Continue(None));
     };
     let v = n.pow(m as u32);
     Ok(done(nat_lit(chk, &v)))
+}
+
+/// `checkExponent m (warning := warn)`: `m` within `exponentiation.threshold`, else `None`, its
+/// warning under `warn` given to the host (`warn_exponent`).
+fn checked_exponent<C: SimpHost>(chk: &mut Checker<'_, C>, m: &BigUint, warn: bool) -> Option<u64> {
+    let threshold = C::exponent_threshold(chk);
+    match u64::try_from(m).ok().filter(|&m| m <= threshold) {
+        Some(m) => Some(m),
+        None => {
+            if warn {
+                C::warn_exponent(chk, &m.to_u64_digits());
+            }
+            None
+        }
+    }
 }
 
 /// `reduceBoolPred declName 4 op` (Nat.lean, Int.lean, Fin.lean): `head` applied to four arguments
@@ -2152,8 +2169,8 @@ fn int_reduce_bin<C: SimpHost>(
     Ok(done(int_to_expr(chk, &op(a, b))))
 }
 
-/// `Int.reducePow`: past `exponentiation.threshold` declined (Meta may warn).
-fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Int.reducePow`: past `exponentiation.threshold`, `.continue` (warned as `Nat.reducePow`).
+fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
         return Ok(Step::Continue(None));
     };
@@ -2163,9 +2180,8 @@ fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(v2) = from_expr(chk, a[5])? else {
         return Ok(Step::Continue(None));
     };
-    let threshold = C::exponent_threshold(chk);
-    let Some(m) = u64::try_from(&v2).ok().filter(|&m| m <= threshold) else {
-        return decline("simp: Int.reducePow past exponentiation.threshold");
+    let Some(m) = checked_exponent(chk, &v2, warn) else {
+        return Ok(Step::Continue(None));
     };
     Ok(done(int_to_expr(chk, &v1.pow(m as u32))))
 }

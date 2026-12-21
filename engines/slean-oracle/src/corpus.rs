@@ -1,8 +1,8 @@
 //! Items of a corpus and how each is checked against the reference Lean.
 //!
 //! Three kinds of items:
-//! - [`KernelTask`]: an export and its expected verdict; slean runs `slean check`, and the
-//!   reference kernel (`leanchecker --from-export`) can run too.
+//! - [`KernelTask`]: an export and its expected verdict; slean runs its own `leanchecker
+//!   --from-export`, and the reference's can run too.
 //! - [`ScriptTask`]: a test of Lean's own test suite, run by Lean's own scripts with `lean`
 //!   on `PATH` being either the reference or slean (`slean` invoked as `lean`).
 //! - [`DeclsTask`]: modules whose declarations slean exports (`slean export`) from `.olean`
@@ -23,7 +23,7 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
-    /// Kernel verdicts on exports (`slean check`).
+    /// Kernel verdicts on exports (`leanchecker --from-export`).
     Kernel,
     /// Programs and Lean's own tests: messages and exit codes (slean as `lean`).
     Elab,
@@ -132,15 +132,14 @@ pub enum Task {
 
 /// A whole import closure checked from its `.olean` files: the reference's `leanchecker
 /// --fresh <root>` (which replays every constant of the closure into a fresh environment)
-/// against `slean check --olean --roots=<root> <search dirs>`; both must accept.
+/// against slean's own (its toolchain's `bin/leanchecker`, spec 040 FR51), by exit code and
+/// output.
 #[derive(Clone, Debug)]
 pub struct OleanCheckTask {
     pub root: String,
     /// The directories of the closure's `.olean` files besides the toolchain's own (`LEAN_PATH`
-    /// for the reference; slean also gets the reference toolchain's `lib/lean`).
+    /// for both leancheckers).
     pub search: Vec<PathBuf>,
-    /// slean's threads (`-j`), or all cores. (leanchecker is single-threaded.)
-    pub threads: Option<usize>,
     /// What the `.olean` files are (Mathlib's commit, the toolchain): keys the cached results.
     pub version: String,
     pub timeout: Duration,
@@ -173,20 +172,6 @@ impl OleanCheckTask {
                 std::env::join_paths(&self.search).map_err(|e| e.to_string())?,
             )
             .timeout(self.timeout))
-    }
-
-    pub fn slean_spec(&self, ctx: &Ctx, sl: &Slean) -> Spec {
-        let mut spec = sl
-            .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
-            .arg("check")
-            .arg("--olean")
-            .arg(format!("--roots={}", self.root))
-            .arg(ctx.reference.dir.join("lib").join("lean"))
-            .args(self.search.iter().map(|p| p.as_os_str().to_owned()));
-        if let Some(n) = self.threads {
-            spec = spec.arg("-j").arg(n.to_string());
-        }
-        spec.timeout(self.timeout)
     }
 }
 
@@ -371,10 +356,6 @@ pub struct Ctx {
     pub failed_first: bool,
     /// spec 040 FR87: after an item fails, errs or times out, no other item starts.
     pub fail_fast: bool,
-    /// `--olean-leanchecker` (spec 040 FR51): olean-check items run slean's own `leanchecker
-    /// --fresh <root>` and compare its exit code and output with the reference's, instead of
-    /// `slean check --olean` (spec 001 FR8: the same CLI on both sides).
-    pub olean_leanchecker: bool,
 }
 
 /// The file name an item's own outputs go by (its kept outputs, its per-item log, its perf
@@ -444,7 +425,6 @@ impl Ctx {
             lake_workers: false,
             failed_first: false,
             fail_fast: false,
-            olean_leanchecker: false,
         };
         ctx.load_file_hashes();
         Ok(ctx)
@@ -567,7 +547,7 @@ fn verdict(exit: Exit) -> Verdict {
         Exit::Code(0) => Verdict::Accepted,
         Exit::Code(1) => Verdict::Rejected,
         Exit::Code(2) => Verdict::Declined,
-        Exit::Timeout | Exit::Memory => Verdict::Timeout,
+        Exit::Timeout | Exit::Memory | Exit::Deadlock => Verdict::Timeout,
         _ => Verdict::Error,
     }
 }
@@ -689,75 +669,46 @@ fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<Item
     let Some(sl) = &ctx.slean else {
         return Ok(res);
     };
-    if ctx.olean_leanchecker {
-        // spec 040 FR51: slean's own leanchecker, compared with the reference's by exit code and
-        // output.
-        let key = KeyBuilder::new("slean-leanchecker-fresh")
-            .hash(sl.id)
-            .hash(base)
-            .finish()
-            .hex();
-        let r = run_kernel_cmd(
-            ctx,
-            "slean-kernel",
-            &key,
-            t.slean_leanchecker_spec(ctx, sl)?,
-            ctx.log("slean-kernel", &item.id),
-        )?;
-        res.slean_usage = Some(r.usage);
-        res.status = match &reference_run {
-            Some(rr) => {
-                match leanchecker_outcomes_match(&rr.exit, &rr.output, &r.exit, &r.output) {
-                    Ok(()) => Status::Pass,
-                    Err(why) => {
-                        res.detail = why;
-                        Status::Fail
-                    }
-                }
-            }
-            None if verdict(r.exit) == Verdict::Accepted => Status::Pass,
-            None => {
-                res.detail = format!("{}: {}", r.exit, slean::truncate(r.output.trim(), 600));
-                Status::Fail
-            }
-        };
-        return Ok(res);
-    }
-    let key = KeyBuilder::new("slean-check-olean")
+    // spec 040 FR51: slean's own leanchecker, compared with the reference's by exit code and
+    // output (spec 001 FR8: the same command line on both sides).
+    let key = KeyBuilder::new("slean-leanchecker-fresh")
         .hash(sl.id)
-        .hash(ctx.reference_id)
         .hash(base)
-        .u64(t.threads.unwrap_or(0) as u64)
         .finish()
         .hex();
     let r = run_kernel_cmd(
         ctx,
         "slean-kernel",
         &key,
-        t.slean_spec(ctx, sl),
+        t.slean_leanchecker_spec(ctx, sl)?,
         ctx.log("slean-kernel", &item.id),
     )?;
     res.slean_usage = Some(r.usage);
-    res.status = match verdict(r.exit) {
-        Verdict::Accepted => Status::Pass,
-        Verdict::Declined => {
-            res.decline_reason = slean::decline_reason(r.exit.code(), &r.output, false);
-            Status::Declined
-        }
-        Verdict::Timeout => Status::Timeout,
-        Verdict::Rejected => {
-            res.detail = format!(
-                "rejected a closure the reference accepts: {}",
-                slean::truncate(r.output.trim(), 600)
-            );
-            Status::Fail
-        }
-        Verdict::Error => {
+    res.status = match &reference_run {
+        Some(rr) => match leanchecker_outcomes_match(&rr.exit, &rr.output, &r.exit, &r.output) {
+            Ok(()) => Status::Pass,
+            Err(why) => {
+                res.detail = why;
+                Status::Fail
+            }
+        },
+        None if verdict(r.exit) == Verdict::Accepted => Status::Pass,
+        None => {
             res.detail = format!("{}: {}", r.exit, slean::truncate(r.output.trim(), 600));
-            Status::Error
+            Status::Fail
         }
     };
     Ok(res)
+}
+
+/// slean's own `leanchecker --from-export <export>` (its toolchain's `bin/leanchecker`, on
+/// slean-kernel: spec 014 FR16), with slean's environment: exit code 0 accepted, 1 rejected, 2
+/// declined.
+pub fn slean_from_export(ctx: &Ctx, sl: &Slean, export: &Path) -> Spec {
+    let bin = sl.bin.with_file_name("leanchecker");
+    sl.apply(toolchain::clean_env(Spec::new(&bin, &ctx.work)))
+        .arg("--from-export")
+        .arg(export)
 }
 
 fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, String> {
@@ -825,17 +776,13 @@ fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, St
     let Some(sl) = &ctx.slean else {
         return Ok(res);
     };
-    let key = KeyBuilder::new("slean-check")
+    let key = KeyBuilder::new("slean-leanchecker-export")
         .hash(sl.id)
         .hash(export_hash)
         .u64(t.timeout.as_secs())
         .finish()
         .hex();
-    let spec = sl
-        .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
-        .arg("check")
-        .arg(&t.export)
-        .timeout(t.timeout);
+    let spec = slean_from_export(ctx, sl, &t.export).timeout(t.timeout);
     let r = run_kernel_cmd(
         ctx,
         "slean-kernel",
@@ -1467,7 +1414,7 @@ pub fn test_toolchain(
 
 /// A test toolchain's `bin`: the reference's executables, with slean's binary as `lean`, and on
 /// slean's side every tool slean's own toolchain links to its multi-call binary (`lake`, `leanc`,
-/// `leanchecker`, `leanexport`, `leanir`, `kcheck`, …) as the same relative link to `lean`, so
+/// `leanchecker`, `leanexport`, `leanir`, `repl`, …) as the same relative link to `lean`, so
 /// that Lake's tests run slean's tools wherever slean ships its own (spec 040 FR53; perf-daemon,
 /// Dec 13: the reference's `leanir` couldn't read slean's native `.slean` files, and slean's
 /// ports of those tools went untested); a separate `lake` program is hard-linked; everything
@@ -1525,7 +1472,7 @@ fn link_test_bin(
             std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
-    // Tools only slean has (`kcheck`).
+    // Tools only slean has (`repl`).
     for name in &multi_call {
         if !reference_bin.join(name).exists() {
             link(name)?;
@@ -1743,7 +1690,8 @@ pub fn reference_padding_count(ctx: &Ctx) -> u64 {
 /// such a failure was cached and served as a permanent fail until `--rerun`).
 fn transient(is_slean: bool, r: &ScriptRun) -> bool {
     is_slean
-        && !matches!(r.exit, Exit::Timeout | Exit::Memory | Exit::Code(0))
+        && !r.exit.limit()
+        && r.exit != Exit::Code(0)
         && r.produced.as_deref().is_none_or(|p| p.trim().is_empty())
         && r.usage.user_s < 0.5
 }
@@ -1952,8 +1900,11 @@ fn run_script_once(
         usage: o.usage,
         produced,
         log: match stacks {
-            Some(s) if o.exit == Exit::Timeout => {
-                format!("{log_tail}\n--- the stacks of its processes at the timeout ---\n{s}")
+            Some(s) if matches!(o.exit, Exit::Timeout | Exit::Deadlock) => {
+                format!(
+                    "{log_tail}\n--- {}: the stacks of its processes ---\n{s}",
+                    o.exit
+                )
             }
             _ => log_tail,
         },
@@ -3079,7 +3030,7 @@ mod tests {
         let slean = tmp.join("slean/bin");
         std::fs::create_dir_all(&slean).unwrap();
         std::fs::write(slean.join("lean"), "slean multi-call binary").unwrap();
-        for name in ["lake", "leanir", "kcheck"] {
+        for name in ["lake", "leanir", "repl"] {
             std::os::unix::fs::symlink("lean", slean.join(name)).unwrap();
         }
         let bin = tmp.join("test-toolchain/bin");
@@ -3106,7 +3057,7 @@ mod tests {
         assert_eq!(resolved.ino(), binary.ino(), "bin/lake runs slean's binary");
         // spec 040 FR53: every tool slean links to its binary runs slean, the reference's tools
         // slean doesn't ship stay the reference's, and a tool only slean has is there too.
-        for name in ["leanir", "kcheck"] {
+        for name in ["leanir", "repl"] {
             assert_eq!(
                 std::fs::read_link(bin.join(name)).unwrap(),
                 std::path::PathBuf::from("lean"),
@@ -3287,7 +3238,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 040 FR51: in `--olean-leanchecker` mode, slean's `leanchecker --fresh` agrees with
+    /// spec 040 FR51: slean's `leanchecker --fresh` agrees with
     /// the reference's only on the same exit code and the same output (positive control: two
     /// identical runs agree).
     #[test]

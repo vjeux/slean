@@ -368,6 +368,72 @@ fn a_bool_true_with_levels_is_not_bool_true() {
     assert!(!text.contains("accepts the solution"), "{text}");
 }
 
+/// spec 014 FR16: `leanchecker --from-export` checks an export with slean-kernel (its parallel
+/// reader and workers, the arena's `slean-kcheck`'s): stock's line and exit code for an accepted
+/// and a rejected export (the declaration named as stock's replay names it), nothing printed with
+/// `--silent`. It replayed the export's constants one by one through `addDecl`, from the ported
+/// LeanExport reader's Lean objects: 1,795 s for the arena's 244 tests against 38 s now.
+#[test]
+fn leanchecker_checks_an_export_on_the_fast_kernel() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let checker = lean.with_file_name("leanchecker");
+    // Axioms `T : Prop` and `t : T`, and a theorem `th : T` whose value is `t` (accepted) or `T`
+    // (of type `Prop`: rejected).
+    let export = |value: u32| {
+        format!(
+            r#"{{"in":1,"str":{{"pre":0,"str":"T"}}}}
+{{"in":2,"str":{{"pre":0,"str":"t"}}}}
+{{"in":3,"str":{{"pre":0,"str":"th"}}}}
+{{"ie":0,"sort":0}}
+{{"const":{{"name":1,"us":[]}},"ie":1}}
+{{"const":{{"name":2,"us":[]}},"ie":2}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}}}
+{{"thm":{{"all":[3],"levelParams":[],"name":3,"type":1,"value":{value}}}}}
+"#
+        )
+    };
+    let dir = std::env::temp_dir().join(format!("slean-lchk-export-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    let (good, bad) = (dir.join("good.ndjson"), dir.join("bad.ndjson"));
+    std::fs::write(&good, export(2)).expect("the good export");
+    std::fs::write(&bad, export(1)).expect("the bad export");
+    let run = |args: &[&std::ffi::OsStr]| {
+        let out = Command::new(&checker)
+            .arg("--from-export")
+            .args(args)
+            .output()
+            .expect("run leanchecker");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        )
+    };
+    let accepted = run(&[good.as_os_str()]);
+    let rejected = run(&[bad.as_os_str()]);
+    let silent = run(&["--silent".as_ref(), bad.as_os_str()]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        accepted,
+        (
+            Some(0),
+            "Lean default kernel accepts the solution\n".to_string()
+        )
+    );
+    assert_eq!(rejected.0, Some(1), "{}", rejected.1);
+    assert!(
+        rejected.1.starts_with(
+            "Lean default kernel rejects the solution: while replaying declaration 'th':\n(kernel) declaration type mismatch, 'th'"
+        ),
+        "{}",
+        rejected.1
+    );
+    assert_eq!(silent, (Some(1), String::new()));
+}
+
 /// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
 /// name, which Lean's kernel declares) and a declaration that names it are the fast kernel's,
 /// under the name it gives that constant (its own placeholder is the constant of the anonymous

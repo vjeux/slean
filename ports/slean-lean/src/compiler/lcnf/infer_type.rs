@@ -344,6 +344,19 @@ pub fn infer_proj_type(
     idx: &Nat,
     s: &FVarId,
 ) -> Res<Expr> {
+    let struct_type = get_type(m, lctx, s)?;
+    infer_proj_type_of(m, lctx, struct_name, idx, s, &struct_type)
+}
+
+/// [`infer_proj_type`] given the type of `s` (the arena's passes know it).
+pub(crate) fn infer_proj_type_of(
+    m: &mut CompilerM<'_>,
+    lctx: &LocalContext,
+    struct_name: &Name,
+    idx: &Nat,
+    s: &FVarId,
+    s_type: &Expr,
+) -> Res<Expr> {
     use lean_types::lean::declaration::{
         ConstantInfoView, ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
     };
@@ -360,7 +373,7 @@ pub fn infer_proj_type(
             Ok(()) => unreachable!(),
         }
     };
-    let struct_type = head_beta(get_type(m, lctx, s)?);
+    let struct_type = head_beta(s_type.clone());
     if is_erased(&struct_type) {
         return Ok(erased_expr());
     }

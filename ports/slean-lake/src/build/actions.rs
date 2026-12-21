@@ -511,6 +511,12 @@ pub fn compile_lean_module(
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
             }
+            // spec 043 FR13: the run leaves its reads of its imports and its exports in the
+            // module's directory, for the cut-off across files.
+            let native = natives_file.is_some() || loads_native_code(text.as_str());
+            if let Some((var, dir)) = crate::build::cutoff::lean_env(&s(&lean_file), native) {
+                env.push((var, dir));
+            }
             // spec 031 FR105: the run records what it observes of the workspace, for the choice
             // to share the module with the package's other checkouts (a record left by an earlier
             // run removed first).
@@ -525,7 +531,8 @@ pub fn compile_lean_module(
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
             // spec 043 FR8: a run that loads a snapshot takes its imports from it, not from a
-            // worker's (a worker's would be loaded again beside them).
+            // worker's (a worker's would be loaded again beside them), and the AOT library its
+            // closures were saved against, which only a process of its own loads.
             let loads = args.iter().any(|a| a.starts_with("--incr-load="));
             // spec 031 FR115: its process slot goes first to the module the longest chain of
             // the build's modules waits on.
@@ -609,7 +616,6 @@ pub fn compile_lean_module(
         });
         if let Some(dir) = &incr
             && ran.is_ok()
-            && natives_file.is_none()
         {
             // The setup as this build had it: Lake rewrites the module's setup file for its next
             // build of the module (another lint, other options) while the save may still start.
@@ -622,11 +628,24 @@ pub fn compile_lean_module(
                     &setup_copy.display().to_string(),
                     &lean_args_v,
                     &search_path(&lean_path),
+                    natives_file.as_deref(),
                 );
             }
             trim_incr_snapshots(dir);
         }
         ran
+    })
+}
+
+/// spec 043 FR16: whether a module's setup loads native code (`plugins`, `dynlibs`).
+fn loads_native_code(setup_text: &str) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(setup_text) else {
+        return true;
+    };
+    ["plugins", "dynlibs"].iter().any(|k| {
+        v.get(*k)
+            .and_then(|a| a.as_array())
+            .is_none_or(|a| !a.is_empty())
     })
 }
 
@@ -674,6 +693,7 @@ fn refresh_incr_snapshot(
     setup_file: &str,
     lean_args: &[String],
     lean_path: &str,
+    natives: Option<&std::path::Path>,
 ) {
     if refresh_running(dir) {
         return;
@@ -703,6 +723,10 @@ fn refresh_incr_snapshot(
     {
         use std::os::unix::process::CommandExt as _;
         cmd.process_group(0);
+    }
+    // spec 015 FR21: the run's native imports, as the build's own run of the module had them
+    if let Some(f) = natives {
+        cmd.env("SLEAN_INTERNAL_NATIVE_IMPORTS", f);
     }
     if let Ok(child) = cmd.spawn() {
         let _ = std::fs::write(dir.join("refresh.pid"), child.id().to_string());

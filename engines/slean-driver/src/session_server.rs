@@ -17,14 +17,14 @@
 //! A run of a file (one of its arguments a `.lean` file) asks the server of its environment
 //! ([`client`]): its socket is named after the `lean` binary (path, size and modification time),
 //! the directory and the environment (every variable but the shell's `PWD`, `OLDPWD`, `SHLVL` and
-//! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR21: a session runs no package's native
-//! code, as in a lake worker), so a run only ever runs in a server its own command would have
-//! started. An environment's first run runs by itself while its server starts beside it (one start
+//! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR47: a run that names native imports runs
+//! by itself, below), so a run only ever runs in a server its own command would have started. An environment's first run runs by itself while its server starts beside it (one start
 //! at a time); at most [`MAX_SERVERS`] live in a user's runtime directory, and
 //! a server ends after [`IDLE_S`] seconds without a run. The language server starts one for its
 //! workers ([`ENV`]), which ends with it. Declined, and run by the client itself: an option that
 //! changes the process, plugins or dynamic libraries (on the command line or through the setup
-//! file: native code with globals of its own, FR12), `--no-proof-cache`, and any run once the
+//! file: native code with globals of its own, FR12), native imports (spec 015 FR47: their
+//! initializers run in the process that runs them), `--no-proof-cache`, and any run once the
 //! server holds more than its memory budget (it then ends when its sessions did).
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -247,6 +247,9 @@ fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result
             }
         }
     }
+    // spec 017 FR54: any of its sessions may save a snapshot, which refers to the rows of the
+    // packs the server's imports built (whichever session built them): their memos are kept.
+    slean_lean::env::pack_read::keep_memos(true);
     // Bound before the set-up, which runs takes seconds on a loaded machine: from now on a run of
     // another environment counts this server among the directory's (`MAX_SERVERS`), and a run of
     // this one waits in the socket's backlog for the set-up to end.
@@ -445,7 +448,11 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     let status = run(&conn, args, &sock, server, &orphaned);
     answer(&conn, status);
     *lock(&server.active) = Instant::now();
-    if anon_rss_mib().is_some_and(|mib| mib > budget_mib()) {
+    // (spec 015 FR4, spec 044 OQ1: an ahead-of-time library retired because a module of it was
+    // rebuilt since it was loaded: the next runs start a server that loads the updated library)
+    if anon_rss_mib().is_some_and(|mib| mib > budget_mib())
+        || slean_ir::jit::aot::retired_a_library()
+    {
         server.close();
     }
     if orphaned.load(Ordering::Acquire) {
@@ -612,8 +619,22 @@ pub fn client(args: &[String]) -> Option<i32> {
     if std::env::var_os(OFF).is_some() {
         return None;
     }
+    // spec 015 FR21: a run with native imports runs by itself: the server's sessions take the
+    // server's environment, which names none (its socket's name leaves the variable out), and the
+    // run would interpret what its native imports' initializers do
+    if std::env::var_os(NATIVE_IMPORTS).is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
     // A file's run: Lake's module runs name the file before their output options.
     if !args.iter().any(|a| a.ends_with(".lean")) {
+        return None;
+    }
+    // spec 015 FR47: a run that imports modules stock Lake runs natively (a precompiled library's,
+    // listed in `SLEAN_INTERNAL_NATIVE_IMPORTS`) runs by itself, as a run loading plugins or
+    // dynamic libraries does ([`crate::worker_decline::served`]): their initializers, which
+    // register what the run then uses (a `@[builtin_term_parser]`'s syntax), run in the process
+    // that reads the list, and a server's session ran none of them (loogle's `⊢` quotations).
+    if std::env::var_os(NATIVE_IMPORTS).is_some_and(|v| !v.is_empty()) {
         return None;
     }
     let cwd = std::env::current_dir().ok()?;

@@ -219,6 +219,65 @@ fn internal_hits(diff: &str, messages: &str) -> Vec<String> {
     hits
 }
 
+/// Whole words (case-insensitive) that mark a commit as a bug fix requiring a `Sweep:` line
+/// naming the audited sibling sites (spec 006 FR14).
+const BUG_FIX_WORDS: &[&str] = &[
+    "fix",
+    "fixes",
+    "fixed",
+    "fixing",
+    "bug",
+    "bugs",
+    "regression",
+    "regressions",
+    "crash",
+    "crashes",
+    "crashed",
+    "crashing",
+    "leak",
+    "leaks",
+    "leaked",
+    "leaking",
+    "panic",
+    "panics",
+    "panicked",
+    "panicking",
+    "deadlock",
+    "deadlocks",
+    "deadlocked",
+    "deadlocking",
+];
+
+/// Whether commit message `msg` names a bug fix (spec 006 FR14): matches any word of
+/// [`BUG_FIX_WORDS`] as a whole ASCII-alphanumeric word (so `prefix`/`suffix`/`fixture` do not
+/// trigger `fix`).
+fn is_bug_fix_message(msg: &str) -> bool {
+    msg.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| !w.is_empty() && BUG_FIX_WORDS.contains(&w.to_ascii_lowercase().as_str()))
+}
+
+/// Whether commit message `msg` carries a non-empty `Sweep:` line (spec 006 FR14).
+fn has_sweep_line(msg: &str) -> bool {
+    msg.lines().any(|l| {
+        l.trim_start()
+            .strip_prefix("Sweep:")
+            .is_some_and(|rest| !rest.trim().is_empty())
+    })
+}
+
+/// Returns a formatted diagnostic for each non-documentation bug-fix commit in `commits`
+/// `(short_sha, message, is_doc_only)` that lacks a non-empty `Sweep:` line (spec 006 FR14).
+fn missing_sweep_commits(commits: &[(String, String, bool)]) -> Vec<String> {
+    commits
+        .iter()
+        .filter(|(_, msg, doc_only)| !doc_only && is_bug_fix_message(msg) && !has_sweep_line(msg))
+        .map(|(sha, msg, _)| {
+            let subject = msg.lines().next().unwrap_or("").trim();
+            format!("{sha}: {}", slean_oracle::slean::truncate(subject, 100))
+        })
+        .collect()
+}
+
 /// spec 004 FR32: this machine's local deny rules, `~/.config/slean/deny-terms.txt`.
 pub fn deny_terms_path() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/slean/deny-terms.txt")
@@ -436,6 +495,35 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
             hits.join("\n  ")
         ));
     }
+    // spec 006 FR14: every non-documentation bug-fix commit must carry a `Sweep:` line naming
+    // the sibling sites audited.
+    let (_, raw_commits) = git(
+        dir,
+        &["log", "--no-merges", "--format=%h%x1f%B%x1e", &range],
+    )?;
+    let mut commits = Vec::new();
+    for rec in raw_commits.split('\x1e') {
+        let rec = rec.trim_matches(['\n', '\r']);
+        if rec.is_empty() {
+            continue;
+        }
+        let Some((sha, msg)) = rec.split_once('\x1f') else {
+            continue;
+        };
+        let (_, files) = git(
+            dir,
+            &["diff-tree", "--no-commit-id", "--name-only", "-r", sha],
+        )?;
+        let doc_only = !files.trim().is_empty() && files.lines().all(is_doc_path);
+        commits.push((sha.to_string(), msg.to_string(), doc_only));
+    }
+    let missing = missing_sweep_commits(&commits);
+    if !missing.is_empty() {
+        return Err(format!(
+            "submit: refused, nothing pushed: bug-fix commit(s) missing a `Sweep:` line (spec 006 FR14; amend the commit message with `Sweep: <sibling sites audited>`):\n  {}",
+            missing.join("\n  ")
+        ));
+    }
     // spec 004 FR32: this machine's local deny rules, over the same commits and the branch names.
     let (_, current) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let land = format!("land/{holder}");
@@ -570,6 +658,48 @@ fn delete_records(dir: &Path, holder: &str) {
 fn landed(dir: &Path, holder: &str, tip: &str) {
     delete_land(dir, holder, tip);
     delete_records(dir, holder);
+}
+
+/// spec 004 FR16: the log line of a landing names each branch with the tip it landed: a branch
+/// pushed again while its union was checked lands the tip the round fetched and keeps the rest
+/// for the next round (Dec 20: perf-elab-kernel read "landed perf-elab-kernel" as all of its
+/// branch when only the older tip had landed).
+fn landed_line(set: &[&Branch], main: &str) -> String {
+    let branches: Vec<String> = set
+        .iter()
+        .map(|b| format!("{}@{}", b.holder, &b.tip[..b.tip.len().min(9)]))
+        .collect();
+    format!("lander: landed {} as {main}", branches.join(", "))
+}
+
+/// spec 004 FR16: SLEAN_LANDER_TIPS for a union's push (`<holder>=<tip>` for each branch), which
+/// lands it only while every branch still holds its composed tip (`push::withdrawn`).
+fn tips_env(set: &[&Branch]) -> String {
+    let tips: Vec<String> = set
+        .iter()
+        .map(|b| format!("{}={}", b.holder, b.tip))
+        .collect();
+    tips.join(" ")
+}
+
+/// spec 004 FR19: a union's pre-push budget (vjeux, Dec 20 15:10 PT: "I thought I said to have
+/// less than 5min prepush").
+const PREPUSH_BUDGET_S: u64 = 300;
+
+/// spec 004 FR19: the lander's line for a pre-push over [`PREPUSH_BUDGET_S`], from its phases'
+/// seconds (`setup=0 fmt=1 spec=0 build=289 lake-smoke=63 …`, target/prepush-timings.txt); None
+/// within it.
+fn slow_prepush(phases: &str) -> Option<String> {
+    let total: u64 = phases
+        .split_whitespace()
+        .filter_map(|p| p.split_once('='))
+        .filter_map(|(_, s)| s.parse::<u64>().ok())
+        .sum();
+    (total > PREPUSH_BUDGET_S).then(|| {
+        format!(
+            "lander: ⚠ pre-push took {total} s, over its {PREPUSH_BUDGET_S} s budget (spec 004 FR19): {phases}"
+        )
+    })
 }
 
 fn bounce(dir: &Path, b: &Branch, why: &str) {
@@ -742,6 +872,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             .args(["xtask", "push"])
             .env("SLEAN_PUSH_HOLDER", "lander")
             .env("SLEAN_CHECK_ONLY", "1")
+            .env("SLEAN_LANDER_TIPS", tips_env(&set))
             .current_dir(dir),
         std::time::Duration::from_secs(5400),
     )
@@ -822,6 +953,18 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     println!("{summary}");
     set_last(&summary);
     crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
+    if let Some(l) = slow_prepush(&phases) {
+        println!("{l}");
+        crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &l);
+    }
+    // spec 004 FR16: a branch withdrawn or rewritten during the check is nobody's failure: the
+    // next round composes the branches as they stand.
+    if !ok && out.contains(crate::push::WITHDRAWN) {
+        for l in out.lines().filter(|l| l.contains(crate::push::WITHDRAWN)) {
+            println!("lander: {l}");
+        }
+        return 0;
+    }
     if !ok {
         // The first compiler errors with their locations (the tail alone showed only "could not
         // compile … due to 19 previous errors", IR Dec 10), then the tail.
@@ -852,17 +995,9 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         let main = git(dir, &["rev-parse", "--short=12", "HEAD"])
             .map(|r| r.1.trim().to_string())
             .unwrap_or_default();
-        println!("lander: landed {} as {main}", names.join(", "));
-        crate::push::append_push_log(
-            dir,
-            "origin",
-            &crate::push::auth_options(),
-            &format!(
-                "lander: landed {} branch(es) ({}) as {main}",
-                set.len(),
-                names.join(", ")
-            ),
-        );
+        let line = landed_line(&set, &main);
+        println!("{line}");
+        crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &line);
         return set.len();
     }
     // The composed tree itself is broken (a manifest a merge left invalid, xtask failing to build):
@@ -1188,6 +1323,7 @@ fn attempt_docs(dir: &Path, b: &Branch) -> usize {
             .args(["xtask", "push"])
             .env("SLEAN_PUSH_HOLDER", "lander")
             .env("SLEAN_CHECK_ONLY", "1")
+            .env("SLEAN_LANDER_TIPS", tips_env(&[b]))
             .current_dir(dir),
         std::time::Duration::from_secs(900),
     );
@@ -1865,6 +2001,68 @@ mod main_fault_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 006 FR14: submit refuses non-doc bug-fix commits (`fix`/`bug`/`regression`/`crash`/
+    /// `leak`/`panic`/`deadlock` and inflections, matched as whole words) lacking a non-empty
+    /// `Sweep:` line, and accepts them once `Sweep:` is present as well as non-bug-fix commits
+    /// (including words containing `fix` as a substring like `prefix`/`fixture`) and doc-only
+    /// commits.
+    #[test]
+    fn bug_fix_submissions_require_a_sweep_line() {
+        for kw in [
+            "fix",
+            "fixes",
+            "fixed",
+            "bug",
+            "regression",
+            "crash",
+            "leak",
+            "panic",
+            "deadlock",
+        ] {
+            let commits = vec![(
+                "deadbeef".to_string(),
+                format!("slean-lean: {kw} in simp"),
+                false,
+            )];
+            let missing = super::missing_sweep_commits(&commits);
+            assert_eq!(missing.len(), 1, "keyword {kw} must require Sweep:");
+            let with_empty = vec![(
+                "deadbeef".to_string(),
+                format!("slean-lean: {kw} in simp\n\nSweep:   \n"),
+                false,
+            )];
+            assert_eq!(
+                super::missing_sweep_commits(&with_empty).len(),
+                1,
+                "empty Sweep: must still be refused for {kw}"
+            );
+            let with_sweep = vec![(
+                "deadbeef".to_string(),
+                format!("slean-lean: {kw} in simp\n\nSweep: audited all 9 sibling sites"),
+                false,
+            )];
+            assert!(
+                super::missing_sweep_commits(&with_sweep).is_empty(),
+                "non-empty Sweep: must satisfy {kw}"
+            );
+        }
+        // Whole-word matching: substring words (`prefix`, `suffix`, `fixture`) and doc-only commits
+        // do not require `Sweep:`.
+        let ok = vec![
+            (
+                "1111111".to_string(),
+                "slean-lake: add prefix and suffix fixture helper".to_string(),
+                false,
+            ),
+            (
+                "2222222".to_string(),
+                "perf/OPPORTUNITIES (docs only): note fix candidate".to_string(),
+                true,
+            ),
+        ];
+        assert!(super::missing_sweep_commits(&ok).is_empty());
+    }
+
     /// spec 004 FR19: submit refuses internal hostnames and paths in added lines and commit
     /// messages, not in removed lines or context (positive control: a clean diff passes).
     #[test]
@@ -1962,6 +2160,53 @@ mod main_fault_tests {
         git(&["config", "user.email", "t@example.com"]);
         assert_eq!(super::commit_identity_with(&repo, &env), Ok(()));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR19: a union's pre-push over 300 s, summed over its phases, gets the lander's
+    /// warning line naming them; one within the budget gets none (positive control), nor do
+    /// phases it cannot read.
+    #[test]
+    fn a_prepush_over_five_minutes_is_reported() {
+        let slow = "setup=1 fmt=13 spec=0 build=283 lake-smoke=339 elab-smoke=0 tests=0";
+        let l = super::slow_prepush(slow).unwrap();
+        assert!(l.contains("pre-push took 636 s"), "{l}");
+        assert!(l.contains("lake-smoke=339"), "{l}");
+        assert_eq!(
+            super::slow_prepush("setup=0 fmt=1 spec=0 build=150 lake-smoke=20 tests=0"),
+            None
+        );
+        assert_eq!(super::slow_prepush(""), None);
+    }
+
+    /// spec 004 FR16: a landing's line names each branch with the tip the round landed, short as
+    /// git's (9 hex digits), so a branch pushed again during its check shows which tip landed;
+    /// a branch's other commits are not named (positive control: the holders and main appear).
+    #[test]
+    fn a_landed_line_names_each_branchs_tip() {
+        let b = |holder: &str, tip: &str| super::Branch {
+            holder: holder.into(),
+            tip: tip.into(),
+            time: 0,
+        };
+        let elab = b(
+            "perf-elab-kernel",
+            "b8a7c3c78a1b2c3d4e5f60718293a4b5c6d7e8f9",
+        );
+        let ir = b("ir", "6f034c3e3fbd00112233445566778899aabbccdd");
+        assert_eq!(
+            super::landed_line(&[&elab, &ir], "7b917dc4ed6e"),
+            "lander: landed perf-elab-kernel@b8a7c3c78, ir@6f034c3e3 as 7b917dc4ed6e"
+        );
+        assert_eq!(
+            super::landed_line(&[&b("frontend", "abc")], "13db3664dddd"),
+            "lander: landed frontend@abc as 13db3664dddd"
+        );
+        // The union's push carries each branch's full composed tip (`push::withdrawn` compares
+        // the branches' refs with them before pushing).
+        assert_eq!(
+            super::tips_env(&[&elab, &ir]),
+            "perf-elab-kernel=b8a7c3c78a1b2c3d4e5f60718293a4b5c6d7e8f9 ir=6f034c3e3fbd00112233445566778899aabbccdd"
+        );
     }
 
     /// spec 004 FR16: a landed holder's `gate/` and `bounced/` branches are deleted; a `gate/`

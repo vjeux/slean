@@ -1,4 +1,4 @@
-//! `slean check --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
+//! `slean-kcheck --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted). With
 //! `--pack`, the declarations are a self-contained pack's (spec 017 DEC-9): its expression rows
@@ -6,8 +6,8 @@
 //!
 //! The constants are decoded from the .olean files (slean-olean), grouped into declaration
 //! records in an order where each refers only to earlier ones, and checked in parallel. Unlike
-//! `slean check FILE.ndjson`, every declaration is checked even after a failure, and all
-//! failures are reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
+//! an export's check, every declaration is checked even after a failure, and all failures are
+//! reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
 
 use crate::Failure;
 use slean_olean::closure::ClosureModule;
@@ -109,7 +109,7 @@ fn closure_decls_cold(
 
 fn usage(msg: &str) -> i32 {
     eprintln!(
-        "usage: slean check --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]"
+        "usage: slean-kcheck --olean (--roots=A,B <search dir>... | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]"
     );
     eprintln!("slean: unsupported: {msg}");
     2
@@ -155,10 +155,13 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     values: Option<crate::TheoremSource>,
     make: Option<&F>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+    // The environment reads its constants from the declarations it is built from: those with
+    // the opaque theorems' values blanked, when there are some.
+    let blanked: Vec<ExportDecl>;
     let env = if opaque.is_empty() {
         crate::build_env(store, decls)?
     } else {
-        let blanked: Vec<ExportDecl> = decls
+        blanked = decls
             .iter()
             .map(|d| match d {
                 ExportDecl::Constant(slean_term::decl::ConstantInfo::Thm(t))
@@ -181,6 +184,8 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         keep_going: true,
         theorem_values: values,
         session_budget: Some(OLEAN_SESSION_BUDGET),
+        checked: None,
+        names_only_earlier: false,
     };
     Ok(match make {
         Some(make) => crate::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
@@ -379,6 +384,8 @@ pub fn main(args: &[String]) -> i32 {
         keep_going: true,
         theorem_values: values.clone(),
         session_budget: Some(OLEAN_SESSION_BUDGET),
+        checked: None,
+        names_only_earlier: false,
     };
     let report = crate::nbe::check_nbe_with_env(store, &env, decls, &opts);
     let mut failures: Vec<(usize, Failure, String)> = report

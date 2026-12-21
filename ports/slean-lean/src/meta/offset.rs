@@ -239,7 +239,7 @@ fn eval_nat_app(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
     });
     if let Some((v, hb)) = hit {
         if hb > 0 {
-            slean_leanobj::abi::replay_heartbeats(hb);
+            slean_leanobj::abi::add_heartbeats(hb);
         }
         return Ok(v);
     }
@@ -253,10 +253,10 @@ fn eval_nat_app(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return Ok(None);
     }
     let checks = EXPONENT_CHECKS.with(|c| c.get());
-    let mark = slean_leanobj::abi::HeartbeatMark::now();
+    let hb0 = slean_leanobj::abi::heartbeats();
     let v = eval_nat_spine(m, c, &args)?;
     if EXPONENT_CHECKS.with(|c| c.get()) == checks {
-        let hb = mark.run_count();
+        let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
         let entry = (e.clone(), v.clone(), hb);
         let old = EVAL_NAT_MEMO.with(|c| {
             let mut kept = c.borrow_mut();

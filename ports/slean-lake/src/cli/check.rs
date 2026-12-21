@@ -956,13 +956,15 @@ fn call_m(f: &Obj, path: FilePath, ctx: &Obj, st: &Obj) -> Result<Obj, IoError> 
     lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
 }
 
-/// The export of `path` parsed (`LeanExport.parseStream` of the file: slean-leanexport's port,
-/// called by its Rust path so the crate is linked; by name, its symbol came from the compiled
-/// LeanExport object, which the all-Rust binary has no more).
+/// The export of `path` parsed (`LeanExport.parseStream` of the file): its constants read by
+/// slean-olean's parallel reader, the one `leanchecker --from-export` checks with, as Lean's
+/// objects ([`slean_kernel_lean::exported_env::read`]; DIFFERENCES.md, Checking exports).
 fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
-    let h = lean_types::externs::init::system::io::mk(path, READ)?;
-    let stream = lean_types::init::system::io::Stream::from_obj(stream_of_handle(h));
-    slean_leanexport::parse::parse_stream(stream).map(Value::into_obj)
+    // Opened as `IO.FS.withFile` opens it, for its error on a file it cannot read.
+    drop(lean_types::externs::init::system::io::mk(path, READ)?);
+    slean_kernel_lean::exported_env::read(std::path::Path::new(path.to_string().as_str()))
+        .map(Value::into_obj)
+        .map_err(|e| user_error(&e))
 }
 
 /// `Lake.Check.getExternalKernels`.

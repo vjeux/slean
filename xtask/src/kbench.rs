@@ -34,10 +34,10 @@ struct KbenchArgs {
     /// Kernel threads for slean (the arena's checkers use their own command lines).
     #[arg(long, default_value_t = 4)]
     threads: usize,
-    /// The slean binary (default: target/release/slean of this checkout).
+    /// The slean-kcheck binary (default: target/release/slean-kcheck of this checkout).
     #[arg(long)]
     slean: Option<PathBuf>,
-    /// Extra arguments for `slean check`.
+    /// Extra arguments for slean-kcheck.
     #[arg(long, allow_hyphen_values = true)]
     slean_arg: Vec<String>,
     /// A checkout of the arena with its checkers built under _build/checkers/<name>/src.
@@ -102,10 +102,10 @@ fn arena_checker(arena: &Path, name: &str) -> Result<Checker, String> {
     })
 }
 
+/// The arena's `slean-kcheck` (`bin`) on the export, with `threads` workers.
 fn slean_checker(name: &str, bin: &Path, threads: usize, extra: &[String]) -> Checker {
     let mut argv = vec![
         bin.display().to_string(),
-        "check".into(),
         "$IN".into(),
         "-j".into(),
         threads.to_string(),
@@ -187,17 +187,18 @@ fn verdict(e: Exit) -> &'static str {
         Exit::Code(2) => "declined",
         Exit::Timeout => "timeout",
         Exit::Memory => "memory",
+        Exit::Deadlock => "deadlock",
         _ => "error",
     }
 }
 
 pub const BUILD_USAGE: &str =
-    "  kbench-build [--portable] [--pgo] [--kcheck] [--train FILE]... [--train-olean DIR]... [--out FILE]
-      Build `slean` the way it is benchmarked: the `dist` profile (fat LTO, one codegen
-      unit) for this machine's CPU (--portable: for the default target), in target/kbench
-      (target/kbench-portable, target/kbench-pgo), and print its path (or copy it to FILE).
-      --kcheck: build slean-kcheck instead (the kernel and reader alone: no Lean, elan or C++
-      to build, as the Lean Kernel Arena builds a checker).
+    "  kbench-build [--portable] [--pgo] [--train FILE]... [--train-olean DIR]... [--out FILE]
+      Build slean-kcheck (the kernel and reader alone: no Lean, elan or C++ to build, as the
+      Lean Kernel Arena builds a checker) the way it is benchmarked: the `dist` profile (fat
+      LTO, one codegen unit) for this machine's CPU (--portable: for the default target), in
+      target/kbench (target/kbench-portable, target/kbench-pgo), and print its path (or copy it
+      to FILE).
       --pgo: profile-guided, from slean-kcheck (the kernel and reader alone, which build
       with instrumentation) checking the --train exports and the .olean closure of `Lean`
       under each --train-olean directory (a toolchain's lib/lean, as macbench times on Apple
@@ -209,7 +210,6 @@ pub const BUILD_USAGE: &str =
 pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut portable = false;
     let mut pgo = false;
-    let mut kcheck = false;
     let mut train: Vec<PathBuf> = Vec::new();
     let mut train_olean: Vec<PathBuf> = Vec::new();
     let mut out: Option<PathBuf> = None;
@@ -217,7 +217,6 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         match a.as_str() {
             "--portable" => portable = true,
             "--pgo" => pgo = true,
-            "--kcheck" => kcheck = true,
             "--train" => train.push(PathBuf::from(args.next().ok_or("--train needs a file")?)),
             "--train-olean" => train_olean.push(PathBuf::from(
                 args.next().ok_or("--train-olean needs a directory")?,
@@ -243,13 +242,8 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         let profile = pgo_profile(&root, &flags, &train, &train_olean)?;
         flags.push_str(&format!(" -Cprofile-use={}", profile.display()));
     }
-    let (package, bin) = if kcheck {
-        ("slean-kernel", "dist/slean-kcheck")
-    } else {
-        ("slean-cli", "dist/slean")
-    };
-    cargo_dist(&root, package, &target, &flags)?;
-    let bin = target.join(bin);
+    cargo_dist(&root, "slean-kernel", &target, &flags)?;
+    let bin = target.join("dist/slean-kcheck");
     match out {
         Some(o) => {
             std::fs::copy(&bin, &o).map_err(|e| format!("{}: {e}", o.display()))?;
@@ -371,7 +365,7 @@ fn pgo_profile(
             d.display()
         );
         let status = std::process::Command::new(&kcheck)
-            .args(["check", "--olean", "--roots=Lean"])
+            .args(["--olean", "--roots=Lean"])
             .arg(d)
             .args(["-j", "4"])
             .stdout(std::process::Stdio::null())
@@ -405,7 +399,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = a
         .slean
         .clone()
-        .unwrap_or_else(|| root.join("target/release/slean"));
+        .unwrap_or_else(|| root.join("target/release/slean-kcheck"));
     let names = if a.checker.is_empty() {
         vec!["slean".to_string()]
     } else {

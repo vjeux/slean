@@ -628,6 +628,7 @@ impl Extract<'_> {
                 pu: Purity::Pure,
                 subst: HashMapExt::empty(),
                 unique_idents: false,
+                renumber: None,
             };
             decls
                 .iter()

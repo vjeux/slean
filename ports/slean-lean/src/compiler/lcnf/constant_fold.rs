@@ -1684,6 +1684,25 @@ fn run_lean_folder(
 
 /// `applyFolders decl folders` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): the folder of the
 /// constant `decl` applies, a builtin one in Rust and a registered one through its closure.
+/// Which folder `applyFolders` runs for a constant: `Some(true)` for one of this table's Rust
+/// folders, `Some(false)` for a folder in Lean (a closure, which may read any of the local
+/// context), `None` for none (the arena simplifier's question before it hands a declaration
+/// over: spec 023 FR86).
+pub(crate) fn folder_kind(decl_name: &Name, folders: &Obj) -> Option<bool> {
+    use lean_types::lean::data::s_map::SMap;
+    use slean_rt::containers::smap::SMapExt;
+    let map = SMap::<Name, Obj>::from_obj(folders.clone());
+    let folder = map.find(decl_name)?;
+    let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
+    let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(folder));
+    Some(
+        is_builtin
+            && name_to_string(decl_name)
+                .and_then(|s| builtin_folder(&s))
+                .is_some(),
+    )
+}
+
 pub fn apply_folders(
     m: &mut CompilerM<'_>,
     decl: LetDecl,

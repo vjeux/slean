@@ -329,6 +329,21 @@ pub const STOCK_LIBS: &[&str] = &[
     "lib/libuv.a",
 ];
 
+/// spec 035 FR27: the stock static libraries of compiled Lean, among [`STOCK_LIBS`], whose code
+/// slean's library holds: for the default Lean version, `lib/lean` links each one's shared-library
+/// name to slean's library, so that a program's own `-lLake` or `-lLean` (checkdecls'
+/// `weakLinkArgs`, for Lake's API) links slean's library where stock Lean's links the archive.
+pub const STOCK_LIB_LINKS: [&str; 2] = ["Lean", "Lake"];
+
+/// The file name of [`STOCK_LIB_LINKS`]' `name` as a shared library: what `-l<name>` finds first.
+pub fn stock_lib_link(name: &str) -> String {
+    if cfg!(target_vendor = "apple") {
+        format!("lib{name}.dylib")
+    } else {
+        format!("lib{name}.so")
+    }
+}
+
 /// `root` (a toolchain, or a release's stage) given slean's libraries in place of stock Lean's
 /// (spec 035 FR10): slean's `libleanshared` (`shared`) under the stock names, and, with `rt`
 /// (the default Lean version), slean's static runtime in `lib/lean` and none of [`STOCK_LIBS`].
@@ -351,6 +366,16 @@ pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Resu
         let p = root.join(rel);
         if std::fs::symlink_metadata(&p).is_ok() {
             std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+    }
+    // spec 035 FR27: `-lLake` and `-lLean` find slean's library (Windows links its DLLs' import
+    // libraries, `install_windows`).
+    if !is_windows_set(shared) {
+        for name in STOCK_LIB_LINKS {
+            let p = lib_lean.join(stock_lib_link(name));
+            let _ = std::fs::remove_file(&p);
+            crate::util::symlink_any(Path::new(SONAME), &p)
+                .map_err(|e| format!("{}: {e}", p.display()))?;
         }
     }
     Ok(())
@@ -514,6 +539,16 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     for alias in ALIASES {
         if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
             bad.push(format!("lib/lean/{alias} is not a link to {SONAME}"));
+        }
+    }
+    if default_version {
+        for name in STOCK_LIB_LINKS {
+            let link = stock_lib_link(name);
+            if std::fs::read_link(lib.join(&link)).ok().as_deref() != Some(Path::new(SONAME)) {
+                bad.push(format!(
+                    "lib/lean/{link} is not a link to {SONAME} (spec 035 FR27)"
+                ));
+            }
         }
     }
     Ok(bad)
@@ -779,6 +814,44 @@ mod tests {
             assert_eq!(lib_lean.join(RT_STATIC).is_file(), default_version);
             for rel in STOCK_LIBS {
                 assert_eq!(root.join(rel).exists(), !default_version, "{rel}");
+            }
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR27: the default Lean version's `lib/lean` links `libLake` and `libLean`'s
+    /// shared-library names to slean's library, so that a program's `-lLake` links where the stock
+    /// archive is gone (`cannot find -lLake` before); another version keeps the stock archives and
+    /// gets no such link, which would take `-lLean` from them.
+    #[test]
+    fn lake_and_lean_link_slean_s_library_for_the_default_version() {
+        let d = std::env::temp_dir().join(format!("slean-shared-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ours = d.join("built.so");
+        let rt = d.join("rt.a");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(&ours, b"slean").unwrap();
+        std::fs::write(&rt, b"rt").unwrap();
+        for default_version in [true, false] {
+            let root = d.join(format!("tc-{default_version}"));
+            let lib_lean = root.join("lib/lean");
+            std::fs::create_dir_all(&lib_lean).unwrap();
+            for rel in STOCK_LIBS {
+                std::fs::write(root.join(rel), b"stock").unwrap();
+            }
+            replace_stock_libs(&root, &ours, default_version.then_some(rt.as_path())).unwrap();
+            for name in STOCK_LIB_LINKS {
+                let link = lib_lean.join(stock_lib_link(name));
+                if default_version {
+                    assert_eq!(
+                        std::fs::read_link(&link).unwrap(),
+                        Path::new(SONAME),
+                        "{name}"
+                    );
+                    assert_eq!(std::fs::read(&link).unwrap(), b"slean", "{name}");
+                } else {
+                    assert!(std::fs::symlink_metadata(&link).is_err(), "{name}");
+                }
             }
         }
         std::fs::remove_dir_all(&d).unwrap();

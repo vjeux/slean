@@ -12,6 +12,52 @@ pub struct LiveGraph<'a> {
     pub deps: &'a [RegionView],
     /// The replacements written for external objects (see [`Replacements`]).
     pub replacements: &'a Replacements,
+    /// How many references to pack-built objects it wrote ([`PACK_REF_HOOK`]).
+    pub pack_refs: &'a std::cell::Cell<u64>,
+}
+
+/// spec 017 FR54: the mark of a region word that refers to an object a pack's row builds (a
+/// snapshot of an environment imported from module packs, whose objects lie in no region): above
+/// any address a process maps (non-canonical on x86-64 and aarch64), 8-byte aligned (no scalar).
+pub const PACK_REF_MARK: u64 = 0xFF80_0000_0000_0000;
+
+/// The word that refers to row `row` of table `table` of the `dep`-th pack the region's reader
+/// is given: `MARK | dep << 39 | table << 35 | row << 3`.
+pub fn pack_ref(dep: u16, table: u8, row: u32) -> u64 {
+    PACK_REF_MARK | (dep as u64) << 39 | ((table & 0xF) as u64) << 35 | (row as u64) << 3
+}
+
+/// The (pack index, table, row) a region word refers to, if it is a pack reference ([`pack_ref`]).
+pub fn pack_ref_parts(w: u64) -> Option<(u16, u8, u32)> {
+    (w & PACK_REF_MARK == PACK_REF_MARK && w & 7 == 0).then(|| {
+        (
+            ((w >> 39) & 0xFFFF) as u16,
+            ((w >> 35) & 0xF) as u8,
+            ((w >> 3) & 0xFFFF_FFFF) as u32,
+        )
+    })
+}
+
+/// spec 017 FR54: the reference a compactor writes for the persistent object at an address, when a
+/// pack's row built it and the region may refer to that pack (slean-lean's `pack_read`, during a
+/// snapshot's save): [`pack_ref`]'s word.
+static PACK_REF_HOOK: std::sync::OnceLock<fn(usize) -> Option<u64>> = std::sync::OnceLock::new();
+
+/// Sets the hook a compactor asks whether an object is a pack row's ([`PACK_REF_HOOK`]).
+pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
+    let _ = PACK_REF_HOOK.set(hook);
+}
+
+/// spec 017 FR54: whether the unevaluated thunk at an address is written as it is, its closure
+/// with it (slean-lean's lazy imported states, whose closures hold only Lean objects): a snapshot
+/// then holds the state to compute, not the state computed (forcing every lazy imported state of
+/// an `import Lean` header snapshot built 18.5 million objects). Any other thunk is forced, as
+/// Lean's compactor does.
+static LAZY_THUNK_HOOK: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceLock::new();
+
+/// Sets the hook a compactor asks whether to keep a thunk unevaluated ([`LAZY_THUNK_HOOK`]).
+pub fn set_lazy_thunk_hook(hook: fn(usize) -> bool) {
+    let _ = LAZY_THUNK_HOOK.set(hook);
 }
 
 /// The replacements of the external objects met so far (spec 003 FR15), by the external's
@@ -44,8 +90,16 @@ impl LiveGraph<'_> {
             let tag = lean_ptr_tag(o);
             (tag, tag == LeanArray && lean_array_size(o) == 0)
         };
-        if empty_array && let Some(r) = self.array_replacement(o as usize) {
-            return r;
+        if empty_array {
+            // spec 017 FR54: an empty array a snapshot refers to (a module's deferred entries, by
+            // their row) is written as that reference ([`LiveGraph::external`]), its entries
+            // never built.
+            if PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some()) {
+                return Child::Obj(o as usize);
+            }
+            if let Some(r) = self.array_replacement(o as usize) {
+                return r;
+            }
         }
         if tag != LeanExternal {
             return Child::Obj(o as usize);
@@ -139,8 +193,24 @@ impl ObjGraph for LiveGraph<'_> {
                     let limbs = std::slice::from_raw_parts(m.m_digits, n).to_vec();
                     Node::Mpz(m.m_size < 0, limbs)
                 }
-                // Compacting a thunk forces it, and a task waits for it, as in Lean.
-                LeanThunk => Node::Thunk(self.child(lean_thunk_get(o))),
+                // Compacting a thunk forces it, and a task waits for it, as in Lean; a lazy imported
+                // state is written unevaluated ([`LAZY_THUNK_HOOK`]).
+                LeanThunk => {
+                    let t = lean_to_thunk(o);
+                    let unforced = (*t)
+                        .m_value
+                        .load(std::sync::atomic::Ordering::Acquire)
+                        .is_null();
+                    let closure = (*t).m_closure.load(std::sync::atomic::Ordering::Acquire);
+                    if unforced
+                        && !closure.is_null()
+                        && LAZY_THUNK_HOOK.get().is_some_and(|h| h(o as usize))
+                    {
+                        Node::LazyThunk(self.child(closure))
+                    } else {
+                        Node::Thunk(self.child(lean_thunk_get(o)))
+                    }
+                }
                 LeanTask => Node::Task(self.child(lean_task_get(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))
@@ -220,17 +290,23 @@ impl ObjGraph for LiveGraph<'_> {
         }
     }
 
-    /// An object of a dependency region (only objects without a reference count can be).
+    /// An object of a dependency region, or one a pack's row built ([`PACK_REF_HOOK`]): only
+    /// objects without a reference count can be.
     fn external(&self, id: usize) -> Option<u64> {
-        if self.deps.is_empty() {
-            return None;
-        }
         // SAFETY: a live object.
         if unsafe { lean_has_rc(id as *mut lean_object) } {
             return None;
         }
-        let i = self.deps.partition_point(|r| r.begin <= id);
-        let r = self.deps.get(i.checked_sub(1)?)?;
-        (id < r.begin + r.size).then(|| (r.base_addr + (id - r.begin)) as u64)
+        if !self.deps.is_empty() {
+            let i = self.deps.partition_point(|r| r.begin <= id);
+            if let Some(r) = i.checked_sub(1).and_then(|i| self.deps.get(i))
+                && id < r.begin + r.size
+            {
+                return Some((r.base_addr + (id - r.begin)) as u64);
+            }
+        }
+        let w = PACK_REF_HOOK.get()?(id)?;
+        self.pack_refs.set(self.pack_refs.get() + 1);
+        Some(w)
     }
 }

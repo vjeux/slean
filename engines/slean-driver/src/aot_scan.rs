@@ -15,10 +15,24 @@ pub fn is_module_pack(path: &Path) -> bool {
         && magic[12] == slean_pack::format::Profile::Module as u8
 }
 
+/// Whether `path` is a package pack (spec 017 DEC-13: `<Pkg>.package.slean`, a package's module
+/// packs compacted into one), from its first bytes.
+fn is_package_pack(path: &Path) -> bool {
+    let mut magic = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+        .is_ok()
+        && slean_pack::raw::is_pack(&magic)
+        && magic[12] == slean_pack::format::Profile::Package as u8
+}
+
 /// The modules under `lib_dir` with the file holding each one's IR (spec 015 FR4): its `.ir`,
-/// else its `.olean`, else, for a module pack, the `.olean` path the pack stands for.
+/// else its `.olean`, else, for a module pack, the `.olean` path the pack stands for, else, for a
+/// module a package pack holds (spec 017 DEC-13: every module of a package past 64 once its build
+/// compacts them), the `.olean` path it stands for too.
 pub fn module_ir_files(lib_dir: &Path) -> HashMap<String, PathBuf> {
     let mut found: HashMap<String, PathBuf> = HashMap::new();
+    let mut package_packs = Vec::new();
     let mut stack = vec![lib_dir.to_path_buf()];
     while let Some(d) = stack.pop() {
         let Ok(rd) = std::fs::read_dir(&d) else {
@@ -49,7 +63,23 @@ pub fn module_ir_files(lib_dir: &Path) -> HashMap<String, PathBuf> {
                 found
                     .entry(stem.to_string())
                     .or_insert(path.with_extension("olean"));
+            } else if rel.ends_with(".slean") && is_package_pack(&path) {
+                package_packs.push(path);
             }
+        }
+    }
+    // A package pack's modules, after the files: a module rebuilt since the compaction (its own
+    // module pack, its files) is held by those, which win.
+    for pack in package_packs {
+        let Some(names) = slean_pack::adapter::open_mapped(&pack)
+            .and_then(|p| slean_pack::adapter::module_names(&p).ok())
+        else {
+            continue;
+        };
+        for dotted in names {
+            let stem = dotted.replace('.', "/");
+            let olean = lib_dir.join(format!("{stem}.olean"));
+            found.entry(stem).or_insert(olean);
         }
     }
     found

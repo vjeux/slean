@@ -246,6 +246,17 @@ pub(crate) struct Data {
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
     pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
+    /// spec 014 FR26: the expressions from this id on are kept in a file
+    /// ([`Store::reserve_exprs_backing_from`]; `u32::MAX`: none), and the deferred index of the
+    /// leaves ([`Store::freeze_deferring_expr_index`]) leaves theirs out: an overlay's equal leaf
+    /// gets an id of its own, as its compound terms do (spec 014 DEC-15), and building the index
+    /// reads no page of the file.
+    pub(crate) file_from: AtomicU32,
+    /// spec 014 FR26: the bulk load's ids from `file_from` below these are written and built
+    /// (the others' are `bulk_written` and `bulk_built`): the two parts are written and built
+    /// side by side, a chunk's part in the file once the held chunks up to it are built.
+    pub(crate) bulk_written_file: AtomicU32,
+    pub(crate) bulk_built_file: AtomicU32,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -271,6 +282,9 @@ impl Data {
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
             bulk_leaves: Default::default(),
+            file_from: AtomicU32::new(u32::MAX),
+            bulk_written_file: AtomicU32::new(0),
+            bulk_built_file: AtomicU32::new(0),
         }
     }
 
@@ -416,20 +430,74 @@ impl Terms for Data {
     }
 }
 
-/// A shard of a concurrent hash index, on its own cache line.
+/// A shard of a hash index, on its own cache line: its table, which a mutable store's
+/// interning reads and writes under the shard's lock ([`Shard::lock`]), and which a frozen
+/// store's lookups read without it ([`Shard::frozen`]). Both states keep the same shards, so
+/// that freezing and thawing a store move its index rather than rebuild it (spec 014 FR15: a
+/// file's elaboration thaws and freezes its store around each of its kernel checks, 347 for
+/// `Lean.Data.JsonRpc`, and rebuilding the 2,048 shards of the eight kinds cost 64 K
+/// instructions a check).
 #[repr(align(64))]
-pub(crate) struct Shard(Mutex<HashTable<u32>>);
+pub(crate) struct Shard {
+    lock: Mutex<()>,
+    table: std::cell::UnsafeCell<HashTable<u32>>,
+}
+
+// SAFETY: a shard's table is written only through `Shard::lock`, with the lock held, and only
+// by a mutable `Store`; it is read without the lock only through `Shard::frozen`, which only a
+// `Frozen` store calls, and nothing writes a frozen store's shards. `Store::freeze` and
+// `Frozen::thaw` take the store by value, so a store's shards are never read as a frozen
+// store's while a mutable store's borrow could still write them, nor the other way round.
+unsafe impl Sync for Shard {}
+
+/// A shard's table, its lock held ([`Shard::lock`]).
+pub(crate) struct ShardGuard<'a> {
+    _lock: MutexGuard<'a, ()>,
+    table: &'a mut HashTable<u32>,
+}
+
+impl std::ops::Deref for ShardGuard<'_> {
+    type Target = HashTable<u32>;
+    fn deref(&self) -> &HashTable<u32> {
+        self.table
+    }
+}
+
+impl std::ops::DerefMut for ShardGuard<'_> {
+    fn deref_mut(&mut self) -> &mut HashTable<u32> {
+        self.table
+    }
+}
 
 impl Shard {
-    pub(crate) fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn new() -> Shard {
+        Shard {
+            lock: Mutex::new(()),
+            table: std::cell::UnsafeCell::new(HashTable::new()),
+        }
+    }
+
+    /// The table, for a mutable store's interning.
+    pub(crate) fn lock(&self) -> ShardGuard<'_> {
+        let lock = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the guard holds the lock for as long as the reference lives, and every other
+        // reference to a mutable store's table is made under the lock (see `impl Sync for
+        // Shard`).
+        let table = unsafe { &mut *self.table.get() };
+        ShardGuard { _lock: lock, table }
+    }
+
+    /// The table, for a frozen store's lookups.
+    #[inline(always)]
+    pub(crate) fn frozen(&self) -> &HashTable<u32> {
+        // SAFETY: only a frozen store calls this, and nothing writes a frozen store's shards
+        // (see `impl Sync for Shard`).
+        unsafe { &*self.table.get() }
     }
 }
 
 fn new_shards() -> Box<[Shard]> {
-    (0..SHARDS)
-        .map(|_| Shard(Mutex::new(HashTable::new())))
-        .collect()
+    (0..SHARDS).map(|_| Shard::new()).collect()
 }
 
 /// A concurrent, append-only store of interned names, levels and expressions.
@@ -491,6 +559,53 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
+    /// spec 014 FR26: [`Store::reserve_exprs`] for `n` expressions, those from `from` to go to a
+    /// file of `dir` that no name reaches (gone with the store) once built
+    /// ([`Store::move_exprs_to_file`]), so that [`Frozen::evict_exprs`] can drop them from memory
+    /// once read. False if no file takes them (another system than Linux, a directory that
+    /// refuses the file): the block is then the usual one.
+    pub fn reserve_exprs_backing_from(&self, n: u32, from: u32, dir: &std::path::Path) -> bool {
+        let n = n.min(LOCAL_BIT);
+        self.data.exprs.reserve_contiguous(n);
+        self.data.file_from.store(from, Ordering::Relaxed);
+        self.data.bulk_written_file.store(from, Ordering::Relaxed);
+        self.data.bulk_built_file.store(from, Ordering::Relaxed);
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            let Ok(file) = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(libc::O_TMPFILE | libc::O_CLOEXEC)
+                .mode(0o600)
+                .open(dir)
+            else {
+                return false;
+            };
+            self.data.exprs.attach_file(from, n, file)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (from, dir);
+            false
+        }
+    }
+
+    /// spec 014 FR26: drops from memory the expressions of `range` the file holds
+    /// ([`Store::move_exprs_to_file`]), whole pages of them: reading one later reads it again
+    /// from the file.
+    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
+        self.data.exprs.evict(range);
+    }
+
+    /// spec 014 FR26: hands the file ([`Store::reserve_exprs_backing_from`]) the whole pages of
+    /// expressions below `upto` (`u32::MAX`: all it takes) it does not hold yet: every one of
+    /// them built, nothing writes them any more. Their memory is freed, and a read of one finds
+    /// it in the file. False if the system refused: they stay in memory.
+    pub fn move_exprs_to_file(&self, upto: u32) -> bool {
+        self.data.exprs.move_to_file(upto)
+    }
+
     /// Makes room in the index for about `names` names and `strs` strings, spread over the
     /// shards, so that interning that many grows no table (an export's reader knows roughly how
     /// many from its size).
@@ -542,13 +657,6 @@ impl Store {
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
         data.freeze_colds(data.len(K_EXPR));
-        let index = index.map(|shards| {
-            shards
-                .into_vec()
-                .into_iter()
-                .map(|s| s.0.into_inner().unwrap_or_else(|e| e.into_inner()))
-                .collect::<Box<[_]>>()
-        });
         Frozen {
             data,
             index,
@@ -650,7 +758,7 @@ impl Store {
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
         // The bulk load's builders found the leaves when they built every expression.
-        let built = self.data.bulk_built.load(Ordering::Acquire) == n;
+        let built = self.bulk_built_all() == n;
         let mut ids = std::mem::take(
             &mut *self
                 .data
@@ -1104,10 +1212,16 @@ impl<'a> FlatExprTable<'a> {
     }
 }
 
-/// How a frozen store finds existing nodes: the sharded tables of the store it came from.
-pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
+/// How a frozen store finds existing nodes: the shards of the store it came from, read without
+/// their locks ([`Shard::frozen`]).
+pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
+    /// spec 014 FR26: [`Store::evict_exprs`] once frozen: a checked declaration's proof.
+    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
+        self.data.exprs.evict(range);
+    }
+
     /// A slot for one value a client computes from the store once, which the store itself never
     /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
     /// it, as they keep every id: a value made of ids stays valid, but one that says what the
@@ -1126,17 +1240,7 @@ impl Frozen {
         let Frozen {
             data, index, memo, ..
         } = self;
-        Ok(Store {
-            data,
-            memo,
-            index: index.map(|tables| {
-                tables
-                    .into_vec()
-                    .into_iter()
-                    .map(|t| Shard(Mutex::new(t)))
-                    .collect()
-            }),
-        })
+        Ok(Store { data, memo, index })
     }
 
     /// A fresh per-worker overlay on this store.
@@ -1210,6 +1314,7 @@ impl Frozen {
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
         self.index[kind][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| eq(table.get(id)))
             .copied()
     }
@@ -1235,6 +1340,7 @@ impl Frozen {
         }
         let d = &self.data;
         self.index[K_EXPR][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), node, cold))
             .copied()
             .map(ExprId)

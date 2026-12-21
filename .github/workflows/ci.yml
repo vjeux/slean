@@ -36,7 +36,7 @@ env:
     --exclude slean-leanchecker --exclude slean-leanir
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.37.0's own toolchain (the branch's release) (`LEAN_SYSROOT`, or `lean` on PATH: its
-  # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (6), slean-cli's (1),
+  # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (7), slean-cli's (1),
   # slean-ir's (33), slean-olean's (11) and slean-pack's (3).
   # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
@@ -49,6 +49,7 @@ env:
     --skip abi::tests_exports::scalar_constants_are_global_ports_of_their_c_type
     --skip abi::tests_safe_views::hot_views_are_inline
     --skip abi::tests_safe_views::in_place_updates_on_request
+    --skip abi::tests_safe_views::prop_inductives_get_no_views
     --skip serve_uses_slean_setup_file
     --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer

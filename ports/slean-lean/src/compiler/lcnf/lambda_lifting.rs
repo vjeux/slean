@@ -162,6 +162,7 @@ impl Lift<'_> {
                 pu: Purity::Pure,
                 subst: HashMapExt::empty(),
                 unique_idents: false,
+                renumber: None,
             };
             let mut params: Vec<Param> = closure.iter().map(|p| i.internalize_param(p)).collect();
             params.extend(decl.params().iter().map(|p| i.internalize_param(p)));

@@ -175,7 +175,12 @@ pub fn record_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
 /// `recordSimpTheorem thmId`, ported: the diagnostics' use counter (a `modifyDiag`), then the
 /// theorem into `usedTheorems`, an equation theorem `foo.eq_1` used forward recorded as `foo`.
 pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
+    record_used_counter(m, &thm_id);
+    record_used_theorem(m, thm_id)
+}
+
+/// `recordSimpTheorem thmId`'s `modifyDiag`: the diagnostics' use counter.
+pub fn record_used_counter(m: &mut SimpM<'_>, thm_id: &Origin) {
     use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     if diag_enabled(m) {
@@ -192,6 +197,12 @@ pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
             s.with_diag(diag)
         });
     }
+}
+
+/// `recordSimpTheorem thmId`'s `usedTheorems` entry: an equation theorem `foo.eq_1` used forward
+/// is recorded as `foo` (issue #3547).
+pub fn record_used_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
     let thm_id = match thm_id.view() {
         OriginView::Decl {
             decl_name,

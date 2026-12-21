@@ -70,6 +70,9 @@ pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
 #[forbid(unsafe_code)]
 pub mod keyed;
 
+/// spec 043 FR13: a run's reads of the state its imports hold, for Lake's cut-off across files.
+pub mod import_reads;
+
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
 pub fn fp_bytes(bytes: &[u8]) -> Fp {
     let h = blake3::hash(bytes);
@@ -467,6 +470,40 @@ pub fn active() -> bool {
     CURRENT.with(|c| !c.borrow().is_empty()) && SUPPRESSED.with(|s| s.get() == 0)
 }
 
+/// Whether a read made now is recorded anywhere: in the current frame ([`active`]) or in the
+/// bound session's reads of imported state (spec 043 FR13, [`import_reads::on`]). The choke points
+/// of reads that may see imported state check it; memos that a frame bypasses check [`active`].
+#[inline]
+pub fn wants_reads() -> bool {
+    import_reads::on() || active()
+}
+
+/// Whether this thread records at all (not under [`unrecorded`]).
+#[inline]
+fn not_suppressed() -> bool {
+    SUPPRESSED.with(|s| s.get() == 0)
+}
+
+/// Whether a read can see what a module's imports hold (spec 043 FR13): the reads the bound
+/// session's import reads keep. A constant's reads are sunk by their own choke point, which knows
+/// whether the constant is imported ([`import_reads::record_imported`]).
+#[inline]
+fn crosses_imports(read: &Read) -> bool {
+    matches!(
+        read,
+        Read::Ext { .. }
+            | Read::ExtKey { .. }
+            | Read::Index { .. }
+            | Read::IndexAll { .. }
+            | Read::ConstSet { .. }
+            | Read::Realized { .. }
+            | Read::IoFile { .. }
+            | Read::IoEnv { .. }
+            | Read::Global { .. }
+            | Read::Volatile
+    )
+}
+
 /// Runs `f` in a new frame and returns its result with what it read. Frames nest: the reads of
 /// an inner query belong to the inner frame only; the outer query records the inner query's
 /// result instead (as a read of that query's output, by the engine).
@@ -792,9 +829,16 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
 
 /// Records a read of the extension `ext`'s state in the current frame.
 pub fn record_ext(ext: Fp) {
+    import_reads::sink(Read::Ext { ext });
+    record_ext_frame(ext);
+}
+
+/// [`record_ext`] in the current frame only: a read of a state that holds the file's own
+/// entries alone (spec 043 FR13: no read of its imports, whose entries are read apart).
+pub fn record_ext_frame(ext: Fp) {
     if active() {
         trace_whole_read(ext);
-        record_with(Read::Ext { ext }, || ext_version(ext));
+        record_frame_with(Read::Ext { ext }, || ext_version(ext));
     }
 }
 
@@ -829,12 +873,50 @@ fn key_version(ext: Fp, key: Fp) -> Fp {
 /// tag lookup by declaration name, say): it depends on that key's value only, so writes of other
 /// keys do not invalidate it.
 pub fn record_ext_key(ext: Fp, key: Fp) {
+    import_reads::sink(Read::ExtKey { ext, key });
     if active() {
-        record_with(Read::ExtKey { ext, key }, || {
-            let (k, e) = (key_version(ext, key), epoch(ext));
-            if e == 0 { k } else { mix(k, e, key) }
-        });
+        record_with(Read::ExtKey { ext, key }, || key_fp(ext, key));
     }
+}
+
+/// What a read of the key `key` of extension `ext` sees now: the key's version, with the
+/// extension's whole-write epoch.
+fn key_fp(ext: Fp, key: Fp) -> Fp {
+    let (k, e) = (key_version(ext, key), epoch(ext));
+    if e == 0 { k } else { mix(k, e, key) }
+}
+
+/// spec 017 FR48: the fingerprint a read of `read` would record now, for the reads whose
+/// fingerprint the recording keeps itself (an extension whole or at a key, a constant the file
+/// added or did not); `None` for the others. Equal fingerprints mean equal states, across runs
+/// too ([`EXT_VERSIONS`]).
+pub fn current_fp(read: &Read) -> Option<Fp> {
+    match *read {
+        Read::Ext { ext } => Some(ext_version(ext)),
+        Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
+        Read::Const { name, .. } => Some(local(name).unwrap_or(0)),
+        _ => None,
+    }
+}
+
+/// spec 017 FR48: what the current frame's query depended on so far: its reads, and the state
+/// each extension and key it wrote had before it (its version moves at the query's end; the
+/// query's own later reads of it are not recorded). `None` without a frame.
+pub fn frame_dependencies() -> Option<Vec<(Read, Fp)>> {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let frame = c.last()?;
+        let st = frame.0.lock().unwrap();
+        let mut out = st.reads.clone();
+        for &w in &st.writes {
+            match w {
+                Read::Ext { ext } => out.push((w, ext_version(ext))),
+                Read::ExtKey { ext, key } => out.push((w, key_fp(ext, key))),
+                _ => {}
+            }
+        }
+        Some(out)
+    })
 }
 
 /// A write of one key of the map-like extension `ext`, with the content fingerprint of its new
@@ -1292,6 +1374,15 @@ pub fn record(read: Read, fp: Fp) {
 /// or wrote), under the frame's lock: the versions behind it are looked up once a key.
 #[inline]
 pub fn record_with(read: Read, fp: impl FnOnce() -> Fp) {
+    if crosses_imports(&read) {
+        import_reads::sink(read);
+    }
+    record_frame_with(read, fp);
+}
+
+/// [`record_with`] in the current frame only.
+#[inline]
+fn record_frame_with(read: Read, fp: impl FnOnce() -> Fp) {
     CURRENT.with(|c| {
         let c = c.borrow();
         let Some(frame) = c.last() else { return };
@@ -1427,7 +1518,7 @@ pub fn hint_text(fp: Fp) -> Option<String> {
     HINTS.with(|g| g.as_ref()?.get(&fp).cloned())
 }
 
-fn hint_of(read: &Read) -> Option<String> {
+pub fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
         Read::Const { name, .. } => *name,
         Read::Ext { ext } => *ext,

@@ -44,8 +44,8 @@ lean-types = { path = "../../ports/lean-types" }
 # Lake's daemon (src/tools/lake/daemon.rs) writes its JSON in key order.
 serde_json = { workspace = true, features = ["preserve_order"] }
 # The toolchain's other tools (spec 004 FR26): `bin/lake`, `bin/leanc`, `bin/leanexport`,
-# `bin/leanchecker`, `bin/leanir` and `bin/kcheck` are links to the binary, which runs the `main` of
-# the tool its link names.
+# `bin/leanchecker` and `bin/leanir` are links to the binary, which runs the `main` of the tool its
+# link names.
 slean-lake = { path = "../../ports/slean-lake" }
 # The offer's entry (spec 031 FR25), behind `SLEAN_DEBUG=lake-runner-entry`.
 slean-leanexport = { path = "../../ports/slean-leanexport" }

@@ -350,9 +350,21 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
     s.snd().find(decl_name).cloned()
 }
 
+/// spec 043 FR13: an imported module's IR declaration `decl_name` read (the interpreter runs
+/// it, the code generator calls it), sunk as a read of `declMapExt` at that key of the imports'
+/// state.
+fn sink_decl_key(decl_name: &Name) {
+    if slean_record::import_reads::on() {
+        slean_record::import_reads::sink(slean_record::Read::ExtKey {
+            ext: slean_record::keyed::ext_fp(decl_map_ext().name()),
+            key: slean_record::keyed::name_fp(decl_name),
+        });
+    }
+}
+
 /// spec 031 FR99: records a read of `declMapExt` at the declaration `decl_name` only.
 fn read_decl_key(decl_name: &Name) {
-    if slean_record::active() {
+    if slean_record::wants_reads() {
         slean_record::keyed::read(
             slean_record::keyed::ext_fp(decl_map_ext().name()),
             decl_name,
@@ -386,8 +398,14 @@ pub fn find_interp_decl_at(
     mod_idx: Option<&Nat>,
 ) -> Option<Decl> {
     match mod_idx {
-        Some(mod_idx) => module_ir_decl(env, mod_idx, decl_name)
-            .or_else(|| find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned()),
+        Some(mod_idx) => {
+            sink_decl_key(decl_name);
+            slean_record::unrecorded(|| {
+                module_ir_decl(env, mod_idx, decl_name).or_else(|| {
+                    find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned()
+                })
+            })
+        }
         None => {
             read_decl_key(decl_name);
             slean_record::unrecorded(|| decl_map(env.clone()))
@@ -417,8 +435,14 @@ pub fn find_interp_decl_boxed_at(
 ) -> Option<Decl> {
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
     match mod_idx {
-        Some(mod_idx) => module_ir_decl(env, mod_idx, &boxed)
-            .or_else(|| find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned()),
+        Some(mod_idx) => {
+            sink_decl_key(&boxed);
+            slean_record::unrecorded(|| {
+                module_ir_decl(env, mod_idx, &boxed).or_else(|| {
+                    find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned()
+                })
+            })
+        }
         None => decl_map(env.clone()).find(&boxed).cloned(),
     }
 }

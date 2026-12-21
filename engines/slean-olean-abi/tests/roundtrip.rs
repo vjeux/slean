@@ -408,6 +408,144 @@ fn fresh_objects_round_trip() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The pack-built objects of [`pack_row_references_round_trip`] (by address) and what the reader
+/// resolves their references to.
+static PACK_OBJECTS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+static PACK_RESOLVED: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+
+fn test_pack_ref(addr: usize) -> Option<u64> {
+    let objs = PACK_OBJECTS.lock().unwrap();
+    let i = objs.iter().position(|&a| a == addr)?;
+    Some(slean_olean_abi::live::pack_ref(3, 2, i as u32 * 1000 + 7))
+}
+
+fn test_pack_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
+    assert_eq!((dep, table), (3, 2));
+    let i = (row - 7) / 1000;
+    PACK_RESOLVED
+        .lock()
+        .unwrap()
+        .get(i as usize)
+        .copied()
+        .ok_or_else(|| format!("no row {row}"))
+}
+
+/// spec 017 FR54: a snapshot refers to the persistent objects a pack's rows built (the hook
+/// says which) instead of holding them, its header says so, and its reader resolves each
+/// reference through its hook (the rows built again), every other object read back as saved.
+#[test]
+fn pack_row_references_round_trip() {
+    init();
+    let dir = temp_dir("pack-refs");
+    // SAFETY: builds objects with slean-rt and passes them through the externs.
+    unsafe {
+        let built = [mk_name("Pack.Row.Zero"), mk_str("a pack's string")];
+        for &o in &built {
+            lean_mark_persistent(o);
+        }
+        let again = [mk_name("Pack.Row.Again"), mk_str("built again")];
+        for &o in &again {
+            lean_mark_persistent(o);
+        }
+        *PACK_OBJECTS.lock().unwrap() = built.iter().map(|&o| o as usize).collect();
+        *PACK_RESOLVED.lock().unwrap() = again.iter().map(|&o| o as usize).collect();
+        slean_olean_abi::live::set_pack_ref_hook(test_pack_ref);
+        slean_olean_abi::reader::set_pack_resolve_hook(test_pack_resolve);
+        let ctor = lean_alloc_ctor(0, 3, 0);
+        lean_ctor_set(ctor, 0, built[0]);
+        lean_ctor_set(ctor, 1, built[1]);
+        lean_ctor_set(ctor, 2, mk_str("the snapshot's own"));
+        let key = mk_name("Pack.Snapshot");
+        let deps = mk_array(&[]);
+        let f = dir.join("refs.olean");
+        let fname = mk_str(f.to_str().unwrap());
+        let handle = io_value(lean_compacted_region_save(
+            fname,
+            key,
+            ctor,
+            deps,
+            lean_box(0),
+            1,
+        ))
+        .unwrap();
+        lean_dec(handle);
+        let bytes = std::fs::read(&f).unwrap();
+        assert_eq!(
+            bytes[6] & slean_olean::header::FLAG_PACK_REFS,
+            slean_olean::header::FLAG_PACK_REFS,
+            "the header says the region holds pack references"
+        );
+        // Neither pack object's bytes are in the file: the name's last component nor the string.
+        let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+        assert!(
+            !has(b"a pack's string"),
+            "a pack's object is referred to, not copied"
+        );
+        assert!(!has(b"Zero"), "a pack's object is referred to, not copied");
+        assert!(has(b"the snapshot's own"));
+        let pair = io_value(lean_compacted_region_read(fname, deps)).unwrap();
+        let root = lean_ctor_get(pair, 0);
+        assert_eq!(
+            lean_ctor_get(root, 0),
+            again[0],
+            "a reference reads as its row built again"
+        );
+        assert_eq!(lean_ctor_get(root, 1), again[1]);
+        assert_eq!(
+            CStr::from_ptr(lean_string_cstr(lean_ctor_get(root, 2)) as *const _)
+                .to_str()
+                .unwrap(),
+            "the snapshot's own"
+        );
+        let region = lean_ctor_get(pair, 1);
+        lean_inc(region);
+        lean_dec(pair);
+        io_value(lean_compacted_region_free(region)).unwrap();
+        // A region holding pack references that this user's slean did not seal is refused (a
+        // copy: another identity, no seal), whatever its references.
+        let copy = f.with_extension("copy");
+        std::fs::copy(&f, &copy).unwrap();
+        let fcopy = mk_str(copy.to_str().unwrap());
+        let refused = io_value(lean_compacted_region_read(fcopy, deps)).unwrap_err();
+        assert!(
+            refused.contains(slean_olean_abi::reader::REFUSED),
+            "{refused}"
+        );
+        // A data region (format 2: no closures, never sealed) holding them is refused too.
+        let f2 = dir.join("refs2.olean");
+        let fname2 = mk_str(f2.to_str().unwrap());
+        let handle = io_value(lean_compacted_region_save(
+            fname2,
+            key,
+            ctor,
+            deps,
+            lean_box(0),
+            0,
+        ))
+        .unwrap();
+        lean_dec(handle);
+        let l = slean_olean_abi::reader::read_file_with(
+            f2.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::DATA,
+        );
+        assert!(
+            l.as_ref()
+                .is_err_and(|e| e.contains("pack row references in a region slean did not seal")),
+            "{:?}",
+            l.err()
+        );
+        lean_dec(fname2);
+        PACK_OBJECTS.lock().unwrap().clear();
+        lean_dec(fcopy);
+        lean_dec(ctor);
+        lean_dec(fname);
+        lean_dec(deps);
+        lean_dec(key);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// spec 017 FR22: a snapshot saved by a process whose code sat elsewhere (another address layout,
 /// as each run of slean gets) is read with its closures' code moved: for a zero-sized Rust
 /// closure (lean-obj's `Closure::zst`), both its trampoline and the entry address its first fixed

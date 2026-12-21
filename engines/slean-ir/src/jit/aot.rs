@@ -22,7 +22,7 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
 use super::{
-    Backend, Callee, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
+    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
 };
 use crate::code::{FnId, intern};
 use crate::fileenv::ModuleInfo;
@@ -32,6 +32,10 @@ use crate::types::*;
 /// The object file of one Lean module being compiled.
 pub struct Unit {
     pub(super) module: ObjectModule,
+    /// spec 017 DEC-10: an executable's object (`lean_exe`), whose references to the program's
+    /// other modules the linker binds, rather than a shared library's, which binds them lazily
+    /// (spec 015 FR13); the module defining Lean's `main` also defines C's ([`main_fn`]).
+    executable: bool,
     /// Constants of this module that compiled code reads.
     consts: HashMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -55,6 +59,9 @@ pub struct Unit {
     /// The once-guarded function building them, declared at the first literal ([`Jit::literals_once`]):
     /// its result variable, its once-cell and the function.
     lits_once: Option<(DataId, DataId, FuncId)>,
+    /// spec 015 FR4, spec 044 OQ1: whether a constant's value may be a session's, by
+    /// declaration ([`Jit::session_dependent`]).
+    session_dependent: HashMap<FnId, bool>,
     /// Whether the reference `lean` runs a function natively, by symbol (see
     /// [`Jit::reference_native`]).
     reference_native: HashMap<String, bool>,
@@ -113,6 +120,11 @@ impl Jit {
         }
     }
 
+    /// Whether this compiles an executable's object (spec 017 DEC-10, [`Unit::executable`]).
+    pub(super) fn executable(&self) -> bool {
+        matches!(&self.backend, Backend::Aot(u) if u.executable)
+    }
+
     /// How object code calls `f`, which this module does not define: by its C symbol, which
     /// the module defining it, the runtime or Lean's libraries provide when the code is loaded.
     pub(super) fn aot_callee(&mut self, f: &Name, decl: Arc<Decl>) -> Result<Callee, String> {
@@ -131,23 +143,30 @@ impl Jit {
                     if crate::abi::lookup_native(sym).is_null() {
                         let stem = self.env.symbol_stem(f);
                         let bsym = crate::name::mangled_boxed_name(&stem);
-                        if crate::abi::lookup_native(&bsym).is_null() {
+                        // An executable's linker binds a C function the program links (an
+                        // `extern_lib`'s), as it binds Lean's C backend's call to it (spec 017
+                        // DEC-10); one named as `lean.h`'s (`lean_`), which may be a static inline
+                        // function with no symbol, is left to the C compiler.
+                        let linked = self.unit().executable && !sym.starts_with("lean_");
+                        if !crate::abi::lookup_native(&bsym).is_null() {
+                            let n = decl.params().len();
+                            let mut sig = self.m().make_signature();
+                            if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
+                                sig.params.push(AbiParam::new(types::I64));
+                            } else {
+                                sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+                            }
+                            sig.returns.push(AbiParam::new(types::I64));
+                            let func = self.declare_import(&bsym, &sig)?;
+                            return Ok(Callee::Boxed { func, decl });
+                        }
+                        if !linked {
                             // Lean's C backend could not link this; the interpreter raises an
                             // error when it is called (`call` in ir_interpreter.cpp).
                             return Ok(Callee::Missing(format!(
                                 "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
                             )));
                         }
-                        let n = decl.params().len();
-                        let mut sig = self.m().make_signature();
-                        if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
-                            sig.params.push(AbiParam::new(types::I64));
-                        } else {
-                            sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-                        }
-                        sig.returns.push(AbiParam::new(types::I64));
-                        let func = self.declare_import(&bsym, &sig)?;
-                        return Ok(Callee::Boxed { func, decl });
                     }
                     let sig = self.signature(&decl, true);
                     let func = self.declare_import(sym, &sig)?;
@@ -166,8 +185,12 @@ impl Jit {
         }
         let sym = self.c_name(&decl);
         // spec 015 FR13: a package's function (another module of the library) through a lazy
-        // slot; Lean's own functions through the GOT, bound when the library loads.
-        if !self.reference_native(&decl) && sym.starts_with(PACKAGE_SYMBOL_PREFIX) {
+        // slot; Lean's own functions through the GOT, bound when the library loads. An
+        // executable's linker binds them all (spec 017 DEC-10).
+        if !self.unit().executable
+            && !self.reference_native(&decl)
+            && sym.starts_with(PACKAGE_SYMBOL_PREFIX)
+        {
             return Ok(Callee::Lazy { sym, decl });
         }
         let sig = self.signature(&decl, false);
@@ -197,7 +220,9 @@ impl Jit {
     /// a lazy slot. Lean's own declarations (the compiling process defines them, or the glue
     /// dropped their forwards) and Lake's keep their relocations, bound when the library loads.
     pub(super) fn in_library(&mut self, sym: &str) -> bool {
-        sym.starts_with(PACKAGE_SYMBOL_PREFIX) && crate::abi::lookup_symbol(sym).is_null()
+        !self.unit().executable
+            && sym.starts_with(PACKAGE_SYMBOL_PREFIX)
+            && crate::abi::lookup_symbol(sym).is_null()
     }
 
     /// Declares a data object of `size` bytes.
@@ -291,6 +316,80 @@ impl Jit {
     /// own libraries, which the compiling process has loaded), so that its interpreter calls it
     /// through the boxed wrapper; the declarations of the packages being compiled (and Lake's,
     /// which `lean` does not link) it interprets.
+    /// spec 015 FR4, spec 044 OQ1: whether object code reads the package constant `f` through the
+    /// bound session in a process running sessions, where no package module's initializer runs
+    /// (each session runs the `[init]` declarations itself): another module's (its variable,
+    /// which that module's initializer sets, stays unset there), or this module's when its value
+    /// may be a session's ([`Jit::session_dependent`]; the others are computed by their once-cell
+    /// at their first use, the same for every session).
+    pub(super) fn read_in_session(&mut self, f: &Name) -> bool {
+        let Some(d) = self.env.decl(f) else {
+            return true;
+        };
+        if !self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX) {
+            return false;
+        }
+        if self.unit().consts.contains_key(&intern(f)) {
+            self.session_dependent(f)
+        } else {
+            true
+        }
+    }
+
+    /// spec 015 FR4, spec 044 OQ1: whether the value of constant `f` may differ between the
+    /// sessions of one process: a package's `[init]` declaration (each session runs it), or a
+    /// package constant computed from such a value, from a package function's result (which may
+    /// read one), or by applying a closure. A constant built only from literals, constructors,
+    /// Lean's own functions, partial applications and constants that are not is the same in every
+    /// session, so its module's once-cell may keep it; Lean's own constants are the process's.
+    pub(super) fn session_dependent(&mut self, f: &Name) -> bool {
+        let id = intern(f);
+        if let Some(&r) = self.unit().session_dependent.get(&id) {
+            return r;
+        }
+        // (a constant cannot depend on itself; the provisional answer is the safe one)
+        self.unit().session_dependent.insert(id, true);
+        let r = match self.env.decl(f) {
+            None => true,
+            Some(d) if !self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX) => false,
+            Some(d) => {
+                self.env.regular_init_fn_name(f).is_some()
+                    || match &*d {
+                        Decl::Fdecl { body, .. } => self.body_session_dependent(body),
+                        Decl::Extern { .. } => true,
+                    }
+            }
+        };
+        self.unit().session_dependent.insert(id, r);
+        r
+    }
+
+    /// Whether the body of a constant reads a value [`Jit::session_dependent`] says may be a
+    /// session's.
+    fn body_session_dependent(&mut self, b: &FnBody) -> bool {
+        for i in &b.instrs {
+            let dependent = match i {
+                Instr::Vdecl(_, _, Expr::Fap(g, ys)) => match self.env.decl(g) {
+                    None => true,
+                    Some(_) if ys.is_empty() => self.session_dependent(g),
+                    Some(d) => self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX),
+                },
+                Instr::Vdecl(_, _, Expr::Ap(..)) => true,
+                Instr::Jdecl(_, _, jb) => self.body_session_dependent(jb),
+                _ => false,
+            };
+            if dependent {
+                return true;
+            }
+        }
+        match &b.term {
+            Terminal::Case { alts, .. } => {
+                alts.iter().any(|a| self.body_session_dependent(a.body()))
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn reference_native(&mut self, decl: &Decl) -> bool {
         if matches!(decl, Decl::Extern { .. }) {
             return true;
@@ -326,11 +425,10 @@ pub(super) fn boxing_heartbeats(decl: &Decl) -> (usize, usize) {
 }
 
 impl Translator<'_, '_> {
-    /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations).
+    /// Counts `n` heartbeats (as many allocations), charged with the rest of the straight-line
+    /// run's ([`Translator::flush_heartbeats`]).
     pub(super) fn charge_heartbeats(&mut self, n: usize) -> Result<(), String> {
-        for _ in 0..n {
-            self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
-        }
+        self.hb += n as u64;
         Ok(())
     }
     /// The address of data object `id`.
@@ -343,6 +441,47 @@ impl Translator<'_, '_> {
     /// constants (computed then, at module initialization, or on first use for closed terms),
     /// else the variable of the module that defines it (initialized before this one).
     pub(super) fn aot_constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        if !self.jit.executable() && self.jit.read_in_session(f) {
+            return self.session_constant(f, t);
+        }
+        self.aot_constant_variable(f, t)
+    }
+
+    /// spec 015 FR4, spec 044 OQ1: a package constant read through the bound session in a process
+    /// running sessions ([`Jit::read_in_session`]): there (`slean_aot_sessions`, a load and a
+    /// branch) the session's value (`slean_aot_session_const`), since the module initializers that
+    /// set the variables do not run there; elsewhere its module's variable.
+    fn session_constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        let ty = cl_ty(t);
+        let flag = self
+            .jit
+            .declare_data("slean_aot_sessions", Linkage::Import, 1, false)?;
+        let addr = self.data_addr(flag);
+        let on = self.b.ins().load(types::I8, NOTRAP, addr, 0);
+        let session = self.b.create_block();
+        let variable = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, ty);
+        self.b.ins().brif(on, session, &[], variable, &[]);
+        self.b.switch_to_block(session);
+        let name = self.jit.cstring(&f.to_string_escaped(true))?;
+        let np = self.data_addr(name);
+        let bits = self
+            .c_call("slean_aot_session_const", &[types::I64], types::I64, &[np])
+            .unwrap();
+        let v = self.of_slot_bits(bits, ty);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(variable);
+        let v = self.aot_constant_variable(f, t)?;
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        Ok(r)
+    }
+
+    /// The value of constant `f` in object code from its variable: this module's (through its
+    /// once-cell when it has one), another module's of the library (through a lazy slot) or
+    /// Lean's own.
+    fn aot_constant_variable(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
         let id = intern(f);
         if let Some(c) = self.jit.unit().consts.get(&id).cloned() {
@@ -375,6 +514,27 @@ impl Translator<'_, '_> {
             self.data_addr(data)
         };
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
+    }
+
+    /// spec 015 FR48: whether `f` is a constant this object computes once (its once cell and
+    /// initializer), whose read [`Translator::get`] defers to the variable's uses.
+    pub(super) fn once_constant(&mut self, f: &Name) -> bool {
+        self.jit.is_aot()
+            && self
+                .jit
+                .unit()
+                .consts
+                .get(&intern(f))
+                .is_some_and(|c| c.once.is_some())
+    }
+
+    /// The value of `f`, a constant this object computes once ([`Self::once_constant`]), read
+    /// here.
+    pub(super) fn once_constant_value(&mut self, f: &Name) -> Option<ir::Value> {
+        let c = self.jit.unit().consts.get(&intern(f)).cloned()?;
+        let (cell, init) = c.once?;
+        let value = self.data_addr(c.value);
+        Some(self.once(value, cell, init, &c.ty))
     }
 
     /// The address of `sym`, which another module of the library defines, through this object's
@@ -422,7 +582,7 @@ impl Translator<'_, '_> {
         let v = self.b.ins().load(ty, NOTRAP, value, 0);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
-        let fr = self.jit.m().declare_func_in_func(init, self.b.func);
+        let fr = self.func_ref(init);
         let fp = self.b.ins().func_addr(types::I64, fr);
         let v = self
             .c_call(
@@ -492,8 +652,8 @@ pub struct Stats {
 }
 
 /// A hash of what object code referring to `f` depends on: its kind, C signature, `extern`
-/// entries, symbol, export name and initializer attribute, but not its body. `None` if `f` is
-/// unknown.
+/// entries, symbol, export name, initializer attribute and kernel type facts, but not its body.
+/// `None` if `f` is unknown.
 pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
     use std::hash::{Hash, Hasher};
     let d = env.decl(f)?;
@@ -510,6 +670,8 @@ pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
         env.export_name(f),
         env.has_init_attr(f),
         env.regular_init_fn_name(f).map(|n| n.to_string()),
+        // spec 047 FR6: the bounds its kernel type gives its parameters and result.
+        format!("{:?}", env.facts(f)),
     )
         .hash(&mut h);
     Some(h.finish())
@@ -569,6 +731,13 @@ impl JitEnv for Recording {
         self.read(f);
         self.inner.decl(f)
     }
+
+    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
+        // spec 047 FR6: the object depends on the facts it was compiled with, its own module's
+        // declarations' too (their kernel types can change while their IR stays the same).
+        self.reads.lock().unwrap().insert(f.clone());
+        self.inner.facts(f)
+    }
 }
 
 /// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
@@ -577,22 +746,47 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None)
+    compile_module_opts(env, info, out, None, false, &[])
 }
 
-/// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24).
+/// spec 017 DEC-10: [`compile_module`] for an executable (`lean_exe`): the linker binds the
+/// program's modules to each other, and the module defining Lean's `main` defines C's, as Lean's
+/// C backend does (`emitMainFn`).
+pub fn compile_executable_module(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    out: &Path,
+) -> Result<Stats, String> {
+    compile_module_opts(env, info, out, None, true, &[])
+}
+
+/// [`compile_executable_module`], with the `[init]` roots of imported modules so whole-program
+/// `Task`-freeness inspects every initializer that runs before `main`.
+pub fn compile_executable_module_with_inits(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    extra_inits: &[Name],
+    out: &Path,
+) -> Result<Stats, String> {
+    compile_module_opts(env, info, out, None, true, extra_inits)
+}
+
+/// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24), for an
+/// executable or a shared library ([`Unit::executable`]).
 fn compile_module_opts(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
     summary: Option<Arc<super::escape::Summary>>,
+    executable: bool,
+    extra_inits: &[Name],
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out, summary)?;
+    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable, extra_inits)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -606,7 +800,11 @@ fn compile_module_with(
     info: Arc<ModuleInfo>,
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
+    executable: bool,
+    extra_inits: &[Name],
 ) -> Result<Stats, String> {
+    let single_threaded = executable
+        && crate::opt::rc_opt::is_single_threaded_exe(&info, extra_inits, &|f: &Name| env.decl(f));
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
@@ -618,6 +816,7 @@ fn compile_module_with(
         ctx: module.make_context(),
         backend: Backend::Aot(Box::new(Unit {
             module,
+            executable,
             consts: HashMap::new(),
             data: HashMap::new(),
             cstrings: HashMap::new(),
@@ -625,6 +824,7 @@ fn compile_module_with(
             lit_values: Vec::new(),
             lits_once: None,
             reference_native: HashMap::new(),
+            session_dependent: HashMap::new(),
             lazy: HashMap::new(),
             unwind: Vec::new(),
             #[cfg(windows)]
@@ -638,9 +838,17 @@ fn compile_module_with(
         inline_rc: true,
         counts_runs: false,
         counter: None,
+        hb_helper: None,
+        throw_helper: None,
+        tail_helpers: HashMap::new(),
+        mv: HashMap::new(),
+        mv_returns: None,
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
+        single_threaded,
+        rc_ann: Default::default(),
+        flat_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -701,6 +909,66 @@ fn compile_module_with(
             funcs.push(d);
         }
     }
+    // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
+    // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
+    // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
+    let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
+    let cross_plan = if executable {
+        Some(crate::opt::cross_inline::optimize_module(
+            &funcs,
+            &|f: &Name| env.decl(f),
+            &|f: &Name| env.facts(f),
+        ))
+    } else {
+        None
+    };
+    let mut mid_funcs: Vec<Arc<Decl>> = funcs
+        .iter()
+        .map(|d| {
+            cross_plan
+                .as_ref()
+                .and_then(|p| p.rewritten.get(d.name()))
+                .map(|rw| Arc::new(rw.clone()))
+                .unwrap_or_else(|| d.clone())
+        })
+        .collect();
+    if let Some(cp) = &cross_plan {
+        for (n, rw) in &cp.rewritten {
+            overlay_decls.insert(n.clone(), Arc::new(rw.clone()));
+        }
+        for clone in &cp.clones {
+            overlay_decls.insert(clone.name().clone(), clone.clone());
+            mid_funcs.push(clone.clone());
+        }
+    }
+    // Deliverable 3a (`opt::flat_layout::flatten_nested_structs`): inline flat non-recursive
+    // scalar sub-structs directly into closed-world enclosing structs (standard IR, before RC opt).
+    // Only sound in a closed-world executable root module (one defining `main`): dependency
+    // library `.c.o` objects export functions and global constants whose constructors cross
+    // module boundaries.
+    if executable && info.decls.contains(&Name::from_dotted("main")) {
+        let mut const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
+        if crate::opt::flat_layout::flatten_nested_structs(&mut mid_funcs, &mut const_decls) > 0 {
+            for ((slot, _, _), updated) in consts.iter_mut().zip(const_decls.into_iter()) {
+                overlay_decls.insert(updated.name().clone(), updated.clone());
+                *slot = updated;
+            }
+            for d in &mid_funcs {
+                overlay_decls.insert(d.name().clone(), d.clone());
+            }
+        }
+    }
+    if !overlay_decls.is_empty() {
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(
+            jit.env.clone(),
+            overlay_decls.clone(),
+        ));
+    }
+    if let Some(cp) = &cross_plan {
+        for clone in &cp.clones {
+            jit.declare_defined(clone, Linkage::Local)?;
+        }
+    }
     // spec 015 FR23: small callees of this module inlined.
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
@@ -708,43 +976,209 @@ fn compile_module_with(
     let summary = if let Some(s) = batch_summary {
         s
     } else {
-        Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
+        Arc::new(super::escape::analyze(&mid_funcs, &|f: &Name| {
+            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
+        }))
     };
-    for d in &funcs {
+    // Pre-simplify dead `inc x; ...; isShared x; dec x` pairs (multi-thread-safe!) BEFORE
+    // interprocedural uniqueness specialization so tree-balancing code (`Std.DTreeMap`) exposes its
+    // true static uniqueness!
+    if executable
+        && crate::opt::rc_opt::pre_simplify_dead_shared_rc(&mut mid_funcs, &summary, &|f: &Name| {
+            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
+        })
+    {
+        for d in &mid_funcs {
+            overlay_decls.insert(d.name().clone(), d.clone());
+        }
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(
+            jit.env.clone(),
+            overlay_decls.clone(),
+        ));
+    }
+    // Deliverable 1 (`opt::rc_opt`): interprocedural static uniqueness + `Linkage::Local` `_uniq`
+    // specialization for executable modules (original exported symbols keep their exact ABI).
+    let uniq_plan = if executable {
+        Some(crate::opt::rc_opt::specialize_unique_module(
+            &mid_funcs,
+            &summary,
+            &|f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f)),
+        ))
+    } else {
+        None
+    };
+    let mut clone_map: HashMap<Name, Arc<Decl>> = overlay_decls.clone();
+    if let Some(plan) = &uniq_plan {
+        for clone in &plan.clones {
+            clone_map.insert(clone.name().clone(), clone.clone());
+        }
+    }
+    if !clone_map.is_empty() {
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
+    }
+    if let Some(plan) = &uniq_plan {
+        for clone in &plan.clones {
+            jit.declare_defined(clone, Linkage::Local)?;
+        }
+    }
+    let mut all_funcs: Vec<Arc<Decl>> = mid_funcs
+        .iter()
+        .map(|d| {
+            uniq_plan
+                .as_ref()
+                .and_then(|p| p.rewritten.get(d.name()))
+                .map(|rw| Arc::new(rw.clone()))
+                .unwrap_or_else(|| d.clone())
+        })
+        .collect();
+    if let Some(plan) = &uniq_plan {
+        all_funcs.extend(plan.clones.iter().cloned());
+    }
+    let empty_ret: HashMap<Name, crate::opt::rc_opt::UniqFact> = HashMap::new();
+    let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
+    struct PreparedFn {
+        decl: Arc<Decl>,
+        alloc_charges: std::collections::HashSet<crate::types::VarId>,
+        stack_ctors: std::collections::HashSet<crate::types::VarId>,
+        stack_checks: std::collections::HashSet<crate::types::VarId>,
+        rc_ann: crate::opt::rc_opt::RcOptAnnotations,
+    }
+    let mut prepared: Vec<PreparedFn> = Vec::with_capacity(all_funcs.len());
+    for d in &all_funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
+            if let Some(c) = clone_map.get(f) {
+                return Some(c.clone());
+            }
             if !module_fns.contains(f) {
                 return None;
             }
             env.decl(f)
         };
         let inlined = super::inline::inline_calls_charging(d, &callee);
-        if let Some((_, charges)) = &inlined {
-            jit.alloc_charges = charges.clone();
-        }
-        let d: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
-        let planned = super::stack_alloc::plan(d, &summary, &|f: &Name| env.decl(f));
-        let d = match planned {
+        let alloc_charges = inlined
+            .as_ref()
+            .map(|(_, charges)| charges.clone())
+            .unwrap_or_default();
+        let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
+        let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| env.decl(f));
+        let mut stack_ctors = std::collections::HashSet::new();
+        let mut stack_checks = std::collections::HashSet::new();
+        let d_stacked = match planned {
             // The escape analysis's check: allocated as usual, asserted exclusive where they die.
             Some((_, stack)) if slean_base::env::debug("stack-sentinel") => {
-                jit.stack_checks = stack;
-                std::borrow::Cow::Borrowed(d)
+                stack_checks = stack;
+                std::borrow::Cow::Borrowed(d_inlined)
             }
             Some((pd, stack)) => {
-                jit.stack_ctors = stack;
+                stack_ctors = stack;
                 std::borrow::Cow::Owned(pd)
             }
-            None => std::borrow::Cow::Borrowed(d),
+            None => std::borrow::Cow::Borrowed(d_inlined),
         };
-        let r = jit.define(&d);
+        let (decl, rc_ann) = if executable {
+            let pfacts = uniq_plan
+                .as_ref()
+                .and_then(|p| p.param_facts.get(d.name()))
+                .map(Vec::as_slice);
+            let (opt_d, rc_ann) = crate::opt::rc_opt::optimize_rc(
+                &d_stacked,
+                pfacts,
+                ret_facts,
+                &summary,
+                &|f: &Name| clone_map.get(f).cloned().or_else(|| env.decl(f)),
+            );
+            (Arc::new(opt_d), rc_ann)
+        } else {
+            (Arc::new(d_stacked.into_owned()), Default::default())
+        };
+        prepared.push(PreparedFn {
+            decl,
+            alloc_charges,
+            stack_ctors,
+            stack_checks,
+            rc_ann,
+        });
+    }
+
+    // Deliverable 3b (`opt::flat_layout::flatten_monomorphic_arrays`): specialize closed-world
+    // monomorphic `Array Struct` onto contiguous `lean_sarray_object` right before lowering!
+    let flat_arr_plan = if executable {
+        let post_rc_funcs: Vec<Arc<Decl>> = prepared.iter().map(|p| p.decl.clone()).collect();
+        let const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
+        let fp = crate::opt::flat_layout::flatten_monomorphic_arrays(
+            &post_rc_funcs,
+            &const_decls,
+            &|f: &Name| env.facts(f),
+        );
+        if !fp.clones.is_empty() {
+            for clone in &fp.clones {
+                clone_map.insert(clone.name().clone(), clone.clone());
+            }
+            jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
+            for clone in &fp.clones {
+                jit.declare_defined(clone, Linkage::Local)?;
+            }
+        }
+        Some(fp)
+    } else {
+        None
+    };
+
+    if let Some(fp) = &flat_arr_plan {
+        for pf in &mut prepared {
+            if let Some(rw) = fp.rewritten.get(pf.decl.name()) {
+                pf.decl = Arc::new(rw.clone());
+            }
+        }
+    }
+    // spec 046 FR3: in an executable, the functions returning a constructor in registers, from
+    // the bodies as they are compiled.
+    if executable {
+        let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
+        let constant = |f: &Name| {
+            clone_map
+                .get(f)
+                .cloned()
+                .or_else(|| env.decl(f))
+                .and_then(|d| crate::conv::mv::constant_ctor(&d))
+        };
+        let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
+        jit.declare_mv(plans)?;
+    }
+    for pf in prepared {
+        if let Some(fp) = &flat_arr_plan
+            && let Some(fann) = fp.annotations.get(pf.decl.name())
+        {
+            jit.flat_ann = fann.clone();
+        }
+        jit.alloc_charges = pf.alloc_charges;
+        jit.stack_ctors = pf.stack_ctors;
+        jit.stack_checks = pf.stack_checks;
+        jit.rc_ann = pf.rc_ann;
+        let r = jit.define_planned(&pf.decl);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
+        jit.rc_ann = Default::default();
+        jit.flat_ann = Default::default();
         r?;
         stats.functions += 1;
+    }
+    if let Some(fp) = &flat_arr_plan {
+        for clone in &fp.clones {
+            if let Some(fann) = fp.annotations.get(clone.name()) {
+                jit.flat_ann = fann.clone();
+            }
+            let r = jit.define(clone);
+            jit.flat_ann = Default::default();
+            r?;
+            stats.functions += 1;
+        }
     }
     for (d, init, sig) in &consts {
         jit.define_as(d, *init, sig.clone())?;
     }
+    jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
     if info.is_module {
         init_fn(&mut jit, &env, &info, IrPhases::Runtime)?;
@@ -753,6 +1187,11 @@ fn compile_module_with(
     } else {
         init_fn(&mut jit, &env, &info, IrPhases::All)?;
     }
+    if executable && info.decls.contains(&Name::from_dotted("main")) {
+        main_fn(&mut jit, &info)?;
+    }
+    let add_heartbeats = jit.define_heartbeats_helper()?;
+    let throw = jit.define_throw_helper()?;
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
     };
@@ -762,6 +1201,18 @@ fn compile_module_with(
     #[cfg(windows)]
     let win_unwind = unit.win_unwind;
     let mut product = unit.module.finish();
+    // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
+    // null there, where the object's helper charges one heartbeat at a time.
+    if let Some(id) = add_heartbeats {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
+    // spec 015 FR54: `slean_ir_throw`, which slean's static runtime lacks, weakly: null there,
+    // where the object's helper panics with the message.
+    if let Some(id) = throw {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
     // The lazy slots, weak definitions in every object that uses them, are hidden: the library
     // links one per symbol, which it does not export (spec 015 FR13).
     for &id in unit.lazy.values() {
@@ -1043,9 +1494,10 @@ impl InitFn<'_, '_> {
 
     /// Calls the module initializer `sym(builtin)`, returning its error if it fails: through a
     /// lazy slot when the module is a package's (`lazy`: another module of the library, spec 015
-    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8).
+    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8);
+    /// directly in an executable's object, whose linker binds it (spec 017 DEC-10).
     fn call_init(&mut self, sym: &str, lazy: bool) -> Result<(), String> {
-        let res = if lazy {
+        let res = if lazy && !self.t.jit.executable() {
             let p = self.t.lazy_addr(sym)?;
             let mut sig = self.t.jit.m().make_signature();
             sig.params.push(AbiParam::new(types::I8).uext());
@@ -1078,6 +1530,238 @@ impl InitFn<'_, '_> {
         self.check(res);
         Ok(res)
     }
+}
+
+/// Defines the C function `sym` of signature `sig`, its body built by `body` from its parameters.
+fn define_c_fn(
+    jit: &mut Jit,
+    info: &ModuleInfo,
+    sym: &str,
+    linkage: Linkage,
+    sig: ir::Signature,
+    body: impl FnOnce(&mut Translator<'_, '_>, &[ir::Value]) -> Result<(), String>,
+) -> Result<FuncId, String> {
+    let func = jit
+        .m()
+        .declare_function(sym, linkage, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    define_with(jit, func, sig, &info.name, body).map_err(|e| format!("{sym}: {e}"))?;
+    Ok(func)
+}
+
+/// Defines the declared function `func` (signature `sig`), its body built by `body` from its
+/// parameters (`name`: the declaration it belongs to).
+pub(super) fn define_with(
+    jit: &mut Jit,
+    func: FuncId,
+    sig: ir::Signature,
+    name: &Name,
+    body: impl FnOnce(&mut Translator<'_, '_>, &[ir::Value]) -> Result<(), String>,
+) -> Result<(), String> {
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let params = b.block_params(entry).to_vec();
+        let mut t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(name),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
+            ranges: Default::default(),
+            versions: None,
+            hb: 0,
+            versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
+        };
+        let r = body(&mut t, &params);
+        let Translator { mut b, .. } = t;
+        r?;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    Ok(())
+}
+
+/// spec 017 DEC-10: an executable's C `main` and its `run_main`, for the module defining Lean's
+/// `main` (Lean's C backend's `emitMainFn`, `src/Lean/Compiler/LCNF/EmitC.lean`): `run_main`
+/// calls Lean's `main` with the command line's arguments as a `List String` when it takes them;
+/// `main` initializes the module (its runtime phase in a module file), runs `run_main` through
+/// the runtime's `lean_run_main` once initialization succeeded, and exits with `main`'s `UInt32`,
+/// else 0, or 1 after reporting its error.
+fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
+    let main = Name::from_dotted("main");
+    let decl = jit
+        .env
+        .decl(&main)
+        .ok_or_else(|| format!("{}: no IR for main", info.name))?;
+    let takes_args = match decl.params().len() {
+        1 => false,
+        2 => true,
+        _ => return Err("invalid main function, incorrect arity when generating code".into()),
+    };
+    let returns_u32 = jit.env.main_returns_uint32();
+    let mut run_sig = jit.m().make_signature();
+    run_sig.params.push(AbiParam::new(types::I32));
+    run_sig.params.push(AbiParam::new(types::I64));
+    run_sig.returns.push(AbiParam::new(types::I64));
+    let run = define_c_fn(
+        jit,
+        info,
+        "_slean_run_main",
+        Linkage::Local,
+        run_sig,
+        |t, ps| {
+            let (argc, argv) = (ps[0], ps[1]);
+            let Callee::Direct { func, .. } = t.callee(&main)? else {
+                return Err("main is not a function of this module".into());
+            };
+            let main_ref = t.func_ref(func);
+            let args = if takes_args {
+                // `lean_object* in = lean_box(0); int i = argc; while (i > 1) { i--; n =
+                // lean_alloc_ctor(1,2,0); lean_ctor_set(n, 0, lean_mk_string(argv[i]));
+                // lean_ctor_set(n, 1, in); in = n; }`
+                let head = t.b.create_block();
+                t.b.append_block_param(head, types::I32);
+                t.b.append_block_param(head, types::I64);
+                let cons = t.b.create_block();
+                let done = t.b.create_block();
+                t.b.append_block_param(done, types::I64);
+                let nil = t.b.ins().iconst(types::I64, 1);
+                t.b.ins().jump(head, &[argc.into(), nil.into()]);
+                t.b.switch_to_block(head);
+                let (i, list) = (t.b.block_params(head)[0], t.b.block_params(head)[1]);
+                let more =
+                    t.b.ins()
+                        .icmp_imm_s(ir::condcodes::IntCC::SignedGreaterThan, i, 1);
+                t.b.ins().brif(more, cons, &[], done, &[list.into()]);
+                t.b.switch_to_block(cons);
+                let i1 = t.b.ins().iadd_imm_s(i, -1);
+                let off = t.b.ins().sextend(types::I64, i1);
+                let off = t.b.ins().imul_imm_s(off, 8);
+                let at = t.b.ins().iadd(argv, off);
+                let arg = t.b.ins().load(types::I64, NOTRAP, at, 0);
+                let s = t
+                    .c_call("lean_mk_string", &[types::I64], types::I64, &[arg])
+                    .ok_or("lean_mk_string returns nothing")?;
+                let n = t.alloc_ctor(1, 2, 0);
+                t.b.ins().store(NOTRAP, s, n, 8);
+                t.b.ins().store(NOTRAP, list, n, 16);
+                t.b.ins().jump(head, &[i1.into(), n.into()]);
+                t.b.switch_to_block(done);
+                vec![t.b.block_params(done)[0]]
+            } else {
+                Vec::new()
+            };
+            let c = t.b.ins().call(main_ref, &args);
+            let res = t.b.inst_results(c)[0];
+            t.b.ins().return_(&[res]);
+            Ok(())
+        },
+    )?;
+    let init = module_init_fn_name(
+        &info.name,
+        info.package.as_deref(),
+        if info.is_module {
+            IrPhases::Runtime
+        } else {
+            IrPhases::All
+        },
+    );
+    let mut sig = jit.m().make_signature();
+    sig.params.push(AbiParam::new(types::I32));
+    sig.params.push(AbiParam::new(types::I64));
+    sig.returns.push(AbiParam::new(types::I32));
+    define_c_fn(jit, info, "main", Linkage::Export, sig, |t, ps| {
+        let (argc, argv) = (ps[0], ps[1]);
+        // `lean_io_result_is_ok(res)`: the result's constructor tag is 0.
+        let is_ok = |t: &mut Translator<'_, '_>, res: ir::Value| {
+            let tag = t.b.ins().uload8(types::I32, NOTRAP, res, 7);
+            t.b.ins().icmp_imm_s(ir::condcodes::IntCC::Equal, tag, 0)
+        };
+        let argv = t
+            .c_call(
+                "lean_setup_args",
+                &[types::I32, types::I64],
+                types::I64,
+                &[argc, argv],
+            )
+            .ok_or("lean_setup_args returns nothing")?;
+        let builtin = t.b.ins().iconst(types::I8, 1);
+        let res = t
+            .c_call(&init, &[types::I8], types::I64, &[builtin])
+            .ok_or("the module's initializer returns nothing")?;
+        t.c_call("lean_io_mark_end_initialization", &[], types::INVALID, &[]);
+        let ran = t.b.create_block();
+        let joined = t.b.create_block();
+        t.b.append_block_param(joined, types::I64);
+        let ok = is_ok(t, res);
+        t.b.ins().brif(ok, ran, &[], joined, &[res.into()]);
+        t.b.switch_to_block(ran);
+        t.dec(res, false);
+        t.c_call("lean_init_task_manager", &[], types::INVALID, &[]);
+        let run_ref = t.func_ref(run);
+        let run_addr = t.b.ins().func_addr(types::I64, run_ref);
+        let res = t
+            .c_call(
+                "lean_run_main",
+                &[types::I64, types::I32, types::I64],
+                types::I64,
+                &[run_addr, argc, argv],
+            )
+            .ok_or("lean_run_main returns nothing")?;
+        t.b.ins().jump(joined, &[res.into()]);
+        t.b.switch_to_block(joined);
+        let res = t.b.block_params(joined)[0];
+        t.c_call("lean_finalize_task_manager", &[], types::INVALID, &[]);
+        let ok_block = t.b.create_block();
+        let err_block = t.b.create_block();
+        let ok = is_ok(t, res);
+        t.b.ins().brif(ok, ok_block, &[], err_block, &[]);
+        t.b.switch_to_block(ok_block);
+        let ret = if returns_u32 {
+            // `lean_unbox_uint32(lean_io_result_get_value(res))`
+            let v = t.b.ins().load(types::I64, NOTRAP, res, 8);
+            let v = t.b.ins().ushr_imm_u(v, 1);
+            t.b.ins().ireduce(types::I32, v)
+        } else {
+            t.b.ins().iconst(types::I32, 0)
+        };
+        t.dec(res, false);
+        t.b.ins().return_(&[ret]);
+        t.b.switch_to_block(err_block);
+        t.c_call(
+            "lean_io_result_show_error",
+            &[types::I64],
+            types::INVALID,
+            &[res],
+        );
+        t.dec(res, false);
+        let one = t.b.ins().iconst(types::I32, 1);
+        t.b.ins().return_(&[one]);
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
@@ -1148,6 +1832,14 @@ fn init_fn(
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
+            ranges: Default::default(),
+            versions: None,
+            hb: 0,
+            versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -1324,6 +2016,14 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
+            ranges: Default::default(),
+            versions: None,
+            hb: 0,
+            versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -1390,6 +2090,14 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
+            ranges: Default::default(),
+            versions: None,
+            hb: 0,
+            versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.
@@ -1468,6 +2176,14 @@ fn module_constants_table(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String
                 params: Vec::new(),
                 header: None,
                 callees: HashMap::new(),
+                defs: HashMap::new(),
+                facts: Facts::default(),
+                ranges: Default::default(),
+                versions: None,
+                hb: 0,
+                versioned: 0,
+                virt: Default::default(),
+                multi: HashMap::new(),
             };
             for d in decls {
                 let Some(c) = t.jit.unit().consts.get(&intern(d)).cloned() else {
@@ -1551,7 +2267,14 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone())
+                        compile_module_opts(
+                            env.clone(),
+                            m.clone(),
+                            &out,
+                            summary.clone(),
+                            false,
+                            &[],
+                        )
                     })
                     .unwrap_or_else(|p| {
                         Err(p
@@ -1913,8 +2636,10 @@ pub fn compiler_key() -> String {
 /// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
 /// of the file's contents (the toolchain's own modules have no `.hash` files), else, for a module
 /// a pack holds and no file on disk (spec 015 FR4, spec 017 FR54: the Lean core's `core.slean`, a
-/// CDN package's `cdn.package.slean`, a module's own `.slean`), the holding pack's identity
-/// (slean-pack's `held_part_identity`), which changes with the module.
+/// CDN package's `cdn.package.slean`, a module's own `.slean`, a package's compacted
+/// `<Pkg>.package.slean`), Lake's hash of the part as the pack records it (slean-pack's
+/// `held_part_hash`), else, in a pack without Lake's records (the core's), the holding pack's
+/// identity (slean-pack's `held_part_identity`), which changes with the module.
 pub fn ir_hash(ir: &Path) -> Result<String, String> {
     let mut h = ir.as_os_str().to_owned();
     h.push(".hash");
@@ -1924,6 +2649,16 @@ pub fn ir_hash(ir: &Path) -> Result<String, String> {
     let bytes = match std::fs::read(ir) {
         Ok(b) => b,
         Err(e) => {
+            // A module a pack holds: Lake's hash of its `.ir` part when it has one (the module
+            // system's IR), else of the part `ir` names, as its `.hash` file would hold it, so
+            // the update and the loader agree whichever path they name. It stays the same when
+            // the module pack is compacted into its package pack, whose identity (below, for a
+            // pack without Lake's records) changes with each of its modules.
+            if let Some(h) = slean_pack::adapter::held_part_hash(&ir.with_extension("ir"))
+                .or_else(|| slean_pack::adapter::held_part_hash(ir))
+            {
+                return Ok(h.to_string());
+            }
             return slean_pack::adapter::held_part_identity(ir)
                 .map(|id| format!("pk{id}"))
                 .ok_or_else(|| format!("{}: {e}", ir.display()));
@@ -2162,6 +2897,17 @@ static LAZY: std::sync::Mutex<Option<Lazy>> = std::sync::Mutex::new(None);
 static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Some library with an imported member is undecided.
 static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// spec 015 FR4, spec 044 OQ1: a process running sessions retired a library it had loaded
+/// ([`note_import`]).
+static RETIRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 015 FR4, spec 044 OQ1: whether this process, running sessions, retired an ahead-of-time
+/// library it had loaded because a module of it was rebuilt since: a long-lived process (the
+/// session server) should end, so that the next runs start one that loads the library the next
+/// update links.
+pub fn retired_a_library() -> bool {
+    RETIRED.load(std::sync::atomic::Ordering::Acquire)
+}
 
 /// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
 /// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
@@ -2187,6 +2933,33 @@ pub fn register(search_path: &[PathBuf]) {
         libs: Vec::new(),
     });
     REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// spec 015 FR4, spec 044 OQ1: notes, in a process running sessions, the Lean library directories
+/// of a session's search path (a module build's, in `lake build`'s own process, whose environment
+/// may lack them) that have an ahead-of-time library, beside those noted before, whose decisions
+/// and libraries stay.
+pub fn note_search_path(search_path: &[PathBuf]) {
+    let mut g = LAZY.lock().unwrap();
+    let lazy = g.get_or_insert_with(Lazy::default);
+    for d in search_path {
+        if lazy.dirs.iter().any(|e| &e.lib_dir == d) {
+            continue;
+        }
+        let Some(m) = manifest_for_lib_dir(d) else {
+            continue;
+        };
+        if m.is_file() {
+            lazy.dirs.push(LazyDir {
+                lib_dir: d.clone(),
+                key: DirKey::new(d),
+                slean_dir: m.parent().unwrap().to_path_buf(),
+                index: None,
+                overlay: None,
+            });
+            REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
 }
 
 /// Whether the bytes of a path spell it as its components do: no empty and no `.` components,
@@ -2305,17 +3078,45 @@ pub fn note_import(olean: &Path) {
     let current = std::fs::read_to_string(olean.with_extension("ir.hash"))
         .map(|s| s.trim().to_string())
         .or_else(|_| ir_hash(olean));
+    // spec 015 FR4, spec 044 OQ1: in a process running sessions, a loaded library holding an older
+    // version of the module (its base, or its overlay, whose objects interpose on the base's), the
+    // module rebuilt since it was loaded, is retired, whichever library the module is now
+    // attributed to.
+    let stale: Vec<PathBuf> = if crate::abi::session_hooks().is_some() {
+        [index.as_ref(), overlay.as_ref()]
+            .into_iter()
+            .flatten()
+            .filter(|ix| {
+                ix.members
+                    .get(&module)
+                    .is_some_and(|h| current.as_deref().ok() != Some(h.as_str()))
+            })
+            .map(|ix| ix.lib.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let attributed = attribute(
+        &module,
+        current.as_deref().ok(),
+        index.as_ref(),
+        overlay.as_ref(),
+    );
+    for lib in stale {
+        if let Some(l) = lazy
+            .libs
+            .iter_mut()
+            .find(|l| l.lib == lib && l.loaded == Some(true))
+        {
+            retire(l, &format!("{module} changed since the library was built"));
+        }
+    }
     let Some(Member {
         lib,
         compiler,
         fresh,
         overlay: is_overlay,
-    }) = attribute(
-        &module,
-        current.ok().as_deref(),
-        index.as_ref(),
-        overlay.as_ref(),
-    )
+    }) = attributed
     else {
         // Not a member: the libraries cannot refer to it.
         return;
@@ -2343,16 +3144,38 @@ pub fn note_import(olean: &Path) {
         // Imported after its library was loaded (a later `importModules` in the same process):
         // the library cannot be unloaded.
         Some(true) => {
-            if let Err(why) = fresh
-                && let Some(t) = slean_base::log("aot")
-            {
-                t.write(&format!(
-                    "slean: warning: {} was loaded before an import found that {why}\n",
-                    entry.lib.display()
-                ));
+            if let Err(why) = fresh {
+                if crate::abi::session_hooks().is_some() {
+                    retire(entry, &why);
+                } else if let Some(t) = slean_base::log("aot") {
+                    t.write(&format!(
+                        "slean: warning: {} was loaded before an import found that {why}\n",
+                        entry.lib.display()
+                    ));
+                }
             }
         }
         Some(false) => {}
+    }
+}
+
+/// spec 015 FR4, spec 044 OQ1: in a process running sessions, the loaded library `l`, one of whose
+/// modules was rebuilt since it was loaded (by this `lake build`, or by one beside the session
+/// server, `why`): no later lookup takes its code, whose functions may call the module's old
+/// version ([`crate::abi::retire_native_object`], the interpreter's lookups of it forgotten); what
+/// found it before keeps it, current for its own imports.
+fn retire(l: &mut LazyLib, why: &str) {
+    l.loaded = Some(false);
+    RETIRED.store(true, std::sync::atomic::Ordering::Release);
+    if crate::abi::retire_native_object(&l.lib) {
+        let file = std::fs::canonicalize(&l.lib).unwrap_or_else(|_| l.lib.clone());
+        crate::interp::forget_natives_in(&file);
+    }
+    if let Some(t) = slean_base::log("aot") {
+        t.write(&format!(
+            "slean: retired: {} was loaded before an import found that {why}\n",
+            l.lib.display()
+        ));
     }
 }
 

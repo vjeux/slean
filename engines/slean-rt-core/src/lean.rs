@@ -665,8 +665,12 @@ pub unsafe fn lean_ctor_set_tag(o: b_lean_obj_arg, new_tag: u8) {
 pub unsafe fn lean_ctor_release(o: b_lean_obj_arg, i: u32) {
     unsafe {
         let p = lean_ctor_obj_cptr(o).add(i as usize);
-        lean_dec(*p);
+        // spec 010 FR59: the field holds its new value before the old one is released, so that
+        // what the release runs (an external object's finalizer, which may read the field or
+        // unwind) never finds the freed object there.
+        let old = *p;
         *p = lean_box(0);
+        lean_dec(old);
     }
 }
 /// # Safety

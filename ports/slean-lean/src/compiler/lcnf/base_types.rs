@@ -121,7 +121,7 @@ pub mod entries {
 /// `keyed::read_obj`); `false`, with nothing recorded, when it cannot, for the caller to read the
 /// whole state.
 pub(crate) fn read_cache_key(ext: &Obj, key: &Obj) -> bool {
-    if !slean_record::active() {
+    if !slean_record::wants_reads() {
         return true;
     }
     use lean_obj::Value as _;

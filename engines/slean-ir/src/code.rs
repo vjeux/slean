@@ -376,6 +376,13 @@ impl<S: Default> FnSlots<S> {
         let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
         self.chunks.get(c)?.get()?.get(i)
     }
+
+    /// Calls `f` on every slot of the chunks made.
+    pub fn for_each(&self, mut f: impl FnMut(&S)) {
+        for chunk in self.chunks.iter().filter_map(OnceLock::get) {
+            chunk.iter().for_each(&mut f);
+        }
+    }
 }
 
 /// The id of a function name.

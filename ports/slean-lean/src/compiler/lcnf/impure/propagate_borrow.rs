@@ -3,6 +3,7 @@
 //! the parameters' borrow flags updated from it. The fixpoint's working state is Rust data (spec
 //! 019 FR3); its result is the Lean map `applyOwnedness` reads.
 
+use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, find_fun_decl, fun_decl_update,
     map_alts_code, param_update_borrow,
@@ -21,8 +22,8 @@ use lean_types::lean_std::data::hash_map::basic::HashMap as LHashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi};
+use rustc_hash::FxHashMap;
 use slean_rt::containers::hash_map::HashMapExt;
-use std::collections::HashMap;
 
 type Res<T> = Result<T, Exception>;
 
@@ -38,7 +39,7 @@ pub fn ownedness_join(a: Ownedness, b: Ownedness) -> Ownedness {
 
 /// `analyzePropagatedBorrows`' `State`.
 struct State {
-    values: HashMap<FVarId, Ownedness>,
+    values: FxHashMap<FKey, Ownedness>,
     /// Insertion order, for the Lean map built at the end.
     order: Vec<FVarId>,
     modified: bool,
@@ -46,10 +47,13 @@ struct State {
 
 impl State {
     fn get(&self, f: &FVarId) -> Ownedness {
-        self.values.get(f).copied().unwrap_or(Ownedness::Bot)
+        self.values
+            .get(&FKey(f.clone()))
+            .copied()
+            .unwrap_or(Ownedness::Bot)
     }
     fn insert(&mut self, f: &FVarId, v: Ownedness) {
-        if self.values.insert(f.clone(), v).is_none() {
+        if self.values.insert(FKey(f.clone()), v).is_none() {
             self.order.push(f.clone());
         }
     }
@@ -139,7 +143,7 @@ fn collect_code(m: &mut CompilerM<'_>, s: &mut State, code: &Code) {
         match code.view() {
             CodeView::Jp { decl, k } => {
                 for p in decl.params().iter() {
-                    if !s.values.contains_key(p.fvar_id()) {
+                    if !s.values.contains_key(&FKey(p.fvar_id().clone())) {
                         s.insert(
                             p.fvar_id(),
                             if p.borrow() {
@@ -191,7 +195,7 @@ pub fn decl_analyze_propagated_borrows(
     decl: &Decl,
 ) -> Res<LHashMap<FVarId, Boxed<Ownedness>>> {
     let mut s = State {
-        values: HashMap::new(),
+        values: FxHashMap::default(),
         order: Vec::new(),
         modified: false,
     };
@@ -216,7 +220,7 @@ pub fn decl_analyze_propagated_borrows(
     }
     let mut out: LHashMap<FVarId, Boxed<Ownedness>> = HashMapExt::empty();
     for f in &s.order {
-        out = out.insert(f.clone(), Boxed::new(s.values[f]));
+        out = out.insert(f.clone(), Boxed::new(s.values[&FKey(f.clone())]));
     }
     Ok(out)
 }

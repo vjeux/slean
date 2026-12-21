@@ -27,7 +27,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::App | Tag::Proj => {}
+            Tag::App | Tag::Proj | Tag::Let => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -58,7 +58,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::App | Tag::Proj => {}
+            Tag::App | Tag::Proj | Tag::Let => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -88,6 +88,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let (h, _) = self.head(v);
         let hn = self.node(h);
         match hn.tag {
+            // spec 014 DEC-21: a lazy value's redexes, reduced here only: beta for a closure at
+            // the head, zeta for a `let`.
+            Tag::Lam => {
+                let args = self.args(v);
+                let r = self.apply(h, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
+            Tag::Let => {
+                let b = self.zeta(h)?;
+                let args = self.args(v);
+                let r = self.apply(b, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
             Tag::FVar => {
                 let val = self.lctx[hn.a as usize].val;
                 if val.is_none() {
@@ -172,7 +185,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::Const | Tag::App | Tag::Proj => {}
+            Tag::Const | Tag::App | Tag::Proj | Tag::Let => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);

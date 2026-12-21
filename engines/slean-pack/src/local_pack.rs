@@ -187,6 +187,7 @@ pub fn atomic_write_then(
         }
     }
     let done = fill(&tmp).and_then(|()| {
+        let _lock = overlay_write_lock(dst);
         std::fs::rename(&tmp, dst)
             .map_err(|e| format!("{} -> {}: {e}", tmp.display(), dst.display()))
     });
@@ -232,6 +233,30 @@ fn lock_package(dst: &Path) -> Result<std::fs::File, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(f)
+}
+
+/// spec 017 FR61: the lock of the package of the module overlay `dst` (a Lake package's
+/// `lib/lean/<A>/<B>.slean`), held shared while the overlay is renamed into place. A compaction
+/// holds it exclusive ([`lock_package`]): it never removes an overlay that a rebuild renamed in
+/// between its check that the overlay is the file it merged and its removal, which would serve the
+/// older build merged into the package pack. Writers of overlays never wait on one another. `None`
+/// for a package pack and for a file outside a Lake package.
+fn overlay_write_lock(dst: &Path) -> Option<std::fs::File> {
+    let name = dst.file_name()?.to_str()?;
+    if !name.ends_with(".slean") || name.ends_with(".package.slean") || name == crate::install::CORE
+    {
+        return None;
+    }
+    let (lib_dir, pkg_name) = package_of_slean(dst)?;
+    let path = package_pack_path(&lib_dir, &pkg_name).with_extension("slean.lock");
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .ok()?;
+    f.lock_shared().ok()?;
+    Some(f)
 }
 
 /// Removes the temporary packs of `dst`'s compactions killed before their rename
@@ -284,7 +309,9 @@ pub fn compact_package(
         None
     };
 
-    if base_pack.is_none() && overlays.is_empty() && in_mem_modules.is_empty() {
+    // Nothing to merge into the base pack: it stays as it is (a compaction that ran meanwhile, in
+    // another process, merged and removed the overlays this one listed).
+    if overlays.is_empty() && in_mem_modules.is_empty() && extra_traces.is_empty() {
         return Ok(CompactStats {
             pack_path: dst,
             overlays_compacted: 0,
@@ -309,7 +336,7 @@ pub fn compact_package(
         }
     }
 
-    if base_pack.is_none() && overlay_packs.is_empty() && in_mem_modules.is_empty() {
+    if overlay_packs.is_empty() && in_mem_modules.is_empty() && extra_traces.is_empty() {
         return Ok(CompactStats {
             pack_path: dst,
             overlays_compacted: 0,
