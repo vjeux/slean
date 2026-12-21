@@ -4253,43 +4253,35 @@ fn realize_class() -> lean_obj::external::ExternalClass<RealizeParts> {
     *CLASS
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// This thread's last realization context with parts: its reference and the parts' object
-    /// (held, so that neither address is reused while the entry lives).
-    static REALIZE_PARTS: std::cell::RefCell<RealizePartsEntry> =
-        const { std::cell::RefCell::new(RealizePartsEntry(slean_rt::containers::regions::Kept::empty())) };
+    /// (held, so that neither address is reused while the entry lives). A `Kept` (spec 003 FR17:
+    /// forgotten, not released, once regions were unmapped since), released when the cache resets
+    /// for another session's work and when the worker goes idle; its thread's end leaves it alone,
+    /// as the Lean runtime may be finalized by then (`ManuallyDrop`, spec 003 FR22).
+    static REALIZE_PARTS: std::mem::ManuallyDrop<
+        std::cell::RefCell<slean_rt::containers::regions::Kept<(Obj, Obj)>>,
+    > = std::mem::ManuallyDrop::new(std::cell::RefCell::new(
+        slean_rt::containers::regions::Kept::empty(),
+    ));
 }
 
 /// spec 010 FR24: releases this thread's realization entry (the last realization context it used,
 /// which keeps that context's realized constants alive), as a task manager worker goes idle.
 fn release_thread_realize_parts() {
     let old = REALIZE_PARTS
-        .try_with(|c| {
-            c.try_borrow_mut()
-                .ok()
-                .map(|mut c| std::mem::take(&mut c.0))
-        })
+        .try_with_fresh(|c| c.try_borrow_mut().ok().map(|mut c| std::mem::take(&mut *c)))
         .ok()
         .flatten();
     // a `Kept`: released, or forgotten if regions were unmapped since
     drop(old);
 }
 
-/// Kept past its call: replaced after regions were unmapped, it is forgotten (spec 003 FR17).
-struct RealizePartsEntry(slean_rt::containers::regions::Kept<(Obj, Obj)>);
-
-impl Drop for RealizePartsEntry {
-    fn drop(&mut self) {
-        // At thread exit the Lean runtime may already be finalized: the held objects are leaked
-        // rather than released (as `IdMemo`'s).
-        std::mem::forget(std::mem::take(&mut self.0));
-    }
-}
-
 /// Installs parts in the realization reference `r` if it holds Lean's empty map, and makes them
 /// this thread's entry; `None` when it holds a map Lean's code filled (`realizeValue` then works
 /// on that map).
-fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<()> {
+pub fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<()> {
     let class = realize_class();
     let v = lean_types::externs::init::system::st::r_ref_get_(r);
     let carrier = if class.get(&v).is_some() {
@@ -4315,9 +4307,9 @@ fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<(
     };
     static IDLE: std::sync::Once = std::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_thread_realize_parts));
-    let old = REALIZE_PARTS.with(|c| {
+    let old = REALIZE_PARTS.with_fresh(|c| {
         let mut c = c.try_borrow_mut().ok()?;
-        Some(c.0.replace((r.as_obj().clone(), carrier)))
+        Some(c.replace((r.as_obj().clone(), carrier)))
     });
     // released (or forgotten) outside the borrow
     drop(old);
@@ -4341,10 +4333,10 @@ fn realize_slot(
     key: &Obj,
 ) -> Option<RealizeSlot> {
     REALIZE_PARTS
-        .try_with(|c| {
+        .try_with_fresh(|c| {
             // borrowed while looking up only (a `Task.get` may run other code on this thread)
             let c = c.try_borrow().ok()?;
-            let (r0, carrier) = c.0.current()?;
+            let (r0, carrier) = c.current()?;
             if !r0.ptr_eq(r.as_obj()) {
                 return None;
             }

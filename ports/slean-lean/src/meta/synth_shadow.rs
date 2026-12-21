@@ -1613,7 +1613,7 @@ impl LeanTiers {
     }
 
     pub(crate) fn drop_kept() {
-        KEPT_TIERS.with(|k| *k.borrow_mut() = None);
+        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = None);
     }
 
     /// [`LeanTiers::flush`] of what [`LeanTiers::keep`] kept, if anything.
