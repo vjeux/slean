@@ -176,6 +176,8 @@ fn deferred_ext_names() -> Vec<Name> {
 struct Deferred {
     path: Arc<Path>,
     id: [u8; 32],
+    /// `id`'s number ([`number_of`]).
+    number: u64,
     row: u32,
     built: std::sync::OnceLock<lean_obj::Persistent<LArray<Obj>>>,
 }
@@ -1416,6 +1418,7 @@ impl Builder<'_> {
                             Deferred {
                                 path: Arc::from(path),
                                 id,
+                                number: number_of(id),
                                 row: es,
                                 built: Default::default(),
                             },
@@ -2092,10 +2095,63 @@ fn extend_kept(
     Ok(parts)
 }
 
+/// spec 015 FR70: the number standing for the content id `id` of a pack: given once, never to
+/// another content.
+fn number_of(id: [u8; 32]) -> u64 {
+    static NUMBERS: std::sync::Mutex<Option<HashMap<[u8; 32], u64>>> = std::sync::Mutex::new(None);
+    let mut numbers = NUMBERS.lock().unwrap_or_else(|e| e.into_inner());
+    let numbers = numbers.get_or_insert_default();
+    let next = numbers.len() as u64;
+    *numbers.entry(id).or_insert(next)
+}
+
+/// spec 015 FR70: the number ([`number_of`]) of the pack each kept part's data ([`keep_parts`]) was
+/// read from, by the data's address (persistent, never freed).
+fn data_packs() -> &'static std::sync::RwLock<HashMap<usize, u64>> {
+    static D: std::sync::OnceLock<std::sync::RwLock<HashMap<usize, u64>>> =
+        std::sync::OnceLock::new();
+    D.get_or_init(Default::default)
+}
+
+/// spec 015 FR70: the packs an import's objects were read from ([`pack_numbers`]).
+pub struct PackNumbers {
+    data: std::sync::RwLockReadGuard<'static, HashMap<usize, u64>>,
+    deferred: std::sync::RwLockReadGuard<'static, HashMap<usize, Deferred>>,
+}
+
+/// spec 015 FR70: the packs of the process's imports, for as long as it is held (a few thousand
+/// modules' questions: no import keeps a part meanwhile).
+pub fn pack_numbers() -> PackNumbers {
+    PackNumbers {
+        data: data_packs().read().unwrap_or_else(|e| e.into_inner()),
+        deferred: deferred_table().read().unwrap_or_else(|e| e.into_inner()),
+    }
+}
+
+impl PackNumbers {
+    /// A number standing for the content of the pack an import read `o` from, `o` a module's data
+    /// or the marker of its deferred entries ([`is_deferred_marker`]); `None` for any other
+    /// object. A pack's content id covers every part of the modules it holds, so a module read
+    /// from packs of one number is the same build of it, whichever parts (public, private, IR)
+    /// each import read.
+    pub fn of(&self, o: &Obj) -> Option<u64> {
+        let at = o.addr();
+        self.data
+            .get(&at)
+            .copied()
+            .or_else(|| self.deferred.get(&at).map(|d| d.number))
+    }
+}
+
 /// Keeps `parts` (the module's chain, `complete` when it is all of it) for later imports,
 /// persistent.
 fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
     parts.as_obj().mark_persistent();
+    let number = number_of(id);
+    data_packs()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .extend(parts.iter().map(|p| (p.fst().as_obj().addr(), number)));
     if let Some(p) = lean_obj::Persistent::of(parts) {
         preloaded()
             .lock()
@@ -2919,6 +2975,7 @@ fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
                 Deferred {
                     path: Arc::from(mat.path.as_path()),
                     id: mat.pack.content_id,
+                    number: number_of(mat.pack.content_id),
                     row,
                     built: Default::default(),
                 },

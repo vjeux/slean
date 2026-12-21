@@ -26,7 +26,9 @@ use lean_types::lean::environment::LeanEnvironment;
 
 use lean_types::prelude::*;
 use slean_ir::abi::{self, Obj};
-use slean_ir::code::{ByAddr, ByImports, Code, FnId, FxMap, intern, name_of};
+use slean_ir::code::{
+    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, SeenModule, World, intern, name_of,
+};
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
     self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
@@ -118,23 +120,24 @@ fn decode_name(n: &LObj) -> Name {
         .unwrap_or_else(|e| interp::throw(format!("decoding a name: {e}")))
 }
 
-/// Code compiled from persistent (imported) `Decl` objects, by object address, kept until their
-/// regions are released ([`ByAddr::forgetting`]: a code holds its `Decl` object, which may lie in
-/// them).
-fn persistent_codes() -> &'static RwLock<ByAddr<Arc<Code>>> {
-    static C: OnceLock<RwLock<ByAddr<Arc<Code>>>> = OnceLock::new();
+/// Code compiled from persistent (imported) `Decl` objects, by object address and, for each, the
+/// world of its module (spec 015 FR70: the object says nothing of the functions the code compiled
+/// from it calls), kept until their regions are released ([`ByAddr::forgetting`]: a code holds
+/// its `Decl` object, which may lie in them).
+fn persistent_codes() -> &'static RwLock<ByAddr<FxMap<World, Arc<Code>>>> {
+    static C: OnceLock<RwLock<ByAddr<FxMap<World, Arc<Code>>>>> = OnceLock::new();
     C.get_or_init(|| RwLock::new(ByAddr::forgetting()))
 }
 
 /// Code compiled from the other `Decl` objects (the current module's, a session's import's), by
-/// object address: each kept alive by a reference while cached, so that its address cannot be
-/// reused, emptied when it grows past [`LOCAL_CODES_MAX`], and forgotten once regions are released
-/// like [`persistent_codes`]. The bound session's own (spec 044 FR3), else the process's: a
-/// worker's sessions import apart, and one cache for all of them was emptied by each in turn, every
-/// write waiting on the others.
+/// object address and world as [`persistent_codes`]: each object kept alive by a reference while
+/// cached, so that its address cannot be reused, emptied when it grows past [`LOCAL_CODES_MAX`],
+/// and forgotten once regions are released like [`persistent_codes`]. The bound session's own (spec
+/// 044 FR3), else the process's: a worker's sessions import apart, and one cache for all of them
+/// was emptied by each in turn, every write waiting on the others.
 /// spec 003 FR21: each `Decl` is held marked multi-threaded, since the session's other threads drop
 /// it when they empty the cache.
-struct LocalCodes(RwLock<ByAddr<(Arc<Code>, Shared<LObj>)>>);
+struct LocalCodes(RwLock<ByAddr<(FxMap<World, Arc<Code>>, Shared<LObj>)>>);
 
 impl Default for LocalCodes {
     fn default() -> Self {
@@ -170,7 +173,8 @@ const IMPORTS_FOUND_MAX: usize = 8;
 /// set at each session's first lookups, and its writes made the others' lookups wait (threads of a
 /// worker running 48 sessions blocked in [`LeanEnv::find`]).
 /// spec 003 FR21: each header is held marked multi-threaded, as the session's threads share the map.
-struct FoundByImports(RwLock<ByImports<Shared<LObj>, Found>>);
+/// spec 015 FR70: with it, the worlds of the modules it lists, by their index.
+struct FoundByImports(RwLock<ByImports<(Shared<LObj>, Arc<[World]>), Found>>);
 
 impl Default for FoundByImports {
     fn default() -> Self {
@@ -289,30 +293,37 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
     )
 }
 
-/// The code of the (borrowed) `Decl` object `d`, compiling it on first use; `known` is the
-/// function it was found for, if any (see [`lazy_code`]).
-fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
+/// The code of the (borrowed) `Decl` object `d` in the world `world` of its module ([`HERE`] for
+/// the current module's), compiling it on first use; `known` is the function it was found for, if
+/// any (see [`lazy_code`]).
+fn decl_code(d: &LObj, known: Option<FnId>, world: World) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
     let found = if persistent {
-        persistent_codes().read().unwrap().get(addr).cloned()
+        let codes = persistent_codes().read().unwrap();
+        codes.get(addr).and_then(|c| c.get(&world).cloned())
     } else {
-        LOCAL_CODES.with(|c| c.0.read().unwrap().get(addr).map(|(code, _)| code.clone()))
+        LOCAL_CODES.with(|c| {
+            let codes = c.0.read().unwrap();
+            codes.get(addr).and_then(|(c, _)| c.get(&world).cloned())
+        })
     };
     if let Some(code) = found {
         return code;
     }
-    let code = Arc::new(lazy_code(d, known).unwrap_or_else(|e| {
-        interp::throw(format!(
-            "decoding the IR of {}: {e}",
-            name_of(name_id(decl_name_obj(d)))
-        ))
-    }));
+    let code = kept_apart(
+        lazy_code(d, known).unwrap_or_else(|e| {
+            interp::throw(format!(
+                "decoding the IR of {}: {e}",
+                name_of(name_id(decl_name_obj(d)))
+            ))
+        }),
+        world,
+    );
     if persistent {
-        persistent_codes()
-            .write()
-            .unwrap()
-            .insert(addr, code.clone());
+        let mut codes = persistent_codes().write().unwrap();
+        let worlds = codes.current().entry(addr).or_default();
+        worlds.entry(world).or_insert(code).clone()
     } else {
         LOCAL_CODES.with(|c| {
             let mut c = c.0.write().unwrap();
@@ -320,18 +331,27 @@ fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
             if local.len() >= LOCAL_CODES_MAX {
                 local.clear();
             }
-            local
+            let (worlds, _) = local
                 .entry(addr)
-                .or_insert_with(|| (code.clone(), Shared::new(d.clone())));
-        });
+                .or_insert_with(|| (FxMap::default(), Shared::new(d.clone())));
+            worlds.entry(world).or_insert(code).clone()
+        })
     }
-    code
 }
 
-/// The code of the declaration `d` found for `f` (or for `f._boxed`): the declaration found for
-/// `f` is named `f`; `f._boxed`'s name is decoded.
-fn found_code(d: &IrDecl, f: FnId, boxed: bool) -> Arc<Code> {
-    decl_code(d.as_obj(), (!boxed).then_some(f))
+/// `code`, new, for the world `world`: marked as tried by the just-in-time compiler in [`ALONE`],
+/// so that it is never compiled there.
+fn kept_apart(code: Code, world: World) -> Arc<Code> {
+    if world == ALONE {
+        let _ = code.jit.set(None);
+    }
+    Arc::new(code)
+}
+
+/// The code of the declaration `d` found for `f` (or for `f._boxed`) in the world `world` of its
+/// module: the declaration found for `f` is named `f`; `f._boxed`'s name is decoded.
+fn found_code(d: &IrDecl, f: FnId, boxed: bool, world: World) -> Arc<Code> {
+    decl_code(d.as_obj(), (!boxed).then_some(f), world)
 }
 
 /// spec 015 FR64: the pack at `path` (the deferred entries' own `Arc`, known by its address) as
@@ -364,25 +384,30 @@ fn decoded_pack(
     Some(src)
 }
 
-/// spec 015 FR64: the codes decoded from imported declarations' pack rows, by their pack
-/// ([`slean_ir::packobj::PackSrc::key`]) and row, never dropped (as a persistent `Decl` object is
-/// not).
-fn pack_codes() -> &'static RwLock<FxMap<(usize, u32), Arc<Code>>> {
-    static P: OnceLock<RwLock<FxMap<(usize, u32), Arc<Code>>>> = OnceLock::new();
+/// The key of a code decoded from a pack: its pack ([`slean_ir::packobj::PackSrc::key`]), its row
+/// and the world of its module.
+type PackCodeKey = (usize, u32, World);
+
+/// spec 015 FR64: the codes decoded from imported declarations' pack rows, never dropped (as a
+/// persistent `Decl` object is not). spec 015 FR70: a pack's key is its content's, the same for a
+/// module built again after an edit of a module it imports only, so the world is part of it.
+fn pack_codes() -> &'static RwLock<FxMap<PackCodeKey, Arc<Code>>> {
+    static P: OnceLock<RwLock<FxMap<PackCodeKey, Arc<Code>>>> = OnceLock::new();
     P.get_or_init(Default::default)
 }
 
 /// spec 015 FR64: the code of the IR declaration `name` at value row `d` of the pack at `path`
-/// (content `id` at the import), decoded from the row; `None` when the pack there now is another,
-/// or the row holds another declaration.
+/// (content `id` at the import) in the world `world` of its module, decoded from the row; `None`
+/// when the pack there now is another, or the row holds another declaration.
 fn pack_code_at(
     path: &Arc<std::path::Path>,
     id: [u8; 32],
     d: u32,
     name: Name,
+    world: World,
 ) -> Option<Arc<Code>> {
     let src = decoded_pack(path, id)?;
-    let key = (src.key(), d);
+    let key = (src.key(), d, world);
     let known = pack_codes().read().unwrap().get(&key).cloned();
     if known.is_some() {
         return known;
@@ -394,7 +419,7 @@ fn pack_code_at(
             .write()
             .unwrap()
             .entry(key)
-            .or_insert(Arc::new(code))
+            .or_insert(kept_apart(code, world))
             .clone(),
     )
 }
@@ -405,6 +430,7 @@ fn pack_code_at(
 /// there, whose native code stock's binary has for every `Init`, `Std` and `Lean` declaration and
 /// slean's for some), decoded from its pack row when a pack holds the module (spec 015 FR64).
 /// `None` when that IR holds no body of it (a C function's `@[extern]`) or cannot be read.
+/// spec 015 FR70: in the world [`ALONE`], as the file is read now, not by the import.
 fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
     use lean_types::ProdApi as _;
     use lean_types::lean::environment::ModuleDataApi as _;
@@ -425,7 +451,7 @@ fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
         let code = match find_deferred(&entries, &decl_name) {
             Some(found) => {
                 let (path, id, d) = found?;
-                pack_code_at(&path, id, d, name_of(f))?
+                pack_code_at(&path, id, d, name_of(f), ALONE)?
             }
             None => {
                 let built = deferred_entries(&entries).unwrap_or(entries);
@@ -433,7 +459,7 @@ fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
                 let d = slean_lean::compiler_ir::compiler::ir::compiler_m::find_at_sorted_q_ref(
                     &decls, &decl_name,
                 )?;
-                found_code(d, f, false)
+                found_code(d, f, false, ALONE)
             }
         };
         (!code.is_extern).then_some(code)
@@ -654,6 +680,79 @@ impl<O: Objects> LeanEnv<O> {
         find(self.env(), &name_obj(f), idx.map(Nat::from_u64).as_ref())
     }
 
+    /// spec 015 FR70: the worlds of the modules this environment imports, by their index, kept with
+    /// the answers for its header `header` ([`FoundByImports`]).
+    fn worlds(&self, header: &LObj) -> Arc<[World]> {
+        let known = FOUND_BY_IMPORTS.with(|c| {
+            let c = c.0.read().unwrap();
+            c.held(header.addr()).map(|(_, worlds)| worlds.clone())
+        });
+        known.unwrap_or_else(|| slean_ir::code::worlds(&self.seen_modules()).into())
+    }
+
+    /// spec 015 FR70: the modules this environment imports, each in the version it reads: where its
+    /// data (every constant and extension entry the environment has of it, its imports) and its IR
+    /// declarations (every body the interpreter runs, private ones included) were read from, by
+    /// the number given to the content of a pack
+    /// ([`PackNumbers`](slean_lean::env::pack_read::PackNumbers): odd here, as no address is), else
+    /// by the address of the persistent object itself.
+    fn seen_modules(&self) -> Vec<SeenModule> {
+        use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
+        use lean_types::lean::setup::ImportApi as _;
+        // What a module's data lists as its imports, by the data's address.
+        static IMPORTS: OnceLock<RwLock<ByAddr<Arc<[FnId]>>>> = OnceLock::new();
+        let listed = IMPORTS.get_or_init(Default::default);
+        let mut listed_now = Vec::new();
+        let known = listed.read().unwrap();
+        let packs = slean_lean::env::pack_read::pack_numbers();
+        let read_from = |o: &LObj| match packs.of(o) {
+            Some(n) => Some((n as usize) << 1 | 1),
+            None => is_persistent(o).then(|| o.addr()),
+        };
+        let env = self.env();
+        let header = slean_lean::env::environment::header(env);
+        let names = slean_lean::env::environment::all_imported_module_names(env);
+        let ir = slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries(env);
+        let modules = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let data = header.module_data().get(i);
+                let decls = ir.get(i);
+                let version = data.zip(decls).and_then(|(data, decls)| {
+                    let ir = match read_from(decls.as_obj()) {
+                        // (an array of no declarations made by the import)
+                        None if decls.is_empty() => 0,
+                        ir => ir?,
+                    };
+                    Some((read_from(data.as_obj())?, ir))
+                });
+                let imports = version.zip(data).map(|(_, data)| {
+                    let at = data.as_obj().addr();
+                    known.get(at).cloned().unwrap_or_else(|| {
+                        let names = data.imports().iter().map(|m| name_id(m.module().as_obj()));
+                        let imports: Arc<[FnId]> = names.collect();
+                        listed_now.push((at, imports.clone()));
+                        imports
+                    })
+                });
+                SeenModule {
+                    name: name_id(name.as_obj()),
+                    version,
+                    imports: imports.unwrap_or_default(),
+                }
+            })
+            .collect();
+        drop(known);
+        if !listed_now.is_empty() {
+            let mut listed = listed.write().unwrap();
+            for (at, imports) in listed_now {
+                listed.insert(at, imports);
+            }
+        }
+        modules
+    }
+
     /// The code of `f` (or of `f._boxed`): an imported declaration's from what the first lookup
     /// in an environment of the same imports found ([`Found`], spec 015 FR36), a declaration of
     /// the current module's from this environment.
@@ -663,11 +762,13 @@ impl<O: Objects> LeanEnv<O> {
         let found = match known {
             Some(found) => found,
             None => {
+                let worlds = self.worlds(header);
                 let found = match self.imported_module(&name_of(f)) {
                     Some((_, m)) => {
-                        Found::Imported(self.pack_code(f, boxed, m.idx).or_else(|| {
+                        let world = worlds[m.idx as usize];
+                        Found::Imported(self.pack_code(f, boxed, m.idx, world).or_else(|| {
                             self.find_decl_at(f, boxed, Some(m.idx))
-                                .map(|d| found_code(&d, f, boxed))
+                                .map(|d| found_code(&d, f, boxed, world))
                         }))
                     }
                     None => Found::Local,
@@ -675,7 +776,7 @@ impl<O: Objects> LeanEnv<O> {
                 FOUND_BY_IMPORTS.with(|c| {
                     c.0.write().unwrap().insert(
                         header.addr(),
-                        || Shared::new(header.clone()),
+                        || (Shared::new(header.clone()), worlds),
                         f,
                         boxed,
                         found.clone(),
@@ -688,7 +789,7 @@ impl<O: Objects> LeanEnv<O> {
             Found::Imported(code) => code,
             Found::Local => self
                 .find_decl_at(f, boxed, None)
-                .map(|d| found_code(&d, f, boxed)),
+                .map(|d| found_code(&d, f, boxed, HERE)),
         }
     }
 
@@ -696,7 +797,7 @@ impl<O: Objects> LeanEnv<O> {
     /// (which declares `f`) has its IR entries deferred in a pack (spec 017 FR59) and they hold the
     /// declaration: no Lean `Decl` object made (building one for each lookup was a third of
     /// `lean_eval_const`'s time on a cold file). `None` otherwise.
-    fn pack_code(&self, f: FnId, boxed: bool, idx: u64) -> Option<Arc<Code>> {
+    fn pack_code(&self, f: FnId, boxed: bool, idx: u64, world: World) -> Option<Arc<Code>> {
         let name = if boxed {
             name_of(f).str("_boxed")
         } else {
@@ -707,7 +808,7 @@ impl<O: Objects> LeanEnv<O> {
             &name_obj(intern(&name)),
             &Nat::from_u64(idx),
         )??;
-        pack_code_at(&path, id, d, name)
+        pack_code_at(&path, id, d, name, world)
     }
 
     /// An `Option Name` query of `f`, decoded.
@@ -914,7 +1015,20 @@ impl<O: Objects> Env for LeanEnv<O> {
         }
         let p = o as RawLean;
         // SAFETY: a `Decl` object stored by `closure_decl`, alive while the closure is.
-        decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, None)
+        let d = unsafe { lean_obj::ffi::borrow::<LObj>(&p) };
+        // spec 015 FR70: an imported declaration's code is its module's here, found as any call of
+        // it finds it.
+        let name = name_of(name_id(decl_name_obj(d)));
+        let (base, boxed) = match name.last_str() {
+            Some("_boxed") => (name.prefix(), true),
+            _ => (name, false),
+        };
+        match self.imported_module(&base) {
+            Some(_) => self
+                .find(intern(&base), boxed)
+                .unwrap_or_else(|| decl_code(d, None, ALONE)),
+            None => decl_code(d, None, HERE),
+        }
     }
 
     fn main_returns_uint32(&self) -> bool {

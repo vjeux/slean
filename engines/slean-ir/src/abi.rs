@@ -844,7 +844,7 @@ fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
 /// `dladdr`, which scans the executable's whole symbol table (hundreds of thousands of exported
 /// symbols in slean's binary: 6% of `core/interpreter`'s cycles when every native lookup asked
 /// it). Where neither applies, always false, and `dladdr` decides.
-fn in_executable(addr: usize) -> bool {
+pub(crate) fn in_executable(addr: usize) -> bool {
     static RANGES: std::sync::OnceLock<Vec<(usize, usize)>> = std::sync::OnceLock::new();
     RANGES
         .get_or_init(|| {
