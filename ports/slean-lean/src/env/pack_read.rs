@@ -50,12 +50,51 @@ pub struct PackMat {
     path: PathBuf,
     pack: Pack,
     memo: std::cell::RefCell<Memo>,
-    /// Its part rows, read once ([`PackMat::parts_of`] reads a module's).
-    parts: std::cell::OnceCell<Vec<slean_pack::adapter::PartInfo>>,
-    /// spec 017 FR65: the rows of [`PackMat::parts`] of each module's data chain and IR chain, in
-    /// order, indexed once: a module's chain was found by a scan of every part row, once a module,
-    /// so a package's import was quadratic in its modules (Mathlib's 9,000 modules).
-    chains: std::cell::OnceCell<HashMap<(u32, bool), Vec<u32>>>,
+    /// Its part rows and its modules' chains ([`PartIndex`]), the process's, read once.
+    index: std::cell::OnceCell<std::sync::Arc<PartIndex>>,
+}
+
+/// A pack's part rows (its parts' headers) and, spec 017 FR65, the rows of each module's data
+/// chain and IR chain among them, in order, indexed once: a module's chain was found by a scan of
+/// every part row, once a module, so a package's import was quadratic in its modules (Mathlib's
+/// 9,000 modules). Read once a process for each pack (by content id) and shared by every thread's
+/// [`PackMat`] of it: each thread building an import ahead (spec 017 FR58) read them again, 3.4% of
+/// the instructions of `lean` on an empty file with the threads the budget lends.
+struct PartIndex {
+    parts: Vec<slean_pack::adapter::PartInfo>,
+    chains: HashMap<(u32, bool), Vec<u32>>,
+}
+
+/// The process's [`PartIndex`] of `pack`, read now unless a thread holds it already.
+fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, Error> {
+    use std::sync::{Arc, Mutex, Weak};
+    static INDEXES: Mutex<Option<HashMap<[u8; 32], Weak<PartIndex>>>> = Mutex::new(None);
+    let held = |m: &mut Option<HashMap<[u8; 32], Weak<PartIndex>>>| {
+        m.get_or_insert_with(HashMap::default)
+            .get(&pack.content_id)
+            .and_then(Weak::upgrade)
+    };
+    if let Some(i) = held(&mut INDEXES.lock().unwrap_or_else(|e| e.into_inner())) {
+        return Ok(i);
+    }
+    let parts = slean_pack::adapter::part_infos(pack).map_err(|e| bad(e.to_string()))?;
+    let mut chains: HashMap<(u32, bool), Vec<u32>> = HashMap::default();
+    for (i, p) in parts.iter().enumerate() {
+        chains
+            .entry((p.module, p.level >= 3))
+            .or_default()
+            .push(i as u32);
+    }
+    let index = Arc::new(PartIndex { parts, chains });
+    let mut m = INDEXES.lock().unwrap_or_else(|e| e.into_inner());
+    // A thread that read it meanwhile: its index, the one every other thread holds.
+    if let Some(i) = held(&mut m) {
+        return Ok(i);
+    }
+    let map = m.get_or_insert_with(HashMap::default);
+    map.retain(|_, w| w.strong_count() > 0);
+    map.insert(pack.content_id, Arc::downgrade(&index));
+    Ok(index)
 }
 
 /// The objects built of a pack's rows, by table and id (the import marks those its environment
@@ -547,6 +586,15 @@ fn prune_shared_memos() {
     map.retain(|_, w| w.strong_count() > 0);
 }
 
+/// The address of the [`PartIndex`] this thread's [`PackMat`] of the pack at `path` holds, the pack
+/// opened and indexed now if it is not yet (for tests & diagnostics: every thread's is the
+/// process's one, spec 017 FR58).
+pub fn part_index_addr(path: &Path) -> Result<usize, IoError> {
+    let p = PackMat::open(path)?;
+    let index = p.index().map_err(|e| fail(path, &e))?;
+    Ok(index as *const PartIndex as usize)
+}
+
 /// Number of package packs with a live shared memo in this process (for tests & diagnostics).
 pub fn live_shared_memos() -> usize {
     let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
@@ -831,8 +879,7 @@ impl PackMat {
             path: path.to_path_buf(),
             pack,
             memo: std::cell::RefCell::new(memo),
-            parts: std::cell::OnceCell::new(),
-            chains: std::cell::OnceCell::new(),
+            index: std::cell::OnceCell::new(),
         })
     }
 
@@ -847,28 +894,26 @@ impl PackMat {
         f(&mut b)
     }
 
-    /// The pack's part rows (its parts' headers), read once.
-    fn part_infos(&self) -> &[slean_pack::adapter::PartInfo] {
-        if self.parts.get().is_none() {
-            let infos = slean_pack::adapter::part_infos(&self.pack).unwrap_or_default();
-            let _ = self.parts.set(infos);
+    /// The pack's [`PartIndex`], the process's.
+    fn index(&self) -> Result<&PartIndex, Error> {
+        if self.index.get().is_none() {
+            let _ = self.index.set(part_index(&self.pack)?);
         }
-        self.parts.get().map(|v| v.as_slice()).unwrap_or(&[])
+        Ok(self.index.get().expect("set above"))
     }
 
-    /// The rows of module `module`'s data chain (or with `ir` its IR chain) in [`PackMat::parts`],
-    /// in order.
+    /// The pack's part rows (its parts' headers), none if they cannot be read.
+    fn part_infos(&self) -> &[slean_pack::adapter::PartInfo] {
+        self.index().map_or(&[], |i| i.parts.as_slice())
+    }
+
+    /// The rows of module `module`'s data chain (or with `ir` its IR chain) in
+    /// [`PackMat::part_infos`], in order.
     fn chain(&self, module: u32, ir: bool) -> &[u32] {
-        let chains = self.chains.get_or_init(|| {
-            let mut by: HashMap<(u32, bool), Vec<u32>> = HashMap::default();
-            for (i, p) in self.part_infos().iter().enumerate() {
-                by.entry((p.module, p.level >= 3))
-                    .or_default()
-                    .push(i as u32);
-            }
-            by
-        });
-        chains.get(&(module, ir)).map_or(&[], |v| v.as_slice())
+        self.index()
+            .ok()
+            .and_then(|i| i.chains.get(&(module, ir)))
+            .map_or(&[], |v| v.as_slice())
     }
 
     /// Whether module `module` of the pack has a part of `level` (spec 017 FR45: the part files
@@ -900,12 +945,7 @@ impl PackMat {
         from: usize,
         limit: usize,
     ) -> Result<Parts, Error> {
-        if self.parts.get().is_none() {
-            let infos =
-                slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
-            let _ = self.parts.set(infos);
-        }
-        let infos = self.part_infos();
+        let infos = &self.index()?.parts;
         let chosen: Vec<&slean_pack::adapter::PartInfo> = self
             .chain(module, ir)
             .iter()
@@ -2456,12 +2496,7 @@ impl PackMat {
     /// The modules module `row` imports (its first part's `imports`), built alone.
     fn imports_of(&self, row: u32) -> Result<Vec<Name>, Error> {
         use lean_types::lean::setup::ImportApi as _;
-        if self.parts.get().is_none() {
-            let infos =
-                slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
-            let _ = self.parts.set(infos);
-        }
-        let infos = self.part_infos();
+        let infos = &self.index()?.parts;
         let Some(first) = self.chain(row, false).first().map(|&i| &infos[i as usize]) else {
             return Ok(Vec::new());
         };

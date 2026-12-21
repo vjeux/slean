@@ -673,10 +673,11 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
     let threads = 8usize;
     let barrier_open = std::sync::Arc::new(std::sync::Barrier::new(threads));
     let barrier_checked = std::sync::Arc::new(std::sync::Barrier::new(threads));
-    let addrs: Vec<(usize, usize)> = std::thread::scope(|s| {
+    let pack = dir.join("SharedDemo.package.slean");
+    let addrs: Vec<(usize, usize, usize)> = std::thread::scope(|s| {
         let mut hs = Vec::with_capacity(threads);
         for tid in 0..threads {
-            let dir = dir.clone();
+            let (dir, pack) = (dir.clone(), pack.clone());
             let b_open = barrier_open.clone();
             let b_chk = barrier_checked.clone();
             hs.push(s.spawn(move || {
@@ -691,6 +692,8 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
                         .expect("B built");
                 let a_addr = a.get(0).unwrap().as_obj().addr();
                 let b_addr = b.get(0).unwrap().as_obj().addr();
+                // spec 017 FR58: the pack's part rows and chains, read once for all 8 threads.
+                let index = slean_lean::env::pack_read::part_index_addr(&pack).expect("indexed");
                 b_open.wait();
                 if tid == 0 {
                     assert_eq!(
@@ -702,16 +705,20 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
                 b_chk.wait();
                 slean_lean::env::pack_read::release_open();
                 slean_rt::init::lean_finalize_thread();
-                (a_addr, b_addr)
+                (a_addr, b_addr, index)
             }));
         }
         hs.into_iter().map(|h| h.join().unwrap()).collect()
     });
 
     // Every thread received the exact same persistent ModuleData objects (single-flight build).
-    for &(a_addr, b_addr) in &addrs[1..] {
+    for &(a_addr, b_addr, index) in &addrs[1..] {
         assert_eq!(a_addr, addrs[0].0, "SharedDemo.A built once across threads");
         assert_eq!(b_addr, addrs[0].1, "SharedDemo.B built once across threads");
+        assert_eq!(
+            index, addrs[0].2,
+            "the pack's part index read once across threads"
+        );
     }
     assert_eq!(
         slean_lean::env::pack_read::live_shared_memos(),
