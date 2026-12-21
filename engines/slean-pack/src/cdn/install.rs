@@ -166,33 +166,34 @@ pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, S
             .join("hydrated")
             .join(format!(".{}.{}.raw", entry.content_id, std::process::id()));
     let (raw, _) = raw_of(object, &unpacked, false)?;
-    let read = (|| {
+    let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    // Each file written as the stock adapter gives it back, one at a time.
+    let written = (|| {
         let pack = crate::raw::Pack::open(raw).map_err(|e| at(object, &e))?;
         if hex(&pack.content_id[..16]) != entry.content_id {
             return Err(at(object, &"not the content id its index entry names"));
         }
         let names = crate::adapter::module_names(&pack).map_err(|e| at(object, &e))?;
-        let files = crate::adapter::module_files(&pack).map_err(|e| at(object, &e))?;
-        Ok((names, files))
+        let write = |info: &crate::adapter::PartInfo, b: Vec<u8>| {
+            let (Some(name), Some(suffix)) = (
+                names.get(info.module as usize),
+                crate::adapter::part_suffix(info.level),
+            ) else {
+                return Ok(());
+            };
+            let file = tmp.join(format!("{}{suffix}", name.replace('.', "/")));
+            let fail = |p: &Path, e: std::io::Error| crate::adapter::Error::Write(at(p, &e));
+            if let Some(parent) = file.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| fail(parent, e))?;
+            }
+            std::fs::write(&file, b).map_err(|e| fail(&file, e))
+        };
+        crate::adapter::for_each_module_file(&pack, write).map_err(|e| at(object, &e))
     })();
     // Once unmapped (Windows removes no mapped file).
     let _ = std::fs::remove_file(&unpacked);
-    let (names, files) = read?;
-    let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    for (info, b) in files {
-        let (Some(name), Some(suffix)) = (
-            names.get(info.module as usize),
-            crate::adapter::part_suffix(info.level),
-        ) else {
-            continue;
-        };
-        let file = tmp.join(format!("{}{suffix}", name.replace('.', "/")));
-        if let Some(parent) = file.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| at(parent, &e))?;
-        }
-        std::fs::write(&file, b).map_err(|e| at(&file, &e))?;
-    }
+    written?;
     std::fs::create_dir_all(&tmp).map_err(|e| at(&tmp, &e))?;
     std::fs::write(tmp.join(".slean-hydrated"), b"").map_err(|e| at(&tmp, &e))?;
     if std::fs::rename(&tmp, &dir).is_err() {
