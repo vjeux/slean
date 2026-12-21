@@ -400,7 +400,7 @@ fn verify_ndjson_case(
 }
 
 /// Resolves slean & stock toolchains for `soundness-corpus` and `soundness-fuzz`.
-fn resolve_pair(
+pub(crate) fn resolve_pair(
     slean_arg: Option<&Path>,
     stock_arg: Option<&Path>,
     allow_other_reference: bool,
@@ -646,18 +646,29 @@ pub fn run_corpus(
     }
 }
 
-/// Deterministic splitmix64 PRNG for seedable adversarial fuzz generation (P1-6).
-struct Rng(u64);
+/// Splitmix64: the random numbers of the generated tests, the same for the same seed.
+pub(crate) struct Rng(pub(crate) u64);
+
 impl Rng {
-    fn next_u64(&mut self) -> u64 {
+    pub(crate) fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ (z >> 31)
     }
-    fn range(&mut self, n: usize) -> usize {
+
+    /// Below `n`.
+    pub(crate) fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
+    }
+
+    pub(crate) fn pick<'a, T>(&mut self, xs: &'a [T]) -> &'a T {
+        &xs[self.range(xs.len())]
+    }
+
+    pub(crate) fn coin(&mut self) -> bool {
+        self.next_u64() & 1 != 0
     }
 }
 

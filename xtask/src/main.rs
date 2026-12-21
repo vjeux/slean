@@ -39,6 +39,7 @@ mod ide_smoke;
 mod incr_check;
 mod incr_lake;
 mod ir;
+mod ir_fuzz;
 mod ir_ownership;
 mod ir_skeleton;
 mod kbench;

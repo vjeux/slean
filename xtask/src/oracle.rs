@@ -153,9 +153,15 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz` (default deterministic seed; printed on failure).
+    /// Fixed PRNG seed for `soundness-fuzz` and `ir-fuzz` (default deterministic seed; printed on failure).
     #[arg(long)]
     seed: Option<u64>,
+    /// Number of random programs to generate for `ir-fuzz` (default: 20).
+    #[arg(long)]
+    cases: Option<usize>,
+    /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
+    #[arg(long)]
+    family: Option<usize>,
     /// How many failures of each kind to explain.
     #[arg(long, default_value_t = 20)]
     details: usize,
@@ -362,6 +368,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.jobs,
             a.repeat,
             a.seed,
+        );
+    }
+    if a.corpus == "ir-fuzz" {
+        return crate::ir_fuzz::run_ir_fuzz(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+            a.family,
         );
     }
     if a.corpus == "diff" {
