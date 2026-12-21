@@ -27,7 +27,7 @@ fn export(wrong: Option<usize>) -> String {
 /// [`export`] with `pad` unused expressions first, which move every expression id after them.
 fn export_padded(wrong: Option<usize>, pad: u64) -> String {
     let o = pad;
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n");
     s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"t\"}}\n");
     s.push_str("{\"in\":3,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
@@ -279,7 +279,7 @@ fn a_leaf_only_proofs_hold_is_not_indexed() {
 /// last `far : T := idT (idT t)`, whose own application names the first theorem's from
 /// `2 * fillers` expressions after it.
 fn export_far(fillers: u64) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     for (i, n) in ["T", "t", "x", "idT", "shared", "far"].iter().enumerate() {
         writeln!(
             s,
@@ -375,18 +375,17 @@ fn a_proof_expression_named_from_afar_stays_in_memory() {
 fn lines_longer_than_a_scans_margin_are_read_whole() {
     let mut text = String::new();
     let long = "n".repeat(100_000);
-    for (i, line) in export(None).lines().enumerate() {
-        if i % 12_000 == 11_999 {
-            writeln!(
-                text,
-                "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{long}\"}}}}",
-                1_000_000 + i
-            )
-            .unwrap();
+    let mut theorems = 0;
+    for line in export(None).lines() {
+        theorems += usize::from(line.contains("\"th_"));
+        if line.contains("\"th_") && theorems % 4_000 == 0 {
+            text.push_str(&line.replace("th_", &format!("{long}th_")));
+        } else {
+            text.push_str(line);
         }
-        text.push_str(line);
         text.push('\n');
     }
+    assert!(text.lines().filter(|l| l.len() > 100_000).count() > 2);
     for threads in [1, 3, 8] {
         let dir =
             std::env::temp_dir().join(format!("slean-cold-long-{}-{threads}", std::process::id()));
@@ -412,7 +411,7 @@ fn lines_longer_than_a_scans_margin_are_read_whole() {
 /// (theorems whose value is one proof written before) and lines of one definition's value (a
 /// chain of `idT` applications, which the store holds), `rounds` times.
 fn alternating(rounds: usize) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n");
     s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"t\"}}\n");
     s.push_str("{\"in\":3,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");

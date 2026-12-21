@@ -12,7 +12,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Axioms `T : Prop` and `t : T`, a theorem `th : T := t`, and a theorem `uses : T := th`
 /// (unfolding nothing, but naming the first theorem).
-const EXPORT: &str = r#"{"in":1,"str":{"pre":0,"str":"T"}}
+const EXPORT: &str = r#"{"meta":{}}
+{"in":1,"str":{"pre":0,"str":"T"}}
 {"in":2,"str":{"pre":0,"str":"t"}}
 {"in":3,"str":{"pre":0,"str":"th"}}
 {"in":4,"str":{"pre":0,"str":"uses"}}

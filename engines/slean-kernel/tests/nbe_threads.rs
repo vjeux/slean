@@ -9,7 +9,7 @@ use slean_kernel::nbe::check_export_nbe;
 /// `th_i : T := d_i` over axioms `T : Prop` and `t : T`; with `bad`, theorem `bad` in the
 /// middle claims `T` for `fun x : T => x`, whose type is `T → T`.
 fn export(n: u64, bad: bool) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -119,7 +119,7 @@ fn a_check_of_few_declarations_starts_its_other_workers_only_if_it_takes_time() 
 /// An export whose theorem `early : T := late` names a constant declared after it, with
 /// `n` definitions `d_i : T := t` before and after it (`late : T := t` comes last).
 fn forward_reference(n: u64) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -186,7 +186,7 @@ fn nbe_rejects_a_forward_reference_at_any_number_of_threads() {
 /// half finishes first and takes the end of the first half, `early` included, after
 /// checking `use`.
 fn backward_steal(n: u64, depth: u64) -> String {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
