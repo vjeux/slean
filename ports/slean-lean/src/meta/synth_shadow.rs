@@ -564,8 +564,9 @@ impl SynthHost for MetaCtx<'_> {
         {
             Ok(tree.memo.unify[&k].result.clone())
         } else {
-            // The unfolding decisions it rests on recorded (`UNFOLD_LOG`).
-            let prev = UNFOLD_LOG.with(|l| l.replace(Some(Vec::new())));
+            // The unfolding decisions it rests on recorded (`UNFOLD_LOG`), the enclosing
+            // recording put back when it returns or unwinds (spec 044 FR3).
+            let recording = slean_base::scoped::replace(&UNFOLD_LOG, Some(Vec::new()));
             let r = if key.is_some() {
                 slean_meta_arena::discr::with_fresh_caches(|| {
                     slean_meta_arena::discr::get_unify(chk, &mut tree, ty)
@@ -573,7 +574,7 @@ impl SynthHost for MetaCtx<'_> {
             } else {
                 slean_meta_arena::discr::get_unify(chk, &mut tree, ty)
             };
-            let log = UNFOLD_LOG.with(|l| l.replace(prev)).unwrap_or_default();
+            let log = recording.finish().unwrap_or_default();
             if let Some(k) = key
                 && let Ok(es) = &r
             {

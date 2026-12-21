@@ -1496,10 +1496,9 @@ pub(crate) fn in_obj_loop() -> bool {
 /// `f` run as this port's simp loop: the `Simp.simp` and `Simp.dsimp` calls it makes are its own
 /// recursion, which stays on it ([`simp_impl`], [`crate::simp::dsimp::exports::dsimp_impl`]).
 pub(crate) fn on_obj_loop<T>(f: impl FnOnce() -> T) -> T {
-    let prev = IN_OBJ_LOOP.with(|c| c.replace(true));
-    let r = f();
-    IN_OBJ_LOOP.with(|c| c.set(prev));
-    r
+    // spec 044 FR3: put back when `f` returns or unwinds
+    let _on = slean_base::scoped::set(&IN_OBJ_LOOP, true);
+    f()
 }
 
 /// `simpImpl e` (`@[export lean_simp]`). A call Lean's code makes (a simproc's or a tactic's

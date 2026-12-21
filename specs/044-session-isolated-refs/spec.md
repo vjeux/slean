@@ -57,7 +57,7 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 |---|---|---|
 | FR1 | TODO: `sessions_run_modules_without_forking`; `oracle lean-tests`; `oracle mathlib` | unit, corpus |
 | FR2 | `local_cells_take_the_plain_path`; `global_cells_carry_their_pristine_value` | unit |
-| FR3 | `two_sessions_write_one_global_cell`; `session_locals_are_per_session`; `session_run_fires_switch_hooks_and_pristine_tracking_is_thread_scoped`; `sessions_neither_tag_nor_read_the_registries_tags`; `sessions_neither_tag_nor_read_the_linter_registries_tags` | unit |
+| FR3 | `two_sessions_write_one_global_cell`; `session_locals_are_per_session`; `session_run_fires_switch_hooks_and_pristine_tracking_is_thread_scoped`; `sessions_neither_tag_nor_read_the_registries_tags`; `sessions_neither_tag_nor_read_the_linter_registries_tags`; slean-base `a_thread_local_changed_for_a_call_is_put_back_when_the_call_unwinds` | unit |
 | FR4 | TODO: `tasks_inherit_their_session`; `pool_threads_unbind_after_a_task` | unit |
 | FR5 | TODO: `an_initializer_runs_once_per_session`; `a_session_without_the_module_sees_no_initializer_effect`; `kept_imports_restore_initializer_effects_per_session` | unit, integration |
 | FR6 | TODO: `two_sessions_lock_one_global_mutex` | unit |

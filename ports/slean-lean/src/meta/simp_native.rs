@@ -1886,6 +1886,9 @@ fn promote_at(
     if !foreign::in_closure() {
         foreign::forget_ground_eqns();
         foreign::forget_congr_realized();
+        // spec 044 FR3: a top-level call starts from nothing an unwound call left untaken
+        foreign::forget_call_state();
+        THROWN_RECORD.with(|r| drop(r.borrow_mut().take()));
     }
     // A constant the run declined for is realized, as Meta's call realizes it where the engine
     // met it, and the call runs again.

@@ -74,6 +74,16 @@ pub(super) fn forget_thrown() {
     THROWN.with(|t| *t.borrow_mut() = None);
 }
 
+/// spec 044 FR3: forgets what an earlier call set for its caller to take and the caller did not
+/// take ([`THROWN`], [`INTERRUPT`], [`WANTED`]): a call that unwound between the two (a panic, in
+/// an unwinding build). The thread's next top-level call, another session's included, would
+/// have thrown that exception or realized that constant as its own.
+pub(super) fn forget_call_state() {
+    THROWN.with(|t| *t.borrow_mut() = None);
+    INTERRUPT.with(|i| *i.borrow_mut() = None);
+    WANTED.with(|w| *w.borrow_mut() = None);
+}
+
 /// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
 /// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::throw_lean`'s error.
 pub(super) fn throw(
@@ -227,8 +237,11 @@ pub(super) fn realize_here(
     };
     let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
-    IN_CLOSURE.with(|c| c.set(c.get() + 1));
-    DEPTH.with(|d| d.set(d.get() + 1));
+    // spec 044 FR3: lowered when the realization returns or unwinds
+    let running = (
+        slean_base::scoped::raise(&IN_CLOSURE),
+        slean_base::scoped::raise(&DEPTH),
+    );
     // The realization's exception (`try_catch_runtime`: a runtime exception too) is kept
     // ([`THROWN`]) and an interrupt too ([`INTERRUPT`]): thrown once the run stops, where Lean's
     // run would have thrown them.
@@ -243,8 +256,7 @@ pub(super) fn realize_here(
             },
         )
     });
-    DEPTH.with(|d| d.set(d.get() - 1));
-    IN_CLOSURE.with(|c| c.set(c.get() - 1));
+    drop(running);
     let mut interrupt = None;
     let done = match out {
         Ok(done) => done,
@@ -748,11 +760,16 @@ fn call_with<T>(
             .modify(|s| s.with_num_steps(lean_obj::Nat::from_u64(n)));
     }
     let st_addr = re.simp_st.as_obj().addr();
-    NESTED_CACHE.with(|n| n.borrow_mut().push((st_addr, Vec::new())));
+    // spec 044 FR3: the frame, the closure count and the depth are put back when the closure
+    // returns or unwinds: left raised, they made every later call on the thread, another
+    // session's included, take the closure's path
+    let frame = slean_base::scoped::push(&NESTED_CACHE, (st_addr, Vec::new()));
     // Its Meta questions are Meta's (the shadows' nesting depth), and so are its `Simp.main` calls
     // and resolutions ([`in_closure`]).
-    IN_CLOSURE.with(|c| c.set(c.get() + 1));
-    DEPTH.with(|d| d.set(d.get() + 1));
+    let running = (
+        slean_base::scoped::raise(&IN_CLOSURE),
+        slean_base::scoped::raise(&DEPTH),
+    );
     // An exception the closure throws (`try_catch_runtime`: a runtime exception too) is kept
     // ([`THROWN`]): it unwinds the engine to the run's caller, who throws it where Meta's run would
     // have, unless a `try … catch` of Lean's simp catches it. An interrupt, which it passes on, is
@@ -793,11 +810,8 @@ fn call_with<T>(
             },
         )
     });
-    DEPTH.with(|d| d.set(d.get() - 1));
-    IN_CLOSURE.with(|c| c.set(c.get() - 1));
-    let nested = NESTED_CACHE
-        .with(|n| n.borrow_mut().pop())
-        .map_or_else(Vec::new, |(_, kept)| kept);
+    drop(running);
+    let nested = frame.pop().map_or_else(Vec::new, |(_, kept)| kept);
     let (out, interrupt) = match out {
         Ok(o) => (o, None),
         Err(e) => (None, Some(e)),
