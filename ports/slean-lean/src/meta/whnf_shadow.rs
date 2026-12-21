@@ -119,6 +119,14 @@ enum Want<'a> {
     KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
 }
 
+/// Whether every question drops the engine's kept caches and overlay
+/// (`SLEAN_DEBUG=drop-native-caches`), as after a thaw of the store by another thread: the test
+/// of spec 027 FR43.
+fn drop_native_caches() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("drop-native-caches"))
+}
+
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
 fn native_stats_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -1061,7 +1069,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn follows_lean_caches(&self) -> bool {
-        self.meta_tiers.is_some()
+        self.meta_tiers.as_ref().is_some_and(|t| t.infer_follow)
     }
 
     fn cache_infer_type(&self) -> bool {
@@ -2087,7 +2095,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn replays_every_hit(&self) -> bool {
-        self.meta_tiers.is_none()
+        !self.meta_tiers.as_ref().is_some_and(|t| t.infer_follow)
     }
 
     fn reduction_generation(&self) -> Option<[u64; 3]> {
@@ -2105,9 +2113,20 @@ impl ReduceCtx for MetaCtx<'_> {
     fn lean_cached_names(&mut self, n: u32) {
         // Without Meta's caches followed, a hit takes the names again: a computation around it
         // counts them ([`ReduceCtx::replays_every_hit`]).
-        if self.meta_tiers.is_some() {
+        if self.meta_tiers.as_ref().is_some_and(|t| t.infer_follow) {
             self.arena.lean_cached_names(n);
         }
+    }
+
+    fn lean_whnf_cached(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+    ) -> Option<ExprId> {
+        meta_tiers::lean_whnf_cached(chk, e)
+    }
+
+    fn lean_whnf_insert(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, r: ExprId) {
+        meta_tiers::lean_whnf_insert(chk, e, r)
     }
 
     fn foreign_local_decl(&mut self, st: &mut Local<'_>, fv: FVarId) -> Option<LocalDecl> {
@@ -6762,10 +6781,13 @@ fn shadow_at(
             spare_mctx,
         } = &mut *persist;
         let mut ctx = new_meta_ctx(m, dec, spare_mctx);
-        if class.infer_family() {
-            // Meta's `inferType` takes its telescopes' names on a miss of its own cache: the
-            // question follows that cache, and files what Meta would have (spec 027 FR41).
-            ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m));
+        // Meta's `inferType` takes its telescopes' names on a miss of its own cache: an inference
+        // question follows that cache, and files what Meta would have (spec 027 FR41). Under
+        // `diagnostics`, every question follows Meta's `whnf` cache, whose hits count no
+        // unfolding (spec 027 FR43).
+        let diag = m.inner().is_diagnostics_enabled();
+        if class.infer_family() || diag {
+            ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, class.infer_family(), diag));
         }
         if matches!(
             want,
@@ -6825,6 +6847,10 @@ fn shadow_at(
             ctx,
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
+                // `SLEAN_DEBUG=drop-native-caches`: every question starts on a fresh overlay, as
+                // one does after another thread's kernel check thawed the store (spec 027 FR43's
+                // test).
+                let kept = kept && !drop_native_caches();
                 was_kept = kept;
                 if !kept {
                     chk.ctx.dec.reset(lctx.clone());

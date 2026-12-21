@@ -259,6 +259,21 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn lean_cached_names(&mut self, _n: u32) {}
 
+    /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
+    /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
+    /// `None` when the context does not follow that cache. Asked, under `diagnostics`, for a term
+    /// Meta's `useWHNFCache` keeps (no free variable, no expression metavariable) that the
+    /// engine's own caches do not hold: they can be dropped between two questions of one
+    /// declaration (the store thawed by a kernel check on another thread), Meta's cannot, and a
+    /// result reduced again counts its unfoldings again (spec 027 FR43).
+    fn lean_whnf_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
+        None
+    }
+
+    /// Records that Meta's `whnf` cache gets `e ↦ r` under the current configuration (`cache
+    /// useCache e r`), with the question's answer (spec 027 FR43).
+    fn lean_whnf_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _r: ExprId) {}
+
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
     /// definitions, delayed assignments), tried before the recursor and quotient rules.
