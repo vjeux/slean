@@ -168,12 +168,16 @@ impl Package {
 
     /// [`Package::thaw_side`] into a store that holds another pack's already (a closure held in
     /// several packs: a release's `core.slean` and a CDN install's or a package's own pack, a
-    /// module's own `.slean`): each row interned gets the id the store gives it, and
-    /// [`Package::decode`] names them by those ids.
-    pub(super) fn thaw_mapped(&mut self, b: &mut impl TermsMut) -> Result<(), String> {
+    /// module's own `.slean`): each row interned gets the id the store gives it, which
+    /// [`Package::set_map`] hands [`Package::decode`] to name them by.
+    pub(super) fn thaw_mapped(&self, b: &mut impl TermsMut) -> Result<TermMap, String> {
         let tt = TermTables::of(&self.pack).map_err(|x| self.err(&x))?;
-        self.map = Some(tt.thaw_side_into(b).map_err(|x| self.err(&x))?);
-        Ok(())
+        tt.thaw_side_into(b).map_err(|x| self.err(&x))
+    }
+
+    /// The store's ids of the pack's rows, [`Package::thaw_mapped`]'s.
+    pub(super) fn set_map(&mut self, map: TermMap) {
+        self.map = Some(map);
     }
 
     /// The constants of each module of `rows`, in their order (theorems with their proofs),
