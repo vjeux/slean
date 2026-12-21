@@ -347,3 +347,36 @@ Owners:
 - elaborator core: nbe_bridge's exception terms.
 
 Size: several agent-days.
+
+### DEC-22 — A two-tier heap: closed values of store ids kept across sessions (rejected)
+
+**Status: rejected on measurement, Dec 21, 2026.** perf-kernel built it on the coordinator's ask (Dec 20, "EMPHATIC YES — GO ON THE TWO-TIER HEAP!"), and alloc-proof audited it. The coordinator shelved it on the equal-memory control below. The audited branch is `wip/perf-kernel-two-tier` (3f833ed46).
+
+**The design.**
+- **Layout:** each arena (values, memos, environments, frame values, spines) was one allocation of two parts:
+  - tier 0, kept by a session's end, in a reserved prefix at the low ids;
+  - tier 1, the session's, from there.
+
+  An id thus read its entry in one step at either tier. An arena of two vectors chosen by tier had cost +9.2% of p11's instructions.
+- **Gate:** a value went to tier 0 if, and only if, it was closed and named store ids and tier-0 values, environments and substitutions alone.
+- **Session end:** the end reset tier-0 memos naming tier 1, and filtered the caches.
+- **Full reset:** a full reset dropped both tiers. It happened on the budget, on an unsafe or partial declaration, on a decline, on `forget_values` and on FR20.
+
+**Why it lost.** On the arena Mathlib export at -j 8, 79% of new values are open: they mention a free variable. Only 19% were tier 0's.
+- Free variables are canonicalized by type and value, so open values meet again across the declarations of a session, and only a bigger session keeps them.
+- Tier 0 did save misses: 373.0 M against 382.7 M at the same 2.78 GB.
+- But its gate in `mk_apps` and `frame_at_hashed`, its session-end work, its tier-0 eval memo and its tier-0 substitution keys cost about +8.3 G, against the −2 to −3 G the saved misses gave back.
+
+| Mathlib, -j 8, cachegrind | Instructions | Evaluation misses | Peak memory |
+|---|---|---|---|
+| sessions of 2^14 a worker (FR17) | 454.1 G | 462.7 M | 2.46 GB |
+| tier 0 of 2^17 a worker, sessions of 2^14 | 410.8 G | 382.4 M | 2.86 GB |
+| tier 0 of 2^16 a worker, sessions of 2^16 | 391.4 G | 373.0 M | 2.78 GB |
+| sessions of 2^17 a worker | 383.4 G | 382.7 M | 2.79 GB |
+| sessions of 2^18 a worker | 357.2 G | 364.5 M | 3.03 GB |
+
+Sessions of 2^18 a worker cost no complexity and save the instructions (453.4 G → 355.4 G at -j 8, Dec 21), but the bigger tables cost wall time (16.1 → 19.1 s at -j 8, 10.3 → 11.6 s at -j 16): FR17 keeps its budget, and wall time goes first.
+
+**Bugs the build found, which a revival must keep fixed:**
+- Every table keyed by a substitution id (`sub_level`, `sub_levels`) or by a session's set of slots (a trim past 64 slots, `wide_sets`) must go at a reset that hands those ids out again.
+- A worker's buffers handed to the next worker must keep none of its tier 0.
