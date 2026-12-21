@@ -653,7 +653,7 @@ fn a_known_constructors_dec_frees_it_in_place() {
 /// compiled by cc) and from its IR by the AOT compiler.
 fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, String); 2] {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
-    let dir = std::env::temp_dir().join(format!("slean-ir-exe-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("slean-ir-program-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -733,5 +733,85 @@ fn a_shared_value_returned_through_a_long_chain_is_not_updated_in_place() {
             \x20 IO.println s!\"{(fst p, fst q)}\"\n";
     let [want, got] = reference_and_ir_outcomes("chain", &src);
     assert_eq!(want.1, "(42, 999)\n", "the reference program: {want:?}");
+    assert_eq!(got, want);
+}
+
+/// spec 015 FR69: an array of structures nested in pairs, one more made by each of a chain of
+/// functions, has one layout wherever it is named, however deep the nest: the functions that make
+/// it and the one that reads it agree. The names of one array were matched for 6 rounds only: from
+/// 7 pairs on, the reader took a flat array for a Lean one, and the program printed 0. With 2 to 6
+/// pairs, the module was refused: a function holding the array only inside a pair was left calling a
+/// copy of itself that was never made.
+#[test]
+fn an_array_deep_in_pairs_has_one_layout() {
+    for depth in [1, 2, 5, 6, 7, 9, 14] {
+        let ty = |n: usize| (0..n).fold("Array V".to_string(), |t, _| format!("({t} × Nat)"));
+        let mut src = String::from(
+            "structure V where\n  x : Float\n  y : Float\n  deriving Inhabited\n\
+             @[noinline] def build (n : Nat) : Array V := Id.run do\n\
+             \x20 let mut a := Array.mkEmpty n\n\
+             \x20 for i in [0:n] do a := a.push ⟨i.toFloat, 0.5⟩\n\
+             \x20 return a\nmutual\n",
+        );
+        for i in 1..=depth {
+            let inner = if i == depth {
+                "build (k + 3)".to_string()
+            } else {
+                format!("w{:02} k", i + 1)
+            };
+            src += &format!("def w{i:02} (k : Nat) : {} :=\n", ty(depth + 1 - i));
+            src += &branches(&|b| format!("({inner}, {b})"));
+            src += &format!("  ({inner}, k + {i})\n");
+        }
+        src += &format!(
+            "end\n\
+             @[noinline] def read (t : {t}) : Float := t{p}[2]!.x + t{p}[1]!.y\n\
+             def main (args : List String) : IO Unit :=\n\
+             \x20 IO.println (toString (read (w01 args.length)))\n",
+            t = ty(depth),
+            p = ".1".repeat(depth),
+        );
+        let [want, got] = reference_and_ir_outcomes(&format!("nest{depth}"), &src);
+        assert_eq!(want.1, "2.500000\n", "the reference program: {want:?}");
+        assert_eq!(got, want, "{depth} pairs");
+    }
+}
+
+/// spec 015 FR69: an array of structures nested in nine pairs, made by nine functions, the
+/// outermost first, whose whole nest a closure reads: the closure's code takes a Lean array, so
+/// the array is not laid out flat. Its escape was looked for 6 pairs deep only, and the
+/// program printed 0.
+#[test]
+fn an_array_escaping_deep_in_pairs_keeps_leans_layout() {
+    let ty = |depth: usize| (0..depth).fold("Array V".to_string(), |t, _| format!("({t} × Nat)"));
+    let mut src = String::from(
+        "structure V where\n  x : Float\n  y : Float\n  deriving Inhabited\n\
+         @[noinline] def build (n : Nat) : Array V := Id.run do\n\
+         \x20 let mut a := Array.mkEmpty n\n\
+         \x20 for i in [0:n] do a := a.push ⟨i.toFloat, 0.5⟩\n\
+         \x20 return a\nmutual\n",
+    );
+    for i in 1..=9 {
+        let inner = if i == 9 {
+            "build (k + 3)".to_string()
+        } else {
+            format!("w{} k", i + 1)
+        };
+        src += &format!("def w{i} (k : Nat) : {} :=\n", ty(10 - i));
+        src += &branches(&|b| format!("({inner}, {b})"));
+        src += &format!("  ({inner}, k + {i})\n");
+    }
+    src += &format!(
+        "end\n\
+         @[noinline] def read (t : {t}) : Float := t{p}[2]!.x + t{p}[1]!.y\n\
+         @[noinline] def size (t : {t}) : Float := t{p}.size.toFloat\n\
+         @[noinline] def pick (n : Nat) : {t} → Float := if n == 0 then read else size\n\
+         def main (args : List String) : IO Unit :=\n\
+         \x20 IO.println (toString (pick args.length (w1 args.length)))\n",
+        t = ty(9),
+        p = ".1".repeat(9),
+    );
+    let [want, got] = reference_and_ir_outcomes("nest", &src);
+    assert_eq!(want.1, "2.500000\n", "the reference program: {want:?}");
     assert_eq!(got, want);
 }
