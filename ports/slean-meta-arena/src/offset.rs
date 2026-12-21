@@ -708,7 +708,8 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
                 let Some(k) = u32::try_from(&b).ok().filter(|&k| {
                     (a.bits() as usize).div_ceil(8) + (k as usize) / 8 < MAX_META_NAT_BYTES
                 }) else {
-                    return Ok(None);
+                    C::record_defeq_stop(chk, crate::DefEqStop::NatShiftLeftTooBig);
+                    return slean_kernel::error::decline("Nat.shiftLeft exponent is too big");
                 };
                 a << (k as usize)
             }

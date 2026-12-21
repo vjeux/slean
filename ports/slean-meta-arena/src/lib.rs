@@ -2083,6 +2083,8 @@ pub enum DefEqStop {
     MaxHeartbeatsWhnf,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
+    /// `Nat.shiftLeft` on a nonzero base with shift past 32 bits or `MAX_META_NAT_BYTES`.
+    NatShiftLeftTooBig,
 }
 
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
