@@ -45,6 +45,11 @@ struct OracleArgs {
     /// Skip items whose id contains one of these substrings.
     #[arg(long)]
     exclude: Vec<String>,
+    /// Only shard `I/N` of the corpus (1 <= I <= N; spec 040 FR91): N parallel runs with I = 1..N
+    /// check every item exactly once, split by a stable hash of each item's id; the report
+    /// names its shard.
+    #[arg(long)]
+    shard: Option<String>,
     /// Also items that need large downloads or long builds (the arena's real-world projects).
     #[arg(long)]
     full: bool,
@@ -468,12 +473,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             n
         }
     });
+    let shard = a
+        .shard
+        .as_deref()
+        .map(slean_oracle::corpora::parse_shard)
+        .transpose()?;
     let opts = Options {
         full: a.full,
         filter: a.filter.clone(),
         exclude: a.exclude.clone(),
         busy_ok: a.busy_ok,
         selection: None,
+        shard,
     };
     // spec 040 FR58: the kept `.olean` parts stay bounded: a week (an item whose part was pruned
     // runs both sides again once, keeping them anew).
@@ -669,6 +680,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             exclude: a.exclude.clone(),
             busy_ok: a.busy_ok,
             selection: fast_selection.clone(),
+            shard,
         };
         let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
         r.write(
@@ -749,6 +761,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     exclude: vec![],
                     busy_ok: a.busy_ok,
                     selection: None,
+                    shard,
                 };
                 let _ = b;
                 match run::run(&ctx, st.as_ref(), &st_opts, &modes) {
