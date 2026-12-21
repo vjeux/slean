@@ -2201,6 +2201,8 @@ fn run(
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
+        nested_telescope: Default::default(),
+        id: synth_shadow::SynthSeed::next_id(),
         base_local_instances: Some(m.local_instances().clone()),
     }));
     mctx_new.simp = Some(Box::new(SimpSeed {

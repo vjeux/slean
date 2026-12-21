@@ -356,14 +356,14 @@ pub trait SynthHost: ArenaCtx {
     /// runs): their raw key ([`NestedKey`]) to the search's answer.
     fn nested_cache<'c>(
         chk: &'c mut Checker<'_, Self>,
-        closed: bool,
+        tier: NestedTier,
     ) -> &'c mut FxHashMap<NestedKey, (Option<AbstractResult>, u8)>;
 
     /// Records a resolution's answer in [`SynthHost::nested_cache`] (a question the engine declines
     /// drops the answers it recorded: Lean answers it, filling its own cache).
     fn nested_insert(
         chk: &mut Checker<'_, Self>,
-        closed: bool,
+        tier: NestedTier,
         key: NestedKey,
         v: (Option<AbstractResult>, u8),
     );
@@ -1981,12 +1981,13 @@ pub fn main_cached<C: SynthHost>(
         ty: eqv_key_of(&mut chk.st, key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size,
+        fvars: Vec::new(),
     };
     // Meta's cache was asked first (the question is one it does not hold): the answer only goes
     // in, as Meta's does.
     let r = main(chk, ty, max_result_size)?;
     let reads = chk.ctx.recorded_reads();
-    C::nested_insert(chk, true, nkey, (r.clone(), reads));
+    C::nested_insert(chk, NestedTier::Closed, nkey, (r.clone(), reads));
     Ok(r)
 }
 
@@ -2250,22 +2251,32 @@ fn synth_instance_inner<C: SynthHost>(
     // `findCachedResult?` with the raw key: the local instances, the key type (output parameters
     // erased), `synthPendingDepth` and `maxResultSize`.
     let insts = C::local_instances(chk).clone();
-    // A key with a variable of the checker's own is no key: a later telescope reuses its id.
-    let cached = !mentions_checker_fvar(chk, key, &insts);
+    // A variable of the checker's own is keyed by its declaration (a later telescope reuses its
+    // id); one without a declaration is no key.
+    let fvars = checker_fvar_decls(chk, key, &insts);
+    let cached = fvars.is_some();
+    let fvars = fvars.unwrap_or_default();
+    // A key without metavariables has an answer without them: it holds for the questions after
+    // this one too, or for this question's when it mentions the checker's variables. Another (an
+    // outer metavariable in it, which an answer can mention) holds for this resolution only.
+    let tier = if chk.st.expr(key).has_mvar() {
+        NestedTier::Open
+    } else if fvars.is_empty() {
+        NestedTier::Closed
+    } else {
+        NestedTier::Telescope
+    };
     let nkey = NestedKey {
         local_insts: insts,
         // The cache's keys compare their types with `Expr.eqv`.
         ty: eqv_key_of(&mut chk.st, key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size: max,
+        fvars,
     };
-    // A key without metavariables has an answer without them: it holds for the questions after
-    // this one too. Another (an outer metavariable in it, which an answer can mention) holds for
-    // this question only.
-    let closed = !chk.st.expr(key).has_mvar();
     // A kept answer brings the reads it rests on to the enclosing search (`findCachedResult?`
     // merges the entry's dependencies), and a new one records its own.
-    if cached && let Some((r, reads)) = C::nested_cache(chk, closed).get(&nkey).cloned() {
+    if cached && let Some((r, reads)) = C::nested_cache(chk, tier).get(&nkey).cloned() {
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         let out = apply_abstract_result(chk, ty, r)?;
         if tracing {
@@ -2286,7 +2297,7 @@ fn synth_instance_inner<C: SynthHost>(
     if let Some((r, reads)) = C::lean_cache_find(chk, key, kind)? {
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         if cached {
-            C::nested_insert(chk, closed, nkey, (r.clone(), reads));
+            C::nested_insert(chk, tier, nkey, (r.clone(), reads));
         }
         let out = apply_abstract_result(chk, ty, r)?;
         if tracing {
@@ -2323,7 +2334,7 @@ fn synth_instance_inner<C: SynthHost>(
     chk.ctx.set_recorded_reads(outer_reads | reads);
     let r = r?;
     if cached {
-        C::nested_insert(chk, closed, nkey, (r.clone(), reads));
+        C::nested_insert(chk, tier, nkey, (r.clone(), reads));
     }
     C::lean_cache_add(chk, key, &r, reads);
     let out = apply_abstract_result(chk, ty, r)?;
@@ -2501,6 +2512,23 @@ pub struct NestedKey {
     pub synth_pending_depth: u32,
     /// `maxResultSize`
     pub max_result_size: usize,
+    /// The checker's own variables (a telescope's) the type and the local instances mention, and
+    /// those their declarations mention, each with its declaration's type and value (`Expr.eqv`
+    /// keys): a later telescope reuses an id, and an answer for one holds for another whose
+    /// variables are declared alike, as Meta's cache answers each fresh variable's queries.
+    pub fvars: Vec<(u32, ExprId, Option<ExprId>)>,
+}
+
+/// Where a nested resolution's answer is kept ([`SynthHost::nested_cache`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NestedTier {
+    /// A key without metavariables or variables of the checker's own: kept across questions.
+    Closed,
+    /// A key mentioning variables of the checker's own ([`NestedKey::fvars`]) and no
+    /// metavariables: kept for the question (spec 023 FR89).
+    Telescope,
+    /// A key with metavariables: the resolution's only.
+    Open,
 }
 
 /// Whether `trySynthInstance ty` at the current position names a variable of the checker's own (in
@@ -2542,6 +2570,49 @@ fn mentions_checker_fvar<C: ArenaCtx>(
         }
     }
     false
+}
+
+/// The checker's own variables `e` and the local instances `insts` mention, and those their
+/// declarations mention, in order, each with its declaration's type and value as `Expr.eqv` keys
+/// ([`NestedKey::fvars`]); `None` when one has no declaration here.
+fn checker_fvar_decls<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    insts: &[(NameId, ExprId)],
+) -> Option<Vec<(u32, ExprId, Option<ExprId>)>> {
+    let checker = |i: u32| i & FOREIGN_FVAR == 0 && i != WILD_FVAR;
+    let mut ids = std::collections::BTreeSet::new();
+    let mut seen = FxHashSet::default();
+    let mut stack: Vec<ExprId> = insts.iter().map(|&(_, x)| x).collect();
+    stack.push(e);
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::FVar(FVarId(i)) if checker(i) => {
+                if ids.insert(i) {
+                    let d = chk.lctx.get(i as usize)?;
+                    stack.push(d.ty);
+                    stack.extend(d.value);
+                }
+            }
+            ExprView::App(f, a) => stack.extend([f, a]),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
+            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
+            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
+            _ => {}
+        }
+    }
+    Some(
+        ids.into_iter()
+            .map(|i| {
+                let (ty, value) = (chk.lctx[i as usize].ty, chk.lctx[i as usize].value);
+                let ty = eqv_key_of(&mut chk.st, ty);
+                (i, ty, value.map(|v| eqv_key_of(&mut chk.st, v)))
+            })
+            .collect(),
+    )
 }
 
 /// `SynthNorm.normalizeContext?` on the arena: the free-variable-normalized cache context of a

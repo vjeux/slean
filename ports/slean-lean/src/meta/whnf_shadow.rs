@@ -4817,6 +4817,8 @@ fn run_arena_term<U, T>(
                 crate::meta::synth_instance::nested_key_template(m),
             )),
             lazy_lean: None,
+            nested_telescope: Default::default(),
+            id: synth_shadow::SynthSeed::next_id(),
         }));
         let menv = ctx.env.clone();
         let fallback = move |n: &Obj| -> Option<Obj> {
@@ -6286,6 +6288,8 @@ fn shadow_at(
                 base_local_instances: Some(m.local_instances().clone()),
                 lean: None,
                 lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
+                nested_telescope: Default::default(),
+                id: synth_shadow::SynthSeed::next_id(),
             }));
         }
         // A constant Meta's environment has that its kernel environment lacks (this file's, not
