@@ -231,9 +231,10 @@ struct Chunk {
     /// Fast path: the placed expressions [`fix_up`] translates (all but applications,
     /// variables and small literals, which refer to nothing chunk-local), in id order.
     fix: Vec<u32>,
-    /// Fast path, without binder names ([`ReadOptions::skip_binder_names`]): the names the
-    /// binders and `let`s placed give their variables, which [`fix_up`] checks are names.
-    binder_names: Vec<u32>,
+    /// Fast path: the name and level records the chunk defines, and those its lines refer to
+    /// (spec 014 FR21).
+    names: Ids,
+    levels: Ids,
     /// Fast path: for each declaration record of `recs`, in order, the expressions placed before
     /// its line (a declaration refers only to expressions of earlier lines: spec 014 FR21); with
     /// cold proofs (spec 014 FR26), the expression lines before it, held or not.
@@ -242,6 +243,45 @@ struct Chunk {
     /// chunk's expressions have consecutive ids in file order (spec 014 FR21).
     seen: u64,
     next_id: u64,
+}
+
+/// spec 014 FR21: the name (or level) records a chunk defines, and those its lines refer to. The
+/// fast path reads only files that number them consecutively in file order, where a line refers to
+/// an earlier one exactly when the id is below the number defined so far: by the chunks before,
+/// which the thread reading records in file order knows, and by the chunk itself.
+#[derive(Clone, Copy, Default)]
+struct Ids {
+    /// The records the chunk has defined so far, and the first one's id.
+    seen: u64,
+    first: u64,
+    /// How many the chunks before must define for each reference to be to an earlier line.
+    need: u64,
+}
+
+impl Ids {
+    /// The line being read refers to `id`.
+    #[inline(always)]
+    fn refer(&mut self, id: u64) {
+        self.need = self
+            .need
+            .max(id.saturating_add(1).saturating_sub(self.seen));
+    }
+
+    /// The line being read defines `id`: false if it does not follow the one defined before.
+    #[inline(always)]
+    fn define(&mut self, id: u64) -> bool {
+        if self.seen == 0 {
+            self.first = id;
+        }
+        self.seen += 1;
+        id == self.first.wrapping_add(self.seen - 1)
+    }
+
+    /// Whether the chunk's records follow the `before` defined by the chunks before it, and its
+    /// lines refer only to earlier ones.
+    fn follow(&self, before: u64) -> bool {
+        (self.seen == 0 || self.first == before) && self.need <= before
+    }
 }
 
 /// Which expression ids the fast path's parsers have written (spec 014 FR21): a malformed file
@@ -368,6 +408,19 @@ fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
     }
     chunk.seen += 1;
     chunk.next_id = id + 1;
+    match e {
+        ERec::Sort(l) => chunk.levels.refer(l),
+        ERec::Const(n, us) => {
+            chunk.names.refer(n);
+            for &u in chunk.ar.nums(us) {
+                chunk.levels.refer(u);
+            }
+        }
+        ERec::Lam(n, ..) | ERec::Pi(n, ..) | ERec::Let(n, ..) | ERec::Proj(n, ..) => {
+            chunk.names.refer(n);
+        }
+        _ => {}
+    }
     // spec 014 FR26: an expression the store does not hold is read again when a check needs it.
     let Some(id) = p.store_id::<COLD>(id) else {
         return;
@@ -425,12 +478,10 @@ fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         return;
     }
     chunk.n_exprs += 1;
-    // Without binder names (spec 014 DEC-20), binders and `let`s are not rewritten: `fix_up`
-    // only checks their names' ids.
+    // Without binder names (spec 014 DEC-20), binders and `let`s are not rewritten.
     let binder = matches!(kind, ExprKind::Lam | ExprKind::Pi | ExprKind::Let);
-    if binder && !p.binders {
-        chunk.binder_names.push(a);
-    } else if !(matches!(kind, ExprKind::App | ExprKind::BVar)
+    if !(matches!(kind, ExprKind::App | ExprKind::BVar)
+        || (binder && !p.binders)
         || (kind == ExprKind::NatLit && bits & 8 == 0))
     {
         chunk.fix.push(id as u32);
@@ -496,9 +547,9 @@ fn parse_chunk<const COLD: bool>(
         expr_end: 0,
         fallback: false,
         fix: Vec::new(),
-        binder_names: Vec::new(),
+        names: Ids::default(),
+        levels: Ids::default(),
         decl_exprs: Vec::new(),
-
         seen: 0,
         next_id: 0,
     };
@@ -637,31 +688,13 @@ fn parse_chunk<const COLD: bool>(
                 FastRec::Expr { id, e } if placer.is_some() => {
                     place::<COLD>(placer.expect("checked"), id, e, &mut chunk);
                 }
-                // The fast path interns the string of a name here, in parallel. While the
-                // thread interning records in file order is behind (`help`), it interns the
-                // name too when its prefix is already interned (by any thread), and leaves
-                // the rest to that thread.
+                // The fast path interns the string of a name here, in parallel.
                 FastRec::Name { id, pre, comp } if let Some((b, p)) = names.as_mut() => {
                     let comp = match comp {
                         Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s)).0),
                         c => c,
                     };
-                    match p.maps.names.get(pre).filter(|_| help) {
-                        Some(prefix) => {
-                            let n = match comp {
-                                Comp::Sid(s) => {
-                                    b.intern_name(NameView::Str(NameId(prefix), StrId(s)))
-                                }
-                                Comp::Num(v) => b.intern_name(NameView::Num(NameId(prefix), v)),
-                                Comp::Str(_) => unreachable!("interned above"),
-                            };
-                            if !p.maps.names.insert(id, n.0) {
-                                // Defined twice: the slow path reads the file and reports it.
-                                chunk.fallback = true;
-                            }
-                        }
-                        None => chunk.recs.push(Rec::Name { id, pre, comp }),
-                    }
+                    name_rec(&mut chunk, b, p, help, id, pre, comp);
                 }
                 r => push_rec(&mut chunk, r.into()),
             }
@@ -685,23 +718,25 @@ fn parse_chunk<const COLD: bool>(
         let line = &rb.bytes()[pos..line_end];
         chunk.lines += 1;
         let rec = match fast::fast_line(line, &mut chunk.ar) {
-            Some(r) => Some(Ok(Rec::from(r))),
+            Some(r) => Ok(Rec::from(r)),
             None => match fast::decl_line(line, &mut chunk.ar) {
-                Some(d) => Some(Ok(Rec::FastDecl(d))),
-                None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
-                None => Some(parse::parse_line(line, &mut chunk.ar)),
+                Some(d) => Ok(Rec::FastDecl(d)),
+                None => parse::parse_line(line, &mut chunk.ar),
             },
         };
-        if let Some(rec) = rec {
-            match rec {
-                Ok(Rec::Expr { id, e }) if placer.is_some() => {
-                    place::<COLD>(placer.expect("checked"), id, e, &mut chunk);
-                }
-                Ok(r) => push_rec(&mut chunk, r),
-                Err(e) => {
-                    chunk.err = Some((chunk.lines - 1, format!("{} (at byte {})", e.msg, e.at)));
-                    return chunk;
-                }
+        // The metadata is the first line (Lean's reader reads it as nothing else, and refuses it
+        // anywhere else).
+        let first = start == 0 && chunk.lines == 1;
+        match rec {
+            Ok(Rec::Meta(_)) if !first => {
+                chunk.err = Some((chunk.lines - 1, "metadata after the first line".into()));
+                return chunk;
+            }
+            Ok(Rec::Expr { id, e }) if let Some(p) = placer => place::<COLD>(p, id, e, &mut chunk),
+            Ok(r) => push_rec(&mut chunk, r),
+            Err(e) => {
+                chunk.err = Some((chunk.lines - 1, format!("{} (at byte {})", e.msg, e.at)));
+                return chunk;
             }
         }
         pos = line_end + 1;
@@ -709,13 +744,105 @@ fn parse_chunk<const COLD: bool>(
     chunk
 }
 
-/// Keeps a record for the thread interning records in file order; for a declaration, with the
-/// expression lines before its line ([`Chunk::decl_exprs`]).
+/// A name record read by a parser, its string interned (`Comp::Sid`) or a number. While the
+/// thread interning records in file order is behind (`help`), the parser interns the name too
+/// when its prefix is already interned (by any thread), and leaves the rest to that thread.
+#[inline(always)]
+fn name_rec(
+    chunk: &mut Chunk,
+    b: &mut slean_term::Builder<'_>,
+    p: &Placer<'_>,
+    help: bool,
+    id: u64,
+    pre: u64,
+    comp: Comp,
+) {
+    // spec 014 FR21: its prefix is an earlier line's, and its id the next (the slow path reads any
+    // other file, or reports it).
+    chunk.names.refer(pre);
+    if !chunk.names.define(id) || pre >= id {
+        chunk.fallback = true;
+        return;
+    }
+    match p.maps.names.get(pre).filter(|_| help) {
+        Some(prefix) => {
+            let n = match comp {
+                Comp::Sid(s) => b.intern_name(NameView::Str(NameId(prefix), StrId(s))),
+                Comp::Num(v) => b.intern_name(NameView::Num(NameId(prefix), v)),
+                Comp::Str(_) => unreachable!("interned by the caller"),
+            };
+            if !p.maps.names.insert(id, n.0) {
+                // Defined twice: the slow path reads the file and reports it.
+                chunk.fallback = true;
+            }
+        }
+        None => chunk.recs.push(Rec::Name { id, pre, comp }),
+    }
+}
+
+/// Keeps a record for the thread interning records in file order: with the names and levels it
+/// refers to and defines ([`Ids`]), and for a declaration the expression lines before its line
+/// ([`Chunk::decl_exprs`]).
 fn push_rec(chunk: &mut Chunk, r: Rec) {
-    if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
-        chunk.decl_exprs.push(chunk.seen);
+    let (names, levels) = (&mut chunk.names, &mut chunk.levels);
+    match &r {
+        Rec::Name { id, pre, .. } => {
+            names.refer(*pre);
+            chunk.fallback |= !names.define(*id);
+        }
+        Rec::Level { id, l } => {
+            match *l {
+                LRec::Succ(a) => levels.refer(a),
+                LRec::Max(a, b) | LRec::IMax(a, b) => {
+                    levels.refer(a);
+                    levels.refer(b);
+                }
+                LRec::Param(n) => names.refer(n),
+            }
+            chunk.fallback |= !levels.define(*id);
+        }
+        Rec::Decl(_) | Rec::FastDecl(_) => {
+            decl_names(&r, &chunk.ar, |n| names.refer(n));
+            chunk.decl_exprs.push(chunk.seen);
+        }
+        Rec::Expr { .. } | Rec::Meta(_) => {}
     }
     chunk.recs.push(r);
+}
+
+/// Each name a declaration's record refers to.
+fn decl_names(r: &Rec, ar: &Arenas, mut f: impl FnMut(u64)) {
+    let mut each = |c: &CVal, more: &[u64]| {
+        f(c.name);
+        c.lps.iter().chain(more).for_each(|&n| f(n));
+    };
+    match r {
+        Rec::FastDecl(d) => {
+            f(d.name);
+            let (lps, all) = (ar.nums(d.lps), ar.nums(d.all));
+            lps.iter().chain(all).for_each(|&n| f(n));
+        }
+        Rec::Decl(d) => match &**d {
+            DRec::Axiom { cval, .. } | DRec::Quot { cval, .. } => each(cval, &[]),
+            DRec::Def { cval, all, .. }
+            | DRec::Thm { cval, all, .. }
+            | DRec::Opaque { cval, all, .. } => each(cval, all),
+            DRec::Inductive { types, ctors, recs } => {
+                for t in types {
+                    each(&t.cval, &t.all);
+                    each(&t.cval, &t.ctors);
+                }
+                for c in ctors {
+                    each(&c.cval, &[c.induct]);
+                }
+                for r in recs {
+                    each(&r.cval, &r.all);
+                    r.rules.iter().for_each(|x| each(&r.cval, &[x.ctor]));
+                }
+            }
+        },
+        _ => {}
+    }
 }
 
 #[inline]
@@ -729,10 +856,15 @@ fn read_source(
     threads: usize,
     opts: ReadOptions,
 ) -> Result<Export, ExportError> {
-    if let Some(e) = read_fast(src, size, threads, opts) {
-        return Ok(e);
+    let e = match read_fast(src, size, threads, opts) {
+        Some(e) => e,
+        None => read_slow(src, size, threads, !opts.skip_binder_names)?,
+    };
+    // spec 014 FR21: the first line is the metadata.
+    if e.meta.is_none() && size > 0 {
+        return err(Some(1), "the first line is not the export's metadata");
     }
-    read_slow(src, size, threads, !opts.skip_binder_names)
+    Ok(e)
 }
 
 fn chunking(size: u64, threads: usize) -> (u64, usize) {
@@ -801,6 +933,8 @@ fn read_fast_with(
     let mut n: u64 = 0;
     // The export ids of the chunks consumed so far (`n` with every expression held).
     let mut n_all: u64 = 0;
+    // The names and levels defined by them (id 0 is the anonymous name, and level zero).
+    let (mut names, mut levels) = (1u64, 1u64);
     let mut t_parsed = t0;
     let mut t_built = t0;
     // The time the thread interning records in file order spends interning them.
@@ -964,10 +1098,17 @@ fn read_fast_with(
         'chunks: for (k, c, handed) in rx.iter() {
             pending.insert(k, (c, handed));
             while let Some((mut c, handed)) = pending.remove(&consumed) {
-                if bail.load(Ordering::Relaxed) || c.fallback || c.err.is_some() {
+                if bail.load(Ordering::Relaxed)
+                    || c.fallback
+                    || c.err.is_some()
+                    || !c.names.follow(names)
+                    || !c.levels.follow(levels)
+                {
                     bail.store(true, Ordering::Relaxed);
                     break 'chunks;
                 }
+                names += c.names.seen;
+                levels += c.levels.seen;
                 let busy = std::time::Instant::now();
                 let recs = std::mem::take(&mut c.recs);
                 // spec 014 FR21: a declaration refers only to the expressions of earlier lines,
@@ -1099,15 +1240,6 @@ fn read_fast_with(
 /// from export ids and chunk-relative references to store ids. False if a reference is
 /// undefined, or refers to another chunk's literals, or an expression is not held.
 fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<'_>>) -> bool {
-    // Without binder names, the names binders and `let`s give their variables are not kept,
-    // but they must be names.
-    if !c
-        .binder_names
-        .iter()
-        .all(|&x| maps.names.get(u64::from(x)).is_some())
-    {
-        return false;
-    }
     let Some(held) = held else {
         return c.fix.is_empty();
     };
@@ -1527,9 +1659,6 @@ impl<'s, 'm> Load<'s, 'm> {
                 }));
             }
             Rec::Meta(m) => {
-                if self.meta.is_some() {
-                    return Err("more than one meta record".into());
-                }
                 let m = *m;
                 self.meta = Some(Meta {
                     exporter_name: m.exporter_name,
