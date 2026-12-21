@@ -1523,9 +1523,24 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(true)
     }
 
+    /// Lean v4.38 `is_unit_like` (src/kernel/type_checker.cpp): [`Vk::is_unit_like_core`],
+    /// remembered by type for the session (`m_unit_like`, spec 014 FR72). It runs after every
+    /// failing comparison and recurses into the fields' types, so without the memo a structure of
+    /// two fields of a unit-like structure of two fields, and so on n deep, visits 2ⁿ leaves (the
+    /// arena's `perf/unit-like-eta-nested`, n = 22); with it, each type is decided once.
+    fn is_unit_like_type(&mut self, ty: V) -> R<bool> {
+        if let Some(&r) = self.unit_like.get(&ty.0) {
+            return Ok(r);
+        }
+        let r = self.is_unit_like_core(ty)?;
+        self.unit_like.insert(ty.0, r);
+        self.log(super::region::Undo::UnitLike(ty.0));
+        Ok(r)
+    }
+
     /// Lean v4.38 `is_unit_like_core`: `A₁ → ... → Aₙ → I As` where `has_eta(I)` and every
     /// instantiated constructor field is a proposition or itself unit-like.
-    fn is_unit_like_type(&mut self, ty: V) -> R<bool> {
+    fn is_unit_like_core(&mut self, ty: V) -> R<bool> {
         let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let res = (|| -> R<bool> {
             let mut cur = self.whnf(ty)?;
