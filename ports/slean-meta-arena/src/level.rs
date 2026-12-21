@@ -975,8 +975,12 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
     loop {
         let ps = chk.ctx.mctx_mut().take_postponed();
         let n = ps.len();
-        for (lhs, rhs) in ps {
-            if !is_level_def_eq(chk, lhs, rhs)? {
+        for p in ps {
+            // `withReader (fun ctx => { ctx with defEqCtx? := p.ctx? })`
+            let outer = std::mem::replace(&mut chk.ctx.mctx_mut().def_eq_ctx, p.ctx);
+            let r = is_level_def_eq(chk, p.lhs, p.rhs);
+            chk.ctx.mctx_mut().def_eq_ctx = outer;
+            if !r? {
                 return Ok(false);
             }
         }
