@@ -414,6 +414,7 @@ impl LString {
     }
 
     /// The length in characters (`String.length`).
+    #[inline]
     pub fn utf8_len(&self) -> usize {
         self.check();
         // SAFETY: a string object's header field.
@@ -442,6 +443,7 @@ impl LString {
     }
 
     /// Whether `String.markLinear` marked the string (its header's linear bit).
+    #[inline]
     pub fn is_marked_linear(&self) -> bool {
         self.check();
         marked_linear(&self.obj)
@@ -515,6 +517,7 @@ impl LString {
 
     /// `s.push c` (`lean_string_push`): in place when exclusive with room for any character,
     /// else `reserve(5)` first.
+    #[inline]
     pub fn push(self, c: char) -> LString {
         self.check();
         let mut buf = [0u8; 4];
@@ -529,6 +532,7 @@ impl LString {
     }
 
     /// `s ++ t` (`lean_string_append`): `reserve` for the new bytes, then in place.
+    #[inline]
     pub fn append(self, t: &str) -> LString {
         self.check();
         self.reserve(t.len()).append_in_place(t, char_len(t))
@@ -579,11 +583,13 @@ impl Value for Nat {
 }
 
 impl Nat {
+    #[inline]
     pub fn small(n: usize) -> Nat {
         Nat { obj: Obj::boxed(n) }
     }
 
     /// The value when it fits a boxed scalar.
+    #[inline]
     pub fn to_small(&self) -> Option<usize> {
         self.obj.unbox()
     }

@@ -84,6 +84,7 @@ pub struct Io<'a>(PhantomData<&'a ()>);
 
 impl Io<'_> {
     /// The `EIO` handle of code that runs in `IO` itself (a program's `main`): it has no context.
+    #[inline]
     pub fn new() -> Self {
         Io(PhantomData)
     }
@@ -147,6 +148,7 @@ pub struct AbiArgs {
 
 impl AbiArgs {
     #[doc(hidden)]
+    #[inline]
     pub fn new() -> AbiArgs {
         AbiArgs {
             buf: [std::ptr::null_mut(); MAX_HANDLE_ARGS],
@@ -154,6 +156,7 @@ impl AbiArgs {
         }
     }
     #[doc(hidden)]
+    #[inline]
     pub fn as_slice(&self) -> &[*mut lean_object] {
         &self.buf[..self.len]
     }

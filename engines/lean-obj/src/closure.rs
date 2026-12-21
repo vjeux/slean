@@ -70,6 +70,7 @@ fn class() -> *mut lean_external_class {
 /// argument of [`Closure::from_fn_with`]'s closures): an `Fn` shared across threads, which nothing
 /// changes once made, its Lean values being the closure's other fixed arguments (spec 044 FR19: a
 /// base's walk passes over it). A thread-local closure's ([`Closure::from_fn_local`]) is not one.
+#[inline]
 pub fn is_function_box(o: &Obj) -> bool {
     if o.tag() != Some(slean_rt::lean::LeanExternal) {
         return false;
@@ -225,6 +226,7 @@ macro_rules! zst_trampolines {
 /// start): the addresses are taken once, sorted, and an address outside their range is answered
 /// with two comparisons (the oracle, Dec 18: an array of fourteen addresses built at each call
 /// cost 13 M instructions of every `lean` start).
+#[inline]
 pub fn is_unboxed_trampoline(fun: usize) -> bool {
     let (sorted, lo, hi) = unboxed_trampolines();
     fun >= *lo && fun <= *hi && sorted.binary_search(&fun).is_ok()
@@ -642,12 +644,14 @@ impl Closure {
     }
 
     /// `f a`, allocating no argument vector (`lean_apply_1`).
+    #[inline]
     pub fn apply1(&self, a: Obj) -> Obj {
         // SAFETY: `lean_apply_1` consumes the closure reference and the argument.
         unsafe { Obj::from_raw(lean_apply_1(self.0.clone().into_raw(), a.into_raw())) }
     }
 
     /// `f a b` (`lean_apply_2`).
+    #[inline]
     pub fn apply2(&self, a: Obj, b: Obj) -> Obj {
         // SAFETY: `lean_apply_2` consumes the closure reference and the arguments.
         unsafe {
@@ -660,6 +664,7 @@ impl Closure {
     }
 
     /// `f a b c` (`lean_apply_3`).
+    #[inline]
     pub fn apply3(&self, a: Obj, b: Obj, c: Obj) -> Obj {
         // SAFETY: `lean_apply_3` consumes the closure reference and the arguments.
         unsafe {
@@ -673,6 +678,7 @@ impl Closure {
     }
 
     /// `f a b c d` (`lean_apply_4`).
+    #[inline]
     pub fn apply4(&self, a: Obj, b: Obj, c: Obj, d: Obj) -> Obj {
         // SAFETY: `lean_apply_4` consumes the closure reference and the arguments.
         unsafe {
@@ -718,6 +724,7 @@ pub fn est_out(r: Result<Obj, Obj>) -> Obj {
 
 /// Decodes an `EStateM.Result` (`ok [value, state]`, tag 0, or `error [exception, state]`, tag 1;
 /// spec 016): the value or exception, and the next state.
+#[inline]
 pub fn decode_estate_result(r: Obj) -> (Result<Obj, Obj>, Obj) {
     let c = r.ctor().expect("EStateM.Result: a constructor object");
     assert!(
