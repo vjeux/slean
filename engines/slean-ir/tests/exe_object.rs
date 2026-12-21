@@ -354,6 +354,96 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR11: `classify`'s matches on `0` and `1` read the closed terms `Int.ofNat 0` and
+/// `Int.ofNat 1`; those reads are the literals: no code of the object reads the constants' once
+/// cells (only their own initializers do), and the program prints what the C-built one prints.
+#[test]
+fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-scalar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"scpkg\"\ndefaultTargets = [\"tsc\"]\n\n[[lean_exe]]\nname = \"tsc\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "def classify : Int → Nat\n  \
+           | 0 => 10\n  \
+           | 1 => 20\n  \
+           | _ => 30\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 2000\n  \
+           let mut c := 0\n  \
+           for i in [0:n] do\n    \
+             c := c + classify ((Int.ofNat i) % 3 - 1)\n  \
+           IO.println s!\"{c}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    {
+        use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+        let bytes = std::fs::read(&object).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let readers: Vec<String> = file
+            .sections()
+            .flat_map(|sec| sec.relocations().map(|(at, r)| (at, r)).collect::<Vec<_>>())
+            .filter_map(|(at, r)| {
+                let RelocationTarget::Symbol(i) = r.target() else {
+                    return None;
+                };
+                let target = file.symbol_by_index(i).ok()?.name().ok()?.to_string();
+                if !target.contains("_slean_once_") || !target.contains("classify") {
+                    return None;
+                }
+                let from = file
+                    .symbols()
+                    .filter(|s| s.kind() == object::SymbolKind::Text && s.address() <= at)
+                    .max_by_key(|s| s.address())?;
+                Some(format!("{} -> {target}", from.name().ok()?))
+            })
+            .filter(|r| !r.starts_with("_init_"))
+            .collect();
+        assert!(
+            readers.is_empty(),
+            "reads of classify's constants: {readers:?}"
+        );
+    }
+    let exe = dir.join("tsc");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tsc");
+    for args in [&[][..], &["301"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
 /// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
 /// through the boxed wrapper its module defines (a partial application).

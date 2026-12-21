@@ -1173,6 +1173,14 @@ fn compile_module_with(
     // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
     // its callee specialized on it: before inlining (which may move the closure out of sight, into
     // a loop's state) and after it (which brings such calls from other modules).
+    // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
+    // that literal.
+    for d in funcs.iter_mut() {
+        if let Some(rw) = crate::conv::scalar_const::fold(d, &|f: &Name| env.decl(f)) {
+            *d = Arc::new(rw);
+            overlay_decls.insert(d.name().clone(), d.clone());
+        }
+    }
     let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
     if executable {
         closure_specialize(&mut funcs, &mut overlay_decls, &mut closure_copies, &*env);

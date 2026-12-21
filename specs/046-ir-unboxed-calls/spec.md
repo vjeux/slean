@@ -34,6 +34,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 - **FR8 — Same behavior.** With every requirement above applied, compiled code MUST produce the results, output and errors interpreter mode produces (spec 015 FR1), and no more heartbeats than Lean charges (spec 015 FR2).
 - **FR9 — Measured.** *(review)* Each step's commit MUST carry same-box before/after numbers: callgrind instructions and `perf stat` cycles and wall of lean-bench's `native-runtime` and of the unboxed-calls micro-suite (one executable per pattern: `MProd` loop state, scalar structure arguments and results, a known closure through `foldl`, `Option`, `Except`, `StateM` and `IO` results), against the previous step and stock Lean.
 - **FR10 — Calls in tail position are jumps.** Where Cranelift's `tail` calling convention passes register arguments, returns one value and preserves registers exactly as the platform's C convention does (x86-64 System V), a compiled Lean function whose arguments all fit in registers MUST take it, and a function's last instruction `let x := f ys; ret x` MUST be a jump (`return_call`) when `f` is such a function called directly, or a closure the call saturates whose code takes at most six arguments (its fixed arguments and `ys`, released as `lean_apply_<n>` releases them; through one helper of the unit per argument count, which dispatches on the closure, so that each site is a jump); not from a function holding stack constructors, nor where heartbeats are charged after the call. A chain of such calls, mutual recursion and chains of continuations included, MUST run in constant stack, as Lean's C does under a C compiler.
+- **FR11 — Scalar constants.** A read of a constant (a declaration without parameters, such as a closed term) whose value is a small scalar built from literals (small `Nat` literals and `Int.ofNat` of them up to `INT_MAX`, whose box is the `Nat` literal's) MUST be that literal where it is read, in every mode: no once cell, cell address or initializer address is needed there.
 
 ## Verification plan
 
@@ -49,6 +50,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 | FR8 | `oracle lean-tests`; `review: interpreter and compiled results compared on the micro-suite` | integration, review |
 | FR9 | `review: numbers in each commit message` | review |
 | FR10 | `slean-ir tail_conv_is_system_v_for_register_arguments`, `mutual_tail_calls_run_in_constant_stack`, `closure_tail_calls_run_in_constant_stack` | unit, integration |
+| FR11 | slean-ir `scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones` | integration |
 
 ## Decision log
 
