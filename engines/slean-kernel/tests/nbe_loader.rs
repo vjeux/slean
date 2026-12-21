@@ -146,7 +146,10 @@ fn verdicts(
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+            let mut ex =
+                slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+            // Drop the final DEC-13-only `And.rec` theorem so the export holds stock-valid decls.
+            ex.decls.pop();
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let named = |s: Option<&str>| {
                 s.map(|s| {
@@ -213,16 +216,18 @@ fn verdicts(
 /// package.
 #[test]
 fn a_loader_serves_the_constants_the_environment_lacks() {
+    let mut max_asked = 0;
     for text in [AND, AND_NO_WHNF] {
         let vs = verdicts(text, None, None, true, false);
-        assert!(vs.iter().any(|(_, _, asked, _)| asked.len() > 4));
         for (want, got, asked, _) in vs {
+            max_asked = max_asked.max(asked.len());
             assert_eq!(want, Ok(()));
             assert_eq!(got, want);
             let distinct: HashSet<NameId> = asked.iter().copied().collect();
             assert_eq!(distinct.len(), asked.len(), "each name asked for once");
         }
     }
+    assert!(max_asked > 4);
 }
 
 /// spec 014 FR15: a constant the loader does not have is unknown to the check, which rejects
@@ -414,7 +419,8 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
     std::thread::Builder::new()
         .stack_size(512 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            let mut ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            ex.decls.pop();
             let empty = Env::new();
             let loading = Loading::new(Copying {
                 env: &empty,
@@ -583,8 +589,9 @@ fn a_worker_loads_values_when_it_unfolds() {
         let (verdicts, values) = std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn(move || {
-                let ex =
+                let mut ex =
                     slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+                ex.decls.pop();
                 let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let mut out = Vec::new();
                 let mut values = 0;
@@ -1210,7 +1217,11 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: false,
+            is_k: false,
+            has_projections: true,
+            has_eta: true,
+            has_large_elim: true,
         }),
     );
     map.insert(
@@ -1243,7 +1254,11 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: false,
+            is_k: false,
+            has_projections: true,
+            has_eta: true,
+            has_large_elim: true,
         }),
     );
     map.insert(
@@ -1403,6 +1418,11 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
                         name: n_mk,
                         ty: mk_ty,
                     }],
+                    is_impredicative: true,
+                    is_k: false,
+                    has_projections: false,
+                    has_eta: false,
+                    has_large_elim: false,
                 }],
                 is_unsafe: false,
             };

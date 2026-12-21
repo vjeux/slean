@@ -302,6 +302,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
                 | ExprView::NatSmall(_)
                 | ExprView::NatBig(_)
                 | ExprView::Str(_)
+                | ExprView::ByteArray(_)
                 | ExprView::BVar(_)
                 | ExprView::MVar(_) => return Ok(cur),
                 ExprView::FVar(_) => {
@@ -446,13 +447,14 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
 
     /// Syntactic `Proj(s, idx, inner)` reduction preserving `MData` in the projected field.
     fn reduce_proj_syntactic(&mut self, s: NameId, idx: u32, inner: ExprId) -> R<Option<ExprId>> {
-        let mut w = self.whnf(inner)?;
-        if matches!(self.vk.st.expr_view(w), ExprView::Str(_))
+        let w = self.whnf(inner)?;
+        if let ExprView::Str(sid) = self.vk.st.expr_view(w)
+            && idx == 0
             && s == self.vk.names.string
             && self.vk.builtins().string
         {
-            w = self.str_lit_to_ctor_expr(w)?;
-            w = self.whnf(w)?;
+            let bytes = self.vk.st.str(sid).as_bytes().to_vec();
+            return Ok(Some(self.vk.st.mk_byte_array_lit(&bytes)));
         }
         let (wh, wargs) = self.split_app_spine(w);
         if let ExprView::Const(ctor, _) = self.vk.st.expr_view(wh) {
@@ -487,14 +489,6 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         })
     }
 
-    fn str_lit_to_ctor_expr(&mut self, e: ExprId) -> R<ExprId> {
-        self.run(|s| {
-            let v = s.value(e)?;
-            let c = s.vk.str_to_ctor(v)?;
-            s.term(c)
-        })
-    }
-
     fn is_prop_expr(&mut self, e: ExprId) -> R<bool> {
         self.run(|s| {
             let v = s.value(e)?;
@@ -511,6 +505,16 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         ls: LevelsId,
         args: &[ExprId],
     ) -> R<Option<ExprId>> {
+        if r.rules.is_empty() {
+            return Ok(None);
+        }
+        let Some(induct) = self.vk.major_induct(r) else {
+            return Ok(None);
+        };
+        self.vk.ensure_const(induct)?;
+        if !matches!(self.vk.decl(induct), Some(ConstantInfo::Induct(iv)) if iv.has_large_elim) {
+            return Ok(None);
+        }
         let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
         if major_idx >= args.len() {
             return Ok(None);
@@ -524,13 +528,11 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         if r.k {
             major = self.ctor_when_k_syntactic(r, major)?;
         }
-        major = self.whnf(major)?;
-        if !matches!(
-            self.vk.st.expr_view(major),
-            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
-        ) && let Some(induct) = self.vk.major_induct(r)
-        {
-            major = self.ctor_when_structure_syntactic(induct, major)?;
+        // spec 036 FR3: Lean v4.37+/v4.38 (`src/kernel/inductive.h:109`, GitHub #25): do not
+        // `whnf` a proof major premise before recursor reduction.
+        let mt = self.infer(major)?;
+        if !self.is_prop_expr(mt)? {
+            major = self.whnf(major)?;
         }
         let mut nat_pred: Option<Option<ExprId>> = None;
         match self.vk.st.expr_view(major) {
@@ -556,14 +558,9 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
                     nat_pred = Some(Some(self.vk.st.mk_nat_lit(&pred)));
                 }
             }
-            ExprView::Str(_) => {
-                if !self.vk.builtins().string {
-                    return Ok(None);
-                }
-                let c = self.str_lit_to_ctor_expr(major)?;
-                major = self.whnf(c)?;
+            _ => {
+                major = self.ctor_when_structure_syntactic(r, induct, major)?;
             }
-            _ => {}
         }
         let (ctor, fields): (NameId, smallvec::SmallVec<[ExprId; 8]>) = match nat_pred {
             Some(None) => (self.vk.names.nat_zero, smallvec::SmallVec::new()),
@@ -627,7 +624,12 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         Ok(new_ctor)
     }
 
-    fn ctor_when_structure_syntactic(&mut self, induct: NameId, e: ExprId) -> R<ExprId> {
+    fn ctor_when_structure_syntactic(
+        &mut self,
+        _r: &slean_term::decl::RecursorVal,
+        induct: NameId,
+        e: ExprId,
+    ) -> R<ExprId> {
         self.vk.ensure_const(induct)?;
         let Some((ctor, np, nf)) = self
             .vk
@@ -649,7 +651,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         let ExprView::Const(i, ls) = self.vk.st.expr_view(th) else {
             return Ok(e);
         };
-        if i != induct || self.is_prop_expr(e_type)? {
+        if i != induct {
             return Ok(e);
         }
         let c = self.vk.st.mk_const(ctor, ls);

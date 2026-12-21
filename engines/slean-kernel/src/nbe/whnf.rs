@@ -39,6 +39,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !m.is_none() {
             return Ok(m);
         }
+        self.whnf_core_fill(v)
+    }
+
+    /// [`Vk::whnf_core`] of a value whose memo has none: out of line, so that the callers' code
+    /// keeps only the tag and memo tests.
+    #[inline(never)]
+    fn whnf_core_fill(&mut self, v: V) -> R<V> {
+        self.count_step()?;
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         self.memo_mut(v).whnf_core = r;
@@ -209,6 +217,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(m);
         }
         stat!(self.whnf_misses);
+        self.count_step()?;
         self.guard()?;
         // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
         // (Only where regions open: below, nothing is rolled back to forget.)
@@ -255,6 +264,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The values the loop passes through: they all have the same normal form.
         let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
+            self.count_step()?;
             let t1 = match self.whnf_core(t) {
                 Ok(x) => x,
                 Err(e) => {

@@ -2543,3 +2543,76 @@ fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
         "Query::Check must not poison Memo::checked for lambda with Sort u domain"
     );
 }
+
+/// spec 014 FR20: an inductive type or constructor whose type contains a loose bound variable
+/// must be rejected cleanly by `check_no_mvar_no_fvar`, matching stock Lean's kernel.
+#[test]
+fn inductive_with_loose_bvar_is_rejected() {
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
+    use slean_kernel::nbe::{Buffers, Worker};
+    use slean_term::{BinderInfo, LevelId};
+
+    let store = Store::new();
+    let (n_bad, n_mk, bad_ty, good_ty, bad_ctor_ty) = {
+        let mut b = store.builder();
+        let n_bad = b.mk_name_str(NameId::ANONYMOUS, "BadLoose");
+        let n_mk = b.mk_name_str(n_bad, "mk");
+        let prop = b.mk_sort(LevelId::ZERO);
+        let bv0 = b.mk_bvar(0);
+        let bad_ty = b.mk_pi(NameId::ANONYMOUS, bv0, prop, BinderInfo::Default);
+        let bad_ctor_ty = b.mk_pi(NameId::ANONYMOUS, bv0, bv0, BinderInfo::Default);
+        (n_bad, n_mk, bad_ty, prop, bad_ctor_ty)
+    };
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+
+    let cases = [
+        IndDecl {
+            lparams: vec![],
+            nparams: 0,
+            types: vec![IndType {
+                name: n_bad,
+                ty: bad_ty,
+                ctors: vec![],
+                is_impredicative: false,
+                is_k: false,
+                has_projections: false,
+                has_eta: false,
+                has_large_elim: true,
+            }],
+            is_unsafe: false,
+        },
+        IndDecl {
+            lparams: vec![],
+            nparams: 0,
+            types: vec![IndType {
+                name: n_bad,
+                ty: good_ty,
+                ctors: vec![IndCtor {
+                    name: n_mk,
+                    ty: bad_ctor_ty,
+                }],
+                is_impredicative: false,
+                is_k: false,
+                has_projections: false,
+                has_eta: false,
+                has_large_elim: true,
+            }],
+            is_unsafe: false,
+        },
+    ];
+    for decl in cases {
+        let mut w: Worker<'_, true, false, NoLoader> =
+            Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+        let err = w
+            .add_inductive_decoded(|_| decl)
+            .expect_err("loose bvar in inductive declaration must be rejected");
+        assert!(
+            err.msg.contains("loose bound variable"),
+            "unexpected error: {}",
+            err.msg
+        );
+    }
+}

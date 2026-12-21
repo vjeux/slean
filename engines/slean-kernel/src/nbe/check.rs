@@ -43,10 +43,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
         let t = self.check_node(v)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
-        // for that declaration alone, and a query skips universe-parameter scope checks
-        // (`check_level` returns early when `self.query` is true), so neither may write
-        // `Memo::checked` (spec 014 FR15, FR20).
-        if !self.query && self.mode_uses == mode_mark {
+        // for that declaration alone. A query skips universe-parameter scope checks (`check_level`
+        // returns early when `self.query` is true), so it may cache `mm.ty` (preserving `let`
+        // bindings in `Kernel.check`'s inferred types) but must never write `Memo::checked`
+        // (spec 014 FR15, FR20, FR29).
+        if self.mode_uses == mode_mark {
+            let query = self.query;
             let tag = if self.scoped == mark {
                 LevelsId::EMPTY.0
             } else {
@@ -56,7 +58,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if mm.ty.is_none() {
                 mm.ty = t;
             }
-            mm.checked = tag;
+            if !query {
+                mm.checked = tag;
+            }
         }
         Ok(t)
     }
