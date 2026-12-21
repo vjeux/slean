@@ -84,6 +84,7 @@ mod repl_serve_mem;
 mod rt;
 mod scoreboard;
 mod send_sync_check;
+mod session_stress;
 mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;
@@ -157,6 +158,7 @@ fn usage() -> String {
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_smoke::USAGE,
+        session_stress::USAGE,
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
@@ -254,6 +256,7 @@ fn main() {
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
+        Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
