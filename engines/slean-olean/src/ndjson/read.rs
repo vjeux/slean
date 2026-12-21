@@ -794,7 +794,7 @@ fn read_fast_with(
     } else {
         size / 1024
     };
-    store.reserve_index(names as usize, (size / 8192) as usize);
+    store.reserve_index(names as usize, (size / 8192) as usize, 0);
     // The shortest expression line (`{"bvar":0,"ie":5}` and a newline) has 18 bytes:
     // an over-estimate of the expression count, for one contiguous block.
     let reserve = (size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1;

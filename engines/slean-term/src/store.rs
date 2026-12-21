@@ -731,11 +731,16 @@ impl Store {
         self.data.exprs.move_to_file(upto)
     }
 
-    /// Makes room in the index for about `names` names and `strs` strings, spread over the
-    /// shards, so that interning that many grows no table (an export's reader knows roughly how
-    /// many from its size).
-    pub fn reserve_index(&self, names: usize, strs: usize) {
+    /// Makes room in the index for about `names` names, `strs` strings and `exprs` expressions,
+    /// spread over the shards, so that interning that many grows no table (an export's reader
+    /// knows roughly how many from its size, a package merge from its module packs' rows).
+    pub fn reserve_index(&self, names: usize, strs: usize, exprs: usize) {
         let d = &self.data;
+        for shard in self.index[K_EXPR].iter() {
+            shard
+                .lock()
+                .reserve(exprs / SHARDS + 1, |&id| d.exprs.get(id).hash());
+        }
         for shard in self.index[K_NAME].iter() {
             shard
                 .lock()
