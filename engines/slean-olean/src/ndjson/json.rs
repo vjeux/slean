@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 /// A parse error inside one line.
 #[derive(Debug, Clone)]
@@ -256,9 +257,11 @@ impl<'a> P<'a> {
     }
 
     /// Starts reading an object.
-    pub fn obj(&mut self) -> JResult<Obj> {
+    pub fn obj(&mut self) -> JResult<Obj<'a>> {
         self.eat(b'{')?;
-        Ok(Obj { first: true })
+        Ok(Obj {
+            keys: BTreeSet::new(),
+        })
     }
 
     /// Starts reading an array.
@@ -294,17 +297,34 @@ impl<'a> P<'a> {
                     self.err("expected a value")
                 }
             }
-            b'-' | b'0'..=b'9' => {
-                self.i += 1;
-                while self.s.get(self.i).is_some_and(|c| {
-                    c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-')
-                }) {
-                    self.i += 1;
-                }
-                Ok(())
-            }
+            b'-' | b'0'..=b'9' => self.number(),
             _ => self.err("expected a value"),
         }
+    }
+
+    /// Skips a number, of JSON's grammar.
+    fn number(&mut self) -> JResult<()> {
+        let next = |p: &Self| p.s.get(p.i).copied();
+        if next(self) == Some(b'-') {
+            self.i += 1;
+        }
+        if next(self) == Some(b'0') {
+            self.i += 1;
+        } else {
+            self.digits()?;
+        }
+        if next(self) == Some(b'.') {
+            self.i += 1;
+            self.digits()?;
+        }
+        if matches!(next(self), Some(b'e' | b'E')) {
+            self.i += 1;
+            if matches!(next(self), Some(b'+' | b'-')) {
+                self.i += 1;
+            }
+            self.digits()?;
+        }
+        Ok(())
     }
 
     /// Reads an array of non-negative integers into `out`.
@@ -317,17 +337,18 @@ impl<'a> P<'a> {
     }
 }
 
-pub struct Obj {
-    first: bool,
+/// An object being read, and the keys read so far: Lean's JSON reader refuses an object that
+/// repeats one.
+pub struct Obj<'a> {
+    keys: BTreeSet<Cow<'a, str>>,
 }
 
-impl Obj {
+impl<'a> Obj<'a> {
     /// The next key, or `None` at the end of the object.
     #[inline]
-    pub fn next_key<'a>(&mut self, p: &mut P<'a>) -> JResult<Option<Cow<'a, str>>> {
+    pub fn next_key(&mut self, p: &mut P<'a>) -> JResult<Option<Cow<'a, str>>> {
         let c = p.peek();
-        if self.first {
-            self.first = false;
+        if self.keys.is_empty() {
             if c == b'}' {
                 p.i += 1;
                 return Ok(None);
@@ -341,6 +362,9 @@ impl Obj {
             return p.err("expected ',' or '}'");
         }
         let k = p.string()?;
+        if !self.keys.insert(k.clone()) {
+            return p.err(format!("duplicate object key {k:?}"));
+        }
         p.eat(b':')?;
         Ok(Some(k))
     }
@@ -407,5 +431,34 @@ mod tests {
         assert!(P::new(b"1.5").u64().is_err());
         assert!(P::new(b"99999999999999999999").u64().is_err());
         assert!(P::new(br#""abc"#).string().is_err());
+        let skipped = |text: &str| {
+            let mut p = P::new(text.as_bytes());
+            p.skip().is_ok() && p.at_end()
+        };
+        for good in [
+            "0",
+            "-0",
+            "12",
+            "1.50",
+            "-1e9",
+            "2E-3",
+            "0.1e+07",
+            r#"{"a":{"b":1},"b":[]}"#,
+        ] {
+            assert!(skipped(good), "{good}");
+        }
+        for bad in [
+            "-",
+            "01",
+            "1.",
+            ".5",
+            "1.2.3",
+            "1e",
+            "+1",
+            "1-2",
+            r#"{"a":1,"a":2}"#,
+        ] {
+            assert!(!skipped(bad), "{bad}");
+        }
     }
 }
