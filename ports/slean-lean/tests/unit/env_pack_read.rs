@@ -433,7 +433,17 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let dir = std::env::temp_dir().join(format!("slean-pack-ahead-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let Some(path) = core_pack(&dir) else {
+    // A pack no other test makes: a module's parts are kept for the process by the pack's content,
+    // and a test reading the same core pack concurrently had kept Init.Coe's whole chain, which the
+    // build ahead then found built (1 run of 3).
+    let Some(path) = core_pack_of(
+        &dir,
+        &[
+            ("Init.Prelude", "Init/Prelude"),
+            ("Init.Coe", "Init/Coe"),
+            ("Init.Notation", "Init/Notation"),
+        ],
+    ) else {
         eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
