@@ -33,10 +33,6 @@ static N_FORMAT_INDENT: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name("format.indent"));
 static N_FORMAT_UNICODE: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name("format.unicode"));
-/// `_inPattern`.
-pub fn in_pattern_name() -> &'static Name {
-    N_IN_PATTERN.get()
-}
 pub fn name(s: &str) -> Name {
     s.split('.')
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))

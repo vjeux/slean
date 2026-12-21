@@ -388,10 +388,6 @@ pub fn count_digits_loop(n: Nat, digits: Nat) -> Nat {
 pub fn dec_eq_json_number(a: &JsonNumber, b: &JsonNumber) -> bool {
     a.mantissa() == b.mantissa() && a.exponent() == b.exponent()
 }
-/// `instDecidableEqJsonNumber a b`.
-pub fn inst_dec_eq_json_number(a: &JsonNumber, b: &JsonNumber) -> bool {
-    dec_eq_json_number(a, b)
-}
 closed_inst!(
     /// `instHashableJsonNumber`: `⟨instHashableJsonNumber.hash⟩`.
     inst_hashable_json_number,
@@ -677,10 +673,6 @@ closed_inst!(
 #[lean_obj::lean_export("Lean.Json.instOfNat")]
 pub fn inst_of_nat(n: Nat) -> Json {
     Json::num(from_nat(n))
-}
-/// `instInhabitedJson`: `Json.null`.
-pub fn inst_inhabited_json() -> Json {
-    Json::null()
 }
 /// `Json.instCoeArrayStructured`'s `Structured.arr`.
 #[lean_obj::lean_export("Lean.Json.instCoeArrayStructured._lam_0")]
@@ -1391,10 +1383,6 @@ closed_inst!(
 fn pop_arr<T: Value>(mut xs: LArray<T>) -> LArray<T> {
     xs.make_mut().pop();
     xs
-}
-/// `instInhabitedJson.default`: `Json.null`.
-pub fn inst_inhabited_json_default() -> Json {
-    Json::null()
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

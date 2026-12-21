@@ -449,10 +449,6 @@ pub fn traverser_from_syntax(stx: Syntax) -> Traverser {
         LArray::from_vec(Vec::new()),
     )
 }
-/// `Syntax.Traverser.setCur t stx`.
-pub fn traverser_set_cur(t: Traverser, stx: Syntax) -> Traverser {
-    t.with_cur(stx)
-}
 fn down_u(t: Traverser, idx: usize) -> Traverser {
     let cur = t.cur().clone();
     let (parents, idxs) = (t.parents().clone(), t.idxs().clone());

@@ -1209,7 +1209,6 @@ pub fn gen_v_cs(
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
-    use super::*;
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.mvcgen",
@@ -1237,12 +1236,6 @@ pub mod exports {
     ) -> crate::tactic::runtime::TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_mvcgen_hint(t, &stx)
-    }
-
-    pub fn patch_vc_alt_into_case_tactic(
-        alt: lean_types::init::prelude::TSyntax,
-    ) -> lean_types::init::prelude::TSyntax {
-        lean_types::init::prelude::TSyntax::mk(super::patch_vc_alt_into_case_tactic(alt.raw()))
     }
 }
 

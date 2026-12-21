@@ -1271,44 +1271,6 @@ pub fn with_binding_body_unused_name<T>(
     with_binding_body_prime(m, n, move |m, fvar| mk_annotated_ident(m, n2, fvar), d)
 }
 
-/// `withLetBody x`: a let declaration for the binder, then `x` on the body.
-pub fn with_let_body<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
-    use crate::meta::basic::MetaOps;
-    let e = get_expr(m);
-    let ExprView::LetE {
-        decl_name,
-        r#type,
-        value,
-        body,
-        nondep,
-    } = e.view()
-    else {
-        return x(m);
-    };
-    let (n, t, v, b, nd) = (
-        decl_name.clone(),
-        r#type.clone(),
-        value.clone(),
-        body.clone(),
-        nondep,
-    );
-    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
-    let lctx = crate::meta::imports::local_context_mk_let_decl(
-        lctx(m),
-        fvar_id.clone(),
-        n,
-        t.clone(),
-        v,
-        nd,
-        0,
-    );
-    let fvar = Expr::fvar(fvar_id);
-    with_new_decl(m, lctx, fvar, t, |m, fvar| {
-        let b = slean_leanobj::instantiate::instantiate1(&b, &fvar);
-        descend(m, b, 2, x)
-    })
-}
-
 /// `Meta.withLetDecl n t v k (nondep)` for a DelabM continuation.
 pub fn with_let_decl<T>(
     m: &mut DelabM<'_>,

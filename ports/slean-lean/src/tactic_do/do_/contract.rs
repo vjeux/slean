@@ -1088,14 +1088,6 @@ pub mod exports {
         super::elab_do_assertion(m, stx.raw(), dec)
     }
 
-    pub fn get_path(s: Syntax, p: &lean_types::List<lean_obj::Nat>) -> Syntax {
-        let p: Vec<usize> = p
-            .iter()
-            .map(|n| n.to_small().unwrap_or(usize::MAX))
-            .collect();
-        super::get_path(&s, &p)
-    }
-
     /// Report the experimental status of each contract clause the notice carries, in a slight
     /// command-level misuse of a `contractDeclVal` node. Does not change the environment.
     #[lean_obj::builtin_command_elab(

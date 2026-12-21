@@ -1031,13 +1031,6 @@ pub fn throw_error_at_elab_store_trace_as(msg: Obj, ctx: &Obj, s: &Obj) -> Obj {
     ])
 }
 
-/// Specializations plugins compiled by slean reuse from Lean's specialization cache, so slean
-/// exports them whatever else references them (spec 016 keeps an internal export a Rust string
-/// names): tests/misc_dir/plugin's `SnakeLinter` calls the first.
-pub const PLUGIN_ABI: &[&str] = &[
-    "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18",
-];
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

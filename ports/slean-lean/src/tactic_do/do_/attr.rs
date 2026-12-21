@@ -1523,9 +1523,6 @@ pub fn do_mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
 
 pub mod exports {
     use super::*;
-    pub use super::{
-        do_mk_spec_ext_export, do_mk_spec_ext_finalize, mk_spec_ext_export, mk_spec_ext_finalize,
-    };
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.insert")]
     pub fn do_spec_theorems_insert(
@@ -1597,16 +1594,6 @@ pub mod exports {
         super::is_spec_invariant_type(&env, ty)
     }
 
-    pub fn do_mk_spec_theorem(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        proof: DoSpecAttrSpecProof,
-        prio: Nat,
-    ) -> MetaResult<DoSpecAttrSpecTheorem> {
-        crate::tactic_do::util::init();
-        super::do_mk_spec_theorem(m, &ty, proof, &prio)
-    }
-
     pub fn do_mk_spec_theorem_from_local(
         m: &mut MetaM<'_>,
         fvar: FVarId,
@@ -1616,8 +1603,6 @@ pub mod exports {
         super::do_mk_spec_theorem_from_local(m, &fvar, &prio)
     }
 
-    use lean_types::Prod;
-
     pub fn count_bvar_dependent_mvars(
         m: &mut MetaM<'_>,
         xs: &LArray<Expr>,
@@ -1625,26 +1610,6 @@ pub mod exports {
     ) -> MetaResult<Nat> {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         Ok(Nat::small(super::count_bvar_dependent_mvars(m, &xs, e)?))
-    }
-
-    pub fn eta_expand_eq_pattern(pattern: Pattern, eq_ty: Expr) -> Prod<Pattern, Nat> {
-        let (p, k) = super::eta_expand_eq_pattern(&pattern, &eq_ty);
-        Prod::new(p, Nat::small(k))
-    }
-
-    pub fn has_overlap_hypothesis(e: Expr) -> bool {
-        super::has_overlap_hypothesis(&e)
-    }
-
-    pub fn mk_spec_theorem(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        proof: VCGenSpecAttrSpecProof,
-        prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
-        Ok(LOption::from_option(super::mk_spec_theorem(
-            m, &ty, proof, &prio,
-        )?))
     }
 }
 

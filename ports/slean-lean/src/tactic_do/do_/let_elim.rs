@@ -527,15 +527,6 @@ pub mod exports {
     pub fn uses_add(a: Uses, b: Uses) -> Uses {
         super::uses_add(a, b)
     }
-
-    pub fn ok_to_dup(e: &Expr) -> bool {
-        super::ok_to_dup(e)
-    }
-
-    pub fn elim_lets(m: &mut MetaM<'_>, mvar: MVarId, elim_trivial: bool) -> MetaResult<MVarId> {
-        crate::tactic_do::util::init();
-        super::elim_lets(m, &mvar, elim_trivial)
-    }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
