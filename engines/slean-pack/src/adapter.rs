@@ -1744,6 +1744,9 @@ mod tests {
                 extra,
                 consts: (0, 1),
                 module: 0,
+                const_trie: 0,
+                extra_const_trie: 0,
+                has_tries: false,
             };
             let mut sections: Vec<Section> = crate::terms::sections(&frozen, frozen.counts());
             sections.extend(write::value_sections(&values));
