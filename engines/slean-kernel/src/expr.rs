@@ -517,7 +517,9 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
                     && go(st, v1, v2, seen)
                     && go(st, st.let_body(a), st.let_body(b), seen)
             }
-            (Shape::MData(_, x1), Shape::MData(_, x2)) => go(st, x1, x2, seen),
+            (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
+                (m1 == m2 || st.mdata(m1) == st.mdata(m2)) && go(st, x1, x2, seen)
+            }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
                 st.proj_struct(a) == st.proj_struct(b) && i1 == i2 && go(st, x1, x2, seen)
             }
@@ -692,5 +694,33 @@ mod tests {
             _ => None,
         });
         assert_eq!(by_list, by_pos);
+    }
+
+    /// spec 014 FR15: `expr_eqv` compares `MData` `KVMap` payloads (matching Lean's `expr_eq_fn`),
+    /// so distinct metadata annotations (such as `@&` vs `no_index`) are not conflated in nested
+    /// inductive deduplication or generated-constant verification.
+    #[test]
+    fn expr_eqv_distinguishes_mdata_payloads() {
+        let s = Store::new();
+        let mut b = s.builder();
+        let k_borrowed = b.mk_name_str(NameId::ANONYMOUS, "borrowed");
+        let k_noindex = b.mk_name_str(NameId::ANONYMOUS, "noindex");
+        let m_borrowed = b.intern_mdata(KVMap(vec![(k_borrowed, DataValue::Bool(true))]));
+        let m_noindex = b.intern_mdata(KVMap(vec![(k_noindex, DataValue::Bool(true))]));
+        let inner = b.mk_sort(LevelId::ZERO);
+        let e1 = b.mk_mdata(m_borrowed, inner);
+        let e2 = b.mk_mdata(m_noindex, inner);
+        let e1_again = b.mk_mdata(m_borrowed, inner);
+        assert!(expr_eqv(&b, e1, e1_again));
+        assert!(!expr_eqv(&b, e1, e2));
+        // Equal KVMap contents across base Store and Local overlay compare equal.
+        drop(b);
+        let frozen = s.freeze();
+        let mut local = Local::new(&frozen);
+        let k_borrowed_l = local.mk_name_str(NameId::ANONYMOUS, "borrowed");
+        let m_borrowed_l = local.intern_mdata(KVMap(vec![(k_borrowed_l, DataValue::Bool(true))]));
+        let e1_local = local.mk_mdata(m_borrowed_l, inner);
+        assert!(expr_eqv(&local, e1, e1_local));
+        assert!(!expr_eqv(&local, e2, e1_local));
     }
 }

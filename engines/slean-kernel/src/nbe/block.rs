@@ -293,33 +293,16 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         &self.vk.names
     }
 
-    pub(crate) fn whnf(&mut self, e: ExprId) -> R<ExprId> {
-        // spec 014 FR15: preserve `MData` through syntactic head reductions (matching Lean 4's
-        // `type_checker::whnf`) and run the NbE fallback in `query` mode (Lean v4.36.0's
-        // `whnf(major)` before structure-eta order) so generated `RecursorVal` terms match Lean's
-        // kernel syntactically (`Expr.eqv`).
-        if let Some(w) = self.whnf_syntactic(e)? {
-            return Ok(w);
-        }
-        self.run(|s| {
-            let prev = s.vk.query;
-            s.vk.query = true;
-            let r = s
-                .value(e)
-                .and_then(|v| s.vk.whnf(v))
-                .and_then(|w| s.term(w));
-            s.vk.query = prev;
-            r
-        })
-    }
-
-    /// Syntactic head normalizer for `BlockTc::whnf`: handles `MData`-preserving beta/zeta/delta
-    /// and WHNF heads (inductives, constructors, axioms, opaques, theorems, `Quot`, `Quot.mk`,
-    /// binders, sorts, literals, free variables) without passing arguments through `Vk::eval`,
-    /// which strips `MData`. Returns `Ok(None)` for recursors, projections, `Quot.lift`/`ind`,
-    /// built-in `Nat` operations, or deep chains so NbE decides them.
-    fn whnf_syntactic(&mut self, mut cur: ExprId) -> R<Option<ExprId>> {
-        for _ in 0..64 {
+    /// Syntactic weak-head normalizer matching Lean 4's `type_checker::whnf` (`src/kernel/type_checker.cpp`,
+    /// v4.36.0; spec 014 FR15): preserves `MData` in every argument, field, and subterm across all
+    /// head reductions (beta, zeta, delta at arbitrary depth, `Proj`, `Quot.lift`/`Quot.ind`,
+    /// `Rec` with K-reduction and Lean v4.36 `whnf(major)`-before-structure-eta, and built-in
+    /// `Nat`/`String` literal reductions) without ever falling back to `Vk::eval` (which strips
+    /// `MData`). Bounded by the worker's step/heartbeat and stack limits (`count_step`/`guard`).
+    pub(crate) fn whnf(&mut self, mut cur: ExprId) -> R<ExprId> {
+        loop {
+            self.vk.count_step()?;
+            self.vk.guard()?;
             let mut head = cur;
             let mut args: smallvec::SmallVec<[ExprId; 8]> = smallvec::SmallVec::new();
             while let ExprView::App(f, a) = self.vk.st.expr_view(head) {
@@ -328,84 +311,372 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
             }
             args.reverse();
             match self.vk.st.expr_view(head) {
+                ExprView::App(..) => unreachable!("app spine already peeled"),
                 ExprView::Pi(..)
                 | ExprView::Sort(_)
                 | ExprView::NatSmall(_)
                 | ExprView::NatBig(_)
                 | ExprView::Str(_)
                 | ExprView::BVar(_)
-                | ExprView::MVar(_) => return Ok(Some(cur)),
-                ExprView::Lam(_, _, body, _) => {
-                    if args.is_empty() {
-                        return Ok(Some(cur));
+                | ExprView::MVar(_) => return Ok(cur),
+                ExprView::FVar(_) => {
+                    if let Some(i) = self.fvar_index(head)
+                        && let Some(val) = self.lctx[i].value
+                    {
+                        cur = self.vk.st.mk_apps(val, &args);
+                        continue;
                     }
-                    let b = crate::expr::instantiate1(&mut self.vk.st, body, args[0]);
-                    cur = self.vk.st.mk_apps(b, &args[1..]);
+                    return Ok(cur);
                 }
                 ExprView::MData(_, inner) => {
                     cur = self.vk.st.mk_apps(inner, &args);
+                }
+                ExprView::Lam(_, _, mut body, _) => {
+                    if args.is_empty() {
+                        return Ok(cur);
+                    }
+                    let mut n = 1usize;
+                    while n < args.len() {
+                        if let ExprView::Lam(_, _, next_body, _) = self.vk.st.expr_view(body) {
+                            body = next_body;
+                            n += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    let inst = crate::expr::instantiate_rev(&mut self.vk.st, body, &args[..n]);
+                    cur = self.vk.st.mk_apps(inst, &args[n..]);
                 }
                 ExprView::Let(_, _, val, body, _) => {
                     let b = crate::expr::instantiate1(&mut self.vk.st, body, val);
                     cur = self.vk.st.mk_apps(b, &args);
                 }
-                ExprView::FVar(_) if self.fvar_index(head).is_some() => return Ok(Some(cur)),
+                ExprView::Proj(s, idx, inner) => {
+                    if let Some(field) = self.reduce_proj_syntactic(s, idx, inner)? {
+                        cur = self.vk.st.mk_apps(field, &args);
+                        continue;
+                    }
+                    return Ok(cur);
+                }
                 ExprView::Const(c, ls) => {
                     self.vk.ensure_const(c)?;
-                    let Some(info) = self.vk.decl(c) else {
-                        return Ok(Some(cur));
+                    let Some(info) = self.vk.decl(c).cloned() else {
+                        return Ok(cur);
                     };
                     match info {
                         ConstantInfo::Defn(d) => {
+                            if ls == LevelsId::EMPTY
+                                && args.len() >= 2
+                                && let Some(which) = self.vk.nat_op(c)
+                                && self.vk.builtins().nat_op(usize::from(which))
+                                && let Some(lit) =
+                                    self.try_reduce_nat_binop(head, args[0], args[1])?
+                            {
+                                cur = self.vk.st.mk_apps(lit, &args[2..]);
+                                continue;
+                            }
                             let safe_ok = d.safety == DefinitionSafety::Safe
                                 || self.safety == DefinitionSafety::Unsafe;
-                            let is_nat = self.vk.nat_op(c).is_some() || c == self.vk.names.nat_succ;
-                            if !safe_ok || is_nat {
-                                return Ok(if is_nat { None } else { Some(cur) });
+                            if !safe_ok {
+                                return Ok(cur);
                             }
                             let lvls: smallvec::SmallVec<[LevelId; 4]> =
                                 self.vk.st.levels(ls).iter().copied().collect();
                             if lvls.len() != d.cval.level_params.len() {
-                                return Ok(Some(cur));
+                                return Ok(cur);
                             }
-                            let (raw_val, lps) = (d.value, d.cval.level_params.clone());
                             let val = if L::LOADS {
-                                self.vk.def_value(c, raw_val)?
+                                self.vk.def_value(c, d.value)?
                             } else {
-                                raw_val
+                                d.value
                             };
                             if val == ExprId::NONE {
-                                return Ok(Some(cur));
+                                return Ok(cur);
                             }
                             let body = crate::expr::instantiate_lparams(
                                 &mut self.vk.st,
                                 val,
-                                &lps,
+                                &d.cval.level_params,
                                 &lvls,
                                 false,
                             );
                             cur = self.vk.st.mk_apps(body, &args);
                         }
+                        ConstantInfo::Quot(q) => {
+                            let (mk_pos, fn_pos) = match q.kind {
+                                slean_term::decl::QuotKind::Lift => (5usize, 3usize),
+                                slean_term::decl::QuotKind::Ind => (4usize, 3usize),
+                                _ => return Ok(cur),
+                            };
+                            if args.len() <= mk_pos {
+                                return Ok(cur);
+                            }
+                            let mw = self.whnf(args[mk_pos])?;
+                            let (mh, margs) = self.split_app_spine(mw);
+                            if let ExprView::Const(mc, _) = self.vk.st.expr_view(mh)
+                                && mc == self.vk.names.quot_mk
+                                && margs.len() == 3
+                                && {
+                                    self.vk.ensure_const(mc)?;
+                                    matches!(
+                                        self.vk.decl(mc),
+                                        Some(ConstantInfo::Quot(cq))
+                                            if cq.kind == slean_term::decl::QuotKind::Ctor
+                                    )
+                                }
+                            {
+                                let applied = self.vk.st.mk_app(args[fn_pos], margs[2]);
+                                cur = self.vk.st.mk_apps(applied, &args[mk_pos + 1..]);
+                                continue;
+                            }
+                            return Ok(cur);
+                        }
+                        ConstantInfo::Rec(r) => {
+                            if let Some(next) = self.reduce_rec_syntactic(&r, ls, &args)? {
+                                cur = next;
+                                continue;
+                            }
+                            return Ok(cur);
+                        }
                         ConstantInfo::Induct(_)
                         | ConstantInfo::Ctor(_)
                         | ConstantInfo::Axiom(_)
                         | ConstantInfo::Opaque(_)
-                        | ConstantInfo::Thm(_) => return Ok(Some(cur)),
-                        ConstantInfo::Quot(q)
-                            if matches!(
-                                q.kind,
-                                slean_term::decl::QuotKind::Type | slean_term::decl::QuotKind::Ctor
-                            ) =>
-                        {
-                            return Ok(Some(cur));
-                        }
-                        _ => return Ok(None),
+                        | ConstantInfo::Thm(_) => return Ok(cur),
                     }
                 }
-                _ => return Ok(None),
+            }
+        }
+    }
+
+    fn split_app_spine(&self, mut e: ExprId) -> (ExprId, smallvec::SmallVec<[ExprId; 8]>) {
+        let mut args: smallvec::SmallVec<[ExprId; 8]> = smallvec::SmallVec::new();
+        while let ExprView::App(f, a) = self.vk.st.expr_view(e) {
+            args.push(a);
+            e = f;
+        }
+        args.reverse();
+        (e, args)
+    }
+
+    /// Syntactic `Proj(s, idx, inner)` reduction preserving `MData` in the projected field.
+    fn reduce_proj_syntactic(&mut self, s: NameId, idx: u32, inner: ExprId) -> R<Option<ExprId>> {
+        let mut w = self.whnf(inner)?;
+        if matches!(self.vk.st.expr_view(w), ExprView::Str(_))
+            && s == self.vk.names.string
+            && self.vk.builtins().string
+        {
+            w = self.str_lit_to_ctor_expr(w)?;
+            w = self.whnf(w)?;
+        }
+        let (wh, wargs) = self.split_app_spine(w);
+        if let ExprView::Const(ctor, _) = self.vk.st.expr_view(wh) {
+            self.vk.ensure_const(ctor)?;
+            if let Some(ConstantInfo::Ctor(cv)) = self.vk.decl(ctor)
+                && cv.induct == s
+            {
+                let pos = (cv.num_params + idx) as usize;
+                if pos < wargs.len() {
+                    return Ok(Some(wargs[pos]));
+                }
             }
         }
         Ok(None)
+    }
+
+    /// Evaluates a built-in binary `Nat` operation on `a0`, `a1` when both reduce to `Nat` literals
+    /// (returning a bare `Nat`/`Bool` literal without touching any trailing `args` or their `MData`).
+    fn try_reduce_nat_binop(
+        &mut self,
+        op_const: ExprId,
+        a0: ExprId,
+        a1: ExprId,
+    ) -> R<Option<ExprId>> {
+        let op_app = self.vk.st.mk_apps(op_const, &[a0, a1]);
+        self.run(|s| {
+            let v = s.value(op_app)?;
+            match s.vk.reduce_nat(v)? {
+                Some(r) => s.term(r).map(Some),
+                None => Ok(None),
+            }
+        })
+    }
+
+    fn str_lit_to_ctor_expr(&mut self, e: ExprId) -> R<ExprId> {
+        self.run(|s| {
+            let v = s.value(e)?;
+            let c = s.vk.str_to_ctor(v)?;
+            s.term(c)
+        })
+    }
+
+    fn is_prop_expr(&mut self, e: ExprId) -> R<bool> {
+        self.run(|s| {
+            let v = s.value(e)?;
+            s.vk.is_prop(v)
+        })
+    }
+
+    /// Syntactic recursor reduction matching Lean v4.36.0 `inductive_reduce_rec` (K-reduction, then
+    /// `whnf(major)`, then structure-eta for non-`Prop` structures, then literal-to-ctor),
+    /// preserving `MData` in every parameter, motive, minor, constructor field, and trailing arg.
+    fn reduce_rec_syntactic(
+        &mut self,
+        r: &slean_term::decl::RecursorVal,
+        ls: LevelsId,
+        args: &[ExprId],
+    ) -> R<Option<ExprId>> {
+        let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
+        if major_idx >= args.len() {
+            return Ok(None);
+        }
+        let lvls: smallvec::SmallVec<[LevelId; 4]> =
+            self.vk.st.levels(ls).iter().copied().collect();
+        if lvls.len() != r.cval.level_params.len() {
+            return Ok(None);
+        }
+        let mut major = args[major_idx];
+        if r.k {
+            major = self.ctor_when_k_syntactic(r, major)?;
+        }
+        major = self.whnf(major)?;
+        if !matches!(
+            self.vk.st.expr_view(major),
+            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
+        ) && let Some(induct) = self.vk.major_induct(r)
+        {
+            major = self.ctor_when_structure_syntactic(induct, major)?;
+        }
+        let mut nat_pred: Option<Option<ExprId>> = None;
+        match self.vk.st.expr_view(major) {
+            ExprView::NatSmall(k) => {
+                if !self.vk.builtins().nat {
+                    return Ok(None);
+                }
+                nat_pred = Some(if k == 0 {
+                    None
+                } else {
+                    Some(self.vk.st.mk_nat_small(k - 1))
+                });
+            }
+            ExprView::NatBig(id) => {
+                if !self.vk.builtins().nat {
+                    return Ok(None);
+                }
+                let big = self.vk.st.nat(id).clone();
+                if big == num_bigint::BigUint::ZERO {
+                    nat_pred = Some(None);
+                } else {
+                    let pred = big - 1u8;
+                    nat_pred = Some(Some(self.vk.st.mk_nat_lit(&pred)));
+                }
+            }
+            ExprView::Str(_) => {
+                if !self.vk.builtins().string {
+                    return Ok(None);
+                }
+                let c = self.str_lit_to_ctor_expr(major)?;
+                major = self.whnf(c)?;
+            }
+            _ => {}
+        }
+        let (ctor, fields): (NameId, smallvec::SmallVec<[ExprId; 8]>) = match nat_pred {
+            Some(None) => (self.vk.names.nat_zero, smallvec::SmallVec::new()),
+            Some(Some(p)) => (self.vk.names.nat_succ, smallvec::smallvec![p]),
+            None => {
+                let (mh, margs) = self.split_app_spine(major);
+                let ExprView::Const(c, _) = self.vk.st.expr_view(mh) else {
+                    return Ok(None);
+                };
+                (c, margs)
+            }
+        };
+        let Some(rule) = r.rules.iter().find(|ru| ru.ctor == ctor) else {
+            return Ok(None);
+        };
+        if (rule.nfields as usize) > fields.len() {
+            return Ok(None);
+        }
+        let rhs = crate::expr::instantiate_lparams(
+            &mut self.vk.st,
+            rule.rhs,
+            &r.cval.level_params,
+            &lvls,
+            false,
+        );
+        let nprefix = (r.num_params + r.num_motives + r.num_minors) as usize;
+        let mut all: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
+        all.extend_from_slice(&args[..nprefix]);
+        all.extend_from_slice(&fields[fields.len() - rule.nfields as usize..]);
+        all.extend_from_slice(&args[major_idx + 1..]);
+        Ok(Some(self.vk.st.mk_apps(rhs, &all)))
+    }
+
+    fn ctor_when_k_syntactic(&mut self, r: &slean_term::decl::RecursorVal, e: ExprId) -> R<ExprId> {
+        let ty = self.infer(e)?;
+        let app_type = self.whnf(ty)?;
+        let (ah, targs) = self.split_app_spine(app_type);
+        let ExprView::Const(i, ils) = self.vk.st.expr_view(ah) else {
+            return Ok(e);
+        };
+        if Some(i) != self.vk.major_induct(r) {
+            return Ok(e);
+        }
+        self.vk.ensure_const(i)?;
+        let ctor = match self.vk.decl(i) {
+            Some(ConstantInfo::Induct(iv)) => match iv.ctors.first() {
+                Some(&c) => c,
+                None => return Ok(e),
+            },
+            _ => return Ok(e),
+        };
+        if targs.len() < r.num_params as usize {
+            return Ok(e);
+        }
+        let c = self.vk.st.mk_const(ctor, ils);
+        let new_ctor = self.vk.st.mk_apps(c, &targs[..r.num_params as usize]);
+        let new_type = self.infer(new_ctor)?;
+        if !self.is_def_eq(app_type, new_type)? {
+            return Ok(e);
+        }
+        Ok(new_ctor)
+    }
+
+    fn ctor_when_structure_syntactic(&mut self, induct: NameId, e: ExprId) -> R<ExprId> {
+        self.vk.ensure_const(induct)?;
+        let Some((ctor, np, nf)) = self
+            .vk
+            .structure_ctor(induct)
+            .map(|cv| (cv.cval.name, cv.num_params, cv.num_fields))
+        else {
+            return Ok(e);
+        };
+        let (eh, _) = self.split_app_spine(e);
+        if let ExprView::Const(c, _) = self.vk.st.expr_view(eh) {
+            self.vk.ensure_const(c)?;
+            if matches!(self.vk.decl(c), Some(ConstantInfo::Ctor(_))) {
+                return Ok(e);
+            }
+        }
+        let t = self.infer(e)?;
+        let e_type = self.whnf(t)?;
+        let (th, targs) = self.split_app_spine(e_type);
+        let ExprView::Const(i, ls) = self.vk.st.expr_view(th) else {
+            return Ok(e);
+        };
+        if i != induct || self.is_prop_expr(e_type)? {
+            return Ok(e);
+        }
+        let c = self.vk.st.mk_const(ctor, ls);
+        let mut out = self
+            .vk
+            .st
+            .mk_apps(c, &targs[..(np as usize).min(targs.len())]);
+        for k in 0..nf {
+            let p = self.vk.st.mk_proj(induct, k, e);
+            out = self.vk.st.mk_app(out, p);
+        }
+        Ok(out)
     }
 
     pub(crate) fn infer(&mut self, e: ExprId) -> R<ExprId> {

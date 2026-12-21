@@ -1758,7 +1758,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
     /// callback.
     #[inline(always)]
-    fn count_step(&mut self) -> R<()> {
+    pub(super) fn count_step(&mut self) -> R<()> {
         self.poll_left -= 1;
         if self.poll_left == 0 {
             return self.poll();
@@ -1883,7 +1883,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[inline(always)]
-    fn guard(&self) -> R<()> {
+    pub(super) fn guard(&self) -> R<()> {
         // The address of a local of the caller's frame (`guard` is inlined) says where the
         // stack is; nothing is written there.
         let marker = 0u8;
