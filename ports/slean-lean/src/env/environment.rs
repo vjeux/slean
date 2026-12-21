@@ -2473,9 +2473,11 @@ pub fn set_process_scope() {
     PROCESS_SCOPE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether [`set_process_scope`] was called.
+/// Whether [`set_process_scope`] was called, or a session runs on this thread: a session's
+/// registries (global cells, spec 044 FR3) hold its own imports' registrations only, in their
+/// order, as a fresh process's do.
 fn process_scope() -> bool {
-    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed)
+    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed) || lean_obj::session::bound()
 }
 
 /// `env`'s modules by the hash of their names, with their indices, kept for the latest
@@ -2560,6 +2562,10 @@ impl ListTags {
     /// Notes the registration of the registry's entry number `idx` (its tag, the module whose
     /// initializers this thread runs; the entries before it without a tag are builtin).
     pub fn note(&self, idx: usize) {
+        // spec 044 FR3: a session's registry is its own; its tags would be another session's
+        if lean_obj::session::bound() {
+            return;
+        }
         let mut tags = self.lock();
         tags.resize(idx, None);
         tags.push(initializing_module());
@@ -2569,6 +2575,9 @@ impl ListTags {
     /// fresh process importing its modules registers them ([`visible_order`]); `None` for all of
     /// them in order.
     pub fn visible(&self, env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+        if process_scope() {
+            return None;
+        }
         let tags = self.lock();
         if tags.iter().all(Option::is_none) {
             return None;
@@ -2615,6 +2624,10 @@ impl KeyedTags {
     /// Notes a registration of `key`: the builtin initialization's, or a module's while its
     /// initializers run ([`initializing_module`]).
     pub fn note(&self, key: &Name) {
+        // spec 044 FR3: a session's registry is its own; its tags would be another session's
+        if lean_obj::session::bound() {
+            return;
+        }
         let mut keys = self.keys.write().unwrap_or_else(|e| e.into_inner());
         let r = keys
             .get_or_insert_with(Default::default)
@@ -2733,6 +2746,20 @@ pub(crate) use keyed_tags;
 /// knows their modules too.
 fn defined_by_participant() {}
 
+/// spec 011 FR30, spec 044 FR3: [`DEFINED_BY`] as the registries' scope sees it: empty in process
+/// scope. A session's registry (a global cell) holds its own imports' extensions, registered in
+/// its own order, every one of them its own; a module recorded at a position while no session was
+/// bound is another closure's, and its tag hid the session's own extension at that position (left
+/// at its initial state by [`defined_outside`], its entries left out of the module's `.olean` by
+/// [`persistent_extensions_visible`]).
+fn position_tags() -> Vec<Option<u64>> {
+    if process_scope() {
+        Vec::new()
+    } else {
+        DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
 /// spec 011 FR30: a function telling, by position among the persistent extensions, those an
 /// initializer of a module outside `modules` (an import closure's) registered: another closure's,
 /// which this closure's import leaves at their initial state.
@@ -2741,7 +2768,7 @@ pub fn defined_outside(
 ) -> impl Fn(usize) -> bool + use<> {
     use lean_types::lean::environment::EffectiveImportApi as _;
     use lean_types::lean::setup::ImportApi as _;
-    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let defined = position_tags();
     let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
         modules
             .iter()
@@ -2821,7 +2848,7 @@ pub fn visible_persistent_order(
 /// (`lake build`'s workers, spec 031 FR66) registered them in the order their modules'
 /// initializers first ran, which a later import's own order can contradict.
 pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
-    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let defined = position_tags();
     let builtins = BUILTIN_MODULE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -2917,6 +2944,11 @@ pub fn register_persistent_env_extension_unsafe(
     // registered with the builtin extensions, before any import saves or restores an image's state
     static PARTICIPATES: std::sync::Once = std::sync::Once::new();
     PARTICIPATES.call_once(defined_by_participant);
+    // spec 044 FR3: a session's registry is its own; its positions' modules would be another
+    // session's
+    if lean_obj::session::bound() {
+        return Ok(p_ext);
+    }
     let module = INIT_MODULE.with(std::cell::Cell::get);
     let mut defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner());
     if defined.len() <= pos {
