@@ -1368,20 +1368,11 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
     }
 }
 
-/// A mapped pack file, as the pack's bytes.
-struct Mapped(slean_olean::archive::ReadOnlyMap);
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
-
 /// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
 pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     let raw = crate::install::raw_path(path).ok()?;
     let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::open(std::sync::Arc::new(Mapped(map))).ok()
+    Pack::open(std::sync::Arc::new(map)).ok()
 }
 
 /// Whether module row `row` of `pack` is the module with key `dotted`

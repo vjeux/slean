@@ -26,7 +26,7 @@
 //! out-of-bounds read.
 
 use crate::format::*;
-use crate::raw::{Error as PackError, Pack};
+use crate::raw::{Backing, Error as PackError, Pack};
 use crate::terms::TermTables;
 use crate::write::{self, Placed};
 use slean_term::{
@@ -48,6 +48,8 @@ pub enum Error {
     Zstd(String),
     /// A pack this encoding would not give back byte for byte (its rows are not canonical).
     NotExact(String),
+    /// The file a compact pack is decoded into could not be sized or mapped.
+    Output(std::io::Error),
 }
 
 impl fmt::Display for Error {
@@ -57,6 +59,7 @@ impl fmt::Display for Error {
             Error::Corrupt(m) => write!(f, "compact pack: {m}"),
             Error::Zstd(m) => write!(f, "compact pack: zstd: {m}"),
             Error::NotExact(m) => write!(f, "compact pack: not exact: {m}"),
+            Error::Output(e) => write!(f, "compact pack: its raw file: {e}"),
         }
     }
 }
@@ -1830,7 +1833,34 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
 
 /// [`decode`] of compact bytes it owns (no copy of them).
 pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
-    decode_cut(b, Cut::threads())
+    decode_cut(Arc::new(b), Cut::threads(), false, in_memory)
+}
+
+/// A decode's raw pack held in the process's memory, its pages touched on every thread.
+fn in_memory(len: usize) -> Result<Vec<u8>> {
+    let mut out = vec![0u8; len];
+    touch_pages(&mut out);
+    Ok(out)
+}
+
+/// spec 017 FR67: [`decode`] of the compact pack `b` into `file` (new, opened to read and write,
+/// named by this process alone, and renamed into place only once the mapping given back is
+/// dropped), written through a shared mapping of it; with `slots`, laid out with an empty section
+/// of each [`crate::lake_traces::TRAILING`] kind it lacks, last, as
+/// [`crate::lake_traces::write_with_slots`] would rewrite it (DEC-10), so that a CDN object
+/// installs without a second copy of its raw pack. The raw pack, several times the compact one
+/// (Mathlib v4.37.0's 447 MB object: 2.65 GB), is the page cache's to write back and evict, not
+/// the process's memory. Decoded into memory, it held 6.35 GB at its peak, past what a 6 GB box
+/// gives and near an 8 GB laptop's.
+pub fn decode_into_file(
+    b: Backing,
+    file: &std::fs::File,
+    slots: bool,
+) -> Result<slean_olean::archive::WritableMap> {
+    decode_cut(b, Cut::threads(), slots, |len| {
+        file.set_len(len as u64).map_err(Error::Output)?;
+        slean_olean::archive::map_writable(file).map_err(Error::Output)
+    })
 }
 
 /// How [`derive`] cuts the expression rows for its threads: the rows of each chunk read on its
@@ -1859,9 +1889,19 @@ impl Cut {
     }
 }
 
-/// [`decode_owned`] with the expression rows cut by `cut`.
-fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
-    let pack = Pack::open_compact(Arc::new(b))?;
+/// [`decode_owned`] with the expression rows cut by `cut`, into the bytes `alloc` gives for the raw
+/// pack's length (zero: every byte of the raw pack is written); with `slots`, an empty section of
+/// each [`crate::lake_traces::TRAILING`] kind the pack lacks, last ([`decode_into_file`]).
+fn decode_cut<O>(
+    b: Backing,
+    cut: Cut,
+    slots: bool,
+    alloc: impl FnOnce(usize) -> Result<O>,
+) -> Result<O>
+where
+    O: AsRef<[u8]> + AsMut<[u8]> + Send + Sync + 'static,
+{
+    let pack = Pack::open_compact(b)?;
     let mut lens = Vec::with_capacity(pack.sections.len());
     let mut total = 0u64;
     for s in &pack.sections {
@@ -1871,9 +1911,25 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
             .ok_or_else(|| corrupt("raw sections past the size limit"))?;
         lens.push(s.logical as usize);
     }
+    // The slots after the sections, of no bytes: outside the content id (DEC-10).
+    let trailing: Vec<SectionKind> = crate::lake_traces::TRAILING
+        .iter()
+        .copied()
+        .filter(|k| slots && !pack.sections.iter().any(|s| s.kind == *k))
+        .collect();
+    lens.extend(trailing.iter().map(|_| 0));
     let mut streams = unpack_sections(&pack)?;
     let (offsets, len) = write::layout(&lens);
     let entries = |hashes: Option<&[[u8; 32]]>| -> Vec<write::Entry> {
+        let slot = |kind| write::Entry {
+            kind,
+            level: 0,
+            codec: Codec::Raw,
+            rows: 0,
+            logical: 0,
+            stored: 0,
+            id: write::section_id(&[]),
+        };
         pack.sections
             .iter()
             .enumerate()
@@ -1886,10 +1942,10 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
                 stored: s.logical,
                 id: hashes.map_or([0; 16], |h| h[i][..16].try_into().expect("16 bytes")),
             })
+            .chain(trailing.iter().map(|&k| slot(k)))
             .collect()
     };
-    let mut out = vec![0u8; len];
-    touch_pages(&mut out);
+    let mut out = alloc(len)?;
     // The head without ids for now: the side tables are read below through a raw reader, which
     // reads the directory's layout and never its ids.
     let h = write::head(
@@ -1900,11 +1956,11 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
         &entries(None),
         &offsets,
     );
-    out[..h.len()].copy_from_slice(&h);
+    out.as_mut()[..h.len()].copy_from_slice(&h);
     use SectionKind as K;
     let find = |k: K| pack.sections.iter().position(|s| s.kind == k);
     {
-        let mut parts = split_sections(&mut out, &offsets, &lens);
+        let mut parts = split_sections(out.as_mut(), &offsets, &lens);
         if find(K::ValueRefs).is_some() && find(K::Value).is_none() {
             return Err(corrupt("value references without their values"));
         }
@@ -1967,7 +2023,7 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
     {
         // The value table (its references decoded by owner) on a thread of its own while the
         // term rows are derived: neither reads what the other writes.
-        let mut parts = split_sections(&mut out, &offsets, &lens);
+        let mut parts = split_sections(out.as_mut(), &offsets, &lens);
         let values = find(K::Value).map(|vi| {
             let ri = find(K::ValueRefs);
             let streams = (
@@ -2015,12 +2071,13 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
         derived.and(valued)?;
     }
     if let Some(xi) = find(K::Index) {
-        let of = |k: K| find(k).map_or(&[][..], |i| &out[offsets[i]..offsets[i] + lens[i]]);
+        let of =
+            |k: K| find(k).map_or(&[][..], |i| &out.as_ref()[offsets[i]..offsets[i] + lens[i]]);
         let idx = crate::index::index_bytes(of(K::Name), of(K::Module), of(K::Const))?;
         if idx.len() != lens[xi] {
             return Err(corrupt("an index of another length than its section's"));
         }
-        out[offsets[xi]..offsets[xi] + lens[xi]].copy_from_slice(&idx);
+        out.as_mut()[offsets[xi]..offsets[xi] + lens[xi]].copy_from_slice(&idx);
     }
     if let Some(xi) = find(K::IrIndex) {
         // Through the raw reader: the pack is whole but for this section (still zero).
@@ -2030,10 +2087,15 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
         if idx.len() != lens[xi] {
             return Err(corrupt("an IR index of another length than its section's"));
         }
-        out[offsets[xi]..offsets[xi] + lens[xi]].copy_from_slice(&idx);
+        out.as_mut()[offsets[xi]..offsets[xi] + lens[xi]].copy_from_slice(&idx);
     }
     drop(streams);
-    let hashes = write::section_hashes(offsets.iter().zip(&lens).map(|(&o, &l)| &out[o..o + l]));
+    let hashes = write::section_hashes(
+        offsets
+            .iter()
+            .zip(&lens)
+            .map(|(&o, &l)| &out.as_ref()[o..o + l]),
+    );
     let id = write::content_id_of(
         pack.profile,
         &pack.toolchain,
@@ -2055,7 +2117,7 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
         &entries(Some(&hashes)),
         &offsets,
     );
-    out[..h.len()].copy_from_slice(&h);
+    out.as_mut()[..h.len()].copy_from_slice(&h);
     Ok(out)
 }
 
@@ -2936,6 +2998,45 @@ mod tests {
         assert!(matches!(encode(&old, 3), Err(Error::NotExact(_))));
     }
 
+    /// spec 017 FR67: a compact pack decoded into a file, through a mapping of it, is byte for
+    /// byte the raw pack its decoding into memory gives, and the file is exactly that long.
+    #[test]
+    fn a_compact_pack_decodes_into_a_file_as_into_memory() {
+        let c = include_bytes!("../tests/data/pk2.1-sample.slean").to_vec();
+        let in_memory = decode_owned(c.clone()).unwrap();
+        let d = std::env::temp_dir().join(format!("slean-pack-decode-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let path = d.join("p.raw");
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .unwrap();
+        let mapped = decode_into_file(Arc::new(c.clone()), &file, false).unwrap();
+        assert!(mapped.as_ref() == in_memory.as_slice());
+        mapped.flush().unwrap();
+        drop(mapped);
+        drop(file);
+        assert!(std::fs::read(&path).unwrap() == in_memory);
+        // A pack that does not decode is refused (and maps nothing).
+        let broken = std::fs::File::create(d.join("q.raw")).unwrap();
+        assert!(decode_into_file(Arc::new(b"not a pack".to_vec()), &broken, false).is_err());
+        // With its slots: the file the pack's raw bytes rewritten with them would be (DEC-10).
+        let with_slots = d.join("s.raw");
+        crate::lake_traces::write_with_slots(&in_memory, &with_slots).unwrap();
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(d.join("r.raw"))
+            .unwrap();
+        let slotted = decode_into_file(Arc::new(c), &file, true).unwrap();
+        assert!(slotted.as_ref() == std::fs::read(&with_slots).unwrap().as_slice());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 017 DEC-11, spec 035 FR22: a pk2.1 object (its expressions in the 24-byte rows of
     /// the packs written before the split rows, compact-encoded before them) unpacks to the same
     /// bytes however its rows are cut, and they are its raw pack's (its content id holds).
@@ -2955,7 +3056,7 @@ mod tests {
                         depth_run,
                     };
                     assert_eq!(
-                        decode_cut(c.clone(), cut).unwrap(),
+                        decode_cut(Arc::new(c.clone()), cut, false, in_memory).unwrap(),
                         raw,
                         "{rows} {depth} {depth_run}"
                     );
@@ -2978,7 +3079,7 @@ mod tests {
                         depth,
                         depth_run,
                     };
-                    let out = decode_cut(c.clone(), cut).unwrap();
+                    let out = decode_cut(Arc::new(c.clone()), cut, false, in_memory).unwrap();
                     assert_eq!(out, raw, "{rows} {depth} {depth_run}");
                 }
             }

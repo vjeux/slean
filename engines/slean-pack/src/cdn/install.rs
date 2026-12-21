@@ -148,7 +148,8 @@ pub fn pins(ws: &Path) -> Result<Vec<PackageRev>, String> {
 
 /// The directory of `object`'s modules as `.olean` files (`<module path>.<part>`), under `cache`
 /// by its content id, made once (FR16 with `SLEAN_PACK=0`: what stock Lake replays): the pack
-/// decoded in memory (the compact object in the cache stays as it is), its modules' files written
+/// decoded through a mapping of a file of the cache's (spec 017 FR67; the compact object in the
+/// cache stays as it is), its modules' files written
 /// back by the stock adapter, under a temporary name, then renamed into place. The pack's content
 /// id is checked against `entry`'s.
 pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, String> {
@@ -158,20 +159,25 @@ pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, S
         return Ok(dir);
     }
     let at = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let bytes = std::fs::read(object).map_err(|e| at(object, &e))?;
-    let raw = if crate::compact::is_compact(&bytes) {
-        crate::compact::decode_owned(bytes).map_err(|e| at(object, &e))?
-    } else {
-        bytes
-    };
-    let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).map_err(|e| at(object, &e))?;
-    if hex(&pack.content_id[..16]) != entry.content_id {
-        return Err(at(object, &"not the content id its index entry names"));
-    }
-    let names = crate::adapter::module_names(&pack).map_err(|e| at(object, &e))?;
-    let files = crate::adapter::module_files(&pack).map_err(|e| at(object, &e))?;
-    drop(pack);
     std::fs::create_dir_all(cache.join("hydrated")).map_err(|e| at(cache, &e))?;
+    // spec 017 FR67: a compact object decoded into a file of the cache's, through a mapping of it.
+    let unpacked =
+        cache
+            .join("hydrated")
+            .join(format!(".{}.{}.raw", entry.content_id, std::process::id()));
+    let (raw, _) = raw_of(object, &unpacked, false)?;
+    let read = (|| {
+        let pack = crate::raw::Pack::open(raw).map_err(|e| at(object, &e))?;
+        if hex(&pack.content_id[..16]) != entry.content_id {
+            return Err(at(object, &"not the content id its index entry names"));
+        }
+        let names = crate::adapter::module_names(&pack).map_err(|e| at(object, &e))?;
+        let files = crate::adapter::module_files(&pack).map_err(|e| at(object, &e))?;
+        Ok((names, files))
+    })();
+    // Once unmapped (Windows removes no mapped file).
+    let _ = std::fs::remove_file(&unpacked);
+    let (names, files) = read?;
     let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     for (info, b) in files {
@@ -261,6 +267,41 @@ fn holders(entry: &Entry, packages: &[(String, PathBuf)]) -> Vec<usize> {
     holders
 }
 
+/// spec 017 FR67: the raw pack `object` is or decodes to, mapped, and whether it was decoded: the
+/// object itself when it is raw, else its decoding (with `slots`, laid out with its DEC-10 slots,
+/// [`crate::compact::decode_into_file`]), written through a shared mapping of the new file
+/// `unpacked` (its caller's to rename into place or remove once done with the bytes; a mapping
+/// keeps its pages). Neither the object nor the raw pack is read into the process's memory: a
+/// 447 MB object decoded in memory held 6.35 GB to make its 2.65 GB raw pack.
+fn raw_of(
+    object: &Path,
+    unpacked: &Path,
+    slots: bool,
+) -> Result<(crate::raw::Backing, bool), String> {
+    let at = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    let bytes = crate::install::read_mapped(object).map_err(|e| e.to_string())?;
+    if !crate::compact::is_compact((*bytes).as_ref()) {
+        return Ok((bytes, false));
+    }
+    let _ = std::fs::remove_file(unpacked);
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(unpacked)
+        .map_err(|e| at(unpacked, &e))?;
+    // The mapping outlives the handle it was made through.
+    let raw = crate::compact::decode_into_file(bytes, &file, slots);
+    drop(file);
+    match raw {
+        Ok(raw) => Ok((std::sync::Arc::new(raw), true)),
+        Err(e) => {
+            let _ = std::fs::remove_file(unpacked);
+            Err(at(object, &e))
+        }
+    }
+}
+
 /// spec 035 FR22: `object` (a compact package pack fetched for `entry`) as [`PACK_FILE`] in the
 /// `lib/lean` of every staging directory of `holders` ([`holders`]): made raw in the first (spec
 /// 017 FR52; the cache keeps the compact object), its content id checked against the entry's,
@@ -274,22 +315,28 @@ fn stage_pack(object: &Path, entry: &Entry, holders: &[&Path]) -> Result<(), Str
         Ok(lib.join(PACK_FILE))
     };
     let dst = lib_of(primary)?;
-    let bytes = std::fs::read(object).map_err(|e| err(object, &e))?;
-    let raw = if crate::compact::is_compact(&bytes) {
-        crate::compact::decode_owned(bytes).map_err(|e| err(object, &e))?
-    } else {
-        bytes
-    };
-    let id = raw.get(48..64).map(hex).unwrap_or_default();
-    if id != entry.content_id {
-        return Err(format!(
-            "{}: the pack is {id}, the index names {}",
-            entry.project, entry.content_id
-        ));
-    }
-    // spec 017 DEC-10: with a `LakeTraces` slot, which [`stage_from`] fills.
-    crate::lake_traces::write_with_slots(&raw, &dst)?;
-    drop(raw);
+    // spec 017 FR67: a compact object decoded beside the pack it becomes, through a mapping of
+    // its file, with its slots, then renamed into place: its raw bytes never in the process's
+    // memory, nor copied a second time.
+    let unpacked = dst.with_file_name(format!(".{PACK_FILE}.{}.raw", std::process::id()));
+    let staged = raw_of(object, &unpacked, true).and_then(|(raw, decoded)| {
+        let id = (*raw).as_ref().get(48..64).map(hex).unwrap_or_default();
+        if id != entry.content_id {
+            return Err(format!(
+                "{}: the pack is {id}, the index names {}",
+                entry.project, entry.content_id
+            ));
+        }
+        if decoded {
+            // Unmapped first (Windows renames no mapped file).
+            drop(raw);
+            return std::fs::rename(&unpacked, &dst).map_err(|e| err(&dst, &e));
+        }
+        // spec 017 DEC-10: with a `LakeTraces` slot, which [`stage_from`] fills.
+        crate::lake_traces::write_with_slots((*raw).as_ref(), &dst)
+    });
+    let _ = std::fs::remove_file(&unpacked);
+    staged?;
     for staging in &holders[1..] {
         let to = lib_of(staging)?;
         if std::fs::hard_link(&dst, &to).is_err() {
