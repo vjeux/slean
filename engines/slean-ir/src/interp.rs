@@ -1104,13 +1104,19 @@ pub fn log_no_holder(site: &str, f: FnId) {
         None => "none".to_string(),
     };
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
-    let (r, rh) = count(&recorded_session_envs());
+    let recorded = recorded_session_envs();
+    let (r, rh) = count(&recorded);
+    let each: Vec<String> = recorded
+        .iter()
+        .map(|e| format!("{:?} {}", e.identity(), e.describe_lookup(f)))
+        .collect();
     let (g, gh) = count(&registered);
     t.write(&format!(
         "{site}: no environment holds {} (session {}): active interpreter {active}; session's \
-         environment {session}; recorded {r} ({rh} hold it); registered {g} ({gh})\n",
+         environment {session}; recorded {r} ({rh} hold it: {}); registered {g} ({gh})\n",
         name_of(f).display_cpp(),
         abi::session_id(),
+        each.join(" | "),
     ));
 }
 

@@ -273,13 +273,46 @@ pub fn describe_interp_lookup(env: &LeanEnvironment, decl_name: &Name) -> String
     };
     let (of_name, of_base) = (idx(decl_name), idx(&base));
     let num = |i: &Option<Nat>| i.as_ref().and_then(|i| i.to_u64());
+    let names = crate::env::environment::all_imported_module_names(env);
     let mut out = format!(
-        "module of the name {:?}, of its base {:?}",
+        "{} modules; module of the name {:?}, of its base {:?}",
+        names.len(),
         num(&of_name),
         num(&of_base)
     );
+    let module_of = |i: &Nat| {
+        names
+            .get(i.to_u64().unwrap_or(u64::MAX) as usize)
+            .map(crate::env::module_data::name_string)
+            .unwrap_or_default()
+    };
+    if of_base.is_none() && of_name.is_none() {
+        // the nearest prefix the environment maps to a module (the declaration that owns the
+        // auxiliary one)
+        let mut p = base.clone();
+        let owner = loop {
+            p = match p.view() {
+                NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
+                NameView::Anonymous => break None,
+            };
+            if let Some(i) = idx(&p) {
+                break Some((p.clone(), i));
+            }
+        };
+        if let Some((p, i)) = owner {
+            out += &format!(
+                "; its prefix {} is {}'s ({} IR entries, holding the base {}, the name {})",
+                crate::env::module_data::name_string(&p),
+                module_of(&i),
+                module_ir_entries(env, &i).len(),
+                module_ir_decl(env, &i, &base).is_some(),
+                module_ir_decl(env, &i, decl_name).is_some(),
+            );
+        } else {
+            out += "; no prefix of it is any module's";
+        }
+    }
     if let Some(i) = of_base.or(of_name) {
-        let names = crate::env::environment::all_imported_module_names(env);
         let module = names
             .get(i.to_u64().unwrap_or(u64::MAX) as usize)
             .map(crate::env::module_data::name_string)
