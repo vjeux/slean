@@ -2272,64 +2272,47 @@ fn lower_ident(
     }
 
     // 2. Preresolved declarations from macro quotations (unambiguous single non-projected decl).
-    if !preresolved.is_nil() {
-        let mut single: Option<Name> = None;
-        for p in preresolved.iter() {
-            match p.view() {
-                PreresolvedView::Decl { n, fields } => {
-                    // `resolveName`: a section variable of that name, captured by the quotation,
-                    // shadows the declaration.
-                    if tem::section_fvar(m, n).is_some() || !fields.is_nil() || single.is_some() {
-                        return Ok(None);
-                    }
-                    single = Some(n.clone());
-                }
-                _ => return Ok(None),
-            }
+    // `resolveName` keeps only their `decl` entries (`preresolved.filterMap`): a namespace entry
+    // (a quoted `Nat` or `List` names one too) is no candidate, and with no `decl` entry left the
+    // name resolves as any other (`realizeGlobalName`, step 3).
+    let mut decls = preresolved.iter().filter_map(|p| match p.view() {
+        PreresolvedView::Decl { n, fields } => Some((n.clone(), fields.is_nil())),
+        _ => None,
+    });
+    let (decl_name, n_fields) = if let Some((decl_name, no_fields)) = decls.next() {
+        // `resolveName`: a section variable of that name, captured by the quotation, shadows the
+        // declaration.
+        if tem::section_fvar(m, &decl_name).is_some() || !no_fields || decls.next().is_some() {
+            return Ok(None);
         }
-        let Some(decl_name) = single else {
+        (decl_name, 0)
+    } else {
+        // 3. Global resolution via `resolve_global_name` (read-only; must yield exactly 1
+        // non-projected, non-deprecated existing constant).
+        let (opts, ns, open_decls) = {
+            let c = m.inner().inner().ctx().to_cold();
+            (
+                c.options().clone(),
+                c.curr_namespace().clone(),
+                c.open_decls().clone(),
+            )
+        };
+        let candidates = crate::env::resolve_name::resolve_global_name(
+            ctx.env.clone(),
+            &opts,
+            ns,
+            open_decls,
+            val.clone(),
+        );
+        let mut it = candidates.iter();
+        let Some(head) = it.next() else {
             return Ok(None);
         };
-        if private_needs_lean(&ctx.env, &decl_name)
-            || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
-            || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
-        {
+        if it.next().is_some() {
             return Ok(None);
         }
-        let info_idx = ctx.info_slot(stx);
-        return Ok(Some(LoweredTerm::Const {
-            name: decl_name,
-            levels: None,
-            info_idx,
-        }));
-    }
-
-    // 3. Global resolution via `resolve_global_name` (read-only; must yield exactly 1 non-projected,
-    // non-deprecated existing constant).
-    let (opts, ns, open_decls) = {
-        let c = m.inner().inner().ctx().to_cold();
-        (
-            c.options().clone(),
-            c.curr_namespace().clone(),
-            c.open_decls().clone(),
-        )
+        (head.fst().clone(), head.snd().iter().count())
     };
-    let candidates = crate::env::resolve_name::resolve_global_name(
-        ctx.env.clone(),
-        &opts,
-        ns,
-        open_decls,
-        val.clone(),
-    );
-    let mut it = candidates.iter();
-    let Some(head) = it.next() else {
-        return Ok(None);
-    };
-    if it.next().is_some() {
-        return Ok(None);
-    }
-    let n_fields = head.snd().iter().count();
-    let decl_name = head.fst().clone();
     if private_needs_lean(&ctx.env, &decl_name)
         || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
         || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
