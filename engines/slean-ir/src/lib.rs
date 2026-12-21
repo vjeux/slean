@@ -15,6 +15,7 @@ pub mod interp;
 pub mod jit;
 pub mod load;
 pub mod name;
+mod open_cache;
 pub mod opt;
 pub mod packobj;
 pub mod precompile;

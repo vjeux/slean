@@ -41,40 +41,36 @@ impl AsRef<[u8]> for Mapped {
 
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
-    /// `slean_pack::install::raw_path`), mapped once a process while a module of it is read (by
-    /// its path and content id: a pack replaced since is mapped again).
+    /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
+    /// the 8 packs used last kept (by its path and its file's identity: a pack replaced since is
+    /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
+    /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
+    /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
-        type Open = std::collections::HashMap<PathBuf, ([u8; 32], std::sync::Weak<PackSrc>)>;
-        static OPEN: std::sync::Mutex<Option<Open>> = std::sync::Mutex::new(None);
+        type Id = (u64, u64, u64, std::time::SystemTime);
+        static PACKS: crate::open_cache::OpenCache<PathBuf, Id, PackSrc> =
+            crate::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
         let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let map = slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-        let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
-        let id = slean_pack::raw::Pack::open(bytes.clone())
-            .map_err(|x| e(&x))?
-            .content_id;
-        let mut open = OPEN.lock().unwrap_or_else(|p| p.into_inner());
-        let open = open.get_or_insert_with(Default::default);
-        if let Some((held, w)) = open.get(path)
-            && *held == id
-            && let Some(p) = w.upgrade()
-        {
-            return Ok(p);
+        let open = || -> std::result::Result<PackSrc, String> {
+            let map =
+                slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
+            let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
+            let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+            let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+            Ok(PackSrc {
+                path: path.to_path_buf(),
+                pack,
+                parts,
+                key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                const_hashes: Default::default(),
+            })
+        };
+        match crate::fileenv::file_id(&raw) {
+            Some(id) => PACKS.get_or_open(path.to_path_buf(), id, open),
+            None => open().map(Arc::new),
         }
-        let pack = Pack::open(bytes).map_err(|x| e(&x))?;
-        let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
-        let key = KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let p = Arc::new(PackSrc {
-            path: path.to_path_buf(),
-            pack,
-            parts,
-            key,
-            const_hashes: Default::default(),
-        });
-        open.retain(|_, (_, w)| w.strong_count() > 0);
-        open.insert(path.to_path_buf(), (id, Arc::downgrade(&p)));
-        Ok(p)
     }
 
     /// Its term tables and value table, for [`PackObj`]s.

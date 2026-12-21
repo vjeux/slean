@@ -679,7 +679,7 @@ pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
 
 /// What identifies a file's contents between two opens: its device, inode, size and modification
 /// time; `None` for a path that is not a file (a region archive's part).
-fn file_id(path: &Path) -> Option<(u64, u64, u64, std::time::SystemTime)> {
+pub(crate) fn file_id(path: &Path) -> Option<(u64, u64, u64, std::time::SystemTime)> {
     #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(path).ok()?;
@@ -693,32 +693,21 @@ fn file_id(path: &Path) -> Option<(u64, u64, u64, std::time::SystemTime)> {
 /// The image of the files `paths` (a chain [`Image::open_chain`] opens), opened once for every
 /// environment of the process that holds it at the same time (spec 035 FR10: Lake links a
 /// package's executables at once, each shim opening `Lean`'s 2,600 IR files, 350 MB mapped and
-/// read once per executable). An image is kept while an environment holds it, and opened again
-/// once a file of it changed (a rebuilt module).
+/// read once per executable), outside the lock of the images (spec 015 FR55). An image is kept
+/// while an environment holds it, and opened again once a file of it changed (a rebuilt module).
 fn shared_image(
     paths: &[PathBuf],
     open: impl FnOnce() -> Result<Image, String>,
 ) -> Result<Arc<Image>, String> {
     type Id = Vec<Option<(u64, u64, u64, std::time::SystemTime)>>;
-    static IMAGES: std::sync::Mutex<Option<HashMap<Vec<PathBuf>, (Id, std::sync::Weak<Image>)>>> =
-        std::sync::Mutex::new(None);
+    static IMAGES: crate::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
+        crate::open_cache::OpenCache::new(0);
     let id: Id = paths.iter().map(|p| file_id(p)).collect();
     // A part that is no file (read out of an archive) has no identity to check: not shared.
     if id.iter().any(Option::is_none) {
         return open().map(Arc::new);
     }
-    let mut images = IMAGES.lock().unwrap_or_else(|e| e.into_inner());
-    let images = images.get_or_insert_with(HashMap::new);
-    if let Some((held, img)) = images.get(paths)
-        && *held == id
-        && let Some(img) = img.upgrade()
-    {
-        return Ok(img);
-    }
-    let img = Arc::new(open()?);
-    images.retain(|_, (_, w)| w.strong_count() > 0);
-    images.insert(paths.to_vec(), (id, Arc::downgrade(&img)));
-    Ok(img)
+    IMAGES.get_or_open(paths.to_vec(), id, open)
 }
 
 /// [`open_ir`] through [`shared_image`].
