@@ -64,6 +64,7 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
             core,
             test_runner_add(add).into_obj(),
             test_runner_erase(erase).into_obj(),
+            slean_lean::env::attributes::default_forwarded_attrs(),
         ],
         0,
     )
