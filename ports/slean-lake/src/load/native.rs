@@ -23,7 +23,10 @@ use super::resolve::{
     update_dep_pkgs, ws_dir, ws_packages, ws_size,
 };
 use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::containers::OptionApi as _;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::lake::config::dependency::{Dependency, DependencyApi as _, DependencySrcView};
+use lean_types::lake::load::manifest::{PackageEntry, PackageEntryApi as _, PackageEntrySrcView};
 use std::path::PathBuf;
 
 lean_obj::import! {
@@ -392,25 +395,34 @@ fn empty_options() -> Obj {
 /// requirement, then loads it as the manifest has it; the native load leaves those to Lake.
 fn validate_manifest(pkg_entries: &Obj, deps: &LArray<Obj>) -> Result<(), Fallback> {
     for dep in deps.iter() {
-        let dep_name = name_str_raw(field(dep, 0));
+        let dep = Dependency::cast_ref(dep);
+        let dep_name = name_str_raw(dep.name().as_obj());
         let stale = |what: &str| Err(Fallback::StaleManifest(format!("{what} of '{dep_name}'")));
-        let Some(src) = opt(field(dep, 3)) else {
+        let Some(src) = dep.src_q().get() else {
             continue;
         };
-        let Some(entry) = map_find(pkg_entries, field(dep, 0)) else {
+        let Some(entry) = map_find(pkg_entries, dep.name().as_obj()) else {
             continue;
         };
-        let (s, e) = (src.ctor().unwrap(), field(&entry, 4).ctor().unwrap());
-        match (s.tag(), e.tag()) {
-            (1, 1) => {
-                if str_of(s.field(0)) != str_of(e.field(0)) {
+        let entry = PackageEntry::cast_ref(&entry);
+        let revision = |r: Option<&LString>| r.map(|r| r.as_str().to_string());
+        match (src.view(), entry.src().view()) {
+            (
+                DependencySrcView::Git { url, rev, .. },
+                PackageEntrySrcView::Git {
+                    url: entry_url,
+                    input_rev_q,
+                    ..
+                },
+            ) => {
+                if url.as_str() != entry_url.as_str() {
                     return stale("git url");
                 }
-                if opt(s.field(1)).map(str_of) != opt(e.field(2)).map(str_of) {
+                if revision(rev.get()) != revision(input_rev_q.get()) {
                     return stale("git revision");
                 }
             }
-            (0, 0) => {}
+            (DependencySrcView::Path { .. }, PackageEntrySrcView::Path { .. }) => {}
             _ => return stale("source kind"),
         }
     }
@@ -428,64 +440,76 @@ fn materialize(
 ) -> Result<Obj, Fallback> {
     use crate::load::resolve::join_rel;
     let pretty = name_str_raw(entry_name(entry));
-    let src = field(entry, 4).ctor().expect("a PackageEntrySrc");
-    let (rel_pkg_dir, remote_url) = if src.tag() == 0 {
-        if src.u8(0) != 0 {
-            return Err(Fallback::Materialize(format!(
-                "{pretty}: a copied path dependency"
-            )));
-        }
-        (path_str(src.field(0)), String::new())
-    } else {
-        let rel_git_dir = join_rel(rel_pkgs_dir, &pretty);
-        let repo = join_rel(ws_dir, &rel_git_dir);
-        let url = str_of(src.field(0)).to_string();
-        let rev = str_of(src.field(1)).to_string();
-        // `resolveUrl`: a URL naming a local path is resolved (and would be the remote).
-        if exists(&url) {
-            return Err(Fallback::Materialize(format!(
-                "{pretty}: a local repository URL"
-            )));
-        }
-        let repo_obj = || FilePath::mk(LString::new(&repo)).into_obj();
-        if !crate::util::git::git_exists(repo_obj()) {
-            return Err(Fallback::Materialize(format!("{pretty}: not cloned")));
-        }
-        let origin = crate::util::git::get_remote_url_q(LString::new("origin"), repo_obj());
-        match lean_types::containers::OptionApi::get(&origin) {
-            Some(u) if u.as_str() == url => {}
-            Some(_) => {
+    // Read through the typed view, whose layout is Lean's (abi-verify): `path`'s `copy` came with
+    // Lean v4.35.0, and a read of it by its offset on an older version's object, which has no such
+    // byte, stopped every build of a package with a path requirement once it had a manifest.
+    let src = PackageEntry::cast_ref(entry).src();
+    let (rel_pkg_dir, remote_url) = match src.view() {
+        PackageEntrySrcView::Path { dir, copy } => {
+            if copy {
                 return Err(Fallback::Materialize(format!(
-                    "{pretty}: remote URL changed"
+                    "{pretty}: a copied path dependency"
                 )));
             }
-            None => return Err(Fallback::Materialize(format!("{pretty}: no origin remote"))),
+            (path_str(dir.as_obj()), String::new())
         }
-        let head = crate::util::git::get_head_revision_q(repo_obj());
-        if lean_types::containers::OptionApi::get(&head).map(|r| r.as_str()) != Some(rev.as_str()) {
-            return Err(Fallback::Materialize(format!(
-                "{pretty}: HEAD is not the manifest's revision"
-            )));
+        PackageEntrySrcView::Git {
+            url,
+            rev,
+            sub_dir_q,
+            ..
+        } => {
+            let rel_git_dir = join_rel(rel_pkgs_dir, &pretty);
+            let repo = join_rel(ws_dir, &rel_git_dir);
+            let (url, rev) = (url.as_str().to_string(), rev.as_str().to_string());
+            // `resolveUrl`: a URL naming a local path is resolved (and would be the remote).
+            if exists(&url) {
+                return Err(Fallback::Materialize(format!(
+                    "{pretty}: a local repository URL"
+                )));
+            }
+            let repo_obj = || FilePath::mk(LString::new(&repo)).into_obj();
+            if !crate::util::git::git_exists(repo_obj()) {
+                return Err(Fallback::Materialize(format!("{pretty}: not cloned")));
+            }
+            let origin = crate::util::git::get_remote_url_q(LString::new("origin"), repo_obj());
+            match lean_types::containers::OptionApi::get(&origin) {
+                Some(u) if u.as_str() == url => {}
+                Some(_) => {
+                    return Err(Fallback::Materialize(format!(
+                        "{pretty}: remote URL changed"
+                    )));
+                }
+                None => return Err(Fallback::Materialize(format!("{pretty}: no origin remote"))),
+            }
+            let head = crate::util::git::get_head_revision_q(repo_obj());
+            if lean_types::containers::OptionApi::get(&head).map(|r| r.as_str())
+                != Some(rev.as_str())
+            {
+                return Err(Fallback::Materialize(format!(
+                    "{pretty}: HEAD is not the manifest's revision"
+                )));
+            }
+            // `checkDiff`.
+            if crate::util::git::has_diff(repo_obj()) {
+                let msg = format!("{pretty}: repository has local changes:\n  {repo}");
+                n.log.push(
+                    Obj::new_ctor(0, [LString::new(&msg).into_obj()], 1)
+                        .u8(0, 2)
+                        .finish(),
+                );
+            }
+            n.inputs.push(Input::Git(repo.into()));
+            let rel_pkg_dir = match sub_dir_q.get() {
+                Some(s) => join_rel(&rel_git_dir, &path_str(s.as_obj())),
+                None => rel_git_dir,
+            };
+            let remote = crate::util::git::filter_url_q(LString::new(&url));
+            let remote = lean_types::containers::OptionApi::get(&remote)
+                .map(|u| u.as_str().to_string())
+                .unwrap_or_default();
+            (rel_pkg_dir, remote)
         }
-        // `checkDiff`.
-        if crate::util::git::has_diff(repo_obj()) {
-            let msg = format!("{pretty}: repository has local changes:\n  {repo}");
-            n.log.push(
-                Obj::new_ctor(0, [LString::new(&msg).into_obj()], 1)
-                    .u8(0, 2)
-                    .finish(),
-            );
-        }
-        n.inputs.push(Input::Git(repo.into()));
-        let rel_pkg_dir = match opt(src.field(3)) {
-            Some(s) => join_rel(&rel_git_dir, &path_str(s)),
-            None => rel_git_dir,
-        };
-        let remote = crate::util::git::filter_url_q(LString::new(&url));
-        let remote = lean_types::containers::OptionApi::get(&remote)
-            .map(|u| u.as_str().to_string())
-            .unwrap_or_default();
-        (rel_pkg_dir, remote)
     };
     // `mkDep relPkgDir remoteUrl`.
     let joined = join_rel(ws_dir, &rel_pkg_dir);
@@ -495,7 +519,10 @@ fn materialize(
         )));
     };
     n.inputs.push(Input::Dir(pkg_dir.clone().into()));
-    n.check_config(&pkg_dir, &path_str(field(entry, 2)))?;
+    n.check_config(
+        &pkg_dir,
+        &path_str(PackageEntry::cast_ref(entry).config_file().as_obj()),
+    )?;
     // `manifest?` is read by updates only (`MaterializedDep.fixedToolchain`, the inherited
     // entries): what `mkDep` holds without a manifest file.
     let no_manifest = {
@@ -515,4 +542,52 @@ fn materialize(
         0,
     )
     .finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 031 FR113: a package's path dependency, as its manifest has it, is materialized in
+    /// place natively, by reading alone, whatever Lean's version keeps of it (Lean v4.33.1's and
+    /// v4.34.1's `PackageEntrySrc.path` has no `copy` flag; read at its offset in the object, it
+    /// stopped every `lake build` and `lake env` of such a package but the first, which writes the
+    /// manifest).
+    #[test]
+    fn a_path_dependency_is_materialized_in_place() {
+        let ws = std::env::temp_dir().join(format!("slean-path-dep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(ws.join("dep")).unwrap();
+        let ws = std::fs::canonicalize(&ws).unwrap();
+        std::fs::write(ws.join("dep/lakefile.toml"), "name = \"dep\"\n").unwrap();
+        let manifest = ws.join("lake-manifest.json");
+        std::fs::write(
+            &manifest,
+            "{\"version\": \"1.2.0\", \"packagesDir\": \".lake/packages\", \"packages\": \
+             [{\"type\": \"path\", \"scope\": \"\", \"name\": \"dep\", \"manifestFile\": \
+             \"lake-manifest.json\", \"inherited\": false, \"dir\": \"dep\", \"configFile\": \
+             \"lakefile.toml\"}], \"name\": \"p\", \"lakeDir\": \".lake\"}",
+        )
+        .unwrap();
+        let file = FilePath::mk(LString::new(&manifest.to_string_lossy()));
+        let m = crate::load::manifest::manifest_load_q(file).unwrap_or_else(|e| {
+            panic!(
+                "{}",
+                slean_init::system::init::system::io_error::to_string(e).as_str()
+            )
+        });
+        let entry = array(field(m.get().expect("a manifest"), 3))
+            .get(0)
+            .expect("an entry")
+            .clone();
+        let mut n = Native {
+            log: Vec::new(),
+            inputs: Vec::new(),
+        };
+        let dep = materialize(&mut n, &entry, &ws.to_string_lossy(), ".lake/packages")
+            .unwrap_or_else(|why| panic!("left to Lake's load: {why}"));
+        assert_eq!(path_str(field(&dep, 0)), ws.join("dep").to_string_lossy());
+        assert!(n.log.is_empty() && n.inputs.contains(&Input::Dir(ws.join("dep"))));
+        let _ = std::fs::remove_dir_all(&ws);
+    }
 }
