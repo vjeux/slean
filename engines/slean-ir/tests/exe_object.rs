@@ -816,6 +816,28 @@ fn an_array_escaping_deep_in_pairs_keeps_leans_layout() {
     assert_eq!(got, want);
 }
 
+/// spec 015 FR25: an object in a function's stack frame is not passed to the function's next turn:
+/// `f` builds a pair each turn and reads the one it was passed. `g` is inlined, so `f` calls itself,
+/// and nothing is left to do after the call once the pair's two `Bool`s need no release. As a jump,
+/// the next turn built its pair where the parameter pointed, and the program printed 13423502.
+#[test]
+fn a_stack_object_is_not_passed_to_the_next_turn_of_its_loop() {
+    let src = "@[noinline] def val (x : @& (Bool × Bool)) : UInt64 :=\n\
+               \x20 (if x.1 then 100 else 200) + (if x.2 then 1 else 2)\n\
+               mutual\n\
+               @[noinline] partial def f (n : UInt64) (k : Bool) (x : @& (Bool × Bool)) (acc : UInt64) : UInt64 :=\n\
+               \x20 if n == 0 then acc\n\
+               \x20 else\n\
+               \x20   let y := (n % 3 == 0, k)\n\
+               \x20   g n (!k) y (acc * 7 + val y * 5 + val x)\n\
+               partial def g (n : UInt64) (k : Bool) (x : @& (Bool × Bool)) (acc : UInt64) : UInt64 := f (n - 1) k x acc\n\
+               end\n\
+               def main (args : List String) : IO Unit := do\n\
+               \x20 IO.println s!\"{f (6 + args.length.toUInt64) true (args.length == 0, true) 1}\"\n";
+    let [want, got] = reference_and_ir_outcomes("turn", src);
+    assert_eq!(want.1, "13428002\n", "the reference program: {want:?}");
+    assert_eq!(got, want);
+}
 /// [`outcome`], `None` when the program is still running after `limit` (it is killed).
 fn outcome_within(
     exe: &Path,
