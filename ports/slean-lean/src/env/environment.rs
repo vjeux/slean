@@ -3164,6 +3164,20 @@ impl KeyedTags {
     }
 }
 
+/// spec 011 FR30, spec 044 FR3: [`DEFINED_BY`] as the registries' scope sees it: empty in process
+/// scope. A session's registry (a global cell) holds its own imports' extensions, registered in
+/// its own order, every one of them its own; a module recorded at a position while no session was
+/// bound is another closure's, and its tag hid the session's own extension at that position (left
+/// at its initial state by [`defined_outside`], its entries left out of the module's `.olean` by
+/// [`persistent_extensions_visible`]).
+fn position_tags() -> Vec<Option<u64>> {
+    if process_scope() {
+        Vec::new()
+    } else {
+        DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
 /// spec 011 FR30: a function telling, by position among the persistent extensions, those an
 /// initializer of a module outside `modules` (an import closure's) registered: another closure's,
 /// which this closure's import leaves at their initial state.
@@ -3172,13 +3186,7 @@ pub fn defined_outside(
 ) -> impl Fn(usize) -> bool + use<> {
     use lean_types::lean::environment::EffectiveImportApi as _;
     use lean_types::lean::setup::ImportApi as _;
-    // spec 044 FR3: in a session every extension of its registry is its own imports' (process
-    // scope); the positions another session's modules registered at are not its
-    let defined = if process_scope() {
-        Vec::new()
-    } else {
-        DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    };
+    let defined = position_tags();
     let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
         modules
             .iter()
@@ -3255,7 +3263,7 @@ pub fn visible_persistent_order(
 /// module's in `env`'s order, each module's in its order; another closure's are left out. `None`
 /// when that is every one in registration order.
 pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
-    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let defined = position_tags();
     // Builtin extensions are put in `initialize_Lean`'s DFS order only in a process that deferred
     // initializers (`begin_deferral`, spec 031 FR85), whose registrations that order restores.
     // Elsewhere their registration order is the program's own, which is the order stock writes:
