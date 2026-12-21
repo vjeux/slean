@@ -211,21 +211,30 @@ pub fn check(
                     rows_of[p].push(row);
                 }
             }
-            {
-                let mut b = store.builder();
-                packs[0].thaw_side(&mut b)?;
-                for pkg in packs[1..].iter_mut() {
-                    pkg.thaw_mapped(&mut b)?;
-                }
+            packs[0].thaw_side(&mut store.builder())?;
+            // spec 010 FR58: the other packs, and then every pack's modules, on the threads the
+            // process's budget lends. A workspace of modules' own `.slean` files has a pack for
+            // each module, each of one row, which a pack's own decoding cannot share out: the
+            // 23,617 of OpenAI's BSD workspace were mapped and decoded one after another, on one
+            // core, for minutes (its `.olean` files: 41.6 s on 174 threads).
+            let maps = slean_base::concurrency::par_map_init_with_mem(
+                packs.len() - 1,
+                0,
+                || store.builder(),
+                |b, i| packs[i + 1].thaw_mapped(b),
+            );
+            for (pkg, map) in packs[1..].iter_mut().zip(maps) {
+                pkg.set_map(map?);
             }
             let exprs = packs
                 .iter()
                 .fold(estimate, |n, pkg| n.saturating_add(pkg.exprs()));
             store.reserve_exprs(exprs);
-            let mut decoded: Vec<std::vec::IntoIter<Vec<ConstantInfo>>> = packs
-                .iter()
-                .zip(&rows_of)
-                .map(|(pkg, rows)| pkg.decode(&store, rows).map(Vec::into_iter))
+            let mut decoded: Vec<std::vec::IntoIter<Vec<ConstantInfo>>> =
+                slean_base::concurrency::par_map(packs.len(), |p| {
+                    packs[p].decode(&store, &rows_of[p]).map(Vec::into_iter)
+                })
+                .into_iter()
                 .collect::<Result<_, String>>()?;
             for m in mods.iter() {
                 if let Held::Pack(p, _) = m.held {
