@@ -969,7 +969,7 @@ pub fn tree_transform_lam_0(trans: &Obj, t: Obj) -> Obj {
     )
 }
 
-/// `SnapshotTree.waitAll.go._lam_0 ts t`: `go (t.children.toList ++ ts)`.
+/// `SnapshotTree.waitAll.go._lam_0 ts t`: `go (t.children.toList ++ ts)` sharing `ts` in O(|children|).
 #[lean_obj::lean_export(
     "_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0",
     world,
@@ -977,13 +977,14 @@ pub fn tree_transform_lam_0(trans: &Obj, t: Obj) -> Obj {
 )]
 pub fn wait_all_go_lam_0(ts: Obj, t: Obj) -> Obj {
     let t = SnapshotTree::from_obj(t);
-    let mut v: Vec<SnapshotTask<SnapshotTree>> = t.children().iter().cloned().collect();
-    v.extend(
-        List::<SnapshotTask<SnapshotTree>>::from_obj(ts)
-            .iter()
-            .cloned(),
-    );
-    wait_all_go(List::from_vec(v)).into_obj()
+    let mut acc = List::<SnapshotTask<SnapshotTree>>::from_obj(ts);
+    let children = t.children();
+    for i in (0..children.len()).rev() {
+        if let Some(c) = children.get(i) {
+            acc = List::cons(c.clone(), acc);
+        }
+    }
+    wait_all_go(acc).into_obj()
 }
 
 /// `SnapshotTask.cancelRec._redArg._lam_0 inst _ t`: `cancelRec t` (a step of the children's

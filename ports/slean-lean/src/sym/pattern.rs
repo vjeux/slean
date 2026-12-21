@@ -51,9 +51,12 @@ fn meta<'b, 'a>(s: &'b mut SymM<'a>) -> &'b mut MetaM<'a> {
     s.inner_mut()
 }
 
-/// `isDefEqTypes α β`: `isDefEq` at reducible transparency.
+/// `isDefEqTypes α β`: `isDefEq` at implicit transparency (Lean v4.38 `Sym/Pattern.lean`).
 pub fn is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    m.with_reducible(|m| crate::meta::imports::is_expr_def_eq(m, a, b))
+    m.with_transparency(
+        lean_types::init::meta_types::TransparencyMode::Implicit,
+        |m| crate::meta::imports::is_expr_def_eq(m, a, b),
+    )
 }
 
 /// `argsInfo[i]!`: the info, or the out-of-bounds panic and `default` (neither a proof nor an
