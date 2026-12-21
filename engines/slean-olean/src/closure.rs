@@ -16,12 +16,15 @@ use std::path::{Path, PathBuf};
 /// A module name as its components (`Mathlib.Data.Nat.Basic` → `["Mathlib", "Data", ...]`).
 pub type ModName = Vec<String>;
 
+/// The components of the module key `dotted` ([`slean_base::modname::split`]: a component with a
+/// `.` of its own is written `«2607.27197»`).
 pub fn mod_name(dotted: &str) -> ModName {
-    dotted.split('.').map(str::to_owned).collect()
+    slean_base::modname::split(dotted)
 }
 
+/// The key of the module `m` ([`slean_base::modname::join`]).
 pub fn mod_name_string(m: &ModName) -> String {
-    m.join(".")
+    slean_base::modname::join(m)
 }
 
 /// Directories searched for `.olean` files, in order (Lean's `LEAN_PATH` / search path).

@@ -108,8 +108,8 @@ pub fn never_loaded(path: &str) -> bool {
         .contains(path)
 }
 
-/// `n`'s components joined by `.`, unescaped: a module name as slean-compiler-ir reads it from
-/// `SLEAN_INTERNAL_NATIVE_IMPORTS`.
+/// `n`'s module key ([`slean_base::modname::join`] of its components): a module name as
+/// slean-compiler-ir reads it from `SLEAN_INTERNAL_NATIVE_IMPORTS`.
 pub fn dotted(n: &Name) -> String {
     let mut comps = Vec::new();
     let mut cur = n.clone();
@@ -128,7 +128,7 @@ pub fn dotted(n: &Name) -> String {
         cur = next;
     }
     comps.reverse();
-    comps.join(".")
+    slean_base::modname::join(&comps)
 }
 
 /// Records the modules (`names`, dotted) whose native initializers Lake would load for the module
