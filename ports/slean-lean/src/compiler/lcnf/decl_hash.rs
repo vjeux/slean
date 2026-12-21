@@ -18,8 +18,6 @@ lean_obj::import! {
     fn let_value_hash(pu: u8, v: &lean_types::lean::compiler::lcnf::basic::LetValue) -> u64 =
         "l_Lean_Compiler_LCNF_instHashableLetValue_hash";
     fn ctor_info_hash(i: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> u64 = "l_Lean_Compiler_LCNF_instHashableCtorInfo_hash";
-    fn extern_attr_data_hash(d: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> u64 = "l_Lean_instHashableExternAttrData_hash";
-    fn inline_attribute_kind_hash(k: u8) -> u64 = "l_Lean_Compiler_instHashableInlineAttributeKind_hash";
     fn uint64_of_big_nat(n: &Nat) -> u64 = "lean_uint64_of_big_nat";
 }
 

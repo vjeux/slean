@@ -1085,20 +1085,13 @@ pub mod exports {
     // The helpers' own entries (the module's sweep).
 
     use lean_types::lean::data::l_bool::LBool as LeanLBool;
-    use lean_types::lean::meta::infer_type::{ArrowPropResult, ArrowPropResultView};
+    use lean_types::lean::meta::infer_type::ArrowPropResult;
 
     fn lean_lbool(b: LBool) -> LeanLBool {
         match b {
             LBool::False => LeanLBool::False,
             LBool::True => LeanLBool::True,
             LBool::Undef => LeanLBool::Undef,
-        }
-    }
-    fn rust_lbool(b: LeanLBool) -> LBool {
-        match b {
-            LeanLBool::False => LBool::False,
-            LeanLBool::True => LBool::True,
-            LeanLBool::Undef => LBool::Undef,
         }
     }
     fn usize_of(n: &Nat) -> usize {
@@ -1116,27 +1109,13 @@ pub mod exports {
             }
         }
     }
-    fn of_lean_arrow(r: &ArrowPropResult) -> ArrowProp {
-        match r.view() {
-            ArrowPropResultView::False => ArrowProp::False,
-            ArrowPropResultView::True => ArrowProp::True,
-            ArrowPropResultView::Undef => ArrowProp::Undef,
-            ArrowPropResultView::Bvar { idx, num_args } => {
-                ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
-            }
-            _ => unreachable!(),
-        }
-    }
 
-    #[lean_obj::lean_export("Lean.Meta.throwFunctionExpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_function_expected(m, &f)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferAppType", boxed)]
     pub fn infer_app_type(m: &mut MetaM<'_>, f: Expr, args: &LArray<Expr>) -> MetaResult<Expr> {
         super::infer_app_type(m, &f, args)
     }
-    #[lean_obj::lean_export("Lean.Meta.throwIncorrectNumberOfLevels", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_incorrect_number_of_levels_obj(
         m: &mut MetaM<'_>,
         c: Name,
@@ -1144,11 +1123,6 @@ pub mod exports {
     ) -> MetaResult<lean_obj::Obj> {
         super::throw_incorrect_number_of_levels(m, &c, &us)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferConstType", boxed)]
-    pub fn infer_const_type(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<Expr> {
-        super::infer_const_type(m, &c, &us)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferProjType", boxed)]
     pub fn infer_proj_type(
         m: &mut MetaM<'_>,
         struct_name: Name,
@@ -1157,141 +1131,45 @@ pub mod exports {
     ) -> MetaResult<Expr> {
         super::infer_proj_type(m, &struct_name, &idx, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.throwTypeExpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_type_expected_obj(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_type_expected(m, &ty)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferForallType", boxed)]
     pub fn infer_forall_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::infer_forall_type(m, &e)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferLambdaType", boxed)]
     pub fn infer_lambda_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::infer_lambda_type(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.throwUnknownMVar", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_unknown_mvar_obj(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<lean_obj::Obj> {
         super::throw_unknown_mvar(m, &id)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferMVarType", boxed)]
-    pub fn infer_mvar_type(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<Expr> {
-        super::infer_mvar_type(m, &id)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferFVarType", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn infer_fvar_type(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<Expr> {
-        super::infer_fvar_type(m, &id)
-    }
-    /// `checkInferTypeCache e inferType` (the inferring action a `MetaM Expr`).
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.checkInferTypeCache", boxed)]
-    pub fn check_infer_type_cache(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        infer: lean_obj::Obj,
-    ) -> MetaResult<Expr> {
-        let c = lean_obj::closure::Closure::from_obj(infer);
-        super::check_infer_type_cache(m, &e, |m| {
-            c.call(m, vec![])
-                .map(Expr::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-    /// `withInferTypeConfig x` (`x` a `MetaM α`).
-    #[lean_obj::lean_export("Lean.Meta.withInferTypeConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn with_infer_type_config_obj(
-        m: &mut MetaM<'_>,
-        x: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        let c = lean_obj::closure::Closure::from_obj(x);
-        super::with_infer_type_config(m, |m| {
-            c.call(m, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferTypeImp.infer", boxed)]
     pub fn infer(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::infer(m, &e)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isAlwaysZero", boxed)]
     pub fn is_always_zero(u: &Level) -> bool {
         super::is_always_zero(u)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProp", boxed, ret_repr = u8)]
     pub fn is_arrow_prop(m: &mut MetaM<'_>, e: Expr, n: Nat) -> MetaResult<LeanLBool> {
         super::is_arrow_prop(m, &e, usize_of(&n)).map(lean_lbool)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isPropQuickApp", boxed, ret_repr = u8)]
     pub fn is_prop_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
         super::is_prop_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
     }
-    #[lean_obj::lean_export("Lean.Meta.isPropQuick", boxed, ret_repr = u8)]
     pub fn is_prop_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
         super::is_prop_quick(m, &e).map(lean_lbool)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.toArrowPropResult", boxed, repr(x0 = u8))]
-    pub fn to_arrow_prop_result(b: LeanLBool) -> ArrowPropResult {
-        to_lean_arrow(ArrowProp::of_lbool(rust_lbool(b)))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.ArrowPropResult.toLBool", boxed, ret_repr = u8)]
-    pub fn arrow_prop_result_to_lbool(r: &ArrowPropResult) -> LeanLBool {
-        lean_lbool(of_lean_arrow(r).to_lbool())
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'", boxed)]
-    pub fn is_arrow_proposition_prime(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        n: &Nat,
-    ) -> MetaResult<ArrowPropResult> {
-        super::is_arrow_proposition_prime(m, &e, usize_of(n)).map(to_lean_arrow)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp",
-        boxed
-    )]
     pub fn check_prop(e: &Expr, num_args: Nat) -> ArrowPropResult {
         to_lean_arrow(super::check_prop(e, usize_of(&num_args)))
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.processResult",
-        boxed
-    )]
-    pub fn process_result(r: ArrowPropResult, binder_type: &Expr) -> ArrowPropResult {
-        to_lean_arrow(super::process_result(of_lean_arrow(&r), binder_type))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition", boxed, ret_repr = u8)]
     pub fn is_arrow_proposition(m: &mut MetaM<'_>, e: Expr, n: &Nat) -> MetaResult<LeanLBool> {
         super::is_arrow_proposition(m, &e, usize_of(n)).map(lean_lbool)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isProofQuickApp", boxed, ret_repr = u8)]
     pub fn is_proof_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
         super::is_proof_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
     }
     #[lean_obj::lean_export("Lean.Meta.isProofQuick", boxed, ret_repr = u8)]
     pub fn is_proof_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
         super::is_proof_quick(m, &e).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowType", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed, ret_repr = u8)]
-    pub fn is_arrow_type(_m: &mut MetaM<'_>, e: &Expr, n: Nat) -> MetaResult<LeanLBool> {
-        Ok(lean_lbool(super::is_arrow_type(e, usize_of(&n))))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isTypeQuickApp", boxed, ret_repr = u8)]
-    pub fn is_type_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
-        super::is_type_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("Lean.Meta.isTypeQuick", boxed, ret_repr = u8)]
-    pub fn is_type_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
-        super::is_type_quick(m, &e).map(lean_lbool)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.typeFormerTypeLevel.go",
-        boxed
-    )]
-    pub fn type_former_type_level_go(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        xs: LArray<Expr>,
-    ) -> MetaResult<lean_types::Option<Level>> {
-        let xs: Vec<Expr> = xs.iter().cloned().collect();
-        Ok(lean_types::Option::from_option(super::tftl_go(m, ty, xs)?))
     }
     use super::*;
 
@@ -1337,11 +1215,6 @@ pub mod exports {
         super::is_proof_quick(m, &e).map(lbool)
     }
 
-    /// `isTypeQuick e`.
-    pub fn is_type_quick(m: &mut MetaM<'_>, e: Expr) -> MetaResult<u8> {
-        super::is_type_quick(m, &e).map(lbool)
-    }
-
     /// `getLevel type`.
     #[lean_obj::lean_export("Lean.Meta.getLevel", boxed)]
     pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Level> {
@@ -1349,7 +1222,6 @@ pub mod exports {
     }
 
     /// `typeFormerTypeLevel type`.
-    #[lean_obj::lean_export("Lean.Meta.typeFormerTypeLevel", boxed)]
     pub fn type_former_type_level(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1358,13 +1230,11 @@ pub mod exports {
     }
 
     /// `isTypeFormerType type`.
-    #[lean_obj::lean_export("Lean.Meta.isTypeFormerType", boxed)]
     pub fn is_type_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
         super::is_type_former_type(m, &ty)
     }
 
     /// `isPropFormerType type`.
-    #[lean_obj::lean_export("Lean.Meta.isPropFormerType", boxed)]
     pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
         super::is_prop_former_type(m, &ty)
     }
@@ -1375,26 +1245,17 @@ pub mod exports {
         super::is_type_former(m, &e)
     }
 
-    /// `typeFormerTypeLevelQuick type`.
-    #[lean_obj::lean_export("Lean.Meta.typeFormerTypeLevelQuick", boxed)]
-    pub fn type_former_type_level_quick(ty: &Expr) -> lean_types::Option<Level> {
-        lean_types::Option::from_option(super::type_former_type_level_quick(ty))
-    }
-
     /// `arrowDomainsN n type`.
-    #[lean_obj::lean_export("Lean.Meta.arrowDomainsN", boxed)]
     pub fn arrow_domains_n(m: &mut MetaM<'_>, n: Nat, ty: Expr) -> MetaResult<LArray<Expr>> {
         super::arrow_domains_n(m, n.to_small().unwrap_or(usize::MAX), &ty)
     }
 
     /// `inferArgumentTypesN n e`.
-    #[lean_obj::lean_export("Lean.Meta.inferArgumentTypesN", boxed)]
     pub fn infer_argument_types_n(m: &mut MetaM<'_>, n: Nat, e: Expr) -> MetaResult<LArray<Expr>> {
         super::infer_argument_types_n(m, n.to_small().unwrap_or(usize::MAX), &e)
     }
 
     /// `Expr.instantiateBetaRevRange e start stop args`.
-    #[lean_obj::lean_export("Lean.Expr.instantiateBetaRevRange", boxed)]
     pub fn instantiate_beta_rev_range(
         e: Expr,
         start: &Nat,

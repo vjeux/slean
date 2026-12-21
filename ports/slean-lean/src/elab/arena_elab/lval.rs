@@ -8,7 +8,6 @@ use lean_types::init::prelude::SourceInfo;
 use lean_types::lean::data::open_decl::OpenDecl;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::ConstantInfoView;
-use slean_rt::containers::tree_map::TreeMapExt as _;
 
 static KIND_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
 static KIND_PIPE_PROJ: LeanLazy<Name> =

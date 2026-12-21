@@ -9,10 +9,8 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::declaration::{ConstantVal, Declaration, DefinitionVal, ReducibilityHints};
-use lean_types::lean::exception::Exception;
 
 type R<T> = MetaResult<T>;
 
@@ -185,27 +183,6 @@ pub fn eval_expr(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.evalExprCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
-    pub fn eval_expr_core(
-        m: &mut MetaM<'_>,
-        value: Expr,
-        check_type: Obj,
-        safety: lean_types::lean::declaration::DefinitionSafety,
-        check_meta: bool,
-    ) -> R<Obj> {
-        let c = Closure::from_obj(check_type);
-        super::eval_expr_core(
-            m,
-            &value,
-            &move |m, ty| {
-                c.call(m, vec![ty.clone().into_obj()])
-                    .map_err(Exception::from_obj)?;
-                Ok(())
-            },
-            safety as u8,
-            check_meta,
-        )
-    }
     #[lean_obj::lean_export("Lean.Meta.evalExpr'", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
     pub fn eval_expr_prime(
         m: &mut MetaM<'_>,

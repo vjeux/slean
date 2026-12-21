@@ -3,19 +3,14 @@
 //! assignment checks (`checkAssignment`, `@[export lean_checked_assign]`), lazy delta reduction,
 //! the quick cases, projections, eta and the definitional equality caches.
 
-use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
+use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
 use crate::meta::infer_type::LBool;
-use lean_obj::except::catch_internal_id;
-use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ReducibilityHints};
 
 // Used up to v4.36 only (the ports below are held on v4.37).
-use lean_types::lean::declaration::ConstructorVal;
 
-use crate::core::rt::message::{MessageData, indent_expr};
-use crate::core::rt::trace::{
-    add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
-};
+use crate::core::rt::message::MessageData;
+use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
 use crate::m;
 use lean_types::lean::exception::Exception;
@@ -48,22 +43,8 @@ crate::static_name! {
     N_PRINT_TRANSPARENCY = "trace.Meta.isDefEq.printTransparency";
 }
 
-const FLAG_RESPECT_TRANSPARENCY: u16 = 0x001;
-const FLAG_RESPECT_TRANSPARENCY_TYPES: u16 = 0x002;
-const FLAG_RESPECT_TRANSPARENCY_INSTANCE_SEARCH_TYPES: u16 = 0x004;
-const FLAG_IMPLICIT_BUMP: u16 = 0x008;
-const FLAG_REDUCIBLE_CLASS_FIELD: u16 = 0x010;
-const FLAG_LAZY_PROJ_DELTA: u16 = 0x020;
-const FLAG_LAZY_WHNF_CORE: u16 = 0x040;
-const FLAG_THROW_ON_STUCK_AFTER_APP: u16 = 0x100;
-const FLAG_DIAG: u16 = 0x200;
-
 // ---------------------------------------------------------------------------------------------
 // Helpers.
-
-fn flags(m: &MetaM<'_>) -> u16 {
-    crate::core::rt::compat::core_ctx_option_flags(m.inner().ctx())
-}
 
 fn lb(b: bool) -> LBool {
     if b { LBool::True } else { LBool::False }
@@ -85,16 +66,6 @@ fn trace(
     Ok(())
 }
 
-/// `withTraceNodeBefore cls msg k` for a `Bool` result (`ExceptToTraceResult ε Bool`).
-fn trace_node_before(
-    m: &mut MetaM<'_>,
-    cls: &Name,
-    msg: impl FnOnce(&mut MetaM<'_>) -> MetaResult<MessageData>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
-) -> MetaResult<bool> {
-    with_trace_node_before(m, cls, bool_trace_result, msg, k, true, "")
-}
-
 /// `toMessageData (es : Array Expr)`: `MessageData.ofList`, as `[a, b]`.
 fn msg_exprs(es: &[Expr]) -> MessageData {
     let mut l = List::nil();
@@ -109,80 +80,11 @@ fn def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
     is_expr_def_eq_aux_impl(m, t, s)
 }
 
-fn is_level_def_eq_aux(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
-    crate::meta::level_def_eq::is_level_def_eq_aux_impl(m, u, v)
-}
-
-/// `isListLevelDefEqAux us vs`.
-fn is_list_level_def_eq_aux(
-    m: &mut MetaM<'_>,
-    us: &List<Level>,
-    vs: &List<Level>,
-) -> MetaResult<bool> {
-    let (mut i, mut j) = (us.iter(), vs.iter());
-    loop {
-        match (i.next(), j.next()) {
-            (None, None) => return Ok(true),
-            (Some(u), Some(v)) => {
-                if !is_level_def_eq_aux(m, u.clone(), v.clone())? {
-                    return Ok(false);
-                }
-            }
-            _ => return Ok(false),
-        }
-    }
-}
-
-fn const_name(e: &Expr) -> Option<&Name> {
-    match e.view() {
-        ExprView::Const { decl_name, .. } => Some(decl_name),
-        _ => None,
-    }
-}
-
-fn const_levels(e: &Expr) -> List<Level> {
-    match e.view() {
-        ExprView::Const { us, .. } => us.clone(),
-        _ => panic!("constLevels!: constant expected"),
-    }
-}
-
 fn mvar_id(e: &Expr) -> Option<&MVarId> {
     match e.view() {
         ExprView::Mvar { mvar_id } => Some(mvar_id),
         _ => None,
     }
-}
-
-/// `(← getEnv).find? n` lent to `f` (slean-env's lending lookup: the constant is not cloned, and
-/// the same read is recorded). `f` reads fields only: no lookups, no `MetaM`.
-fn find_with<R>(m: &MetaM<'_>, n: &Name, f: impl FnOnce(Option<&ConstantInfo>) -> R) -> R {
-    m.with_env_ref(|env| crate::env::environment::find_info_with(env, n, false, f))
-}
-
-fn info_name(c: &ConstantInfo) -> Name {
-    match c.view() {
-        ConstantInfoView::AxiomInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::DefnInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::ThmInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::OpaqueInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::QuotInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::InductInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::CtorInfo { val } => val.to_constant_val().name().clone(),
-        ConstantInfoView::RecInfo { val } => val.to_constant_val().name().clone(),
-    }
-}
-
-fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Level>)> {
-    let ExprView::Const { decl_name, us } = e.view() else {
-        return None;
-    };
-    m.with_env_ref(|env| {
-        crate::env::environment::find_non_thm_with(env, decl_name, false, |ci| match ci?.view() {
-            ConstantInfoView::CtorInfo { val } => Some((val.clone(), us.clone())),
-            _ => None,
-        })
-    })
 }
 
 fn nat_usize(n: &Nat) -> usize {
@@ -215,102 +117,8 @@ fn read_only_or_synthetic_opaque(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<b
     crate::meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque(m, id)
 }
 
-fn is_diagnostics_enabled(m: &MetaM<'_>) -> bool {
-    flags(m) & FLAG_DIAG != 0
-}
-
-fn is_explicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
-    p.binder_info() == BinderInfo::Default
-}
-
-fn is_inst_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
-    p.binder_info() == BinderInfo::InstImplicit
-}
-
 // ---------------------------------------------------------------------------------------------
 // Configurations.
-
-/// `withImplicitConfig x`.
-fn with_implicit_config<R>(
-    m: &mut MetaM<'_>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    let old = m.transparency();
-    if lean::transparency_lt(old, TransparencyMode::Implicit) {
-        trace(m, C_TRANSPARENCY.get(), |_| {
-            Ok(m!(
-                "raising transparency ",
-                transparency_str(old),
-                " → implicit"
-            ))
-        })?;
-    }
-    lean::with_at_least_transparency(m, TransparencyMode::Implicit, |m| {
-        with_beta_iota_zeta_proj(m, k)
-    })
-}
-
-fn with_beta_iota_zeta_proj<R>(
-    m: &mut MetaM<'_>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    let cfg = m.config_ref();
-    if cfg.beta()
-        && cfg.iota()
-        && cfg.zeta()
-        && cfg.zeta_have()
-        && cfg.zeta_delta()
-        && cfg.proj() == lean::PROJ_YES_WITH_DELTA
-    {
-        k(m)
-    } else {
-        use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
-        crate::meta::derived_ctx::with_derived_ctx(
-            m,
-            crate::meta::derived_ctx::Site::BetaIotaZetaProj,
-            |ctx| {
-                let cfg = crate::core::rt::core_m::copy_of(ctx.keyed_config().config())
-                    .with_beta(true)
-                    .with_iota(true)
-                    .with_zeta(true)
-                    .with_zeta_have(true)
-                    .with_zeta_delta(true)
-                    .with_proj(lean::PROJ_YES_WITH_DELTA);
-                crate::core::rt::core_m::copy_of(ctx)
-                    .with_keyed_config(lean::config_to_config_with_key(cfg))
-            },
-            k,
-        )
-    }
-}
-
-/// `withExactInstancesConfig x`.
-fn with_exact_instances_config<R>(
-    m: &mut MetaM<'_>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    m.with_transparency(TransparencyMode::Instances, |m| {
-        with_beta_iota_zeta_proj(m, k)
-    })
-}
-
-/// `toString (mode : TransparencyMode)`.
-fn transparency_str(t: TransparencyMode) -> &'static str {
-    match t {
-        TransparencyMode::All => "all",
-        TransparencyMode::Default => "default",
-        TransparencyMode::Reducible => "reducible",
-        TransparencyMode::Instances => "instances",
-        TransparencyMode::None => "none",
-        TransparencyMode::Implicit => "implicit",
-    }
-}
-
-/// `respectTransparencyAtTypes`.
-fn respect_transparency_at_types(m: &MetaM<'_>) -> bool {
-    let f = flags(m);
-    f & FLAG_RESPECT_TRANSPARENCY_TYPES != 0 && f & FLAG_RESPECT_TRANSPARENCY != 0
-}
 
 // ---------------------------------------------------------------------------------------------
 // Eta, literals and arguments.
@@ -374,36 +182,6 @@ fn is_eta_unassigned_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
             _ => Ok(false),
         },
         None => Ok(false),
-    }
-}
-
-/// `isDefEqBindingDomain fvars ds₂ k`.
-fn is_def_eq_binding_domain(
-    m: &mut MetaM<'_>,
-    fvars: &[Expr],
-    ds2: &[Expr],
-    i: usize,
-    k: &mut dyn FnMut(&mut MetaM<'_>) -> MetaResult<bool>,
-) -> MetaResult<bool> {
-    if i >= fvars.len() {
-        return k(m);
-    }
-    let fvar = &fvars[i];
-    let decl = m.get_fvar_local_decl(fvar)?;
-    let fvar_type = decl.type_().clone();
-    let d2 = ds2
-        .get(i)
-        .cloned()
-        .unwrap_or_else(|| panic!("index out of bounds"));
-    if def_eq(m, fvar_type.clone(), d2)? {
-        match m.is_class(fvar_type)? {
-            Some(class_name) => m.with_new_local_instance(class_name, fvar, |m| {
-                is_def_eq_binding_domain(m, fvars, ds2, i + 1, k)
-            }),
-            None => is_def_eq_binding_domain(m, fvars, ds2, i + 1, k),
-        }
-    } else {
-        Ok(false)
     }
 }
 
@@ -1312,56 +1090,6 @@ pub fn checked_assign_impl(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResu
 // ---------------------------------------------------------------------------------------------
 // Assignments.
 
-/// `withProofIrrelTransparency k`.
-fn with_proof_irrel_transparency<R>(
-    m: &mut MetaM<'_>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    if flags(m) & FLAG_RESPECT_TRANSPARENCY != 0 {
-        k(m)
-    } else {
-        crate::meta::infer_type::with_infer_type_config(m, k)
-    }
-}
-
-/// `isDefEqProofIrrel t s`.
-fn is_def_eq_proof_irrel(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBool> {
-    if !m.config_ref().proof_irrelevance() {
-        return Ok(LBool::Undef);
-    }
-    match crate::meta::infer_type::is_proof_quick(m, t)? {
-        LBool::False => Ok(LBool::Undef),
-        LBool::True => {
-            let tt = m.infer_type(t.clone())?;
-            let st = m.infer_type(s.clone())?;
-            to_lbool(with_proof_irrel_transparency(m, |m| def_eq(m, tt, st)))
-        }
-        LBool::Undef => {
-            let tt = m.infer_type(t.clone())?;
-            if crate::meta::infer_type::is_prop(m, &tt)? {
-                let st = m.infer_type(s.clone())?;
-                to_lbool(with_proof_irrel_transparency(m, |m| def_eq(m, tt, st)))
-            } else {
-                Ok(LBool::Undef)
-            }
-        }
-    }
-}
-
-/// `isDefEqProofIrrel t s` for `simp_reject` (returns `Lean.LBool`).
-pub fn is_def_eq_proof_irrel_lean(
-    m: &mut MetaM<'_>,
-    t: Expr,
-    s: Expr,
-) -> MetaResult<lean_types::lean::data::l_bool::LBool> {
-    use lean_types::lean::data::l_bool::LBool as LeanLBool;
-    Ok(match is_def_eq_proof_irrel(m, &t, &s)? {
-        LBool::False => LeanLBool::False,
-        LBool::True => LeanLBool::True,
-        LBool::Undef => LeanLBool::Undef,
-    })
-}
-
 /// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`): routed directly through native
 /// `slean-meta-arena::defeq` (spec 027 FR20, spec 006 FR11; old Obj `ExprDefEq` engine deleted).
 pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
@@ -1370,104 +1098,6 @@ pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResul
 
 pub mod exports {
 
-    /// Runs the Lean action `k : MetaM α`.
-    fn run_lean_action(m: &mut MetaM<'_>, k: &lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(m, Vec::new())
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    }
-    /// `withImplicitConfig x` with `x` a Lean action.
-    #[lean_obj::lean_export("Lean.Meta.withImplicitConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn with_implicit_config_e(
-        m: &mut MetaM<'_>,
-        x: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::with_implicit_config(m, |m| run_lean_action(m, &x))
-    }
-    /// `withExactInstancesConfig x` with `x` a Lean action.
-    #[lean_obj::lean_export("Lean.Meta.withExactInstancesConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn with_exact_instances_config_e(
-        m: &mut MetaM<'_>,
-        x: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::with_exact_instances_config(m, |m| run_lean_action(m, &x))
-    }
-    /// `isDefEqBindingDomain fvars ds₂ k` with `k` a Lean action.
-    #[lean_obj::lean_export("Lean.Meta.isDefEqBindingDomain", boxed)]
-    pub fn is_def_eq_binding_domain_e(
-        m: &mut MetaM<'_>,
-        fvars: LArray<Expr>,
-        ds2: LArray<Expr>,
-        k: lean_obj::Obj,
-    ) -> MetaResult<bool> {
-        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
-        let ds2: Vec<Expr> = ds2.iter().cloned().collect();
-        super::is_def_eq_binding_domain(m, &fvars, &ds2, 0, &mut |m| {
-            run_lean_action(m, &k).map(|b| b.unbox() == Some(1))
-        })
-    }
-    /// `whenUndefDo x k`: `x`'s answer, or `k` when it is `undef` (both Lean actions).
-    #[lean_obj::lean_export("Lean.Meta.whenUndefDo", boxed)]
-    pub fn when_undef_do_e(
-        m: &mut MetaM<'_>,
-        x: lean_obj::Obj,
-        k: lean_obj::Obj,
-    ) -> MetaResult<bool> {
-        // `LBool`: false, true, undef.
-        match run_lean_action(m, &x)?.unbox() {
-            Some(0) => Ok(false),
-            Some(1) => Ok(true),
-            _ => run_lean_action(m, &k).map(|b| b.unbox() == Some(1)),
-        }
-    }
-
-    /// `respectTransparencyAtTypes` in `CoreM`: both option flags set.
-    #[lean_obj::lean_export("Lean.Meta.respectTransparencyAtTypes", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-    pub fn respect_transparency_at_types_core(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-    ) -> MetaResult<bool> {
-        let f = crate::core::rt::compat::core_ctx_option_flags(m.ctx());
-        Ok(f & super::FLAG_RESPECT_TRANSPARENCY_TYPES != 0
-            && f & super::FLAG_RESPECT_TRANSPARENCY != 0)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkAuxMVar", boxed)]
-    pub fn mk_aux_mvar(
-        m: &mut MetaM<'_>,
-        lctx: LocalContext,
-        local_insts: LArray<LocalInstance>,
-        ty: Expr,
-        num_scope_args: Nat,
-    ) -> MetaResult<Expr> {
-        Ok(super::mk_aux_mvar(m, lctx, local_insts, ty, num_scope_args))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.isListLevelDefEqAux", boxed)]
-    pub fn is_list_level_def_eq_aux(
-        m: &mut MetaM<'_>,
-        us: List<Level>,
-        vs: List<Level>,
-    ) -> MetaResult<bool> {
-        super::is_list_level_def_eq_aux(m, &us, &vs)
-    }
-
-    /// `CheckAssignmentQuick.checkImpl hasCtxLocals mctx lctx mvarDecl mvarId fvars e`: the unsafe
-    /// implementation `CheckAssignmentQuick.check` runs (the same function; inlined user code
-    /// calls it by name).
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.CheckAssignmentQuick.checkImpl", boxed)]
-    pub fn check_assignment_quick_impl(
-        has_ctx_locals: bool,
-        mctx: &MetavarContext,
-        lctx: LocalContext,
-        mvar_decl: &MetavarDecl,
-        mvar_id: &MVarId,
-        fvars: &lean_obj::LArray<Expr>,
-        e: Expr,
-    ) -> bool {
-        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
-        super::check_assignment_quick(has_ctx_locals, mctx, &lctx, mvar_decl, mvar_id, &fvars, &e)
-    }
     use super::*;
 
     fn lbool_u8(b: LBool) -> u8 {
@@ -1491,7 +1121,6 @@ pub mod exports {
     }
 
     /// `checkAssignment mvarId fvars v`.
-    #[lean_obj::lean_export("Lean.Meta.checkAssignment", boxed)]
     pub fn check_assignment(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -1503,31 +1132,26 @@ pub mod exports {
     }
 
     /// `isDefEqNat s t`.
-    #[lean_obj::lean_export("Lean.Meta.isDefEqNat", boxed, ret_repr = u8)]
     pub fn is_def_eq_nat(m: &mut MetaM<'_>, s: Expr, t: Expr) -> MetaResult<u8> {
         super::is_def_eq_nat(m, &s, &t).map(lbool_u8)
     }
 
     /// `isDefEqStringLit s t`.
-    #[lean_obj::lean_export("Lean.Meta.isDefEqStringLit", boxed, ret_repr = u8)]
     pub fn is_def_eq_string_lit(m: &mut MetaM<'_>, s: Expr, t: Expr) -> MetaResult<u8> {
         super::is_def_eq_string_lit(m, &s, &t).map(lbool_u8)
     }
 
     /// `isAbstractedUnassignedMVar e`.
-    #[lean_obj::lean_export("Lean.Meta.isAbstractedUnassignedMVar", boxed)]
     pub fn is_abstracted_unassigned_mvar(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_abstracted_unassigned_mvar(m, &e)
     }
 
     /// `isEtaUnassignedMVar e`.
-    #[lean_obj::lean_export("Lean.Meta.isEtaUnassignedMVar", boxed)]
     pub fn is_eta_unassigned_mvar(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_eta_unassigned_mvar(m, &e)
     }
 
     /// `spineMVarsAdmissible e`.
-    #[lean_obj::lean_export("Lean.Meta.spineMVarsAdmissible", boxed)]
     pub fn spine_mvars_admissible(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::spine_mvars_admissible(m, &e)
     }

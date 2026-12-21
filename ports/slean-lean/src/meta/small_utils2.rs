@@ -47,43 +47,6 @@ pub fn transparency_to_string(t: T) -> &'static str {
     }
 }
 
-/// `compatibleCtors ctorName₁ ctorName₂`.
-pub fn compatible_ctors(m: &mut MetaM<'_>, c1: &Name, c2: &Name) -> R<bool> {
-    let ctor = |m: &mut MetaM<'_>, n: &Name| -> R<lean_types::lean::declaration::ConstructorVal> {
-        match crate::meta::imports::environment_find_q(&m.env(), n)
-            .as_ref()
-            .map(|c| c.view())
-        {
-            Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
-            Some(_) => crate::meta::imports::throw_error_meta(
-                m,
-                m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                    "` is not a constructor"
-                ),
-            ),
-            None => crate::meta::imports::throw_unknown_constant(m, n.clone()),
-        }
-    };
-    let i1 = ctor(m, c1)?;
-    let i2 = ctor(m, c2)?;
-    if i1.induct() != i2.induct() {
-        return Ok(false);
-    }
-    let r1 = crate::meta::meta_telescope::exports::forall_meta_telescope(
-        m,
-        i1.to_constant_val().r#type().clone(),
-        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
-    )?;
-    let r2 = crate::meta::meta_telescope::exports::forall_meta_telescope(
-        m,
-        i2.to_constant_val().r#type().clone(),
-        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
-    )?;
-    m.is_def_eq(r1.snd().snd().clone(), r2.snd().snd().clone())
-}
-
 /// `CheckTactic.mkCheckGoalType val type`.
 pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: &Expr, ty: &Expr) -> R<Expr> {
     let lvl = m.mk_fresh_level_mvar()?;
@@ -152,7 +115,48 @@ pub fn match_check_goal_type(
 }
 
 /// The compiled entries.
+/// `compatibleCtors ctorName₁ ctorName₂`.
+pub fn compatible_ctors(m: &mut MetaM<'_>, c1: &Name, c2: &Name) -> R<bool> {
+    let ctor = |m: &mut MetaM<'_>, n: &Name| -> R<lean_types::lean::declaration::ConstructorVal> {
+        match crate::meta::imports::environment_find_q(&m.env(), n)
+            .as_ref()
+            .map(|c| c.view())
+        {
+            Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
+            Some(_) => crate::meta::imports::throw_error_meta(
+                m,
+                m!(
+                    "`",
+                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
+                    "` is not a constructor"
+                ),
+            ),
+            None => crate::meta::imports::throw_unknown_constant(m, n.clone()),
+        }
+    };
+    let i1 = ctor(m, c1)?;
+    let i2 = ctor(m, c2)?;
+    if i1.induct() != i2.induct() {
+        return Ok(false);
+    }
+    let r1 = crate::meta::meta_telescope::exports::forall_meta_telescope(
+        m,
+        i1.to_constant_val().r#type().clone(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
+    let r2 = crate::meta::meta_telescope::exports::forall_meta_telescope(
+        m,
+        i2.to_constant_val().r#type().clone(),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
+    m.is_def_eq(r1.snd().snd().clone(), r2.snd().snd().clone())
+}
+
 pub mod exports {
+    #[lean_obj::lean_export("Lean.Meta.compatibleCtors", boxed)]
+    pub fn compatible_ctors(m: &mut MetaM<'_>, c1: Name, c2: Name) -> R<bool> {
+        super::compatible_ctors(m, &c1, &c2)
+    }
     use super::*;
     use lean_types::Prod;
 
@@ -167,10 +171,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.TransparencyMode.lt", boxed, repr(x0 = u8, x1 = u8))]
     pub fn transparency_lt(a: T, b: T) -> bool {
         crate::meta::imports::transparency_lt(a, b)
-    }
-    #[lean_obj::lean_export("Lean.Meta.compatibleCtors", boxed)]
-    pub fn compatible_ctors(m: &mut MetaM<'_>, c1: Name, c2: Name) -> R<bool> {
-        super::compatible_ctors(m, &c1, &c2)
     }
     #[lean_obj::lean_export("Lean.Meta.CheckTactic.mkCheckGoalType", boxed)]
     pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: Expr, ty: Expr) -> R<Expr> {

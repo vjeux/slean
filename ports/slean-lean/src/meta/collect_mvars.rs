@@ -213,7 +213,6 @@ pub mod exports {
     }
     /// `collectMVars e` in `StateRefT CollectMVars.State MetaM`: the state taken out of its cell (an
     /// empty one left meanwhile) so the collection updates it in place, then put back.
-    #[lean_obj::lean_export("Lean.Meta.collectMVars", boxed)]
     pub fn collect_mvars(m: &mut lean_types::monad::CollectMVarsM<'_>, e: Expr) -> R<()> {
         let mut taken = None;
         m.state().update(|s| {
@@ -225,7 +224,6 @@ pub mod exports {
         m.state().set(s);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.getMVarsAtDecl", boxed)]
     pub fn get_mvars_at_decl(
         m: &mut MetaM<'_>,
         d: lean_types::lean::declaration::Declaration,

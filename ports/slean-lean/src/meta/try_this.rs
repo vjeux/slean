@@ -9,7 +9,6 @@
 use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
 use lean_obj::{LString, Nat};
-use lean_types::init::data::format::basic::Format;
 use lean_types::lean::data::lsp::basic::TextEdit;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::message::MessageData;
@@ -41,17 +40,6 @@ pub fn get_indent_and_column(map: &FileMap, range: &Range) -> (usize, usize) {
 /// `getInputWidth o`.
 pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> usize {
     crate::core::rt::options::get_nat(o, O_INPUT_WIDTH.get(), 100)
-}
-
-/// `SuggestionText.pretty s`.
-pub fn suggestion_text_pretty(m: &mut CoreM<'_>, s: &SuggestionText) -> CoreResult<Format> {
-    match s.view() {
-        SuggestionTextView::Tsyntax { kind, a1 } => {
-            let (kind, stx) = (kind.clone(), a1.raw().clone());
-            crate::pp::pretty_printer::entries2::pp_category(m, kind, stx)
-        }
-        SuggestionTextView::String { a0 } => Ok(Format::text(a0.clone())),
-    }
 }
 
 /// `SuggestionText.prettyExtra s w indent column`.
@@ -119,118 +107,16 @@ pub fn suggestion_to_message_data(s: &Suggestion) -> MessageData {
     }
 }
 
-/// `json% { k₁: v₁, … }`: `Json.mkObj` over the fields in order.
-fn json_obj(
-    fields: Vec<(&str, lean_types::lean::data::json::basic::Json)>,
-) -> lean_types::lean::data::json::basic::Json {
-    let list = fields
-        .into_iter()
-        .rev()
-        .fold(lean_types::List::nil(), |acc, (k, v)| {
-            lean_types::List::cons(lean_types::Prod::new(lean_obj::LString::new(k), v), acc)
-        });
-    crate::data::data::json::mk_obj(&list)
-}
-
-fn json_str(s: &str) -> lean_types::lean::data::json::basic::Json {
-    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
-    Json::str(lean_obj::LString::new(s))
-}
-
-/// `SuggestionStyle.error decorated`: the editor's error color, with a wavy underline when
-/// decorated.
-pub fn suggestion_style_error(decorated: bool) -> lean_types::lean::data::json::basic::Json {
-    let style = if decorated {
-        json_obj(vec![
-            ("color", json_str("var(--vscode-errorForeground)")),
-            (
-                "textDecoration",
-                json_str("underline wavy var(--vscode-editorError-foreground) 1pt"),
-            ),
-        ])
-    } else {
-        json_obj(vec![("color", json_str("var(--vscode-errorForeground)"))])
-    };
-    json_obj(vec![
-        ("className", json_str("pointer dim")),
-        ("style", style),
-    ])
-}
-
-/// `SuggestionStyle.warning decorated`: the `gold` class, with a wavy underline when decorated.
-pub fn suggestion_style_warning(decorated: bool) -> lean_types::lean::data::json::basic::Json {
-    if decorated {
-        json_obj(vec![
-            ("className", json_str("gold pointer dim")),
-            (
-                "style",
-                json_obj(vec![(
-                    "textDecoration",
-                    json_str("underline wavy var(--vscode-editorWarning-foreground) 1pt"),
-                )]),
-            ),
-        ])
-    } else {
-        json_obj(vec![("className", json_str("gold pointer dim"))])
-    }
-}
-
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.error", boxed)]
-    pub fn suggestion_style_error(decorated: bool) -> lean_types::lean::data::json::basic::Json {
-        super::suggestion_style_error(decorated)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.warning", boxed)]
-    pub fn suggestion_style_warning(decorated: bool) -> lean_types::lean::data::json::basic::Json {
-        super::suggestion_style_warning(decorated)
-    }
     use super::*;
-    use lean_types::Prod;
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.getIndentAndColumn")]
-    pub fn get_indent_and_column(map: FileMap, range: Range) -> Prod<Nat, Nat> {
-        let (i, c) = super::get_indent_and_column(&map, &range);
-        Prod::new(Nat::small(i), Nat::small(c))
-    }
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.getInputWidth", boxed)]
     pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> Nat {
         Nat::small(super::get_input_width(o))
     }
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionText.pretty", boxed)]
-    pub fn suggestion_text_pretty(m: &mut CoreM<'_>, s: SuggestionText) -> CoreResult<Format> {
-        super::suggestion_text_pretty(m, &s)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionText.prettyExtra", boxed)]
-    pub fn pretty_extra(
-        m: &mut CoreM<'_>,
-        s: SuggestionText,
-        w: lean_types::Option<Nat>,
-        indent: Nat,
-        column: Nat,
-    ) -> CoreResult<LString> {
-        super::pretty_extra(m, &s, w.get().cloned(), indent, column)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.Suggestion.pretty", boxed)]
-    pub fn suggestion_pretty(
-        m: &mut CoreM<'_>,
-        s: Suggestion,
-        w: lean_types::Option<Nat>,
-        indent: Nat,
-        column: Nat,
-    ) -> CoreResult<LString> {
-        super::pretty_extra(m, s.suggestion(), w.get().cloned(), indent, column)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.Suggestion.processEdit", boxed)]
     pub fn process_edit(m: &mut CoreM<'_>, s: Suggestion, range: Range) -> CoreResult<TextEdit> {
         super::process_edit(m, &s, &range)
-    }
-    pub fn inst_to_message_data_suggestion_text(s: SuggestionText) -> MessageData {
-        super::suggestion_text_to_message_data(&s)
-    }
-    pub fn inst_to_message_data_suggestion(s: Suggestion) -> MessageData {
-        super::suggestion_to_message_data(&s)
     }
 }
 

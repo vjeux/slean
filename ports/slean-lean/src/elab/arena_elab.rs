@@ -30,7 +30,7 @@ use slean_init::core_data::init::prelude::{
     syntax_get_arg as get_arg, syntax_get_args as get_args, syntax_get_kind as get_kind,
 };
 use slean_meta_arena::elab::ElabTerm;
-use slean_term::{ExprId, LevelView, NameId, TermsMut as _};
+use slean_term::{ExprId, NameId, TermsMut as _};
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 

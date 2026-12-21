@@ -210,7 +210,6 @@ pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResu
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.mkStringLitNeProof", boxed)]
     pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: LString, s2: LString) -> MetaResult<Expr> {
         super::mk_string_lit_ne_proof(m, s1.as_str(), s2.as_str())
     }

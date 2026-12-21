@@ -2,7 +2,7 @@
 //! (`validateDefEqAttr`) and inferring them for generated theorems with a `rfl` proof
 //! (`inferDefEqAttr`). The attributes themselves and the option are the module's startup code.
 
-use crate::core::rt::core_m::{CoreM, CoreOps, CoreResult};
+use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::message::{indent_d, indent_expr, of_name, of_str};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -53,7 +53,6 @@ fn no_smart_unfolding(o: Options) -> Options {
 
 /// `isDefEqCareful e1 e2`: without smart unfolding, at default transparency, else at `.all`
 /// (some definitional equalities hold only there, others run out of cycles there).
-#[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.isDefEqCareful", boxed)]
 pub fn is_def_eq_careful(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> MetaResult<bool> {
     with_options(m, no_smart_unfolding, &|m| {
         let (a, b) = (e1.clone(), e2.clone());
@@ -87,16 +86,6 @@ fn with_eq_lhs_rhs_core<T>(
             let sides = eq.snd();
             k(m, sides.fst().clone(), sides.snd().clone())
         })
-    })
-}
-
-/// `withEqLhsRhs type k` (the export: `k` a `MetaM` closure over the two sides).
-#[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.withEqLhsRhs", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-pub fn with_eq_lhs_rhs(m: &mut MetaM<'_>, ty: Expr, k: Obj) -> MetaResult<Obj> {
-    with_eq_lhs_rhs_core(m, ty, |m, lhs, rhs| {
-        Closure::cast_ref(&k)
-            .call(m, vec![lhs.into_obj(), rhs.into_obj()])
-            .map_err(Exception::from_obj)
     })
 }
 
@@ -252,12 +241,6 @@ fn is_rfl_proof(env: &LeanEnvironment, ty: &Expr, proof: &Expr) -> bool {
         env,
         c,
     )
-}
-
-/// `isRflProofCore type proof` (the export).
-#[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.isRflProofCore", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
-pub fn is_rfl_proof_core(core: &mut CoreM<'_>, ty: &Expr, proof: Expr) -> CoreResult<bool> {
-    Ok(is_rfl_proof(&core.env(), ty, &proof))
 }
 
 /// `CoreM`'s `MonadError` (a class abbreviation over three instances), built once.

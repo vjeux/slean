@@ -246,23 +246,7 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
 
 /// The compiled entries.
 pub mod exports {
-    /// `ppGoal.pushPending indent ids type? fmt` (private `where` helper of PPGoal.lean's ppGoal,
-    /// over ppGoal's `indent`).
-    #[lean_obj::lean_export("_private.Lean.Meta.PPGoal.0.Lean.Meta.ppGoal.pushPending", boxed)]
-    pub fn push_pending_e(
-        m: &mut MetaM<'_>,
-        indent: lean_obj::Int,
-        ids: lean_types::List<Name>,
-        ty: lean_types::Option<Expr>,
-        fmt: Format,
-    ) -> R<Format> {
-        use lean_types::OptionApi as _;
-        let ids: Vec<Name> = ids.iter().cloned().collect();
-        super::push_pending_with(m, indent, &ids, ty.get(), fmt)
-    }
-
     /// `getGoalPrefix mvarDecl`: `"| "` for a `conv` goal (`isLHSGoal?`), `"⊢ "` otherwise.
-    #[lean_obj::lean_export("Lean.Meta.getGoalPrefix", boxed)]
     pub fn get_goal_prefix(
         mvar_decl: &lean_types::lean::metavar_context::MetavarDecl,
     ) -> lean_obj::LString {
@@ -282,7 +266,6 @@ pub mod exports {
     pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         super::pp_goal(m, mvar_id)
     }
-    #[lean_obj::lean_export("Lean.Meta.ppGoal.shouldShowLetValue", boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<bool> {
         super::should_show_let_value(m, tactic, e)
     }

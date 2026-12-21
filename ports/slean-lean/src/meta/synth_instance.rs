@@ -351,15 +351,6 @@ fn throw_synth_stop(
 // The entry points: `synthInstanceCore?` (preprocessing, the cache with its recorded
 // dependencies, the search) and its wrappers. The cache helpers run Lean's compiled code.
 
-/// `getRecordedOption opt` for a `Bool` option (`opt.name`, `opt.defValue`).
-pub fn get_recorded_option_bool(c: &mut CoreM<'_>, name: &Name, default: bool) -> MetaResult<bool> {
-    let raw = get_recorded_option_raw(c, name)?;
-    Ok(match raw.get().map(|v| v.view()) {
-        Some(DataValueView::OfBool { v }) => v,
-        _ => default,
-    })
-}
-
 /// `getRecordedOption opt` for a `Nat` option.
 pub fn get_recorded_option_nat(
     c: &mut CoreM<'_>,
@@ -936,7 +927,6 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 pub mod exports {
 
     /// `SynthInstance.getInstances type`.
-    #[lean_obj::lean_export("Lean.Meta.SynthInstance.getInstances", boxed)]
     pub fn get_instances(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -950,25 +940,11 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.SynthInstance.getMaxHeartbeats", boxed)]
-    pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
-        super::get_max_heartbeats_ported(opts)
-    }
     use super::*;
     use lean_types::lean::data::l_option::LOption as LeanLOption;
 
     fn max_size(o: lean_types::Option<Nat>) -> Option<usize> {
         o.get().map(|n| n.to_small().unwrap_or(usize::MAX))
-    }
-
-    /// `synthInstanceCore? type maxResultSize?`.
-    #[lean_obj::lean_export("Lean.Meta.synthInstanceCore?", boxed)]
-    pub fn synth_instance_core_q(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        max_result_size: lean_types::Option<Nat>,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        synth_instance_core(m, ty, max_size(max_result_size)).map(lean_types::Option::from_option)
     }
 
     /// `synthInstance? type maxResultSize?`.
@@ -1006,12 +982,6 @@ pub mod exports {
         max_result_size: lean_types::Option<Nat>,
     ) -> MetaResult<Expr> {
         super::synth_instance(m, ty, max_size(max_result_size))
-    }
-
-    /// `throwFailedToSynthesize type`.
-    #[lean_obj::lean_export("Lean.Meta.throwFailedToSynthesize", boxed)]
-    pub fn throw_failed_to_synthesize(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
-        super::throw_failed_to_synthesize(m, &ty)
     }
 
     /// `synthPendingImp mvarId` (`@[export lean_synth_pending]`).

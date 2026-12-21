@@ -331,7 +331,6 @@ lean_obj::import! {
         "l___private_Lean_Compiler_LCNF_CompilerM_0__Lean_Compiler_LCNF_updateLetDeclImp___boxed" / 9;
     pub pap fn update_fun_decl_imp_pap(pu: Obj, decl: Obj, ty: Obj, params: Obj, value: Obj) -> Closure =
         "l___private_Lean_Compiler_LCNF_CompilerM_0__Lean_Compiler_LCNF_updateFunDeclImp___boxed" / 10;
-    fn option_t_inst_monad(inst: Obj) -> Obj = "l_OptionT_instMonad___redArg";
 }
 
 lean_obj::global! {

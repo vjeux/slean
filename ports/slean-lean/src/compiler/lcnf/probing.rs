@@ -314,8 +314,3 @@ pub fn to_pass_run(
     }
     Ok(decls)
 }
-
-lean_obj::import! {
-    fn st_ref_take(r: &Obj) -> Obj = "lean_st_ref_take";
-    fn st_ref_put(r: &Obj, v: Obj) -> Obj = "lean_st_ref_put";
-}

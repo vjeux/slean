@@ -318,13 +318,12 @@ pub mod exports {
     ) -> R<MVarId> {
         super::rewrite_goal_using_eq(m, &goal, &eq, symm)
     }
-    #[lean_obj::lean_export("Lean.Meta.reduceSparseCasesOn", boxed)]
+
     pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::reduce_sparse_cases_on(
             m, &mvar_id,
         )?))
     }
-    #[lean_obj::lean_export("Lean.Meta.splitSparseCasesOn", boxed)]
     pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::split_sparse_cases_on(m, &mvar_id)?))
     }

@@ -15,8 +15,6 @@ lean_obj::global! {
 }
 
 lean_obj::import! {
-    fn purity_hash(pu: u8) -> u64 = "l_Lean_Compiler_LCNF_instHashablePurity_hash";
-    fn decl_beq(pu: u8, a: &Decl, b: &Decl) -> bool = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
     fn normalize_fvar_ids(m: &mut CoreM<'_>, pu: u8, decl: Decl) -> Result<Decl, Exception> =
         "l_Lean_Compiler_LCNF_normalizeFVarIds"(pu, decl, m..2);
 }

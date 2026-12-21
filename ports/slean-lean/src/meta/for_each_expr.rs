@@ -284,13 +284,11 @@ pub mod exports {
         let t: Vec<Expr> = is_target.iter().cloned().collect();
         Ok(LArray::from_vec(super::set_mvar_user_names_at(m, &e, &t)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.resetMVarUserNames", boxed)]
     pub fn reset_mvar_user_names(m: &mut MetaM<'_>, to_reset: &LArray<MVarId>) -> R<()> {
         let v: Vec<MVarId> = to_reset.iter().cloned().collect();
         super::reset_mvar_user_names(m, &v);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.mkForallFVars'", boxed)]
     pub fn mk_forall_fvars_prime(m: &mut MetaM<'_>, xs: LArray<Expr>, ty: Expr) -> R<Expr> {
         let v: Vec<Expr> = xs.iter().cloned().collect();
         super::mk_forall_fvars_prime(m, &v, &ty)

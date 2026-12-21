@@ -14,7 +14,7 @@ pub use crate::core::rt::monad_env::AddErrorContext;
 use crate::core::rt::trace::{MetaStack, TraceM};
 use crate::data::data::name::{components_rev, get_prefix, is_prefix_of};
 use crate::data::vocab::local_context as ld;
-use lean_obj::{HashEq as _, LString, Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
 };

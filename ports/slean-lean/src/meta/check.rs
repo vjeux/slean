@@ -926,7 +926,6 @@ pub mod exports {
     /// `throwLetTypeMismatchMessage fvarId`: the `let` (or `have`, when nondependent) value's type
     /// against the declared type, with `addPPExplicitToExposeDiff`; Lean's `unreachable!` when the
     /// free variable is not a local definition.
-    #[lean_obj::lean_export("Lean.Meta.throwLetTypeMismatchMessage", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_let_type_mismatch_message(
         m: &mut MetaM<'_>,
         fvar_id: lean_types::lean::expr::FVarId,
@@ -1001,16 +1000,6 @@ pub mod exports {
         super::mk_has_type_but_is_expected_msg(m, given, expected, trailing, trailing_exprs)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.mkUnfoldAxiomsNote", boxed)]
-    pub fn mk_unfold_axioms_note(
-        m: &mut MetaM<'_>,
-        given_type: Expr,
-        expected_type: Expr,
-    ) -> MetaResult<crate::core::rt::message::MessageData> {
-        super::mk_unfold_axioms_note(m, &given_type, &expected_type)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.addPPExplicitToExposeDiff", boxed)]
     pub fn add_pp_explicit_to_expose_diff(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -1020,7 +1009,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, b))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.throwAppTypeMismatch", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_app_type_mismatch(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -1029,22 +1017,11 @@ pub mod exports {
         super::throw_app_type_mismatch(m, &f, &a)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Check.0.Lean.Meta.ensureType", boxed)]
     pub fn ensure_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
         super::ensure_type(m, &e)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Check.0.Lean.Meta.checkConstant", boxed)]
     pub fn check_constant(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<()> {
         super::check_constant(m, &c, &us)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Check.0.Lean.Meta.getFunctionDomain", boxed)]
-    pub fn get_function_domain(
-        m: &mut MetaM<'_>,
-        f: Expr,
-    ) -> MetaResult<lean_types::Prod<Expr, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>
-    {
-        let (d, bi) = super::get_function_domain(m, &f)?;
-        Ok(lean_types::Prod::new(d, lean_types::Boxed::new(bi)))
     }
     use super::*;
 
@@ -1055,7 +1032,6 @@ pub mod exports {
     }
 
     /// `Lean.Meta.isTypeCorrect`.
-    #[lean_obj::lean_export("Lean.Meta.isTypeCorrect", boxed)]
     pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_type_correct(m, &e)
     }
@@ -1067,7 +1043,6 @@ pub mod exports {
     }
 
     /// `Lean.Meta.checkProj`.
-    #[lean_obj::lean_export("Lean.Meta.checkProj", boxed)]
     pub fn check_proj(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr) -> MetaResult<()> {
         super::check_proj(m, &struct_name, &idx, &e)
     }

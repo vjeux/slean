@@ -13,9 +13,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal, InductiveValApi as _};
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalDecl;
-use lean_types::lean::meta::basic::{
-    ConfigWithKey, ConfigWithKeyApi as _, ContextApi as _, State, StateApi as _,
-};
+use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _, State, StateApi as _};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeSetExt as _;
@@ -209,13 +207,6 @@ pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Na
     Ok(names.iter().cloned().collect())
 }
 
-/// `getConfigWithKey`: the configuration, its key recomputed.
-pub fn get_config_with_key(m: &MetaM<'_>) -> ConfigWithKey {
-    let c = m.ctx().keyed_config().config().clone();
-    let k = crate::meta::basic_state::config_to_key(&c);
-    ConfigWithKey::mk(c, k)
-}
-
 // ---------------------------------------------------------------------------------------------
 // Class tests and transparency-dependent constant lookups
 
@@ -224,11 +215,6 @@ use lean_types::lean::declaration::ConstantInfo;
 fn transparency(m: &MetaM<'_>) -> lean_types::init::meta_types::TransparencyMode {
     use lean_types::lean::meta::basic::ConfigApi as _;
     m.ctx().keyed_config().config().transparency()
-}
-
-/// `getTheoremInfo info`: the theorem only at `all` transparency.
-pub fn get_theorem_info(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantInfo> {
-    (transparency(m) == lean_types::init::meta_types::TransparencyMode::All).then(|| info.clone())
 }
 
 /// `getDefInfoTemp info`: the definition at `all` or `default` transparency, or when reducible.
@@ -687,18 +673,6 @@ pub fn instantiate_forall_with_param_infos(
     instantiate_with_param_infos(m, e, args, cleanup_annotations, false)
 }
 
-/// `instantiateLambdaWithParamInfos e args cleanupAnnotations`: Lean's body is
-/// `instantiateForallWithParamInfos`'s with `unless e.isLambda` (whnf when not a lambda), while
-/// it still matches `forallE` and throws the same message for anything else, a lambda included.
-pub fn instantiate_lambda_with_param_infos(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    args: &lean_obj::LArray<Expr>,
-    cleanup_annotations: bool,
-) -> MetaResult<(Vec<lean_types::lean::meta::basic::ExprParamInfo>, Expr)> {
-    instantiate_with_param_infos(m, e, args, cleanup_annotations, true)
-}
-
 /// The loop of `instantiateForallWithParamInfos` (whnf unless a forall) and of
 /// `instantiateLambdaWithParamInfos` (whnf unless a lambda, `lambda_check`).
 fn instantiate_with_param_infos(
@@ -962,7 +936,6 @@ pub mod exports {
 
     /// `MetaM.toIO x ctxCore sCore ctx s`: `(x.run ctx s).toIO ctxCore sCore` (Lean.CoreM's
     /// compiled `CoreM.toIO`), reshaped to the value, the Core state and the Meta state.
-    #[lean_obj::lean_export("Lean.Meta.MetaM.toIO", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5, void), red_arg_boxed)]
     pub fn meta_m_to_io(
         x: lean_obj::Obj,
         ctx_core: lean_types::lean::core_m::Context,
@@ -1001,36 +974,9 @@ pub mod exports {
             lean_types::Prod::new(p.snd().clone(), p.fst().snd().clone()),
         ))
     }
-    /// `withLocalDeclNoLocalInstanceUpdate name bi type x`: a fresh free variable declared in the
-    /// local context only (no local-instance check), `x` applied to it.
-    #[lean_obj::lean_export("Lean.Meta.withLocalDeclNoLocalInstanceUpdate", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x2 = u8))]
-    pub fn with_local_decl_no_local_instance_update(
-        m: &mut MetaM<'_>,
-        name: Name,
-        bi: lean_types::lean::expr::BinderInfo,
-        ty: Expr,
-        x: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        let fvar_id = m.mk_fresh_fvar_id();
-        let lctx = crate::meta::imports::local_context_mk_local_decl(
-            m.lctx().clone(),
-            fvar_id.clone(),
-            name,
-            ty,
-            bi,
-            0,
-        );
-        let fvar = Expr::fvar(fvar_id);
-        m.with_lctx(lctx, |m| {
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
-                .call(m, vec![lean_obj::Value::into_obj(fvar)])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
 
     /// `MetaM.run x ctx s`: the Lean action run in `CoreM` with that context and state, its value
     /// and final state.
-    #[lean_obj::lean_export("Lean.Meta.MetaM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn meta_m_run(
         core: &mut crate::core::rt::core_m::CoreM<'_>,
         x: lean_obj::Obj,
@@ -1050,7 +996,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(r?, s))
     }
     /// `MetaM.run' x ctx s`: `MetaM.run`'s value.
-    #[lean_obj::lean_export("Lean.Meta.MetaM.run'", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn meta_m_run_prime(
         core: &mut crate::core::rt::core_m::CoreM<'_>,
         x: lean_obj::Obj,
@@ -1060,19 +1005,6 @@ pub mod exports {
         Ok(meta_m_run(core, x, ctx, s)?.fst().clone())
     }
 
-    /// `instantiateLambdaWithParamInfos e args cleanupAnnotations`.
-    #[lean_obj::lean_export("Lean.Meta.instantiateLambdaWithParamInfos", boxed)]
-    pub fn instantiate_lambda_with_param_infos(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        args: &lean_obj::LArray<Expr>,
-        cleanup_annotations: bool,
-    ) -> MetaResult<
-        lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, Expr>,
-    > {
-        let (res, e) = super::instantiate_lambda_with_param_infos(m, e, args, cleanup_annotations)?;
-        Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
-    }
     /// `Meta.orElse x y`: `x`, or after any exception `Core.tryCatch` hands over, the saved state
     /// restored and `y ()` (both Lean actions).
     #[lean_obj::lean_export("Lean.Meta.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
@@ -1098,15 +1030,6 @@ pub mod exports {
         )
     }
 
-    /// `mapForallTelescope' f forallTerm`.
-    #[lean_obj::lean_export("Lean.Meta.mapForallTelescope'", boxed)]
-    pub fn map_forall_telescope_prime(
-        m: &mut MetaM<'_>,
-        f: lean_obj::Obj,
-        forall_term: Expr,
-    ) -> MetaResult<Expr> {
-        super::map_forall_telescope_core(m, f, forall_term, true)
-    }
     /// `mapForallTelescope f forallTerm`.
     #[lean_obj::lean_export("Lean.Meta.mapForallTelescope", boxed)]
     pub fn map_forall_telescope(
@@ -1118,7 +1041,6 @@ pub mod exports {
     }
 
     /// `instantiateForallWithParamInfos e args cleanupAnnotations`.
-    #[lean_obj::lean_export("Lean.Meta.instantiateForallWithParamInfos", boxed)]
     pub fn instantiate_forall_with_param_infos(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1131,19 +1053,16 @@ pub mod exports {
         Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.instantiateMVarsProfiling", boxed)]
     pub fn instantiate_mvars_profiling(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::instantiate_mvars_profiling(m, e)
     }
 
-    #[lean_obj::lean_export("Lean.PPContext.runCoreM", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
     pub fn pp_context_run_core_m(
         pp: lean_types::lean::data::pp_context::PPContext,
         x: lean_obj::Obj,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
         super::pp_context_run_core_m(&pp, x)
     }
-    #[lean_obj::lean_export("Lean.PPContext.runMetaM", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
     pub fn pp_context_run_meta_m(
         pp: lean_types::lean::data::pp_context::PPContext,
         x: lean_obj::Obj,
@@ -1171,7 +1090,6 @@ pub mod exports {
         super::of_lazy_m_lam_2(unit)
     }
 
-    #[lean_obj::lean_export("Lean.FVarId.hasForwardDeps", boxed)]
     pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<bool> {
         super::fvar_id_has_forward_deps(m, &fvar_id)
     }
@@ -1204,62 +1122,21 @@ pub mod exports {
     ) -> MetaResult<()> {
         super::set_inline_attribute(m, decl_name, kind as u8)
     }
-    #[lean_obj::lean_export("Lean.Meta.etaExpand", boxed)]
     pub fn eta_expand(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::eta_expand(m, e)
     }
 
-    #[lean_obj::lean_export("Lean.FVarId.throwUnknown", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_throw_unknown(
         c: &mut crate::core::rt::core_m::CoreM<'_>,
         id: lean_types::lean::expr::FVarId,
     ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
         super::fvar_id_throw_unknown(c, &id)
     }
-    #[lean_obj::lean_export("Lean.Expr.replaceFVarsM", boxed)]
-    pub fn replace_fvars_m(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        fvars: &lean_obj::LArray<Expr>,
-        vs: &lean_obj::LArray<Expr>,
-    ) -> MetaResult<Expr> {
-        super::replace_fvars_m(m, e, fvars, vs)
-    }
 
-    #[lean_obj::lean_export("Lean.Meta.throwIsDefEqStuck", erased = [0], boxed, red_arg(void), red_arg_boxed)]
     pub fn throw_is_def_eq_stuck_obj(_m: &mut MetaM<'_>) -> MetaResult<lean_obj::Obj> {
         super::throw_is_def_eq_stuck()
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getTheoremInfo", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-    pub fn get_theorem_info(
-        m: &mut MetaM<'_>,
-        info: ConstantInfo,
-    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
-        Ok(lean_types::Option::from_option(super::get_theorem_info(
-            m, &info,
-        )))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.getDefInfoTemp", boxed)]
-    pub fn get_def_info_temp(
-        m: &mut MetaM<'_>,
-        info: ConstantInfo,
-    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
-        Ok(lean_types::Option::from_option(super::get_def_info_temp(
-            m, &info,
-        )))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.getConstTemp?", boxed)]
-    pub fn get_const_temp_q(
-        m: &mut MetaM<'_>,
-        const_name: Name,
-    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
-        Ok(lean_types::Option::from_option(super::get_const_temp_q(
-            m,
-            &const_name,
-        )?))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.isClassQuickConst?", boxed)]
     pub fn is_class_quick_const_q(
         m: &mut MetaM<'_>,
         const_name: Name,
@@ -1268,28 +1145,6 @@ pub mod exports {
             m,
             &const_name,
         )?))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.isClassQuick?", boxed)]
-    pub fn is_class_quick_q(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-    ) -> MetaResult<lean_types::lean::data::l_option::LOption<Name>> {
-        Ok(to_lean_loption(m.is_class_quick(&ty)?))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.isClassApp?", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn is_class_app_q(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<lean_types::Option<Name>> {
-        Ok(lean_types::Option::from_option(m.is_class_app(ty)))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.isClassExpensive?", boxed)]
-    pub fn is_class_expensive_q(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-    ) -> MetaResult<lean_types::Option<Name>> {
-        Ok(lean_types::Option::from_option(m.is_class_expensive(ty)?))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.isClassImp?", boxed)]
-    pub fn is_class_imp_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_types::Option<Name>> {
-        Ok(lean_types::Option::from_option(m.is_class_imp(ty)?))
     }
     #[lean_obj::lean_export("Lean.Meta.isClass?", boxed)]
     pub fn is_class_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_types::Option<Name>> {
@@ -1301,7 +1156,6 @@ pub mod exports {
     pub fn get_zeta_delta_fvar_ids(m: &mut MetaM<'_>) -> MetaResult<TreeSet<FVarId>> {
         Ok(super::get_zeta_delta_fvar_ids(m))
     }
-    #[lean_obj::lean_export("Lean.Meta.addZetaDeltaFVarId", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<()> {
         super::add_zeta_delta_fvar_id(m, fvar_id);
         Ok(())
@@ -1313,52 +1167,27 @@ pub mod exports {
     ) -> MetaResult<LocalDecl> {
         super::get_local_decl_from_user_name(m, &user_name)
     }
-    #[lean_obj::lean_export("Lean.Meta.getFVarFromUserName", boxed)]
     pub fn get_fvar_from_user_name(m: &mut MetaM<'_>, user_name: Name) -> MetaResult<Expr> {
         super::get_fvar_from_user_name(m, &user_name)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instantiateForallAux", boxed)]
-    pub fn instantiate_forall_aux(
-        m: &mut MetaM<'_>,
-        ps: &LArray<Expr>,
-        i: Nat,
-        e: Expr,
-    ) -> MetaResult<Expr> {
-        let ps: Vec<Expr> = ps.iter().cloned().collect();
-        super::instantiate_forall_aux(m, &ps, i.to_u64().map_or(usize::MAX, |i| i as usize), e)
     }
     #[lean_obj::lean_export("Lean.Meta.instantiateForall", boxed)]
     pub fn instantiate_forall(m: &mut MetaM<'_>, e: Expr, ps: &LArray<Expr>) -> MetaResult<Expr> {
         let ps: Vec<Expr> = ps.iter().cloned().collect();
         super::instantiate_forall_aux(m, &ps, 0, e)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instantiateLambdaAux", boxed)]
-    pub fn instantiate_lambda_aux(
-        m: &mut MetaM<'_>,
-        ps: &LArray<Expr>,
-        i: Nat,
-        e: Expr,
-    ) -> MetaResult<Expr> {
-        let ps: Vec<Expr> = ps.iter().cloned().collect();
-        super::instantiate_lambda_aux(m, &ps, i.to_u64().map_or(usize::MAX, |i| i as usize), e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instantiateLambda", boxed)]
     pub fn instantiate_lambda(m: &mut MetaM<'_>, e: Expr, ps: &LArray<Expr>) -> MetaResult<Expr> {
         let ps: Vec<Expr> = ps.iter().cloned().collect();
         super::instantiate_lambda_aux(m, &ps, 0, e)
     }
-    #[lean_obj::lean_export("Lean.Meta.mkFunUnit", boxed, red_arg(x0, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn mk_fun_unit(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
         super::mk_fun_unit(m, a)
     }
-    #[lean_obj::lean_export("Lean.Meta.isInductivePredicateVal", boxed)]
     pub fn is_inductive_predicate_val(
         m: &mut MetaM<'_>,
         ind_val: InductiveVal,
     ) -> MetaResult<bool> {
         super::is_inductive_predicate_val(m, &ind_val)
     }
-    #[lean_obj::lean_export("Lean.Meta.isInductivePredicate?", boxed)]
     pub fn is_inductive_predicate_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -1367,11 +1196,9 @@ pub mod exports {
             super::is_inductive_predicate_q(m, &decl_name)?,
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.isInductivePredicate", boxed)]
     pub fn is_inductive_predicate(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<bool> {
         Ok(super::is_inductive_predicate_q(m, &decl_name)?.is_some())
     }
-    #[lean_obj::lean_export("Lean.Meta.sortFVarIds", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn sort_fvar_ids(
         m: &mut MetaM<'_>,
         fvar_ids: LArray<FVarId>,
@@ -1382,15 +1209,9 @@ pub mod exports {
     pub fn get_param_names(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LArray<Name>> {
         Ok(LArray::from_vec(super::get_param_names(m, &decl_name)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.getConfigWithKey", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-    pub fn get_config_with_key(m: &mut MetaM<'_>) -> MetaResult<ConfigWithKey> {
-        Ok(super::get_config_with_key(m))
-    }
-    #[lean_obj::lean_export("Lean.Meta.isDefEq", boxed)]
     pub fn is_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         crate::meta::meta_basic::is_expr_def_eq(m, t, s)
     }
-    #[lean_obj::lean_export("Lean.Meta.isDefEqGuarded", boxed)]
     pub fn is_def_eq_guarded(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         crate::meta::meta_basic::is_expr_def_eq_guarded(m, t, s)
     }

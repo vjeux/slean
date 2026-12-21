@@ -1840,14 +1840,10 @@ pub mod lean {
             pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::lean::level::Level> = "l_Lean_Level_instToString";
             /// `Lean.levelOne`
             pub static LEVEL_ONE: lean_types::lean::level::Level = "l_Lean_levelOne";
-            /// `Lean.instBEqLevelMVarId`
-            pub static INST_B_EQ_LEVEL_M_VAR_ID: lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> = "l_Lean_instBEqLevelMVarId";
             /// `Lean.Level.instHashable`
             pub static INST_HASHABLE: lean_types::init::prelude::Hashable<lean_types::lean::level::Level> = "l_Lean_Level_instHashable";
             /// `Lean.Level.instBEq`
             pub static INST_B_EQ: lean_types::init::prelude::BEq<lean_types::lean::level::Level> = "l_Lean_Level_instBEq";
-            /// `Lean.instHashableLevelMVarId`
-            pub static INST_HASHABLE_LEVEL_M_VAR_ID: lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> = "l_Lean_instHashableLevelMVarId";
         }
     }
     pub mod library_suggestions {
@@ -2589,10 +2585,6 @@ pub mod lean {
                 }
                 pub mod main {
                     lean_obj::global! {
-                        /// `Lean.Meta.Simp.congrHypothesisExceptionId`
-                        pub static CONGR_HYPOTHESIS_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_Simp_congrHypothesisExceptionId";
-                        /// `Lean.Meta.Simp.debug.simp.check.have`
-                        pub static HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_debug_simp_check_have";
                         /// `Lean.Meta.Simp.backward.dsimp.proofs`
                         pub static PROOFS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Simp_backward_dsimp_proofs";
                     }
@@ -2619,8 +2611,6 @@ pub mod lean {
                         pub static CHECK_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_simp_rfl_checkTransparency";
                         /// `Lean.Meta.backward.dsimp.useDefEqAttr`
                         pub static USE_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_dsimp_useDefEqAttr";
-                        /// `Lean.Meta.debug.tactic.simp.checkDefEqAttr`
-                        pub static CHECK_DEF_EQ_ATTR: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_tactic_simp_checkDefEqAttr";
                         /// `Lean.Meta.simpGlobalConfig`
                         pub static SIMP_GLOBAL_CONFIG: lean_types::lean::meta::basic::ConfigWithKey = "l_Lean_Meta_simpGlobalConfig";
                         /// `Lean.Meta.warning.simp.otherHead`

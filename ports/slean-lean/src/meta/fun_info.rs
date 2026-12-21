@@ -423,20 +423,11 @@ pub mod exports {
     fn nats(v: Vec<usize>) -> LArray<Nat> {
         LArray::from_vec(v.into_iter().map(|i| Nat::from_u64(i as u64)).collect())
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps", boxed)]
     pub fn collect_deps(fvars: &LArray<Expr>, e: &Expr) -> LArray<Nat> {
         let fvars: Vec<Expr> = fvars.iter().cloned().collect();
         nats(super::collect_deps(&fvars, e))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps.visit", boxed)]
-    pub fn collect_deps_visit(fvars: &LArray<Expr>, e: &Expr, deps: LArray<Nat>) -> LArray<Nat> {
-        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
-        let mut d = usizes(&deps);
-        super::collect_deps_visit(&fvars, e, &mut d);
-        nats(d)
-    }
     /// `updateHasFwdDeps pinfo backDeps`.
-    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.updateHasFwdDeps", boxed)]
     pub fn update_has_fwd_deps(
         pinfo: LArray<lean_types::lean::meta::basic::ParamInfo>,
         back_deps: &LArray<Nat>,

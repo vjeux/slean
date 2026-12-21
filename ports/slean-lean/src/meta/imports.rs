@@ -61,12 +61,6 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<MetaSavedState> {
     crate::meta::basic_state::save_state(m)
 }
 
-/// `Lean.Meta.SavedState.restore s`.
-pub fn saved_state_restore(m: &mut MetaM<'_>, s: MetaSavedState) -> MetaResult<()> {
-    // slean-meta's port, called directly
-    crate::meta::basic_state::saved_state_restore(m, &s)
-}
-
 /// `Lean.FVarId.getDecl id`.
 pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<LocalDecl> {
     crate::meta::meta_basic::exports::fvar_id_get_decl(m, id)
@@ -217,16 +211,6 @@ pub fn expr_cleanup_annotations(e: Expr) -> Expr {
     crate::data::vocab::expr2::cleanup_annotations(e)
 }
 
-/// `Lean.Expr.instantiateLevelParams e ps us`, through Lean's entry point (v4.37's compiled code
-/// borrows the lists; slean-env's version-neutral call).
-pub fn instantiate_level_params_call(
-    e: &Expr,
-    ps: &lean_types::List<Name>,
-    us: &lean_types::List<lean_types::lean::level::Level>,
-) -> Expr {
-    crate::env::environment::instantiate_level_params_call(e, ps, us)
-}
-
 /// `{} : CollectFVars.State` (`instInhabitedState`'s default).
 pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::State {
     crate::lean_globals::lean::util::collect_f_vars::DEFAULT
@@ -239,16 +223,6 @@ pub fn expr_is_true(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_true(e.clone())
 }
 
-/// `Lean.privatePrefix? n` (direct Rust call).
-pub fn private_prefix_q(n: &Name) -> lean_types::Option<Name> {
-    crate::core::private_name::private_prefix_q(n)
-}
-
-/// `Lean.isHasNotBit? e` (direct Rust call).
-pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
-    crate::meta::small_utils::exports::is_has_not_bit_q(e.clone())
-}
-
 /// `Lean.Expr.isFalse e` (direct Rust call).
 pub fn expr_is_false(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_false(e.clone())
@@ -257,21 +231,6 @@ pub fn expr_is_false(e: &Expr) -> bool {
 /// `Lean.Expr.instantiateRev e subst`.
 pub fn expr_instantiate_rev(e: &Expr, subst: &LArray<Expr>) -> Expr {
     slean_leanobj::instantiate::instantiate_rev(e, subst)
-}
-
-/// `Lean.Expr.betaRev f revArgs useZeta preserveMData`.
-pub fn expr_beta_rev(f: Expr, rev: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
-    crate::data::vocab::expr2::beta_rev(f, rev, use_zeta, preserve_mdata)
-}
-
-/// `Lean.Expr.hasLooseBVar e i`.
-pub fn expr_has_loose_bvar(e: &Expr, i: usize) -> bool {
-    slean_leanobj::loose_bvars::has_loose_bvar_at(e, &Nat::small(i))
-}
-
-/// `Lean.Expr.containsFVar e id`.
-pub fn expr_contains_fvar(e: &Expr, id: &FVarId) -> bool {
-    crate::data::vocab::expr2::contains_fvar(e, id)
 }
 
 /// `Lean.mkAppN f args`.
@@ -296,27 +255,6 @@ pub fn mk_fresh_expr_mvar(
         lean_types::Option::from_option(ty),
         lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         user_name,
-    )
-}
-
-/// `Lean.Meta.mkFreshExprMVarAt lctx localInsts type kind userName numScopeArgs`.
-pub fn mk_fresh_expr_mvar_at(
-    m: &mut MetaM<'_>,
-    lctx: LocalContext,
-    local_insts: LArray<LocalInstance>,
-    ty: Expr,
-    kind: MetavarKind,
-    user_name: Name,
-    num_scope_args: usize,
-) -> MetaResult<Expr> {
-    crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(
-        m,
-        lctx,
-        local_insts,
-        ty,
-        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
-        user_name,
-        Nat::small(num_scope_args),
     )
 }
 
@@ -450,18 +388,6 @@ pub use crate::core::rt::imports::environment_set_recording_deps;
 /// `Lean.MetavarContext`'s `assign`: `mctx` with `id := val` (`lean_assign_mvar`).
 pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> MetavarContext {
     crate::data::vocab::metavar_context::assign_exp(mctx, id, val)
-}
-
-/// `mvarId.markInstanceTyped`.
-pub fn mvar_id_mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
-    {
-        use slean_rt::containers::PersistentHashMapExt;
-        crate::meta::basic::MetaOps::modify_mctx(m, |mctx| {
-            let set = mctx.instance_typed_m_vars().clone();
-            mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
-        });
-    };
-    Ok(())
 }
 
 /// `erased.contains n` on a `PHashSet Name`.
