@@ -2334,3 +2334,154 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
     }
     let _ = LevelsId::EMPTY;
 }
+
+/// spec 014 FR20: `Worker::query(Query::Check)` skips universe-parameter scope checks (`self.query`)
+/// and must never write `Memo::checked` (in either `check_v_miss` or `check_against_v`), so a
+/// subsequent `Worker::check` on the same worker still rejects undefined universe parameters.
+#[test]
+fn query_check_does_not_poison_memo_checked_for_undef_uvar() {
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::{Buffers, Query, QueryTerms, Worker};
+    use slean_term::decl::{DefinitionSafety, DefinitionVal, ReducibilityHints};
+    use slean_term::{BinderInfo, LevelId};
+
+    let store = Store::new();
+    let (decl_bad_ax, decl_bad_lam, sort_u_expr, lam_u_expr) = {
+        let mut b = store.builder();
+        let u_name = b.mk_name_str(NameId::ANONYMOUS, "u");
+        let u_lvl = b.mk_param(u_name);
+        let sort_u = b.mk_sort(u_lvl);
+        let prop = b.mk_sort(LevelId::ZERO);
+        let l1 = b.mk_succ(LevelId::ZERO);
+        let type0 = b.mk_sort(l1);
+        let lam_u = b.mk_lam(NameId::ANONYMOUS, sort_u, prop, BinderInfo::Default);
+        let pi_u = b.mk_pi(NameId::ANONYMOUS, sort_u, type0, BinderInfo::Default);
+
+        let ax_name = b.mk_name_str(NameId::ANONYMOUS, "bad_undef_u");
+        let def_name = b.mk_name_str(NameId::ANONYMOUS, "bad_undef_u_lam");
+        let decl_ax = ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: ax_name,
+                level_params: vec![],
+                ty: sort_u,
+            },
+            is_unsafe: false,
+        }));
+        let decl_lam = ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: def_name,
+                level_params: vec![],
+                ty: pi_u,
+            },
+            value: lam_u,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![def_name],
+        }));
+        (decl_ax, decl_lam, sort_u, lam_u)
+    };
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+    let decls_ax = [decl_bad_ax.clone(), decl_bad_ax];
+    let decls_lam = [decl_bad_lam.clone(), decl_bad_lam];
+
+    // Control: fresh worker rejects undefined universe parameter 'u'.
+    let mut w_ctrl: Worker<'_, false, false, NoLoader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+    assert!(w_ctrl.check(&decls_ax, 1).is_err());
+
+    // After Query::Check on `Sort u` and `fun (_ : Sort u) => Prop`, the same Worker must still
+    // reject declarations referencing undefined universe parameter 'u'.
+    let mut w_atk: Worker<'_, false, false, NoLoader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+    assert!(
+        w_atk
+            .query(Query::Check, |_| QueryTerms {
+                locals: vec![],
+                outside: vec![],
+                args: vec![sort_u_expr],
+            })
+            .is_ok()
+    );
+    assert!(
+        w_atk
+            .query(Query::Check, |_| QueryTerms {
+                locals: vec![],
+                outside: vec![],
+                args: vec![lam_u_expr],
+            })
+            .is_ok()
+    );
+    assert!(
+        w_atk.check(&decls_ax, 1).is_err(),
+        "Query::Check must not poison Memo::checked for Sort u"
+    );
+    assert!(
+        w_atk.check(&decls_lam, 1).is_err(),
+        "Query::Check must not poison Memo::checked for lambda with Sort u domain"
+    );
+}
+
+/// spec 014 FR20: an inductive type or constructor whose type contains a loose bound variable
+/// must be rejected cleanly by `check_no_mvar_no_fvar`, matching stock Lean's kernel.
+#[test]
+fn inductive_with_loose_bvar_is_rejected() {
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
+    use slean_kernel::nbe::{Buffers, Worker};
+    use slean_term::{BinderInfo, LevelId};
+
+    let store = Store::new();
+    let (n_bad, n_mk, bad_ty, good_ty, bad_ctor_ty) = {
+        let mut b = store.builder();
+        let n_bad = b.mk_name_str(NameId::ANONYMOUS, "BadLoose");
+        let n_mk = b.mk_name_str(n_bad, "mk");
+        let prop = b.mk_sort(LevelId::ZERO);
+        let bv0 = b.mk_bvar(0);
+        let bad_ty = b.mk_pi(NameId::ANONYMOUS, bv0, prop, BinderInfo::Default);
+        let bad_ctor_ty = b.mk_pi(NameId::ANONYMOUS, bv0, bv0, BinderInfo::Default);
+        (n_bad, n_mk, bad_ty, prop, bad_ctor_ty)
+    };
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+
+    let cases = [
+        IndDecl {
+            lparams: vec![],
+            nparams: 0,
+            types: vec![IndType {
+                name: n_bad,
+                ty: bad_ty,
+                ctors: vec![],
+            }],
+            is_unsafe: false,
+        },
+        IndDecl {
+            lparams: vec![],
+            nparams: 0,
+            types: vec![IndType {
+                name: n_bad,
+                ty: good_ty,
+                ctors: vec![IndCtor {
+                    name: n_mk,
+                    ty: bad_ctor_ty,
+                }],
+            }],
+            is_unsafe: false,
+        },
+    ];
+    for decl in cases {
+        let mut w: Worker<'_, true, false, NoLoader> =
+            Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+        let err = w
+            .add_inductive_decoded(|_| decl)
+            .expect_err("loose bvar in inductive declaration must be rejected");
+        assert!(
+            err.msg.contains("loose bound variable"),
+            "unexpected error: {}",
+            err.msg
+        );
+    }
+}
