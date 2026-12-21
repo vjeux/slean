@@ -481,7 +481,7 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
                 Some(prev) => {
                     if prev != *d {
                         let msg = format!(
-                            "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
+                            "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:231:10: equation theorem `{}` is already registered for `{}`",
                             slean_init::core_data::init::data::to_string::name::name_to_string(
                                 eq_thm.clone(),
                                 true

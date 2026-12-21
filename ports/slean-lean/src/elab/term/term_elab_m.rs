@@ -3288,7 +3288,7 @@ pub fn get_fvar_local_decl_bang(
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Term.TermElabM"),
                 &LString::new("Lean.Elab.Term.getFVarLocalDecl!"),
-                lean_obj::Nat::from_u64(625),
+                lean_obj::Nat::from_u64(627),
                 lean_obj::Nat::from_u64(14),
                 &LString::new("unreachable code has been reached"),
             );
@@ -4378,7 +4378,7 @@ pub fn get_info_tree_with_context_q(
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Term.TermElabM"),
             &LString::new("Lean.Elab.Term.getInfoTreeWithContext?"),
-            lean_obj::Nat::from_u64(790),
+            lean_obj::Nat::from_u64(792),
             lean_obj::Nat::from_u64(11),
             &LString::new("getInfoTreeWithContext: overfull tree"),
         );

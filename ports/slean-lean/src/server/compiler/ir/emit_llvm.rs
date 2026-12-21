@@ -1331,7 +1331,7 @@ impl M {
                 }
             }
             Some(ExternEntryView::Opaque) => panic_m(
-                "PANIC at Lean.IR.EmitLLVM.emitExternCall Lean.Compiler.IR.EmitLLVM:685:31: unreachable code has been reached",
+                "PANIC at Lean.IR.EmitLLVM.emitExternCall Lean.Compiler.IR.EmitLLVM:688:31: unreachable code has been reached",
             ),
             _ => Err(format!(
                 "Failed to emit extern application '{}'.",

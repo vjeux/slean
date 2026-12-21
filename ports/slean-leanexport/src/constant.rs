@@ -165,7 +165,7 @@ fn visit(s: State, c: &Name) -> State {
 /// `dumpConstant c`.
 pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<State, IoError> {
     let Some(declar) = find(ctx, c) else {
-        return not_found(c, s, 254, 48);
+        return not_found(c, s, 257, 48);
     };
     if (slean_lean::data::vocab::declaration::is_unsafe(&declar) && !s.export_unsafe())
         || s.visited_constants().contains(c)
@@ -219,7 +219,7 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
                 let found = find(ctx, &qn);
                 let Some(ConstantInfoView::QuotInfo { val }) = found.as_ref().map(|f| f.view())
                 else {
-                    return not_found(&qn, s, 313, 52);
+                    return not_found(&qn, s, 289, 52);
                 };
                 let val = val.clone();
                 s = visit(s, &qn);
@@ -259,18 +259,18 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
         let info = find_bang(ctx, ind_name);
         let val = slean_lean::data::vocab::declaration::inductive_val_bang(&info);
         if !(!val.is_unsafe() || s.export_unsafe()) {
-            panic_at(329, 6, ASSERT_VAL);
+            panic_at(298, 6, ASSERT_VAL);
         }
         ind_vals.push(val.clone());
         for ctor in val.ctors().iter() {
             match find_bang(ctx, ctor).view() {
                 ConstantInfoView::CtorInfo { val: cv } => {
                     if !(!cv.is_unsafe() || s.export_unsafe()) {
-                        panic_at(334, 10, ASSERT_CTOR);
+                        panic_at(303, 10, ASSERT_CTOR);
                     }
                     ctor_vals.push(cv.clone());
                 }
-                _ => panic_at(336, 15, "Expected a `ConstantInfo.ctorInfo`."),
+                _ => panic_at(305, 15, "Expected a `ConstantInfo.ctorInfo`."),
             }
         }
         s = visit(s, ind_name);
@@ -283,7 +283,7 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
             }
             None => {
                 if !ctor_vals.is_empty() {
-                    panic_at(341, 11, ASSERT_NO_CTORS);
+                    panic_at(310, 11, ASSERT_NO_CTORS);
                 }
             }
         }
@@ -300,11 +300,11 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
         match find_bang(ctx, &rn).view() {
             ConstantInfoView::RecInfo { val } => {
                 if !(!val.is_unsafe() || s.export_unsafe()) {
-                    panic_at(354, 8, ASSERT_REC);
+                    panic_at(323, 8, ASSERT_REC);
                 }
                 rec_vals.push(val.clone());
             }
-            _ => panic_at(356, 13, "expected a `constantinfo.recinfo`."),
+            _ => panic_at(325, 13, "expected a `constantinfo.recinfo`."),
         }
     }
     for rv in &rec_vals {

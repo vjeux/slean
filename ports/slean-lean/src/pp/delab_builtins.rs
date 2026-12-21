@@ -77,7 +77,7 @@ pub fn delab_bvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
             );
             Ok(slean_init::core_data::init::meta::defs::mk_ident(n))
         }
-        _ => delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabBVar", 61, 32),
+        _ => delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabBVar", 67, 32),
     }
 }
 
@@ -118,7 +118,7 @@ fn add_block_implicit(m: &DelabM<'_>, stx: TSyntax) -> TSyntax {
 pub fn delab_fvar_core(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let fvar_id = match get_expr(m).view() {
         ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabFVarCore", 53, 35),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabFVarCore", 52, 35),
     };
     let id2 = fvar_id.clone();
     lean_obj::except::try_catch(
@@ -175,7 +175,7 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
 pub fn delab_sort(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let l: Level = match get_expr(m).view() {
         ExprView::Sort { u } => u.clone(),
-        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabSort", 75, 30),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabSort", 81, 30),
     };
     match l.view() {
         LevelView::Zero => {
@@ -295,7 +295,7 @@ fn quote_nat(n: &Nat) -> Syntax {
 pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let l: Literal = match get_expr(m).view() {
         ExprView::Lit { a0 } => a0.clone(),
-        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabLit", 1108, 29),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabLit", 1189, 29),
     };
     match l.view() {
         LiteralView::NatVal { val } => {
@@ -378,7 +378,7 @@ fn descend<T>(
 pub fn delab_proj(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let (idx, s) = match get_expr(m).view() {
         ExprView::Proj { idx, r#struct, .. } => (idx.clone(), r#struct.clone()),
-        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabProj", 1216, 36),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabProj", 1298, 36),
     };
     let e = descend(m, s, 0, |m| crate::pp::delab_basic::delab(m))?;
     let field = slean_init::core_data::init::meta::defs::syntax_mk_lit(
@@ -529,7 +529,7 @@ pub fn with_type_ascription(
 pub fn delab_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let mvar = match get_expr(m).view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabMVar", 66, 35),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabMVar", 72, 35),
     };
     let opts = crate::pp::delab_basic::get_options_at_curr_pos(m)?;
     let cond = crate::pp::delab_options::get_pp_mvars_with_type(&opts);
@@ -2218,7 +2218,7 @@ pub fn delab_let_e(m: &mut DelabM<'_>) -> RS {
         nondep,
     } = e.view()
     else {
-        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabLetE", 1082, 43);
+        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabLetE", 1163, 43);
     };
     let (n, t, v, b, nondep) = (
         decl_name.clone(),
@@ -2975,7 +2975,7 @@ pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
     let e = get_expr(m);
     if opt(m, crate::pp::delab_options::get_pp_mdata)? {
         let ExprView::Mdata { data_0: d, .. } = e.view() else {
-            return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabMData", 880, 31);
+            return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabMData", 941, 31);
         };
         use lean_types::ProdApi;
         use lean_types::lean::data::kv_map::KVMapApi;
@@ -3474,7 +3474,7 @@ fn reserved_macro_scope() -> Nat {
 pub fn delab_const(m: &mut DelabM<'_>) -> RS {
     let e = get_expr(m);
     let ExprView::Const { decl_name, us } = e.view() else {
-        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabConst", 91, 35);
+        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabConst", 97, 35);
     };
     let (c0, ls) = (decl_name.clone(), us.clone());
     let env = crate::pp::delab_basic::env(m);
@@ -3965,7 +3965,7 @@ fn try_app_unexpanders(m: &mut DelabM<'_>, fn_stx: &TSyntax, args: &[AppArg]) ->
         return delab_panic(
             m,
             "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabAppImplicitCore.tryAppUnexpanders",
-            458,
+            499,
             58,
         );
     };
@@ -5078,7 +5078,7 @@ fn delab_params_aux<T: lean_obj::Value>(
         return delab_panic_t(
             m,
             "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux",
-            1592,
+            1668,
             42,
             "unreachable code has been reached",
         );
@@ -5623,7 +5623,7 @@ fn delab_app_match_core(
             return delab_panic_t(
                 m,
                 "Lean.PrettyPrinter.Delaborator.delabAppMatch",
-                799,
+                860,
                 10,
                 "impossible, number of arguments does not match arity",
             )

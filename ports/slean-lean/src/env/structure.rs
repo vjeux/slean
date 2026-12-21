@@ -452,7 +452,7 @@ pub fn get_non_rec_structure_ctor_q(env: LeanEnvironment, n: Name) -> LOption<Co
                 LOption::from_option(None),
                 "Lean.Structure",
                 "Lean.getNonRecStructureCtor?",
-                382,
+                396,
                 11,
                 "ill-formed environment",
             ),

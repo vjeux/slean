@@ -821,7 +821,7 @@ pub fn add_and_compile_expr_for_eval(
             &LString::new(
                 "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.addAndCompileExprForEval",
             ),
-            lean_obj::Nat::from_u64(106),
+            lean_obj::Nat::from_u64(107),
             lean_obj::Nat::from_u64(2),
             &LString::new(
                 "assertion violation: ( __do_lift._@.Lean.Elab.BuiltinEvalCommand.4170699708._hygCtx._hyg.197.0 ).contains declName\n  ",

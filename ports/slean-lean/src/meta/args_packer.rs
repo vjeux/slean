@@ -519,7 +519,7 @@ pub mod mutual {
             if args.len() != 2 {
                 return Ok(panic_expr(
                     "Lean.Meta.ArgsPacker.Mutual.pack",
-                    283,
+                    287,
                     4,
                     "assertion violation: args.size == 2\n    ",
                 ));
@@ -582,7 +582,7 @@ pub mod mutual {
         if !crate::data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
             return Ok(panic_expr(
                 "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
-                330,
+                334,
                 4,
                 "assertion violation: xType.isAppOfArity ``PSum 2\n    ",
             ));
@@ -855,7 +855,7 @@ pub fn curry_proj(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr, i: usize) -> R<
             m,
             "Lean.Meta.ArgsPacker.curryProj",
             "Lean.Meta.ArgsPacker",
-            553,
+            555,
             4,
             "curryProj: expected forall type, got {}",
         );

@@ -131,7 +131,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
         ExprView::Mdata { expr, .. } => remove_m_data_go(expr, s),
         ExprView::Fvar { .. } | ExprView::Mvar { .. } => {
             lean_panic(
-                "PANIC at _private.LeanExport.Basic.0.LeanExport.removeMData LeanExport.Basic:152:26: unreachable code has been reached",
+                "PANIC at _private.LeanExport.Basic.0.LeanExport.removeMData LeanExport.Basic:170:26: unreachable code has been reached",
             );
             (
                 slean_lean::lean_globals::lean::expr::INST_INHABITED_EXPR
@@ -433,7 +433,7 @@ pub(crate) fn dump_name_go(
         |s| match n.view() {
             NameView::Anonymous => {
                 lean_panic(
-                    "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpName LeanExport.Basic:114:18: unreachable code has been reached",
+                    "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpName LeanExport.Basic:143:18: unreachable code has been reached",
                 );
                 Ok((Line::Json(Json::null()), s))
             }
@@ -466,7 +466,7 @@ pub(crate) fn dump_level_go(
         |s| match l.view() {
             LevelView::Zero | LevelView::Mvar { .. } => {
                 lean_panic(
-                    "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpLevel LeanExport.Basic:132:23: unreachable code has been reached",
+                    "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpLevel LeanExport.Basic:151:23: unreachable code has been reached",
                 );
                 Ok((Line::Json(Json::null()), s))
             }
@@ -533,7 +533,7 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
         |s| match e.view() {
             ExprView::Fvar { .. } | ExprView::Mvar { .. } => {
                 lean_panic(
-                    "PANIC at LeanExport.dumpExprAux LeanExport.Basic:177:29: cannot export free variables or metavariables",
+                    "PANIC at LeanExport.dumpExprAux LeanExport.Basic:203:29: cannot export free variables or metavariables",
                 );
                 Ok((Line::Json(Json::null()), s))
             }

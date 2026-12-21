@@ -1593,7 +1593,7 @@ pub fn init_fn_method_specs_attr()
         lean_obj::LString::new("generate method specification theorems"),
         AttributeApplicationTime::AfterTypeChecking,
     );
-    let filter = method_specs_attr_filter_export_pap(lean_obj::Obj::boxed(0)).into_obj();
+    let filter = method_specs_attr_filter_export_pap().into_obj();
     let imp = ParametricAttributeImpl::<lean_obj::Obj>::mk(
         core,
         method_specs_get_param_pap().into_obj(),
@@ -1620,7 +1620,7 @@ pub fn init_fn_method_specs_attr()
 lean_obj::import! {
     pap fn method_specs_get_param_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_getParam___boxed" / 5;
     pap fn method_specs_attr_after_set_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 5;
-    pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 3;
+    pap fn method_specs_attr_filter_export_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 3;
 }
 
 crate::static_name! {

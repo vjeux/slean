@@ -213,7 +213,7 @@ pub fn infer_type_in(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> Re
         ExprView::Lam { .. } => infer_lambda_type(m, lctx, e),
         _ => Ok(unreachable_expr(
             "Lean.Compiler.LCNF.InferType.Pure.inferType",
-            135,
+            136,
             73,
         )),
     }
@@ -721,7 +721,7 @@ pub fn is_erased_compatible(m: &mut CompilerM<'_>, ty: &Expr, pred_vars: Vec<boo
             // `unreachable!` at `CompilerM Bool`: the panic message, then `default`.
             panic_msg(
                 "_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go",
-                345,
+                346,
                 50,
                 "unreachable code has been reached",
             );

@@ -473,7 +473,7 @@ impl Emit {
     ) -> Res<()> {
         let env = env_of(m);
         let Some(ground) = get_simple_ground_expr_ref(&env, decl_name(decl)) else {
-            return unreachable_err("Lean.Compiler.LCNF.emitGroundDecl", 310, 64);
+            return unreachable_err("Lean.Compiler.LCNF.emitGroundDecl", 321, 64);
         };
         let mut g = Ground {
             aux_counter: 0,
@@ -633,7 +633,7 @@ impl Emit {
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
                 "Lean.Compiler.LCNF.EmitC",
-                383,
+                394,
                 4,
                 "assertion violation: args.size > 0\n  ",
             );
@@ -717,7 +717,7 @@ impl Emit {
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
                 "Lean.Compiler.LCNF.EmitC",
-                416,
+                427,
                 4,
                 "assertion violation: scalarArgs.size % 8 == 0\n    ",
             );
@@ -1085,7 +1085,7 @@ impl Emit {
                         .get()
                         .cloned()
                 else {
-                    return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitPap", 666, 44);
+                    return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitPap", 677, 44);
                 };
                 let arity = sig.view().params.len();
                 self.emit_lhs(decl);
@@ -1110,7 +1110,7 @@ impl Emit {
                         Obj::boxed(0),
                         "Lean.Compiler.LCNF.emitLetDecl.emitAp",
                         "Lean.Compiler.LCNF.EmitC",
-                        675,
+                        686,
                         4,
                         "assertion violation: !args.isEmpty\n    ",
                     );
@@ -1231,7 +1231,7 @@ impl Emit {
             .get()
             .cloned()
         else {
-            return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitFap", 639, 44);
+            return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitFap", 650, 44);
         };
         let ps = sig.view().params;
         self.emit_lhs(decl);
@@ -1318,7 +1318,7 @@ impl Emit {
     /// `emitTailCall`.
     fn emit_tail_call(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
         let LetValueView::Fap { args, .. } = decl.value().view() else {
-            return unreachable_err("Lean.Compiler.LCNF.emitTailCall", 728, 34);
+            return unreachable_err("Lean.Compiler.LCNF.emitTailCall", 741, 34);
         };
         let ps = self.curr_params.clone();
         if ps.len() != args.len() {
@@ -1326,7 +1326,7 @@ impl Emit {
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitTailCall",
                 "Lean.Compiler.LCNF.EmitC",
-                730,
+                743,
                 2,
                 "assertion violation: ps.size == args.size\n  ",
             );
@@ -1434,7 +1434,7 @@ impl Emit {
                                 Obj::boxed(0),
                                 "Lean.Compiler.LCNF.emitBasicBlock.emitDec",
                                 "Lean.Compiler.LCNF.EmitC",
-                                828,
+                                841,
                                 4,
                                 "assertion violation: n == 1\n    ",
                             );
@@ -1589,7 +1589,7 @@ impl Emit {
     /// `emitBasicBlock.emitJmp`.
     fn emit_jmp(&mut self, m: &mut CompilerM<'_>, fvar_id: &FVarId, args: &LArray<Arg>) -> Res<()> {
         let Some(jp) = find_fun_decl(m, Purity::Impure, fvar_id) else {
-            return unreachable_err("Lean.Compiler.LCNF.emitBasicBlock.emitJmp", 897, 60);
+            return unreachable_err("Lean.Compiler.LCNF.emitBasicBlock.emitJmp", 910, 60);
         };
         let ps = jp.view().params;
         if args.len() != ps.len() {

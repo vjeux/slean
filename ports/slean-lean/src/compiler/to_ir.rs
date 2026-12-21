@@ -242,7 +242,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
             CodeView::Cases { cases } => {
                 let cv = cases.view();
                 let Some(var_id) = var_of(b, cv.discr) else {
-                    break unreachable_code(96, 53)?;
+                    break unreachable_code(104, 53)?;
                 };
                 let mut alts = Vec::with_capacity(cv.alts.len());
                 for alt in cv.alts.iter() {
@@ -260,7 +260,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
             CodeView::Oset { fvar_id, i, y, k } => {
                 let y = b.lower_arg(y);
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(107, 44)?;
+                    break unreachable_code(115, 44)?;
                 };
                 frames.push(Frame::Set(x, i.clone(), y));
                 c = k;
@@ -274,27 +274,27 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 k,
             } => {
                 let Some(y) = var_of(b, y) else {
-                    break unreachable_code(110, 34)?;
+                    break unreachable_code(118, 34)?;
                 };
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(111, 44)?;
+                    break unreachable_code(119, 44)?;
                 };
                 frames.push(Frame::Sset(x, i.clone(), offset.clone(), y, to_ir_type(ty)));
                 c = k;
             }
             CodeView::Uset { fvar_id, i, y, k } => {
                 let Some(y) = var_of(b, y) else {
-                    break unreachable_code(114, 34)?;
+                    break unreachable_code(122, 34)?;
                 };
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(115, 44)?;
+                    break unreachable_code(123, 44)?;
                 };
                 frames.push(Frame::Uset(x, i.clone(), y));
                 c = k;
             }
             CodeView::SetTag { fvar_id, cidx, k } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(118, 41)?;
+                    break unreachable_code(126, 41)?;
                 };
                 frames.push(Frame::SetTag(x, cidx.clone()));
                 c = k;
@@ -307,7 +307,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 k,
             } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(121, 41)?;
+                    break unreachable_code(129, 41)?;
                 };
                 frames.push(Frame::Inc(x, n.clone(), check, persistent));
                 c = k;
@@ -321,14 +321,14 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 ..
             } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(124, 41)?;
+                    break unreachable_code(132, 41)?;
                 };
                 frames.push(Frame::Dec(x, n.clone(), check, persistent));
                 c = k;
             }
             CodeView::Del { fvar_id, k } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(127, 41)?;
+                    break unreachable_code(135, 41)?;
                 };
                 frames.push(Frame::Del(x));
                 c = k;
@@ -338,7 +338,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                     ir::FnBody::unreachable(),
                     "Lean.IR.ToIR.lowerCode",
                     "Lean.Compiler.IR.ToIR",
-                    129,
+                    137,
                     15,
                     "all local functions should be λ-lifted",
                 );

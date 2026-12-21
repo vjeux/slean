@@ -1012,7 +1012,7 @@ pub fn get_pattern_arg_kinds(
             } else {
                 let ExprView::Fvar { fvar_id } = x.view() else {
                     return crate::grind::handles::panic_m(
-                        "PANIC at Lean.Expr.fvarId! Lean.Expr:1056:14: fvar expected",
+                        "PANIC at Lean.Expr.fvarId! Lean.Expr:1070:14: fvar expected",
                     );
                 };
                 let decl = m.get_fvar_decl(fvar_id)?;

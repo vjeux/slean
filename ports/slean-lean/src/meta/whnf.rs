@@ -989,7 +989,7 @@ pub fn whnf_easy_cases(
                     m,
                     "Lean.Meta.whnfEasyCases",
                     "Lean.Meta.WHNF",
-                    429,
+                    441,
                     22,
                     "loose bvar in expression",
                 );

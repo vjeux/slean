@@ -297,7 +297,7 @@ fn unreachable_panic() -> TResult<Obj> {
         &LString::new(
             "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticBlock_until_cancelled__1",
         ),
-        lean_obj::Nat::small(302),
+        lean_obj::Nat::small(332),
         lean_obj::Nat::small(50),
         &LString::new("unreachable code has been reached"),
     );

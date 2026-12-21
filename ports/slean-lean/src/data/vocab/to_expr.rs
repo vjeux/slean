@@ -113,7 +113,7 @@ pub mod aux_entries {
                         slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.ToExpr"),
                             &LString::new("_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr"),
-                            Nat::from_u64(221),
+                            Nat::from_u64(225),
                             Nat::from_u64(11),
                             &LString::new("unreachable code has been reached"),
                         )

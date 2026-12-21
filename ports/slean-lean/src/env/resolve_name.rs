@@ -610,7 +610,7 @@ fn using_scope(env: &LeanEnvironment, n: &Name, ns: &Name) -> Option<Name> {
                     LOption::<Name>::none(),
                     "Lean.ResolveName",
                     "Lean.ResolveName.resolveNamespaceUsingScope?",
-                    247,
+                    258,
                     9,
                     "unreachable code has been reached",
                 )
@@ -1775,7 +1775,7 @@ pub mod consts {
                 ),
                 "Lean.ResolveName",
                 "Lean.ensureNonAmbiguous",
-                446,
+                457,
                 11,
                 "unreachable code has been reached",
             ),

@@ -66,7 +66,7 @@ fn binding_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1079:23: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1093:23: binding expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -79,7 +79,7 @@ fn binding_domain_bang(e: &Expr) -> Expr {
             binder_type.clone()
         }
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1074:23: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1088:23: binding expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -90,7 +90,7 @@ fn app_fn_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:974:15: application expected");
+            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:984:15: application expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -739,7 +739,7 @@ fn simp_eq_args(
                         has_inst,
                     )
                 }
-                _ => unreachable_simp(d, "simpUsingCongrThm.simpEqArgs", 458, 13),
+                _ => unreachable_simp(d, "simpUsingCongrThm.simpEqArgs", 461, 13),
             }
         }
         _ => {
@@ -892,12 +892,12 @@ fn mk_non_rfl_result(
                 ty = binding_body_bang(&binding_body_bang(&ty));
                 j += 1;
             }
-            _ => return unreachable_simp(d, "simpUsingCongrThm", 431, 13),
+            _ => return unreachable_simp(d, "simpUsingCongrThm", 434, 13),
         }
     }
     let (fty, targs) = spine(&ty);
     let Some([_, _, rhs]) = app_of(&fty, &targs, EQ.get(), 3) else {
-        return unreachable_simp(d, "simpUsingCongrThm", 432, 34);
+        return unreachable_simp(d, "simpUsingCongrThm", 435, 34);
     };
     let rhs = slean_leanobj::instantiate::instantiate_rev(rhs, &LArray::from_vec(subst));
     let has_cast = arg_kinds.iter().any(|k| k.get() == CongrArgKind::Cast);
@@ -952,7 +952,7 @@ pub fn simp_app_arg_range(d: &mut SimpM<'_>, e: &Expr, start: usize, stop: usize
     if start >= stop {
         return crate::sym::simp::simp_m::panic_default(
             d,
-            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:504:2: assertion violation: start < stop\n  ",
+            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:507:2: assertion violation: start < stop\n  ",
         );
     }
     if num_args < start {
@@ -970,7 +970,7 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
     }
     let i = i - 1;
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
-        return unreachable_simp(d, "simpAppArgRange.visit", 529, 11);
+        return unreachable_simp(d, "simpAppArgRange.visit", 532, 11);
     };
     let fr = arg_range_visit(d, f, i, stop)?;
     // `skip`: the argument kept, the function's result propagated.
@@ -997,7 +997,7 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
             ..
         } = w.view()
         else {
-            return unreachable_simp(d, "simpAppArgRange.visit", 521, 55);
+            return unreachable_simp(d, "simpAppArgRange.visit", 524, 55);
         };
         if !crate::data::vocab::expr::has_loose_bvars(beta) {
             if crate::meta::infer_type::is_prop(meta(d), alpha)? {

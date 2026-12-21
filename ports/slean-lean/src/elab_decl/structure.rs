@@ -320,7 +320,7 @@ pub fn set_source_inst_implicit(ty: Expr) -> Expr {
             unreachable_msg(
                 "Lean.Elab.Structure",
                 "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.setSourceInstImplicit",
-                1405,
+                1427,
                 9,
             ),
             {
@@ -1105,7 +1105,7 @@ fn reduce_field_projs_post(
                 m,
                 "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.reduceFieldProjs",
                 "Lean.Elab.Structure",
-                568,
+                567,
                 79,
                 "unreachable code has been reached",
             );
@@ -1221,7 +1221,7 @@ fn instantiate_lctx_mvars(
                         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.MetavarContext"),
                             &LString::new("Lean.instantiateLCtxMVars"),
-                            lean_obj::Nat::from_u64(673),
+                            lean_obj::Nat::from_u64(677),
                             lean_obj::Nat::from_u64(12),
                             &text,
                         );
@@ -2242,7 +2242,7 @@ pub fn mk_remaining_projections(
                         let msg = unreachable_msg(
                             "Lean.Elab.Structure",
                             "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkRemainingProjections",
-                            1479,
+                            1502,
                             65,
                         );
                         panic_meta_msg::<()>(msg)?;
@@ -3717,7 +3717,7 @@ fn with_struct_k(
                 &LString::new(
                     "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStruct",
                 ),
-                lean_obj::Nat::from_u64(776),
+                lean_obj::Nat::from_u64(775),
                 lean_obj::Nat::from_u64(4),
                 &LString::new("assertion violation: structFieldName != info.name\n    "),
             );
@@ -3924,7 +3924,7 @@ fn with_struct_fields_k(
         let msg = unreachable_msg(
             "Lean.Elab.Structure",
             "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructFields",
-            703,
+            702,
             43,
         );
         panic_meta_msg::<()>(msg)?;
@@ -3962,7 +3962,7 @@ fn with_struct_fields_k(
             &LString::new(
                 "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructFields",
             ),
-            lean_obj::Nat::from_u64(715),
+            lean_obj::Nat::from_u64(714),
             lean_obj::Nat::from_u64(2),
             &LString::new("assertion violation: fieldMVars.size == fields.size\n  "),
         );
@@ -4783,7 +4783,7 @@ fn elab_struct_field_default(
         let msg = unreachable_msg(
             "Lean.Elab.Structure",
             "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructFieldDefaults",
-            1094,
+            1098,
             51,
         );
         panic_meta_msg::<()>(msg)?;

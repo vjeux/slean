@@ -58,7 +58,7 @@ pub fn completion_item_get_file_source_bang(item: CompletionItem) -> LString {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Server.FileSource"),
                 &LString::new("Lean.Lsp.CompletionItem.getFileSource!"),
-                Nat::small(144),
+                Nat::small(147),
                 Nat::small(22),
                 &e,
             );

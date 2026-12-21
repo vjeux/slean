@@ -161,7 +161,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
                     .clone(),
                 "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
                 "Lean.Compiler.LCNF.ToImpureType",
-                93,
+                105,
                 58,
                 "unreachable code has been reached",
             );
@@ -328,7 +328,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
                     let args = crate::data::vocab::expr::get_app_args(t.clone());
                     to_impure_type_visit_app(m, &decl_name.clone(), &args)
                 }
-                _ => Ok(unreachable_expr(139, 41)),
+                _ => Ok(unreachable_expr(143, 41)),
             }
         }
         ExprView::ForallE { body, .. } => {
@@ -339,7 +339,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
             }
         }
         ExprView::Mdata { expr, .. } => to_impure_type(m, &expr.clone()),
-        _ => Ok(unreachable_expr(151, 9)),
+        _ => Ok(unreachable_expr(155, 9)),
     }
 }
 

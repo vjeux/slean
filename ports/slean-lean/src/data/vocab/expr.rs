@@ -712,7 +712,7 @@ pub fn app_fn_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.appFn!",
-            974,
+            984,
             15,
             "application expected",
         ),
@@ -726,7 +726,7 @@ pub fn app_arg_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.appArg!",
-            978,
+            988,
             15,
             "application expected",
         ),
@@ -746,7 +746,7 @@ pub fn app_fn_bang_prime(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.appFn!'",
-            983,
+            993,
             17,
             "application expected",
         ),
@@ -760,7 +760,7 @@ pub fn app_arg_bang_prime(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.appArg!'",
-            988,
+            998,
             17,
             "application expected",
         ),
@@ -774,7 +774,7 @@ pub fn sort_level_bang(e: &Expr) -> Level {
         _ => accessor_panic(
             Level::from_obj(lean_obj::Obj::boxed(0)),
             "Lean.Expr.sortLevel!",
-            1000,
+            1010,
             14,
             "sort expected",
         ),
@@ -790,7 +790,7 @@ pub fn lit_value_bang(e: &Expr) -> Literal {
                 crate::data::derive_rt::Rt,
             >(),
             "Lean.Expr.litValue!",
-            1004,
+            1014,
             13,
             "literal expected",
         ),
@@ -804,7 +804,7 @@ pub fn const_name_bang(e: &Expr) -> Name {
         _ => accessor_panic(
             Name::anonymous(),
             "Lean.Expr.constName!",
-            1028,
+            1042,
             17,
             "constant expected",
         ),
@@ -834,7 +834,7 @@ pub fn const_levels_bang(e: &Expr) -> List<Level> {
         _ => accessor_panic(
             List::nil(),
             "Lean.Expr.constLevels!",
-            1048,
+            1062,
             18,
             "constant expected",
         ),
@@ -848,7 +848,7 @@ pub fn bvar_idx_bang(e: &Expr) -> Nat {
         _ => accessor_panic(
             Nat::small(0),
             "Lean.Expr.bvarIdx!",
-            1052,
+            1066,
             16,
             "bvar expected",
         ),
@@ -862,7 +862,7 @@ pub fn fvar_id_bang(e: &Expr) -> FVarId {
         _ => accessor_panic(
             FVarId::from_obj(lean_obj::Obj::boxed(0)),
             "Lean.Expr.fvarId!",
-            1056,
+            1070,
             14,
             "fvar expected",
         ),
@@ -884,7 +884,7 @@ pub fn mvar_id_bang(e: &Expr) -> MVarId {
         _ => accessor_panic(
             MVarId::from_obj(lean_obj::Obj::boxed(0)),
             "Lean.Expr.mvarId!",
-            1064,
+            1078,
             14,
             "mvar expected",
         ),
@@ -900,7 +900,7 @@ pub fn binding_name_bang(e: &Expr) -> Name {
         _ => accessor_panic(
             Name::anonymous(),
             "Lean.Expr.bindingName!",
-            1069,
+            1083,
             23,
             "binding expected",
         ),
@@ -916,7 +916,7 @@ pub fn binding_domain_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.bindingDomain!",
-            1074,
+            1088,
             23,
             "binding expected",
         ),
@@ -930,7 +930,7 @@ pub fn binding_body_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.bindingBody!",
-            1079,
+            1093,
             23,
             "binding expected",
         ),
@@ -945,7 +945,7 @@ pub fn binding_info_bang(e: &Expr) -> BinderInfo {
             accessor_panic(
                 lean_obj::Obj::boxed(0),
                 "Lean.Expr.bindingInfo!",
-                1084,
+                1098,
                 24,
                 "binding expected",
             );
@@ -961,7 +961,7 @@ pub fn let_name_bang(e: &Expr) -> Name {
         _ => accessor_panic(
             Name::anonymous(),
             "Lean.Expr.letName!",
-            1100,
+            1114,
             17,
             "let expression expected",
         ),
@@ -975,7 +975,7 @@ pub fn let_type_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.letType!",
-            1104,
+            1118,
             19,
             "let expression expected",
         ),
@@ -989,7 +989,7 @@ pub fn let_value_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.letValue!",
-            1108,
+            1122,
             21,
             "let expression expected",
         ),
@@ -1003,7 +1003,7 @@ pub fn let_body_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.letBody!",
-            1112,
+            1126,
             23,
             "let expression expected",
         ),
@@ -1018,7 +1018,7 @@ pub fn let_nondep_bang(e: &Expr) -> bool {
             accessor_panic(
                 lean_obj::Obj::boxed(0),
                 "Lean.Expr.letNondep!",
-                1116,
+                1130,
                 27,
                 "let expression expected",
             );
@@ -1039,7 +1039,7 @@ pub fn mdata_expr_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.mdataExpr!",
-            1124,
+            1138,
             17,
             "mdata expression expected",
         ),
@@ -1053,7 +1053,7 @@ pub fn proj_expr_bang(e: &Expr) -> Expr {
         _ => accessor_panic(
             expr_default(),
             "Lean.Expr.projExpr!",
-            1128,
+            1142,
             18,
             "proj expression expected",
         ),
@@ -1067,7 +1067,7 @@ pub fn proj_idx_bang(e: &Expr) -> Nat {
         _ => accessor_panic(
             Nat::small(0),
             "Lean.Expr.projIdx!",
-            1132,
+            1146,
             18,
             "proj expression expected",
         ),
@@ -1308,7 +1308,7 @@ pub fn get_rev_arg_bang(e: &Expr, i: Nat) -> Expr {
                 c = r#fn;
             }
             // `| _, _ => panic! "invalid index"` (Expr.lean)
-            _ => return expr_panic("Lean.Expr.getRevArg!", 1330, 20, "invalid index"),
+            _ => return expr_panic("Lean.Expr.getRevArg!", 1344, 20, "invalid index"),
         }
     }
 }
@@ -1328,7 +1328,7 @@ pub fn get_rev_arg_bang_prime(e: &Expr, i: Nat) -> Expr {
                 c = r#fn;
             }
             // `| _, _ => panic! "invalid index"` (Expr.lean)
-            _ => return expr_panic("Lean.Expr.getRevArg!'", 1337, 20, "invalid index"),
+            _ => return expr_panic("Lean.Expr.getRevArg!'", 1351, 20, "invalid index"),
         }
     }
 }

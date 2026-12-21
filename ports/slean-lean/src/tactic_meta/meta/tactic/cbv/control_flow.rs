@@ -104,7 +104,7 @@ fn const_levels(f: &Expr) -> List<Level> {
         ExprView::Const { us, .. } => us.clone(),
         _ => {
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.constLevels! Lean.Expr:1048:18: constant expected",
+                "PANIC at Lean.Expr.constLevels! Lean.Expr:1062:18: constant expected",
             );
             List::nil()
         }

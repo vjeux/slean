@@ -257,13 +257,20 @@ pub fn mk_mem_proof(info: &BvSortInfo, e: &Expr) -> Expr {
     match segment_of(info, e) {
         Some(seg) => segment_lift_mem(&seg, e, &segment_mk_mem(&seg, e)),
         None => {
-            let msg = format!(
-                "PANIC at Lean.Meta.Tactic.BVDecide.EPR.BvSortInfo.mkMemProof Lean.Meta.Tactic.BVDecide.EPR.Basic:363:12: {} is not in a segment of the EPR sort {}",
+            let body = format!(
+                "{} is not in a segment of the EPR sort {}",
                 lean_types::externs::lean::expr::dbg_to_string(e).as_str(),
                 lean_types::externs::lean::expr::dbg_to_string(info.to_bv_universe().r#type())
                     .as_str()
             );
-            crate::sym::sym_m::lean_panic(&msg);
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
+                &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.EPR.Basic"),
+                &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.EPR.BvSortInfo.mkMemProof"),
+                lean_obj::Nat::small(363),
+                lean_obj::Nat::small(12),
+                &lean_obj::LString::new(&body),
+            );
+            crate::sym::sym_m::lean_panic(msg.as_str());
             default_expr()
         }
     }

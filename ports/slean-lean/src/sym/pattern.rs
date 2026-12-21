@@ -130,7 +130,7 @@ fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
         None => {
             // `panic! s!"unknown universe metavariable {mvarId.name}"`
             lean_panic(&format!(
-                "PANIC at Lean.MetavarContext.getLevelDecl Lean.MetavarContext:507:17: unknown universe metavariable {}",
+                "PANIC at Lean.MetavarContext.getLevelDecl Lean.MetavarContext:511:17: unknown universe metavariable {}",
                 slean_init::core_data::init::data::to_string::name::name_to_string(
                     id.name().clone(),
                     true
@@ -622,7 +622,7 @@ fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool>
             || check_mvar(s, u, p, e)?),
         ExprView::LetE { .. } => crate::sym::sym_m::panic_default(
             s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:631:16: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:629:16: unreachable code has been reached",
         ),
         ExprView::_Phantom(..) => unreachable!(),
     }
@@ -692,7 +692,7 @@ fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -
     match (offset_parts(p), offset_parts(e)) {
         ((None, _), (None, _)) => crate::sym::sym_m::panic_default(
             s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:631:16: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:629:16: unreachable code has been reached",
         ),
         ((None, k1), (Some(e), k2)) => {
             if k1 < k2 {
@@ -1526,7 +1526,7 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
         (ExprView::Bvar { .. }, _) | (_, ExprView::Bvar { .. }) => {
             crate::sym::sym_m::panic_default(
                 s,
-                "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl Lean.Meta.Sym.Pattern:1142:31: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl Lean.Meta.Sym.Pattern:1170:31: unreachable code has been reached",
             )
         }
         (ExprView::Proj { .. }, _) | (_, ExprView::Proj { .. }) => {
@@ -2001,7 +2001,7 @@ fn mvar_id_bang(e: &Expr) -> MVarId {
     match e.view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1064:14: mvar expected");
+            lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1078:14: mvar expected");
             MVarId::mk(Name::anonymous())
         }
     }
@@ -2160,7 +2160,7 @@ pub fn mk_check_type_mask(pattern: &Expr, num_pattern_vars: usize) -> Vec<bool> 
             }
             ExprView::LetE { .. } => {
                 lean_panic(
-                    "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkCheckTypeMask.go Lean.Meta.Sym.Pattern:171:18: unreachable code has been reached",
+                    "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkCheckTypeMask.go Lean.Meta.Sym.Pattern:167:18: unreachable code has been reached",
                 );
                 // The panic's value is the default function, which returns an empty array.
                 mask.clear();

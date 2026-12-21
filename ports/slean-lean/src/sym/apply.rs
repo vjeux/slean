@@ -355,7 +355,7 @@ pub fn backward_rule_apply(
                         ExprView::Mvar { mvar_id } => mvar_id.clone(),
                         _ => {
                             lean_panic(
-                                "PANIC at Lean.Expr.mvarId! Lean.Expr:1064:14: mvar expected",
+                                "PANIC at Lean.Expr.mvarId! Lean.Expr:1078:14: mvar expected",
                             );
                             MVarId::mk(Name::anonymous())
                         }

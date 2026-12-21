@@ -965,7 +965,7 @@ pub fn update_succ_bang_impl(lvl: &Level, new_lvl: Level) -> Level {
             }
         }
         _ => level_panic(
-            "PANIC at _private.Lean.Level.0.Lean.Level.updateSucc!Impl Lean.Level:566:14: succ level expected",
+            "PANIC at _private.Lean.Level.0.Lean.Level.updateSucc!Impl Lean.Level:738:14: succ level expected",
         ),
     }
 }
@@ -983,7 +983,7 @@ pub fn update_max_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Leve
             }
         }
         _ => level_panic(
-            "PANIC at _private.Lean.Level.0.Lean.Level.updateMax!Impl Lean.Level:577:19: max level expected",
+            "PANIC at _private.Lean.Level.0.Lean.Level.updateMax!Impl Lean.Level:749:19: max level expected",
         ),
     }
 }
@@ -1001,7 +1001,7 @@ pub fn update_imax_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Lev
             }
         }
         _ => level_panic(
-            "PANIC at _private.Lean.Level.0.Lean.Level.updateIMax!Impl Lean.Level:588:20: imax level expected",
+            "PANIC at _private.Lean.Level.0.Lean.Level.updateIMax!Impl Lean.Level:760:20: imax level expected",
         ),
     }
 }

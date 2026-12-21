@@ -371,7 +371,7 @@ pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
                     s,
                     "Lean.Meta.Constructions.SparseCasesOn",
                     "Lean.Meta.mkSparseCasesOn",
-                    144,
+                    155,
                     8,
                     &msg,
                 )

@@ -303,7 +303,7 @@ pub fn collect_and_get(c: Name, ctx: &Obj, s: State) -> Obj {
             "Lean.Util.CollectAxioms",
             "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet",
             141,
-            41,
+            39,
             &format!(
                 "collectAndGet: '{}' not in seen after collect",
                 crate::data::panic::name_str(&c)

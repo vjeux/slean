@@ -499,7 +499,7 @@ pub fn decl_update_body_bang(d: Decl, b_new: FnBody) -> Decl {
             d.clone(),
             "Lean.IR.Decl.updateBody!",
             "Lean.Compiler.IR.Basic",
-            384,
+            385,
             9,
             "expected definition",
         ),

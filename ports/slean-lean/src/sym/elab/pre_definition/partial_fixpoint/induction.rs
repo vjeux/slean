@@ -136,7 +136,7 @@ pub fn ccpo_prod_projs(n: &Nat, inst: &Expr) -> LArray<Expr> {
                 .as_str()
                 .to_string();
             crate::sym::sym_m::lean_panic(&format!(
-                "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs Lean.Elab.PreDefinition.PartialFixpoint.Induction:41:8: isOptionFixpoint: unexpected CCPO instance {s}"
+                "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs Lean.Elab.PreDefinition.PartialFixpoint.Induction:47:8: isOptionFixpoint: unexpected CCPO instance {s}"
             ));
             return LArray::from_vec(Vec::new());
         };

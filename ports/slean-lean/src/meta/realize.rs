@@ -284,7 +284,7 @@ pub fn realize_value(
     .get()
     .cloned()
     .map(::lean_obj::retype::<_, lean_types::lean::meta::basic::RealizeValueResult>) else {
-        return realize_value_unreachable(2880, 48);
+        return realize_value_unreachable(2875, 48);
     };
     if let Some(snap) = res.snap_q().get().cloned() {
         log_realization_snapshot(m, snap)?;
@@ -296,7 +296,7 @@ pub fn realize_value(
                 .cloned()
             {
                 Some(v) => Ok(v),
-                None => realize_value_unreachable(2889, 36),
+                None => realize_value_unreachable(2884, 36),
             }
         }
         lean_types::init::prelude::ExceptView::Error { a0 } => Err(a0.clone()),
@@ -697,7 +697,7 @@ pub mod exports {
                 lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(default),
                     lean_obj::LString::new(
-                        "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport Lean.Meta.Basic:2922:8: unreachable code has been reached",
+                        "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport Lean.Meta.Basic:2917:8: unreachable code has been reached",
                     ),
                 )
             }
@@ -875,7 +875,7 @@ pub mod exports {
                 lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(default),
                     lean_obj::LString::new(
-                        "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport Lean.Meta.Basic:3040:6: unreachable code has been reached",
+                        "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport Lean.Meta.Basic:3035:6: unreachable code has been reached",
                     ),
                 )
             }

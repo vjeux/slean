@@ -40,7 +40,7 @@ pub fn update_fvar_bang(e: &Expr, new: lean_types::lean::expr::FVarId) -> Expr {
             }
         }
         // `| _ => panic! "fvar expected"` (Expr.lean)
-        _ => expr_panic("Lean.Expr.updateFVar!", 1924, 20, "fvar expected"),
+        _ => expr_panic("Lean.Expr.updateFVar!", 1949, 20, "fvar expected"),
     }
 }
 fn update_forall(e: &Expr, bi: BinderInfo, d: Expr, b: Expr) -> Expr {
@@ -83,7 +83,7 @@ pub fn update_forall_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { binder_info, .. } => update_forall(&e, binder_info, d, b),
         // `| _ => panic! "forall expected"` (Expr.lean)
-        _ => expr_panic("Lean.Expr.updateForallE!", 1988, 24, "forall expected"),
+        _ => expr_panic("Lean.Expr.updateForallE!", 2013, 24, "forall expected"),
     }
 }
 /// `Expr.updateLambdaE! e newDomain newBody`.
@@ -92,7 +92,7 @@ pub fn update_lambda_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::Lam { binder_info, .. } => update_lambda(&e, binder_info, d, b),
         // `| _ => panic! "lambda expected"` (Expr.lean)
-        _ => expr_panic("Lean.Expr.updateLambdaE!", 2008, 20, "lambda expected"),
+        _ => expr_panic("Lean.Expr.updateLambdaE!", 2033, 20, "lambda expected"),
     }
 }
 /// `Expr.updateLetE! e newType newVal newBody`.
@@ -113,7 +113,7 @@ pub fn update_let_e_bang(e: Expr, t: Expr, v: Expr, b: Expr) -> Expr {
             }
         }
         // `| _ => panic! "let expression expected"` (Expr.lean)
-        _ => expr_panic("Lean.Expr.updateLetE!", 2030, 27, "let expression expected"),
+        _ => expr_panic("Lean.Expr.updateLetE!", 2055, 27, "let expression expected"),
     }
 }
 fn update_fn_u(e: &Expr, g: &Expr) -> Expr {
@@ -705,7 +705,7 @@ pub fn replace_fn(e: Expr, n: Name) -> Expr {
             // `| _ => panic! "function application or constant expected"` (Expr.lean)
             _ => expr_panic(
                 "Lean.Expr.replaceFn",
-                2537,
+                2562,
                 9,
                 "function application or constant expected",
             ),

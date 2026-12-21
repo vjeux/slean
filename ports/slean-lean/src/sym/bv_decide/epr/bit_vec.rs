@@ -847,12 +847,21 @@ fn constants_mk_mem(caps: &[Obj], e: &Expr) -> Expr {
             &[ty, list, &nat_lit(p.fst()), e, p.snd()],
         ),
         None => {
-            let msg = format!(
-                "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.BitVec.0.Lean.Meta.Tactic.BVDecide.EPR.SegmentDescr.ofConstants Lean.Meta.Tactic.BVDecide.EPR.BitVec:340:14: {} is not a constant of the EPR sort {}",
+            let body = format!(
+                "{} is not a constant of the EPR sort {}",
                 lean_types::externs::lean::expr::dbg_to_string(e).as_str(),
                 lean_types::externs::lean::expr::dbg_to_string(ty).as_str()
             );
-            crate::sym::sym_m::lean_panic(&msg);
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
+                &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.EPR.BitVec"),
+                &lean_obj::LString::new(
+                    "_private.Lean.Meta.Tactic.BVDecide.EPR.BitVec.0.Lean.Meta.Tactic.BVDecide.EPR.SegmentDescr.ofConstants",
+                ),
+                lean_obj::Nat::small(340),
+                lean_obj::Nat::small(14),
+                &lean_obj::LString::new(&body),
+            );
+            crate::sym::sym_m::lean_panic(msg.as_str());
             default_expr()
         }
     }

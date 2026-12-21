@@ -348,7 +348,7 @@ fn app_fn(e: &Expr) -> Expr {
     match e.view() {
         lean_types::lean::expr::ExprView::App { r#fn, .. } => r#fn.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:974:15: application expected");
+            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:984:15: application expected");
             Expr::bvar(Nat::small(0))
         }
     }

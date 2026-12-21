@@ -50,6 +50,10 @@ pub const USER_VARS: &[Entry] = &[
         "Import images: `0` uses none, `load` reads them but writes none, `always` writes one on the first miss; a compile Lake drives uses none unless `lake` or `always` (spec 011 FR28).",
     ),
     e(
+        "SLEAN_PACK",
+        "`0` (or `off`, `false`): read and write Lean's and Lake's loose files (`.olean`, `.ilean`, `.c`, traces) as stock Lean does, rather than slean's packs.",
+    ),
+    e(
         "SLEAN_JIT",
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
@@ -133,6 +137,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
+    e(
+        "held-parts",
+        "Each module part file a pack holds that was read in its place (spec 017 FR57: a compiled program reading a pack-only build): the pack that gave it, or why none did.",
+    ),
     e(
         "zygote",
         "The worker zygote and fork server: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time; in a fork server run's `lean`, the CPU time and peak memory of the process forked for it (spec 042 FR4).",

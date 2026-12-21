@@ -38,7 +38,7 @@ pub fn slice_is_nat(s: &Slice) -> bool {
 pub fn slice_to_nat_bang(s: &Slice) -> Nat {
     if !slice_is_nat(s) {
         panic_message(
-            "PANIC at String.Slice.toNat! Init.Data.String.Slice.Numeric:109:4: Nat expected",
+            "PANIC at String.Slice.toNat! Init.Data.String.Slice.Numeric:110:4: Nat expected",
         );
         return Nat::small(0);
     }
@@ -238,7 +238,7 @@ pub fn subslice_bang(
     Subslice::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         &default,
         LString::new(
-            "PANIC at String.Slice.subslice! Init.Data.String.Subslice:128:4: Trying to construct \
+            "PANIC at String.Slice.subslice! Init.Data.String.Subslice:129:4: Trying to construct \
              a degenerate subslice",
         ),
     ))
@@ -258,7 +258,7 @@ pub fn slice_pos_get_bang(s: &Slice, p: &SlicePos) -> char {
     let d = lean_obj::lean_h::panic_fn_borrowed(
         &lean_obj::Obj::boxed('A' as usize),
         LString::new(
-            "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1218:29: Cannot retrieve \
+            "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1139:29: Cannot retrieve \
              character at end position",
         ),
     );
@@ -279,7 +279,7 @@ pub fn slice_pos_next_bang(s: &Slice, p: &SlicePos) -> SlicePos {
     SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         &pos(0),
         LString::new(
-            "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:2156:29: Cannot advance the \
+            "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:2077:29: Cannot advance the \
              end position",
         ),
     ))
@@ -295,7 +295,7 @@ pub fn slice_pos_bang(s: &Slice, off: &lean_types::init::prelude::PosRaw) -> Sli
     SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         &pos(0),
         LString::new(
-            "PANIC at String.Slice.pos! Init.Data.String.Basic:1681:4: Offset is not at a valid \
+            "PANIC at String.Slice.pos! Init.Data.String.Basic:1602:4: Offset is not at a valid \
              UTF-8 character boundary",
         ),
     ))

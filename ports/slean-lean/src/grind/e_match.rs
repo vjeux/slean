@@ -364,7 +364,7 @@ pub fn match_args_q(g: &mut GoalM<'_>, c: Choice, p: &Expr, e: &Expr) -> Res<LOp
             // `e.appArg!` on a non-application: Lean's panic, then the default `Expr`.
             _ => {
                 return panic_m(
-                    "PANIC at Lean.Expr.appArg! Lean.Expr:978:15: application expected",
+                    "PANIC at Lean.Expr.appArg! Lean.Expr:988:15: application expected",
                 );
             }
         };
@@ -837,7 +837,7 @@ pub fn ematch_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem) -> Res<()> {
                 Ok(())
             }
             _ => panic_m(
-                "PANIC at Lean.Meta.Grind.EMatch.ematchTheorem Lean.Meta.Tactic.Grind.EMatch:942:22: unreachable code has been reached",
+                "PANIC at Lean.Meta.Grind.EMatch.ematchTheorem Lean.Meta.Tactic.Grind.EMatch:958:22: unreachable code has been reached",
             ),
         }
     })

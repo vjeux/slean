@@ -96,7 +96,7 @@ pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
             "Lean.refutableHasNotBit?",
             "Lean.Meta.HasNotBit",
             55,
-            84,
+            86,
             "unreachable code has been reached",
         );
     };
