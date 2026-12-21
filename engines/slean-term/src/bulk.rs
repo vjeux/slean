@@ -670,7 +670,7 @@ impl Store {
                         let start = t * per;
                         let end = (start + per).min(n);
                         for id in start..end {
-                            let h = exprs.get(id).hash();
+                            let h = exprs.get(id).hash_cold(|| data.cold(id));
                             b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
                         }
                         b
@@ -690,7 +690,7 @@ impl Store {
                         while sh < nshards {
                             let mut table = shards[sh].lock();
                             let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
-                            table.reserve(total, |&id| exprs.get(id).hash());
+                            table.reserve(total, |&id| exprs.get(id).hash_cold(|| data.cold(id)));
                             for b in buckets {
                                 for &[id, lo, hi] in &b[sh] {
                                     let hash = u64::from(lo) | (u64::from(hi) << 32);
@@ -711,7 +711,9 @@ impl Store {
                                             "expressions {other} and {id} are identical"
                                         ));
                                     }
-                                    table.insert_unique(hash, id, |&o| exprs.get(o).hash());
+                                    table.insert_unique(hash, id, |&o| {
+                                        exprs.get(o).hash_cold(|| data.cold(o))
+                                    });
                                 }
                             }
                             sh += threads;

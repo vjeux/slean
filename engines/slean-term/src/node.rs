@@ -647,6 +647,21 @@ impl ExprNode {
         hash::fmix64(k.wrapping_mul(0x9e37_79b9_7f4a_7c15))
     }
 
+    /// [`ExprNode::hash`] with the one child a node keeps cold, a `let`'s body (its type and
+    /// value are the node's fields): without it, `let`s that differ only in their bodies share
+    /// a hash, and a store that holds many (a telescope instantiated binder by binder rebuilds
+    /// the `let`s below it each time) probes them all on every intern (spec 014 FR76). The
+    /// store's tables find and grow by this hash.
+    #[inline(always)]
+    pub(crate) fn hash_cold(&self, cold: impl FnOnce() -> Cold) -> u64 {
+        let h = self.hash();
+        if self.kind == ExprKind::Let {
+            hash::fmix64(h ^ u64::from(cold().y).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+        } else {
+            h
+        }
+    }
+
     /// Whether the term is closed (no loose bound variable).
     #[inline(always)]
     pub fn is_closed(&self) -> bool {

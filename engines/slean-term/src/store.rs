@@ -1176,7 +1176,7 @@ impl TermsMut for Builder<'_> {
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
         let d = &self.store.data;
         let (node, cold) = ExprNode::build(v, &Env(d));
-        let hash = node.hash();
+        let hash = node.hash_cold(|| cold);
         let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
         if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), &node, cold)) {
             return ExprId(id);
@@ -1186,7 +1186,7 @@ impl TermsMut for Builder<'_> {
         if node.has_cold() {
             d.colds.write(id, cold);
         }
-        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash());
+        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash_cold(|| d.cold(id)));
         ExprId(id)
     }
 
