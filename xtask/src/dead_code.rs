@@ -22,14 +22,17 @@ pub const USAGE: &str = "  dead-code --crate NAME [--features LIST]... [--fix] [
       its tests, under each --features set given (default: the crate's default features only).
       With --fix, deletes them (doc comments and attributes included) and repeats until no more
       turn up (at most N rounds, default 50), then runs cargo fmt.
-  dead-code --crate NAME --exports-under DIR... [--keep FILE] [--drop]
+  dead-code --crate NAME --exports-under DIR... [--keep FILE] [--keep-symbols FILE] [--drop]
       Lists the #[lean_export] attributes of crate NAME's files under each DIR (relative to the
       crate's src/) that only compiled Lean code could reach: no Rust names the declaration's C
       symbol or one of its forms (`_boxed`, `_redArg`, `_lam`, ...), in any crate or test or in
       the crate's module initializer table, no Rust string names the declaration elsewhere
       (by-name lookups), and it has no `@[export]` symbol of its own; the declarations FILE lists
-      (one per line: references Mathlib's compiled code makes, say) are kept. With --drop, removes
-      those attributes (then `dead-code --fix` deletes what only they kept alive).
+      (one per line: references Mathlib's compiled code makes, say) are kept, and so are those
+      whose C symbol, or one of its forms, --keep-symbols' FILE names (a census of the symbols
+      compiled code called: each line's first word, a count or anything else after it ignored).
+      With --drop, removes those attributes (then `dead-code --fix` deletes what only they kept
+      alive).
   dead-code --crate NAME --narrow-under DIR... [--features LIST]... [--fix]
       Turns `pub` into `pub(crate)` on the functions, constants and statics (free, in inline
       modules, and inherent methods) of crate NAME's files under each DIR whose name no other
@@ -47,6 +50,7 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut exports_under: Vec<String> = Vec::new();
     let mut narrow_under: Vec<String> = Vec::new();
     let mut keep: Option<String> = None;
+    let mut keep_symbols: Option<String> = None;
     let mut drop = false;
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -54,6 +58,7 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--exports-under" => exports_under.push(args.next().ok_or("--exports-under: a dir")?),
             "--narrow-under" => narrow_under.push(args.next().ok_or("--narrow-under: a dir")?),
             "--keep" => keep = Some(args.next().ok_or("--keep: a file")?),
+            "--keep-symbols" => keep_symbols = Some(args.next().ok_or("--keep-symbols: a file")?),
             "--drop" => drop = true,
             "--features" => features.push(Some(args.next().ok_or("--features: a list")?)),
             "--fix" => fix = true,
@@ -69,7 +74,13 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let krate = krate.ok_or_else(|| format!("dead-code: --crate is required\n{USAGE}"))?;
     if !exports_under.is_empty() {
-        return compiled_only_exports(&krate, &exports_under, keep.as_deref(), drop);
+        return compiled_only_exports(
+            &krate,
+            &exports_under,
+            keep.as_deref(),
+            keep_symbols.as_deref(),
+            drop,
+        );
     }
     let narrowed = if narrow_under.is_empty() {
         None
@@ -233,6 +244,7 @@ fn compiled_only_exports(
     krate: &str,
     dirs: &[String],
     keep: Option<&str>,
+    keep_symbols: Option<&str>,
     drop: bool,
 ) -> Result<(), String> {
     let root = repo_root();
@@ -245,6 +257,17 @@ fn compiled_only_exports(
             .lines()
             .map(str::trim)
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect(),
+        None => BTreeSet::new(),
+    };
+    // The C symbols compiled code called (a census: each line's first word).
+    let census: BTreeSet<String> = match keep_symbols {
+        Some(f) => std::fs::read_to_string(f)
+            .map_err(|e| format!("{f}: {e}"))?
+            .lines()
+            .filter_map(|l| l.split_whitespace().next())
+            .filter(|w| !w.starts_with('#'))
             .map(String::from)
             .collect(),
         None => BTreeSet::new(),
@@ -278,12 +301,13 @@ fn compiled_only_exports(
             }
         }
     }
-    let named = |sym: &str| {
-        symbols
-            .range(sym.to_string()..)
+    // Whether `set` names symbol `sym` or one of its forms (`sym_boxed`, `sym___redArg`, ...).
+    let names = |set: &BTreeSet<String>, sym: &str| {
+        set.range(sym.to_string()..)
             .take_while(|s| s.starts_with(sym))
             .any(|s| s.len() == sym.len() || s.as_bytes()[sym.len()] == b'_')
     };
+    let named = |sym: &str| names(&symbols, sym);
     let mut found: BTreeMap<PathBuf, Vec<(usize, usize, String)>> = BTreeMap::new();
     for f in source.exports() {
         if !under.iter().any(|d| f.file.starts_with(d))
@@ -301,6 +325,7 @@ fn compiled_only_exports(
         }
         let sym = lean_abi::mangle(&args.lean);
         if keep.contains(&args.lean)
+            || names(&census, &sym)
             || named(&sym)
             || quoted.get(&args.lean).copied().unwrap_or(0) > 1
         {
