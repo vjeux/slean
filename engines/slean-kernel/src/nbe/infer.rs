@@ -176,15 +176,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Err(err) => return self.type_expected_value(err, d),
                 };
                 let x = self.binder_var(ExprId(n.a), d);
-                let r = self.inst(v, x);
+                let r = (|| {
+                    let b = self.inst(v, x)?;
+                    // For a lambda's type, `b` is the type of the body: its sort is the codomain's.
+                    let s2 = self.type_of(b)?;
+                    match self.ensure_sort(s2) {
+                        Ok(w) => Ok(w),
+                        Err(err) => self.type_expected_value(err, b),
+                    }
+                })();
                 self.close_binder_var(x);
-                let b = r?;
-                // For a lambda's type, `b` is the type of the body: its sort is the codomain's.
-                let s2 = self.type_of(b)?;
-                let w = match self.ensure_sort(s2) {
-                    Ok(w) => w,
-                    Err(err) => return self.type_expected_value(err, b),
-                };
+                let w = r?;
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
                 self.mk_sort(l)
             }
