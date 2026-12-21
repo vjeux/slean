@@ -762,6 +762,36 @@ mod rt {
 }
 
 /// The Cranelift type of a value of IR type `t`.
+/// spec 046 FR12: the most range checks a case's dispatch chains; more runs of tags make a
+/// `Switch` (a table, or a search tree).
+const MAX_RANGE_CHECKS: usize = 3;
+
+/// The runs of a case's tags going to one block, in tag order: each run's last tag and its block,
+/// the tags no alternative names going to `otherwise`, the last run taking every tag after it.
+fn tag_runs<'a>(
+    entries: impl IntoIterator<Item = (&'a u128, &'a ir::Block)>,
+    otherwise: ir::Block,
+) -> Vec<(u128, ir::Block)> {
+    let mut keys: Vec<(u128, ir::Block)> = entries.into_iter().map(|(&k, &b)| (k, b)).collect();
+    keys.sort_by_key(|&(k, _)| k);
+    let mut runs: Vec<(u128, ir::Block)> = Vec::new();
+    let push = |runs: &mut Vec<(u128, ir::Block)>, last: u128, blk: ir::Block| match runs.last_mut()
+    {
+        Some((l, b)) if *b == blk => *l = last,
+        _ => runs.push((last, blk)),
+    };
+    let mut next = 0u128;
+    for (k, b) in keys {
+        if k > next {
+            push(&mut runs, k - 1, otherwise);
+        }
+        push(&mut runs, k, b);
+        next = k + 1;
+    }
+    push(&mut runs, u128::MAX, otherwise);
+    runs
+}
+
 fn cl_ty(t: &IrType) -> ir::Type {
     match t {
         IrType::Float => types::F64,
@@ -3189,7 +3219,37 @@ impl Translator<'_, '_> {
                 // alternative is its default when it has none (`ensureHasDefault`). Its code trusts
                 // the IR's tags as C's does: no check of a tag beyond the alternatives, no table
                 // for two of them.
-                let blocks: Vec<ir::Block> = alts.iter().map(|_| self.b.create_block()).collect();
+                // spec 046 FR12: alternatives that are the same code up to the names they bind,
+                // and know the same of the discriminant, share one block (clang's tail merging
+                // of C's identical cases), unless the alternatives learn something apart (a
+                // comparison's outcome, FR46's versions).
+                let version = self.versioned_sum(*x, x_ty);
+                let apart = version.is_some() || self.ranges.comparison(*x).is_some();
+                let knows = |a: &Alt| match a {
+                    Alt::Ctor(i, _) if object && i.is_ref() => Some(i.size),
+                    _ => None,
+                };
+                let rep: Vec<usize> = (0..alts.len())
+                    .map(|k| {
+                        (0..k)
+                            .find(|&j| {
+                                !apart
+                                    && knows(&alts[j]) == knows(&alts[k])
+                                    && crate::conv::alpha::alpha_eq(alts[j].body(), alts[k].body())
+                            })
+                            .unwrap_or(k)
+                    })
+                    .collect();
+                let mut own: Vec<Option<ir::Block>> = vec![None; alts.len()];
+                for (k, &r) in rep.iter().enumerate() {
+                    if r == k {
+                        own[k] = Some(self.b.create_block());
+                    }
+                }
+                let blocks: Vec<ir::Block> = rep
+                    .iter()
+                    .map(|&r| own[r].expect("a representative's block"))
+                    .collect();
                 if let [Alt::Ctor(i, _), _] = alts.as_slice() {
                     let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, i.cidx as i64);
                     self.b.ins().brif(is, blocks[0], &[], blocks[1], &[]);
@@ -3223,7 +3283,25 @@ impl Translator<'_, '_> {
                             (blk, true)
                         }
                     };
-                    sw.emit(&mut self.b, tag, otherwise);
+                    // spec 046 FR12: few runs of consecutive tags going to one block are a
+                    // chain of range checks, as clang lowers such a switch, not a table.
+                    let runs = tag_runs(sw.entries(), otherwise);
+                    if runs.len() <= MAX_RANGE_CHECKS + 1 {
+                        for &(last, blk) in &runs[..runs.len() - 1] {
+                            let next = self.b.create_block();
+                            let within = self.b.ins().icmp_imm(
+                                IntCC::UnsignedLessThanOrEqual,
+                                tag,
+                                last as i64,
+                            );
+                            self.b.ins().brif(within, blk, &[], next, &[]);
+                            self.b.switch_to_block(next);
+                        }
+                        let (_, rest) = runs[runs.len() - 1];
+                        self.b.ins().jump(rest, &[]);
+                    } else {
+                        sw.emit(&mut self.b, tag, otherwise);
+                    }
                     if incomplete {
                         self.b.switch_to_block(otherwise);
                         self.panic_unreachable("slean_ir_rt_incomplete_case", "incomplete case")?;
@@ -3244,8 +3322,10 @@ impl Translator<'_, '_> {
                         f.ranges.insert(r, if l == r { nl } else { nr });
                     }
                 }
-                let version = self.versioned_sum(*x, x_ty);
-                for ((a, blk), f) in alts.iter().zip(blocks).zip(facts_in) {
+                for (k, ((a, blk), f)) in alts.iter().zip(blocks).zip(facts_in).enumerate() {
+                    if rep[k] != k {
+                        continue;
+                    }
                     match version {
                         // spec 015 FR46: where `a + k` is at most (below) a bound, the
                         // alternative runs in a version knowing `a` small with headroom `k` when
@@ -4919,6 +4999,31 @@ impl Translator<'_, '_> {
 /// The boxed symbol of `stem` (`mkMangledBoxedName`), re-exported for callers of [`Jit`].
 pub fn boxed_symbol(stem: &str) -> String {
     mangled_boxed_name(stem)
+}
+
+#[cfg(test)]
+mod case_tests {
+    use super::*;
+    use cranelift_codegen::entity::EntityRef;
+
+    /// spec 046 FR12: a case's tags in runs going to one block: consecutive tags with one target
+    /// are one run, the tags no alternative names go to the default, and the last run takes every
+    /// tag after it (`count`'s `Val | Var`, `Add | Mul | Pow`, then `Ln` as the default: two
+    /// checks).
+    #[test]
+    fn tags_going_to_one_block_are_one_run() {
+        let (a, b, c) = (ir::Block::new(1), ir::Block::new(2), ir::Block::new(3));
+        let entries: HashMap<u128, ir::Block> = [(0, a), (1, a), (2, b), (3, b), (4, b)]
+            .into_iter()
+            .collect();
+        assert_eq!(tag_runs(&entries, c), vec![(1, a), (4, b), (u128::MAX, c)]);
+        // A gap goes to the default, merged with a run of the default's own block.
+        let entries: HashMap<u128, ir::Block> = [(1, a), (3, c), (4, b)].into_iter().collect();
+        assert_eq!(
+            tag_runs(&entries, c),
+            vec![(0, c), (1, a), (3, c), (4, b), (u128::MAX, c)]
+        );
+    }
 }
 
 #[cfg(test)]

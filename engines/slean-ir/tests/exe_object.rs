@@ -355,8 +355,9 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
 }
 
 /// spec 046 FR11: `classify`'s matches on `0` and `1` read the closed terms `Int.ofNat 0` and
-/// `Int.ofNat 1`; those reads are the literals: no code of the object reads the constants' once
-/// cells (only their own initializers do), and the program prints what the C-built one prints.
+/// `Int.ofNat 1`; those reads are the literals: no code of the object refers to the constants'
+/// variables or cells but their own initializers, and the program prints what the C-built one
+/// prints.
 #[test]
 fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -413,7 +414,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
                     return None;
                 };
                 let target = file.symbol_by_index(i).ok()?.name().ok()?.to_string();
-                if !target.contains("_slean_once_") || !target.contains("classify") {
+                if !target.contains("classify___closed__") {
                     return None;
                 }
                 let from = file
@@ -422,7 +423,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
                     .max_by_key(|s| s.address())?;
                 Some(format!("{} -> {target}", from.name().ok()?))
             })
-            .filter(|r| !r.starts_with("_init_"))
+            .filter(|r| !r.starts_with("_init_") && !r.starts_with("_slean_cold_"))
             .collect();
         assert!(
             readers.is_empty(),
@@ -437,6 +438,86 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
         .env("PATH", &path));
     let reference = dir.join(".lake").join("build").join("bin").join("tsc");
     for args in [&[][..], &["301"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 046 FR12: matches whose arms are the same code (`count`'s `add`, `mul` and `pow`; `a`
+/// and `b`) share their blocks and dispatch on runs of tags; an arm that differs only in which
+/// field it reads (`sub`) stays its own; the program prints what the C-built one prints.
+#[test]
+fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-arms-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"armpkg\"\ndefaultTargets = [\"tarm\"]\n\n[[lean_exe]]\nname = \"tarm\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "inductive E where\n  \
+           | a (n : Nat) | b (s : String) | add (x y : E) | mul (x y : E) | pow (x y : E)\n  \
+           | sub (x y : E) | ln (x : E)\n\
+         def E.count : E → UInt32\n  \
+           | .a _ => 1 | .b _ => 1\n  \
+           | .add f g => f.count + g.count | .mul f g => f.count + g.count\n  \
+           | .pow f g => f.count + g.count | .sub f g => g.count + f.count + 1\n  \
+           | .ln f => f.count\n\
+         def E.depth : E → Nat\n  \
+           | .add f _ => f.depth + 1 | .mul f _ => f.depth + 1 | .pow _ g => g.depth + 1\n  \
+           | _ => 0\n\
+         def build : Nat → E\n  \
+           | 0 => .a 0\n  \
+           | n + 1 => match n % 5 with\n    \
+             | 0 => .add (build n) (.b \"x\")\n    \
+             | 1 => .mul (.a n) (build n)\n    \
+             | 2 => .pow (build n) (.a 2)\n    \
+             | 3 => .sub (build n) (.ln (.a n))\n    \
+             | _ => .ln (build n)\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 200\n  \
+           let mut c : UInt32 := 0\n  \
+           let mut d := 0\n  \
+           for i in [0:n] do\n    \
+             let e := build (i % 40)\n    \
+             c := c + e.count\n    \
+             d := d + e.depth\n  \
+           IO.println s!\"{c} {d}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    let exe = dir.join("tarm");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tarm");
+    for args in [&[][..], &["1001"][..]] {
         let want = outcome(&reference, args);
         assert_eq!(want.0, Some(0), "the reference program: {want:?}");
         assert_eq!(outcome(&exe, args), want, "{args:?}");

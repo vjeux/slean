@@ -2,6 +2,7 @@
 //! flattened parameters, virtual objects, known closures, scalar constants), before Cranelift
 //! translation.
 
+pub mod alpha;
 pub mod closure_spec;
 pub mod mv;
 pub mod scalar_const;
