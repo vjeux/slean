@@ -449,9 +449,14 @@ pub struct ElabState {
     record_info: bool,
     inst_mvars: Vec<ExprId>,
     inst_resolved: Vec<bool>,
-    /// Literals' instances left pending ([`ElabErrInfo::PendingInst`]): not an application's own
-    /// instance arguments, which its end synthesizes.
-    lit_insts: Vec<ExprId>,
+    /// Whether the last search for each instance argument found no instance (Lean's
+    /// `failed to synthesize`), not a stuck one.
+    inst_failed: Vec<bool>,
+    /// The instances left pending for Lean's `synthesizeSyntheticMVars`
+    /// (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`, [`ElabErrInfo::PendingInst`])
+    /// in the order Lean registers them: a literal's (`mkInstMVar`), dot notation's, and each
+    /// application's own instance arguments its `synthesizeAppInstMVars` does not assign.
+    pending: Vec<PendingInst>,
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
@@ -459,6 +464,14 @@ pub struct ElabState {
     locals: Vec<ElabLocal>,
     scope: u32,
     bound: Vec<ExprId>,
+}
+
+/// An instance left pending ([`ElabState::pending`]): its metavariable, and its place among the
+/// session's instance arguments (`ElabState::inst_mvars`) when it is one (a literal's is not).
+#[derive(Clone, Copy, Debug)]
+struct PendingInst {
+    mvar: ExprId,
+    arg: Option<usize>,
 }
 
 /// Where [`ElabState::mark`] was: the binders opened since are closed by
@@ -477,7 +490,8 @@ impl ElabState {
             record_info,
             inst_mvars: Vec::new(),
             inst_resolved: Vec::new(),
-            lit_insts: Vec::new(),
+            inst_failed: Vec::new(),
+            pending: Vec::new(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -495,7 +509,8 @@ impl ElabState {
             record_info,
             inst_mvars: Vec::new(),
             inst_resolved: Vec::new(),
-            lit_insts: Vec::new(),
+            inst_failed: Vec::new(),
+            pending: Vec::new(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -520,8 +535,8 @@ impl ElabState {
         let mut out = Vec::new();
         for err in std::mem::take(&mut self.errs) {
             match err {
-                // A literal's instance still pending, though possibly through another
-                // metavariable now (`checkAssignment`'s `mkAuxMVar` assigns `?inst := ?inst'` when
+                // An instance still pending (a literal's, dot notation's or an application's
+                // argument), though possibly through another metavariable now (`checkAssignment`'s `mkAuxMVar` assigns `?inst := ?inst'` when
                 // a term created before a binder takes it): that one is registered, as Lean's
                 // `synthesizeInstMVarCore` reaches it through the assigned value.
                 // Closing a binder the literal was under abstracts it over the binder
@@ -541,9 +556,7 @@ impl ElabState {
                     // Any other value with a metavariable left is one Lean's synthesis would
                     // still assign through `isDefEq`, which no registration here reaches.
                     if chk.st.expr(now).has_expr_mvar() {
-                        return decline(
-                            "elab: a literal's pending instance is a term with metavariables",
-                        );
+                        return decline("elab: a pending instance is a term with metavariables");
                     }
                 }
                 // `logUnassignedUsingErrorInfos` reports an error context whose metavariable's
@@ -583,8 +596,14 @@ impl ElabState {
     /// emptied.
     pub fn take_inst_mvars(&mut self) -> Vec<ExprId> {
         self.inst_resolved.clear();
+        self.inst_failed.clear();
         let mut all = std::mem::take(&mut self.inst_mvars);
-        all.append(&mut self.lit_insts);
+        all.extend(
+            std::mem::take(&mut self.pending)
+                .into_iter()
+                .filter(|p| p.arg.is_none())
+                .map(|p| p.mvar),
+        );
         all
     }
 
@@ -605,10 +624,12 @@ impl ElabState {
         self.names
     }
 
-    /// Queues the instance metavariable `m` for the session's synthesis passes.
-    pub(crate) fn push_inst_mvar(&mut self, m: ExprId) {
+    /// Queues the instance metavariable `m` for the session's synthesis passes: its place.
+    pub(crate) fn push_inst_mvar(&mut self, m: ExprId) -> usize {
         self.inst_mvars.push(m);
         self.inst_resolved.push(false);
+        self.inst_failed.push(false);
+        self.inst_mvars.len() - 1
     }
 
     /// The instance metavariables queued so far (where [`synthesize_inst_mvars_fixpoint`] starts
@@ -617,10 +638,10 @@ impl ElabState {
         self.inst_mvars.len()
     }
 
-    /// The literals' instances left pending so far (where [`synthesize_lit_insts`] starts for
-    /// those left after).
-    pub(crate) fn lit_inst_count(&self) -> usize {
-        self.lit_insts.len()
+    /// The instances left pending so far (where [`synthesize_pending_insts`] starts for those left
+    /// after).
+    pub(crate) fn pending_count(&self) -> usize {
+        self.pending.len()
     }
 
     /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
@@ -862,18 +883,12 @@ pub fn elab_app_args_with_state<C: ArenaCtx>(
     )
 }
 
-/// Synthesizes all pending instance metavariables accumulated in `es` directly via
-/// [`ArenaCtx::synth_pending`] in a fixpoint loop (so `outParam` assignments unblock dependent
-/// `OfNat` / operator instances). Declines if any metavariable remains unassigned.
-pub fn finish_inst_mvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &mut ElabState) -> R<()> {
-    synthesize_inst_mvars_fixpoint(chk, es, 0)
-}
-
 /// Elaborates `term` against optional `expected_ty` completely inside `chk`'s native arena.
 ///
-/// On any unsupported construct, coercion need, stuck/failed instance synthesis, or type error,
+/// On any unsupported construct, coercion need, instance Lean fails to synthesize, or type error,
 /// rolls back all metavariable assignments and newly created metavariables and returns a decline
-/// error so the caller can fall back to the full elaborator cleanly.
+/// error so the caller can fall back to the full elaborator cleanly. An instance whose search is
+/// stuck stays pending, registered for Lean's next `synthesizeSyntheticMVars`.
 pub fn elab_term<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     term: &ElabTerm,
@@ -884,8 +899,11 @@ pub fn elab_term<C: ArenaCtx>(
     let created = chk.ctx.mctx().created_mark();
     let mut es = ElabState::for_checker(chk, record_info);
     let res = (|| {
+        // The instances still pending are Lean's to synthesize, when its elaboration would
+        // (`synthesizeSyntheticMVars`): what it does before may see them pending, as
+        // `mkInstanceName`'s `mkForallFVars` does (`[TransOrd α]` counted as used by `compare`'s
+        // pending `Ord ?α`: `instIsStrictCutCompare`, Std/Data/Internal/Cut.lean).
         let e = elab_term_go(chk, &mut es, term, expected_ty)?;
-        finish_inst_mvars(chk, &mut es)?;
         // A universe constraint no assignment satisfies, left postponed, is one Lean's own
         // elaboration would not have made (Lean reports it only at the final `processPostponed`):
         // decline, so Lean elaborates the term (mathlib-flt's `Condensed/Discrete/Colimit.lean`
@@ -898,6 +916,7 @@ pub fn elab_term<C: ArenaCtx>(
                 );
             }
         }
+        synthesize_assigned_pending(chk, &mut es)?;
         let errs = es.take_errs(chk)?;
         Ok(ElabOut {
             expr: e,
@@ -1390,9 +1409,9 @@ fn elab_term_inner<C: ArenaCtx>(
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
-            // `elabBinRelCore` runs under `withSynthesizeLight`: the literals' instances its
-            // operands leave pending are synthesized at its end.
-            let lits_from = es.lit_inst_count();
+            // `elabBinRelCore` runs under `withSynthesizeLight`: the instances its operands leave
+            // pending (literals' and applications') are synthesized at its end.
+            let pending_from = es.pending_count();
             let le = elab_term_go(chk, es, lhs, None)?;
             let re = elab_term_go(chk, es, rhs, None)?;
             let lt_raw = infer::infer_type(chk, le)?;
@@ -1408,7 +1427,7 @@ fn elab_term_inner<C: ArenaCtx>(
                 es.make_open_transparent(*info_idx);
             }
             let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
-            synthesize_lit_insts(chk, es, lits_from)?;
+            synthesize_pending_insts(chk, es, pending_from, true)?;
             Ok(e)
         }
         ElabTerm::Expr { id } => Ok(*id),
@@ -1517,6 +1536,7 @@ fn elab_term_inner<C: ArenaCtx>(
             } else {
                 elab_term_go(chk, es, arg, None)?
             };
+
             let at_raw = infer::infer_type(chk, arg_e)?;
             let at = inst(chk, at_raw);
             if chk.st.expr(at).has_expr_mvar() {
@@ -1955,7 +1975,10 @@ fn elab_nat_lit<C: ArenaCtx>(
         if !chk.st.expr(inst_ty_i).has_expr_mvar() {
             return decline("elab_nat_lit: no OfNat instance");
         }
-        es.lit_insts.push(inst_mvar);
+        es.pending.push(PendingInst {
+            mvar: inst_mvar,
+            arg: None,
+        });
         es.errs.push(ElabErrInfo::PendingInst {
             mvar: inst_mvar,
             slot: info_idx,
@@ -2198,7 +2221,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
 ) -> R<ExprId> {
     let ft = infer::infer_type(chk, f)?;
     let mut f_type = inst(chk, ft);
-    let inst_mark = es.inst_mvars.len();
+    let mut own: Vec<usize> = Vec::new();
     let mut arg_idx = 0usize;
     let mut propagated = false;
     let cur_lctx = chk.ctx.mctx().current_lctx();
@@ -2215,7 +2238,8 @@ fn elab_app_args_refs<C: ArenaCtx>(
             f_type = whnf_forall(chk, f_type)?;
             if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
                 if arg_idx < args.len() {
-                    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                    try_synthesize_app_inst_mvars(chk, es, &own)?;
+                    synthesize_pending_insts(chk, es, 0, false)?;
                     let ft_i = inst(chk, f_type);
                     f_type = chk.whnf(ft_i)?;
                     if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
@@ -2258,7 +2282,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                es.push_inst_mvar(m);
+                own.push(es.push_inst_mvar(m));
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
@@ -2293,7 +2317,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                     if propagate_expected_type(
                         chk,
                         es,
-                        inst_mark,
+                        &own,
                         f_type,
                         args.len() - arg_idx,
                         &[],
@@ -2319,13 +2343,13 @@ fn elab_app_args_refs<C: ArenaCtx>(
         }
     }
     register_implicits(es, implicits, ref_slot, f);
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    try_synthesize_app_inst_mvars(chk, es, &own)?;
     let e_ty = infer::infer_type(chk, f)?;
     let et_inst = inst(chk, expected_ty);
     if !defeq::is_def_eq(chk, et_inst, e_ty)? {
         return decline("elab_struct_inst: resulting type mismatch");
     }
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
     Ok(f)
 }
 
@@ -2386,7 +2410,7 @@ fn elab_app_args_core<C: ArenaCtx>(
         return decline("elab_app_args: function type is unassigned metavariable");
     }
 
-    let inst_mark = es.inst_mvars.len();
+    let mut own: Vec<usize> = Vec::new();
     let mut arg_idx = 0usize;
     let mut used_named: u64 = 0;
     let mut remaining_named = named_args.len();
@@ -2410,7 +2434,8 @@ fn elab_app_args_core<C: ArenaCtx>(
                 if arg_idx < args.len() || remaining_named > 0 {
                     // Normalize function type (synthesizing any pending instance mvars first so
                     // polymorphic heads like `HAdd.hAdd` / `CoeFun` expose their `Pi`).
-                    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                    try_synthesize_app_inst_mvars(chk, es, &own)?;
+                    synthesize_pending_insts(chk, es, 0, false)?;
                     let ft_i = inst(chk, f_type);
                     f_type = chk.whnf(ft_i)?;
                     if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
@@ -2444,7 +2469,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                         if propagate_expected_type(
                             chk,
                             es,
-                            inst_mark,
+                            &own,
                             f_type,
                             args.len() - arg_idx,
                             named_args,
@@ -2522,7 +2547,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                es.push_inst_mvar(m);
+                own.push(es.push_inst_mvar(m));
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
@@ -2564,7 +2589,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                         if propagate_expected_type(
                             chk,
                             es,
-                            inst_mark,
+                            &own,
                             f_type,
                             args.len() - arg_idx,
                             named_args,
@@ -2589,7 +2614,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                             cur_lctx.clone(),
                             0,
                         );
-                        es.push_inst_mvar(m);
+                        own.push(es.push_inst_mvar(m));
                         es.skipped_hole_scopes += 1;
                         // `processInstImplicitArg`'s `addTermInfo`: no elaborator.
                         es.record_head(info_idx, m, Some(dom_inst));
@@ -2629,7 +2654,7 @@ fn elab_app_args_core<C: ArenaCtx>(
     if let Some(om) = result_out_param {
         // `finalize` with `resultTypeOutParam?`: the instances synthesized, the result is not
         // unified with the expected type (the caller's `ensureHasType` is).
-        try_synthesize_inst_mvars(chk, es, inst_mark)?;
+        synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
         let v = inst(chk, om);
         if matches!(chk.st.expr_view(v), ExprView::MVar(_)) {
             return decline("elab_app_args: output parameter result type not synthesized");
@@ -2637,14 +2662,14 @@ fn elab_app_args_core<C: ArenaCtx>(
         return Ok(f);
     }
     if let Some(et) = expected_ty {
-        try_synthesize_inst_mvars(chk, es, inst_mark)?;
+        try_synthesize_app_inst_mvars(chk, es, &own)?;
         let e_ty = inst(chk, e_ty);
         let et_inst = inst(chk, et);
         if !defeq::is_def_eq(chk, et_inst, e_ty)? {
             return decline("elab_app_args: resulting type mismatch or coercion");
         }
     }
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
 
     Ok(f)
 }
@@ -2729,7 +2754,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
         return decline("elab_app_pre_elab_args: function type is unassigned metavariable");
     }
 
-    let inst_mark = es.inst_mvars.len();
+    let mut own: Vec<usize> = Vec::new();
     let mut arg_idx = 0usize;
     let cur_lctx = chk.ctx.mctx().current_lctx();
     let mut implicits = Vec::new();
@@ -2740,7 +2765,8 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
             f_type = whnf_forall(chk, f_type)?;
             if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
                 if arg_idx < pre_args.len() {
-                    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                    try_synthesize_app_inst_mvars(chk, es, &own)?;
+                    synthesize_pending_insts(chk, es, 0, false)?;
                     let ft_i = inst(chk, f_type);
                     f_type = chk.whnf(ft_i)?;
                     if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
@@ -2785,7 +2811,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                es.push_inst_mvar(m);
+                own.push(es.push_inst_mvar(m));
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
@@ -2830,14 +2856,14 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
     register_implicits(es, implicits, ref_slot, f);
     let e_ty = infer::infer_type(chk, f)?;
     if let Some(et) = expected_ty {
-        try_synthesize_inst_mvars(chk, es, inst_mark)?;
+        try_synthesize_app_inst_mvars(chk, es, &own)?;
         let e_ty = inst(chk, e_ty);
         let et_inst = inst(chk, et);
         if !defeq::is_def_eq(chk, et_inst, e_ty)? {
             return decline("elab_app_pre_elab_args: resulting type mismatch or coercion");
         }
     }
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
     Ok(f)
 }
 
@@ -2865,7 +2891,7 @@ fn expected_type_has_implicit_pi<C: ArenaCtx>(
 fn propagate_expected_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
-    inst_mark: usize,
+    own: &[usize],
     mut f_type: ExprId,
     mut remaining_explicit: usize,
     named_args: &[(NameId, ElabTerm)],
@@ -2937,7 +2963,7 @@ fn propagate_expected_type<C: ArenaCtx>(
     if binders_crossed > 0 && chk.st.expr(f_type).loose_bvar_range() > 0 {
         return Ok(false);
     }
-    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    try_synthesize_app_inst_mvars(chk, es, own)?;
     let et = inst(chk, et);
     let f_type = inst(chk, f_type);
     let cp = chk.ctx.mctx().checkpoint();
@@ -2967,12 +2993,63 @@ fn unassigned_target_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> O
     }
 }
 
-/// Best-effort synthesis pass over `es.inst_mvars[from..]`, matching Lean's
-/// `trySynthesizeAppInstMVars` -> `synthesizeInstMVarCore` (`App.lean:355`, `TermElabM.lean:1232`):
-/// resolves each unresolved instance metavariable (including one already assigned by
-/// `propagateExpectedType` or argument unification, e.g. `?inst := @instProdMS β MyReal mβ ?mγ` in
-/// `Mathlib.Probability.Kernel.Disintegration.StandardBorel`, by synthesizing an instance for its
-/// type and unifying `oldVal =?= val`).
+/// `synthesizeInstMVarCore` (`TermElabM.lean:1232`) on the session's instance argument
+/// `es.inst_mvars[i]`, unless resolved: whether it is now. One still unassigned (or redirected,
+/// `?m := ?n` by `assign::check_mvar` restricting its local context: `?n`) is synthesized; one
+/// already assigned (by `propagateExpectedType` or an argument's unification, e.g.
+/// `?inst := @instProdMS β MyReal mβ ?mγ` in `Mathlib.Probability.Kernel.Disintegration.StandardBorel`)
+/// gets an instance synthesized for its type and unified with its value (`oldVal =?= val`), which
+/// solves the metavariables inside it, a non-defeq diamond declining to Lean's error.
+fn try_synthesize_inst_at<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    i: usize,
+) -> R<bool> {
+    if es.inst_resolved[i] {
+        return Ok(false);
+    }
+    let m = es.inst_mvars[i];
+    if let Some(target) = unassigned_target_mvar(chk, m) {
+        let r = C::synth_inst_mvar_core(chk, target)?;
+        if r == crate::InstSynth::Assigned && unassigned_target_mvar(chk, target).is_none() {
+            es.inst_resolved[i] = true;
+            return Ok(true);
+        }
+        es.inst_failed[i] = r == crate::InstSynth::Failed;
+        return Ok(false);
+    }
+    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+        es.inst_resolved[i] = true;
+        return Ok(false);
+    };
+    let ty = inst(chk, d.ty);
+    if matches!(chk.st.expr_view(ty), ExprView::MVar(_)) {
+        return Ok(false);
+    }
+    let cp = chk.ctx.mctx().checkpoint();
+    let probe =
+        chk.ctx
+            .mctx_mut()
+            .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, d.lctx, 0);
+    if C::synth_inst_mvar(chk, probe)? && unassigned_target_mvar(chk, probe).is_none() {
+        let old_val = inst(chk, m);
+        let val = inst(chk, probe);
+        if defeq::is_def_eq(chk, old_val, val)? {
+            es.inst_resolved[i] = true;
+            return Ok(true);
+        }
+        chk.ctx.mctx_mut().rollback(cp);
+        if !chk.st.expr(old_val).has_mvar() && !chk.st.expr(val).has_mvar() {
+            return decline("synthesize_inst_mvars: synthesized instance not defeq to inferred");
+        }
+    } else {
+        chk.ctx.mctx_mut().rollback(cp);
+    }
+    Ok(false)
+}
+
+/// Each of the session's instance arguments from `from` on tried once ([`try_synthesize_inst_at`]):
+/// whether one was resolved.
 fn try_synthesize_inst_mvars<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -2981,60 +3058,155 @@ fn try_synthesize_inst_mvars<C: ArenaCtx>(
     let mut progress = false;
     let mut i = from;
     while i < es.inst_mvars.len() {
-        if es.inst_resolved[i] {
-            i += 1;
-            continue;
-        }
-        let m = es.inst_mvars[i];
-        if let Some(target) = unassigned_target_mvar(chk, m) {
-            // If `assign::check_mvar` redirected `m := ?n` at a smaller lctx, synthesize `?n` (not
-            // the already-assigned `m`).
-            if C::synth_inst_mvar(chk, target)? && unassigned_target_mvar(chk, target).is_none() {
-                es.inst_resolved[i] = true;
-                progress = true;
-            }
-        } else {
-            // `TermElabM.lean:1240-1273`: `m` is already assigned (e.g. via `propagateExpectedType`
-            // or argument unification). Still synthesize an instance for `m`'s type and unify
-            // `oldVal =?= val` so inner metavariables (like `?mγ` in `@instProdMS β ℝ mβ ?mγ`) get
-            // solved and non-defeq instance diamonds decline to Lean's error path.
-            let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
-                es.inst_resolved[i] = true;
-                i += 1;
-                continue;
-            };
-            let ty = inst(chk, d.ty);
-            if !matches!(chk.st.expr_view(ty), ExprView::MVar(_)) {
-                let cp = chk.ctx.mctx().checkpoint();
-                let probe = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    ty,
-                    MVarKind::Synthetic,
-                    d.lctx,
-                    0,
-                );
-                if C::synth_inst_mvar(chk, probe)? && unassigned_target_mvar(chk, probe).is_none() {
-                    let old_val = inst(chk, m);
-                    let val = inst(chk, probe);
-                    if defeq::is_def_eq(chk, old_val, val)? {
-                        es.inst_resolved[i] = true;
-                        progress = true;
-                    } else {
-                        chk.ctx.mctx_mut().rollback(cp);
-                        if !chk.st.expr(old_val).has_mvar() && !chk.st.expr(val).has_mvar() {
-                            return decline(
-                                "synthesize_inst_mvars: synthesized instance not defeq to inferred",
-                            );
-                        }
-                    }
-                } else {
-                    chk.ctx.mctx_mut().rollback(cp);
-                }
-            }
-        }
+        progress |= try_synthesize_inst_at(chk, es, i)?;
         i += 1;
     }
     Ok(progress)
+}
+
+/// `trySynthesizeAppInstMVars` (`App.lean:355`): an application's own instance arguments (`own`,
+/// their places in `es.inst_mvars`) each tried once, the ones still unassigned staying its own. Not
+/// those of the applications elaborated as its arguments: those are pending already, Lean's
+/// `synthesizeSyntheticMVars`' to synthesize.
+fn try_synthesize_app_inst_mvars<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    own: &[usize],
+) -> R<()> {
+    for &i in own {
+        try_synthesize_inst_at(chk, es, i)?;
+    }
+    Ok(())
+}
+
+/// `synthesizeAppInstMVars` (`App.lean:368`, `Term.synthesizeAppInstMVars`), at an application's
+/// end: each of its own instance arguments tried once more, one still unassigned registered
+/// pending (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`, then
+/// `registerMVarErrorImplicitArgInfo mvarId ref app`) for Lean's next `synthesizeSyntheticMVars`.
+fn synthesize_app_inst_mvars<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    own: &[usize],
+    ref_slot: u32,
+    app: ExprId,
+) -> R<()> {
+    for &i in own {
+        try_synthesize_inst_at(chk, es, i)?;
+        if !es.inst_resolved[i] {
+            if es.inst_failed[i] {
+                return decline(
+                    "synthesizeAppInstMVars: an instance argument Lean fails to synthesize",
+                );
+            }
+            let mvar = es.inst_mvars[i];
+            es.pending.push(PendingInst { mvar, arg: Some(i) });
+            es.errs.push(ElabErrInfo::PendingInst {
+                mvar,
+                slot: ref_slot,
+            });
+            es.errs.push(ElabErrInfo::ImplicitArg {
+                mvar,
+                slot: ref_slot,
+                app,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// `mkInstMVar` (`TermElabM.lean`) on the instance metavariable `m` just made: synthesized at once
+/// (`synthesizeInstMVarCore`), else registered pending (`registerSyntheticMVarWithCurrentRef`).
+pub(crate) fn mk_inst_mvar_pending<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    m: ExprId,
+    slot: u32,
+) -> R<()> {
+    let i = es.push_inst_mvar(m);
+    try_synthesize_inst_at(chk, es, i)?;
+    if !es.inst_resolved[i] {
+        if es.inst_failed[i] {
+            return decline("mkInstMVar: an instance Lean fails to synthesize");
+        }
+        es.pending.push(PendingInst {
+            mvar: m,
+            arg: Some(i),
+        });
+        es.errs.push(ElabErrInfo::PendingInst { mvar: m, slot });
+    }
+    Ok(())
+}
+
+/// The pending instance arguments a unification assigned since their application's end (an outer
+/// instance's answer unified with the class application they are arguments of: `WP x α Pred
+/// EPosts`'s `[Assertion Pred]`, Std/WP/Monad/Lemmas.lean): Lean's next `synthesizeSyntheticMVars`
+/// still runs `synthesizeInstMVarCore` on each (an instance synthesized for its type, unified with
+/// its value), whose answer later searches find in the cache. Their registration no longer reaches
+/// Lean (the encoding is the value): synthesized here, at the term's end.
+fn synthesize_assigned_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &mut ElabState) -> R<()> {
+    for k in 0..es.pending.len() {
+        let p = es.pending[k];
+        if let Some(i) = p.arg
+            && !es.inst_resolved[i]
+            && unassigned_target_mvar(chk, p.mvar).is_none()
+        {
+            try_synthesize_inst_at(chk, es, i)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether the pending instance `es.pending[k]` is assigned now.
+fn pending_resolved<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &ElabState, k: usize) -> bool {
+    let p = es.pending[k];
+    match p.arg {
+        Some(i) => es.inst_resolved[i],
+        None => unassigned_target_mvar(chk, p.mvar).is_none(),
+    }
+}
+
+/// `synthesizeSyntheticMVars` over the instances left pending from `from` on
+/// ([`ElabState::pending_count`]), in the order they were registered, while one gets assigned;
+/// with `all`, a `withSynthesize` point that declines when one stays pending (where Lean's
+/// `postpone := .partial` keeps it).
+pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    from: usize,
+    all: bool,
+) -> R<()> {
+    loop {
+        let mut progress = false;
+        for k in from..es.pending.len() {
+            if pending_resolved(chk, es, k) {
+                continue;
+            }
+            let p = es.pending[k];
+            match p.arg {
+                Some(i) => {
+                    progress |= try_synthesize_inst_at(chk, es, i)?;
+                    if !es.inst_resolved[i] && es.inst_failed[i] {
+                        return decline(
+                            "synthesizeSyntheticMVars: an instance Lean fails to synthesize",
+                        );
+                    }
+                }
+                None => {
+                    if let Some(target) = unassigned_target_mvar(chk, p.mvar) {
+                        C::synth_inst_mvar(chk, target)?;
+                    }
+                    progress |= unassigned_target_mvar(chk, p.mvar).is_none();
+                }
+            }
+        }
+        if !progress {
+            break;
+        }
+    }
+    if all && (from..es.pending.len()).any(|k| !pending_resolved(chk, es, k)) {
+        return decline("synthesize_pending_insts: an instance left pending");
+    }
+    Ok(())
 }
 
 /// Fixpoint synthesis over `es.inst_mvars[from..]`: repeats until no further instance metavariables
@@ -3052,25 +3224,6 @@ pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
     for i in from..es.inst_mvars.len() {
         if !es.inst_resolved[i] {
             return decline("synthesize_inst_mvars: instance synthesis did not resolve mvar");
-        }
-    }
-    Ok(())
-}
-
-/// A `withSynthesize` point for the literals' instances left pending since `from`
-/// ([`ElabState::lit_inst_count`]): each synthesized, declining when one stays unassigned.
-pub(crate) fn synthesize_lit_insts<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    from: usize,
-) -> R<()> {
-    for i in from..es.lit_insts.len() {
-        let m = es.lit_insts[i];
-        if let Some(target) = unassigned_target_mvar(chk, m) {
-            C::synth_inst_mvar(chk, target)?;
-        }
-        if unassigned_target_mvar(chk, m).is_some() {
-            return decline("synthesize_lit_insts: a literal's instance left unassigned");
         }
     }
     Ok(())
@@ -4055,7 +4208,7 @@ mod tests {
             let inner = chk.st.mk_pi(hf_nm, auto_dom, t_ty, BinderInfo::Default);
             let f_type = chk.st.mk_pi(x_nm, t_ty, inner, BinderInfo::Default);
             let mut es = ElabState::new(&mut chk.st, false);
-            let err = propagate_expected_type(chk, &mut es, 0, f_type, 1, &[], 0, false, t_ty)
+            let err = propagate_expected_type(chk, &mut es, &[], f_type, 1, &[], 0, false, t_ty)
                 .expect_err("omitted autoParam must decline during propagate_expected_type");
             assert!(
                 err.msg.contains("omitted autoParam/optParam"),

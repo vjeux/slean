@@ -753,6 +753,22 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
+    fn synth_inst_mvar_core(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        m: ExprId,
+    ) -> slean_kernel::R<slean_meta_arena::InstSynth> {
+        if chk.ctx.synth.is_some() {
+            slean_meta_arena::synth::synth_inst_mvar_core(chk, m)
+        } else {
+            // A search asked of Meta (or none) does not tell a stuck search from a failed one.
+            Ok(if Self::synth_inst_mvar(chk, m)? {
+                slean_meta_arena::InstSynth::Assigned
+            } else {
+                slean_meta_arena::InstSynth::Failed
+            })
+        }
+    }
+
     fn out_param_positions(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,

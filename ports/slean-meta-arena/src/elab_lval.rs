@@ -230,7 +230,8 @@ fn consume_implicits<C: ArenaCtx>(
                 m
             }
             BinderInfo::InstImplicit => {
-                // `mkInstMVar`: synthesized right away, else left for the session's fixpoint.
+                // `mkInstMVar`: synthesized right away, else registered pending for Lean's next
+                // `synthesizeSyntheticMVars`.
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
                     d,
@@ -238,8 +239,7 @@ fn consume_implicits<C: ArenaCtx>(
                     lctx,
                     0,
                 );
-                es.push_inst_mvar(m);
-                C::synth_inst_mvar(chk, m)?;
+                crate::elab::mk_inst_mvar_pending(chk, es, m, ref_idx)?;
                 // `registerMVarErrorImplicitArgInfo`, with the application it makes.
                 let app = chk.st.mk_app(e, m);
                 es.push_err(ElabErrInfo::ImplicitArg {

@@ -44,6 +44,19 @@ pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
+/// What `synthesizeInstMVarCore` (Lean/Elab/Term/TermElabM.lean) makes of an instance
+/// metavariable: assigned, left for later (`trySynthInstance`'s `.undef`: a stuck search), or a
+/// `failed to synthesize` error (`.none`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstSynth {
+    /// An instance was found and assigned.
+    Assigned,
+    /// The search is stuck on metavariables: tried again later.
+    Stuck,
+    /// No instance: Lean's error.
+    Failed,
+}
+
 /// Meta's `TransparencyMode`, in its order (`TransparencyMode.lt`: `none < reducible < instances
 /// < implicit < default < all`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2364,6 +2377,16 @@ pub trait ArenaCtx: ReduceCtx {
     /// keeps the default, which is it.
     fn synth_inst_mvar(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
         Self::synth_pending(chk, m)
+    }
+
+    /// [`ArenaCtx::synth_inst_mvar`] with what Lean's search answered ([`InstSynth`]). The default
+    /// cannot tell a stuck search from a failed one: either is [`InstSynth::Failed`].
+    fn synth_inst_mvar_core(chk: &mut Checker<'_, Self>, m: ExprId) -> R<InstSynth> {
+        Ok(if Self::synth_inst_mvar(chk, m)? {
+            InstSynth::Assigned
+        } else {
+            InstSynth::Failed
+        })
     }
 
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:

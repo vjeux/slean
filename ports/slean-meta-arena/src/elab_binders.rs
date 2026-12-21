@@ -199,10 +199,10 @@ fn elab_let_go<C: ArenaCtx>(
 ) -> R<ExprId> {
     // `withSynthesize (mayPostpone := .partial) (elabType typeStx)` outside the binding's scope.
     let ty_insts = es.inst_mvar_count();
-    let ty_lits = es.lit_inst_count();
+    let ty_pending = es.pending_count();
     let ty = elab_type(chk, es, ty_term)?;
     crate::elab::synthesize_inst_mvars_fixpoint(chk, es, ty_insts)?;
-    crate::elab::synthesize_lit_insts(chk, es, ty_lits)?;
+    crate::elab::synthesize_pending_insts(chk, es, ty_pending, true)?;
     // `elabTermEnsuringType valStx (some type)` outside the binding's scope.
     if expects_implicit_lambda(chk, Some(ty))? {
         return decline("let: a value type Lean opens with implicit lambdas");
