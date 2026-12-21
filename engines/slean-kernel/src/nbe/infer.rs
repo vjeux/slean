@@ -100,6 +100,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let t = self.eval(d.cval().ty, EnvId::EMPTY, sub)?;
         self.const_ty.insert((c, ls), t);
         self.log(super::region::Undo::ConstTy(c, ls));
+        let t0 = self.entry0(c, ls, t);
+        self.note_t1(super::region::Undo::ConstTy(c, ls), t0);
         Ok(t)
     }
 

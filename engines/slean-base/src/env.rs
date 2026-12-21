@@ -352,6 +352,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
     ),
     e(
+        "nbe-t0-log2",
+        "log2 of the tier-0 values each fast-kernel worker keeps across sessions (spec 014 DEC-22; 0: none; default: 2^20 split across the workers, 2^16 to 2^18 each).",
+    ),
+    e(
         "nbe-heavy-mib",
         "The worker size in MiB from which `SLEAN_LOG=nbe-heavy` reports a declaration (default 256).",
     ),

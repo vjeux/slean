@@ -475,7 +475,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // The firing's bindings, in slot order: the rule's arguments, then each split's
         // constructor arguments.
         let mut bind: smallvec::SmallVec<[V; 24]> =
-            smallvec::SmallVec::from_slice(&self.spine[n.b as usize..(n.b + arity) as usize]);
+            smallvec::SmallVec::from_slice(self.spine.run(n.b, arity));
         let mut node = root;
         loop {
             match self.derived.nodes[node as usize] {
@@ -484,7 +484,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     let r = self.run_template(t, &bind)?;
                     let r = if n.c > arity {
                         let extra: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::from_slice(
-                            &self.spine[(n.b + arity) as usize..(n.b + n.c) as usize],
+                            self.spine.run(n.b + arity, n.c - arity),
                         );
                         self.apply(r, &extra)?
                     } else {
@@ -588,7 +588,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let head = self.compile_ref(V::of_field(n.a), memo);
                 let mut args: smallvec::SmallVec<[TRef; 16]> = smallvec::SmallVec::new();
                 for i in 0..n.c {
-                    let a = self.spine[(n.b + i) as usize];
+                    let a = *self.spine.at(n.b + i);
                     args.push(self.compile_ref(a, memo));
                 }
                 let start = self.derived.refs.len() as u32;

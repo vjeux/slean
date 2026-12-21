@@ -415,6 +415,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 };
                 self.delta.insert((c, ls), f);
                 self.log(super::region::Undo::Delta(c, ls));
+                let t0 = self.entry0(c, ls, f);
+                self.note_t1(super::region::Undo::Delta(c, ls), t0);
                 f
             }
         };
@@ -608,6 +610,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let f = self.eval(rule.rhs, EnvId::EMPTY, sub)?;
                 self.rules.insert((r.cval.name, ri as u32, ls), f);
                 self.log(super::region::Undo::Rule(r.cval.name, ri as u32, ls));
+                let t0 = self.entry0(r.cval.name, ls, f);
+                self.note_t1(super::region::Undo::Rule(r.cval.name, ri as u32, ls), t0);
                 f
             }
         };

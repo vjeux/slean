@@ -370,6 +370,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 }
 
+/// spec 014 DEC-22: whether tier 0 stays across the check of a declaration: a safe axiom,
+/// definition, theorem or opaque constant (an inductive block's constants are checked by the block
+/// checker, which keeps no tier 0).
+fn plain(d: &ExportDecl) -> bool {
+    match d {
+        ExportDecl::Constant(ConstantInfo::Axiom(a)) => !a.is_unsafe,
+        ExportDecl::Constant(ConstantInfo::Defn(d)) => d.safety == DefinitionSafety::Safe,
+        ExportDecl::Constant(ConstantInfo::Thm(_) | ConstantInfo::Opaque(_)) => true,
+        _ => true,
+    }
+}
+
 /// Whether the worker's evaluation-based checker decides a declaration itself: every axiom,
 /// definition, theorem and opaque constant, of any safety (spec 014 FR15). The quotient package's
 /// constants and inductive blocks, whose constants Lean's kernel generates, go to its block checker
@@ -625,9 +637,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// come from the worker's loader, [`Worker::with_loader`]).
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
+        // spec 014 DEC-22: tier 0 is kept across safe declarations alone; an unsafe or partial
+        // one (its block's visibility, its safety mode) is checked without it, and what it made
+        // goes with it.
+        let plain = plain(&decls[k]);
+        if !plain {
+            self.vk.drop_t0();
+        }
+        let mode = self.vk.mode_uses;
+        let r = self.check_kept(decls, k);
+        // A check that used what its safety mode or block alone allows (none of a plain one's
+        // does: FR15) leaves nothing either.
+        if !plain || self.vk.mode_uses != mode {
+            self.vk.drop_t0();
+        }
+        r
+    }
+
+    fn check_kept(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         if handled(&decls[k]) {
             if self.vk.session_full() {
-                self.vk.reset_session();
+                self.vk.end_session();
             }
             self.vk.limit = k as u32;
             let ExportDecl::Constant(c) = &decls[k] else {
@@ -1144,6 +1174,7 @@ fn check_nbe_impl<
                     let buffers = super::Buffers::for_workers_within(threads, opts.session_budget);
                     let mut w =
                         Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
+                    w.vk.enable_t0(super::t0_values_for(threads));
                     w.set_theorem_values(opts.theorem_values.clone());
                     w.set_stack_room(crate::limits::STACK_SIZE);
                     w.vk.set_heavy_gate(gate);
@@ -1294,7 +1325,7 @@ fn check_nbe_impl<
                             // of the run (17 such held 38 GiB of a 45 GiB budget while one worker
                             // ran, the CFSG check, gruszka-verify, Dec 16).
                             if w.vk.session_full() || w.vk.holds_heavy() {
-                                w.vk.reset_session();
+                                w.vk.end_session();
                             }
                             if let Some(t) = t {
                                 mine.push((t.elapsed().as_secs_f64(), k));

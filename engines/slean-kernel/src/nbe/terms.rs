@@ -144,7 +144,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // their own, which may have the same names.
         let mut body = e;
         if sub != Sub::ID {
-            let (ps, vs) = self.sub_args[sub.0 as usize].clone();
+            let (ps, vs) = self.sub_entry(sub).clone();
             body = crate::expr::instantiate_lparams(&mut self.st, body, &ps, &vs, false);
         }
         Ok(crate::expr::instantiate_rev(&mut self.st, body, &subst))

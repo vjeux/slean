@@ -345,3 +345,31 @@ Owners:
 - elaborator core: nbe_bridge's exception terms.
 
 Size: several agent-days.
+
+### DEC-22 — A two-tier heap: closed values of store ids outlive their session
+
+**Status: approved by the coordinator, Dec 20, 2026 ("EMPHATIC YES — GO ON THE TWO-TIER HEAP!", with the guardrail that no overlay id or local-bound value can enter tier 0 by construction, verified against `tests/soundness.rs` and audited by alloc-proof). Built by perf-kernel the same day.**
+
+**Why.** A session's end drops every value, so the next session evaluates again the constants' types and values, and the closed terms, that all declarations share. Bigger sessions keep them, but they pay in memory and in cache misses: on the lp export at `-j 8`, 2^18-value sessions cut evaluation misses by 25% against the default 2^14 (2^17 split across workers), for +0.46 GB (kernel-perf, Dec 20). The instruction count ranks the checkers on the board, and AITP keeps such values across declarations in a tier of its own (`reset_tier1`).
+
+**The design.**
+1. **One allocation, two tiers.** Each arena — values, memos, environments, frame values, spines (`nbe::arena::Tiered`) — keeps tier 0 in a reserved prefix of its allocation, at the indexes below the prefix's size, and tier 1 from there. An index therefore reads its entry in one step at either tier: an arena of two vectors, chosen by the index's tier, cost +9.2% of p11's instructions at `-j 1`. The prefix's slots past tier 0's entries are never written, and so never touched. A run (a spine, a frame) lies in one tier: a frame whose values are all tier 0's moves from where it was gathered to tier 0.
+2. **The gate.** A value goes to tier 0 if, and only if, it is closed and names nothing but store ids (names, levels, terms, strings: no `LOCAL_BIT` id) and tier-0 values, environments and substitutions (`Vk::node_t0`, and the same test in `mk_apps`, `mk_spine`, `push`, `frame_at_hashed` and `mk_sub`). The tier follows from the content, so hash-consing looks a value up in its tier's index alone. A free variable, a big number (its digits are the session's), a sparse frame (it names a session's slot set) and anything that names one stay in tier 1. A tier-0 substitution is keyed by its parameters' names and its levels' store id, which no session's end changes.
+3. **A session's end** (`Vk::end_session`) drops tier 1 and keeps tier 0:
+   - Each tier-0 memo the session wrote (a log kept by `memo_mut`) has its fields that name a tier-1 value reset. Its `checked`, under overlay universe parameters or with a type so reset, goes with its `ty`.
+   - The direct-mapped caches keep only the slots that name tier 0 and store ids alone. The memo maps keep a tier-0 part (`eval_memo0`, `deq_memo0`, `deq_fail0`), and the constants' types, unfoldings, recursor rules and `PiTyped` types keep their tier-0 entries.
+   - In debug builds, `Vk::verify_t0` then checks that tier 0 names nothing else.
+4. **A full reset** (`Vk::reset_session`) drops both tiers. It happens when:
+   - tier 0 holds its budget's values, or a part of it is full;
+   - a declaration is unsafe or partial (its block's visibility and safety mode; before and after it);
+   - a check declines;
+   - `forget_values` runs (an inductive block replaces constants);
+   - a declaration is checked after a later one (FR20).
+
+   It clears every structure that holds ids, the substitution caches included: `sub_level` and `sub_levels` are keyed by substitution id, which a full reset hands out again. The arena's grind test and its Init and Std exports were rejected while they kept those entries.
+5. **Where it is on.** Only in the export checker's workers: no loader, no overlay of a block's own constants, and no regions (FR30). Its budget is 2^20 values split across the workers, 2^16 to 2^18 each (`SLEAN_TUNE=nbe-t0-log2`).
+
+**Soundness invariants.**
+- (a) Tier 0 names tier 0 and store ids alone, at every session's end: by construction (the gate), and by the end's resets.
+- (b) A tier-0 memo holds only what holds for every declaration that meets the value: what the session made is reset, and a check under the session's universe parameters is tagged as DEC-21 (b) says.
+- (c) What a full reset drops leaves no key behind: every map and table keyed by a value, environment or substitution id is cleared with it.

@@ -136,6 +136,11 @@ pub(crate) struct Stats {
     pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
     pub new_by_tag: [u64; 12],
+    /// spec 014 DEC-22: session ends that kept tier 0, those that dropped it for its budget, and
+    /// the new values that went to tier 0.
+    pub t0_ends: u64,
+    pub t0_overflows: u64,
+    pub t0_new: u64,
 }
 
 impl Stats {
@@ -172,6 +177,9 @@ impl Stats {
         self.trim_pushes += o.trim_pushes;
         self.support_slow += o.support_slow;
         self.support_computed += o.support_computed;
+        self.t0_ends += o.t0_ends;
+        self.t0_overflows += o.t0_overflows;
+        self.t0_new += o.t0_new;
         for (a, b) in self.new_by_tag.iter_mut().zip(&o.new_by_tag) {
             *a += b;
         }
@@ -195,6 +203,34 @@ const SESSION_VALUES: usize = 1 << 16;
 /// s; -j 64, 2^14 against 2^16 118 against 126-134 s, 3.95 against 4.4 GB; while one worker is
 /// faster at 2^16: lp -j 1 22.6 against 23.1 s at 2^15).
 const SESSION_BUDGET: usize = 1 << 17;
+
+/// spec 014 DEC-22: the tier-0 values all the workers of one check keep together, split across
+/// them as sessions are ([`t0_values_for`]); `SLEAN_TUNE=nbe-t0-log2` sets each worker's.
+const T0_BUDGET: usize = 1 << 20;
+
+/// The tier-0 values of each of `workers` workers: [`T0_BUDGET`] split across them, as a power of
+/// two from 2^16 to 2^18; `SLEAN_TUNE=nbe-t0-log2=k` gives each 2^k (0: none).
+pub fn t0_values_for(workers: usize) -> usize {
+    static S: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    let tuned = *S.get_or_init(|| {
+        slean_base::tune::<u32>("nbe-t0-log2").map(|k| if k == 0 { 0 } else { 1usize << k.min(26) })
+    });
+    if let Some(v) = tuned {
+        return v;
+    }
+    let share = T0_BUDGET / workers.max(1);
+    (1usize << share.max(1).ilog2()).clamp(1 << 16, 1 << 18)
+}
+
+/// A substitution's universe parameters and their values ([`Vk::sub_entry`]).
+type SubArgs = (SmallVec<[NameId; 4]>, SmallVec<[LevelId; 4]>);
+
+/// Whether two runs of values are equal, compared one by one: spines are short, and a loop
+/// beats a call to `memcmp`.
+#[inline(always)]
+fn same(a: &[V], b: &[V]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
+}
 
 /// The smallest session a worker gets, however many check.
 const MIN_SESSION_VALUES: usize = 1 << 14;
@@ -615,12 +651,11 @@ fn sparse_frame_hash(set: u32, len: u32, live: &[V]) -> u32 {
 
 /// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
 /// length), or a node's value and tail's.
-fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
+fn env_hash32(n: &EnvNode, fv: &arena::FrameVals) -> u32 {
     if n.frame && n.sparse {
-        let at = n.head.0 as usize;
-        sparse_frame_hash(n.base.0, n.len, &fv[at..at + usize::from(n.depth)])
+        sparse_frame_hash(n.base.0, n.len, fv.run(n.head.0, u32::from(n.depth)))
     } else if n.frame {
-        frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.len) as usize])
+        frame_hash(fv.run(n.head.0, n.len))
     } else {
         (mix2(u64::from(n.head.0), u64::from(n.tail.0)) >> 32) as u32
     }
@@ -716,7 +751,7 @@ pub(crate) struct Vk<
     vals: arena::Values,
     memo: arena::Memos,
     /// The arguments of application values (`Tag::App`: `b` = start, `c` = count).
-    spine: Vec<V>,
+    spine: arena::Tiered<V>,
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
     big_nats: Vec<num_bigint::BigUint>,
@@ -737,7 +772,7 @@ pub(crate) struct Vk<
     sub_index: FxHashMap<SubEntry, u32>,
     /// Each substitution's parameter names and values, so that instantiating a level reads
     /// neither list back from the store.
-    sub_args: Vec<(SmallVec<[NameId; 4]>, SmallVec<[LevelId; 4]>)>,
+    sub_args: Vec<SubArgs>,
     /// Each constant's universe parameters as a list of `Param` levels.
     lparams: FxHashMap<NameId, LevelsId>,
     // Free variables.
@@ -904,6 +939,32 @@ pub(crate) struct Vk<
     /// The bytes of big numbers' digits rollbacks gave back since the C library's heap was last
     /// trimmed for them (spec 014 FR28).
     region_big_freed: usize,
+    // spec 014 DEC-22: tier 0, the values a session's end keeps.
+    /// Whether this worker keeps tier 0 ([`Vk::enable_t0`]).
+    t0_on: bool,
+    /// The tier-0 budget [`Vk::enable_t0`] asked for, until the worker's first session end
+    /// starts tier 0.
+    t0_pending: usize,
+    /// Tier 0 takes no new entries until the next full reset (a part of it is full).
+    t0_closed: bool,
+    /// The tier-0 values from which a session's end is a full reset.
+    t0_budget: usize,
+    /// The hash-consing indexes of tier-0 values and environments.
+    val_index0: IdTable,
+    env_index0: IdTable,
+    /// Tier-0 values whose memo a write of this session changed ([`Vk::memo_mut`]).
+    t0_memos: Vec<V>,
+    /// The entries of the constants' caches (`const_ty`, `delta`, `rules`, `pi_typed_ty`) that
+    /// name a tier-1 value or an overlay id, which the session's end drops ([`Vk::note_t1`]).
+    t1_keys: Vec<region::Undo>,
+    /// The first tier-1 substitution id; tier-0 substitutions are `sub_args0`'s, by id.
+    sub_base: u32,
+    sub_args0: Vec<SubArgs>,
+    sub_index0: FxHashMap<(SmallVec<[NameId; 4]>, LevelsId), u32>,
+    /// The memo maps' tier-0 entries (keys and values of tier 0 alone).
+    eval_memo0: MemoMap<MemoKey, V>,
+    deq_memo0: MemoMap<(u32, u32), bool>,
+    deq_fail0: MemoMap<(u32, u32), ()>,
 }
 
 /// Values the checker refers to.
@@ -940,6 +1001,27 @@ impl Dirty {
                 self.full = true;
             }
         }
+    }
+
+    /// Empties every slot written since the last clear that `keep` does not keep (spec 014
+    /// DEC-22: a session's end keeps tier-0 entries); the slots kept are no longer recorded.
+    fn filter<T>(&mut self, table: &mut [T], keep: impl Fn(&T) -> bool, empty: impl Fn(&mut T)) {
+        if self.full {
+            for e in table.iter_mut() {
+                if !keep(e) {
+                    empty(e);
+                }
+            }
+        } else {
+            for &s in &self.slots {
+                let e = &mut table[s as usize];
+                if !keep(e) {
+                    empty(e);
+                }
+            }
+        }
+        self.slots.clear();
+        self.full = false;
     }
 
     /// Empties every slot written since the last clear.
@@ -980,7 +1062,7 @@ pub struct Buffers {
     session: usize,
     vals: arena::Values,
     memo: arena::Memos,
-    spine: Vec<V>,
+    spine: arena::Tiered<V>,
     big_index: HashTable<u32>,
     val_index: IdTable,
     envs: arena::Envs,
@@ -1049,13 +1131,13 @@ impl Buffers {
         Buffers {
             keep: session,
             session,
-            vals: arena::Values::with_capacity(session),
-            memo: arena::Memos::with_capacity(session),
-            spine: Vec::with_capacity(session),
+            vals: arena::Values::with_capacity(0, session),
+            memo: arena::Memos::with_capacity(0, session),
+            spine: arena::Tiered::with_capacity(0, session),
             big_index: HashTable::with_capacity(1 << 16),
             val_index: IdTable::with_capacity(session),
-            envs: arena::Envs::with_capacity(session / 2),
-            frame_vals: arena::FrameVals::with_capacity(session),
+            envs: arena::Envs::with_capacity(0, session / 2),
+            frame_vals: arena::FrameVals::with_capacity(0, session),
             env_index: IdTable::with_capacity(session),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
@@ -1077,13 +1159,13 @@ impl Buffers {
         Buffers {
             keep: SMALL_VALUES,
             session: session_values(),
-            vals: arena::Values::with_capacity(SMALL_VALUES),
-            memo: arena::Memos::with_capacity(SMALL_VALUES),
-            spine: Vec::with_capacity(SMALL_VALUES),
+            vals: arena::Values::with_capacity(0, SMALL_VALUES),
+            memo: arena::Memos::with_capacity(0, SMALL_VALUES),
+            spine: arena::Tiered::with_capacity(0, SMALL_VALUES),
             big_index: HashTable::with_capacity(1 << 8),
             val_index: IdTable::with_capacity(SMALL_VALUES),
-            envs: arena::Envs::with_capacity(SMALL_VALUES / 2),
-            frame_vals: arena::FrameVals::with_capacity(SMALL_VALUES),
+            envs: arena::Envs::with_capacity(0, SMALL_VALUES / 2),
+            frame_vals: arena::FrameVals::with_capacity(0, SMALL_VALUES),
             env_index: IdTable::with_capacity(SMALL_VALUES / 2),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
@@ -1116,14 +1198,9 @@ impl Buffers {
     /// arrays (hundreds of megabytes) were otherwise kept by its thread for every check after it.
     /// Their contents go: the next worker's session starts by clearing them.
     pub fn trim(&mut self) {
-        fn trim_vec<T>(v: &mut Vec<T>, n: usize) {
-            if v.capacity() > 4 * n {
-                *v = Vec::with_capacity(n);
-            }
-        }
         self.vals.shrink_past(SMALL_VALUES, true);
         self.memo.shrink_past(SMALL_VALUES, true);
-        trim_vec(&mut self.spine, SMALL_VALUES);
+        self.spine.shrink_past(SMALL_VALUES, true);
         self.envs.shrink_past(SMALL_VALUES / 2, true);
         self.frame_vals.shrink_past(SMALL_VALUES, true);
         if self.big_index.capacity() > 1 << 10 {
@@ -1291,14 +1368,51 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             forgotten: Vec::new(),
             region_recomputes: 0,
             region_big_freed: 0,
+            t0_on: false,
+            t0_pending: 0,
+            t0_closed: false,
+            t0_budget: 0,
+            val_index0: IdTable::with_capacity(1 << 4),
+            env_index0: IdTable::with_capacity(1 << 4),
+            t0_memos: Vec::new(),
+            t1_keys: Vec::new(),
+            sub_base: 0,
+            sub_args0: Vec::new(),
+            sub_index0: FxHashMap::default(),
+            eval_memo0: MemoMap::with_capacity(1 << 4),
+            deq_memo0: MemoMap::with_capacity(1 << 4),
+            deq_fail0: MemoMap::with_capacity(1 << 4),
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
         vk
     }
 
-    /// Drops every value and memo.
+    /// Drops every value and memo, tier 0's included.
     pub fn reset_session(&mut self) {
+        self.end_session_with(true);
+    }
+
+    /// Ends the session: drops its tier-1 values and memos and keeps tier 0 (spec 014 DEC-22), or
+    /// drops tier 0 too when it holds its budget's values or a part of it is full.
+    pub fn end_session(&mut self) {
+        if self.t0_pending > 0 {
+            self.end_session_with(true);
+            self.start_t0();
+            return;
+        }
+        let full = !self.t0_on || self.t0_closed || self.vals.len0() > self.t0_budget;
+        if self.t0_on {
+            if full {
+                stat!(self.t0_overflows);
+            } else {
+                stat!(self.t0_ends);
+            }
+        }
+        self.end_session_with(full);
+    }
+
+    fn end_session_with(&mut self, full: bool) {
         stat!(self.sessions);
         self.epoch += 1;
         // A session's terms go; its universe levels (and their substitution caches) are mostly
@@ -1321,7 +1435,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.related_done.clear();
             self.own_consts.clear();
         }
-        self.start_session();
+        self.start_session_with(full);
         self.heavy_release();
     }
 
@@ -1331,10 +1445,404 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.sessions);
         self.epoch += 1;
         self.arg_masks.clear();
-        self.start_session();
+        self.start_session_with(true);
     }
 
     fn start_session(&mut self) {
+        self.start_session_with(true);
+    }
+    /// spec 014 DEC-22: makes this worker keep tier 0, up to `budget` values: closed values naming
+    /// store ids alone (constants, sorts and literals, closures over such values and store terms,
+    /// and applications of such values), which a session's end ([`Vk::end_session`]) keeps for the
+    /// declarations after. For the export checker's workers only: no loader, no overlay of a
+    /// block's own constants, no regions ([`region::region_from`]).
+    ///
+    /// Tier 0 starts at the worker's first session end ([`Vk::end_session`]): a check of a few
+    /// declarations, which ends no session, pays nothing for it.
+    pub fn enable_t0(&mut self, budget: usize) {
+        if OVERLAY || L::LOADS || region::region_from() != usize::MAX || budget == 0 {
+            return;
+        }
+        self.t0_pending = budget;
+    }
+
+    /// Starts tier 0 ([`Vk::enable_t0`]), between sessions.
+    fn start_t0(&mut self) {
+        let budget = std::mem::take(&mut self.t0_pending);
+        let room = 2 * budget;
+        let session = self.session;
+        self.vals = arena::Values::with_capacity(room, session);
+        self.memo = arena::Memos::with_capacity(room, session);
+        self.spine = arena::Tiered::with_capacity(4 * room, session);
+        self.envs = arena::Envs::with_capacity(room, session / 2);
+        self.frame_vals = arena::FrameVals::with_capacity(2 * room, session);
+        self.val_index0 = IdTable::with_capacity(budget);
+        self.env_index0 = IdTable::with_capacity(budget / 2);
+        self.t0_on = true;
+        self.t0_budget = budget;
+        self.sub_base = 1 << 20;
+        self.sub_args.clear();
+        self.sub_index.clear();
+        self.lparams.clear();
+        self.start_session_with(true);
+    }
+
+    /// Whether both values of a memo key are tier 0's (spec 014 DEC-22): its entry is the tier-0
+    /// map's.
+    #[inline(always)]
+    fn pair0(&self, key: (u32, u32)) -> bool {
+        let b = self.vals.base() as u32;
+        key.0 < b && key.1 < b
+    }
+
+    /// The definitional-equality memo of a pair of values.
+    #[inline(always)]
+    pub(super) fn deq_get(&self, key: (u32, u32)) -> Option<bool> {
+        if self.pair0(key) {
+            self.deq_memo0.get(&key).copied()
+        } else {
+            self.deq_memo.get(&key).copied()
+        }
+    }
+
+    pub(super) fn deq_put(&mut self, key: (u32, u32), r: bool) {
+        if self.pair0(key) {
+            self.deq_memo0.insert(key, r);
+        } else {
+            self.deq_memo.insert(key, r);
+        }
+    }
+
+    /// Whether a pair of values failed a cheap comparison before.
+    #[inline(always)]
+    pub(super) fn fail_has(&self, key: (u32, u32)) -> bool {
+        if self.pair0(key) {
+            self.deq_fail0.contains_key(&key)
+        } else {
+            self.deq_fail.contains_key(&key)
+        }
+    }
+
+    pub(super) fn fail_put(&mut self, key: (u32, u32)) {
+        if self.pair0(key) {
+            self.deq_fail0.insert(key, ());
+        } else {
+            self.deq_fail.insert(key, ());
+        }
+    }
+
+    /// spec 014 DEC-22: notes an entry of the constants' caches the session's end drops, unless
+    /// it names tier 0 and store ids alone (`t0`).
+    #[inline]
+    fn note_t1(&mut self, u: region::Undo, t0: bool) {
+        if self.t0_on && !t0 {
+            self.t1_keys.push(u);
+        }
+    }
+
+    /// Whether an entry of constant `c` at levels `ls` with value `v` names tier 0 and store ids
+    /// alone.
+    #[inline]
+    fn entry0(&self, c: NameId, ls: LevelsId, v: V) -> bool {
+        c.0 & LOCAL_BIT == 0 && ls.0 & LOCAL_BIT == 0 && self.v0(v)
+    }
+
+    /// The closed evaluation of term `e` under `sub` from the memo maps.
+    #[inline(always)]
+    pub(super) fn eval_memo_get(&self, key: MemoKey) -> Option<V> {
+        if self.key0(key) {
+            // Its value is tier 0's but where it names a session's id (a big number, an
+            // overlay level).
+            if let Some(&v) = self.eval_memo0.get(&key) {
+                return Some(v);
+            }
+        }
+        self.eval_memo.get(&key).copied()
+    }
+
+    /// Whether a closed evaluation's key names store ids and tier 0 alone.
+    #[inline(always)]
+    fn key0(&self, key: MemoKey) -> bool {
+        self.t0_on && key.0 & LOCAL_BIT == 0 && key.1 == EnvId::EMPTY.0 && key.2 < self.sub_base
+    }
+
+    /// Keeps the closed evaluation `v` of term `e` under `sub` (`key`): in the tier-0 map when it
+    /// names tier 0 and store ids alone.
+    pub(super) fn eval_memo_put(&mut self, key: MemoKey, v: V) {
+        if self.key0(key) && self.v0(v) {
+            self.eval_memo0.insert(key, v);
+        } else {
+            self.eval_memo.insert(key, v);
+        }
+    }
+
+    /// spec 014 DEC-22: drops tier 0 if it holds anything (a full reset).
+    pub(crate) fn drop_t0(&mut self) {
+        if self.t0_on && self.vals.len0() > 0 {
+            self.reset_session();
+        }
+    }
+
+    /// Whether `v` is a tier-0 value (spec 014 DEC-22).
+    #[inline(always)]
+    fn v0(&self, v: V) -> bool {
+        (v.0 as usize) < self.vals.base()
+    }
+
+    /// Whether `e` is a tier-0 environment.
+    #[inline(always)]
+    fn e0(&self, e: EnvId) -> bool {
+        (e.0 as usize) < self.envs.base()
+    }
+
+    /// spec 014 DEC-22: whether a value of node `n` (not an application) belongs to tier 0 — the
+    /// gate of every value into it: not open, and naming store ids (names, levels, terms,
+    /// strings) and tier-0 values, environments and substitutions alone. A free variable, a big
+    /// number (its digits are the session's) and anything naming an overlay id stay in tier 1.
+    #[inline(always)]
+    fn node_t0(&self, n: &Node) -> bool {
+        if !self.t0_on || n.open {
+            return false;
+        }
+        let base = |x: u32| x & LOCAL_BIT == 0;
+        match n.tag {
+            Tag::Nat => true,
+            Tag::Sort | Tag::Str => base(n.a),
+            Tag::Const => base(n.a) && base(n.b),
+            Tag::Lam | Tag::Let => {
+                base(n.a) && self.e0(EnvId::of_field(n.b)) && n.c < self.sub_base
+            }
+            Tag::Pi | Tag::PiTyped => {
+                base(n.a)
+                    && self.e0(EnvId::of_field(n.b))
+                    && n.c < self.sub_base
+                    && self.v0(V::of_field(n.d))
+            }
+            Tag::Proj => base(n.a) && self.v0(V::of_field(n.c)),
+            Tag::NatBig | Tag::FVar | Tag::App => false,
+        }
+    }
+
+    /// spec 014 DEC-22: drops tier 0 (a full reset), and makes its first entries again (the empty
+    /// environment and the identity substitution come with the next session's start).
+    fn clear_t0(&mut self) {
+        self.t0_closed = false;
+        self.t0_memos.clear();
+        self.t1_keys.clear();
+        if !self.t0_on {
+            return;
+        }
+        self.vals.clear_all();
+        self.memo.clear_all();
+        self.spine.clear_all();
+        self.envs.clear_all();
+        self.frame_vals.clear_all();
+        self.val_index0.reset(self.t0_budget);
+        self.env_index0.reset(self.t0_budget / 2);
+        self.eval_memo0.reset(self.t0_budget / 2);
+        self.deq_memo0.reset(self.t0_budget / 2);
+        self.deq_fail0.reset(self.t0_budget / 4);
+        // The direct-mapped tables' surviving slots are no longer recorded: all of them go.
+        for e in self.eval_closed.iter_mut() {
+            e.0 = u32::MAX;
+        }
+        for e in self.inst_cache.iter_mut() {
+            e.0 = u32::MAX;
+        }
+        for e in self.trim_cache.iter_mut() {
+            e.0 = u32::MAX;
+        }
+        self.const_ty.clear();
+        self.delta.clear();
+        self.rules.clear();
+        self.pi_typed_ty.clear();
+        self.sub_args0.clear();
+        self.sub_index0.clear();
+        self.sub_args0.push((SmallVec::new(), SmallVec::new()));
+        // The substituted levels are cached by substitution id, which a tier-0 one takes again.
+        self.sub_level.clear();
+        self.sub_levels.clear();
+    }
+
+    /// spec 014 DEC-22: at a session's end that keeps tier 0, the memo fields of tier-0 values
+    /// that name what the session made (a tier-1 value, or the overlay's universe parameters in
+    /// `checked`) are reset, so that tier 0 names tier 0 alone; the caches are filtered as the
+    /// session's start clears them.
+    fn keep_t0_only(&mut self) {
+        let v0 = self.vals.base() as u32;
+        let kept = |x: V| x.0 < v0 || x == V::NONE || x == NO_UNFOLD;
+        let logged = std::mem::take(&mut self.t0_memos);
+        for &v in &logged {
+            let m = self.memo.memo_mut(v);
+            if !kept(m.whnf_core) {
+                m.whnf_core = V::NONE;
+            }
+            if !kept(m.whnf) {
+                m.whnf = V::NONE;
+            }
+            if !kept(m.unfold) {
+                m.unfold = V::NONE;
+            }
+            if !kept(m.ty) || (m.checked != UNCHECKED && m.checked & LOCAL_BIT != 0) {
+                m.ty = V::NONE;
+                m.checked = UNCHECKED;
+            }
+        }
+        self.t0_memos = logged;
+        self.t0_memos.clear();
+    }
+
+    /// spec 014 DEC-22 (`debug_assertions`): tier 0 names tier 0 and store ids alone.
+    #[cfg(any(test, debug_assertions))]
+    fn verify_t0(&self) {
+        if !self.t0_on {
+            return;
+        }
+        let (v0, e0) = (self.vals.base() as u32, self.envs.base() as u32);
+        let base = |x: u32| x & LOCAL_BIT == 0;
+        let val = |x: V, what: &str| {
+            assert!(
+                x.0 < v0 || x == V::NONE || x == NO_UNFOLD,
+                "tier 0's {what} names value {}",
+                x.0
+            )
+        };
+        for (i, n) in self.vals.t0().iter().enumerate() {
+            assert!(!n.open, "tier-0 value {i} is open");
+            match n.tag {
+                Tag::App => {
+                    val(V::of_field(n.a), "application head");
+                    for &a in self.spine.run(n.b, n.c) {
+                        val(a, "application argument");
+                    }
+                    assert!(
+                        (n.b as usize) < self.spine.base(),
+                        "a tier-0 spine in tier 1"
+                    );
+                }
+                Tag::Lam | Tag::Let | Tag::Pi | Tag::PiTyped => {
+                    assert!(
+                        base(n.a) && n.b < e0 && n.c < self.sub_base,
+                        "tier-0 closure {i}"
+                    );
+                    if matches!(n.tag, Tag::Pi | Tag::PiTyped) {
+                        val(V::of_field(n.d), "domain");
+                    }
+                }
+                Tag::Const => assert!(base(n.a) && base(n.b), "tier-0 constant {i}"),
+                Tag::Sort | Tag::Str => assert!(base(n.a), "tier-0 value {i}"),
+                Tag::Proj => {
+                    assert!(base(n.a), "tier-0 projection {i}");
+                    val(V::of_field(n.c), "projection");
+                }
+                Tag::Nat => {}
+                Tag::NatBig | Tag::FVar => panic!("tier-0 value {i} of tag {:?}", n.tag),
+            }
+        }
+        for m in self.memo.t0() {
+            val(m.whnf_core, "memo");
+            val(m.whnf, "memo");
+            val(m.unfold, "memo");
+            val(m.ty, "memo");
+            assert!(
+                m.checked == UNCHECKED || m.checked & LOCAL_BIT == 0,
+                "a tier-0 memo checked under overlay levels"
+            );
+        }
+        for (i, e) in self.envs.t0().iter().enumerate() {
+            assert!(!e.open && !e.sparse, "tier-0 environment {i}");
+            if e.frame {
+                assert!(
+                    (e.head.0 as usize) < self.frame_vals.base(),
+                    "a tier-0 frame in tier 1"
+                );
+                for &x in self.frame_vals.run(e.head.0, e.len) {
+                    val(x, "frame");
+                }
+            } else if e.len > 0 {
+                val(e.head, "environment head");
+                assert!(
+                    e.tail.0 < e0 && e.base.0 < e0,
+                    "tier-0 environment {i}'s tail"
+                );
+                for &x in &e.run[..usize::from(e.depth).saturating_sub(1)] {
+                    val(x, "environment run");
+                }
+            }
+        }
+        for e in self.eval_closed.iter() {
+            assert!(
+                e.0 == u32::MAX || (base(e.0) && e.1 < self.sub_base && e.2 < v0),
+                "a surviving closed-evaluation slot"
+            );
+        }
+        for e in self.inst_cache.iter() {
+            assert!(
+                e.0 == u32::MAX || (e.0 < v0 && e.1 < v0 && e.2 < v0),
+                "a surviving instantiation slot"
+            );
+        }
+        for e in self.trim_cache.iter() {
+            assert!(
+                e.0 == u32::MAX || (e.0 < e0 && e.2 < e0 && e.1 >> 63 == 0),
+                "a surviving trim slot"
+            );
+        }
+        for (&(c, ls), &v) in self.const_ty.iter().chain(self.delta.iter()) {
+            assert!(
+                base(c.0) && base(ls.0) && v.0 < v0,
+                "a surviving constant's entry"
+            );
+        }
+        for (&(c, _, ls), &v) in self.rules.iter() {
+            assert!(
+                base(c.0) && base(ls.0) && v.0 < v0,
+                "a surviving recursor rule"
+            );
+        }
+        for (&k, &v) in self.pi_typed_ty.iter() {
+            assert!(k < v0 && v.0 < v0, "a surviving PiTyped type");
+        }
+        for (ps, vs) in &self.sub_args0 {
+            assert!(
+                ps.iter().all(|p| base(p.0)) && vs.iter().all(|l| base(l.0)),
+                "a tier-0 substitution of overlay ids"
+            );
+        }
+        let (n0, ne0) = (self.vals.len0() as u32, self.envs.len0() as u32);
+        assert!(
+            self.val_index0.ids().all(|id| id < n0),
+            "the tier-0 value index"
+        );
+        assert!(
+            self.env_index0.ids().all(|id| id < ne0),
+            "the tier-0 environment index"
+        );
+        for (&(k0, k1, k2), &v) in self.eval_memo0.entries() {
+            assert!(
+                base(k0) && k1 == 0 && k2 < self.sub_base && v.0 < v0,
+                "eval memo 0"
+            );
+        }
+        for (&(a, b), _) in self.deq_memo0.entries() {
+            assert!(a < v0 && b < v0, "def-eq memo 0");
+        }
+        for (&(a, b), _) in self.deq_fail0.entries() {
+            assert!(a < v0 && b < v0, "def-eq failures 0");
+        }
+    }
+
+    /// Starts a session; `full`: tier 0 goes too (spec 014 DEC-22).
+    fn start_session_with(&mut self, full: bool) {
+        debug_assert!(
+            !self.t0_on || self.regions == 0,
+            "tier 0 with a region open"
+        );
+        if full {
+            self.clear_t0();
+        } else {
+            self.keep_t0_only();
+        }
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let keep_levels = std::mem::take(&mut self.keep_levels);
         self.builtins = None;
@@ -1364,8 +1872,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.budget_hit = false;
         self.canon.clear();
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
-        self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
-        self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
+        if self.t0_on {
+            // spec 014 DEC-22: the slots naming tier 0 alone stay (a full reset emptied them all).
+            let (v0, s0) = (self.vals.base() as u32, self.sub_base);
+            self.dirty[D_EVAL_CLOSED].filter(
+                &mut self.eval_closed[..],
+                |e| e.0 & LOCAL_BIT == 0 && e.1 < s0 && e.2 < v0,
+                |e| e.0 = u32::MAX,
+            );
+            self.dirty[D_INST].filter(
+                &mut self.inst_cache[..],
+                |e| e.0 < v0 && e.1 < v0 && e.2 < v0,
+                |e| e.0 = u32::MAX,
+            );
+        } else {
+            self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
+            self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
+        }
         self.deq_fail.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
@@ -1386,14 +1909,40 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.env_index.reset(keep);
         self.eval_memo.reset(keep / 2);
         self.deq_memo.reset(keep / 2);
+        let e0 = self.envs.base() as u32;
         for e in self.trim_cache.iter_mut() {
-            e.0 = u32::MAX;
+            // spec 014 DEC-22: a trim of a tier-0 environment into one stays, by a term's mask: a
+            // key past 64 slots names a session's set (`wide_sets`, cleared below).
+            if !(e.0 < e0 && e.2 < e0 && e.1 >> 63 == 0) {
+                e.0 = u32::MAX;
+            }
         }
-        self.const_ty.clear();
-        self.pi_typed_ty.clear();
-        self.delta.clear();
+        if self.t0_on {
+            // spec 014 DEC-22: the entries naming tier 0 and store ids alone stay.
+            for u in std::mem::take(&mut self.t1_keys) {
+                match u {
+                    region::Undo::ConstTy(c, ls) => {
+                        self.const_ty.remove(&(c, ls));
+                    }
+                    region::Undo::Delta(c, ls) => {
+                        self.delta.remove(&(c, ls));
+                    }
+                    region::Undo::Rule(c, i, ls) => {
+                        self.rules.remove(&(c, i, ls));
+                    }
+                    region::Undo::PiTyped(k) => {
+                        self.pi_typed_ty.remove(&k);
+                    }
+                    _ => unreachable!("not a constants' cache entry"),
+                }
+            }
+        } else {
+            self.const_ty.clear();
+            self.pi_typed_ty.clear();
+            self.delta.clear();
+            self.rules.clear();
+        }
         self.closed_noted.clear();
-        self.rules.clear();
         self.rec_majors.clear();
         self.rec_rules.clear();
         self.cases_shapes.clear();
@@ -1406,18 +1955,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.level_eq.clear();
         }
         self.give_back(keep_levels);
-        self.envs.push(EnvNode {
-            head: V::NONE,
-            tail: EnvId::EMPTY,
-            len: 0,
-            base: EnvId::EMPTY,
-            run: [V::NONE; ENV_RUN - 1],
-            depth: 0,
-            open: false,
-            frame: false,
-            sparse: false,
-        });
-        if !keep_levels {
+        // The empty environment is id 0: tier 0's first, made at a full reset, or the session's.
+        if !self.t0_on || self.envs.len0() == 0 {
+            self.envs.push_env(
+                EnvNode {
+                    head: V::NONE,
+                    tail: EnvId::EMPTY,
+                    len: 0,
+                    base: EnvId::EMPTY,
+                    run: [V::NONE; ENV_RUN - 1],
+                    depth: 0,
+                    open: false,
+                    frame: false,
+                    sparse: false,
+                },
+                self.t0_on,
+            );
+        }
+        if !keep_levels && !self.t0_on {
             self.sub_args.push((SmallVec::new(), SmallVec::new()));
         }
         let n = self.names.clone();
@@ -1433,6 +1988,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.w.sort0 = self.mk_sort(LevelId::ZERO);
         let one = self.st.mk_succ(LevelId::ZERO);
         self.w.sort1 = self.mk_sort(one);
+        #[cfg(debug_assertions)]
+        self.verify_t0();
     }
 
     /// Gives back what a session grew past a normal one's size (spec 014 FR17): the arrays and
@@ -1455,7 +2012,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let values = self.session;
         self.vals.shrink_past(values, false);
         self.memo.shrink_past(values, false);
-        vec(&mut self.spine, values);
+        self.spine.shrink_past(values, false);
         self.frame_vals.shrink_past(values, false);
         self.envs.shrink_past(values / 2, false);
         vec(&mut self.big_nats, 1 << 10);
@@ -1513,7 +2070,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The worker's large allocations, for the next worker ([`Vk::with_buffers`]).
-    pub fn into_buffers(self) -> Buffers {
+    pub fn into_buffers(mut self) -> Buffers {
+        // spec 014 DEC-22: the next worker may keep no tier 0: its arenas start at id 0 again,
+        // and the direct-mapped tables hold none of this one's ids.
+        if self.t0_on {
+            self.clear_t0();
+            self.vals = arena::Values::with_capacity(0, SMALL_VALUES);
+            self.memo = arena::Memos::with_capacity(0, SMALL_VALUES);
+            self.spine = arena::Tiered::with_capacity(0, SMALL_VALUES);
+            self.envs = arena::Envs::with_capacity(0, SMALL_VALUES / 2);
+            self.frame_vals = arena::FrameVals::with_capacity(0, SMALL_VALUES);
+            for e in self.eval_open.iter_mut() {
+                e.0 = u32::MAX;
+            }
+            self.dirty = Default::default();
+        }
         Buffers {
             vals: self.vals,
             memo: self.memo,
@@ -1559,7 +2130,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let values = self.vals.bytes()
             + self.memo.bytes()
-            + vec(&self.spine)
+            + self.spine.bytes()
             + self.val_index.bytes()
             + vec(&self.big_nats)
             + self.big_bytes
@@ -1602,10 +2173,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// values by their tag.
     pub fn value_kinds(&self, top: usize) -> String {
         let mut by: FxHashMap<(u8, u32, u32), usize> = FxHashMap::default();
-        for n in self.vals.iter() {
+        for n in self.vals.t1().iter().chain(self.vals.t0()) {
             let key = match n.tag {
                 Tag::App => {
-                    let h = self.vals[n.a as usize];
+                    let h = *self.vals.at(n.a);
                     match h.tag {
                         Tag::Const => (0, h.a, n.c),
                         Tag::Proj => (1, h.b, n.c),
@@ -2167,6 +2738,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let old = *self.memo(v);
             self.undo.push(region::Undo::Memo(v.0, old));
         }
+        // spec 014 DEC-22: a tier-0 memo written this session is checked at its end.
+        if (v.0 as usize) < self.vals.base() {
+            self.t0_memos.push(v);
+        }
         self.memo.memo_mut(v)
     }
 
@@ -2175,28 +2750,52 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn intern(&mut self, n: Node) -> V {
         stat!(self.interns);
         let h32 = n.hash32();
+        // spec 014 DEC-22: a value's tier follows from its content, and so its index.
+        let t0 = self.node_t0(&n);
         let vals = &self.vals;
-        match self
-            .val_index
-            .find_or_vacant(h32, |id| vals[id as usize] == n)
-        {
+        let idx = if t0 {
+            &self.val_index0
+        } else {
+            &self.val_index
+        };
+        match idx.find_or_vacant(h32, |id| *vals.at(id) == n) {
             Ok(id) => V::of_field(id),
-            Err(slot) => self.intern_new(n, h32, slot),
+            Err(slot) if t0 => self.intern_new0(n, h32, slot),
+            Err(slot) => self.intern_new(n, h32, slot, false),
         }
     }
 
+    /// [`Vk::intern_new`] of a tier-0 value not found, in tier 0 if it has room: else tier 0
+    /// takes nothing more until the next full reset, and the value goes to tier 1, which may hold
+    /// it.
     #[inline(never)]
-    fn intern_new(&mut self, n: Node, h32: u32, slot: usize) -> V {
+    fn intern_new0(&mut self, n: Node, h32: u32, slot: usize) -> V {
+        if self.t0_closed || !self.vals.room0(1) {
+            self.t0_closed = true;
+            let vals = &self.vals;
+            return match self.val_index.find_or_vacant(h32, |id| *vals.at(id) == n) {
+                Ok(id) => V::of_field(id),
+                Err(slot) => self.intern_new(n, h32, slot, false),
+            };
+        }
+        self.intern_new(n, h32, slot, true)
+    }
+
+    #[inline(never)]
+    fn intern_new(&mut self, n: Node, h32: u32, slot: usize, t0: bool) -> V {
         stat!(self.new_values);
         stat!(self.new_by_tag[n.tag as usize]);
-        assert!(
-            self.vals.len() < (u32::MAX - 2) as usize,
-            "the worker's value arena is full"
-        );
-        let v = self.vals.push(n);
-        self.memo.push(Memo::EMPTY);
+        let v = self.vals.push_value(n, t0);
+        self.memo.push_memo(Memo::EMPTY, t0);
+        if t0 {
+            stat!(self.t0_new);
+        }
         debug_assert_eq!(val_hash32(&n), h32);
-        self.val_index.insert_at(slot, h32, v.0);
+        if t0 {
+            self.val_index0.insert_at(slot, h32, v.0);
+        } else {
+            self.val_index.insert_at(slot, h32, v.0);
+        }
         v
     }
 
@@ -2314,35 +2913,94 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // `f`'s arguments then `args`, hashed and compared where they are: the joined spine
         // is copied only for a new value.
         stat!(self.interns);
-        let (head, lo, m) = (V::of_field(n.a), n.b as usize, n.c as usize);
-        let len = m + args.len();
+        let (head, lo, m) = (V::of_field(n.a), n.b, n.c);
         // `f` keeps the hash of its own spine in `d`: only `args` are hashed.
         let h32 = spine_hash_from(n.d, args.iter());
+        // spec 014 DEC-22: an application of tier-0 values is tier 0's.
+        let t0 = self.t0_on && self.v0(f) && args.iter().all(|&a| self.v0(a));
+        match self.find_apps(t0, h32, head, lo, m, args) {
+            Ok(id) => V::of_field(id),
+            Err(slot) => self.new_apps(t0, slot, h32, head, n.open, lo, m, args),
+        }
+    }
+
+    /// The application of `head` to the `m` arguments from `lo` in the spine arena then `args`,
+    /// whose spine hashes to `h32`, in the index of its tier (`t0`), or the slot it would take.
+    #[inline(always)]
+    fn find_apps(
+        &self,
+        t0: bool,
+        h32: u32,
+        head: V,
+        lo: u32,
+        m: u32,
+        args: &[V],
+    ) -> Result<u32, usize> {
         let (vals, spine) = (&self.vals, &self.spine);
-        let slot = match self.val_index.find_or_vacant(h32, |id| {
-            // An application keeps its spine's hash in `d`.
-            let c = vals[id as usize];
-            c.tag == Tag::App && c.d == h32 && c.a == head.0 && c.c as usize == len && {
-                let s = &spine[c.b as usize..(c.b + c.c) as usize];
-                s[..m] == spine[lo..lo + m] && s[m..] == *args
-            }
-        }) {
-            Ok(id) => return V::of_field(id),
-            Err(slot) => slot,
+        let len = m + args.len() as u32;
+        let idx = if t0 {
+            &self.val_index0
+        } else {
+            &self.val_index
         };
-        // A new value: the joined spine is copied into the arena once.
-        let open = n.open || args.iter().any(|&a| self.open(a));
-        let start = self.spine.len() as u32;
-        assert!(
-            start.checked_add(len as u32).is_some(),
-            "the spine arena is full"
-        );
-        self.spine.extend_from_within(lo..lo + m);
-        self.spine.extend_from_slice(args);
+        idx.find_or_vacant(h32, |id| {
+            // An application keeps its spine's hash in `d`.
+            let c = *vals.at(id);
+            c.tag == Tag::App && c.d == h32 && c.a == head.0 && c.c == len && {
+                let s = spine.run_of(c.b, c.c);
+                same(&s[..m as usize], spine.run_of(lo, m)) && same(&s[m as usize..], args)
+            }
+        })
+    }
+
+    /// A new application ([`Vk::find_apps`]'s arguments; `open`: whether `f` is): the joined
+    /// spine is copied into the arena once, in the value's tier.
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn new_apps(
+        &mut self,
+        t0: bool,
+        slot: usize,
+        h32: u32,
+        head: V,
+        open: bool,
+        lo: u32,
+        m: u32,
+        args: &[V],
+    ) -> V {
+        let len = m as usize + args.len();
+        let (t0, slot) = if t0 && (self.t0_closed || !self.spine.room0(len) || !self.vals.room0(1))
+        {
+            // spec 014 DEC-22: tier 0 takes nothing more this epoch; tier 1 may hold it.
+            self.t0_closed = true;
+            match self.find_apps(false, h32, head, lo, m, args) {
+                Ok(id) => return V::of_field(id),
+                Err(slot) => (false, slot),
+            }
+        } else {
+            (t0, slot)
+        };
+        let open = !t0 && (open || args.iter().any(|&a| self.open(a)));
+        let start = if t0 {
+            let start = self.spine.next(true);
+            self.spine.extend_t0_from_run(lo, m);
+            self.spine.extend_t0(args);
+            start
+        } else {
+            let start = self.spine.next(false);
+            assert!(
+                start.checked_add(len as u32).is_some(),
+                "the spine arena is full"
+            );
+            self.spine.extend_t1_from_run(lo, m);
+            self.spine.extend_t1(args);
+            start
+        };
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, len as u32, h32),
             h32,
             slot,
+            t0,
         )
     }
 
@@ -2351,33 +3009,56 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
         stat!(self.interns);
         let h32 = spine_hash(head, args.iter());
+        let t0 = self.t0_on && self.v0(head) && args.iter().all(|&a| self.v0(a));
+        match self.find_spine(t0, h32, head, args) {
+            Ok(id) => V::of_field(id),
+            Err(slot) => self.new_spine(t0, slot, h32, head, args),
+        }
+    }
+
+    /// The application of `head` to `args`, whose spine hashes to `h32`, in the index of its
+    /// tier (`t0`), or the slot it would take.
+    #[inline(always)]
+    fn find_spine(&self, t0: bool, h32: u32, head: V, args: &[V]) -> Result<u32, usize> {
         let (vals, spine) = (&self.vals, &self.spine);
-        match self.val_index.find_or_vacant(h32, |id| {
-            let n = vals[id as usize];
+        let idx = if t0 {
+            &self.val_index0
+        } else {
+            &self.val_index
+        };
+        idx.find_or_vacant(h32, |id| {
+            let n = *vals.at(id);
             n.tag == Tag::App
                 && n.d == h32
                 && n.a == head.0
                 && n.c as usize == args.len()
-                && spine[n.b as usize..(n.b + n.c) as usize] == *args
-        }) {
-            Ok(id) => V::of_field(id),
-            Err(slot) => self.mk_spine_new(head, args, h32, slot),
-        }
+                && same(spine.run_of(n.b, n.c), args)
+        })
     }
 
     #[inline(never)]
-    fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, slot: usize) -> V {
-        let open = self.open(head) || args.iter().any(|&a| self.open(a));
-        let start = self.spine.len() as u32;
-        assert!(
-            start.checked_add(args.len() as u32).is_some(),
-            "the spine arena is full"
-        );
-        self.spine.extend_from_slice(args);
+    fn new_spine(&mut self, t0: bool, slot: usize, h32: u32, head: V, args: &[V]) -> V {
+        let (t0, slot) =
+            if t0 && (self.t0_closed || !self.spine.room0(args.len()) || !self.vals.room0(1)) {
+                self.t0_closed = true;
+                match self.find_spine(false, h32, head, args) {
+                    Ok(id) => return V::of_field(id),
+                    Err(slot) => (false, slot),
+                }
+            } else {
+                (t0, slot)
+            };
+        let open = !t0 && (self.open(head) || args.iter().any(|&a| self.open(a)));
+        let start = if t0 {
+            self.spine.extend_t0(args)
+        } else {
+            self.spine.extend_t1(args)
+        };
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
             h32,
             slot,
+            t0,
         )
     }
 
@@ -2397,7 +3078,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn spine_of(&self, v: V) -> &[V] {
         let n = self.node(v);
         if n.tag == Tag::App {
-            &self.spine[n.b as usize..(n.b + n.c) as usize]
+            self.spine.run(n.b, n.c)
         } else {
             &[]
         }
@@ -2408,7 +3089,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn arg(&self, v: V, i: u32) -> V {
         let n = self.node(v);
         debug_assert!(n.tag == Tag::App && i < n.c);
-        self.spine[(n.b + i) as usize]
+        *self.spine.at(n.b + i)
     }
 
     fn args(&self, v: V) -> smallvec::SmallVec<[V; 16]> {
@@ -2437,14 +3118,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn push(&mut self, env: EnvId, v: V) -> EnvId {
         stat!(self.pushes);
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
-        let envs = &self.envs;
-        match self.env_index.find_or_vacant(h32, |id| {
-            let n = &envs[id as usize];
-            n.head == v && n.tail == env && !n.frame
-        }) {
+        // spec 014 DEC-22: an environment of tier-0 values is tier 0's.
+        let t0 = self.t0_on && self.e0(env) && self.v0(v);
+        match self.find_env(t0, h32, env, v) {
             Ok(id) => EnvId::of_field(id),
-            Err(slot) => self.push_new(env, v, h32, slot),
+            Err(slot) => self.push_new(env, v, h32, slot, t0),
         }
+    }
+
+    /// The environment of `v` on `env` in the index of its tier (`t0`), or the slot it would take.
+    #[inline(always)]
+    fn find_env(&self, t0: bool, h32: u32, env: EnvId, v: V) -> Result<u32, usize> {
+        let envs = &self.envs;
+        let idx = if t0 {
+            &self.env_index0
+        } else {
+            &self.env_index
+        };
+        idx.find_or_vacant(h32, |id| {
+            let n = envs.at(id);
+            n.head == v && n.tail == env && !n.frame
+        })
     }
 
     /// `env` with `vals` pushed in order, the last one in slot 0: the environment [`Vk::push`]
@@ -2455,7 +3149,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// the frame `push` made last (frames are hash-consed by their values), and the others are
     /// pushed onto it as `push` pushed them.
     pub(super) fn push_all(&mut self, env: EnvId, vals: &[V]) -> EnvId {
-        let t = self.envs[env.0 as usize];
+        let t = *self.envs.at(env.0);
         let depth = if t.frame || t.len == 0 {
             0
         } else {
@@ -2471,11 +3165,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         let mut e = env;
         if framed > 0 {
-            let start = self.frame_vals.len();
+            let start = self.frame_vals.mark();
             self.frame_vals.extend(vals[..framed].iter().rev().copied());
             let mut c = (env, 0);
             while let Some((v, next)) = self.env_next(c) {
-                self.frame_vals.push(v);
+                self.frame_vals.push_val(v);
                 c = next;
             }
             e = self.frame_at(start);
@@ -2487,8 +3181,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[inline(never)]
-    fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> EnvId {
-        let t = self.envs[env.0 as usize];
+    fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize, t0: bool) -> EnvId {
+        let t = *self.envs.at(env.0);
         let (base, depth, run) = if t.frame || t.len == 0 {
             (env, 1, [V::NONE; ENV_RUN - 1])
         } else {
@@ -2509,26 +3203,42 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.log(region::Undo::Collapsed(v.0, env.0));
             return r;
         }
+        let (t0, slot) = if t0 && (self.t0_closed || !self.envs.room0(1)) {
+            self.t0_closed = true;
+            match self.find_env(false, h32, env, v) {
+                Ok(id) => return EnvId::of_field(id),
+                Err(slot) => (false, slot),
+            }
+        } else {
+            (t0, slot)
+        };
         stat!(self.new_envs);
-        let e = self.envs.push(EnvNode {
-            head: v,
-            tail: env,
-            len: t.len + 1,
-            base,
-            run,
-            depth,
-            open: t.open || self.open(v),
-            frame: false,
-            sparse: false,
-        });
-        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
-        self.env_index.insert_at(slot, h32, e.0);
+        let e = self.envs.push_env(
+            EnvNode {
+                head: v,
+                tail: env,
+                len: t.len + 1,
+                base,
+                run,
+                depth,
+                open: t.open || self.open(v),
+                frame: false,
+                sparse: false,
+            },
+            t0,
+        );
+        debug_assert_eq!(env_hash32(self.envs.at(e.0), &self.frame_vals), h32);
+        if t0 {
+            self.env_index0.insert_at(slot, h32, e.0);
+        } else {
+            self.env_index.insert_at(slot, h32, e.0);
+        }
         e
     }
 
     /// The frame environment holding `vals` (slot 0 first), hash-consed by content.
     fn mk_frame(&mut self, vals: &[V]) -> EnvId {
-        let start = self.frame_vals.len();
+        let start = self.frame_vals.mark();
         self.frame_vals.extend_from_slice(vals);
         self.frame_at(start)
     }
@@ -2537,47 +3247,88 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// on: an existing frame with those values (the appended ones are then dropped), or a
     /// new frame over them, where they are.
     fn frame_at(&mut self, start: usize) -> EnvId {
-        let h32 = frame_hash(&self.frame_vals[start..]);
+        let h32 = frame_hash(self.frame_vals.since(start));
         self.frame_at_hashed(start, h32)
     }
 
     /// [`Vk::frame_at`] of values whose [`frame_hash`] is `h32`.
     fn frame_at_hashed(&mut self, start: usize, h32: u32) -> EnvId {
-        let len = self.frame_vals.len() - start;
+        let len = self.frame_vals.mark() - start;
         if len == 0 {
             return EnvId::EMPTY;
         }
         stat!(self.frames);
-        let (envs, fv) = (&self.envs, &self.frame_vals);
-        let slot = match self.env_index.find_or_vacant(h32, |id| {
-            let n = &envs[id as usize];
-            n.frame
-                && !n.sparse
-                && n.len as usize == len
-                && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
-        }) {
+        // spec 014 DEC-22: a frame of tier-0 values is tier 0's, its values moved there.
+        let t0 = self.t0_on && self.frame_vals.since(start).iter().all(|&v| self.v0(v));
+        let slot = match self.find_frame(t0, h32, start, len) {
             Ok(id) => {
-                self.frame_vals.truncate(start);
+                self.frame_vals.truncate_to(start);
                 return EnvId::of_field(id);
             }
             Err(slot) => slot,
         };
+        let (t0, slot) =
+            if t0 && (self.t0_closed || !self.frame_vals.room0(len) || !self.envs.room0(1)) {
+                self.t0_closed = true;
+                match self.find_frame(false, h32, start, len) {
+                    Ok(id) => {
+                        self.frame_vals.truncate_to(start);
+                        return EnvId::of_field(id);
+                    }
+                    Err(slot) => (false, slot),
+                }
+            } else {
+                (t0, slot)
+            };
         stat!(self.new_envs);
-        let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
-        let e = self.envs.push(EnvNode {
-            head: V::of_field(start as u32),
-            tail: EnvId::EMPTY,
-            len: len as u32,
-            base: EnvId::EMPTY,
-            run: [V::NONE; ENV_RUN - 1],
-            depth: 0,
-            open,
-            frame: true,
-            sparse: false,
-        });
-        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
-        self.env_index.insert_at(slot, h32, e.0);
+        let open = !t0 && self.frame_vals.since(start).iter().any(|&v| self.open(v));
+        let head = if t0 {
+            self.frame_vals
+                .move_to_t0(start as u32)
+                .expect("tier 0 has room for the frame")
+        } else {
+            start as u32
+        };
+        let e = self.envs.push_env(
+            EnvNode {
+                head: V::of_field(head),
+                tail: EnvId::EMPTY,
+                len: len as u32,
+                base: EnvId::EMPTY,
+                run: [V::NONE; ENV_RUN - 1],
+                depth: 0,
+                open,
+                frame: true,
+                sparse: false,
+            },
+            t0,
+        );
+        debug_assert_eq!(env_hash32(self.envs.at(e.0), &self.frame_vals), h32);
+        if t0 {
+            self.env_index0.insert_at(slot, h32, e.0);
+        } else {
+            self.env_index.insert_at(slot, h32, e.0);
+        }
         e
+    }
+
+    /// The frame of the `len` values appended to the frame arena from `start` on in the index of
+    /// its tier (`t0`), or the slot it would take.
+    #[inline(always)]
+    fn find_frame(&self, t0: bool, h32: u32, start: usize, len: usize) -> Result<u32, usize> {
+        let (envs, fv) = (&self.envs, &self.frame_vals);
+        let idx = if t0 {
+            &self.env_index0
+        } else {
+            &self.env_index
+        };
+        idx.find_or_vacant(h32, |id| {
+            let n = envs.at(id);
+            n.frame
+                && !n.sparse
+                && n.len as usize == len
+                && fv.run(n.head.0, n.len) == fv.since(start)
+        })
     }
 
     /// The value in slot `k` (below its length) of sparse frame `n`: its value if the frame's
@@ -2591,7 +3342,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(&word) if word >> b & 1 == 1 => {
                 let below: u32 = words[..w].iter().map(|x| x.count_ones()).sum();
                 let rank = below + (word & ((1u64 << b) - 1)).count_ones();
-                self.frame_vals[(n.head.0 + rank) as usize]
+                self.frame_vals.val(n.head.0 + rank)
             }
             _ => self.w.dummy,
         }
@@ -2601,40 +3352,43 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// frame arena from `start` on, in slot order (spec 014 FR24): an existing one with those
     /// values (the appended ones are then dropped), or a new one over them, where they are.
     fn sparse_frame_at(&mut self, set: u32, len: u32, start: usize) -> EnvId {
-        let count = self.frame_vals.len() - start;
+        let count = self.frame_vals.mark() - start;
         debug_assert!(count <= usize::from(u8::MAX));
         stat!(self.frames);
-        let h32 = sparse_frame_hash(set, len, &self.frame_vals[start..]);
+        let h32 = sparse_frame_hash(set, len, self.frame_vals.since(start));
         let (envs, fv) = (&self.envs, &self.frame_vals);
         let slot = match self.env_index.find_or_vacant(h32, |id| {
-            let n = &envs[id as usize];
+            let n = envs.at(id);
             n.frame
                 && n.sparse
                 && n.base.0 == set
                 && n.len == len
                 && usize::from(n.depth) == count
-                && fv[n.head.0 as usize..n.head.0 as usize + count] == fv[start..]
+                && fv.run(n.head.0, count as u32) == fv.since(start)
         }) {
             Ok(id) => {
-                self.frame_vals.truncate(start);
+                self.frame_vals.truncate_to(start);
                 return EnvId::of_field(id);
             }
             Err(slot) => slot,
         };
         stat!(self.new_envs);
-        let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
-        let e = self.envs.push(EnvNode {
-            head: V::of_field(start as u32),
-            tail: EnvId::EMPTY,
-            len,
-            base: EnvId::of_field(set),
-            run: [V::NONE; ENV_RUN - 1],
-            depth: count as u8,
-            open,
-            frame: true,
-            sparse: true,
-        });
-        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
+        let open = self.frame_vals.since(start).iter().any(|&v| self.open(v));
+        let e = self.envs.push_env(
+            EnvNode {
+                head: V::of_field(start as u32),
+                tail: EnvId::EMPTY,
+                len,
+                base: EnvId::of_field(set),
+                run: [V::NONE; ENV_RUN - 1],
+                depth: count as u8,
+                open,
+                frame: true,
+                sparse: true,
+            },
+            false,
+        );
+        debug_assert_eq!(env_hash32(self.envs.at(e.0), &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, e.0);
         e
     }
@@ -2643,13 +3397,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// and an offset into it when it is a frame).
     #[inline]
     fn env_next(&self, (e, off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
-        let n = &self.envs[e.0 as usize];
+        let n = self.envs.at(e.0);
         if n.frame {
             (off < n.len).then(|| {
                 let v = if n.sparse {
                     self.sparse_get(n, off)
                 } else {
-                    self.frame_vals[(n.head.0 + off) as usize]
+                    self.frame_vals.val(n.head.0 + off)
                 };
                 (v, (e, off + 1))
             })
@@ -2705,7 +3459,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                     // A frame's values `head..head + len` were appended to `frame_vals` when it
                     // was made (sessions clear both together), and `k < len`.
-                    return Ok(self.frame_vals.at((n.head.0 + k) as usize));
+                    return Ok(self.frame_vals.val(n.head.0 + k));
                 }
                 return reject("unexpected loose bound variable");
             }
@@ -2722,7 +3476,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline]
     fn env_open(&self, env: EnvId) -> bool {
-        self.envs[env.0 as usize].open
+        self.envs.at(env.0).open
     }
 
     /// The loose bound variables `e` reads, as a bit mask; `u64::MAX` (unknown) when one of
@@ -2829,7 +3583,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return self.trim_wide(env, e, k);
         }
         let full = (1u64 << k) - 1;
-        let n0 = self.envs[env.0 as usize];
+        let n0 = *self.envs.at(env.0);
         if n0.len == k && mask == full {
             return env;
         }
@@ -2842,14 +3596,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // and the one representation of its contents, so closures over equal contents
         // are one value.
         // The values go straight to the frame arena ([`Vk::frame_at`]).
-        let start = self.frame_vals.len();
+        let start = self.frame_vals.mark();
         let mut c = (env, 0);
         // The values' `frame_hash`, as they are pushed.
         let mut h = FrameHasher::new(k);
         for i in 0..k {
             let Some((v, next)) = self.env_next(c) else {
                 // A loose variable beyond the environment: keep it so the error surfaces.
-                self.frame_vals.truncate(start);
+                self.frame_vals.truncate_to(start);
                 return env;
             };
             let x = if mask & (1 << i) != 0 {
@@ -2858,7 +3612,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.w.dummy
             };
             h.add(x);
-            self.frame_vals.push(x);
+            self.frame_vals.push_val(x);
             c = next;
         }
         stat!(self.trim_builds);
@@ -2881,7 +3635,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             set.get((i / 64) as usize)
                 .is_some_and(|w| w >> (i % 64) & 1 == 1)
         };
-        let n0 = self.envs[env.0 as usize];
+        let n0 = *self.envs.at(env.0);
         if n0.len == k && (0..k).all(has) {
             return env;
         }
@@ -2896,36 +3650,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // placeholder (a sparse frame): one of all `k` slots was built for each closure
         // (lean-bench recursion-match: 575 k frames of about 162 slots holding 8 values; on the
         // RH export a declaration's environments reached 1 GiB, spec 014 FR24).
-        let start = self.frame_vals.len();
+        let start = self.frame_vals.mark();
         for (w, &word) in set.iter().enumerate() {
             let mut m = word;
             while m != 0 {
                 let i = (w as u32) * 64 + m.trailing_zeros();
                 m &= m - 1;
                 match self.env_get(env, i) {
-                    Ok(v) => self.frame_vals.push(v),
+                    Ok(v) => self.frame_vals.push_val(v),
                     // A loose variable beyond the environment: keep it so the error surfaces.
                     Err(_) => {
-                        self.frame_vals.truncate(start);
+                        self.frame_vals.truncate_to(start);
                         return env;
                     }
                 }
             }
         }
         stat!(self.trim_builds);
-        let out = if self.frame_vals.len() - start <= usize::from(u8::MAX) {
+        let out = if self.frame_vals.mark() - start <= usize::from(u8::MAX) {
             self.sparse_frame_at(s, k, start)
         } else {
             // A set of more slots than a sparse frame counts: a frame of all of them.
-            self.frame_vals.truncate(start);
+            self.frame_vals.truncate_to(start);
             let mut c = (env, 0);
             for i in 0..k {
                 let Some((v, next)) = self.env_next(c) else {
-                    self.frame_vals.truncate(start);
+                    self.frame_vals.truncate_to(start);
                     return env;
                 };
                 let x = if has(i) { v } else { self.w.dummy };
-                self.frame_vals.push(x);
+                self.frame_vals.push_val(x);
                 c = next;
             }
             stat!(self.trim_pushes += k as usize);
@@ -3039,15 +3793,41 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if ps == values {
             return Sub::ID;
         }
+        // spec 014 DEC-22: a substitution of store levels is tier 0's, keyed by its contents (the
+        // parameters' names and the levels' id), which no session's end changes.
+        if self.t0_on && values.0 & LOCAL_BIT == 0 && params.iter().all(|p| p.0 & LOCAL_BIT == 0) {
+            let key = (SmallVec::from_slice(params), values);
+            if let Some(&s) = self.sub_index0.get(&key) {
+                return Sub(s);
+            }
+            if !self.t0_closed && (self.sub_args0.len() as u32) < self.sub_base {
+                let s = self.sub_args0.len() as u32;
+                let vs = SmallVec::from_slice(self.st.levels(values));
+                self.sub_args0.push((key.0.clone(), vs));
+                self.sub_index0.insert(key, s);
+                return Sub(s);
+            }
+            self.t0_closed = true;
+        }
         let e = SubEntry { params: ps, values };
         if let Some(&s) = self.sub_index.get(&e) {
             return Sub(s);
         }
-        let s = self.sub_args.len() as u32;
+        let s = self.sub_base + self.sub_args.len() as u32;
         let vs = SmallVec::from_slice(self.st.levels(values));
         self.sub_args.push((SmallVec::from_slice(params), vs));
         self.sub_index.insert(e, s);
         Sub(s)
+    }
+
+    /// Substitution `sub`'s parameters and their values.
+    #[inline]
+    fn sub_entry(&self, sub: Sub) -> &SubArgs {
+        if sub.0 < self.sub_base {
+            &self.sub_args0[sub.0 as usize]
+        } else {
+            &self.sub_args[(sub.0 - self.sub_base) as usize]
+        }
     }
 
     fn subst_level(&mut self, sub: Sub, l: LevelId) -> LevelId {
@@ -3056,13 +3836,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         // A parameter (the common case): its value, without a memo.
         if let LevelView::Param(p) = self.st.level_view(l) {
-            let (ps, vs) = &self.sub_args[sub.0 as usize];
+            let (ps, vs) = self.sub_entry(sub);
             return ps.iter().position(|&q| q == p).map_or(l, |i| vs[i]);
         }
         if let Some(&r) = self.sub_level.get(&(sub.0, l)) {
             return r;
         }
-        let (ps, vs) = self.sub_args[sub.0 as usize].clone();
+        let (ps, vs) = self.sub_entry(sub).clone();
         let r = crate::level::LevelOps::instantiate_level(&mut self.st, l, &ps, &vs, false);
         self.sub_level.insert((sub.0, l), r);
         r
@@ -3330,6 +4110,179 @@ mod buffers_tests {
         assert_ne!(t0, envs[0], "a trimmed environment");
     }
 
+    /// spec 014 DEC-22: a session's end keeps tier 0 alone — closed values of store ids, and the
+    /// environments and frames of such values — with a tier-0 memo reset where it names a value
+    /// the session made; a free variable and whatever names it go; a full reset drops tier 0.
+    #[test]
+    fn a_session_end_keeps_tier_zero_alone() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.enable_t0(1 << 12);
+        w.end_session();
+        let well_known = (w.vals.len0(), w.vals.len());
+        let (a, b) = (w.mk_nat_small(1), w.mk_nat_small(2));
+        let app = w.mk_apps(a, &[b]);
+        let app2 = w.mk_apps(app, &[a]);
+        let e = w.push(EnvId::EMPTY, a);
+        let frame = w.mk_frame(&[a, b, a]);
+        for v in [a, b, app, app2] {
+            assert!(w.v0(v), "value {} is tier 0's", v.0);
+        }
+        assert!(
+            w.e0(e) && w.e0(frame),
+            "environments of tier-0 values are tier 0's"
+        );
+        let sort = w.w.sort0;
+        let x = w.open_local(sort, V::NONE);
+        let fx = w.mk_apps(app, &[x]);
+        let ex = w.push(e, x);
+        assert!(
+            !w.v0(x) && !w.v0(fx) && !w.e0(ex),
+            "a free variable names tier 1"
+        );
+        w.memo_mut(app).whnf = fx;
+        w.memo_mut(app2).whnf = b;
+        w.memo_mut(a).ty = fx;
+        w.memo_mut(a).checked = 0;
+        w.close(x);
+        w.end_session();
+        // Hash-consing finds tier 0 again; its memos name tier 0 alone.
+        assert_eq!(w.mk_nat_small(1), a);
+        assert_eq!(w.mk_apps(a, &[b]), app);
+        assert_eq!(w.mk_apps(app, &[a]), app2);
+        assert_eq!(w.push(EnvId::EMPTY, a), e);
+        assert_eq!(w.mk_frame(&[a, b, a]), frame);
+        assert!(
+            w.memo(app).whnf.is_none(),
+            "a memo naming a dropped value is reset"
+        );
+        assert_eq!(w.memo(app2).whnf, b, "a memo naming tier 0 stays");
+        assert!(w.memo(a).ty.is_none() && w.memo(a).checked == UNCHECKED);
+        assert_eq!(
+            w.vals.len(),
+            well_known.1,
+            "tier 1 holds the well-known values alone"
+        );
+        w.verify_t0();
+        w.reset_session();
+        assert_eq!(
+            (w.vals.len0(), w.vals.len()),
+            well_known,
+            "a full reset keeps the well-known values alone"
+        );
+    }
+
+    /// spec 014 DEC-22: a full reset gives tier-0 substitution ids out again, so the levels
+    /// substituted under an id are forgotten with it (the arena's grind and Init exports were
+    /// rejected while the substitution caches kept them across a full reset).
+    #[test]
+    fn a_full_reset_forgets_the_levels_substituted_under_an_id() {
+        use slean_term::{LevelView, NameView, TermsMut};
+        let store = slean_term::Store::new();
+        let (c, u, one, two, succ_u) = {
+            let mut b = store.builder();
+            let (sc, su) = (b.intern_str("c"), b.intern_str("u"));
+            let c = b.intern_name(NameView::Str(NameId::ANONYMOUS, sc));
+            let u = b.intern_name(NameView::Str(NameId::ANONYMOUS, su));
+            let l1 = b.mk_succ(LevelId::ZERO);
+            let l2 = b.mk_succ(l1);
+            let pu = b.intern_level(LevelView::Param(u));
+            let succ_u = b.mk_succ(pu);
+            let (one, two) = (b.intern_levels(&[l1]), b.intern_levels(&[l2]));
+            (c, u, one, two, succ_u)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.enable_t0(1 << 12);
+        w.end_session();
+        let s1 = w.mk_sub(c, &[u], one);
+        assert!(
+            s1.0 < w.sub_base,
+            "a substitution of store levels is tier 0's"
+        );
+        let r1 = w.subst_level(s1, succ_u);
+        w.reset_session();
+        let s2 = w.mk_sub(c, &[u], two);
+        assert_eq!(s1, s2, "the full reset gave the id out again");
+        let r2 = w.subst_level(s2, succ_u);
+        assert_ne!(
+            r1, r2,
+            "the levels substituted under the old substitution are gone"
+        );
+        let want = w.st.mk_succ(w.st.levels(two)[0]);
+        assert_eq!(r2, want);
+    }
+
+    /// spec 014 DEC-22: a trim cached by a session's set of slots (a term reading past 64 slots,
+    /// `wide_sets`) goes at the session's end even when the environments are tier 0's: the next
+    /// session's first set takes the same index (alloc-proof's audit, TT-1).
+    #[test]
+    fn a_session_end_drops_the_trims_by_a_session_set() {
+        let store = slean_term::Store::new();
+        let (ta, tb) = {
+            let mut b = store.builder();
+            let app =
+                |b: &mut slean_term::Builder<'_>, f: u32, xs: std::ops::RangeInclusive<u32>| {
+                    let mut t = b.intern_expr(ExprView::BVar(f));
+                    for i in xs {
+                        let x = b.intern_expr(ExprView::BVar(i));
+                        t = b.intern_expr(ExprView::App(t, x));
+                    }
+                    t
+                };
+            (app(&mut b, 0, 1..=300), app(&mut b, 1, 2..=301))
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.enable_t0(1 << 14);
+        w.end_session();
+        let vals: Vec<V> = (0..310).map(|i| w.mk_nat_small(i)).collect();
+        let mut e = EnvId::EMPTY;
+        for &v in vals.iter().rev() {
+            e = w.push(e, v);
+        }
+        assert!(w.e0(e));
+        let na = w.ex(ta);
+        let _ = w.trim_node(e, ta, &na);
+        w.end_session();
+        let nb = w.ex(tb);
+        let t = w.trim_node(e, tb, &nb);
+        assert_eq!(
+            w.env_get(t, 301).ok(),
+            Some(vals[301]),
+            "slot 301 is read by the second term"
+        );
+        assert_eq!(w.env_get(t, 0).ok(), Some(w.w.dummy), "slot 0 is not");
+    }
+
+    /// spec 014 DEC-22: a worker's buffers keep none of its tier 0 for the next worker, which
+    /// may keep none: its arenas start at id 0, the empty environment's.
+    #[test]
+    fn the_next_worker_gets_no_tier_zero() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.enable_t0(1 << 12);
+        w.end_session();
+        let vals: Vec<V> = (0..40).map(|i| w.mk_nat_small(i)).collect();
+        let e = vals.iter().fold(EnvId::EMPTY, |e, &v| w.push(e, v));
+        assert!(w.e0(e) && w.vals.base() > 0);
+        let b = w.into_buffers();
+        let mut w: Vk<'_> = Vk::with_buffers(&store, &env, b);
+        assert_eq!((w.vals.base(), w.envs.base()), (0, 0));
+        let empty = *w.envs.at(EnvId::EMPTY.0);
+        assert!(
+            empty.len == 0 && !empty.frame,
+            "id 0 is the empty environment"
+        );
+        let v = w.mk_nat_small(7);
+        let e = w.push(EnvId::EMPTY, v);
+        assert_eq!(w.env_get(e, 0).ok(), Some(v));
+    }
+
     /// spec 014 FR56: pushing many values keeps every run of nodes over a frame at most
     /// `ENV_RUN` long, and each slot reads back the value pushed there.
     #[test]
@@ -3341,7 +4294,7 @@ mod buffers_tests {
         let mut e = EnvId::EMPTY;
         for (n, &v) in vals.iter().enumerate() {
             e = w.push(e, v);
-            let node = w.envs[e.0 as usize];
+            let node = *w.envs.at(e.0);
             assert!(
                 node.frame || usize::from(node.depth) <= ENV_RUN,
                 "a run of {} nodes after {} pushes",
@@ -3406,7 +4359,7 @@ mod buffers_tests {
         }
         let bn = w.ex(body);
         let t = w.trim_node(e, body, &bn);
-        let n = w.envs[t.0 as usize];
+        let n = *w.envs.at(t.0);
         assert!(n.frame && n.sparse && n.len == 70 && n.depth == 4, "{n:?}");
         let mut c = (t, 0);
         for i in 0..70u32 {

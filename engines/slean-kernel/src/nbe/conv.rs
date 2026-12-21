@@ -177,7 +177,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let key = pair(t, s);
         stat!(self.def_eqs);
-        if let Some(&r) = self.deq_memo.get(&key)
+        if let Some(r) = self.deq_get(key)
             && (r || !self.eager)
         {
             return Ok(r);
@@ -187,7 +187,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.tick()?;
         let r = self.def_eq_core(t, s)?;
         if !self.eager {
-            self.deq_memo.insert(key, r);
+            self.deq_put(key, r);
             self.log(super::region::Undo::DeqMemo(key));
         }
         Ok(r)
@@ -197,7 +197,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if t == s {
             return Ok(Some(true));
         }
-        if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
+        if let Some(true) = self.deq_get(pair(t, s)) {
             return Ok(Some(true));
         }
         // No structural comparison of the two values (Lean's `==` with its equivalence
@@ -337,7 +337,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && self.levels_equiv(la, lb)
         {
             let key = pair(t, s);
-            if !self.deq_fail.contains_key(&key) && !self.cases_alike(t, s)? {
+            if !self.fail_has(key) && !self.cases_alike(t, s)? {
                 let budget = match h {
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
@@ -354,7 +354,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         return Ok(true);
                     }
                     Some(false) => {
-                        self.deq_fail.insert(key, ());
+                        self.fail_put(key);
                         self.log(super::region::Undo::DeqFail(key));
                     }
                     // Out of budget, no difference found: lazy delta still compares them in full
@@ -798,13 +798,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 && self.levels_equiv(la, lb)
             {
                 let key = pair(cur, p);
-                if self.deq_fail.contains_key(&key) {
+                if self.fail_has(key) {
                     continue;
                 }
                 if self.probe(PAST_PROBE, |k| k.def_eq_args(cur, p))? == Some(true) {
                     return Ok(true);
                 }
-                self.deq_fail.insert(key, ());
+                self.fail_put(key);
                 self.log(super::region::Undo::DeqFail(key));
             }
         }
@@ -893,10 +893,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     {
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
-                        if regular
-                            && !self.deq_fail.contains_key(&key)
-                            && !self.cases_alike(*t_n, *s_n)?
-                        {
+                        if regular && !self.fail_has(key) && !self.cases_alike(*t_n, *s_n)? {
                             // On a budget when the head is shallow (`EARLY_PROBE`; spec 014 FR38):
                             // a failing comparison of the arguments may cost what unfolding both
                             // sides does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG *
@@ -916,12 +913,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             {
                                 return Ok(Status::Equal);
                             }
-                            self.deq_fail.insert(key, ());
+                            self.fail_put(key);
                             self.log(super::region::Undo::DeqFail(key));
-                        } else if !regular
-                            && !self.deq_fail.contains_key(&key)
-                            && self.levels_equiv(lt, ls)
-                        {
+                        } else if !regular && !self.fail_has(key) && self.levels_equiv(lt, ls) {
                             // Lean unfolds abbreviations and opaque heads without looking at
                             // their arguments; comparing them first, on a small budget, finds
                             // the common case where they are equal before both sides are
@@ -932,7 +926,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                                 self.refuse_unfolded_as_lean(t0, s0)?;
                                 return Ok(Status::Equal);
                             }
-                            self.deq_fail.insert(key, ());
+                            self.fail_put(key);
                             self.log(super::region::Undo::DeqFail(key));
                         }
                     }
@@ -1203,7 +1197,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     && ct == cs
                 {
                     let key = pair(*t_n, *s_n);
-                    if !self.deq_fail.contains_key(&key) {
+                    if !self.fail_has(key) {
                         let (t0, s0) = (*t_n, *s_n);
                         if self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true) {
                             if closed {
@@ -1212,7 +1206,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             }
                             return Ok(Some(true));
                         }
-                        self.deq_fail.insert(key, ());
+                        self.fail_put(key);
                         self.log(super::region::Undo::DeqFail(key));
                     }
                 }
@@ -1644,7 +1638,7 @@ mod tests {
         let nat = w.w.nat;
         let zero1 = w.st.intern_levels(&[LevelId::ZERO]);
         let zero3 = w.st.intern_levels(&[LevelId::ZERO; 3]);
-        let mut cst = |w: &mut Vk<'_>, s: &str, ls: LevelsId| {
+        let cst = |w: &mut Vk<'_>, s: &str, ls: LevelsId| {
             let n = w.st.mk_name_from_dotted(s);
             w.mk_const(n, ls)
         };

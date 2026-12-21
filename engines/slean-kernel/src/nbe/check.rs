@@ -360,6 +360,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !self.open(bt) && !self.pi_typed_ty.contains_key(&p.0) {
             self.pi_typed_ty.insert(p.0, bt);
             self.log(super::region::Undo::PiTyped(p.0));
+            let t0 = self.v0(p) && self.v0(bt);
+            self.note_t1(super::region::Undo::PiTyped(p.0), t0);
         }
         Ok(p)
     }

@@ -72,7 +72,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[inline(never)]
     fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub, slot: usize) -> R<V> {
         if env == EnvId::EMPTY
-            && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
+            && let Some(v) = self.eval_memo_get((e.0, env.0, sub.0))
         {
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
@@ -84,7 +84,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.guard()?;
         let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {
-            self.eval_memo.insert((e.0, env.0, sub.0), v);
+            self.eval_memo_put((e.0, env.0, sub.0), v);
             self.log(super::region::Undo::EvalMemo((e.0, env.0, sub.0)));
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);

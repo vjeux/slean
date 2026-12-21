@@ -281,7 +281,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::NatBig if n.a < m.bigs => Some(Carry::Node(n)),
             Tag::NatBig => Some(Carry::Big(n.a)),
             Tag::App => {
-                let args = &self.spine[n.b as usize..(n.b + n.c) as usize];
+                let args = self.spine.run(n.b, n.c);
                 (n.a < mark && args.iter().all(|a| a.0 < mark))
                     .then(|| Carry::App(V::of_field(n.a), SmallVec::from_slice(args)))
             }
@@ -341,23 +341,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.undo.extend(relog.into_iter().rev());
         for id in (m.vals..self.vals.len() as u32).rev() {
-            let n = self.vals[id as usize];
+            let n = *self.vals.at(id);
             let h = val_hash32(&n);
             self.val_index.remove(h, id);
             // An application over older values whose normal form the region computed: a later
             // check that builds it again asks for it again.
             if n.tag == Tag::App
-                && !self.memo[id as usize].whnf.is_none()
+                && !self.memo.at(id).whnf.is_none()
                 && n.a < m.vals
-                && self.spine[n.b as usize..(n.b + n.c) as usize]
-                    .iter()
-                    .all(|a| a.0 < m.vals)
+                && self.spine.run(n.b, n.c).iter().all(|a| a.0 < m.vals)
             {
                 self.forget(u64::from(h));
             }
         }
         for id in (m.envs..self.envs.len() as u32).rev() {
-            let h = env_hash32(&self.envs[id as usize], &self.frame_vals);
+            let h = env_hash32(self.envs.at(id), &self.frame_vals);
             self.env_index.remove(h, id);
         }
         for i in (m.bigs..self.big_nats.len() as u32).rev() {
@@ -396,7 +394,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn names_fresh(&self, u: &Undo, bv: u32, be: u32) -> bool {
         let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= bv;
         match *u {
-            Undo::Memo(v, _) => self.memo.get(v as usize).is_some_and(|m| {
+            Undo::Memo(v, _) => self.memo.get(v).is_some_and(|m| {
                 fresh(m.whnf_core) || fresh(m.whnf) || fresh(m.ty) || fresh(m.unfold)
             }),
             Undo::EvalMemo(k) => self
@@ -445,7 +443,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= nv;
         match u {
             Undo::Memo(v, old) => {
-                if let Some(m) = self.memo.get_mut(v as usize) {
+                if let Some(m) = self.memo.get_mut(v) {
                     if fresh(m.whnf_core) {
                         m.whnf_core = old.whnf_core;
                     }
@@ -561,7 +559,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         let env = |e: u32, what: &str| assert!(e < ne, "{what} names environment {e} of {ne}");
         let sub = |s: u32, what: &str| assert!(s < ns, "{what} names substitution {s} of {ns}");
-        for (i, n) in self.vals.iter().enumerate() {
+        for (i, n) in self.vals.t1().iter().enumerate() {
             match n.tag {
                 Tag::App => {
                     val(V::of_field(n.a), "an application's head");
@@ -580,19 +578,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 _ => {}
             }
         }
-        for m in self.memo.iter() {
+        for m in self.memo.t1().iter() {
             val(m.whnf_core, "a memo");
             val(m.whnf, "a memo");
             val(m.ty, "a memo");
             val(m.unfold, "a memo");
         }
-        for &v in &self.spine[..] {
+        for &v in self.spine.t1() {
             val(v, "a spine");
         }
-        for &v in self.frame_vals.iter() {
+        for &v in self.frame_vals.t1().iter() {
             val(v, "a frame");
         }
-        for e in self.envs.iter() {
+        for e in self.envs.t1().iter() {
             if e.frame {
                 let n = if e.sparse { u32::from(e.depth) } else { e.len };
                 assert!(
@@ -611,7 +609,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         for &v in &self.scope {
             val(v, "the scope");
-            let n = self.vals[v.0 as usize];
+            let n = *self.vals.at(v.0);
             assert!(
                 n.tag == Tag::FVar && self.in_scope[n.a as usize],
                 "the scope's free variable {}",
