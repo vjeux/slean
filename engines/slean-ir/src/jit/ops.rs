@@ -644,7 +644,14 @@ impl Translator<'_, '_> {
     /// The common case, both small and no carry, is one branch; the rest is cold. spec 047
     /// FR3/FR4: two known scalars whose sum is known small add with neither test.
     fn nat_add(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
-        if ka.scalar() && kb.scalar() && ka.range.hi.saturating_add(kb.range.hi) <= MAX_SMALL {
+        if ka.scalar()
+            && kb.scalar()
+            && ka
+                .range
+                .hi
+                .zip(kb.range.hi)
+                .is_some_and(|(a, b)| a.saturating_add(b) <= MAX_SMALL)
+        {
             let s = self.b.ins().iadd(a, b);
             let s = self.b.ins().iadd_imm_s(s, -1);
             return self.b.ins().bor_imm_u(s, 1);
@@ -688,7 +695,7 @@ impl Translator<'_, '_> {
     /// negative difference.
     fn nat_sub(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         let scalars = ka.scalar() && kb.scalar();
-        if scalars && ka.range.lo >= kb.range.hi {
+        if scalars && kb.range.hi.is_some_and(|bh| ka.range.lo >= bh) {
             let d = self.b.ins().isub(a, b);
             let d = self.b.ins().iadd_imm_s(d, 1);
             return self.b.ins().bor_imm_u(d, 1);
@@ -713,7 +720,13 @@ impl Translator<'_, '_> {
     /// overflow test.
     fn nat_mul(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         let scalars = ka.scalar() && kb.scalar();
-        if scalars && ka.range.hi.saturating_mul(kb.range.hi) <= MAX_SMALL {
+        if scalars
+            && ka
+                .range
+                .hi
+                .zip(kb.range.hi)
+                .is_some_and(|(a, b)| a.saturating_mul(b) <= MAX_SMALL)
+        {
             let x = self.unbox_small(a);
             let y = self.unbox_small(b);
             let r = self.b.ins().imul(x, y);

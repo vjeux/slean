@@ -2824,11 +2824,13 @@ impl Translator<'_, '_> {
         let tag = self.b.ins().band_imm_u(v, 1);
         let tag = self.b.ins().icmp_imm_u(IntCC::NotEqual, tag, 0);
         let mut ok = self.b.ins().band(ok, tag);
-        let hi = self
-            .b
-            .ins()
-            .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, v, (2 * g.hi + 1) as i64);
-        ok = self.b.ins().band(ok, hi);
+        if let Some(gh) = g.hi {
+            let hi =
+                self.b
+                    .ins()
+                    .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, v, (2 * gh + 1) as i64);
+            ok = self.b.ins().band(ok, hi);
+        }
         if g.lo > 0 {
             let lo = self.b.ins().icmp_imm_u(
                 IntCC::UnsignedGreaterThanOrEqual,
@@ -3215,6 +3217,7 @@ impl Translator<'_, '_> {
                         self.known(&Arg::Var(r)).range,
                     );
                     for (f, holds) in facts_in.iter_mut().zip(crate::facts::bool_alts(alts)) {
+                        let Some(holds) = holds else { continue };
                         let (nl, nr) = crate::facts::refine(c, holds, rl, rr);
                         f.ranges.insert(l, nl);
                         f.ranges.insert(r, if l == r { nl } else { nr });
@@ -3332,10 +3335,10 @@ impl Translator<'_, '_> {
                 range = range.meet(*r);
             }
             if let Some(&h) = self.facts.small.get(x) {
-                range = range.meet(crate::facts::Range {
-                    lo: 0,
-                    hi: crate::facts::MAX_SMALL - h as u128,
-                });
+                range = range.meet(crate::facts::Range::bounded(
+                    0,
+                    crate::facts::MAX_SMALL - h as u128,
+                ));
             }
         }
         ops::Known {
