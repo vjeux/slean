@@ -1857,20 +1857,6 @@ pub mod exports {
     pub fn root_key(m: &mut MetaM<'_>, e: Expr) -> R<Prod<Key, LArray<Expr>>> {
         Ok(pair(super::push_args(m, true, Vec::with_capacity(8), e)?))
     }
-    pub fn pre_push(d: PreDiscrTree<Obj>, k: Key, e: Obj) -> PreDiscrTree<Obj> {
-        super::pre_push(d, k, e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.append", erased = [0], red_arg(x1, x2))]
-    pub fn pre_append(x: PreDiscrTree<Obj>, y: PreDiscrTree<Obj>) -> PreDiscrTree<Obj> {
-        super::pre_append(x, y)
-    }
-    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitResults.append", erased = [0], red_arg(x1, x2))]
-    pub fn init_results_append(
-        x: lean_types::lean::meta::lazy_discr_tree::InitResults<Obj>,
-        y: lean_types::lean::meta::lazy_discr_tree::InitResults<Obj>,
-    ) -> lean_types::lean::meta::lazy_discr_tree::InitResults<Obj> {
-        super::init_results_append(x, y)
-    }
     pub fn get_match(
         m: &mut MetaM<'_>,
         d: LazyDiscrTree<Obj>,

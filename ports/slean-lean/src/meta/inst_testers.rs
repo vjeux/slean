@@ -140,14 +140,6 @@ pub mod nat_structural {
         };
         is_inst_pow_nat(m, &a[2])
     }
-    /// `Structural.isInstLTNat e`.
-    pub fn is_inst_l_t_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_INSTLTNAT.get(), 0).is_some())
-    }
-    /// `Structural.isInstLENat e`.
-    pub fn is_inst_l_e_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_INSTLENAT.get(), 0).is_some())
-    }
     /// `Structural.isInstDvdNat e`.
     pub fn is_inst_dvd_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         Ok(app_args_m(m, e, N_NAT_INSTDVD.get(), 0).is_some())
@@ -223,10 +215,6 @@ pub mod int_structural {
         };
         is_inst_mod_int(m, &a[1])
     }
-    /// `Structural.isInstLTInt e`.
-    pub fn is_inst_l_t_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_INT_INSTLTINT.get(), 0).is_some())
-    }
     /// `Structural.isInstLEInt e`.
     pub fn is_inst_l_e_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         Ok(app_args_m(m, e, N_INT_INSTLEINT.get(), 0).is_some())
@@ -301,32 +289,6 @@ pub mod nat_def_eq {
             m,
             e,
             crate::lean_globals::lean::expr::NAT_MK_INST_H_MUL
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstLTNat e`.
-    pub fn is_inst_l_t_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::nat_structural::is_inst_l_t_nat(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::NAT_MK_INST_LT
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstLENat e`.
-    pub fn is_inst_l_e_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::nat_structural::is_inst_l_e_nat(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::NAT_MK_INST_LE
                 .get()
                 .clone(),
         )
@@ -424,43 +386,6 @@ pub mod int_def_eq {
                 .clone(),
         )
     }
-    /// `DefEq.isInstLTInt e`.
-    pub fn is_inst_l_t_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::int_structural::is_inst_l_t_int(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::INT_MK_INST_LT
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstLEInt e`.
-    pub fn is_inst_l_e_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::int_structural::is_inst_l_e_int(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            crate::lean_globals::lean::expr::INT_MK_INST_LE
-                .get()
-                .clone(),
-        )
-    }
-    /// `DefEq.isInstDvdInt e`.
-    pub fn is_inst_dvd_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        if super::int_structural::is_inst_dvd_int(m, e)? {
-            return Ok(true);
-        }
-        is_def_eq_i(
-            m,
-            e,
-            Expr::r#const(N_INT_INSTDVD.get().clone(), List::nil()),
-        )
-    }
 }
 
 /// The compiled entries.
@@ -533,12 +458,6 @@ pub mod exports {
     pub fn nat_d_is_inst_h_mul_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_def_eq::is_inst_h_mul_nat(m, &e)
     }
-    pub fn nat_d_is_inst_l_t_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_def_eq::is_inst_l_t_nat(m, &e)
-    }
-    pub fn nat_d_is_inst_l_e_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_def_eq::is_inst_l_e_nat(m, &e)
-    }
     pub fn int_d_is_inst_neg_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_neg_int(m, &e)
     }
@@ -559,14 +478,5 @@ pub mod exports {
     }
     pub fn int_d_is_inst_h_mul_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_def_eq::is_inst_h_mul_int(m, &e)
-    }
-    pub fn int_d_is_inst_l_t_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_def_eq::is_inst_l_t_int(m, &e)
-    }
-    pub fn int_d_is_inst_l_e_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_def_eq::is_inst_l_e_int(m, &e)
-    }
-    pub fn int_d_is_inst_dvd_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::int_def_eq::is_inst_dvd_int(m, &e)
     }
 }

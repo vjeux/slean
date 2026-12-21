@@ -3,10 +3,9 @@
 //! current transparency.
 
 use crate::core::rt::views::*;
-use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
-use crate::meta::imports::{self as lean, MetaResult};
+use crate::meta::basic::TransparencyMode;
+use crate::meta::imports::MetaResult;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
-use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::meta::basic::Config as MetaConfig;
 
 crate::static_name! {
@@ -50,11 +49,6 @@ fn info_name(info: &ConstantInfo) -> &Name {
         ConstantInfoView::CtorInfo { val } => val.to_constant_val().name(),
         ConstantInfoView::RecInfo { val } => val.to_constant_val().name(),
     }
-}
-
-/// `canUnfoldDefault cfg info`.
-pub fn can_unfold_default(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
-    m.with_env_ref(|env| can_unfold_default_env(env, cfg, info))
 }
 
 /// `canUnfoldDefault cfg info` over the environment (its only `CoreM` read). The status comes
@@ -128,11 +122,6 @@ pub fn can_unfold_name_env(
     .any(|c| n == c.get())
 }
 
-/// `canUnfoldAtMatcher cfg info`.
-pub fn can_unfold_at_matcher(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
-    m.with_env_ref(|env| can_unfold_at_matcher_env(env, cfg, info))
-}
-
 /// `canUnfoldAtMatcher cfg info` over the environment (its only `CoreM` read).
 pub fn can_unfold_at_matcher_env(
     env: &lean_types::lean::environment::LeanEnvironment,
@@ -140,89 +129,6 @@ pub fn can_unfold_at_matcher_env(
     info: &ConstantInfo,
 ) -> bool {
     can_unfold_name_env(env, cfg.transparency(), true, info_name(info))
-}
-
-/// `canUnfold info`.
-pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
-    can_unfold_ported(m, info)
-}
-
-/// `canUnfold info`: the custom predicate (a Lean closure `Config → ConstantInfo → CoreM Bool`)
-/// when the context has one, else the at-matcher or default predicate.
-pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
-    use lean_obj::Value as _;
-    let custom = m.context().custom_can_unfold_predicate_q().get().cloned();
-    if let Some(f) = custom {
-        let cfg = m.config_ref().clone();
-        let f = lean_obj::closure::Closure::from_obj(f);
-        let r = f
-            .call(m.core_mut(), vec![cfg.into_obj(), info.clone().into_obj()])
-            .map_err(lean_types::lean::exception::Exception::from_obj)?;
-        return Ok(r.unbox() == Some(1));
-    }
-    let cfg = m.config_ref();
-    let at_matcher = cfg.can_unfold_predicate_config();
-    Ok(if at_matcher {
-        can_unfold_at_matcher(m, &cfg, info)
-    } else {
-        can_unfold_default(m, &cfg, info)
-    })
-}
-
-/// `getUnfoldableConst? constName`: the definition, when the current transparency unfolds it.
-/// The lookup is slean-env's native `findAsync?` (borrowed, no `Option` object).
-pub fn get_unfoldable_const_q(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Option<ConstantInfo>> {
-    // `findAsync?` lent (slean-env's lending lookup): a definition's `ConstantInfo` (the task's
-    // value, blocking as the compiled `Task.get`) is the only clone. An imported constant is lent
-    // where it is, without the `ofConstantInfo` wrapper and its two tasks `findAsync?` builds
-    // around it (lean4#15670).
-    let found = m.with_env_ref(|env| {
-        use crate::env::environment::AsyncOrInfo;
-        crate::env::environment::find_async_either_with(env, n, false, |a| {
-            a.map(|a| match (a.kind(), a) {
-                (ConstantKind::Defn, AsyncOrInfo::Info(c)) => Some(c.clone()),
-                (ConstantKind::Defn, AsyncOrInfo::Async(a)) => {
-                    use lean_types::lean::environment::AsyncConstantInfoApi as _;
-                    Some(a.const_info().get().clone())
-                }
-                _ => None,
-            })
-        })
-    });
-    let Some(defn) = found else {
-        return lean::throw_unknown_constant::<lean_obj::Obj>(m, n.clone()).map(|_| None);
-    };
-    match defn {
-        Some(info) => Ok(if can_unfold(m, &info)? {
-            Some(info)
-        } else {
-            None
-        }),
-        None => Ok(None),
-    }
-}
-
-/// `getUnfoldableConstNoEx? constName`.
-pub fn get_unfoldable_const_no_ex_q(
-    m: &mut MetaM<'_>,
-    n: &Name,
-) -> MetaResult<Option<ConstantInfo>> {
-    let Some(info) = m.with_env_ref(|env| crate::env::environment::find_non_thm(env, n, false))
-    else {
-        return Ok(None);
-    };
-    match info.view() {
-        ConstantInfoView::DefnInfo { .. } => Ok(if can_unfold(m, &info)? {
-            Some(info)
-        } else {
-            None
-        }),
-        ConstantInfoView::AxiomInfo { .. } => {
-            crate::meta::basic_state::record_unfold_axiom(m, n.clone());
-            Ok(None)
-        }
-        _ => Ok(None),
-    }
 }
 
 /// The compiled entries (signatures as the IR has them).

@@ -182,11 +182,6 @@ pub fn is_raw_nat_lit(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::NatVal { .. }))
 }
 
-/// `e.isStringLit`.
-pub fn is_string_lit(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), lean_types::lean::expr::LiteralView::StrVal { .. }))
-}
-
 fn app_arg(e: &Expr) -> Expr {
     crate::data::vocab::expr::app_arg_bang(e)
 }
@@ -362,19 +357,6 @@ pub fn mk_eq_trans(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> MetaResult<Expr> {
             let msg = m!("equality proof expected", has_type_msg(&h2, &t2));
             throw_app_builder_exception(m, N_EQ_TRANS.get(), msg)
         }
-    }
-}
-
-/// `mkEqTrans? h₁? h₂?`.
-pub fn mk_eq_trans_q(
-    m: &mut MetaM<'_>,
-    h1: Option<Expr>,
-    h2: Option<Expr>,
-) -> MetaResult<Option<Expr>> {
-    match (h1, h2) {
-        (None, None) => Ok(None),
-        (None, Some(h)) | (Some(h), None) => Ok(Some(h)),
-        (Some(h1), Some(h2)) => Ok(Some(mk_eq_trans(m, h1, h2)?)),
     }
 }
 
@@ -1472,11 +1454,6 @@ pub fn mk_imp_congr(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> MetaResult<Expr> {
     mk_app_m(m, N_IMPLIES_CONGR.get(), &[h1, h2])
 }
 
-/// `mkForallCongr h`.
-pub fn mk_forall_congr(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
-    mk_app_m(m, N_FORALL_CONGR.get(), &[h])
-}
-
 /// `isMonad? m`.
 pub fn is_monad_q(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<Option<Expr>> {
     lean_obj::except::try_catch(
@@ -1687,17 +1664,6 @@ pub mod exports {
     pub fn mk_eq_trans(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_eq_trans(m, h1, h2)
     }
-    pub fn mk_eq_trans_q(
-        m: &mut MetaM<'_>,
-        h1: lean_types::Option<Expr>,
-        h2: lean_types::Option<Expr>,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        Ok(lean_types::Option::from_option(super::mk_eq_trans_q(
-            m,
-            h1.get().cloned(),
-            h2.get().cloned(),
-        )?))
-    }
     pub fn mk_heq_symm(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_heq_symm(m, h)
     }
@@ -1817,9 +1783,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.mkImpCongr", boxed)]
     pub fn mk_imp_congr(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_imp_congr(m, h1, h2)
-    }
-    pub fn mk_forall_congr(m: &mut MetaM<'_>, h: Expr) -> R {
-        super::mk_forall_congr(m, h)
     }
     pub fn is_monad_q(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::is_monad_q(m, mo)?))

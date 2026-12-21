@@ -508,57 +508,6 @@ pub fn map1_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k:
     map_n_meta_m(&ctl, &monad, f, k, 1)
 }
 
-/// `controlAt MetaM fun runInBase => body (runInBase x) caps` with `body` a `MetaM` action built
-/// from the Lean action `runInBase x` (a `mapMetaM` whose wrapper needs the action itself).
-fn control_at_action(
-    ctl: &MonadControlT<Obj, Obj>,
-    monad: &Monad<Obj>,
-    xs: Vec<Obj>,
-    caps: Vec<Obj>,
-    body: fn(&mut MetaM<'_>, &[Obj], &[Obj]) -> MetaResult<Obj>,
-) -> Obj {
-    let n = xs.len();
-    let mut fixed = xs;
-    fixed.extend(caps);
-    let g = Closure::from_fn_with(fixed, 1, move |fcaps, args| {
-        let rib = Closure::from_obj(args.into_iter().next().expect("runInBase"));
-        let mut acaps: Vec<Obj> = fcaps[..n]
-            .iter()
-            .map(|x| rib.apply(vec![Obj::boxed(0), x.clone()]))
-            .collect();
-        acaps.extend(fcaps[n..].iter().cloned());
-        Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, move |m, acaps, _| {
-            body(m, &acaps[..n], &acaps[n..]).map_err(Value::into_obj)
-        })
-        .into_obj()
-    });
-    control_at(ctl, monad, g)
-}
-
-/// `mapError x f`: `mapErrorImp (runInBase x) f`.
-pub fn map_error(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj, f: Obj) -> Obj {
-    control_at_action(&ctl, &monad, vec![x], vec![f], |m, xs, caps| {
-        crate::meta::scoped::map_error_imp(m, xs[0].clone(), caps[0].clone())
-    })
-}
-
-/// `prependError msg x`: `mapError x fun e => m!"{msg}{indentD e}"`.
-pub fn prepend_error(
-    ctl: MonadControlT<Obj, Obj>,
-    monad: Monad<Obj>,
-    msg: lean_types::lean::message::MessageData,
-    x: Obj,
-) -> Obj {
-    let f = Closure::from_fn_with(vec![msg.into_obj()], 1, |caps, args| {
-        let e = lean_types::lean::message::MessageData::from_obj(
-            args.into_iter().next().expect("the error"),
-        );
-        let msg = lean_types::lean::message::MessageData::cast_ref(&caps[0]).clone();
-        crate::m!(msg, crate::core::rt::message::indent_d(e)).into_obj()
-    });
-    map_error(ctl, monad, x, f.into_obj())
-}
-
 /// `liftMetaM x`: `liftM x` through the `MonadLiftT MetaM m` dictionary (a one-field class,
 /// unboxed to its `monadLift`).
 pub fn lift_meta_m(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {

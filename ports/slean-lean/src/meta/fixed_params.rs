@@ -799,7 +799,6 @@ fn instantiate_lambda_go(
 
 /// `Info.format info`: one line per function, `• ` then each parameter's callers (`❌` when
 /// varying, `[#i ?..]` otherwise).
-#[lean_obj::lean_export("Lean.Elab.FixedParams.Info.format")]
 pub fn info_format(info: Info) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
     let text = |s: &str| Format::text(lean_obj::LString::new(s));

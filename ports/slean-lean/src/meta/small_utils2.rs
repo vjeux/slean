@@ -34,18 +34,6 @@ pub fn transparency_hash(t: T) -> u64 {
     }
 }
 
-/// `TransparencyMode.toString`.
-pub fn transparency_to_string(t: T) -> &'static str {
-    match t {
-        T::All => "all",
-        T::Default => "default",
-        T::Reducible => "reducible",
-        T::Instances => "instances",
-        T::Implicit => "implicit",
-        T::None => "none",
-    }
-}
-
 /// `CheckTactic.mkCheckGoalType val type`.
 pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: &Expr, ty: &Expr) -> R<Expr> {
     let lvl = m.mk_fresh_level_mvar()?;
@@ -122,10 +110,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.TransparencyMode.hash", boxed, repr(x0 = u8))]
     pub fn transparency_hash(t: T) -> u64 {
         super::transparency_hash(t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.TransparencyMode.toString", boxed, repr(x0 = u8))]
-    pub fn transparency_to_string(t: T) -> lean_obj::LString {
-        lean_obj::LString::new(super::transparency_to_string(t))
     }
     #[lean_obj::lean_export("Lean.Meta.TransparencyMode.lt", boxed, repr(x0 = u8, x1 = u8))]
     pub fn transparency_lt(a: T, b: T) -> bool {

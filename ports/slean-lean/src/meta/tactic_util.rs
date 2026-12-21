@@ -313,19 +313,6 @@ pub fn saturate(
     Ok(List::from_vec(out))
 }
 
-/// `exactlyOne mvarIds msg`.
-pub fn exactly_one(
-    m: &mut MetaM<'_>,
-    mvar_ids: &List<MVarId>,
-    msg: Option<&MessageData>,
-) -> MetaResult<MVarId> {
-    let mut it = mvar_ids.iter();
-    match (it.next(), it.next()) {
-        (Some(id), None) => Ok(id.clone()),
-        _ => throw_error(m, msg.unwrap_or(MSG_UNEXPECTED_GOALS.get()).clone()),
-    }
-}
-
 /// `ensureAtMostOne mvarIds msg`.
 pub fn ensure_at_most_one(
     m: &mut MetaM<'_>,

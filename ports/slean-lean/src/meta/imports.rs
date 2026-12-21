@@ -612,45 +612,6 @@ pub fn instantiate_type_level_params(
     crate::env::core_m_ops::instantiate_type_level_params(m.inner_mut(), c, us)
 }
 
-/// `matchConstStructure e`: the structure, its universe levels and its one constructor, when `e`
-/// is the constant of a structure-like inductive type.
-pub fn match_const_structure(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-) -> MetaResult<
-    Option<(
-        lean_types::lean::declaration::InductiveVal,
-        List<Level>,
-        lean_types::lean::declaration::ConstructorVal,
-    )>,
-> {
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::declaration::ConstantInfoView;
-    let ExprView::Const { decl_name, us } = e.view() else {
-        return Ok(None);
-    };
-    let env = m.env();
-    let Some(info) = crate::env::environment::find_non_thm(&env, decl_name, false) else {
-        return Ok(None);
-    };
-    let ConstantInfoView::InductInfo { val } = info.view() else {
-        return Ok(None);
-    };
-    let mut ctors = val.ctors().iter();
-    let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
-        return Ok(None);
-    };
-    let Some(cinfo) = crate::env::environment::find_non_thm(&env, ctor, false) else {
-        unreachable!("the constructor of an inductive type is declared")
-    };
-    match cinfo.view() {
-        ConstantInfoView::CtorInfo { val: cval } => {
-            Ok(Some((val.clone(), us.clone(), cval.clone())))
-        }
-        _ => Ok(None),
-    }
-}
-
 /// `env.find? n`: slean-env's native lookup (the imported constants' `map₁`, then the
 /// asynchronous constants and `map₂`), borrowed, with no `Option` object and no call through the
 /// compiled `findAsyncCore?`/`AsyncConstantInfo.toConstantInfo` (perf/OPPORTUNITIES.md: 2.3 G
@@ -677,11 +638,6 @@ pub fn metavar_context_find_decl_q(mctx: &MetavarContext, id: &MVarId) -> Option
 /// `fvarId.throwUnknown`.
 pub fn fvar_id_throw_unknown<T: Value>(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<T> {
     crate::meta::basic_misc::fvar_id_throw_unknown(m.inner_mut(), &id)
-}
-
-/// `Core.checkInterrupted`.
-pub fn core_check_interrupted(c: &mut CoreM<'_>) -> MetaResult<()> {
-    crate::core::rt::imports::core_check_interrupted(c)
 }
 
 /// `ProjReductionKind.yesWithDelta`.
@@ -839,15 +795,6 @@ pub fn lambda_telescope_imp<R>(
     }
 }
 
-/// `lambdaLetTelescope e k` (`cleanupAnnotations := false`, `preserveNondepLet := true`).
-pub fn lambda_let_telescope<R>(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
-) -> MetaResult<R> {
-    lambda_telescope_imp(m, e, true, true, true, false, None, false, k)
-}
-
 /// `fvarId.getDecl`.
 pub fn get_local_decl(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<LocalDecl> {
     // `lctx.find? fvarId` read in place (see `meta_basic::fvar_id_find_decl_q`)
@@ -919,7 +866,6 @@ pub const CACHE_FUN_INFO: usize = 1;
 pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
-pub const CACHE_DEF_EQ_PERM: usize = 5;
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

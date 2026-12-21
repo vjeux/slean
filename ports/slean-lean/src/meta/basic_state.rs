@@ -356,10 +356,6 @@ pub mod exports {
         super::record_unfold(m, decl_name);
         Ok(())
     }
-    pub fn record_unfold_axiom(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
-        super::record_unfold_axiom(m, decl_name);
-        Ok(())
-    }
     pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
         super::record_instance(m, decl_name);
         Ok(())
