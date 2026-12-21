@@ -84,6 +84,39 @@ impl<T: 'static> CacheCell for Cell<T> {
     }
 }
 
+/// A `RefCell` its thread's end leaves alone (the Lean runtime may be finalized by then): a reset
+/// still drops the value it replaces.
+impl<T: 'static> CacheCell for std::mem::ManuallyDrop<RefCell<T>> {
+    fn reset(&self, fresh: Self) -> bool {
+        (**self).reset(std::mem::ManuallyDrop::into_inner(fresh))
+    }
+}
+
+/// spec 003 FR22: a session cache read as a `thread_local!` is: `NAME.with_fresh(|cell| …)` is
+/// `NAME.with(|c| f(c.fresh()))`, the cell's value the bound session's.
+pub trait Fresh<S: CacheCell> {
+    /// `f` with the cell, its value the bound session's ([`SessionCache::fresh`]).
+    fn with_fresh<R>(&'static self, f: impl FnOnce(&S) -> R) -> R;
+    /// [`Fresh::with_fresh`], `Err` while the thread's thread-locals are being destroyed.
+    fn try_with_fresh<R>(
+        &'static self,
+        f: impl FnOnce(&S) -> R,
+    ) -> Result<R, std::thread::AccessError>;
+}
+
+impl<S: CacheCell> Fresh<S> for std::thread::LocalKey<SessionCache<S>> {
+    fn with_fresh<R>(&'static self, f: impl FnOnce(&S) -> R) -> R {
+        self.with(|c| f(c.fresh()))
+    }
+
+    fn try_with_fresh<R>(
+        &'static self,
+        f: impl FnOnce(&S) -> R,
+    ) -> Result<R, std::thread::AccessError> {
+        self.try_with(|c| f(c.fresh()))
+    }
+}
+
 impl<S: CacheCell> SessionCache<S> {
     /// A cache starting from `init()`, which `clear` resets on this thread
     /// ([`session_cache!`](crate::session_cache) makes both).
@@ -156,6 +189,30 @@ mod tests {
 
     fn see(n: u64) {
         SEEN.with(|c| c.fresh().borrow_mut().push(n));
+    }
+
+    crate::session_cache! {
+        static KEPT_AT_EXIT: std::mem::ManuallyDrop<RefCell<Vec<u64>>> =
+            std::mem::ManuallyDrop::new(RefCell::new(Vec::new()));
+    }
+
+    /// spec 003 FR22: a cache read through `with_fresh` / `try_with_fresh` is the bound session's,
+    /// a `ManuallyDrop` one included (its reset drops the value it replaces; its thread's end
+    /// leaves it alone).
+    #[test]
+    fn a_session_cache_read_with_fresh_starts_over_in_another_session() {
+        use super::Fresh as _;
+        follow(0);
+        KEPT_AT_EXIT.with_fresh(|c| c.borrow_mut().push(3));
+        SEEN.with_fresh(|c| c.borrow_mut().push(4));
+        assert_eq!(
+            KEPT_AT_EXIT.try_with_fresh(|c| c.borrow().clone()).unwrap(),
+            [3]
+        );
+        follow(9);
+        assert!(KEPT_AT_EXIT.with_fresh(|c| c.borrow().is_empty()));
+        assert!(SEEN.with_fresh(|c| c.borrow().is_empty()));
+        follow(0);
     }
 
     /// spec 003 FR22: a session cache keeps its values while its thread runs one session's work
