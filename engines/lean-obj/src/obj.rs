@@ -152,6 +152,7 @@ impl Obj {
         // SAFETY: the allocation has room for N fields and the scalars; each field takes over
         // one owned reference; the scalar area is zeroed before anyone reads it.
         unsafe {
+            // fits: fewer than 256 fields and 4,096 scalar bytes (checked above)
             let o = lean_alloc_ctor(tag as u32, N as u32, scalar_size as u32);
             let fs = lean_ctor_obj_cptr(o);
             for (i, f) in fields.into_iter().enumerate() {
@@ -196,6 +197,7 @@ impl Obj {
         // over one owned reference (a slot an iterator shorter than it said left gets a scalar);
         // the scalar area is written whole.
         unsafe {
+            // fits: fewer than 256 fields and 4,096 scalar bytes (checked above)
             let o = lean_alloc_ctor(tag as u32, n as u32, scalars.len() as u32);
             let fs = lean_ctor_obj_cptr(o);
             for i in 0..n {
@@ -293,6 +295,7 @@ impl Obj {
         // result of `f` (should `f` unwind, the half-filled object is leaked, never read); the
         // scalar bytes are inside both objects.
         Some(unsafe {
+            // fits: the sizes of an object there is
             let o = lean_alloc_ctor(tag as u32, num_objs as u32, scalar_size as u32);
             std::ptr::copy_nonoverlapping(
                 lean_ctor_scalar_cptr(self.ptr),

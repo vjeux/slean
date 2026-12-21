@@ -249,6 +249,7 @@ pub fn of_usize(n: usize) -> LString {
         buf[i..i + 2].copy_from_slice(&PAIRS[r..r + 2]);
     } else {
         i -= 1;
+        // fits: a digit
         buf[i] = b'0' + n as u8;
     }
     LString::from_ascii(&buf[i..])

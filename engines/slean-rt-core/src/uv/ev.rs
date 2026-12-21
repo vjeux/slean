@@ -613,6 +613,7 @@ impl Loop {
                 let r = libc::kevent(
                     self.backend_fd,
                     changes.as_ptr(),
+                    // fits: at most two changes
                     n as c_int,
                     null_mut(),
                     0,
@@ -829,6 +830,7 @@ impl Loop {
                 }
                 0
             } else {
+                // fits: the process's open sockets
                 WSAPoll(pfds.as_mut_ptr(), pfds.len() as u32, timeout)
             };
             self.time = now_ms();
@@ -933,6 +935,7 @@ unsafe fn async_io(w: *mut IoWatcher, _events: u32) {
             while windows_sys::Win32::Networking::WinSock::recv(
                 (*w).fd,
                 buf.as_mut_ptr(),
+                // fits: an array of 64 bytes
                 buf.len() as c_int,
                 0,
             ) > 0

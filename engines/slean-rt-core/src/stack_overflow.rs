@@ -82,6 +82,7 @@ unsafe extern "system" fn veh_handler(
             libc::write(
                 2,
                 msg.as_ptr() as *const core::ffi::c_void,
+                // fits: a message of one line
                 msg.len() as u32,
             );
             libc::abort();

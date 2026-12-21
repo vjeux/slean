@@ -501,6 +501,7 @@ pub fn run_shell(args: &[String]) -> i32 {
     argv.push(std::ptr::null_mut());
     // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `shell` returns;
     // the process is set up (above); `shell` parses its options under a lock of its own.
+    // fits: a command line's arguments, which the system passed as a `c_int`
     unsafe { shell(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
@@ -528,6 +529,7 @@ pub fn lean_main_args(args: &[std::ffi::OsString]) -> c_int {
     argv.push(std::ptr::null_mut());
     // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `lean_main`
     // returns, then a null pointer, as `main`'s arguments.
+    // fits: a command line's arguments, which the system passed as a `c_int`
     unsafe { lean_main(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
@@ -660,6 +662,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         };
         #[cfg(windows)]
         let rest_args: (c_int, *mut *mut c_char) = (
+            // fits: a command line's arguments, which the system passed as a `c_int`
             win_rest_storage.1.len() as c_int,
             win_rest_storage.1.as_ptr() as *mut *mut c_char,
         );

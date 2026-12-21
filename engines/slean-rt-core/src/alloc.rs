@@ -389,6 +389,7 @@ fn heap_key() -> u32 {
     use windows_sys::Win32::System::Threading::{FLS_OUT_OF_INDEXES, FlsAlloc, FlsFree};
     let k = HEAP_KEY.load(Ordering::Acquire);
     if k != 0 {
+        // fits: a `u32` key and one
         return (k - 1) as u32;
     }
     // SAFETY: `FlsAlloc` allocates a fiber-local slot whose destructor runs when a thread exits;
@@ -730,6 +731,7 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         let n = (page_end as usize - (*pg).start as usize) / bsize;
         (*pg).free = null_mut();
         (*pg).used = 0;
+        // fits: a block of at most `MEDIUM_MAX` bytes
         (*pg).block_size = bsize as u32;
         (*pg).bump = (*pg).start;
         (*pg).end = (*pg).start.add(n * bsize);
@@ -1823,6 +1825,7 @@ fn write_stderr(b: &[u8]) {
         #[cfg(unix)]
         libc::write(2, b.as_ptr() as *const libc::c_void, b.len());
         #[cfg(windows)]
+        // fits: a message of a few lines
         libc::write(2, b.as_ptr() as *const libc::c_void, b.len() as u32);
     }
 }
@@ -1922,6 +1925,7 @@ unsafe fn small_object(o: *mut lean_object, sz: usize) -> *mut lean_object {
     #[cfg(feature = "memcheck")]
     crate::memcheck::on_alloc(o as *mut u8);
     // SAFETY: the header of a block of at least 8 bytes (the caller's contract).
+    // fits: at most `LEAN_MAX_SMALL_OBJECT_SIZE` bytes
     unsafe { (*o).m_cs_sz = sz as u16 };
     o
 }
@@ -2243,6 +2247,7 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                         let bytes = core::slice::from_raw_parts((o + 32) as *const u8, len);
                         s.strings.push(String::from_utf8_lossy(bytes).into_owned());
                     }
+                    // fits: a block of at most `MEDIUM_MAX` bytes
                     let e = kinds.entry((kind, bsize as u32)).or_insert((0, 0, 0));
                     e.0 += 1;
                     e.1 += bsize;

@@ -240,10 +240,10 @@ impl std::fmt::Display for Nat {
         let mut limbs = Vec::new();
         let mut n = self.clone();
         while n.to_u64().is_none() {
-            limbs.push(n.modulo(&base).to_u64().unwrap_or_default());
+            limbs.push(n.modulo(&base).to_u64().expect("below 10^18"));
             n = n.div(&base);
         }
-        write!(f, "{}", n.to_u64().unwrap_or_default())?;
+        write!(f, "{}", n.to_u64().expect("below 2^64 (the loop's test)"))?;
         for l in limbs.iter().rev() {
             write!(f, "{l:018}")?;
         }
@@ -324,6 +324,7 @@ fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
     // struct's, as Lean's GMP-backed objects report), and size `±n` (the sign in the size).
     unsafe {
         let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+            // fits: a small object's size
             lean_alloc_small_object(sz as u32)
         } else {
             slean_rt::alloc::lean_inc_heartbeat();

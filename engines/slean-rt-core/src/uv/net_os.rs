@@ -409,6 +409,7 @@ pub unsafe fn setsockopt_raw(
             level,
             name,
             val as *const u8,
+            // fits: the size of a socket option's value
             len as c_int,
         ) != 0
         {

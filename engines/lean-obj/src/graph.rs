@@ -395,6 +395,7 @@ impl Walk {
                 scalars,
             } => {
                 self.scratch.push(tag);
+                // fits: a constructor's field count, a byte of its header
                 self.scratch.push(fields.len() as u8);
                 self.field_digests(fields, by_ref)?;
                 self.scratch.extend_from_slice(scalars);
@@ -483,7 +484,7 @@ impl Walk {
     fn path_ref(&mut self, (start, len): (u32, u32)) -> u128 {
         let at = self.scratch.len();
         self.scratch.push(5);
-        for i in &self.paths[start as usize..(start + len) as usize] {
+        for i in &self.paths[start as usize..start as usize + len as usize] {
             self.scratch.extend_from_slice(&i.to_le_bytes());
         }
         let d = (self.hash)(&self.scratch[at..]);
@@ -495,7 +496,8 @@ impl Walk {
     /// level by level (a rebalancing moves a subtree from deeper on one path to another path, so
     /// the second pass, depth first, must find it already recorded). Every pair the second pass
     /// walks is a pair of this pass at the same path, so this pass records all it needs. `None`
-    /// past the budget.
+    /// past the budget, or past 2^32 path entries (an offset cut to 32 bits would name another
+    /// node's path).
     fn index_diff(&mut self, after: &Obj, before: &Obj) -> Option<()> {
         // Each pair of a level with its path, a range of `level_paths`.
         let mut level: Vec<(&Obj, &Obj, u32, u32)> = vec![(after, before, 0, 0)];
@@ -508,8 +510,10 @@ impl Walk {
             for &(a, b, start, len) in &level {
                 if !a.ptr_eq(b) {
                     path.clear();
-                    path.extend_from_slice(&level_paths[start as usize..(start + len) as usize]);
-                    self.index_before(b, &mut path, 3);
+                    path.extend_from_slice(
+                        &level_paths[start as usize..start as usize + len as usize],
+                    );
+                    self.index_before(b, &mut path, 3)?;
                 }
             }
             let mut next = Vec::new();
@@ -545,10 +549,11 @@ impl Walk {
                     _ => continue,
                 };
                 for (i, (x, y)) in fa.iter().zip(fb).enumerate() {
-                    let at = next_paths.len() as u32;
-                    next_paths
-                        .extend_from_slice(&level_paths[start as usize..(start + len) as usize]);
-                    next_paths.push(i as u32);
+                    let at = u32::try_from(next_paths.len()).ok()?;
+                    next_paths.extend_from_slice(
+                        &level_paths[start as usize..start as usize + len as usize],
+                    );
+                    next_paths.push(u32::try_from(i).ok()?);
                     next.push((x, y, at, len + 1));
                 }
             }
@@ -560,30 +565,32 @@ impl Walk {
 
     /// Records `o` (at `path` from the diff's `before`) and the nodes below it as nodes the new
     /// subtrees may reference: through constructors `depth` levels down (a tree's double rotation
-    /// moves great-grandchildren), an array's elements only (arrays do not rebalance).
-    fn index_before(&mut self, o: &Obj, path: &mut Vec<u32>, depth: u8) {
+    /// moves great-grandchildren), an array's elements only (arrays do not rebalance). `None` past
+    /// 2^32 path entries.
+    fn index_before(&mut self, o: &Obj, path: &mut Vec<u32>, depth: u8) -> Option<()> {
         if o.is_scalar() {
-            return;
+            return Some(());
         }
         if let std::collections::hash_map::Entry::Vacant(v) = self.before_paths.entry(o.addr()) {
-            let start = self.paths.len() as u32;
+            let start = u32::try_from(self.paths.len()).ok()?;
             self.paths.extend_from_slice(path);
-            v.insert((start, path.len() as u32));
+            v.insert((start, u32::try_from(path.len()).ok()?));
         }
         if depth == 0 {
-            return;
+            return Some(());
         }
         let (fields, depth): (&[Obj], u8) = match node_in(o, self.force_thunks) {
             Node::Ctor { fields, .. } => (fields, depth - 1),
             Node::Thunk(Some(v)) if self.force_thunks => (std::slice::from_ref(v), depth - 1),
             Node::Array(fields) => (fields, 0),
-            _ => return,
+            _ => return Some(()),
         };
         for (i, c) in fields.iter().enumerate() {
-            path.push(i as u32);
-            self.index_before(c, path, depth);
+            path.push(u32::try_from(i).ok()?);
+            self.index_before(c, path, depth)?;
             path.pop();
         }
+        Some(())
     }
 
     /// The diff's second pass, depth first: [`Walk::diff`] of `after` against `before`, their

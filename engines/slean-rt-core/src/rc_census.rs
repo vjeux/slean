@@ -121,6 +121,7 @@ fn callers(_skip: usize) -> [usize; DEPTH] {
 fn callers(skip: usize) -> [usize; DEPTH] {
     let mut buf = [core::ptr::null_mut::<libc::c_void>(); 8];
     // SAFETY: `backtrace` writes at most `buf.len()` return addresses into `buf`.
+    // fits: an array of a few entries
     let n = unsafe { libc::backtrace(buf.as_mut_ptr(), buf.len() as libc::c_int) } as usize;
     // frame 0 is this function, 1 the census hook, 2 the instrumented function
     let mut out = [0usize; DEPTH];
@@ -219,6 +220,7 @@ pub(crate) fn marked(objs: &[usize]) {
     let site = {
         let mut s = SITES.lock().unwrap_or_else(|e| e.into_inner());
         let (ids, chains) = s.get_or_insert_with(Default::default);
+        // fits: the call chains of a diagnostic, a few thousand
         let next = chains.len() as u32;
         let id = *ids.entry(k).or_insert(next);
         if id == next {

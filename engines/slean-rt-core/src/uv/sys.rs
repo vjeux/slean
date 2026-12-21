@@ -1452,6 +1452,7 @@ mod win_imp {
         use windows_sys::Win32::System::Console::GetConsoleTitleW;
         let mut buf = vec![0u16; 512];
         // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
+        // fits: 512 characters
         let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
         if n == 0 {
             return Ok(Vec::new());
@@ -1481,6 +1482,7 @@ mod win_imp {
                 BCryptGenRandom(
                     core::ptr::null_mut(),
                     buf[done..].as_mut_ptr(),
+                    // fits: clipped to `u32::MAX` above
                     k as u32,
                     BCRYPT_USE_SYSTEM_PREFERRED_RNG,
                 )

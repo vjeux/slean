@@ -317,10 +317,12 @@ impl Closure {
         // entry's contract holds: `F` is zero-sized without drop glue (checked above), and its
         // value was forgotten.
         unsafe {
+            // fits: `zst_fits` allows 14 captures and arguments
             let c = lean_alloc_closure(fun as *mut c_void, (n + arity + 2) as u32, (n + 2) as u32);
             lean_closure_set(c, 0, lean_box(entry));
             lean_closure_set(c, 1, lean_box(n));
             for (i, o) in captures.enumerate() {
+                // fits: at most 14 captures
                 lean_closure_set(c, (i + 2) as u32, o.into_raw());
             }
             Closure(Obj::from_raw(c))
@@ -371,11 +373,13 @@ impl Closure {
             let ext = lean_alloc_external(cls, Box::into_raw(Box::new(f)) as *mut c_void);
             let c = lean_alloc_closure(
                 fun as *mut c_void,
+                // fits: at most 15 captures and arguments (checked above)
                 (fixed + arity + 1) as u32,
                 (fixed + 1) as u32,
             );
             lean_closure_set(c, 0, ext);
             for (i, o) in captures.into_iter().enumerate() {
+                // fits: at most 15 captures (checked above)
                 lean_closure_set(c, (i + 1) as u32, o.into_raw());
             }
             Closure(Obj::from_raw(c))
@@ -537,6 +541,7 @@ impl Closure {
         // An array's loop unrolls into its stores: the checks fold away, as nothing takes the
         // counters' addresses (the panics are out of line).
         unsafe {
+            // fits: below `arity`, a `u32` (checked above)
             let c = lean_alloc_closure(fun as *mut c_void, arity, n as u32);
             let mut set = 0;
             for a in fixed {
@@ -612,6 +617,7 @@ impl Closure {
         let r = unsafe {
             Obj::from_raw(lean_apply_m(
                 self.0.clone().into_raw(),
+                // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
             ))
@@ -637,6 +643,7 @@ impl Closure {
         unsafe {
             Obj::from_raw(lean_apply_m(
                 self.0.clone().into_raw(),
+                // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
             ))

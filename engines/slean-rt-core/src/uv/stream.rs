@@ -705,6 +705,7 @@ unsafe fn do_write(t: *mut Tcp) {
                     let rc = WSASend(
                         (*t).io.fd,
                         wbufs.as_ptr(),
+                        // fits: at most 1,024 buffers (`take` above)
                         wbufs.len() as u32,
                         &mut sent,
                         0,

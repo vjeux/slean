@@ -336,6 +336,7 @@ impl<'a> Borrowed<'a> {
         // header) live as long as it.
         unsafe {
             assert!(i < lean_ctor_num_objs(self.0) as usize, "no field {i}");
+            // fits: below the field count (checked above)
             Borrowed(lean_ctor_get(self.0, i as u32), PhantomData)
         }
     }
@@ -505,6 +506,7 @@ impl Owned {
         // SAFETY: a fresh constructor of `n` object fields (checked above), each taking its value's
         // reference, and `scalars.len()` scalar bytes after them, each written.
         unsafe {
+            // fits: a constructor's counts (checked above)
             let o = lean_alloc_ctor(u32::from(tag), n as u32, scalars.len() as u32);
             for (i, v) in objs.into_iter().enumerate() {
                 lean_ctor_set(o, i as u32, v.into_raw());

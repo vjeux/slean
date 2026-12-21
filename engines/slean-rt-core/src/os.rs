@@ -264,6 +264,7 @@ pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
                 BCryptGenRandom(
                     core::ptr::null_mut(),
                     rest.as_mut_ptr(),
+                    // fits: clipped to `u32::MAX` above
                     k as u32,
                     BCRYPT_USE_SYSTEM_PREFERRED_RNG,
                 )

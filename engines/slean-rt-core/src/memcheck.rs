@@ -394,6 +394,7 @@ fn backtrace() -> Site {
     let n = unsafe {
         windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(
             3,
+            // fits: an array of a few entries
             ips.len() as u32,
             ips.as_mut_ptr(),
             std::ptr::null_mut(),

@@ -145,6 +145,7 @@ pub fn init() {
 fn stack() -> [usize; DEPTH] {
     let mut buf = [core::ptr::null_mut::<libc::c_void>(); DEPTH + 3];
     // SAFETY: `backtrace` writes at most `buf.len()` return addresses into `buf`.
+    // fits: an array of a few entries
     let n = unsafe { libc::backtrace(buf.as_mut_ptr(), buf.len() as libc::c_int) } as usize;
     // frame 0 is this function, 1 `sample`, 2 the allocator's hook
     let mut out = [0usize; DEPTH];
@@ -193,9 +194,11 @@ fn site_of(t: &Tables, frames: &[usize; DEPTH]) -> Option<u32> {
         if s.hash == 0 {
             s.hash = h;
             s.frames = *frames;
+            // fits: below the table's size, a constant
             return Some(idx as u32);
         }
         if s.hash == h && s.frames == *frames {
+            // fits: below the table's size, a constant
             return Some(idx as u32);
         }
     }

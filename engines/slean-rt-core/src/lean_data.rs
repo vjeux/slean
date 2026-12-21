@@ -906,6 +906,7 @@ pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_ob
 #[inline(always)]
 pub fn lean_int64_to_int(n: i64) -> lean_obj_res {
     if (LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT).contains(&n) {
+        // fits: in the range of an `i32` (checked above)
         lean_box(n as i32 as u32 as usize)
     } else {
         // SAFETY: a fresh big integer from a plain value (an allocation, no precondition).

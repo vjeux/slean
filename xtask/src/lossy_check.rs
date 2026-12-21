@@ -1,22 +1,37 @@
-//! spec 014 FR78 (spec 006 FR16, rule #1.2: no lossy casts at the Lean↔Rust boundary): the
-//! trusted core reads no Lean number with a default for the numbers past a machine word.
+//! spec 014 FR78 (spec 006 FR16, rule #1.2: no lossy casts at the Lean↔Rust boundary) and spec 010
+//! FR68: no number is cut or defaulted where it crosses into a narrower one.
 //!
-//! `n.to_u64().unwrap_or(0)` and `n.unbox().unwrap_or(0)` make two numbers one: they read
-//! `x.«2^64»` as `x.0` (the correctness postmortem's F8), or a record's count past the scalar range
-//! as 0 (F9). The trusted core's crates refuse such a number instead: an `unsupported` decoding, an
-//! error, a `None` the caller answers. This check finds a number read (`to_u64`, `to_u32`,
-//! `to_usize`, `to_i64`, `unbox`) followed by `unwrap_or` or `unwrap_or_default` in their sources,
-//! a call chain split across lines included.
+//! - **A number read with a default.** `n.to_u64().unwrap_or(0)` and `n.unbox().unwrap_or(0)` make
+//!   two numbers one: they read `x.«2^64»` as `x.0` (the correctness postmortem's F8), or a
+//!   record's count past the scalar range as 0 (F9). The trusted core's crates and the runtime's
+//!   refuse such a number instead: an `unsupported` decoding, an error, a `None` the caller
+//!   answers. The check finds a number read (`to_u64`, `to_u32`, `to_usize`, `to_i64`, `unbox`)
+//!   followed by `unwrap_or` or `unwrap_or_default` in their sources, a call chain split across
+//!   lines included.
+//! - **A length narrowed** (the runtime's crates): `n as i32` wrote the length of a number of 2^31
+//!   words as a negative one, and the number became another. A cast of a length, a count or an
+//!   index to 32 bits or fewer must be a checked conversion (`u32::try_from`), or say why the value
+//!   fits in a `// fits: …` comment, on its line or among the three above it.
 
 use std::path::Path;
 
-/// The trusted core (AGENTS.md rule #1.2).
+/// The trusted core (AGENTS.md rule #1.2) and the runtime ([`RUNTIME`]).
 const TRUSTED: &[&str] = &[
     "engines/slean-kernel",
     "ports/slean-kernel-lean",
     "engines/slean-term",
     "engines/slean-pack",
     "ports/slean-meta-arena",
+    "engines/slean-rt-core",
+    "engines/slean-rt",
+    "engines/lean-obj",
+];
+
+/// The runtime's crates: Lean's objects, whose length fields are of 8, 16 and 32 bits.
+const RUNTIME: &[&str] = &[
+    "engines/slean-rt-core/src",
+    "engines/slean-rt/src",
+    "engines/lean-obj/src",
 ];
 
 /// The reads of a number that can fail.
@@ -25,15 +40,43 @@ const READS: &[&str] = &["to_u64", "to_u32", "to_usize", "to_i64", "unbox"];
 /// The defaults that swallow the failure.
 const DEFAULTS: &[&str] = &["unwrap_or(", "unwrap_or_default("];
 
+/// The integers a cast may cut a length to.
+const NARROW: &[&str] = &[
+    "u8",
+    "i8",
+    "u16",
+    "i16",
+    "u32",
+    "i32",
+    "c_int",
+    "libc::c_int",
+];
+
+/// What the runtime calls a length, a count or an index ([`is_length`]), besides the names that end
+/// in one of [`LENGTH_ENDS`].
+const LENGTHS: &[&str] = &[
+    "arity", "at", "bsize", "cap", "chunk", "count", "end", "fixed", "i", "idx", "index", "k",
+    "len", "m", "n", "size", "start", "sz", "total",
+];
+
+/// The ends of a name that is a length: `num_objs`, `scalar_size`, `m_arity`.
+const LENGTH_ENDS: &[&str] = &[
+    "_arity", "_count", "_fixed", "_len", "_objs", "_size", "_sz",
+];
+
 /// `cargo xtask lossy-check`.
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
-    eprintln!("lossy-check: {n} files of the trusted core, no number read with a default");
+    eprintln!(
+        "lossy-check: {n} files of the trusted core and the runtime: no number read with a default, \
+         no length narrowed without its reason"
+    );
     Ok(())
 }
 
-/// The trusted core's Rust files read with a default, as errors (`file:line: …`); `Ok` with the
-/// number of files read when there is none.
+/// The Rust files of [`TRUSTED`] that read a number with a default, and [`RUNTIME`]'s that narrow a
+/// length without a reason, as errors (`file:line: …`); `Ok` with the number of files read when
+/// there is none.
 pub fn check(root: &Path) -> Result<usize, String> {
     let mut files = Vec::new();
     for dir in TRUSTED {
@@ -54,6 +97,13 @@ pub fn check(root: &Path) -> Result<usize, String> {
             errors.push(format!(
                 "{rel}:{line}: a number read with `.{read}()` and a default: two numbers become one (spec 014 FR78); refuse the number instead"
             ));
+        }
+        if RUNTIME.iter().any(|dir| rel.starts_with(dir)) {
+            for (line, cast) in narrowed_lengths(&text) {
+                errors.push(format!(
+                    "{rel}:{line}: a length cut without a check, `{cast}` (spec 010 FR68): convert it with `try_from`, or say why it fits in a `// fits: …` comment"
+                ));
+            }
         }
     }
     if errors.is_empty() {
@@ -84,9 +134,113 @@ fn lossy_reads(text: &str) -> Vec<(usize, &'static str)> {
     out
 }
 
+/// The lines (1-based) of `text`, outside its test modules, that cast a length to one of [`NARROW`]
+/// with no `// fits: …` comment on the line or the three above it, with the cast.
+fn narrowed_lengths(text: &str) -> Vec<(usize, String)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let tests = test_lines(&lines);
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        if tests[i]
+            || lines[i.saturating_sub(3)..=i]
+                .iter()
+                .any(|l| l.contains("// fits: "))
+        {
+            continue;
+        }
+        for (at, _) in code.match_indices(" as ") {
+            let to = code[at + 4..]
+                .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+                .next()
+                .unwrap_or("");
+            let from = code[..at].trim_end();
+            if NARROW.contains(&to)
+                && let Some(from) = length_operand(from)
+            {
+                out.push((i + 1, format!("{from} as {to}")));
+            }
+        }
+    }
+    out
+}
+
+/// Which of `lines` are in a test module (`#[cfg(test)]`, `#[cfg(all(test, …))]`), by its braces.
+fn test_lines(lines: &[&str]) -> Vec<bool> {
+    let mut out = vec![false; lines.len()];
+    let mut i = 0;
+    while i < lines.len() {
+        let cfg = lines[i].trim();
+        if (cfg == "#[cfg(test)]" || cfg.starts_with("#[cfg(all(test,"))
+            && lines[i + 1..]
+                .iter()
+                .find(|l| !l.trim_start().starts_with("#["))
+                .is_some_and(|l| l.trim_start().starts_with("mod "))
+        {
+            // rustfmt closes the module at its own indentation
+            let indent = lines[i].len() - lines[i].trim_start().len();
+            while i < lines.len() {
+                out[i] = true;
+                if lines[i].len() == indent + 1 && lines[i].ends_with('}') {
+                    break;
+                }
+                i += 1;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The operand that ends `code` (what a cast applies to) when it is a length: a `….len()`, a name
+/// [`is_length`] knows, or a parenthesized sum of them. A value clipped (`.min(…)`) or masked (a
+/// remainder) fits, and is none.
+fn length_operand(code: &str) -> Option<&str> {
+    let word = |s: &str| {
+        s.rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .map_or(0, |i| i + s[i..].chars().next().map_or(1, char::len_utf8))
+    };
+    if let Some(inner) = code.strip_suffix(')') {
+        // the parenthesis this one closes
+        let mut depth = 1;
+        let open = inner
+            .char_indices()
+            .rev()
+            .find(|&(_, c)| {
+                depth += match c {
+                    ')' => 1,
+                    '(' => -1,
+                    _ => 0,
+                };
+                depth == 0
+            })?
+            .0;
+        let called = &code[..open];
+        let name = &called[word(called)..];
+        if !name.is_empty() {
+            return (name == "len").then(|| &code[word(&called[..called.len() - 4])..]);
+        }
+        let group = &inner[open + 1..];
+        let lengths = group.contains(".len()")
+            || group
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(is_length);
+        // a sum: no remainder, mask or comparison
+        return (lengths && !group.contains(['%', '&', '|', '<', '>', '=', '!']))
+            .then(|| &code[open..]);
+    }
+    let name = &code[word(code)..];
+    is_length(name).then_some(name)
+}
+
+/// Whether `name` names a length, a count or an index.
+fn is_length(name: &str) -> bool {
+    LENGTHS.contains(&name) || LENGTH_ENDS.iter().any(|end| name.ends_with(end))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::lossy_reads;
+    use super::{lossy_reads, narrowed_lengths};
 
     /// spec 014 FR78: a number read with a default is found, on one line or across lines; a read
     /// whose failure is handled is not.
@@ -96,6 +250,44 @@ mod tests {
         assert_eq!(
             lossy_reads(text),
             vec![(1, "to_u64"), (3, "to_u64"), (5, "unbox")]
+        );
+    }
+
+    /// spec 010 FR68: a length cast to 32 bits or fewer is found, by itself or in a sum; one with
+    /// its reason, one clipped or masked, another number, a comment and a test's are not.
+    #[test]
+    fn a_length_narrowed_without_its_reason_is_found() {
+        let text = "\
+(*m).m_size = if neg { -(n as i32) } else { len };
+let a = v.len() as u32 + (n + arity + 2) as u16;
+f(o.num_objs as u8, (i + 1) as c_int);
+// fits: at most 16 arguments
+let b = apply(
+    n as u32,
+);
+let c = args.len() as u32; // fits: checked above
+let d = len.min(i32::MAX as usize) as c_int + (k % 64) as u32 + tag as u8;
+let e = (n as u64) as usize; // n as u32
+#[cfg(test)]
+mod tests {
+    fn f() {
+        n as u32;
+    }
+}
+let g = path.len() as u32;
+";
+        let found: Vec<(usize, String)> = narrowed_lengths(text);
+        let found: Vec<(usize, &str)> = found.iter().map(|(l, c)| (*l, c.as_str())).collect();
+        assert_eq!(
+            found,
+            vec![
+                (1, "n as i32"),
+                (2, "v.len() as u32"),
+                (2, "(n + arity + 2) as u16"),
+                (3, "num_objs as u8"),
+                (3, "(i + 1) as c_int"),
+                (17, "path.len() as u32"),
+            ]
         );
     }
 }

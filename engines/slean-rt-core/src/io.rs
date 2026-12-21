@@ -2266,6 +2266,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             let new_o = if tag <= LeanMaxCtorTag {
                 let sz = crate::object::lean_object_byte_size(src);
                 let num_objs = lean_ctor_num_objs(src) as usize;
+                // fits: a constructor's size, a small object's
                 let n = lean_alloc_ctor_memory(sz as u32);
                 lean_set_st_header(n, tag as u32, num_objs as u32);
                 let off = core::mem::size_of::<lean_ctor_object>() + num_objs * 8;
@@ -2320,6 +2321,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                         let n = lean_alloc_closure(
                             lean_closure_fun(src),
                             lean_closure_arity(src),
+                            // fits: read from a `u16`
                             num_fixed as u32,
                         );
                         let (s, d) = (lean_closure_arg_cptr(src), lean_closure_arg_cptr(n));

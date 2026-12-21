@@ -271,6 +271,7 @@ impl TaskManager {
             }
             st.queues[prio as usize].push_back(t);
             st.queues_size += 1;
+            // fits: the pool's threads
             if st.idle_std_workers == 0 && (st.std_workers.len() as u32) < st.max_std_workers {
                 self.spawn_worker();
             } else {
@@ -484,6 +485,7 @@ impl TaskManager {
                 }
                 // Throttle when the maximum was decreased by `task_get` (not during shutdown).
                 if !self.shutting_down.load(Ordering::Relaxed)
+                    // fits: the pool's threads
                     && st.std_workers.len() as u32 - st.idle_std_workers >= st.max_std_workers
                 {
                     lock.wait(&self.queue_cv);

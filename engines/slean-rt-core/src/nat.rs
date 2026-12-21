@@ -659,6 +659,7 @@ pub fn alloc_mpz(b: &Big) -> lean_obj_res {
         let len = mpz_len(n);
         let sz = MPZ_HEADER + 8 * n;
         let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+            // fits: a small object's size (checked above)
             lean_alloc_small_object(sz as u32)
         } else {
             crate::alloc::lean_inc_heartbeat();

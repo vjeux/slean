@@ -57,6 +57,7 @@ unsafe fn copy_ctor_shell(a: *mut lean_object) -> *mut lean_object {
         let r = lean_alloc_ctor(
             lean_ptr_tag(a) as u32,
             lean_ctor_num_objs(a),
+            // fits: the size of a constructor there is
             scalar_sz as u32,
         );
         if scalar_sz > 0 {
@@ -300,6 +301,7 @@ impl ShareCommonFn {
             let n = lean_ctor_num_objs(a) as usize;
             let mut missing = false;
             for i in 0..n {
+                // fits: a constructor's fields
                 if !self.push_child(lean_ctor_get(a, i as u32)) {
                     missing = true;
                 }
@@ -310,6 +312,7 @@ impl ShareCommonFn {
             let new_a = copy_ctor_shell(a);
             for i in 0..n {
                 lean_inc(self.children[i]);
+                // fits: a constructor's fields
                 lean_ctor_set(new_a, i as u32, self.children[i]);
             }
             self.save(a, new_a);
@@ -612,6 +615,7 @@ impl ShareCommonQuick {
             let off = HEADER + 8 * n;
             let mut data = CtorData::new(sz - HEADER);
             for i in 0..n {
+                // fits: a constructor's fields
                 let c = self.visit(lean_ctor_get(a, i as u32));
                 data.words_mut()[i] = c as usize as u64;
             }
@@ -660,6 +664,7 @@ impl ShareCommonQuick {
                     let new_a = copy_ctor_shell(a);
                     for i in 0..n {
                         let c = data.words_mut()[i] as usize as *mut lean_object;
+                        // fits: a constructor's fields
                         lean_ctor_set(new_a, i as u32, c);
                     }
                     self.insert(h, new_a);

@@ -585,6 +585,7 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
         }
         let r = lean_alloc_ctor(0, 3, 4 + 1);
         for (i, h) in handles.into_iter().enumerate() {
+            // fits: three handles
             lean_ctor_set(r, i as u32, h);
         }
         lean_ctor_set_uint32(r, 3 * 8, pid as u32);
@@ -699,6 +700,7 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
         win_handles().lock().unwrap().insert(pid, proc_handle);
         let r = lean_alloc_ctor(0, 3, 4 + 1);
         for (i, h) in handles.into_iter().enumerate() {
+            // fits: three handles
             lean_ctor_set(r, i as u32, h);
         }
         lean_ctor_set_uint32(r, 3 * 8, pid);

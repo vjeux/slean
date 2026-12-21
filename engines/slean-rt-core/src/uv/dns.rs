@@ -222,8 +222,10 @@ fn get_name(addr: Borrowed<'_>) -> Owned {
                     &ss.0 as *const _ as *const SockAddr,
                     len,
                     host.as_mut_ptr(),
+                    // fits: an array of 1,025 bytes
                     host.len() as u32,
                     serv.as_mut_ptr(),
+                    // fits: an array of 32 bytes
                     serv.len() as u32,
                 );
                 let h = core::ffi::CStr::from_ptr(host.as_ptr()).to_bytes().to_vec();

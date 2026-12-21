@@ -226,6 +226,7 @@ fn print_backtrace(force_stderr: bool) {
     // one malloc'd block of `n` NUL-terminated strings, read then freed once.
     unsafe {
         let mut buf = [core::ptr::null_mut::<c_void>(); 100];
+        // fits: an array of 100 entries
         let n = libc::backtrace(buf.as_mut_ptr(), buf.len() as i32);
         let symbols = libc::backtrace_symbols(buf.as_ptr(), n);
         if !symbols.is_null() {
@@ -456,11 +457,13 @@ pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: 
             if n > (i32::MAX - rc) as usize {
                 lean_internal_set_rc(o, LEAN_RC_STUCK_ST);
             } else {
+                // fits: at most `i32::MAX - rc` (checked above)
                 lean_internal_set_rc(o, rc + n as i32);
             }
         } else {
             while n > 0 && lean_is_unstuck_mt(o) {
                 let chunk = n.min(LEAN_RC_INC_MAX);
+                // fits: at most `LEAN_RC_INC_MAX`, an `i32`
                 lean_rc_atomic(o).fetch_sub(chunk as i32, Ordering::Relaxed);
                 n -= chunk;
             }

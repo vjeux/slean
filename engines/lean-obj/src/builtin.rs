@@ -362,6 +362,7 @@ pub fn find_key(
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.module.is_empty())
+            // fits: an index of the binary's own table
             .map(|(i, e)| (key(e.module, e.decl, e.kind(), e.ordinal), i as u32))
             .collect();
         // Equal keys sort by entry index: a step registered twice finds its first entry, as before.
