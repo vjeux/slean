@@ -81,6 +81,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_array_set_panic",
     "lean_big_int64_to_int",
     "lean_big_usize_to_nat",
+    "lean_byte_array_push",
     "lean_copy_expand_array_nonlinear",
     "lean_copy_sarray",
     "lean_cstr_to_nat",

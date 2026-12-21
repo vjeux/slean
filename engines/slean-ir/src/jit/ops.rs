@@ -115,6 +115,7 @@ const NAT_AND_ARRAY: &[&str] = &[
     "lean_byte_array_uget",
     "lean_byte_array_fget",
     "lean_byte_array_get",
+    "lean_byte_array_push",
 ];
 
 /// An operation of a fixed-width integer family.
@@ -294,6 +295,7 @@ impl Translator<'_, '_> {
             }
             "lean_byte_array_get" if k(1).scalar() => self.byte_array_get_small(args[0], args[1]),
             "lean_byte_array_get" => self.byte_array_get(args[0], args[1]),
+            "lean_byte_array_push" => self.byte_array_push(args[0], args[1]),
             "lean_string_length" => {
                 let n = self.b.ins().load(types::I64, NOTRAP, args[0], 24);
                 self.box_usize_small(n)
@@ -993,6 +995,39 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(out);
         let zero = self.b.ins().iconst(types::I8, 0);
         self.b.ins().jump(join, &[zero.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// spec 015 FR53: `lean_byte_array_push`: an exclusive byte array with room takes the byte in
+    /// place (`m_data[m_size++] = b`, the capacity at 16); any other goes through the runtime's
+    /// function, which copies or grows it.
+    fn byte_array_push(&mut self, a: ir::Value, byte: ir::Value) -> ir::Value {
+        let excl = self.is_exclusive(a);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let cap = self.b.ins().load(types::I64, NOTRAP, a, 16);
+        let room = self.b.ins().icmp(IntCC::UnsignedLessThan, size, cap);
+        let fast = self.b.ins().band(excl, room);
+        let in_place = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(fast, in_place, &[], slow, &[]);
+        self.b.switch_to_block(in_place);
+        let p = self.b.ins().iadd(a, size);
+        self.b.ins().store(NOTRAP, byte, p, 24);
+        let grown = self.b.ins().iadd_imm(size, 1);
+        self.b.ins().store(NOTRAP, grown, a, 8);
+        self.b.ins().jump(join, &[a.into()]);
+        self.b.switch_to_block(slow);
+        let v = self.call_c(
+            "lean_byte_array_push",
+            &[a, byte],
+            &[types::I64, types::I8],
+            types::I64,
+        );
+        self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
     }
