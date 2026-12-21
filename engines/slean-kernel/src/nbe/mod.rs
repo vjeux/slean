@@ -868,6 +868,10 @@ pub(crate) struct Vk<
     /// Answering a query (spec 014 FR29, [`Worker::query`]): universe parameters no declaration
     /// declares are accepted (`Kernel.check`'s `check_ignore_undefined_universes`).
     query: bool,
+    /// What the session has served (spec 014 FR79): a session serves queries or declarations'
+    /// checks, never both, so that no memo of one mode (the whnf and conversion memos, a
+    /// recursor's reduction order) answers the other.
+    session_mode: SessionMode,
     /// A query's read-back state while it runs ([`Vk::answer`]), for the terms of its exceptions.
     query_rb: Option<terms::ReadBack>,
     /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
@@ -1185,6 +1189,17 @@ impl Buffers {
 /// The values [`Buffers::small`] has room for.
 const SMALL_VALUES: usize = 1 << 12;
 
+/// What a session of [`Vk`] has served (spec 014 FR79).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SessionMode {
+    /// Nothing yet.
+    Fresh,
+    /// Declarations' checks.
+    Check,
+    /// Kernel queries ([`Worker::query`]).
+    Query,
+}
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
@@ -1280,6 +1295,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
             query: false,
+            session_mode: SessionMode::Fresh,
             query_rb: None,
             exceptions: false,
             holes_off: false,
@@ -1387,7 +1403,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.start_session();
     }
 
+    /// Makes the session serve `mode` (spec 014 FR79): a session that served the other mode ends
+    /// first, its memos with it.
+    pub(crate) fn enter_mode(&mut self, mode: SessionMode) {
+        if self.session_mode != mode && self.session_mode != SessionMode::Fresh {
+            self.reset_session();
+        }
+        self.session_mode = mode;
+    }
+
     fn start_session(&mut self) {
+        self.session_mode = SessionMode::Fresh;
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let keep_levels = std::mem::take(&mut self.keep_levels);
         self.builtins = None;
