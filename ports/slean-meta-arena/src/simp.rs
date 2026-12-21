@@ -1339,28 +1339,7 @@ fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &
     Ok(())
 }
 
-/// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
-/// with `value`): the name it takes from Meta's generator skipped, and its index noted
-/// (`fvar_ngen`), so that the variable is named as Meta's is wherever a term names it (a local
-/// hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean).
-pub(crate) fn fresh_local<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    n: NameId,
-    ty: ExprId,
-    bi: slean_term::BinderInfo,
-    value: Option<ExprId>,
-) -> ExprId {
-    let idx = chk.ctx.mctx().next_name_idx();
-    chk.ctx.mctx_mut().skip_name();
-    let x = match value {
-        Some(v) => chk.mk_let_decl(n, ty, v),
-        None => chk.mk_local_decl(n, ty, bi),
-    };
-    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
-        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
-    }
-    x
-}
+pub(crate) use crate::fresh_local;
 
 /// `withLocalDecl n bi d`'s variable ([`fresh_local`]; `withNewFVar`'s `isClass?`), in the local
 /// context of the metavariables made under it.

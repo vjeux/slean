@@ -1224,8 +1224,7 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
     let mut ty = mty;
     let mut xs = Vec::new();
     while let ExprView::Pi(n, dom, body, bi) = chk.st.expr_view(ty) {
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, dom, bi);
+        let x = crate::fresh_local(chk, n, dom, bi, None);
         xs.push(x);
         ty = chk.instantiate_body(body, x);
     }
@@ -1342,9 +1341,8 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
             if xs.len() < n
                 && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
             {
-                chk.ctx.mctx_mut().skip_name();
                 let d = chk.instantiate_rev(d, &xs[j..]);
-                let x = chk.mk_local_decl(name, d, bi);
+                let x = crate::fresh_local(chk, name, d, bi, None);
                 xs.push(x);
                 t = b;
                 continue;
