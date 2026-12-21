@@ -501,15 +501,50 @@ struct KvTable {
     slots: FxHashMap<usize, u64>,
 }
 
+/// Structural equality of two Lean `KVMap` objects (`Lean.KVMap.entries` by `Name` + `DataValue`,
+/// matching Lean's C++ `mdata_data(a) == mdata_data(b)` in `expr_eq_fn`).
+fn kvmap_eq(a: &Obj, b: &Obj) -> bool {
+    use lean_types::containers::ProdApi as _;
+    use lean_types::derive::BEq as _;
+    use lean_types::lean::data::kv_map::{DataValue, KVMap as LKVMap, KVMapApi as _};
+    if a.ptr_eq(b) {
+        return true;
+    }
+    if a.is_scalar() || b.is_scalar() {
+        return false;
+    }
+    let mut ea = LKVMap::cast_ref(a).entries().iter();
+    let mut eb = LKVMap::cast_ref(b).entries().iter();
+    loop {
+        match (ea.next(), eb.next()) {
+            (None, None) => return true,
+            (Some(pa), Some(pb)) => {
+                if pa.fst() != pb.fst() || !DataValue::beq(pa.snd(), pb.snd()) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
 impl KvTable {
-    /// The slot of the metadata object `kv`, kept alive (and marked multi-threaded: the store is
-    /// shared by the threads that check).
+    /// The canonical slot of the metadata object `kv`, deduplicated by `KVMap` content (with a
+    /// fast address cache) so structurally equal `KVMap`s share one `MDataId` while distinct
+    /// payloads (`@&` vs `no_index`, etc.) remain distinct in `expr_eqv` (spec 014 FR15).
     fn slot(&mut self, kv: &Obj) -> u64 {
-        let objs = &mut self.objs;
-        *self.slots.entry(kv.addr()).or_insert_with(|| {
-            objs.push(lean_obj::Shared::new(kv.clone()));
-            (objs.len() - 1) as u64
-        })
+        if let Some(&slot) = self.slots.get(&kv.addr()) {
+            return slot;
+        }
+        if let Some(idx) = self.objs.iter().position(|o| kvmap_eq(o.get(), kv)) {
+            let slot = idx as u64;
+            self.slots.insert(kv.addr(), slot);
+            return slot;
+        }
+        let slot = self.objs.len() as u64;
+        self.objs.push(lean_obj::Shared::new(kv.clone()));
+        self.slots.insert(kv.addr(), slot);
+        slot
     }
 
     /// The metadata object stored at `slot`, if any.
@@ -1003,16 +1038,24 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             }
             LExprView::Mdata { data_0, .. } => {
                 let kv = data_0.obj();
-                if let Some((objs, slots)) = &mut self.mdatas {
-                    let slot = *slots.entry(kv.addr()).or_insert_with(|| {
-                        objs.push(kv.clone());
-                        (objs.len() - 1) as u64
-                    });
-                    let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
-                    ExprView::MData(m, k[0])
-                } else if let Some(t) = self.kvt {
+                if let Some(t) = self.kvt {
                     let slot = t.lock().unwrap_or_else(|e| e.into_inner()).slot(kv);
                     let m = self.b.intern_mdata(kv_marker(slot));
+                    ExprView::MData(m, k[0])
+                } else if let Some((objs, slots)) = &mut self.mdatas {
+                    let slot = if let Some(&s) = slots.get(&kv.addr()) {
+                        s
+                    } else if let Some(idx) = objs.iter().position(|o| kvmap_eq(o, kv)) {
+                        let s = idx as u64;
+                        slots.insert(kv.addr(), s);
+                        s
+                    } else {
+                        let s = objs.len() as u64;
+                        objs.push(kv.clone());
+                        slots.insert(kv.addr(), s);
+                        s
+                    };
+                    let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
                     ExprView::MData(m, k[0])
                 } else {
                     // The kernel reads through metadata: its contents never matter.
@@ -3304,6 +3347,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 let mut dec = Dec::new(local, Memo::scratch(), theorems);
                 dec.scratch = true;
                 dec.base = Some(&known.memo);
+                dec.kvt = Some(&known.kvt);
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                 let (_, ind) = decode_own(d, &mut dec);
                 depth.set(depth.get().max(dec.max_depth));
