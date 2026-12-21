@@ -327,7 +327,19 @@ fn ir(a: &Obj) -> Option<Obj> {
     opt(arts_field(5)(a))
 }
 fn c_file(a: &Obj) -> Option<Obj> {
-    Some(arts_field(6)(a))
+    use lean_obj::Value as _;
+    let art = arts_field(6)(a);
+    // spec 017 FR63 (DEC-10): in native mode, `ModuleOutputArtifacts.c` (non-optional in v4.35)
+    // holds a zero-hash placeholder while `.c` has not yet been written; returning `None` triggers
+    // on-demand `compile_c` when a `:c` / `:c.o` / executable target needs C.
+    let path = art.ctor()?.field(1);
+    if slean_init::system::init::system::io::path_exists(
+        lean_types::init::system::file_path::FilePath::cast_ref(path),
+    ) {
+        Some(art)
+    } else {
+        None
+    }
 }
 fn bc_file(a: &Obj) -> Option<Obj> {
     opt(arts_field(7)(a))
@@ -1161,4 +1173,42 @@ pub fn module_import_info_fetch_lam_0(
     crate::build::module_imports::fetch_import_info(
         file, &key, name, header, allow, fetch, pkg, stack, store, ctx, log,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use lean_obj::Obj;
+
+    /// spec 017 FR63: a module's C artifact in native mode is a placeholder until a target
+    /// compiles its C. Lake v4.34's `ModuleOutputArtifacts.c` is mandatory, so a module the CDN
+    /// installed (no C written) carries a zero-hash artifact naming its absent C file. Its `:c`
+    /// pick gives none, so `compile_c` compiles the C. A C on disk is picked as it is.
+    #[test]
+    fn a_native_module_s_absent_c_is_compiled_when_a_target_asks_for_it() {
+        use lean_obj::{LString, Value as _};
+        use lean_types::init::system::file_path::FilePathApi as _;
+        let dir = std::env::temp_dir().join(format!("slean-c-pick-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let arts_with_c = |path: &std::path::Path, hash: u64| {
+            let file = lean_types::init::system::file_path::FilePath::mk(LString::new(
+                &path.display().to_string(),
+            ));
+            let c = crate::build::common::artifact(
+                crate::config::artifact::artifact_with_ext(hash, LString::new("c")),
+                file,
+                LString::new(&path.display().to_string()),
+                crate::build::trace::mtime_zero(),
+            );
+            let fields: [Obj; 9] =
+                std::array::from_fn(|i| if i == 6 { c.clone() } else { Obj::boxed(0) });
+            Obj::new_ctor(0, fields, 1).u8(0, 0).finish()
+        };
+        let absent = dir.join("Absent.c");
+        assert!(super::c_file(&arts_with_c(&absent, 0)).is_none());
+        let written = dir.join("Written.c");
+        std::fs::write(&written, "/* C */").unwrap();
+        assert!(super::c_file(&arts_with_c(&written, 7)).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
