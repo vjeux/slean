@@ -4635,7 +4635,7 @@ fn expr_depends_on_t(
     e: Expr,
     fvar_id: lean_types::lean::expr::FVarId,
 ) -> Result<bool> {
-    crate::meta::expr_def_eq::expr_depends_on(m.inner_mut(), &e, &fvar_id)
+    crate::meta::depends_on::expr_depends_on(m.inner_mut(), &e, &fvar_id)
 }
 
 /// `localDeclDependsOn localDecl fvarId generalizeNondepLet`, on the state's metavariable context

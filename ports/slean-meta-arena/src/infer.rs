@@ -585,6 +585,17 @@ fn takes_names<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
 /// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
 /// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
 /// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches.
+/// `forallBoundedTelescope (← inferType aux) numAlts`'s variables (`reduceMatcher?`'s
+/// alternatives, named by the generator): the telescope's own, outside any local context.
+pub fn matcher_alternatives<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    aux: ExprId,
+    num_alts: usize,
+) -> R<Vec<ExprId>> {
+    let ty = infer_type(chk, aux)?;
+    crate::assign::forall_bounded_telescope(chk, ty, num_alts)
+}
+
 pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alts: usize) -> R<()> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
         return Ok(());

@@ -70,6 +70,13 @@ enum Class {
     IsPropQuick = 11,
     IsProofQuick = 12,
     IsTypeQuick = 13,
+    UnfoldDefinition = 14,
+    ReduceRecMatcher = 15,
+    ReduceMatcher = 16,
+    ReduceProj = 17,
+    ReduceNat = 18,
+    UnfoldProjInst = 19,
+    CheckedAssign = 20,
 }
 
 impl Class {
@@ -92,6 +99,16 @@ impl Class {
     }
 }
 
+/// An argument of a native question on a term ([`Want::NativeTerm`]).
+#[derive(Clone, Copy)]
+enum NativeArg<'a> {
+    None,
+    /// `unfoldDefinition?`'s `ignoreTransparency`.
+    Flag(bool),
+    /// `checkedAssign`'s value (the question's term is the metavariable).
+    Value(&'a Expr),
+}
+
 /// What a native question asks.
 enum Want<'a> {
     /// The native engine answers `isDefEq input other` for Meta ([`is_def_eq_native`]).
@@ -103,7 +120,7 @@ enum Want<'a> {
     Check(&'a Expr),
     /// The native engine runs `Meta.whnf` or `Meta.whnfCore` (selected by `Class`) for Meta;
     /// `other` is `input`.
-    NativeTerm(&'a Expr),
+    NativeTerm(&'a Expr, NativeArg<'a>),
     /// The native engine runs `kabstract input other occs` for Meta ([`kabstract`]).
     KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
 }
@@ -126,7 +143,7 @@ enum Promotion {
     Rewritten(Box<(WriteBack, Rewritten)>),
     /// A native term reduction ([`Want::NativeTerm`]): optional write-back and reduced term
     /// (`None` when the term was unchanged so the caller returns its input `Expr` with zero alloc).
-    Term(Box<(Option<WriteBack>, Option<Expr>)>),
+    Term(Box<(Option<WriteBack>, Option<Expr>, u8)>),
     /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
     /// abstracted term.
     Abstracted(Box<(WriteBack, Expr)>),
@@ -309,7 +326,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 14]> = std::sync::Mutex::new([
+static STATS: std::sync::Mutex<[Stats; 21]> = std::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -324,9 +341,16 @@ static STATS: std::sync::Mutex<[Stats; 14]> = std::sync::Mutex::new([
     Stats::new("isPropQuick"),
     Stats::new("isProofQuick"),
     Stats::new("isTypeQuick"),
+    Stats::new("unfoldDefinition?"),
+    Stats::new("reduceRecMatcher?"),
+    Stats::new("reduceMatcher?"),
+    Stats::new("reduceProj?"),
+    Stats::new("reduceNat?"),
+    Stats::new("unfoldProjInst?"),
+    Stats::new("checkedAssign"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 14]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 21]) -> T) -> T {
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -2358,10 +2382,10 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     /// Meta's `unfoldDefinition?` where it is not the kernel's delta: smart unfolding (the
-    /// `_sunfold` body, kept only when `smartUnfoldingReduce?` reduces its marked matches; a
-    /// constant alone with a `_sunfold` body does not unfold), and a matcher, which delta never
-    /// unfolds (`whnfCore` reduces it). Not mirrored: the structural recursion argument check
-    /// (`getStructuralRecArgPos?`) and `unfoldProjInstWhenInstances?`.
+    /// `_sunfold` body, kept only when `smartUnfoldingReduce?` reduces its marked matches and the
+    /// structural recursion's argument reduces to a constructor; a constant alone with a
+    /// `_sunfold` body does not unfold), a matcher, which delta never unfolds (`whnfCore` reduces
+    /// it), and `unfoldProjInstWhenInstances?` for a head the transparency does not unfold.
     fn delta(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
@@ -3486,7 +3510,7 @@ fn smart_unfolding_reduce(
     e: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
     match chk.st.expr_view(e) {
-        TExprView::Let(n, t, v, b, _) => {
+        TExprView::Let(n, t, v, b, nondep) => {
             let Some(v) = smart_unfolding_reduce(chk, v)? else {
                 return Ok(None);
             };
@@ -3495,7 +3519,14 @@ fn smart_unfolding_reduce(
             let Some(r) = smart_unfolding_reduce(chk, body)? else {
                 return Ok(None);
             };
-            Ok(Some(chk.mk_binding(&[x], r, true, false)))
+            // `mapLetDecl (nondep := nondep)`, `mkLetFVars (usedLetOnly := true)`: a `let` or a
+            // `have` as the original, dropped where the body does not use it.
+            let r = chk.abstract_fvars(r, &[x]);
+            Ok(Some(if chk.has_loose_bvar(r, 0) {
+                chk.st.mk_let(n, t, v, r, nondep)
+            } else {
+                chk.lower_loose_bvars(r, 1, 1)
+            }))
         }
         TExprView::Lam(..) => {
             let mut xs = Vec::new();
@@ -3553,7 +3584,7 @@ fn smart_unfolding_reduce_match(
     let Some(info) = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
         return Ok(None);
     };
-    let r = match reduce_matcher_core(chk, f, &args, &info)? {
+    let r = match reduce_matcher_core(chk, f, &args, &info, false)? {
         Matched::Reduced(r) => r,
         // `goMatch`'s `.stuck e'`: the pending instance problem it is stuck on resolved
         // (`synthPending`), the match is tried again.
@@ -3566,7 +3597,7 @@ fn smart_unfolding_reduce_match(
             }
             return smart_unfolding_reduce_match(chk, e);
         }
-        Matched::Not => return Ok(None),
+        Matched::Not | Matched::Partial => return Ok(None),
     };
     let r = head_beta(chk, r);
     if let Some(alt) = annotation(chk, N_SUNFOLD_MATCH_ALT.get(), r) {
@@ -3581,6 +3612,8 @@ enum Matched {
     Reduced(ExprId),
     Stuck(ExprId),
     Not,
+    /// Applied to fewer than its parameters, motive, discriminants and alternatives.
+    Partial,
 }
 
 /// `reduceMatcher? e` on the checker, `e` the application of the matcher `f` to `args`: the
@@ -3595,18 +3628,21 @@ fn reduce_matcher(
     args: &[ExprId],
     info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
 ) -> slean_kernel::R<Option<ExprId>> {
-    Ok(match reduce_matcher_core(chk, f, args, info)? {
+    Ok(match reduce_matcher_core(chk, f, args, info, false)? {
         Matched::Reduced(r) => Some(r),
-        Matched::Stuck(_) | Matched::Not => None,
+        Matched::Stuck(_) | Matched::Not | Matched::Partial => None,
     })
 }
 
-/// [`reduce_matcher`], telling a stuck matcher from one that does not apply.
+/// [`reduce_matcher`], telling a stuck matcher from one that does not apply. With `faithful`, a
+/// stuck matcher's term is Meta's: the alternatives' variables are the telescope's own (named by
+/// the generator, outside any local context, as Meta's escape `forallBoundedTelescope`).
 fn reduce_matcher_core(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     args: &[ExprId],
     info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    faithful: bool,
 ) -> slean_kernel::R<Matched> {
     use crate::meta::basic::TransparencyMode as T;
     let small = |n: &lean_obj::Nat| n.to_small().unwrap_or(usize::MAX);
@@ -3616,7 +3652,7 @@ fn reduce_matcher_core(
     let num_alts = info.alt_infos().len();
     let prefix = num_params + 1 + num_discrs;
     if args.len() < prefix.saturating_add(num_alts) {
-        return Ok(Matched::Not);
+        return Ok(Matched::Partial);
     }
     // The matcher's type and value at its universe levels (closed terms, kept for the session).
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
@@ -3694,6 +3730,9 @@ fn reduce_matcher_core(
             let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
             return Ok(Matched::Reduced(head_beta(chk, res)));
         }
+        if faithful {
+            return stuck_with_telescope(chk, aux, num_alts, t, at_matcher);
+        }
         return Ok(Matched::Stuck(r));
     }
     // `inferType auxApp` (`inferAppType`): the type's first `prefix` binders instantiated by the
@@ -3752,6 +3791,25 @@ fn reduce_matcher_core(
             return Ok(Matched::Reduced(head_beta(chk, res)));
         }
     }
+    if faithful {
+        return stuck_with_telescope(chk, aux, num_alts, t, at_matcher);
+    }
+    Ok(Matched::Stuck(r))
+}
+
+/// `reduceMatcher?`'s `.stuck auxApp` as Meta builds it: `auxApp`'s type opened for the
+/// alternatives (`forallBoundedTelescope`, its variables named by the generator) and the
+/// application to them reduced (`whnfMatcher`).
+fn stuck_with_telescope(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    aux: ExprId,
+    num_alts: usize,
+    t: crate::meta::basic::TransparencyMode,
+    at_matcher: bool,
+) -> slean_kernel::R<Matched> {
+    let hs = slean_meta_arena::infer::matcher_alternatives(chk, aux, num_alts)?;
+    let app = chk.st.mk_apps(aux, &hs);
+    let r = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))?;
     Ok(Matched::Stuck(r))
 }
 
@@ -4160,8 +4218,8 @@ fn native_term(
     class: Class,
     e: &Expr,
 ) -> crate::meta::imports::MetaResult<Expr> {
-    match native_question(m, class, e)? {
-        Ok(t) => Ok(t),
+    match native_question(m, class, e, NativeArg::None)? {
+        Ok((_, t)) => Ok(t),
         Err(_) => declined(m, class, "an answer that is not a term"),
     }
 }
@@ -4172,7 +4230,7 @@ fn native_answer(
     class: Class,
     e: &Expr,
 ) -> crate::meta::imports::MetaResult<bool> {
-    match native_question(m, class, e)? {
+    match native_question(m, class, e, NativeArg::None)? {
         Err(b) => Ok(b == 1),
         Ok(_) => declined(m, class, "an answer that is a term"),
     }
@@ -4183,14 +4241,15 @@ fn native_question(
     m: &mut MetaM<'_>,
     class: Class,
     e: &Expr,
-) -> crate::meta::imports::MetaResult<Result<Expr, u8>> {
+    arg: NativeArg<'_>,
+) -> crate::meta::imports::MetaResult<Result<(u8, Expr), u8>> {
     let prev_eff = NATIVE_EFFECTS.with(|c| c.borrow_mut().take());
     let prev_reads = NATIVE_READS.with(|r| r.replace(0));
     let out = shadow_at(
         m,
         class,
         e,
-        Want::NativeTerm(e),
+        Want::NativeTerm(e, arg),
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
@@ -4202,7 +4261,7 @@ fn native_question(
     });
     match out {
         Some(Promotion::Term(boxed)) => {
-            let (wb, term) = *boxed;
+            let (wb, term, tag) = *boxed;
             synth_shadow::record_search_deps(m.inner_mut(), reads)?;
             synth_shadow::LeanTiers::flush_kept(m)?;
             meta_tiers::MetaTiers::flush_kept(m);
@@ -4211,7 +4270,7 @@ fn native_question(
                 Some(wb) => apply_write_back(m, None, wb),
                 None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
             }
-            Ok(Ok(term.unwrap_or_else(|| e.clone())))
+            Ok(Ok((tag, term.unwrap_or_else(|| e.clone()))))
         }
         Some(Promotion::Truth(b, wb)) => {
             synth_shadow::record_search_deps(m.inner_mut(), reads)?;
@@ -4238,7 +4297,7 @@ fn native_question(
             meta_tiers::MetaTiers::flush_kept(m);
             flush_native_effects(m, eff)?;
             advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
-            throw_infer(m, *t).map(Ok)
+            throw_infer(m, *t).map(|t| Ok((0, t)))
         }
         Some(Promotion::Fallback(why)) => {
             flush_native_effects(m, eff)?;
@@ -4290,8 +4349,8 @@ pub fn type_former_type_level_native(
     m: &mut MetaM<'_>,
     ty: &Expr,
 ) -> crate::meta::imports::MetaResult<Option<Level>> {
-    match native_question(m, Class::TypeFormerTypeLevel, ty)? {
-        Ok(s) => match s.view() {
+    match native_question(m, Class::TypeFormerTypeLevel, ty, NativeArg::None)? {
+        Ok((_, s)) => match s.view() {
             ExprView::Sort { u } => Ok(Some(u.clone())),
             _ => declined(
                 m,
@@ -4301,6 +4360,154 @@ pub fn type_former_type_level_native(
         },
         Err(_) => Ok(None),
     }
+}
+
+/// `reduceRecMatcher? e` (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`) on the checker: a matcher
+/// application reduced (`reduceMatcher?`), else one step of a recursor's, `Quot`'s or an
+/// auxiliary definition's (`isAuxDef`) reduction at its head.
+fn reduce_rec_matcher(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    use slean_meta_arena::ctx::ReduceCtx as _;
+    let mut x = e;
+    while let TExprView::MData(_, y) = chk.st.expr_view(x) {
+        x = y;
+    }
+    if !matches!(chk.st.expr_view(x), TExprView::App(..)) {
+        return Ok(None);
+    }
+    MetaCtx::reduce_app(chk, x)
+}
+
+/// `reduceMatcher? e` on the checker: the reduced alternative (tag 0) or the stuck term (tag 1),
+/// else not a matcher (0) or a partial application (1).
+fn reduce_matcher_question(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> slean_kernel::R<Result<(u8, ExprId), u8>> {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
+        return Ok(Err(0));
+    };
+    let name = chk.ctx.name_obj(&chk.st, c);
+    let Some(info) = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
+        return Ok(Err(0));
+    };
+    Ok(match reduce_matcher_core(chk, f, &args, &info, true)? {
+        Matched::Reduced(r) => Ok((0, r)),
+        Matched::Stuck(r) => Ok((1, r)),
+        Matched::Not => Err(0),
+        Matched::Partial => Err(1),
+    })
+}
+
+/// `reduceProj? e` on the checker: a projection of a term that reduces (`whnf`) to a constructor
+/// application, its field (`projectCore?`).
+fn reduce_proj_question(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    let TExprView::Proj(_, i, x) = chk.st.expr_view(e) else {
+        return Ok(None);
+    };
+    let w = chk.whnf(x)?;
+    Ok(project_core(chk, w, i))
+}
+
+/// A native question on `e` that answers `some` term or `none` (spec 027 FR42).
+fn native_option(
+    m: &mut MetaM<'_>,
+    class: Class,
+    e: &Expr,
+    arg: NativeArg<'_>,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    match native_question(m, class, e, arg)? {
+        Ok((_, t)) => Ok(Some(t)),
+        Err(_) => Ok(None),
+    }
+}
+
+/// spec 027 FR42: Meta's `unfoldDefinition? (ignoreTransparency := ignore) e` answered natively.
+pub fn unfold_definition_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    ignore: bool,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    native_option(m, Class::UnfoldDefinition, e, NativeArg::Flag(ignore))
+}
+
+/// spec 027 FR42: Meta's `reduceRecMatcher? e` answered natively.
+pub fn reduce_rec_matcher_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    native_option(m, Class::ReduceRecMatcher, e, NativeArg::None)
+}
+
+/// spec 027 FR42: Meta's `reduceProj? e` answered natively.
+pub fn reduce_proj_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    native_option(m, Class::ReduceProj, e, NativeArg::None)
+}
+
+/// spec 027 FR42: Meta's `reduceNat? e` answered natively.
+pub fn reduce_nat_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    native_option(m, Class::ReduceNat, e, NativeArg::None)
+}
+
+/// spec 027 FR42: Meta's `unfoldProjInst? e` answered natively.
+pub fn unfold_proj_inst_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    native_option(m, Class::UnfoldProjInst, e, NativeArg::None)
+}
+
+/// spec 027 FR42: Meta's `MVarId.checkedAssign id val` (`checkedAssignImpl`,
+/// `@[export lean_checked_assign]`) answered natively: `val`, as `checkAssignment` fixes it,
+/// assigned to `id` when the check succeeds.
+pub fn checked_assign_native(
+    m: &mut MetaM<'_>,
+    id: &MVarId,
+    val: &Expr,
+) -> crate::meta::imports::MetaResult<bool> {
+    let x = Expr::mvar(id.clone());
+    match native_question(m, Class::CheckedAssign, &x, NativeArg::Value(val))? {
+        Err(b) => Ok(b == 1),
+        Ok(_) => declined(m, Class::CheckedAssign, "an answer that is a term"),
+    }
+}
+
+/// [`checked_assign_native`] with its arguments owned, as the compiled entry takes them.
+pub fn checked_assign(
+    m: &mut MetaM<'_>,
+    id: MVarId,
+    val: Expr,
+) -> crate::meta::imports::MetaResult<bool> {
+    checked_assign_native(m, &id, &val)
+}
+
+/// spec 027 FR42: Meta's `reduceMatcher? e` answered natively.
+pub fn reduce_matcher_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<lean_types::lean::meta::whnf::ReduceMatcherResult> {
+    use lean_types::lean::meta::whnf::ReduceMatcherResult as R;
+    Ok(
+        match native_question(m, Class::ReduceMatcher, e, NativeArg::None)? {
+            Ok((0, t)) => R::reduced(t),
+            Ok((_, t)) => R::stuck(t),
+            Err(0) => R::not_matcher(),
+            Err(_) => R::partial_app(),
+        },
+    )
 }
 
 /// Which quick approximation [`quick_native`] answers.
@@ -4325,7 +4532,7 @@ pub(crate) fn quick_native(
         QuickClass::Proof => Class::IsProofQuick,
         QuickClass::Type => Class::IsTypeQuick,
     };
-    match native_question(m, class, e)? {
+    match native_question(m, class, e, NativeArg::None)? {
         Err(0) => Ok(LBool::False),
         Err(1) => Ok(LBool::True),
         Err(_) => Ok(LBool::Undef),
@@ -4355,6 +4562,13 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::IsPropQuick => "isPropQuick",
         Class::IsProofQuick => "isProofQuick",
         Class::IsTypeQuick => "isTypeQuick",
+        Class::UnfoldDefinition => "unfoldDefinition?",
+        Class::ReduceRecMatcher => "reduceRecMatcher?",
+        Class::ReduceMatcher => "reduceMatcher?",
+        Class::ReduceProj => "reduceProj?",
+        Class::ReduceNat => "reduceNat?",
+        Class::UnfoldProjInst => "unfoldProjInst?",
+        Class::CheckedAssign => "checkedAssign",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -6587,7 +6801,7 @@ fn shadow_at(
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
     // Closed, mvar-free `whnf` / `whnfCore` calls (no `MVar`, no `FVar`, no custom `canUnfold?`)
     // skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`.
-    let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && !custom
         && !input.has_expr_mvar()
         && !input.has_level_mvar()
@@ -7349,7 +7563,7 @@ fn shadow_question_on(
     chk.ctx.dec.begin(lctx.clone(), Some(mctx.clone()));
     if matches!(
         want,
-        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
+        Want::Native(_) | Want::NativeTerm(..) | Want::Rewrite(..) | Want::KAbstract(..)
     ) {
         chk.ctx.dec.allow_foreign_fvars = true;
     }
@@ -7360,14 +7574,15 @@ fn shadow_question_on(
     }
     lap(0, &mut t);
     let other = match &want {
+        Want::NativeTerm(_, NativeArg::Value(v)) => v,
         Want::Native(out)
         | Want::Rewrite(out, ..)
         | Want::Check(out)
-        | Want::NativeTerm(out)
+        | Want::NativeTerm(out, _)
         | Want::KAbstract(out, _) => out,
     };
     let sides = match &want {
-        Want::NativeTerm(_) => chk
+        Want::NativeTerm(_, arg) if !matches!(arg, NativeArg::Value(_)) => chk
             .ctx
             .dec
             .expr(&mut chk.st, input.as_obj())
@@ -7400,9 +7615,9 @@ fn shadow_question_on(
     }
     let lazy_all = matches!(
         want,
-        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
+        Want::Native(_) | Want::NativeTerm(..) | Want::Rewrite(..) | Want::KAbstract(..)
     );
-    let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && chk.ctx.custom_can_unfold.is_none()
         && !chk.st.expr(id).has_mvar()
         && !chk.st.expr(id).has_fvar();
@@ -7660,7 +7875,7 @@ fn shadow_question_on(
             promotion,
         };
     }
-    if let Want::NativeTerm(_) = want {
+    if let Want::NativeTerm(_, arg) = want {
         let prev_unfolds = if chk.ctx.diag_on {
             chk.unfolds.replace(Default::default())
         } else {
@@ -7673,27 +7888,46 @@ fn shadow_question_on(
             slean_meta_arena::defeq::LB::True => Err(1),
             slean_meta_arena::defeq::LB::Undef => Err(2),
         };
-        let res: Result<Result<ExprId, u8>, _> = match class {
-            Class::Level => inf::get_level(chk, id).map(|l| Ok(chk.st.mk_sort(l))),
+        let some = |r: Option<ExprId>| r.map(|r| (0, r)).ok_or(0);
+        let res: Result<Result<(u8, ExprId), u8>, _> = match class {
+            Class::Level => inf::get_level(chk, id).map(|l| Ok((0, chk.st.mk_sort(l)))),
             Class::IsProp => inf::is_prop(chk, id).map(|b| Err(b as u8)),
             Class::IsProof => inf::is_proof(chk, id).map(|b| Err(b as u8)),
             Class::IsType => inf::is_type(chk, id).map(|b| Err(b as u8)),
             Class::IsTypeFormer => inf::is_type_former(chk, id).map(|b| Err(b as u8)),
             Class::TypeFormerTypeLevel => {
-                inf::type_former_type_level(chk, id).map(|l| l.map(|l| chk.st.mk_sort(l)).ok_or(0))
+                inf::type_former_type_level(chk, id).map(|l| some(l.map(|l| chk.st.mk_sort(l))))
             }
             Class::IsPropQuick => inf::is_prop_quick(chk, id).map(lb),
             Class::IsProofQuick => inf::is_proof_quick(chk, id).map(lb),
             Class::IsTypeQuick => inf::is_type_quick(chk, id).map(lb),
+            Class::UnfoldDefinition => {
+                // `unfoldDefinition? (ignoreTransparency := flag)`
+                chk.ctx.ignore_transparency = matches!(arg, NativeArg::Flag(true));
+                let r = slean_meta_arena::defeq::unfold_definition(chk, id);
+                chk.ctx.ignore_transparency = false;
+                r.map(some)
+            }
+            Class::ReduceRecMatcher => reduce_rec_matcher(chk, id).map(some),
+            Class::ReduceMatcher => reduce_matcher_question(chk, id),
+            Class::ReduceProj => reduce_proj_question(chk, id).map(some),
+            Class::ReduceNat => slean_meta_arena::offset::reduce_nat(chk, id).map(some),
+            Class::CheckedAssign => {
+                slean_meta_arena::checked_assign(chk, id, rid).map(|b| Err(b as u8))
+            }
+            Class::UnfoldProjInst => match chk.st.expr_view(chk.st.app_head(id)) {
+                TExprView::Const(c, _) => unfold_proj_inst(chk, id, c).map(some),
+                _ => Ok(Err(0)),
+            },
             Class::Whnf => {
                 // `whnfImp`'s own `withIncRecDepth` ran before the question, so the engine's
                 // outermost `whnf` is that frame: it may go one frame deeper than a `whnf` made
                 // inside another question, whose own frame is still to count.
                 chk.ctx.whnf_rec_budget = chk.ctx.whnf_rec_budget.saturating_add(1);
-                chk.whnf(id).map(Ok)
+                chk.whnf(id).map(|r| Ok((0, r)))
             }
-            Class::Infer => slean_meta_arena::infer::infer_type(chk, id).map(Ok),
-            _ => chk.whnf_core(id, false, false).map(Ok),
+            Class::Infer => slean_meta_arena::infer::infer_type(chk, id).map(|r| Ok((0, r))),
+            _ => chk.whnf_core(id, false, false).map(|r| Ok((0, r))),
         };
         if let Err(e) = &res {
             note_unknown_constant(chk, e);
@@ -7729,7 +7963,7 @@ fn shadow_question_on(
                     }
                 }
             }
-            Ok(Ok(out_id)) => {
+            Ok(Ok((tag, out_id))) => {
                 let a = &chk.ctx.arena;
                 let clean = a.engine_assigned().is_empty()
                     && a.engine_assigned_levels().is_empty()
@@ -7740,7 +7974,7 @@ fn shadow_question_on(
                 // A type is never its term's `None` ("unchanged").
                 let unchanged = out_id == id && !class.infer_family();
                 if unchanged && clean {
-                    Promotion::Term(Box::new((None, None)))
+                    Promotion::Term(Box::new((None, None, tag)))
                 } else {
                     let wb = if clean {
                         Ok(None)
@@ -7750,11 +7984,11 @@ fn shadow_question_on(
                     match wb {
                         Ok(wb) => {
                             if unchanged {
-                                Promotion::Term(Box::new((wb, None)))
+                                Promotion::Term(Box::new((wb, None, tag)))
                             } else {
                                 let mut memo = FxHashMap::default();
                                 match encode(chk, out_id, &mut memo) {
-                                    Some(expr) => Promotion::Term(Box::new((wb, Some(expr)))),
+                                    Some(expr) => Promotion::Term(Box::new((wb, Some(expr), tag))),
                                     None => Promotion::Fallback(
                                         "whnf: a term the encoding cannot express".into(),
                                     ),
@@ -9745,4 +9979,37 @@ fn hidden_by_exporting(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: 
     }
     let private = crate::env::environment::set_exporting(chk.ctx.env.clone(), false);
     crate::env::environment::find(&private, &n, false).is_some()
+}
+
+/// The compiled entries of Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean` that answer natively.
+pub mod exports {
+    use super::*;
+    use crate::meta::imports::MetaResult;
+
+    /// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`, spec 027 FR20).
+    #[lean_obj::lean_export("Lean.Meta.isExprDefEqAuxImpl", symbol = "lean_is_expr_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
+    pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+        super::is_def_eq_native(m, t, s)
+    }
+
+    /// `checkedAssignImpl mvarId val` (`@[export lean_checked_assign]`, spec 027 FR42).
+    #[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], boxed)]
+    pub fn checked_assign_impl(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<bool> {
+        super::checked_assign_native(m, &id, &val)
+    }
+}
+
+/// The closed constants of Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean` (spec 016): compiled
+/// Rust, each computed once, on first use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1___boxed" / 8;
+        pap fn p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__3___boxed" / 9;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM", module = "Lean.Meta.ExprDefEq")] pub c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm "Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM" = {
+        let v936_x_1 = obj(p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_3_boxed_0());
+        let v936_x_2 = obj(p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_1_boxed_0());
+        ctor(0, [v936_x_2.clone(), v936_x_1.clone()], 0).finish()
+    } }
 }

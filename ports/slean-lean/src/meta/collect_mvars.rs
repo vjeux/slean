@@ -99,7 +99,7 @@ fn mvar_dependencies_go(
     m.with_inc_rec_depth(|m| {
         let mdecl = m.get_mvar_decl(&mvar_id)?;
         add_mvars(m, mdecl.r#type(), include_delayed, s)?;
-        for ldecl in crate::meta::expr_def_eq::local_decls(mdecl.lctx()) {
+        for ldecl in crate::meta::depends_on::local_decls(mdecl.lctx()) {
             use crate::meta::basic::LocalDeclExt as _;
             add_mvars(m, ldecl.type_(), include_delayed, s)?;
             if let Some(val) = crate::data::vocab::local_context::value_q(&ldecl, false).get() {

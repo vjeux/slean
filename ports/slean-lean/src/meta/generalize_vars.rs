@@ -118,7 +118,7 @@ pub fn get_fvar_set_to_generalize(
     }
     let mut r: FVarIdSet = TreeSet::empty();
     let lctx = m.lctx().clone();
-    for decl in crate::meta::expr_def_eq::local_decls(&lctx) {
+    for decl in crate::meta::depends_on::local_decls(&lctx) {
         let id = crate::data::vocab::local_context::fvar_id(&decl);
         if forbidden.contains(cmp, &id) {
             continue;
@@ -134,7 +134,12 @@ pub fn get_fvar_set_to_generalize(
             acc.push(k.clone());
             acc
         });
-        if crate::meta::expr_def_eq::find_local_decl_depends_on(m, &decl, &members)? {
+        if crate::meta::depends_on::find_local_decl_depends_on(
+            m,
+            &decl,
+            &|x| members.contains(x),
+            true,
+        ) {
             r = r.insert(cmp, id.clone());
             s = s.insert(cmp, id);
         }

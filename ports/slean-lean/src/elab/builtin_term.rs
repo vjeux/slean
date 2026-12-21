@@ -1494,7 +1494,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     let body = slean_init::core_data::init::prelude::syntax_get_arg(stx, &n(3));
     let can_clear = (|| -> Result<bool> {
         if let Some(et) = expected_type_q.get().cloned() {
-            if crate::meta::expr_def_eq::expr_depends_on(m.inner_mut(), &et, &fvar_id)? {
+            if crate::meta::depends_on::expr_depends_on(m.inner_mut(), &et, &fvar_id)? {
                 return Ok(false);
             }
         }

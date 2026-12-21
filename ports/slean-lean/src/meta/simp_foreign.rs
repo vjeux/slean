@@ -497,8 +497,10 @@ pub(super) fn reduce_matcher(
         let r = crate::simp::main::with_simp_meta_config(sm, |sm| {
             crate::meta::whnf::reduce_matcher_q(sm.meta_m(), &eo)
         })?;
-        let r = match r {
-            crate::meta::whnf::ReduceMatcherResult::Reduced(x) => Some(x),
+        let r = match r.view() {
+            lean_types::lean::meta::whnf::ReduceMatcherResultView::Reduced { val } => {
+                Some(val.clone())
+            }
             _ => None,
         };
         Ok(lean_types::Option::from_option(r).into_obj())

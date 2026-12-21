@@ -626,7 +626,7 @@ pub fn infer_rec_arg_pos(
                     for r in &rec_arg_infos {
                         for ind_param in r.ind_group_inst().params().iter() {
                             for y in to_erase.iter() {
-                                if crate::meta::expr_def_eq::expr_depends_on(m, ind_param, y)? {
+                                if crate::meta::depends_on::expr_depends_on(m, ind_param, y)? {
                                     let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(fvar_id, y));
                                     let msg = if is_fvar_of {
                                         c(

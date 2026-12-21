@@ -1382,6 +1382,26 @@ fn instantiate_forall<C: ArenaCtx>(
     Ok(Some(t))
 }
 
+/// `MVarId.checkedAssign mvar v` (Lean v4.36.0 `src/Lean/Meta/ExprDefEq.lean`,
+/// `checkedAssignImpl`): `v`, as `checkAssignment` fixes it, assigned to the unassigned `mvar`
+/// when the check succeeds.
+pub fn checked_assign<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, v: ExprId) -> R<bool> {
+    crate::ensure_mvar(chk, mvar);
+    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
+        return decline("checkedAssign: a metavariable the question did not decode");
+    };
+    if chk.ctx.mctx().value(mvar).is_some() {
+        return decline("checkedAssign: an assigned metavariable");
+    }
+    match check_assignment(chk, idx, mvar, &[], v)? {
+        Checked::Ok(v) => {
+            chk.ctx.mctx_mut().assign(mvar, v);
+            Ok(true)
+        }
+        Checked::Fail => Ok(false),
+    }
+}
+
 /// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders,
 /// when the value checks.
 fn assign_const<C: ArenaCtx>(

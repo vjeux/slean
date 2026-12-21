@@ -474,9 +474,7 @@ pub fn is_subst_candidate(
         return Ok(false);
     };
     // `exprDependsOn rhs fvarId`.
-    Ok(!crate::meta::expr_def_eq::expr_depends_on(
-        m, &rhs, fvar_id,
-    )?)
+    Ok(!crate::meta::depends_on::expr_depends_on(m, &rhs, fvar_id)?)
 }
 
 // ---------------------------------------------------------------------------------------------

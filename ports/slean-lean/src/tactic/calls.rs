@@ -336,7 +336,7 @@ pub fn local_decl_depends_on(m: &mut MetaM<'_>, d: &LocalDecl, fvar: &FVarId) ->
 
 /// `exprDependsOn e fvarId`.
 pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> MetaResult<bool> {
-    crate::meta::expr_def_eq::expr_depends_on(m, e, fvar)
+    crate::meta::depends_on::expr_depends_on(m, e, fvar)
 }
 
 /// `lctx.erase fvarId`.
@@ -577,7 +577,7 @@ pub fn find_mvar_decl(
 
 /// `mvarId.checkedAssign val`: assigns unless the occurs check or the local context forbids it.
 pub fn checked_assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) -> MetaResult<bool> {
-    crate::meta::expr_def_eq::exports::checked_assign_impl(m, id.clone(), val)
+    crate::meta::whnf_shadow::checked_assign(m, id.clone(), val)
 }
 
 /// `getMVars e`: the unassigned metavariables of `e`.
@@ -1046,7 +1046,7 @@ pub fn mvar_kind(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MetavarKind> {
 
 /// `occursCheck mvarId e`: whether `e` is free of `mvarId` (through assignments).
 pub fn occurs_check(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<bool> {
-    Ok(crate::meta::expr_def_eq::occurs_check(m, mvar_id, e))
+    Ok(crate::meta::depends_on::occurs_check(m, mvar_id, e))
 }
 
 /// `e.hasLooseBVar i`.

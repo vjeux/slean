@@ -204,7 +204,7 @@ pub(crate) mod typed {
 
     /// `occursCheck mvarId e`.
     pub(super) fn occurs_check(m: &mut TermM<'_>, id: &MVarId, e: &Expr) -> bool {
-        crate::meta::expr_def_eq::occurs_check(m.inner(), id, e)
+        crate::meta::depends_on::occurs_check(m.inner(), id, e)
     }
 
     /// `getDelayedMVarRoot mvarId`: through the delayed assignments' pending metavariables.

@@ -18,6 +18,7 @@
 #![warn(missing_docs)]
 
 mod assign;
+pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
 pub mod corpus;

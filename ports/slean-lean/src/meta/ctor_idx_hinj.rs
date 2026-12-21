@@ -60,7 +60,7 @@ fn with_primed_names<T>(
     k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
     let mut lctx = m.lctx().clone();
-    for decl in crate::meta::expr_def_eq::local_decls(&lctx.clone()) {
+    for decl in crate::meta::depends_on::local_decls(&lctx.clone()) {
         let id = crate::data::vocab::local_context::fvar_id(&decl);
         if xs
             .iter()

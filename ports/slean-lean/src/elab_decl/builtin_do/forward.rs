@@ -157,7 +157,7 @@ pub fn try_elab_forward_app_q(
         k.into_obj(),
     )?);
     let mvar_id = crate::data::vocab::expr::mvar_id_bang(&forwarded);
-    if !crate::meta::expr_def_eq::exports::checked_assign_impl(dm::meta(m), mvar_id, lifted_body)? {
+    if !crate::meta::whnf_shadow::checked_assign(dm::meta(m), mvar_id, lifted_body)? {
         return crate::elab_decl::do_::basic::throw_error(
             m,
             text("the lifted body's type does not match the wrapper's body slot type"),

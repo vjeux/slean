@@ -664,7 +664,7 @@ pub fn to_inductive(
         };
         let gs_len = gs.len();
         m.with_mvar_context(&mvar2, |m| {
-            let fvar_ids: Vec<FVarId> = crate::meta::expr_def_eq::local_decls(&m.lctx())
+            let fvar_ids: Vec<FVarId> = crate::meta::depends_on::local_decls(&m.lctx())
                 .iter()
                 .map(|d| crate::data::vocab::local_context::fvar_id(d))
                 .collect();

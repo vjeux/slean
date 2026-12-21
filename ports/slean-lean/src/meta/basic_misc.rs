@@ -397,11 +397,12 @@ pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResu
             .get()
             .cloned()
         {
-            if crate::meta::expr_def_eq::find_local_decl_depends_on(
+            if crate::meta::depends_on::find_local_decl_depends_on(
                 m,
                 &other,
-                std::slice::from_ref(fvar_id),
-            )? {
+                &|x| x == fvar_id,
+                true,
+            ) {
                 return Ok(true);
             }
         }

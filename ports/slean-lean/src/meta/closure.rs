@@ -628,7 +628,7 @@ pub fn mk_value_type_closure(
     value: &Expr,
     zeta_delta: bool,
 ) -> MetaResult<ValueTypeClosure> {
-    let has_let_decls = crate::meta::expr_def_eq::local_decls(m.lctx())
+    let has_let_decls = crate::meta::depends_on::local_decls(m.lctx())
         .iter()
         .any(|d| crate::data::vocab::local_context::is_let(d, false));
     let mut cl = Cl {

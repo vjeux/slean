@@ -574,7 +574,7 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
         let ty = m.infer_type(s.clone())?;
         let nat = Expr::r#const(N_NAT.get().clone(), List::nil());
         if m.with_new_mctx_depth(false, |m| {
-            crate::meta::expr_def_eq::is_expr_def_eq_aux_impl(m, ty, nat)
+            crate::meta::whnf_shadow::is_def_eq_native(m, ty, nat)
         })? {
             x(m)
         } else {
@@ -584,7 +584,7 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
     let is_def_eq = |m: &mut MetaM<'_>, a: Expr, b: Expr| -> MetaResult<u8> {
         if_nat_expr(m, &mut |m| {
             Ok(
-                if crate::meta::expr_def_eq::is_expr_def_eq_aux_impl(m, a.clone(), b.clone())? {
+                if crate::meta::whnf_shadow::is_def_eq_native(m, a.clone(), b.clone())? {
                     LTRUE
                 } else {
                     LFALSE

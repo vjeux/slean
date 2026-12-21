@@ -54,7 +54,6 @@ pub mod eqns;
 pub mod eqns_startup;
 pub mod eval;
 pub mod exact_index;
-pub mod expr_def_eq;
 pub mod expr_match;
 pub mod fixed_params;
 pub mod for_each_expr;

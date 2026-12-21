@@ -516,7 +516,7 @@ pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
 pub fn depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> R<bool> {
     // Directly on the state's metavariable context (the monad-generic entry ran a `MetaM` action
     // through the `Monad` dictionary per call).
-    crate::meta::expr_def_eq::expr_depends_on(m, e, fvar)
+    crate::meta::depends_on::expr_depends_on(m, e, fvar)
 }
 
 /// `(← getEnv).find? n`.

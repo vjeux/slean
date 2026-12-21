@@ -1464,7 +1464,7 @@ pub(crate) fn with_duplicable_cont_r(
                     },
                 )
             })?;
-            if !crate::meta::expr_def_eq::exports::checked_assign_impl(
+            if !crate::meta::whnf_shadow::checked_assign(
                 dm::meta(m),
                 mvar_id.clone(),
                 join_rhs.clone(),

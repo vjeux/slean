@@ -80,7 +80,7 @@ pub fn lhs_depends_on(m: &mut MetaM<'_>, ty: &Expr, fvar_id: &FVarId) -> Res<boo
             Some(p) => p.snd().fst().clone(),
             None => ty,
         };
-        crate::meta::expr_def_eq::expr_depends_on(m, &e, fvar_id)
+        crate::meta::depends_on::expr_depends_on(m, &e, fvar_id)
     })
 }
 
@@ -622,7 +622,7 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
                 eliminated.push(fvar_id.clone());
                 ty = crate::data::vocab::expr2::replace_fvar_id(&ty, fvar_id, &rhs);
             } else if eliminated.iter().any(|f| f.key_eq(&y_id)) {
-                if crate::meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                if crate::meta::depends_on::expr_depends_on(m, &ty, &y_id)? {
                     ty = crate::sym::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
                         m,
                         std::slice::from_ref(y),
@@ -637,7 +637,7 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
                 {
                     let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
                     if m.is_def_eq(lhs.clone(), rhs.clone())? {
-                        if !crate::meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                        if !crate::meta::depends_on::expr_depends_on(m, &ty, &y_id)? {
                             continue;
                         } else if !lhs_depends_on(m, &ty, &y_id)? {
                             let refl = crate::meta::app_builder::exports::mk_eq_refl(m, lhs)?;

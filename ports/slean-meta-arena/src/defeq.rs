@@ -149,10 +149,7 @@ fn full_reduction(mut cfg: Config) -> Config {
 
 /// `unfoldDefinition? e`: the value applied to the arguments, `betaRev` with zeta
 /// (`deltaBetaDefinition`).
-pub(crate) fn unfold_definition<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-) -> R<Option<ExprId>> {
+pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     use crate::ctx::Delta;
     match C::delta(chk, e)? {
         // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the

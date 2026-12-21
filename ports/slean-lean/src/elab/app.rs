@@ -239,7 +239,7 @@ pub fn find_named_arg_depends_on_q(
                     let ty = crate::data::vocab::expr2::cleanup_annotations(
                         crate::data::vocab::local_context::ty(&decl),
                     );
-                    if crate::meta::expr_def_eq::expr_depends_on(m, &ty, &curr_id)? {
+                    if crate::meta::depends_on::expr_depends_on(m, &ty, &curr_id)? {
                         return Ok(LOption::some(arg).into_obj());
                     }
                     named.retain(|a| !name_beq(a.name(), &user_name));

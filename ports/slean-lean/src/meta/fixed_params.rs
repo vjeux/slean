@@ -523,7 +523,7 @@ pub fn get_param_rev_deps(
                     m,
                     xs.get(j).cloned().expect("in range"),
                 )?;
-                if crate::meta::expr_def_eq::expr_depends_on(m, &ty, &fvar_id)? {
+                if crate::meta::depends_on::expr_depends_on(m, &ty, &fvar_id)? {
                     deps.push(Nat::from_u64(j as u64));
                 }
             }

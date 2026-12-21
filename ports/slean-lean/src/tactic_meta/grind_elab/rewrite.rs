@@ -161,7 +161,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
             if crate::data::util::sorry::has_synthetic_sorry(&heq) {
                 return crate::tactic_meta::grind_elab::runtime::throw_abort_tactic();
             }
-            if !crate::meta::expr_def_eq::occurs_check(meta(t), &gid, &heq) {
+            if !crate::meta::depends_on::occurs_check(meta(t), &gid, &heq) {
                 return crate::tactic_meta::grind_elab::runtime::throw_error_at(
                     t,
                     &term_stx,

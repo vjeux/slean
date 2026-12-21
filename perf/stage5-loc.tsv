@@ -3,9 +3,9 @@
 # directory grows only by code moved from another, on a `Stage5-move:` line of a commit message;
 # the total never) or raises a ceiling. A deletion lowers them: `cargo xtask stage5-ratchet --write`.
 path	ceiling
-ports/slean-lean/src	969623
+ports/slean-lean/src	953686
 ports/slean-lean/src/elab	146974
-ports/slean-lean/src/meta	81835
+ports/slean-lean/src/meta	79815
 ports/slean-lean/src/grind	81848
 ports/slean-lean/src/sym	75621
 ports/slean-lean/src/tactic	67698

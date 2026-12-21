@@ -162,7 +162,7 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         let mut var_names: Vec<Name> = Vec::new();
         let mut prev_type: Option<Expr> = None;
         let mut fmt = Format::nil();
-        let decls: Vec<LocalDecl> = crate::meta::expr_def_eq::local_decls(&lctx);
+        let decls: Vec<LocalDecl> = crate::meta::depends_on::local_decls(&lctx);
         for local_decl in decls {
             if (!pp_aux_decls && crate::data::vocab::local_context::is_aux_decl(&local_decl))
                 || (!pp_impl_detail_hyps

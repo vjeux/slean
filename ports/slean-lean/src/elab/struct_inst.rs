@@ -3311,7 +3311,7 @@ fn synth_opt_param_fields_body(
                     field_type.clone(),
                     selected_type.clone(),
                 )? {
-                    if crate::meta::expr_def_eq::exports::checked_assign_impl(
+                    if crate::meta::whnf_shadow::checked_assign(
                         meta,
                         mvar_id,
                         selected_val.clone(),
