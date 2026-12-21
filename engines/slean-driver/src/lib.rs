@@ -338,6 +338,14 @@ pub fn main() {
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
         std::process::exit(lake_worker::main());
     }
+    // spec 031 FR66: a `lean` without the worker (not Linux, or without slean's runtime) says so,
+    // and its `lake build` runs each module in a `lean` of its own (GitHub #2: asked anyway, macOS
+    // printed lean's usage).
+    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
+    if args.get(1).is_some_and(|a| a == "--lake-worker") {
+        println!("unsupported");
+        std::process::exit(0);
+    }
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == "--worker") {
         let rest: Vec<String> = args[1..]
