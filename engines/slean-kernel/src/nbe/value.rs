@@ -7,7 +7,7 @@
 
 use slean_term::*;
 
-pub(crate) use super::arena::{EnvId, NO_UNFOLD, V};
+pub(crate) use super::arena::{CHEAP, EnvId, NO_UNFOLD, V};
 
 /// A universe level substitution id; [`Sub::ID`] is the identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -107,7 +107,8 @@ pub(crate) fn mix2(x: u64, y: u64) -> u64 {
 /// Results cached on a value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Memo {
-    /// `whnf_core`.
+    /// `whnf_core`: its full form, `V::NONE` if not found, [`CHEAP`] if a comparison met the value
+    /// first.
     pub whnf_core: V,
     /// `whnf`.
     pub whnf: V,

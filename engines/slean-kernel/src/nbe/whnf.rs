@@ -20,13 +20,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Lean's `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
     /// structure of a projection is brought to `whnf`.
     #[inline(always)]
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
         let m = self.memo(v).whnf_core;
-        if !m.is_none() {
+        if m.is_value() {
             return Ok(m);
         }
         self.whnf_core_fill(v)
@@ -38,8 +37,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn whnf_core_fill(&mut self, v: V) -> R<V> {
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
-        self.memo_mut(v).whnf_core = r;
+        self.set_whnf_core(v, r);
         Ok(r)
+    }
+
+    /// Records `r`, the full `whnf_core` of `v`. A comparison that met `v` stopped at a projection
+    /// ([`CHEAP`]) would now meet `r`: what it found is asked again ([`Vk::turn`]).
+    fn set_whnf_core(&mut self, v: V, r: V) {
+        let m = self.memo_mut(v);
+        let met = m.whnf_core == CHEAP;
+        m.whnf_core = r;
+        if met && r != v {
+            self.turn += 1;
+        }
     }
 
     /// Lean's `whnf_core` with `cheap_proj` (spec 014 FR37), as definitional equality reduces a side:
@@ -47,17 +57,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `a.i =?= b.i` compares `a` with `b` before it unfolds either. (A recursor's major premise is
     /// brought to `whnf`: Lean's `cheap_rec` is never set.)
     ///
-    /// It is a function of the value alone: [`Memo::whnf_core`](super::value::Memo), whose
-    /// structures were unfolded, answers only for a value it left as it was. (Lean's own cache of
-    /// full results answers here too, but it lives for one declaration, and a session's memos for
-    /// many: read here, they would make a verdict depend on the declarations checked before.)
+    /// A value the declaration has reduced in full is its full form here too (spec 014 FR85): Lean's
+    /// one cache of `whnf_core`, which full reductions fill, answers in both modes.
     #[inline(always)]
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
-        if !self.may_reduce_at_head(v) || self.memo(v).whnf_core == v {
+        if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
-        if let Some(&(r, left)) = self.cheap_core.get(&v.0) {
-            self.cheap_left |= left;
+        let m = self.memo(v).whnf_core;
+        if m.is_value() {
+            return Ok(m);
+        }
+        if m == CHEAP
+            && let Some(&(r, turn)) = self.cheap_core.get(&v.0)
+            && turn == self.turn
+        {
+            self.cheap_left = true;
             return Ok(r);
         }
         self.whnf_core_cheap_miss(v)
@@ -73,10 +88,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let r = r?;
         if !left {
             // No projection stopped it: the full result.
-            self.memo_mut(v).whnf_core = r;
-        }
-        if left || r != v {
-            self.cheap_core.insert(v.0, (r, left));
+            self.set_whnf_core(v, r);
+        } else if !self.memo(v).whnf_core.is_value() {
+            self.memo_mut(v).whnf_core = CHEAP;
+            self.cheap_core.insert(v.0, (r, self.turn));
             self.log(super::region::Undo::CheapCore(v.0));
         }
         Ok(r)
@@ -85,6 +100,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Whether `v`'s head may reduce without delta: an application, a projection, a `let`, or a
     /// `let`'s variable.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn may_reduce_at_head(&self, v: V) -> bool {
         let n = self.node(v);
         match n.tag {
@@ -98,7 +114,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn whnf_core_miss(&mut self, v: V, cheap: bool) -> R<V> {
         self.tick()?;
-        let (h, _) = self.head(v);
+        let (h, k) = self.head(v);
         let hn = self.node(h);
         match hn.tag {
             // spec 014 DEC-21: a lazy value's redexes, reduced here only: beta for a closure at
@@ -108,10 +124,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let r = self.apply(h, &args)?;
                 self.whnf_core_again(r, cheap)
             }
-            Tag::Let => {
-                let b = self.zeta(h)?;
+            // An application's head is reduced by itself, as in Lean, whose cache keeps its full
+            // form for every application of it.
+            Tag::Let | Tag::FVar | Tag::Proj if k > 0 => {
+                let f = self.whnf_core_again(h, cheap)?;
+                if f == h {
+                    return Ok(v);
+                }
                 let args = self.args(v);
-                let r = self.apply(b, &args)?;
+                let r = self.apply(f, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
+            Tag::Let => {
+                let r = self.zeta(h)?;
                 self.whnf_core_again(r, cheap)
             }
             Tag::FVar => {
@@ -119,9 +144,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 if val.is_none() {
                     return Ok(v);
                 }
-                let args = self.args(v);
-                let r = self.apply(val, &args)?;
-                self.whnf_core_again(r, cheap)
+                self.whnf_core_again(val, cheap)
             }
             // Lean's `reduce_proj`.
             Tag::Proj => {
@@ -135,9 +158,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.cheap_left |= cheap;
                     return Ok(v);
                 };
-                let args = self.args(v);
-                let r = self.apply(f, &args)?;
-                self.whnf_core_again(r, cheap)
+                self.whnf_core_again(f, cheap)
             }
             Tag::Const => {
                 // Only a recursor or the quotient package's eliminators reduce at the head

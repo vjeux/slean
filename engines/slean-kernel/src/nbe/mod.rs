@@ -805,7 +805,20 @@ pub(crate) struct Vk<
     keep: usize,
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
-    deq_memo: MemoMap<(u32, u32), bool>,
+    deq_memo: MemoMap<(u32, u32), u32>,
+    /// What [`Vk::whnf_core_cheap`] makes of a value a projection stops it on ([`CHEAP`]), by the
+    /// value, and the turn it was found in (spec 014 FR37, FR85).
+    cheap_core: MemoMap<u32, (V, u32)>,
+    /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
+    cheap_left: bool,
+    /// Moves when a comparison made before may now find otherwise (spec 014 FR85): a value it met
+    /// stopped at a projection has been reduced in full since, or a pair has been found equal under
+    /// `eagerReduce`. What depends on neither is remembered with its turn, and answers in it alone.
+    turn: u32,
+    /// The values made before the question under way of an inductive block's checker
+    /// ([`Vk::forget_answers`]), 0 for any other check, and those of them it found something about.
+    asked_vals: u32,
+    asked: Vec<u32>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
     /// the store's (keyed by [`BaseExprId`] so overlay terms cannot enter at compile time), kept
     /// for the worker's life, and the overlay's (theorem values decoded into it), dropped with
@@ -864,10 +877,9 @@ pub(crate) struct Vk<
     /// Answering a query (spec 014 FR29, [`Worker::query`]): universe parameters no declaration
     /// declares are accepted (`Kernel.check`'s `check_ignore_undefined_universes`).
     query: bool,
-    /// What the session has served (spec 014 FR79): a session serves queries or declarations'
-    /// checks, never both, so that no memo of one mode (the whnf and conversion memos, a
-    /// recursor's reduction order) answers the other.
-    session_mode: SessionMode,
+    /// Whether the session served a check or a query (spec 014 FR85): it serves one
+    /// ([`Vk::begin_session`]).
+    used: bool,
     /// A query's read-back state while it runs ([`Vk::answer`]), for the terms of its exceptions.
     query_rb: Option<terms::ReadBack>,
     /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
@@ -930,11 +942,6 @@ pub(crate) struct Vk<
     region_from: usize,
     region_kept: u32,
     undo: Vec<region::Undo>,
-    /// What [`Vk::whnf_core_cheap`] makes of a value it does not leave as it is, by the value, and
-    /// whether a projection stopped it (its result is then not `whnf_core`'s; spec 014 FR37).
-    cheap_core: MemoMap<u32, (V, bool)>,
-    /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
-    cheap_left: bool,
     pub(crate) region_rollbacks: u64,
     pub(crate) region_freed: u64,
     /// What the session's rollbacks forgot that a later check could ask for again (spec 014
@@ -1048,10 +1055,10 @@ pub struct Buffers {
 /// A worker's memo maps ([`Buffers::memos`]).
 struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
-    deq: MemoMap<(u32, u32), bool>,
+    deq: MemoMap<(u32, u32), u32>,
     deq_fail: MemoMap<(u32, u32), ()>,
     same_terms: MemoMap<(u32, u32), bool>,
-    cheap_core: MemoMap<u32, (V, bool)>,
+    cheap_core: MemoMap<u32, (V, u32)>,
 }
 
 impl MemoMaps {
@@ -1192,17 +1199,6 @@ impl Buffers {
 /// The values [`Buffers::small`] has room for.
 const SMALL_VALUES: usize = 1 << 12;
 
-/// What a session of [`Vk`] has served (spec 014 FR79).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SessionMode {
-    /// Nothing yet.
-    Fresh,
-    /// Declarations' checks.
-    Check,
-    /// Kernel queries ([`Worker::query`]).
-    Query,
-}
-
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
@@ -1296,7 +1292,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
             query: false,
-            session_mode: SessionMode::Fresh,
+            used: false,
             query_rb: None,
             exceptions: false,
             holes_off: false,
@@ -1357,6 +1353,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             undo: Vec::new(),
             cheap_core: b.memos.cheap_core,
             cheap_left: false,
+            turn: 0,
+            asked_vals: 0,
+            asked: Vec::new(),
             region_rollbacks: 0,
             region_freed: 0,
             forgotten: Vec::new(),
@@ -1396,25 +1395,51 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy_release();
     }
 
-    /// Drops every value and memo, keeping the overlay's terms (an inductive block's, which the
-    /// constants it replaces for its nested occurrences must not be cached across, spec 014 FR9).
+    /// Drops every value and memo of the check under way, keeping the overlay's terms: an
+    /// inductive block's, which the constants it replaces for its nested occurrences must not be
+    /// cached across (spec 014 FR9), and a definition's whose value Lean checks with another
+    /// `type_checker` than its type.
     pub(super) fn forget_values(&mut self) {
         stat!(self.sessions);
         self.epoch += 1;
         self.start_session();
+        self.used = true;
     }
 
-    /// Makes the session serve `mode` (spec 014 FR79): a session that served the other mode ends
-    /// first, its memos with it.
-    pub(crate) fn enter_mode(&mut self, mode: SessionMode) {
-        if self.session_mode != mode && self.session_mode != SessionMode::Fresh {
+    /// The session a declaration's check or a query runs in: an empty one (spec 014 FR85). Lean's
+    /// kernel makes a `type_checker`, its caches empty, for each, and what a check has reduced or
+    /// found equal decides comparisons after it (`whnf_core`'s cache answers with `cheap_proj` too,
+    /// a pair found equal under `eagerReduce` stays equal): kept for another declaration, it would
+    /// make that one's verdict depend on what its thread checked before.
+    pub(crate) fn begin_session(&mut self) {
+        if self.used {
             self.reset_session();
         }
-        self.session_mode = mode;
+        self.used = true;
+    }
+
+    /// Starts a question of an inductive block's checker from nothing (spec 014 FR85): Lean's
+    /// `add_inductive_fn` makes a `type_checker` for each (`tc()`, inductive.cpp, v4.36.0, line 202).
+    /// The block's values stay, as its terms do in Lean, and what was found about them goes.
+    pub(super) fn forget_answers(&mut self) {
+        for v in std::mem::take(&mut self.asked) {
+            *self.memo.memo_mut(V::of_field(v)) = Memo::EMPTY;
+        }
+        if let Some(made) = self.memo.get_mut(self.asked_vals as usize..) {
+            made.fill(Memo::EMPTY);
+        }
+        self.asked_vals = self.vals.len() as u32;
+        self.deq_memo.reset(self.keep / 2);
+        self.deq_fail.reset(self.keep / 4);
+        self.cheap_core.reset(self.keep / 4);
+        self.pi_typed_ty.clear();
     }
 
     fn start_session(&mut self) {
-        self.session_mode = SessionMode::Fresh;
+        self.used = false;
+        self.turn = 0;
+        self.asked_vals = 0;
+        self.asked.clear();
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let keep_levels = std::mem::take(&mut self.keep_levels);
         self.builtins = None;
@@ -2269,6 +2294,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if v.0 < self.region_vals {
             let old = *self.memo(v);
             self.undo.push(region::Undo::Memo(v.0, old));
+        }
+        if v.0 < self.asked_vals {
+            self.asked.push(v.0);
         }
         self.memo.memo_mut(v)
     }

@@ -54,6 +54,8 @@ pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader>
     /// checks end (a check of decoded declarations holds the export's, [`Vk::set_own`]).
     shadowed: Vec<(NameId, Option<(&'a ConstantInfo, u32)>)>,
     safety: DefinitionSafety,
+    /// The questions asked now go to one `type_checker` of Lean's ([`BlockTc::with_one_checker`]).
+    one_checker: bool,
 }
 
 impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT, L> {
@@ -90,7 +92,18 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
             declared: Vec::new(),
             shadowed: Vec::new(),
             safety: DefinitionSafety::Safe,
+            one_checker: false,
         }
+    }
+
+    /// `f`, whose questions Lean asks one `type_checker` (spec 014 FR85): what one found answers the
+    /// next. Every other question starts from nothing ([`Vk::forget_answers`]).
+    pub(crate) fn with_one_checker<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        self.vk.forget_answers();
+        self.one_checker = true;
+        let r = f(self);
+        self.one_checker = false;
+        r
     }
 
     /// Ends the block's checks: its locals closed, the constants it declared forgotten, `r` a
@@ -226,6 +239,9 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
     /// terms read back over the block's free variables, in the block's local context (spec 014
     /// FR31).
     fn run<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        if !self.one_checker {
+            self.vk.forget_answers();
+        }
         let r = self.open_locals().and_then(|()| {
             let locals = self.read_back_locals();
             self.vk.query_rb = Some(ReadBack::new(locals));
