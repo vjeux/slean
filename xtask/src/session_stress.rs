@@ -488,6 +488,8 @@ fn lake_build(
         // (the post-merge cycle sets it for other checks), and the solo pass then tested stock
         // Lean, not this toolchain.
         ("LEAN_SYSROOT".into(), None),
+        // `SLEAN_PACK=0`: `.olean` files in place of the packs the toolchain writes
+        ("SLEAN_PACK".into(), None),
     ];
     spec.env
         .extend(extra.iter().map(|(k, v)| (k.into(), Some(v.into()))));
