@@ -8,7 +8,16 @@
 
 The rules every contributor follows, recorded as a spec so they have one authoritative home. [AGENTS.md](../../AGENTS.md) summarizes them for day-to-day work.
 
+**Rule #1 is correctness (FR16, DEC-11).** Every other rule here, every performance goal and every burn-down yields to it.
+
 ## Requirements
+
+- **FR16 — Rule #1: correctness and drop-in Lean equivalence above all else (DEC-11).** *(review)* Correctness MUST always win over speed, line-count burn-down and shipping velocity:
+  1. No change that weakens soundness or equivalence with stock Lean MAY land or ship.
+  2. The trusted core (`slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-term`, `slean-pack`) MUST take no soundness shortcut: no cache shared across environments or modes without a seal, no "reference count 0 means imported" heuristic, no lossy cast (`as u32`) or string sentinel at a Lean↔Rust boundary, no heuristic that swallows an error, no bounded-step fallback that papers over a bug. Invariants SHOULD be encoded in Rust types.
+  3. A rewritten engine MUST follow stock Lean's logic line by line; an intentional difference needs vjeux's explicit approval and an entry in DIFFERENCES.md.
+  4. `.olean` outputs MUST pass the official `leanchecker`, a negative test MUST exit as stock Lean does, and every bug fix MUST carry a regression test and a `Sweep:` line (FR14).
+  5. A native path MUST turn on only after shadow validation shows 0 differences, and the flip MUST delete the old path, so two copies never coexist (FR11). Every soundness fix MUST be backported to every version branch (4.33 to 4.37), and release notes MUST be checked against each branch's exact commit before publishing.
 
 - **FR1 — Decisions live in specs.** *(review)* Every decision vjeux makes or agrees to MUST be recorded in a spec (a requirement change or a DEC entry quoting it, with the date) and committed before anyone acts on it. Notes, memory and chat are not authoritative; where they disagree with a spec, the spec wins.
 - **FR2 — Rust only; zero Lean and zero `.ir` in compiler infra.** *(review)* Code, tests and tools MUST be Rust, with tooling run through `cargo xtask`. There are no shell or Python script files. Lean files appear only as test inputs. **`.ir` files ARE compiled Lean code and MUST NOT be linked into, embedded in, or executed as part of `slean`'s compiler or Lake binaries** (`lean`, `lake`, `leanc`, `leanchecker`, `leanexport`): linking Lean-generated C or compiling/linking Lean `.ir` archives (`libInitStdIR.a`, `libLakeIR.a`, `libLeanIR.a`, `libLeanExportIR.a`, `cold-tail`, or runtime `.ir` resolvers for compiler/Lake/stdlib symbols) is forbidden (DEC-7). `slean-ir` (the Cranelift JIT/AOT engine) exists strictly to execute user Lean code (and `Init`/`Std` declarations imported by user files when running user `#eval`, user tactics, or user `lakefile.lean`), NEVER to implement `slean`'s compiler, Lake, or runtime infrastructure. C appears only where Lean's ABI requires it: `lean.h`.
@@ -43,6 +52,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR12 | `review: builds on shared machines run with CARGO_INCREMENTAL=0, and landed work's worktrees are deleted` | review |
 | FR13 | `review: shared primitives are fixed in place across 100% of callers with no parallel fast-variant twin APIs or local workarounds (DEC-9)` | review |
 | FR14 | `bug_fix_submissions_require_a_sweep_line` | unit |
+| FR16 | `review: a change that weakens soundness or stock-Lean equivalence does not land, whatever it gains; the trusted core holds no unsealed cross-environment cache, rc-0 heuristic, lossy boundary cast, string sentinel, error-swallowing or bounded-step fallback; rewritten engines match stock Lean line by line, with approved differences in DIFFERENCES.md; soundness fixes reach every version branch` | review |
 
 ## Decision log
 
@@ -84,3 +94,7 @@ vjeux, Dec 16, 2026: "I really hate that you keep doing these random hacks every
 
 ### DEC-10 — Mandatory sibling sweep (`Sweep:`) and zero-unresolved-symbol gate
 
+
+### DEC-11 — Correctness is rule #1
+
+On Dec 21, 2026, vjeux: "The #1 priority if this project is correctness so this is not acceptable", and "correctness is #1 priority. Please update the core rules so it's front and center". The same day, cycles had found a Stage 5 engine move that truncated a projection index to a machine word (a Lean `Nat` read `as u32` at the Lean↔Rust boundary) and a term hash that left a `let`'s body out. Both answered differently from stock Lean, and both reached main. FR16 puts correctness above speed, line-count burn-down and shipping velocity, as the first rule in this spec and at the top of AGENTS.md. It names the trusted core's forbidden shortcuts, requires line-by-line parity with stock Lean for rewritten engines (approved differences in DIFFERENCES.md), requires verification against the official `leanchecker` and stock Lean's exit codes, forbids flipping a native path on without zero-difference shadow validation or keeping the old copy after the flip, and requires backporting every soundness fix to every version branch.
