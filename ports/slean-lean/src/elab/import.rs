@@ -1335,7 +1335,15 @@ pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
             Obj,
         >>::empty(),
     );
-    let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
+    // Realizations run in `env` itself, as `finalizeImport` makes the context (the environment it
+    // holds has none of its own): a taking session's, whose refreshed extension slots its
+    // realizations read, not the base maker's (spec 044 FR19).
+    let own = env.clone().with_import_realization_ctx_q(LOption::none());
+    let ctx = RealizationContext::mk(
+        lean_types::init::core::NonScalar::from_obj(own.into_obj()),
+        ctx.opts().clone(),
+        map.into_obj(),
+    );
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 

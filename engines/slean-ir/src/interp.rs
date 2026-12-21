@@ -2340,7 +2340,7 @@ impl Interp {
             }
             let c = &*(f as *const abi::lean_closure_object);
             let (arity, fixed) = (c.m_arity as usize, c.m_num_fixed as usize);
-            if !is_stub_fn(c.m_fun)
+            if !is_stub_fn(c.m_fun as usize)
                 || fixed < 3
                 || fixed + args.len() < arity
                 || self.env.identity()
@@ -2746,9 +2746,12 @@ stubs! {
     l_slean_ir_stub_16: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16;
 }
 
-/// Whether `f` is a stub function (of any arity): the closure runs interpreted code.
-fn is_stub_fn(f: *mut c_void) -> bool {
-    f == l_slean_ir_stub_n as *mut c_void || (4..=16).any(|n| stub_closure_fn(n) == f)
+/// Whether `f` is a stub function (of any arity): the closure runs interpreted code. Its first
+/// three fixed arguments are the interpreter's context (the environment's closure context and the
+/// declaration, [`Interp::stub_closure`]), which the Lean code it runs never receives (spec 044
+/// FR19: what a base's walk does not follow).
+pub fn is_stub_fn(f: usize) -> bool {
+    f == l_slean_ir_stub_n as usize || (4..=16).any(|n| stub_closure_fn(n) as usize == f)
 }
 
 /// The stub function for a closure of arity `n` (3 extra arguments + the function's), `get_stub`.

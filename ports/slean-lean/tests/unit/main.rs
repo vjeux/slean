@@ -33,6 +33,7 @@ mod env_fs_view;
 mod env_lazy_import;
 mod env_native_slean;
 mod env_pack_read;
+mod env_session_base;
 mod env_session_registries;
 mod grind_pool_safety;
 mod meta_exact_index;

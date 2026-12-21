@@ -66,6 +66,19 @@ fn class() -> *mut lean_external_class {
         .0
 }
 
+/// Whether `o` is the external object that holds a Rust closure's boxed function (the first fixed
+/// argument of [`Closure::from_fn_with`]'s closures): an `Fn` shared across threads, which nothing
+/// changes once made, its Lean values being the closure's other fixed arguments (spec 044 FR19: a
+/// base's walk passes over it). A thread-local closure's ([`Closure::from_fn_local`]) is not one.
+pub fn is_function_box(o: &Obj) -> bool {
+    if o.tag() != Some(slean_rt::lean::LeanExternal) {
+        return false;
+    }
+    // SAFETY: `o` is a live external object (its tag): its class is the word after its header.
+    let cls = unsafe { (*(o.addr() as *const slean_rt::lean::lean_external_object)).m_class };
+    cls == class()
+}
+
 /// The external class of a thread-local closure ([`Closure::from_fn_local`]): its boxed function
 /// may hold Lean values that `lean_mark_mt` and `lean_mark_persistent` cannot reach, so reaching
 /// it (the closure about to cross threads, or to be made persistent) aborts instead of letting

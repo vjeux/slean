@@ -354,7 +354,6 @@ fn warm_up(file: &Path, counted: Counted) {
     if captured {
         let file = file.to_path_buf();
         let _ = crate::lake_worker::run_session(&session, move || {
-            slean_lean::env::session_base::walk_at_offer();
             let text = std::fs::read_to_string(&file).ok()?;
             let n = slean_lean::elab::parse_imports_fast::header_len(&text)?;
             std::fs::write(&copy, &text[..n]).ok()?;

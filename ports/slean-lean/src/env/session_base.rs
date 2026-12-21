@@ -260,22 +260,13 @@ struct Pin {
 
 static PIN: lean_obj::session::SessionLocal<Pin> = lean_obj::session::SessionLocal::new();
 
-/// spec 044 FR17, FR23: what the bound session did with bases: whether its import is to be walked
-/// once offered ([`walk_at_offer`]), and whether it took one ([`took_base`]).
+/// spec 044 FR17: what the bound session did with bases: whether it took one ([`took_base`]).
 #[derive(Default)]
 struct Use {
-    walk: std::sync::atomic::AtomicBool,
     took: std::sync::atomic::AtomicBool,
 }
 
 static USE: lean_obj::session::SessionLocal<Use> = lean_obj::session::SessionLocal::new();
-
-/// spec 044 FR23: the bound session's import, once offered as a base, is walked before the session
-/// ends rather than by the first session that takes it: a session server's warm-up, whose base
-/// the next run takes with nothing left to do.
-pub fn walk_at_offer() {
-    USE.with(|u| u.walk.store(true, std::sync::atomic::Ordering::Relaxed));
-}
 
 /// spec 044 FR17: whether the bound session's import took a base ([`take`]).
 pub fn took_base() -> bool {
@@ -481,11 +472,8 @@ pub struct Facts {
     pub refresh: Vec<usize>,
 }
 
-/// FR19: the slots of `env`'s extension states that reach a reference cell, promise or
-/// unfinished task a session made (its objects in mapped module files excluded: a region holds
-/// none); an error naming the first one that belongs to a persistent extension, whose state
-/// cannot be made again from its initial state alone. A computed lazy state is walked; one not
-/// computed yet is pure by construction (spec 017 FR23).
+/// FR19: the slots of `env`'s extension states a taking session refreshes ([`slots_to_refresh`]),
+/// its objects in mapped module files not walked (a region holds no cell).
 pub fn facts(
     env: &LeanEnvironment,
     registries: &Registries,
@@ -503,169 +491,256 @@ pub fn facts(
     };
     // The constant maps and the header hold no cell: an environment a state captured shares them
     // with this one, and is not walked through them again (most of the walk's objects otherwise).
-    let mut seen: rustc_hash::FxHashSet<usize> =
-        rustc_hash::FxHashSet::with_capacity_and_hasher(1 << 20, Default::default());
-    let debug_paths = slean_base::debug("base-paths");
+    let mut shared = Vec::new();
     for kenv in [env.base().private(), env.base().public()] {
-        seen.insert(kenv.constants().as_obj().addr());
-        seen.insert(kenv.const2_mod_idx().as_obj().addr());
-        seen.insert(kenv.header().as_obj().addr());
+        shared.push(kenv.constants().as_obj().addr());
+        shared.push(kenv.const2_mod_idx().as_obj().addr());
+        shared.push(kenv.header().as_obj().addr());
     }
-    let mut refresh = Vec::new();
-    let exts = env.base().private().extensions().clone();
-    // A slot whose state is a cell the maker made (a cache an extension keeps per environment:
-    // Mathlib's `LibraryRewrite`'s `IO.mkRef none`) gets its initial state again in each taking
-    // session. The same cell reached from elsewhere is an environment some state captured whole
-    // (an interpreted closure's, a delaborator's): code reads an extension's state from the
-    // environment it is given, not from one a closure captured, so that copy is left as it is.
-    // The cells of the bases this environment extends are such caches too, refreshed in it.
+    let states: Vec<Obj> = env.base().private().extensions().iter().cloned().collect();
+    let found = slots_to_refresh(
+        &states,
+        inherited,
+        &shared,
+        &mapped,
+        slean_base::debug("base-paths"),
+    );
+    for &(idx, what) in &found {
+        let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
+        // a persistent extension's state is made again from its imported entries, by the taking
+        // session's own registration (`attributeExtension`'s attributes capture the cells their
+        // modules' initializers made: 30-36 prepares a build had no base)
+        slean_base::logln!(
+            "env-loader",
+            "base: {name}'s state ({what}) is each session's{}{}",
+            if persistent.contains(&idx) {
+                " (its imported entries added again)"
+            } else {
+                ""
+            },
+            importer()
+        );
+    }
+    Ok(Facts {
+        refresh: found.into_iter().map(|(idx, _)| idx).collect(),
+    })
+}
+
+/// FR19: the slots of the extension states `states` that a taking session refreshes, each with
+/// what makes it the session's own: a slot whose state is a cell the maker made (a cache an
+/// extension keeps per environment: Mathlib's `LibraryRewrite`'s `IO.mkRef none`), and a slot whose
+/// state reaches what no session may share ([`step`]: a cell, also another slot's or one of
+/// `inherited`, the slot cells of the bases this environment extends; an unfinished task, a
+/// promise, an external object), by any path the Lean code reading it can follow: an interpreter
+/// stub's context is not one ([`received`]). Objects in `shared` (which hold none: the constant
+/// maps, the header) and those `mapped` are not walked. With `paths`, the path to each such object
+/// is logged (`SLEAN_DEBUG=base-paths`). The walk borrows what it reads: no reference count moves.
+pub fn slots_to_refresh(
+    states: &[Obj],
+    inherited: &HashSet<usize>,
+    shared: &[usize],
+    mapped: &dyn Fn(usize) -> bool,
+    paths: bool,
+) -> Vec<(usize, &'static str)> {
+    let mut walk = Walk::default();
+    walk.seen.reserve(1 << 20);
+    walk.seen.extend(shared.iter().copied());
+    let mut found = Vec::new();
     let mut slot_cells: HashSet<usize> = inherited.clone();
-    for (idx, st) in exts.iter().enumerate() {
+    for (idx, st) in states.iter().enumerate() {
         if matches!(node(st), Node::Ref(_)) && !lean_obj::graph::is_global_cell(st) {
-            refresh.push(idx);
+            found.push((idx, "a reference cell"));
             slot_cells.insert(st.addr());
         }
     }
-    for (idx, state) in exts.iter().enumerate() {
+    for (idx, state) in states.iter().enumerate() {
         if slot_cells.contains(&state.addr()) {
-            let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
-            slean_base::logln!(
-                "env-loader",
-                "base: {name}'s state (a reference cell) is each session's{}",
-                importer()
-            );
             continue;
         }
-        // The walk borrows what it reads: no reference count moves and no path is built (with
-        // them, a Mathlib-sized base's walk took most of a second); `SLEAN_DEBUG=base-paths`
-        // walks with the paths, for the log.
-        let mutable = if debug_paths {
-            mutable_with_paths(idx, state, &mapped, &mut seen, &slot_cells)
-        } else {
-            mutable_in(state, &mapped, &mut seen, &slot_cells)
-        };
-        if let Some(what) = mutable {
-            let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
-            // a persistent extension's state is made again from its imported entries, by the
-            // taking session's own registration (`attributeExtension`'s attributes capture the
-            // cells their modules' initializers made: 30-36 prepares a build had no base)
-            slean_base::logln!(
-                "env-loader",
-                "base: {name}'s state ({what}) is each session's{}{}",
-                if persistent.contains(&idx) {
-                    " (its imported entries added again)"
-                } else {
-                    ""
-                },
-                importer()
-            );
-            refresh.push(idx);
+        // a pure extension's lazy state is computed from its imported entries alone (spec 017
+        // FR23): its thunks are not walked (their closures hold every imported entry)
+        let thunks = !crate::env::lazy_import::may_be_lazy(idx)
+            && !crate::env::lazy_import::bit(&crate::env::lazy_import::LAZY_SCOPED, idx);
+        if let Some(what) = mutable_in(
+            state,
+            mapped,
+            &mut walk,
+            &slot_cells,
+            thunks,
+            paths.then_some(idx),
+        ) {
+            found.push((idx, what));
         }
     }
-    Ok(Facts { refresh })
+    found.sort_by_key(|&(idx, _)| idx);
+    found
 }
 
-/// What [`facts`]'s walk of one slot's state finds that no other session may share: a reference
-/// cell a session made (neither a global cell nor a slot's own), an unfinished task or a promise;
-/// the last one found. Scalars, objects in mapped regions and objects `seen` already are not
-/// walked. It borrows what it reads: no reference count moves.
+/// What [`facts`]'s walks read, across a base's slots: each object once, and, of those read, the
+/// ones that reach what no session may share, with what. A slot whose walk reaches an object
+/// another slot's walk read already is marked as that object is: one shared `seen` alone passed it
+/// over, and a second slot reaching the maker's cell through it was left sharing it (spec 044 FR19).
+#[derive(Default)]
+struct Walk {
+    seen: rustc_hash::FxHashSet<usize>,
+    /// The objects whose walk has not ended: one reached again before its walk ends closes a cycle
+    /// (only through a cell or a lazy value, which a walk does not enter; counted as mutable).
+    open: rustc_hash::FxHashSet<usize>,
+    found: rustc_hash::FxHashMap<usize, &'static str>,
+}
+
+/// Whether a closure's function is an interpreter stub's, whose first [`STUB_CONTEXT`] fixed
+/// arguments are the interpreter's context: the environment and options it runs on and the
+/// declaration (slean-ir's `stub_closure`), which the Lean code it runs never receives. Set by the
+/// interpreter's crate ([`set_stub_test`]).
+static STUB_TEST: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceLock::new();
+
+/// The fixed arguments of an interpreter stub's closure that are its context ([`STUB_TEST`]).
+const STUB_CONTEXT: usize = 3;
+
+/// spec 044 FR19: registers how [`facts`] tells an interpreter stub's closure ([`STUB_TEST`]).
+pub fn set_stub_test(test: fn(usize) -> bool) {
+    let _ = STUB_TEST.set(test);
+}
+
+/// The fixed arguments of the closure of `fun` that its code receives: all of them, but an
+/// interpreter stub's context ([`STUB_TEST`]): the environment a stub closure captured is the one
+/// its declaration is looked up in, whose extension states no Lean code reads through it.
+fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
+    if STUB_TEST.get().is_some_and(|t| t(fun)) {
+        fixed.get(STUB_CONTEXT..).unwrap_or_default()
+    } else {
+        fixed
+    }
+}
+
+/// The objects the walk goes on to from one it read ([`step`]).
+enum Next<'a> {
+    None,
+    One(&'a Obj),
+    Many(&'a [Obj]),
+}
+
+impl<'a> Next<'a> {
+    fn iter(&self) -> impl Iterator<Item = &'a Obj> + use<'a> {
+        let (one, many): (Option<&'a Obj>, &'a [Obj]) = match *self {
+            Next::None => (None, &[]),
+            Next::One(o) => (Some(o), &[]),
+            Next::Many(m) => (None, m),
+        };
+        one.into_iter().chain(many.iter())
+    }
+}
+
+/// What the object `o` is that no session may share ([`mutable_in`]), and the objects the walk goes
+/// on to: a constructor's and an array's fields, the arguments a closure's code receives, a
+/// computed thunk's value or the closure an uncomputed one runs (unless `thunks` is false: a pure
+/// extension's lazy state, computed from its imported entries alone, spec 017 FR23), a finished
+/// task's value. A cell that is neither a global cell nor a slot's own (the slots whose state it is
+/// are refreshed: a second slot reaching it would keep the maker's), an unfinished task, a promise
+/// and an external object (a mutex, a channel, `RealizeParts`, which hold what their code changes;
+/// not a Rust closure's function, `lean_obj::closure::is_function_box`) are such.
+fn step<'a>(
+    o: &'a Obj,
+    slot_cells: &HashSet<usize>,
+    thunks: bool,
+) -> (Option<&'static str>, Next<'a>) {
+    use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
+    match node(o) {
+        Node::Ctor { fields, .. } | Node::Array(fields) => (None, Next::Many(fields)),
+        Node::Closure { fun, fixed, .. } => (None, Next::Many(received(fun, fixed))),
+        Node::Thunk(Some(v)) => (None, Next::One(v)),
+        Node::Thunk(None) if thunks => match lean_obj::graph::thunk_closure(o) {
+            Some(c) => (None, Next::One(c)),
+            None => (None, Next::None),
+        },
+        Node::Ref(_) if lean_obj::graph::is_global_cell(o) => (None, Next::None),
+        Node::Ref(_) if slot_cells.contains(&o.addr()) => {
+            (Some("another slot's reference cell"), Next::None)
+        }
+        Node::Ref(_) => (Some("a reference cell"), Next::None),
+        Node::Opaque(t) if t == LeanTask as u8 => {
+            match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
+                Some(v) => (None, Next::One(v)),
+                None => (Some("an unfinished task"), Next::None),
+            }
+        }
+        Node::Opaque(t) if t == LeanPromise as u8 => (Some("a promise"), Next::None),
+        Node::Opaque(t) if t == LeanExternal as u8 && !lean_obj::closure::is_function_box(o) => {
+            (Some("an external object"), Next::None)
+        }
+        _ => (None, Next::None),
+    }
+}
+
+/// What [`facts`]'s walk of one slot's state finds that no other session may share ([`step`]),
+/// through any object it reaches, also one an earlier slot's walk read ([`Walk`]). Scalars and
+/// objects in mapped regions are not walked; uncomputed thunks only with `thunks`. It borrows what
+/// it reads: no reference count moves. With `paths` (a slot's index: `SLEAN_DEBUG=base-paths`), it
+/// logs the path to each such object.
 fn mutable_in<'a>(
     root: &'a Obj,
     mapped: &dyn Fn(usize) -> bool,
-    seen: &mut rustc_hash::FxHashSet<usize>,
+    walk: &mut Walk,
     slot_cells: &HashSet<usize>,
+    thunks: bool,
+    paths: Option<usize>,
 ) -> Option<&'static str> {
-    let mut mutable = None;
-    let mut todo: Vec<&'a Obj> = vec![root];
-    while let Some(o) = todo.pop() {
-        if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
-            continue;
-        }
-        match node(o) {
-            Node::Ctor { fields, .. } => todo.extend(fields),
-            Node::Array(fields) => todo.extend(fields),
-            Node::Closure { fixed, .. } => todo.extend(fixed),
-            Node::Thunk(Some(v)) => todo.push(v),
-            Node::Ref(_) if lean_obj::graph::is_global_cell(o) => {}
-            Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
-            Node::Ref(_) => mutable = Some("a reference cell"),
-            Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
-                match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
-                    Some(v) => todo.push(v),
-                    None => mutable = Some("an unfinished task"),
+    // depth first, each object left once every object it reaches was: what they reach is its
+    enum Visit<'a> {
+        Enter(&'a Obj, String),
+        Leave(&'a Obj),
+    }
+    let mut todo = vec![Visit::Enter(root, String::new())];
+    while let Some(v) = todo.pop() {
+        match v {
+            Visit::Enter(o, path) => {
+                if o.tag().is_none() || mapped(o.addr()) || !walk.seen.insert(o.addr()) {
+                    continue;
+                }
+                let (what, next) = step(o, slot_cells, thunks);
+                if let Some(what) = what {
+                    if let Some(idx) = paths {
+                        slean_base::logln!("env-loader", "base: slot {idx}: {what} at {path}");
+                    }
+                    walk.found.insert(o.addr(), what);
+                    continue;
+                }
+                walk.open.insert(o.addr());
+                todo.push(Visit::Leave(o));
+                for (i, n) in next.iter().enumerate() {
+                    let at = if paths.is_some() {
+                        format!("{path}/{}.{i}", o.tag().unwrap_or(0))
+                    } else {
+                        String::new()
+                    };
+                    todo.push(Visit::Enter(n, at));
                 }
             }
-            Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
-                mutable = Some("a promise")
-            }
-            _ => {}
-        }
-    }
-    mutable
-}
-
-/// [`mutable_in`], logging the path to each local cell it finds (`SLEAN_DEBUG=base-paths`).
-fn mutable_with_paths(
-    idx: usize,
-    state: &Obj,
-    mapped: &dyn Fn(usize) -> bool,
-    seen: &mut rustc_hash::FxHashSet<usize>,
-    slot_cells: &HashSet<usize>,
-) -> Option<&'static str> {
-    let mut todo = vec![(state, String::new())];
-    let mut mutable = None;
-    while let Some((o, path)) = todo.pop() {
-        if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
-            continue;
-        }
-        let at = |kind: String, i: usize| format!("{path}/{kind}.{i}");
-        match node(o) {
-            Node::Ctor { tag, fields, .. } => todo.extend(
-                fields
-                    .iter()
-                    .enumerate()
-                    .map(|(i, f)| (f, at(format!("c{tag}"), i))),
-            ),
-            Node::Array(fields) => todo.extend(
-                fields
-                    .iter()
-                    .enumerate()
-                    .map(|(i, f)| (f, at("a".into(), i))),
-            ),
-            Node::Closure { fun, fixed, .. } => todo.extend(
-                fixed
-                    .iter()
-                    .enumerate()
-                    .map(|(i, f)| (f, at(format!("f{fun:#x}"), i))),
-            ),
-            Node::Thunk(Some(v)) => todo.push((v, at("t".into(), 0))),
-            Node::Ref(_) if lean_obj::graph::is_global_cell(o) => {}
-            Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
-            Node::Ref(_) => {
-                slean_base::logln!("env-loader", "base: slot {idx}: a local cell at {path}");
-                mutable = Some("a reference cell")
-            }
-            Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
-                match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
-                    Some(v) => todo.push((v, at("task".into(), 0))),
-                    None => mutable = Some("an unfinished task"),
+            Visit::Leave(o) => {
+                walk.open.remove(&o.addr());
+                let (_, next) = step(o, slot_cells, thunks);
+                let what = next.iter().find_map(|n| {
+                    walk.found
+                        .get(&n.addr())
+                        .copied()
+                        .or_else(|| walk.open.contains(&n.addr()).then_some("a cycle"))
+                });
+                if let Some(what) = what {
+                    walk.found.insert(o.addr(), what);
                 }
             }
-            Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
-                mutable = Some("a promise")
-            }
-            _ => {}
         }
     }
-    mutable
+    walk.found.get(&root.addr()).copied()
 }
 
 /// FR17: offers `env`, the import `key` the bound session just made, as a base for the later
 /// sessions, unless it has fewer than [`min_modules`] modules or a base holds nine tenths of it
 /// already (extending that one again costs less than a base). The environment is made
 /// multi-threaded (`Runtime.markMultiThreaded`, a few milliseconds) and kept, the least recently
-/// used base going past [`max_bases`]; the walk of its states ([`facts`], under a second for
-/// 2,800 modules) waits for the first session that takes it.
+/// used base going past [`max_bases`]; its states are walked ([`facts`], under a second for 2,800
+/// modules) before the session goes on with it.
 pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{
         KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
@@ -771,11 +846,10 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         reads: slean_record::import_reads::snapshot().map(std::sync::Arc::new),
     });
     drop(bases);
-    // A pinned base's walk is done now, before the session it is made for asks for it, and so is
-    // a warm-up's ([`walk_at_offer`]).
-    let eager = lean_obj::session::bound()
-        && USE.with(|u| u.walk.load(std::sync::atomic::Ordering::Relaxed));
-    if (pinned || eager) && walked(key, &env, &lazy).is_ok() && pinned {
+    // FR19: the walk is done now, on the thread that made the import, before its session goes on
+    // with it: walked later, by the first session taking it, it raced the maker's own use of the
+    // environment (a cell written, a thunk forced while the walk read it).
+    if walked(key, &env, &lazy).is_ok() && pinned {
         PIN.with(|p| {
             p.modules
                 .store(modules, std::sync::atomic::Ordering::Relaxed)
@@ -1008,22 +1082,65 @@ fn refreshed(
     }
     let registered = crate::env::environment::registered_extensions();
     let kenv = env.base().private().clone();
-    let mut exts: Vec<Obj> = kenv.extensions().iter().cloned().collect();
-    for &idx in slots {
-        // a persistent extension's: its imported entries added again (`addImportedFn`)
-        if let Some(state) = crate::env::module_data::imported_state_again(&env, opts, idx)? {
-            exts[idx] = state;
-            continue;
-        }
-        let (Some(ext), Some(slot)) = (registered.get(idx), exts.get_mut(idx)) else {
-            continue;
-        };
-        *slot = crate::env::environment::run_io_closure(ext.mk_initial())?;
-    }
+    let public = env.base().public().clone();
+    let shared = public
+        .extensions()
+        .as_obj()
+        .ptr_eq(kenv.extensions().as_obj());
+    let private_states: Vec<Obj> = kenv.extensions().iter().cloned().collect();
+    let public_states: Vec<Obj> = if shared {
+        Vec::new()
+    } else {
+        public.extensions().iter().cloned().collect()
+    };
+    let (exts, public_exts) = refreshed_states(
+        &private_states,
+        (!shared).then_some(&public_states[..]),
+        slots,
+        |idx| {
+            // a persistent extension's: its imported entries added again (`addImportedFn`)
+            if let Some(state) = crate::env::module_data::imported_state_again(&env, opts, idx)? {
+                return Ok(Some(state));
+            }
+            registered
+                .get(idx)
+                .map(|ext| crate::env::environment::run_io_closure(ext.mk_initial()))
+                .transpose()
+        },
+    )?;
+    let exts = LArray::from_vec(exts);
+    let public_exts = public_exts.map_or_else(|| exts.clone(), LArray::from_vec);
+    let env = env.update_base(|base| base.with_public(public.with_extensions(public_exts.clone())));
     Ok(crate::env::environment::set_checked_sync(
         env,
-        kenv.with_extensions(LArray::from_vec(exts)),
+        kenv.with_extensions(exts),
     ))
+}
+
+/// FR19: the extension states of a taken base's private view, and of its public view when it has
+/// an array of its own (`None`: it shares the private view's, refreshed with it), with `fresh`'s
+/// state for each slot of `slots` it gives one in place of the maker's, in both views: the public
+/// view kept the maker's states, and a taking session exporting read its cells.
+pub fn refreshed_states<E>(
+    private: &[Obj],
+    public: Option<&[Obj]>,
+    slots: &[usize],
+    mut fresh: impl FnMut(usize) -> Result<Option<Obj>, E>,
+) -> Result<(Vec<Obj>, Option<Vec<Obj>>), E> {
+    let mut private = private.to_vec();
+    let mut public = public.map(<[Obj]>::to_vec);
+    for &idx in slots {
+        let Some(state) = fresh(idx)? else {
+            continue;
+        };
+        if let Some(slot) = public.as_mut().and_then(|p| p.get_mut(idx)) {
+            *slot = state.clone();
+        }
+        if let Some(slot) = private.get_mut(idx) {
+            *slot = state;
+        }
+    }
+    Ok((private, public))
 }
 
 /// FR21: a base a session's import extends (spec 011 FR31): its modules the import's first, in

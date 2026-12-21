@@ -48,6 +48,23 @@ pub enum Node<'a> {
     Opaque(u8),
 }
 
+/// The closure the thunk `o` runs once forced, while it is not computed (none once it is, or for
+/// an object of another kind): what a walk of what the thunk may compute reads (spec 044 FR19:
+/// a base's states, walked on the thread that made them, before another reads them).
+pub fn thunk_closure(o: &Obj) -> Option<&Obj> {
+    if o.tag() != Some(LeanThunk) {
+        return None;
+    }
+    // SAFETY: `o` is a live thunk (its tag): `m_closure` holds the closure it owns until a forcing
+    // takes it (then null). The caller walks `o` where no thread forces it, so the closure stays
+    // alive while it is read.
+    unsafe {
+        let t = o.addr() as *const lean_thunk_object;
+        let c = (*t).m_closure.load(Ordering::Acquire);
+        (!c.is_null()).then(|| &*(std::ptr::addr_of!((*t).m_closure) as *const Obj))
+    }
+}
+
 /// spec 044 FR2: whether `o` is a global cell (a reference cell made during the pristine phase,
 /// which every session reads and writes through its own copy), not a cell a session made.
 pub fn is_global_cell(o: &Obj) -> bool {
