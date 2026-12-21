@@ -7,7 +7,8 @@ use crate::adapter;
 use crate::lake_traces::{self, Record, Records};
 use crate::local_pack::{self, COMPACT_THRESHOLD, DEFAULT_MEM_BUDGET_BYTES};
 use crate::raw::Pack;
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::FxHashMap as HashMap;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -123,8 +124,8 @@ impl MemPackStore {
     pub fn with_budget(budget_bytes: usize) -> Self {
         Self {
             inner: Mutex::new(StoreInner {
-                packages: HashMap::new(),
-                by_path: HashMap::new(),
+                packages: HashMap::default(),
+                by_path: HashMap::default(),
                 total_bytes: 0,
                 budget_bytes,
             }),
