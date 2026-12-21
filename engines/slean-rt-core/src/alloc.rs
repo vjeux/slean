@@ -188,6 +188,9 @@ struct Heap {
     /// spec 010 FR31: how many segments it took since the last declaration ended
     /// ([`after_declaration`]).
     grown_since_declaration: usize,
+    /// spec 010 FR18: when a sweep last gave memory back or could have ([`now_ms`]; a growing
+    /// heap's sweep does not count), for [`collect_if_due`].
+    swept_at: u32,
 }
 
 // The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
@@ -281,6 +284,7 @@ static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
     seg_count: 0,
     grown_since_sweep: 0,
     grown_since_declaration: 0,
+    swept_at: 0,
 });
 
 const fn empty_heap() -> *mut Heap {
@@ -1190,6 +1194,7 @@ unsafe fn init_heap() -> *mut Heap {
                 seg_count: 0,
                 grown_since_sweep: 0,
                 grown_since_declaration: 0,
+                swept_at: now_ms(),
             });
             h
         } else {
@@ -1271,6 +1276,27 @@ pub fn collect_all_free() -> bool {
     }
     // SAFETY: I3: the calling thread's own live heap.
     unsafe { sweep_heap(heap, Purge::All) }
+}
+
+/// spec 010 FR18: the least time between two sweeps of [`collect_if_due`].
+const SWEEP_EVERY_MS: u32 = 1000;
+
+/// spec 010 FR18: [`collect`], when the calling thread's heap was last swept [`SWEEP_EVERY_MS`]
+/// ago or more: for a thread that never goes idle as a worker does, but waits in a loop (Lake's
+/// build monitor, which wakes every update period for a whole build). Without it, that thread's
+/// heap kept the free pages loading the lakefile left (140 MiB, resident for the whole build of
+/// Mathlib's modules), as no sweep with a purge ever ran on it.
+pub fn collect_if_due() {
+    let heap = TLS.with(|t| t.heap.get());
+    if heap == empty_heap() {
+        return;
+    }
+    // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
+    unsafe {
+        if now_ms().wrapping_sub((*heap).swept_at) >= SWEEP_EVERY_MS {
+            sweep_heap(heap, Purge::Old);
+        }
+    }
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
@@ -1537,6 +1563,9 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
     // page headers live); the pool's segments are no heap's, touched only under the pool's lock.
     unsafe {
         let now = now_ms();
+        if purge != Purge::No {
+            (*heap).swept_at = now;
+        }
         // whether memory free since `since` may go back: a wholly free 2 MiB range or a pooled
         // segment after the purge delay (`old`), other free pages after `FRAGMENT_DELAYS` of them
         let old_by = |since: u32, delays: u32| match purge {

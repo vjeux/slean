@@ -436,6 +436,8 @@ fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
 }
 
 fn sleep_core(ctx: &Ctx, s: &mut State) {
+    // spec 010 FR18: as in `sleep_until_done_core`
+    slean_rt::alloc::collect_if_due();
     let sleep = rest_of_period(ctx, s);
     if sleep > 0 {
         let _ = slean_init::system::init::system::io::sleep(sleep as u32);
@@ -458,6 +460,9 @@ fn all_finished(jobs: &LArray<Obj>) -> bool {
 /// one period (100 ms). The output is a stock Lake's: the same reports, the finished jobs'
 /// printed at the next scan as after any period.
 fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
+    // spec 010 FR18: this thread waits out the whole build here: what its heap no longer uses (the
+    // lakefile's import left free pages) goes back, as an idle worker's does
+    slean_rt::alloc::collect_if_due();
     sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
     s.last_update = lean_types::externs::init::system::io::mono_ms_now();
 }
