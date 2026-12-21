@@ -1894,3 +1894,145 @@ fn init_simproc_modules_compile_without_fold_kc_blowup() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// [`outcome`], `None` when the program is still running after `limit` (it is killed).
+fn outcome_within(
+    exe: &Path,
+    args: &[&str],
+    limit: std::time::Duration,
+) -> Option<(Option<i32>, String, String)> {
+    let mut child = Command::new(exe)
+        .args(args)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|e| panic!("{}: {e}", exe.display()));
+    let start = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() > limit {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let out = child.wait_with_output().unwrap();
+    Some((
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    ))
+}
+
+/// spec 015 FR1: a call a loop makes only on a path it does not take never runs: a power and a shift
+/// whose exponents abort the program, a closed term computing one when it is first read, and a safe
+/// function of 2^62 steps. The program prints what the C-built one prints, with no iteration and
+/// with some. (A pass that moved a loop's calls of invariant arguments to its entry ran them all.)
+#[test]
+fn calls_a_loop_does_not_reach_never_run() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-reach-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"reachpkg\"\ndefaultTargets = [\"treach\"]\n\n[[lean_exe]]\nname = \"treach\"\nroot = \"Main\"\n",
+    );
+    // Large enough that no call of it is inlined into the loop.
+    let test = |name: &str, last: &str| {
+        let cases: String = (1..14)
+            .map(|k| format!("  if b == {k} then b * {k} == {} else\n", k * 3))
+            .collect();
+        format!("@[noinline] def {name} (b : UInt64) : Bool :=\n{cases}  {last}\n")
+    };
+    let looped = |name: &str, f: &str| {
+        format!(
+            "@[noinline] def {name} (b : UInt64) (acc n : Nat) : Nat :=\n  match n with\n  \
+             | 0 => acc\n  \
+             | n+1 => if acc == 12345 then (if {f} b then 7 else {name} b (acc+1) n)\n    \
+               else {name} b (acc+1) n\n"
+        )
+    };
+    let src = [
+        test("pow", "2 ^ b.toNat % 3 == 0"),
+        test("shl", "(1 <<< b.toNat) % 3 == 0"),
+        test("closed", "(b.toNat + 2 ^ 8589934592 % 7) % 3 == 0"),
+        looped("loopPow", "pow"),
+        looped("loopShl", "shl"),
+        looped("loopClosed", "closed"),
+        "def slow (n h : UInt64) : UInt64 := if h0 : n = 0 then h else slow (n - 1) (h * 31 + n)\n\
+         termination_by n.toNat\n\
+         decreasing_by\n  \
+           have : n.toNat ≠ 0 := fun h => h0 (UInt64.toNat_inj.mp h)\n  \
+           have : (n - 1).toNat = n.toNat - 1 := UInt64.toNat_sub_of_le n 1 (by\n    \
+             rw [UInt64.le_iff_toNat_le]; show 1 ≤ n.toNat; omega)\n  \
+           omega\n\
+         @[noinline] def guarded (k : Nat) (n acc : UInt64) : UInt64 :=\n  \
+           match k with\n  \
+           | 0 => acc\n  \
+           | k + 1 => if n > 1000 then guarded k n (acc + 1) else guarded k n (acc + slow n 1)\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let e := ((args[1]? >>= String.toNat?).getD 0).toUInt64\n  \
+           match args.head? with\n  \
+           | some \"pow\" => IO.println s!\"{loopPow e 0 0} {loopPow e 0 5}\"\n  \
+           | some \"shl\" => IO.println s!\"{loopShl e 0 0} {loopShl e 0 5}\"\n  \
+           | some \"closed\" => IO.println s!\"{loopClosed e 0 0} {loopClosed e 0 5}\"\n  \
+           | _ => IO.println s!\"{guarded 10 100 0} {guarded 10 e 0} {guarded 0 e 5}\"\n"
+            .to_owned(),
+    ]
+    .concat();
+    write("Main.lean", &src);
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    let exe = dir.join("treach");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("treach");
+    let limit = std::time::Duration::from_secs(20);
+    let mut wrong = Vec::new();
+    for (f, arg, out) in [
+        ("pow", "8589934592", "0 5\n"),
+        ("shl", "8589934592", "0 5\n"),
+        ("closed", "8589934592", "0 5\n"),
+        (
+            "guarded",
+            "4611686018427387904",
+            "3355074816082490134 10 5\n",
+        ),
+    ] {
+        let want = Some((Some(0), out.to_owned(), String::new()));
+        assert_eq!(
+            outcome_within(&reference, &[f, arg], limit),
+            want,
+            "the reference: {f}"
+        );
+        let got = outcome_within(&exe, &[f, arg], limit);
+        if got != want {
+            wrong.push((f, got));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

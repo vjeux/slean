@@ -1252,7 +1252,6 @@ fn compile_module_with(
             &funcs,
             &local_const_names,
             &|f: &Name| env.decl(f),
-            &|f: &Name| env.facts(f),
         ))
     } else {
         None
