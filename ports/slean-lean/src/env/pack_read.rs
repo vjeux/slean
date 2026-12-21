@@ -395,6 +395,14 @@ impl<T: lean_obj::Value> Table<T> {
         }
     }
 
+    /// `f(row, address)` for each row whose object it holds (spec 017 FR54).
+    fn for_each_built(&self, f: impl FnMut(usize, usize)) {
+        match self {
+            Table::Local(l) => l.for_each_built(f),
+            Table::Shared(s) => s.for_each_built(f),
+        }
+    }
+
     fn forget(self) {
         if let Table::Local(l) = self {
             l.into_values().for_each(std::mem::forget);
@@ -431,6 +439,18 @@ impl<T: lean_obj::Value> Shared<T> {
 
     fn has(&self, i: usize) -> bool {
         self.slot(i).is_some_and(|s| s.get().is_some())
+    }
+
+    /// `f(row, address)` for each row whose object it holds (spec 017 FR54).
+    fn for_each_built(&self, mut f: impl FnMut(usize, usize)) {
+        for (ci, c) in self.chunks.iter().enumerate() {
+            let Some(c) = c.get() else { continue };
+            for (j, cell) in c.iter().enumerate() {
+                if let Some(p) = cell.get() {
+                    f(ci * CHUNK + j, p.get().as_obj().addr());
+                }
+            }
+        }
     }
 
     fn set(&self, i: usize, v: T) -> T {
@@ -512,6 +532,13 @@ fn shared_memo_for(id: [u8; 32], sizes: [usize; 7]) -> Arc<SharedMemo> {
     map.retain(|_, w| w.strong_count() > 0);
     let fresh = Arc::new(SharedMemo::with_sizes(sizes));
     map.insert(id, Arc::downgrade(&fresh));
+    // spec 017 FR54: kept for the process's snapshots.
+    if keeping_memos() {
+        kept_memos()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id, fresh.clone());
+    }
     fresh
 }
 
@@ -575,6 +602,21 @@ impl<T> Lazy<T> {
         let c = self.chunks[i / CHUNK]
             .get_or_insert_with(|| std::iter::repeat_with(|| None).take(CHUNK).collect());
         Some(&mut c[i % CHUNK])
+    }
+
+    /// `f(row, address)` for each row whose object it holds (spec 017 FR54).
+    fn for_each_built(&self, mut f: impl FnMut(usize, usize))
+    where
+        T: Value,
+    {
+        for (ci, c) in self.chunks.iter().enumerate() {
+            let Some(c) = c else { continue };
+            for (j, v) in c.iter().enumerate() {
+                if let Some(v) = v {
+                    f(ci * CHUNK + j, v.as_obj().addr());
+                }
+            }
+        }
     }
 
     /// The objects it holds.
@@ -725,6 +767,12 @@ impl PackMat {
             o.borrow_mut()
                 .insert(path.to_path_buf(), (identity, p.clone()))
         });
+        // spec 017 FR54: where its rows can be built again ([`row_object`]).
+        pack_paths()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(p.pack.content_id)
+            .or_insert_with(|| path.to_path_buf());
         Ok(p)
     }
 
@@ -762,7 +810,10 @@ impl PackMat {
             n_values as usize,
             n_consts as usize,
         ];
-        let memo = if allow_shared && pack.profile == slean_pack::format::Profile::Package as u8 {
+        // (spec 017 FR54: any pack's while its memo is kept, [`keep_memos`])
+        let memo = if allow_shared
+            && (pack.profile == slean_pack::format::Profile::Package as u8 || keeping_memos())
+        {
             shared_memo_for(pack.content_id, sizes).memo()
         } else {
             Memo {
@@ -2409,6 +2460,531 @@ impl PackMat {
             Ok(arr.iter().map(|i| i.module().clone()).collect())
         })
     }
+}
+
+/// The table of a snapshot's reference to a module's deferred entries (spec 017 FR59's marker, by
+/// the row of its entries): not a table of the pack; the loader makes the marker again, and the
+/// entries are built when a read first needs them, as after an import.
+const DEFERRED_TABLE: u8 = 7;
+
+/// spec 017 FR54: whether the memos of the packs this process reads are kept for its life
+/// ([`keep_memos`]).
+static KEEP_MEMOS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 017 FR54: keeps the memos of the packs this process reads from now on (a process that may
+/// save a snapshot: a session server from its start, a run saving one before its import): every
+/// object a pack's row built stays findable by its row ([`snapshot_packs`]'s references), whichever
+/// import built it and whenever. Otherwise an import's memos go when it ends ([`release_open`]).
+pub fn keep_memos(on: bool) {
+    KEEP_MEMOS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether packs' memos are kept ([`keep_memos`]).
+pub fn keeping_memos() -> bool {
+    KEEP_MEMOS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The memos [`keep_memos`] keeps, by pack content id.
+fn kept_memos() -> &'static std::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>> {
+    static M: std::sync::OnceLock<std::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>>> =
+        std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// spec 017 FR54: the pack paths each content id was opened at ([`PackMat::open`]), for a row named
+/// by its pack's content id alone ([`row_object`]).
+fn pack_paths() -> &'static std::sync::Mutex<HashMap<[u8; 32], PathBuf>> {
+    static M: std::sync::OnceLock<std::sync::Mutex<HashMap<[u8; 32], PathBuf>>> =
+        std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// spec 017 FR54: the paths of the packs whose memos are kept ([`keep_memos`]), each where it was
+/// opened.
+pub fn kept_pack_paths() -> Vec<PathBuf> {
+    let ids: Vec<[u8; 32]> = kept_memos()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .keys()
+        .copied()
+        .collect();
+    let paths = pack_paths().lock().unwrap_or_else(|e| e.into_inner());
+    ids.iter().filter_map(|id| paths.get(id).cloned()).collect()
+}
+
+/// The object row `row` of table `table` (a [`slean_pack::RowTable`]'s number, spec 017 FR66) of
+/// `mat` builds (persistent, built once per memo).
+fn build_row(mat: &PackMat, table: u8, row: u32) -> Result<Obj, Error> {
+    mat.with(|b| {
+        Ok(match table {
+            0 => b.str(row)?.into_obj(),
+            1 => b.big_nat(row)?.into_obj(),
+            2 => b.name(row)?.into_obj(),
+            3 => b.level(row)?.into_obj(),
+            4 => b.expr(row)?.into_obj(),
+            5 => b.value(row)?,
+            6 => b.constant(row)?.1.into_obj(),
+            t => return Err(bad(format!("a row of table {t}"))),
+        })
+    })
+}
+
+/// The address of the object row `row` of `table` of `mat` built already, if it did.
+fn built_row(mat: &PackMat, table: u8, row: u32) -> Option<usize> {
+    let m = mat.memo.borrow();
+    let i = row as usize;
+    fn addr<T: Value>(o: Option<T>) -> Option<usize> {
+        o.map(|o| o.as_obj().addr())
+    }
+    match table {
+        0 => addr(m.strs.get(i)),
+        1 => addr(m.nats.get(i)),
+        2 => addr(m.names.get(i)),
+        3 => addr(m.levels.get(i)),
+        4 => addr(m.exprs.get(i)),
+        5 => addr(m.values.get(i)),
+        6 => addr(m.consts.get(i)),
+        _ => None,
+    }
+}
+
+/// spec 017 FR54: the object of a pack's row, built in this process (the pack opened at the path
+/// its content id was opened at before) or the one built already: a constant's row gives its
+/// `ConstantInfo`.
+pub fn row_object(row: &slean_pack::PackRow) -> Result<Obj, IoError> {
+    let path = pack_paths()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&row.pack)
+        .cloned()
+        .ok_or_else(|| {
+            crate::env::module_data::user_error("a row of a pack this process did not open")
+        })?;
+    let mat = PackMat::open(&path)?;
+    if mat.pack.content_id != row.pack {
+        return Err(fail(&path, &"was replaced since its row was named"));
+    }
+    build_row(&mat, row.table as u8, row.row).map_err(|e| fail(&path, &e))
+}
+
+/// The packs of the snapshot this thread saves or loads ([`snapshot_packs`]), and when it saves,
+/// the reference ([`slean_olean_abi::live::pack_ref`]) of each object their memos hold, by address
+/// (made at the save's first question).
+struct SnapshotState {
+    packs: Vec<Rc<PackMat>>,
+    refs: Option<Refs>,
+    /// The references a save wrote, to rows and to deferred markers, and a load resolved (for
+    /// `SLEAN_LOG=incr`).
+    rows: u64,
+    markers: u64,
+    resolved: u64,
+}
+
+thread_local! {
+    /// spec 017 FR54: the snapshot this thread saves or loads ([`snapshot_packs`]).
+    static SNAPSHOT: std::cell::RefCell<Option<SnapshotState>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether this thread saves or loads a snapshot naming its packs ([`snapshot_packs`]).
+pub fn saving_snapshot() -> bool {
+    SNAPSHOT.with(|s| s.borrow().is_some())
+}
+
+/// spec 017 FR54: [`snapshot_packs`]' guard: the state before it, set again when it drops.
+pub struct SnapshotPacks {
+    prev: Option<SnapshotState>,
+}
+
+impl Drop for SnapshotPacks {
+    fn drop(&mut self) {
+        let prev = self.prev.take();
+        let st = SNAPSHOT.with(|s| std::mem::replace(&mut *s.borrow_mut(), prev));
+        if let Some(st) = st
+            && st.rows + st.markers + st.resolved > 0
+        {
+            slean_base::logln!(
+                "incr",
+                "slean incr: snapshot: {} row references and {} deferred entries written, {} references resolved",
+                st.rows,
+                st.markers,
+                st.resolved
+            );
+        }
+    }
+}
+
+/// spec 017 FR54: the packs a snapshot being saved or loaded on this thread may refer to rows of,
+/// in the snapshot's order (its `.deps`' pack paths, each once), while the guard lives. A save's
+/// compactor writes a reference for an object one of their memos holds (kept by [`keep_memos`],
+/// on before the import or since the process started) and for a module's deferred entries (spec
+/// 017 FR59); a load builds a referred row again (or takes the one built already) and makes a
+/// deferred marker again. Each pack is opened (as an import opens it), `Err` naming one that
+/// cannot be.
+pub fn snapshot_packs(packs: &[PathBuf]) -> Result<SnapshotPacks, String> {
+    slean_olean_abi::live::set_pack_ref_hook(snapshot_ref);
+    slean_olean_abi::reader::set_pack_resolve_hook(snapshot_resolve);
+    slean_olean_abi::reader::set_pack_prebuild_hook(snapshot_prebuild);
+    let mut list = Vec::with_capacity(packs.len());
+    for p in packs {
+        let mat = PackMat::open(p).map_err(|e| {
+            format!(
+                "{}: {}",
+                p.display(),
+                slean_init::system::init::system::io_error::to_string(e).as_str()
+            )
+        })?;
+        list.push(mat);
+    }
+    let prev = SNAPSHOT.with(|s| {
+        s.replace(Some(SnapshotState {
+            packs: list,
+            refs: None,
+            rows: 0,
+            markers: 0,
+            resolved: 0,
+        }))
+    });
+    Ok(SnapshotPacks { prev })
+}
+
+/// The shards of a snapshot's references by address ([`snapshot_refs`]), built on threads.
+const REF_SHARDS: usize = 64;
+
+fn ref_shard(addr: usize) -> usize {
+    ((addr as u64 >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 58) as usize
+}
+
+/// A snapshot's references ([`slean_olean_abi::live::pack_ref`]) of the objects its packs' memos
+/// hold, by address, in [`REF_SHARDS`] shards.
+struct Refs {
+    shards: Vec<rustc_hash::FxHashMap<usize, u64>>,
+}
+
+impl Refs {
+    fn get(&self, addr: usize) -> Option<u64> {
+        self.shards[ref_shard(addr)].get(&addr).copied()
+    }
+
+    fn len(&self) -> usize {
+        self.shards.iter().map(|s| s.len()).sum()
+    }
+}
+
+/// The references of `table`'s rows built in chunks `chunks` of `t`, by [`ref_shard`].
+fn shared_refs<T: Value>(
+    t: &Shared<T>,
+    chunks: std::ops::Range<usize>,
+    dep: u16,
+    table: u8,
+) -> Vec<Vec<(usize, u64)>> {
+    let mut out: Vec<Vec<(usize, u64)>> = (0..REF_SHARDS).map(|_| Vec::new()).collect();
+    for ci in chunks {
+        let Some(c) = t.chunks.get(ci).and_then(|c| c.get()) else {
+            continue;
+        };
+        for (j, cell) in c.iter().enumerate() {
+            if let Some(p) = cell.get() {
+                let addr = p.get().as_obj().addr();
+                if addr & 1 == 0
+                    && let Ok(row) = u32::try_from(ci * CHUNK + j)
+                {
+                    out[ref_shard(addr)]
+                        .push((addr, slean_olean_abi::live::pack_ref(dep, table, row)));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The references of the objects the memos of `packs` hold (the kept memo of each, read on
+/// threads, and its own), by address: `pack_ref(index in packs, table, row)`.
+fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
+    type Job<'a> = Box<dyn FnOnce() -> Vec<Vec<(usize, u64)>> + Send + 'a>;
+    let kept: Vec<(u16, Arc<SharedMemo>)> = packs
+        .iter()
+        .enumerate()
+        .filter_map(|(dep, mat)| {
+            let k = kept_memos()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&mat.pack.content_id)
+                .cloned()?;
+            Some((u16::try_from(dep).ok()?, k))
+        })
+        .collect();
+    // Jobs of at most this many chunks of a table.
+    const SPAN: usize = 2048;
+    let mut jobs: Vec<Job<'_>> = Vec::new();
+    fn add_jobs<'a, T: Value>(jobs: &mut Vec<Job<'a>>, t: &'a Shared<T>, dep: u16, table: u8) {
+        let n = t.chunks.len();
+        let mut at = 0;
+        while at < n {
+            let end = (at + SPAN).min(n);
+            jobs.push(Box::new(move || shared_refs(t, at..end, dep, table)));
+            at = end;
+        }
+    }
+    for (dep, k) in &kept {
+        add_jobs(&mut jobs, &k.strs, *dep, 0);
+        add_jobs(&mut jobs, &k.nats, *dep, 1);
+        add_jobs(&mut jobs, &k.names, *dep, 2);
+        add_jobs(&mut jobs, &k.levels, *dep, 3);
+        add_jobs(&mut jobs, &k.exprs, *dep, 4);
+        add_jobs(&mut jobs, &k.values, *dep, 5);
+        add_jobs(&mut jobs, &k.consts, *dep, 6);
+    }
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |p| p.get())
+        .clamp(1, 8);
+    let jobs = std::sync::Mutex::new(jobs.into_iter());
+    let parts: std::sync::Mutex<Vec<Vec<Vec<(usize, u64)>>>> = Default::default();
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).next();
+                    let Some(job) = job else { break };
+                    let out = job();
+                    parts.lock().unwrap_or_else(|e| e.into_inner()).push(out);
+                }
+            });
+        }
+    });
+    let parts = parts.into_inner().unwrap_or_else(|e| e.into_inner());
+    // Each shard's map from every job's part of it, on threads.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let shards: Vec<std::sync::Mutex<rustc_hash::FxHashMap<usize, u64>>> =
+        (0..REF_SHARDS).map(|_| Default::default()).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= REF_SHARDS {
+                        break;
+                    }
+                    let n: usize = parts.iter().map(|p| p[i].len()).sum();
+                    let mut m = rustc_hash::FxHashMap::default();
+                    m.reserve(n);
+                    for p in &parts {
+                        for &(a, w) in &p[i] {
+                            m.entry(a).or_insert(w);
+                        }
+                    }
+                    *shards[i].lock().unwrap_or_else(|e| e.into_inner()) = m;
+                }
+            });
+        }
+    });
+    let mut refs = Refs {
+        shards: shards
+            .into_iter()
+            .map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner()))
+            .collect(),
+    };
+    // The packs' own memos on this thread (a module pack's local one).
+    for (dep, mat) in packs.iter().enumerate() {
+        let Ok(dep) = u16::try_from(dep) else {
+            break;
+        };
+        let m = mat.memo.borrow();
+        fn add(refs: &mut Refs, dep: u16, table: u8) -> impl FnMut(usize, usize) + '_ {
+            move |row: usize, addr: usize| {
+                if addr & 1 == 0
+                    && let Ok(row) = u32::try_from(row)
+                {
+                    refs.shards[ref_shard(addr)]
+                        .entry(addr)
+                        .or_insert(slean_olean_abi::live::pack_ref(dep, table, row));
+                }
+            }
+        }
+        m.strs.for_each_built(add(&mut refs, dep, 0));
+        m.nats.for_each_built(add(&mut refs, dep, 1));
+        m.names.for_each_built(add(&mut refs, dep, 2));
+        m.levels.for_each_built(add(&mut refs, dep, 3));
+        m.exprs.for_each_built(add(&mut refs, dep, 4));
+        m.values.for_each_built(add(&mut refs, dep, 5));
+        m.consts.for_each_built(add(&mut refs, dep, 6));
+    }
+    refs
+}
+
+/// spec 017 FR54: builds ahead the distinct rows the words of a snapshot's data `data` refer to
+/// (a word with the reference mark; a word of a string or a number that only looks like one names
+/// a row built for nothing, or none), on threads sharing the packs' memos, so that the read's
+/// fixup of each finds it built (one thread building an `import Lean` snapshot's 525,000 constants
+/// and their names one by one took 3.7 s).
+fn snapshot_prebuild(data: &[u8]) {
+    let Some(paths) = SNAPSHOT.with(|s| {
+        s.borrow()
+            .as_ref()
+            .map(|st| st.packs.iter().map(|m| m.path.clone()).collect::<Vec<_>>())
+    }) else {
+        return;
+    };
+    let mut refs: Vec<u64> = data
+        .chunks_exact(8)
+        .map(|w| u64::from_le_bytes(w.try_into().unwrap()))
+        .filter(|&w| {
+            slean_olean_abi::live::pack_ref_parts(w)
+                .is_some_and(|(dep, t, _)| (dep as usize) < paths.len() && t < DEFERRED_TABLE)
+        })
+        .collect();
+    refs.sort_unstable();
+    refs.dedup();
+    // Constants first: building one builds the names and expressions it holds.
+    refs.sort_by_key(|&w| std::cmp::Reverse((w >> 35) & 0xF));
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |p| p.get())
+        .clamp(1, 8)
+        .min(refs.len() / 4096 + 1);
+    if threads <= 1 {
+        return;
+    }
+    let t = std::time::Instant::now();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    const BATCH: usize = 256;
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let mats: Vec<Option<Rc<PackMat>>> =
+                    paths.iter().map(|p| PackMat::open(p).ok()).collect();
+                loop {
+                    let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
+                    if at >= refs.len() {
+                        break;
+                    }
+                    for &w in &refs[at..(at + BATCH).min(refs.len())] {
+                        let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(w)
+                        else {
+                            continue;
+                        };
+                        if let Some(Some(mat)) = mats.get(dep as usize)
+                            && built_row(mat, table, row).is_none()
+                            && let Ok(o) = build_row(mat, table, row)
+                        {
+                            // (persistent: the memo holds it)
+                            std::mem::forget(o);
+                        }
+                    }
+                }
+                drop(mats);
+                release_open();
+            });
+        }
+    });
+    slean_base::logln!(
+        "incr",
+        "slean incr: snapshot: {} rows built ahead on {threads} threads in {:.0?}",
+        refs.len(),
+        t.elapsed()
+    );
+}
+
+/// The reference a snapshot's compactor writes for the object at `addr` (slean-olean-abi's
+/// `live::pack_ref`): the row of a pack of the snapshot's ([`snapshot_packs`]) that built it, or
+/// for a deferred marker (spec 017 FR59), its entries' row.
+fn snapshot_ref(addr: usize) -> Option<u64> {
+    SNAPSHOT.with(|s| {
+        let mut s = s.borrow_mut();
+        let st = s.as_mut()?;
+        if ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
+            let d = deferred_table()
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&addr)
+                .map(|d| (d.id, d.row));
+            if let Some((id, row)) = d {
+                let dep = st.packs.iter().position(|m| m.pack.content_id == id)?;
+                st.markers += 1;
+                return Some(slean_olean_abi::live::pack_ref(
+                    u16::try_from(dep).ok()?,
+                    DEFERRED_TABLE,
+                    row,
+                ));
+            }
+        }
+        if st.refs.is_none() {
+            let t = std::time::Instant::now();
+            let refs = snapshot_refs(&st.packs);
+            slean_base::logln!(
+                "incr",
+                "slean incr: snapshot: {} objects of {} packs' memos indexed in {:.0?}",
+                refs.len(),
+                st.packs.len(),
+                t.elapsed()
+            );
+            st.refs = Some(refs);
+        }
+        let w = st.refs.as_ref()?.get(addr)?;
+        st.rows += 1;
+        Some(w)
+    })
+}
+
+/// The deferred markers a load made ([`snapshot_resolve`]), by their pack and entries' row: a
+/// snapshot refers to one marker from each place that held it.
+fn made_markers() -> &'static std::sync::Mutex<HashMap<([u8; 32], u32), usize>> {
+    static M: std::sync::OnceLock<std::sync::Mutex<HashMap<([u8; 32], u32), usize>>> =
+        std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// The object a snapshot's reference stands for (row `row` of `table` of its `dep`-th pack,
+/// [`snapshot_packs`]), by address: the row built again, or the object built already; a deferred
+/// marker made again for a deferred entries' reference.
+fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
+    let mat = SNAPSHOT
+        .with(|s| {
+            let mut s = s.borrow_mut();
+            let st = s.as_mut()?;
+            st.resolved += 1;
+            st.packs.get(dep as usize).cloned()
+        })
+        .ok_or_else(|| {
+            format!("a reference to a row of pack {dep}, which the reader was not given")
+        })?;
+    if table == DEFERRED_TABLE {
+        let key = (mat.pack.content_id, row);
+        let mut made = made_markers().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(&a) = made.get(&key) {
+            return Ok(a);
+        }
+        let marker = LArray::<Obj>::new();
+        marker.as_obj().mark_persistent();
+        let a = marker.as_obj().addr();
+        std::mem::forget(marker);
+        slean_olean_abi::live::set_empty_array_hook(deferred_for_compactor);
+        deferred_table()
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                a,
+                Deferred {
+                    path: mat.path.clone(),
+                    id: mat.pack.content_id,
+                    row,
+                },
+            );
+        ANY_DEFERRED.store(true, std::sync::atomic::Ordering::Release);
+        made.insert(key, a);
+        return Ok(a);
+    }
+    // A row built already (an import's, or an earlier reference's): its object, no builder.
+    if let Some(a) = built_row(&mat, table, row) {
+        return Ok(a);
+    }
+    build_row(&mat, table, row)
+        .map(|o| {
+            let a = o.addr();
+            // (persistent: the memo holds it)
+            std::mem::forget(o);
+            a
+        })
+        .map_err(|e| format!("{}: {e}", mat.path.display()))
 }
 
 /// How many packs this thread holds open ([`PackMat::open`]'s).

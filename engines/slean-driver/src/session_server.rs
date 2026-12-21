@@ -247,6 +247,9 @@ fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result
             }
         }
     }
+    // spec 017 FR54: any of its sessions may save a snapshot, which refers to the rows of the
+    // packs the server's imports built (whichever session built them): their memos are kept.
+    slean_lean::env::pack_read::keep_memos(true);
     // Bound before the set-up, which runs takes seconds on a loaded machine: from now on a run of
     // another environment counts this server among the directory's (`MAX_SERVERS`), and a run of
     // this one waits in the socket's backlog for the set-up to end.
