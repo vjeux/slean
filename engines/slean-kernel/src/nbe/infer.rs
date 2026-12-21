@@ -17,9 +17,52 @@ pub(super) const INFER_CACHE: usize = 1 << 13;
 /// it, and a dearer one is inferred once however many times its term is met.
 const MEMO_OPEN_STEPS: u64 = 64;
 
+/// spec 014 FR79: sealed provenance tag for [`InferEntry`] and [`Vk::infer_memo`].
+/// - `InferOnly`: inferred without checking (`infer_only == true` or `mode_uses` changed).
+/// - `Query`: checked by a kernel query (`Kernel.check`), which skips universe-parameter scope
+///   checks, so it answers later queries and infer-only lookups, NEVER a declaration's check (#28).
+/// - `Decl`: checked for a declaration (answers declarations matching `tag`, queries, and infer-only).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum InferTag {
+    InferOnly,
+    Query,
+    Decl,
+}
+
+impl InferTag {
+    #[inline(always)]
+    pub(super) fn of_result(infer_only: bool, query: bool, mode_clean: bool) -> Self {
+        if infer_only || !mode_clean {
+            Self::InferOnly
+        } else if query {
+            Self::Query
+        } else {
+            Self::Decl
+        }
+    }
+
+    #[inline(always)]
+    pub(super) fn answers(self, infer_only: bool, query: bool) -> bool {
+        match self {
+            Self::Decl => true,
+            Self::Query => infer_only || query,
+            Self::InferOnly => infer_only,
+        }
+    }
+
+    #[inline(always)]
+    pub(super) fn memo_idx(self) -> usize {
+        match self {
+            Self::Decl => 0,
+            Self::InferOnly => 1,
+            Self::Query => 2,
+        }
+    }
+}
+
 /// An entry of the inference cache: term, environment, substitution, type, the
-/// universe parameters it is valid under (`LevelsId::EMPTY`: any), and whether the
-/// term was checked (a checked result also answers inference-only queries).
+/// universe parameters it is valid under (`LevelsId::EMPTY`: any), and the sealed
+/// [`InferTag`] recording which check typed it (spec 014 FR79).
 #[derive(Clone, Copy)]
 pub(super) struct InferEntry {
     pub e: u32,
@@ -27,7 +70,7 @@ pub(super) struct InferEntry {
     pub sub: u32,
     pub t: V,
     pub tag: LevelsId,
-    pub checked: bool,
+    pub checked: InferTag,
 }
 
 impl InferEntry {
@@ -37,7 +80,7 @@ impl InferEntry {
         sub: 0,
         t: V::of_field(0),
         tag: LevelsId::EMPTY,
-        checked: false,
+        checked: InferTag::InferOnly,
     };
 }
 
@@ -87,10 +130,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if c.e == e.0
             && c.env == env.0
             && c.sub == sub.0
-            && (c.checked || infer_only)
-            && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
+            && c.checked.answers(infer_only, self.query)
+            && (c.checked != InferTag::Decl || c.tag == LevelsId::EMPTY || c.tag == self.uparams)
         {
-            if c.tag != LevelsId::EMPTY {
+            if c.checked == InferTag::Decl && c.tag != LevelsId::EMPTY {
                 self.scoped += 1;
             }
             return Ok(c.t);
@@ -121,7 +164,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 sub: sub.0,
                 t,
                 tag,
-                checked: true,
+                checked: InferTag::Decl,
+            };
+            self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
+            self.log(super::region::Undo::Infer(slot as u32));
+            return Ok(t);
+        }
+        if (infer_only || self.query)
+            && let Some(&(t, _)) = self.infer_memo[2].get(&key)
+        {
+            self.infer_cache[slot] = InferEntry {
+                e: e.0,
+                env: env.0,
+                sub: sub.0,
+                t,
+                tag: LevelsId::EMPTY,
+                checked: InferTag::Query,
             };
             self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
             self.log(super::region::Undo::Infer(slot as u32));
@@ -138,12 +196,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let c = self.infer_proj[pslot];
             if c.e == e.0
                 && c.sub == sub.0
-                && (c.checked || infer_only)
-                && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
+                && c.checked.answers(infer_only, self.query)
+                && (c.checked != InferTag::Decl
+                    || c.tag == LevelsId::EMPTY
+                    || c.tag == self.uparams)
                 && self.agree(EnvId::of_field(c.env), env, e)
             {
                 stat!(self.infer_proj_hits);
-                if c.tag != LevelsId::EMPTY {
+                if c.checked == InferTag::Decl && c.tag != LevelsId::EMPTY {
                     self.scoped += 1;
                 }
                 self.infer_cache[slot] = InferEntry { env: env.0, ..c };
@@ -158,12 +218,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
         let steps = self.steps_taken();
         let t = self.infer_miss(e, &n, env, sub, infer_only)?;
-        // A check that used a constant only the declaration's safety mode or block allows holds
-        // for that declaration alone, and a query skips universe-parameter scope checks
-        // (`check_level` returns early when `self.query` is true), so neither may cache as
-        // `checked` (it still caches for inference-only queries, spec 014 FR15, FR20, FR29).
-        let checked = !infer_only && !self.query && self.mode_uses == mode_mark;
-        let tag = if !checked || self.scoped == mark {
+        // spec 014 FR79: a query skips universe-parameter scope checks (`check_level` returns
+        // early when `self.query` is true), so it records `InferTag::Query` (memo[2]), which
+        // answers later queries and infer-only lookups, NEVER a declaration's check (#28).
+        let checked = InferTag::of_result(infer_only, self.query, self.mode_uses == mode_mark);
+        let tag = if checked != InferTag::Decl || self.scoped == mark {
             LevelsId::EMPTY
         } else {
             self.uparams
@@ -172,8 +231,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // to infer: as for values, one that is cheap to infer again is kept by the direct-mapped
         // caches alone (the memo's inserts of every open term's type were 0.5% of a check).
         if env == EnvId::EMPTY || self.steps_taken().saturating_sub(steps) >= MEMO_OPEN_STEPS {
-            self.infer_memo[usize::from(!checked)].insert(key, (t, tag));
-            self.log(super::region::Undo::InferMemo(u8::from(!checked), key));
+            let idx = checked.memo_idx();
+            self.infer_memo[idx].insert(key, (t, tag));
+            self.log(super::region::Undo::InferMemo(idx as u8, key));
         }
         let entry = InferEntry {
             e: e.0,
