@@ -862,7 +862,8 @@ fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> b
     }
 }
 
-/// `isDefEqEtaStruct a b`: `b` a constructor application of a structure, `a` not one.
+/// `isDefEqEtaStruct a b`: `b` a (possibly partially applied, Lean v4.37 `expandIfNeeded`,
+/// `src/Lean/Meta/ExprDefEq.lean:178`) constructor application of a structure, `a` not one.
 fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
     let Some((cv, us)) = ctor_of(chk, chk.st.app_head(b)) else {
         return Ok(false);
@@ -875,7 +876,8 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
     if ctor_of(chk, af).is_some() {
         return Ok(false);
     }
-    if (cv.num_params + cv.num_fields) as usize != bargs.len() {
+    let all = (cv.num_params + cv.num_fields) as usize;
+    if bargs.len() > all {
         return Ok(false);
     }
     if !chk.is_non_rec_structure(cv.induct) {
@@ -887,7 +889,10 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
         return Ok(false);
     }
     let np = cv.num_params as usize;
-    check_point(chk, |chk| {
+    let compare = |chk: &mut Checker<'_, C>, a: ExprId, bargs: &[ExprId]| -> R<bool> {
+        if bargs.len() != all {
+            return Ok(false);
+        }
         for i in np..bargs.len() {
             let j = (i - np) as u32;
             // `mkProjFn ctorVal us params j a`: the field's projection function applied.
@@ -901,6 +906,39 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             }
         }
         Ok(true)
+    };
+    check_point(chk, |chk| {
+        if bargs.len() == all {
+            return compare(chk, a, &bargs);
+        }
+        // spec 036 FR3: Lean v4.37 `expandIfNeeded` (`src/Lean/Meta/ExprDefEq.lean:178`): `b` is a
+        // partially applied constructor whose type is `As -> fields -> I As` (no whnf needed).
+        // Open its remaining `Forall` binders, apply both sides to them, and compare fields.
+        let mut fvars: smallvec::SmallVec<[ExprId; 4]> = smallvec::SmallVec::new();
+        let mut cur = bt;
+        while let ExprView::Pi(n, d, body, bi) = chk.st.expr_view(cur) {
+            let d = instantiate_rev(chk, d, &fvars);
+            chk.ctx.mctx_mut().skip_name();
+            let x = chk.mk_local_decl(n, d, bi);
+            fvars.push(x);
+            cur = body;
+        }
+        let open = chk.ctx.mctx().open_locals.len();
+        for &x in &fvars {
+            let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+            chk.ctx.mctx_mut().open_locals.push(c);
+        }
+        let insts = C::local_instances(chk).len();
+        let res = (|| -> R<bool> {
+            crate::synth::with_new_local_instances(chk, &fvars, 0)?;
+            let a2 = chk.st.mk_apps(a, &fvars);
+            let mut bargs2 = bargs.clone();
+            bargs2.extend_from_slice(&fvars);
+            compare(chk, a2, &bargs2)
+        })();
+        C::local_instances(chk).truncate(insts);
+        chk.ctx.mctx_mut().open_locals.truncate(open);
+        res
     })
 }
 
