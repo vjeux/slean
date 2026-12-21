@@ -214,3 +214,18 @@ fn a_fresh_realization_context_is_the_importers() {
     );
     assert!(!ctx.realize_map_ref().ptr_eq(&map), "a map of its own");
 }
+
+/// spec 044 FR19: the file ranges a base's walk leaves out (objects in mapped module files hold no
+/// cell) come from the process's maps: this test's own code is in one of them, its heap in none.
+#[test]
+fn the_file_ranges_hold_the_code_and_not_the_heap() {
+    let ranges = slean_lean::env::import_census::mapped_file_ranges();
+    let inside = |a: usize| ranges.iter().any(|&(lo, hi)| lo <= a && a < hi);
+    let code = the_file_ranges_hold_the_code_and_not_the_heap as fn() as usize;
+    assert!(inside(code), "this function's code is mapped from a file");
+    let heap = Box::new(0u64);
+    assert!(
+        !inside(&*heap as *const u64 as usize),
+        "a heap allocation is in no file's range"
+    );
+}
