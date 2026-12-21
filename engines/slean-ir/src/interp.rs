@@ -1295,6 +1295,24 @@ pub fn with_active_interpreter<R>(
     enter(env, true, true, decl, f)
 }
 
+/// spec 044 FR33: [`with_active_interpreter`] without recording `env` as the bound session's: for
+/// compiled code's call back, whose environment is derived (the compiling session's, another
+/// session's), not the session's own.
+pub fn with_active_unrecorded<R>(
+    env: Arc<dyn Env>,
+    decl: Option<FnId>,
+    f: impl FnOnce(&Interp) -> R,
+) -> R {
+    enter(env, true, false, decl, f)
+}
+
+/// spec 044 FR33: `f` on the thread's active interpreter when it finds `g`'s code, else nothing.
+pub fn with_active_if_it_knows<R>(g: FnId, f: impl FnOnce(&Interp) -> R) -> Option<R> {
+    let cur = CURRENT.with(|c| c.get());
+    // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+    (!cur.is_null() && unsafe { &*cur }.knows(g)).then(|| f(unsafe { &*cur }))
+}
+
 /// [`with_interpreter`], or with `any_active` [`with_active_interpreter`]. `decl` is the function
 /// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
 /// fn, ...)`). With `record`, a top-level run's environment is recorded as the bound session's
