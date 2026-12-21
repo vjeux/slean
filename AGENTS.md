@@ -2,6 +2,18 @@
 
 These rules apply to every contributor, human or agent. The specs in [specs/](specs/README.md) are the source of truth: these rules summarize them (spec 006 and others), and where the two differ, the specs win.
 
+## Rule #1 — Correctness and drop-in Lean equivalence above all else
+
+**Correctness is the project's first priority (spec 006 FR16, DEC-11; vjeux, Dec 21: "The #1 priority if this project is correctness").** It always beats speed, line-count burn-down and shipping velocity.
+
+1. **Never land or ship a change that weakens soundness or equivalence with stock Lean.** A faster or smaller slean that answers differently from stock Lean is a regression, not a trade.
+2. **No soundness shortcuts in the trusted core** (`slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-term`, `slean-pack`): no cache shared across environments or modes without a seal, no "reference count 0 means imported" heuristics, no lossy casts (`as u32`) or string sentinels at a Lean↔Rust boundary, no heuristics that swallow errors, no bounded-step fallbacks that paper over a bug. Encode invariants in Rust types wherever possible.
+3. **Line-by-line parity with stock Lean.** A rewritten engine follows stock Lean's logic line by line; an intentional difference needs vjeux's explicit approval and an entry in [DIFFERENCES.md](DIFFERENCES.md).
+4. **Verified against stock Lean and its official `leanchecker`.** `.olean` outputs pass the official `leanchecker`, a negative test exits as stock Lean does, and every bug fix carries a regression test and a `Sweep:` line.
+5. **No dual-path drift; every Lean version alike.** A native path turns on only after shadow validation shows 0 differences, and the flip deletes the old path so two copies never coexist. Every soundness fix is backported to every version branch (4.33 to 4.37), and release notes are checked against each branch's exact commit before publishing.
+
+## The other rules
+
 - **Rust only — zero stock Lean, zero bootstrap, zero `.ir` in compiler infra.** Code, tests and tools are Rust; tooling goes through `cargo xtask ...`. No shell or Python scripts. Lean files appear only as test inputs and in `stdlib/`, Lean v4.36.0's own sources vendored byte for byte (spec 036 FR7; never edited by hand). **`slean` MUST have 0 dependency on stock Lean and 0 bootstrap** (`cargo build --release -p slean-cli` builds the entire standalone binary from Rust alone, and release archives compile `lib/lean` directly from raw `.lean` sources with zero `elan` / `--stock` Lean copy). **`.ir` is compiled Lean code and is NOT ALLOWED in the `slean` compiler or Lake binaries** (no Lean-generated C and no compiled Lean `.ir` archives such as `libInitStdIR.a`, `libLakeIR.a`, `libLeanIR.a`, or `cold-tail`; `slean-ir` runs user Lean code only — never compiler, Lake, or runtime/stdlib infra that `slean` itself calls; spec 006 FR2/DEC-7, spec 002 FR30, spec 035 DEC-9). Stock Lean is used strictly as an external test reference in `slean-oracle`. C appears only where Lean's ABI requires it: `lean.h`.
 - **Target:** Lean v4.36.0 (lean4 tag `v4.36.0`) and Mathlib tag `v4.36.0`, until Lean v4.37.0 is released.
 - **Ownership:** each track owns its crates (the owners its specs name). Touch another track's crate only for small interface fixes, and say so in the commit message.
