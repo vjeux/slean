@@ -189,10 +189,12 @@ const SESSION_VALUES: usize = 1 << 16;
 
 /// The values all the workers of one check keep together before their sessions restart: each
 /// worker's session is this split across the workers, so that many workers do not each hold a
-/// full session, and smaller sessions of many workers are faster too (Dec 20, the arena Mathlib
-/// export, user CPU time and peak memory: -j 16, 2^15 against 2^18 110-113 against 118-120 s,
-/// 3.5 against 4.05 GB; -j 64, 2^14 against 2^16 118 against 126-134 s, 3.95 against 4.4 GB).
-const SESSION_BUDGET: usize = 1 << 20;
+/// full session, and smaller sessions of several workers are faster too (Dec 20, the arena
+/// Mathlib export, user CPU time and peak memory: -j 4, 2^15 against 2^16 100.6-101.0 against
+/// 104.2-106.1 s, 2.57 against 2.65 GB; -j 8, 2^14 against 2^15 113.9-114.4 against 116.8-119.9
+/// s; -j 64, 2^14 against 2^16 118 against 126-134 s, 3.95 against 4.4 GB; while one worker is
+/// faster at 2^16: lp -j 1 22.6 against 23.1 s at 2^15).
+const SESSION_BUDGET: usize = 1 << 17;
 
 /// The smallest session a worker gets, however many check.
 const MIN_SESSION_VALUES: usize = 1 << 14;
@@ -204,8 +206,8 @@ fn tuned_session() -> Option<usize> {
 }
 
 /// The session of each of `workers` workers (spec 014 FR17): [`SESSION_BUDGET`] split across
-/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (up to 16 workers,
-/// the arena's four among them, keep 2^16, 32 get 2^15, from 64 2^14);
+/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (one or two workers
+/// keep 2^16, three or four, the arena's, 2^15, from five 2^14);
 /// `SLEAN_TUNE=nbe-session-log2` overrides it.
 pub fn session_values_for(workers: usize) -> usize {
     session_values_within(workers, SESSION_BUDGET, MIN_SESSION_VALUES)
@@ -3614,8 +3616,8 @@ mod buffers_tests {
         assert_eq!(w.big_bytes, 0);
     }
 
-    /// spec 014 FR17: a worker's session is its share of the budget: 2^16 values alone and for up
-    /// to 16 workers (the arena's four), 2^15 for 32, 2^14 from 64 down to the floor, and its
+    /// spec 014 FR17: a worker's session is its share of the budget: 2^16 values alone and for two
+    /// workers, 2^15 for three or four (the arena's), 2^14 from five down to the floor, and its
     /// buffers are sized to it.
     #[test]
     fn sessions_are_sized_to_the_worker_count() {
@@ -3625,10 +3627,12 @@ mod buffers_tests {
         let cases = [
             (0, 16),
             (1, 16),
-            (4, 16),
-            (16, 16),
-            (17, 15),
-            (32, 15),
+            (2, 16),
+            (3, 15),
+            (4, 15),
+            (5, 14),
+            (8, 14),
+            (16, 14),
             (40, 14),
             (64, 14),
             (192, 14),
