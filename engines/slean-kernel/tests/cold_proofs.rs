@@ -273,6 +273,101 @@ fn a_leaf_only_proofs_hold_is_not_indexed() {
     assert!(proof_leaf.is_local(), "`t` gets its own id: {proof_leaf:?}");
 }
 
+/// An export of [`export`]'s `T`, `t` and `idT`, then theorem `shared : T := idT t` (its proof's
+/// application on the line before it), `fillers` axioms `c_i : T` each with a theorem
+/// `th_i : T := idT c_i` (two expressions of its own: the constant and the application), and
+/// last `far : T := idT (idT t)`, whose own application names the first theorem's from
+/// `2 * fillers` expressions after it.
+fn export_far(fillers: u64) -> String {
+    let mut s = String::new();
+    for (i, n) in ["T", "t", "x", "idT", "shared", "far"].iter().enumerate() {
+        writeln!(
+            s,
+            "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{n}\"}}}}",
+            i + 1
+        )
+        .unwrap();
+    }
+    s.push_str("{\"ie\":0,\"sort\":0}\n");
+    s.push_str("{\"const\":{\"name\":1,\"us\":[]},\"ie\":1}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n");
+    s.push_str("{\"bvar\":0,\"ie\":2}\n");
+    s.push_str(
+        "{\"ie\":3,\"lam\":{\"binderInfo\":\"default\",\"body\":2,\"name\":3,\"type\":1}}\n",
+    );
+    s.push_str(
+        "{\"forallE\":{\"binderInfo\":\"default\",\"body\":1,\"name\":3,\"type\":1},\"ie\":4}\n",
+    );
+    s.push_str("{\"def\":{\"all\":[4],\"hints\":{\"regular\":1},\"levelParams\":[],\"name\":4,\"safety\":\"safe\",\"type\":4,\"value\":3}}\n");
+    s.push_str("{\"const\":{\"name\":2,\"us\":[]},\"ie\":5}\n");
+    s.push_str("{\"app\":{\"arg\":5,\"fn\":3},\"ie\":6}\n");
+    s.push_str("{\"thm\":{\"all\":[5],\"levelParams\":[],\"name\":5,\"type\":1,\"value\":6}}\n");
+    let (mut e, mut n) = (7u64, 7u64);
+    for i in 0..fillers {
+        writeln!(s, "{{\"in\":{n},\"str\":{{\"pre\":0,\"str\":\"c_{i}\"}}}}").unwrap();
+        writeln!(
+            s,
+            "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"th_{i}\"}}}}",
+            n + 1
+        )
+        .unwrap();
+        writeln!(
+            s,
+            "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":{n},\"type\":1}}}}"
+        )
+        .unwrap();
+        writeln!(s, "{{\"const\":{{\"name\":{n},\"us\":[]}},\"ie\":{e}}}").unwrap();
+        writeln!(s, "{{\"app\":{{\"arg\":{e},\"fn\":3}},\"ie\":{}}}", e + 1).unwrap();
+        writeln!(
+            s,
+            "{{\"thm\":{{\"all\":[{0}],\"levelParams\":[],\"name\":{0},\"type\":1,\"value\":{1}}}}}",
+            n + 1,
+            e + 1
+        )
+        .unwrap();
+        (e, n) = (e + 2, n + 2);
+    }
+    writeln!(s, "{{\"app\":{{\"arg\":6,\"fn\":3}},\"ie\":{e}}}").unwrap();
+    writeln!(
+        s,
+        "{{\"thm\":{{\"all\":[6],\"levelParams\":[],\"name\":6,\"type\":1,\"value\":{e}}}}}"
+    )
+    .unwrap();
+    s
+}
+
+/// spec 014 FR26: a proof's expression that an expression 2^16 ids or more after it names stays
+/// in memory, with what it reaches: in the file, each later read of it faulted its page back in.
+/// Named from nearer, it goes to the file like the other proofs' expressions; either way the
+/// check accepts.
+#[test]
+fn a_proof_expression_named_from_afar_stays_in_memory() {
+    for (fillers, afar) in [(40_000, true), (1_000, false)] {
+        let ex = read(&export_far(fillers), &format!("far-{fillers}"), true);
+        let held = ex.slab.as_ref().expect("proofs in a file")[0];
+        let value = |k: usize| match &ex.decls[k] {
+            ExportDecl::Constant(ConstantInfo::Thm(t)) => t.value,
+            d => panic!("declaration {k} is a theorem: {d:?}"),
+        };
+        let shared = value(3);
+        let far = value(ex.decls.len() - 1);
+        let ExprView::App(_, arg) = ex.store.expr_view(far) else {
+            panic!("`far`'s proof is an application");
+        };
+        assert_eq!(arg, shared, "`far` names `shared`'s proof");
+        assert!(far.0 >= held, "`far`'s own application is in the file");
+        assert!(value(5).0 >= held, "a filler's proof is in the file");
+        assert_eq!(
+            shared.0 < held,
+            afar,
+            "`shared`'s proof, named from {} expressions after it",
+            2 * fillers
+        );
+        check(ex, 4).expect("accepted");
+    }
+}
+
 /// An export whose reader chunks alternate between lines with no expression the store holds
 /// (theorems whose value is one proof written before) and lines of one definition's value (a
 /// chain of `idT` applications, which the store holds), `rounds` times.

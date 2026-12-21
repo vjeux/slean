@@ -96,6 +96,7 @@ impl Store {
             bound <= u64::from(LOCAL_BIT),
             "expression ids reach the local bit"
         );
+        self.data.bulk_binders.store(binders, Ordering::Relaxed);
         BulkExprs {
             store: self,
             bound,

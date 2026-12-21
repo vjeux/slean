@@ -231,6 +231,10 @@ pub(crate) struct Data {
     pub(crate) colds: Chunked<Cold>,
     /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
     pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    /// Whether a bulk load keeps binders' names and infos ([`Store::bulk_exprs`]): without them
+    /// no cold field is a binder's, which [`Data::freeze_colds`] then knows without reading the
+    /// nodes.
+    pub(crate) bulk_binders: std::sync::atomic::AtomicBool,
     /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
     /// through thaws, beside the cold fields of what is interned after.
     pub(crate) cold_table: Option<crate::cold::ColdTable>,
@@ -274,6 +278,7 @@ impl Data {
             exprs: Chunked::new(),
             colds: Chunked::new(),
             bulk_colds: Default::default(),
+            bulk_binders: std::sync::atomic::AtomicBool::new(true),
             cold_table: None,
             nats: Chunked::new(),
             mdatas: Chunked::new(),
@@ -337,14 +342,19 @@ impl Data {
             return;
         }
         let mut all: Vec<(u32, Cold)> = bulk.into_iter().collect();
+        let mut had_binders = false;
         if let Some(t) = self.cold_table.take() {
+            had_binders = t.binders;
             all.extend(t.iter());
         }
         all.sort_unstable_by_key(|&(id, _)| id);
         let exprs = &self.exprs;
-        let binders = all
-            .iter()
-            .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        // Reading every cold field's node faulted back in the pages a file holds of them (spec
+        // 014 FR26: 0.7 GB of the arena Mathlib export's file, the peak of its read at -j 4).
+        let binders = (had_binders || self.bulk_binders.load(Ordering::Relaxed))
+            && all
+                .iter()
+                .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
         self.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, all));
     }
 }

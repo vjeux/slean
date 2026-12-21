@@ -83,6 +83,13 @@ pub(super) struct HotPass {
 /// No child.
 const NONE: u32 = u32::MAX;
 
+/// How far back (in expression ids) an expression names one that the store then holds even if
+/// only proofs reach it: one many later proofs share. In the file, each read of it faulted its
+/// page back in (with the system's fault-around, 16 pages): on the arena Mathlib export, 2.1 M
+/// such expressions (5.6 M with what they reach, 5% of the file's) were on 89% of the file's
+/// pages, read back by the build of later expressions and by the check of later proofs.
+const FAR: u64 = 1 << 16;
+
 /// What one chunk's scan found.
 #[derive(Default)]
 struct Scan {
@@ -357,20 +364,62 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
         }
         mark(&mut bits, id, &mut todo);
     }
-    while let Some(id) = todo.pop() {
-        let k = kids
-            .partition_point(|&(first, _)| first <= id)
-            .checked_sub(1)?;
-        let (first, ks) = &kids[k];
-        for &c in ks.get((id - first) as usize)? {
-            if c != NONE {
-                if u64::from(c) >= id {
-                    return None;
+    let reach = |bits: &mut Vec<u64>, todo: &mut Vec<u64>| -> Option<()> {
+        while let Some(id) = todo.pop() {
+            let k = kids
+                .partition_point(|&(first, _)| first <= id)
+                .checked_sub(1)?;
+            let (first, ks) = &kids[k];
+            for &c in ks.get((id - first) as usize)? {
+                if c != NONE {
+                    if u64::from(c) >= id {
+                        return None;
+                    }
+                    mark(bits, u64::from(c), todo);
                 }
-                mark(&mut bits, u64::from(c), &mut todo);
             }
         }
+        Some(())
+    };
+    reach(&mut bits, &mut todo)?;
+    // The expressions named from `FAR` ids or more after them, and what they reach, are held
+    // too: the chunks' children scanned on the reader's threads.
+    let far: Vec<u64> = {
+        let (next, bits) = (AtomicUsize::new(0), &bits);
+        let held = |id: u64| bits[(id / 64) as usize] >> (id % 64) & 1 == 1;
+        std::thread::scope(|sc| {
+            let scans: Vec<_> = (0..threads.min(kids.len()))
+                .map(|_| {
+                    sc.spawn(|| {
+                        let mut far = Vec::new();
+                        loop {
+                            let k = next.fetch_add(1, Ordering::Relaxed);
+                            let Some((first, ks)) = kids.get(k) else {
+                                break far;
+                            };
+                            for (i, cs) in ks.iter().enumerate() {
+                                let id = first + i as u64;
+                                for &c in cs {
+                                    let c = u64::from(c);
+                                    if c != u64::from(NONE) && c + FAR <= id && !held(c) {
+                                        far.push(c);
+                                    }
+                                }
+                            }
+                        }
+                    })
+                })
+                .collect();
+            scans
+                .into_iter()
+                .flat_map(|s| s.join().expect("a scan of the children"))
+                .collect()
+        })
+    };
+    for id in far {
+        mark(&mut bits, id, &mut todo);
     }
+    reach(&mut bits, &mut todo)?;
     drop(kids);
     Some(HotPass {
         remap: Remap::new(bits, total)?,
