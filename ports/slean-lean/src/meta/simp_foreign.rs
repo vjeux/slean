@@ -1315,7 +1315,8 @@ fn with_locals(
         } => {
             let n = chk.ctx.name_id(&mut chk.st, type_name);
             let s = with_locals(chk, names, r#struct, memo)?;
-            chk.st.mk_proj(n, idx.to_u64()? as u32, s)
+            let i = chk.ctx.dec.proj_idx(idx)?;
+            chk.st.mk_proj(n, i, s)
         }
         _ => decode(chk, x)?,
     };

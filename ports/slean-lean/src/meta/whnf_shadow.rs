@@ -69,14 +69,12 @@ enum Class {
     TypeFormerTypeLevel = 10,
     IsPropQuick = 11,
     IsProofQuick = 12,
-    IsTypeQuick = 13,
-    UnfoldDefinition = 14,
-    ReduceRecMatcher = 15,
-    ReduceMatcher = 16,
-    ReduceProj = 17,
-    ReduceNat = 18,
-    UnfoldProjInst = 19,
-    CheckedAssign = 20,
+    UnfoldDefinition = 13,
+    ReduceRecMatcher = 14,
+    ReduceMatcher = 15,
+    ReduceProj = 16,
+    UnfoldProjInst = 17,
+    CheckedAssign = 18,
 }
 
 impl Class {
@@ -94,7 +92,6 @@ impl Class {
                 | Class::TypeFormerTypeLevel
                 | Class::IsPropQuick
                 | Class::IsProofQuick
-                | Class::IsTypeQuick
         )
     }
 }
@@ -326,7 +323,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 21]> = std::sync::Mutex::new([
+static STATS: std::sync::Mutex<[Stats; 19]> = std::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -340,17 +337,15 @@ static STATS: std::sync::Mutex<[Stats; 21]> = std::sync::Mutex::new([
     Stats::new("typeFormerTypeLevel"),
     Stats::new("isPropQuick"),
     Stats::new("isProofQuick"),
-    Stats::new("isTypeQuick"),
     Stats::new("unfoldDefinition?"),
     Stats::new("reduceRecMatcher?"),
     Stats::new("reduceMatcher?"),
     Stats::new("reduceProj?"),
-    Stats::new("reduceNat?"),
     Stats::new("unfoldProjInst?"),
     Stats::new("checkedAssign"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 21]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 19]) -> T) -> T {
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -4454,14 +4449,6 @@ pub fn reduce_proj_native(
     native_option(m, Class::ReduceProj, e, NativeArg::None)
 }
 
-/// spec 027 FR42: Meta's `reduceNat? e` answered natively.
-pub fn reduce_nat_native(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-) -> crate::meta::imports::MetaResult<Option<Expr>> {
-    native_option(m, Class::ReduceNat, e, NativeArg::None)
-}
-
 /// spec 027 FR42: Meta's `unfoldProjInst? e` answered natively.
 pub fn unfold_proj_inst_native(
     m: &mut MetaM<'_>,
@@ -4516,11 +4503,9 @@ pub(crate) enum QuickClass {
     Prop,
     /// `isProofQuick`
     Proof,
-    /// `isTypeQuick`
-    Type,
 }
 
-/// spec 027 FR41: Meta's `isPropQuick`, `isProofQuick` or `isTypeQuick` answered natively.
+/// spec 027 FR41: Meta's `isPropQuick` or `isProofQuick` answered natively.
 pub(crate) fn quick_native(
     m: &mut MetaM<'_>,
     class: QuickClass,
@@ -4530,7 +4515,6 @@ pub(crate) fn quick_native(
     let class = match class {
         QuickClass::Prop => Class::IsPropQuick,
         QuickClass::Proof => Class::IsProofQuick,
-        QuickClass::Type => Class::IsTypeQuick,
     };
     match native_question(m, class, e, NativeArg::None)? {
         Err(0) => Ok(LBool::False),
@@ -4561,12 +4545,10 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
         Class::IsPropQuick => "isPropQuick",
         Class::IsProofQuick => "isProofQuick",
-        Class::IsTypeQuick => "isTypeQuick",
         Class::UnfoldDefinition => "unfoldDefinition?",
         Class::ReduceRecMatcher => "reduceRecMatcher?",
         Class::ReduceMatcher => "reduceMatcher?",
         Class::ReduceProj => "reduceProj?",
-        Class::ReduceNat => "reduceNat?",
         Class::UnfoldProjInst => "unfoldProjInst?",
         Class::CheckedAssign => "checkedAssign",
     };
@@ -6409,11 +6391,7 @@ fn encode(
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
-        TExprView::Proj(n, i, x) => Expr::proj(
-            name(n),
-            lean_obj::Nat::small(i as usize),
-            encode(chk, x, memo)?,
-        ),
+        TExprView::Proj(n, i, x) => Expr::proj(name(n), proj_index(chk, i)?, encode(chk, x, memo)?),
     };
     memo.insert(e, r.clone());
     if closed {
@@ -7900,7 +7878,6 @@ fn shadow_question_on(
             }
             Class::IsPropQuick => inf::is_prop_quick(chk, id).map(lb),
             Class::IsProofQuick => inf::is_proof_quick(chk, id).map(lb),
-            Class::IsTypeQuick => inf::is_type_quick(chk, id).map(lb),
             Class::UnfoldDefinition => {
                 // `unfoldDefinition? (ignoreTransparency := flag)`
                 chk.ctx.ignore_transparency = matches!(arg, NativeArg::Flag(true));
@@ -7911,7 +7888,6 @@ fn shadow_question_on(
             Class::ReduceRecMatcher => reduce_rec_matcher(chk, id).map(some),
             Class::ReduceMatcher => reduce_matcher_question(chk, id),
             Class::ReduceProj => reduce_proj_question(chk, id).map(some),
-            Class::ReduceNat => slean_meta_arena::offset::reduce_nat(chk, id).map(some),
             Class::CheckedAssign => {
                 slean_meta_arena::checked_assign(chk, id, rid).map(|b| Err(b as u8))
             }
@@ -8184,8 +8160,28 @@ enum Outcome {
 /// numbered in order. What it records is kept between questions on one overlay (the terms it
 /// decoded keep their ids there); what a question's context says (declarations of
 /// metavariables, values, depths) is read per question ([`Dec::collect`]).
+/// The projection index the engine's index `i` stands for ([`BIG_PROJ_IDX`]); `None` for one no
+/// question decoded.
+pub(super) fn proj_index(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    i: u32,
+) -> Option<lean_obj::Nat> {
+    Some(match i.checked_sub(BIG_PROJ_IDX) {
+        Some(k) => chk.ctx.dec.big_proj.get(k as usize)?.clone(),
+        None => lean_obj::Nat::small(i as usize),
+    })
+}
+
+/// The first projection index that stands for an index of [`Dec::big_proj`]: a projection's
+/// index is a natural number of any size, the engine's a `u32`; an index from here on is no
+/// field of any structure, so every check the engine makes of it fails as Lean's does.
+const BIG_PROJ_IDX: u32 = 1 << 31;
+
 struct Dec {
     lctx: lean_types::lean::local_context::LocalContext,
+    /// The projection indices of [`BIG_PROJ_IDX`] or more decoded, in order: the engine's index
+    /// `BIG_PROJ_IDX + k` is the `k`th (spec 027 FR41).
+    big_proj: Vec<lean_obj::Nat>,
     /// The terms decoded since [`Dec::begin`] (objects no earlier question decoded), and the most the
     /// question may decode (`None`: no bound): past it, [`Dec::expr`] answers `None` and the question
     /// is left to Meta (a big input built afresh can cost as much to decode as Meta's answer).
@@ -8517,6 +8513,24 @@ mod dec_seal {
 }
 
 impl Dec {
+    /// A projection index as the engine's: itself below [`BIG_PROJ_IDX`], else the index of its
+    /// entry of [`Dec::big_proj`] past it (`None` once those run out).
+    pub(super) fn proj_idx(&mut self, idx: &lean_obj::Nat) -> Option<u32> {
+        if let Some(i) = idx.to_u64()
+            && i < BIG_PROJ_IDX as u64
+        {
+            return Some(i as u32);
+        }
+        let k = match self.big_proj.iter().position(|n| n == idx) {
+            Some(k) => k,
+            None => {
+                self.big_proj.push(idx.clone());
+                self.big_proj.len() - 1
+            }
+        };
+        u32::try_from(k).ok()?.checked_add(BIG_PROJ_IDX)
+    }
+
     fn new_sealed(
         lctx: lean_types::lean::local_context::LocalContext,
         _seal: dec_seal::PersistOnly,
@@ -8536,6 +8550,7 @@ impl Dec {
             fvar_decls: Vec::new(),
             fvar_decl_objs: Vec::new(),
             outside_decls: FxHashMap::default(),
+            big_proj: Vec::new(),
             mvar_ids: FxHashMap::default(),
             lmvar_ids: FxHashMap::default(),
             lctx_lists: FxHashMap::default(),
@@ -9618,7 +9633,7 @@ impl Dec {
             } => {
                 let inner = self.expr_rec(st, r#struct.as_obj(), d)?;
                 let s = self.name(st, type_name.as_obj());
-                TExprView::Proj(s, idx.to_u64().unwrap_or(u64::MAX) as u32, inner)
+                TExprView::Proj(s, self.proj_idx(idx)?, inner)
             }
         };
         self.fresh += 1;
@@ -9754,7 +9769,7 @@ impl Dec {
                 ExprView::Proj { type_name, idx, .. } => {
                     let k = pop(&mut done, 1);
                     let s = self.name(st, type_name.as_obj());
-                    TExprView::Proj(s, idx.to_u64().unwrap_or(u64::MAX) as u32, k[0])
+                    TExprView::Proj(s, self.proj_idx(idx)?, k[0])
                 }
             };
             self.fresh += 1;

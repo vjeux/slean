@@ -1689,7 +1689,7 @@ fn is_def_eq_singleton<C: ArenaCtx>(
 fn project_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, i: u32) -> Option<ExprId> {
     let (f, args) = spine(chk, e);
     let (cv, _) = ctor_of(chk, f)?;
-    args.get((cv.num_params + i) as usize).copied()
+    args.get(cv.num_params as usize + i as usize).copied()
 }
 
 /// What `isDefEqDeltaStep` answers.

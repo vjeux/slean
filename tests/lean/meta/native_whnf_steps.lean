@@ -1,6 +1,6 @@
 /-!
-spec 027 FR42: Meta's `unfoldDefinition?`, `reduceMatcher?`, `reduceRecMatcher?`, `reduceProj?`,
-`reduceNat?` and `checkedAssign` answered natively, as reference Lean answers them: smart unfolding
+spec 027 FR42: Meta's `unfoldDefinition?`, `reduceMatcher?`, `reduceRecMatcher?`, `reduceProj?`
+and `checkedAssign` answered natively, as reference Lean answers them (and `reduceNat?`): smart unfolding
 keeps a `have` a `have`; `reduceMatcher?` tells a reduced alternative, a stuck matcher (its term
 Meta's, the alternatives' variables the telescope's own), a term that is no matcher application
 and a partial application apart; `checkedAssign` refuses a value that mentions the

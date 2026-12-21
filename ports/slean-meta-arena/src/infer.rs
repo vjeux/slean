@@ -890,7 +890,7 @@ fn is_type_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 }
 
 /// `isTypeQuick e`
-pub fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
         ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) | ExprView::Lam(..) => {

@@ -516,23 +516,6 @@ pub fn expand_let(e: &Expr, vs: Vec<Expr>, zeta_have: bool) -> Expr {
     }
 }
 
-/// `consumeUnusedLet e consumeNondep`.
-pub fn consume_unused_let(e: &Expr, consume_nondep: bool) -> Expr {
-    consume_unused_let_ref(e, consume_nondep).clone()
-}
-
-/// [`consume_unused_let`] borrowed: the body reached, a reference into `e`.
-pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
-    let mut e = e;
-    while let ExprView::LetE { body, nondep, .. } = e.view() {
-        if body.loose_bvar_range() > 0 || (nondep && !consume_nondep) {
-            break;
-        }
-        e = body;
-    }
-    e
-}
-
 // ---------------------------------------------------------------------------------------------
 // `whnfCore`.
 
@@ -705,11 +688,6 @@ pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Ex
 
 // ---------------------------------------------------------------------------------------------
 // `Nat` literals.
-
-/// `reduceNat? e`.
-pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    crate::meta::whnf_shadow::reduce_nat_native(m, e)
-}
 
 // ---------------------------------------------------------------------------------------------
 // `whnf`.

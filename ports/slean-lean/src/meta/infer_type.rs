@@ -358,33 +358,9 @@ pub fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     crate::meta::whnf_shadow::is_proof_native(m, e)
 }
 
-/// `isTypeQuick e`.
-pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    use crate::meta::whnf_shadow::QuickClass as Q;
-    let b = crate::meta::whnf_shadow::quick_native(m, Q::Type, e)?;
-    use lean_types::lean::data::l_bool::LBool as L;
-    Ok(match b {
-        L::False => LBool::False,
-        L::True => LBool::True,
-        L::Undef => LBool::Undef,
-    })
-}
-
 /// `isType e`.
 pub fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     crate::meta::whnf_shadow::is_type_native(m, e)
-}
-
-/// `typeFormerTypeLevelQuick type`.
-pub fn type_former_type_level_quick(ty: &Expr) -> Option<Level> {
-    let mut t = ty;
-    loop {
-        match t.view() {
-            ExprView::ForallE { body, .. } => t = body,
-            ExprView::Sort { u } => return Some(u.clone()),
-            _ => return None,
-        }
-    }
 }
 
 /// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or `As → Sort u`.

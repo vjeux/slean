@@ -500,11 +500,11 @@ fn decode_proof_node(
             r#struct,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let Some(i) = idx.to_u64() else {
+            let Some(i) = chk.ctx.dec.proj_idx(idx) else {
                 return slean_meta_arena::decline("simp: a theorem's proof term");
             };
             let b = decode_proof(chk, r#struct, memo)?;
-            chk.st.mk_proj(n, i as u32, b)
+            chk.st.mk_proj(n, i, b)
         }
         _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
     })

@@ -1480,7 +1480,7 @@ fn encode_expr_from(
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
         TExprView::Proj(n, i, x) => Expr::proj(
             chk.ctx.name_obj(&chk.st, n),
-            lean_obj::Nat::small(i as usize),
+            super::proj_index(chk, i)?,
             encode_expr_from(chk, x, memo)?,
         ),
         TExprView::MData(m, b) => Expr::mdata(
@@ -3077,7 +3077,7 @@ pub(super) fn encode_trace_expr(
         TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
         TExprView::Proj(n, i, x) => Expr::proj(
             name(n),
-            lean_obj::Nat::from_u64(i as u64),
+            super::proj_index(chk, i).unwrap_or_else(|| lean_obj::Nat::small(i as usize)),
             encode_trace_expr(chk, x, memo),
         ),
     };
