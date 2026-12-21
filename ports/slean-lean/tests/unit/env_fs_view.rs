@@ -457,3 +457,98 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 044 FR22, FR8: a relative search-path entry alongside an empty entry (e.g.
+/// `LEAN_PATH="exact_slices_dir:"` when `LEAN_PATH` was unset) must still find its modules and
+/// resolve against the bound session's own working directory without recursing `fs_view::dir` into
+/// `parent == ""` (`ENOENT`) or aliasing sessions in different working directories.
+#[test]
+fn relative_search_path_with_empty_entry_and_session_cwd_finds_root() {
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    use lean_types::{List, ListApi as _, OptionApi as _};
+
+    let root = scratch("rel-sp-empty");
+    let cwd_a = root.join("sess_a");
+    let cwd_b = root.join("sess_b");
+    let rel_a = cwd_a.join("exact_slices_dir");
+    let rel_b = cwd_b.join("exact_slices_dir");
+    std::fs::create_dir_all(&rel_a).unwrap();
+    std::fs::create_dir_all(&rel_b).unwrap();
+    put(&rel_a.join("Base.olean"), b"olean-a");
+    put(&rel_b.join("Other.slean"), b"slean-b");
+
+    // Session A: `LEAN_PATH="exact_slices_dir:"` finds `Base.olean`, not `Other.slean`.
+    in_session(|| {
+        slean_rt::session::change_dir(cwd_a.as_os_str().as_encoded_bytes())
+            .expect("session bound")
+            .expect("chdir sess_a");
+        begin_import_in(vec![PathBuf::from("exact_slices_dir"), PathBuf::from("")]);
+        let sp = List::from_vec(vec![
+            FilePath::mk(LString::new("exact_slices_dir")),
+            FilePath::mk(LString::new("")),
+        ]);
+        let base = Name::str(Name::anonymous(), LString::new("Base"));
+        let other = Name::str(Name::anonymous(), LString::new("Other"));
+        let found =
+            slean_lean::data::util::path::find_with_ext(sp.clone(), &LString::new("olean"), base)
+                .unwrap();
+        assert_eq!(
+            found
+                .get()
+                .expect("found Base in sess_a")
+                .to_string()
+                .as_str(),
+            "exact_slices_dir/Base.olean"
+        );
+        let miss =
+            slean_lean::data::util::path::find_with_ext(sp, &LString::new("slean"), other).unwrap();
+        assert!(miss.get().is_none(), "sess_a must not see sess_b's Other");
+    });
+
+    // Session B: same relative `LEAN_PATH="exact_slices_dir:"` in `cwd_b` finds `Other.slean`, not `Base.olean`.
+    in_session(|| {
+        slean_rt::session::change_dir(cwd_b.as_os_str().as_encoded_bytes())
+            .expect("session bound")
+            .expect("chdir sess_b");
+        begin_import_in(vec![PathBuf::from("exact_slices_dir"), PathBuf::from("")]);
+        let sp = List::from_vec(vec![
+            FilePath::mk(LString::new("exact_slices_dir")),
+            FilePath::mk(LString::new("")),
+        ]);
+        let base = Name::str(Name::anonymous(), LString::new("Base"));
+        let other = Name::str(Name::anonymous(), LString::new("Other"));
+        let found =
+            slean_lean::data::util::path::find_with_ext(sp.clone(), &LString::new("slean"), other)
+                .unwrap();
+        assert_eq!(
+            found
+                .get()
+                .expect("found Other in sess_b")
+                .to_string()
+                .as_str(),
+            "exact_slices_dir/Other.slean"
+        );
+        let miss =
+            slean_lean::data::util::path::find_with_ext(sp, &LString::new("olean"), base).unwrap();
+        assert!(miss.get().is_none(), "sess_b must not see sess_a's Base");
+    });
+
+    // Also test process-cwd relative single-component path (no session `change_dir`, matching
+    // `exact_slices.lean`'s child process with `LEAN_PATH="dir:"` where `dir.parent() == Some("")`
+    // and `""` is in roots). `cargo test -p slean-lean` runs with cwd `ports/slean-lean`.
+    in_session(|| {
+        begin_import_in(vec![PathBuf::from("src"), PathBuf::from("")]);
+        assert!(
+            slean_lean::env::fs_view::is_dir(Path::new("src/env")),
+            "relative dir must not be hidden by an empty root in LEAN_PATH"
+        );
+        assert!(
+            exists(Path::new("src/lib.rs")),
+            "file under relative dir must not be hidden by an empty root in LEAN_PATH"
+        );
+    });
+
+    let _ = std::fs::remove_dir_all(&root);
+}
