@@ -608,6 +608,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
         #[cfg(windows)]
         drop(win_rest_storage);
         crate::task::lean_finalize_task_manager();
+        crate::io::lean_finalize_for_exit_with_code(shell_rc);
         lean_dec(shell_opts);
         shell_rc
     }

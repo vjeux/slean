@@ -87,6 +87,10 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_new() -> lean_obj_res {
         let obj = lean_alloc_external(class(), s as *mut c_void);
         lean_mark_mt(obj);
         (*s).uv.handle.data = obj as *mut c_void;
+        {
+            let g = Guard::new();
+            g.lp().register_handle(s as *mut super::ev::Handle);
+        }
         lean_io_result_mk_ok(obj)
     }
 }
@@ -167,8 +171,10 @@ unsafe fn on_send(req: *mut UdpSend, status: c_int) {
     unsafe {
         let req = Box::from_raw(req);
         let d = Box::from_raw(req.data as *mut SendData);
-        resolve_with_code(status, d.promise);
-        lean_dec(d.promise);
+        if !d.promise.is_null() {
+            resolve_with_code(status, d.promise);
+            lean_dec(d.promise);
+        }
         lean_dec(d.socket);
         lean_dec(d.data);
     }
@@ -627,5 +633,51 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_interface(
             udp_ev::set_multicast_interface(obj_of(socket) as *mut Udp, &i)
         };
         unit_result(r)
+    }
+}
+
+/// Whether `h` (a live non-closing `UdpObj` handle) has pending sends to flush.
+///
+/// # Safety
+/// Called under the event-loop lock.
+pub(crate) unsafe fn has_flush_pending(h: *mut super::ev::Handle) -> bool {
+    unsafe { (*(h as *mut UdpObj)).uv.has_pending_sends() }
+}
+
+/// Takes pending UDP promises during `lean_uv_stop` (`udp_take_pending` of `udp.cpp`).
+///
+/// # Safety
+/// Called under the event-loop lock; `h` is a live non-closing `UdpObj` handle.
+pub(crate) unsafe fn take_pending(
+    _lp: &mut super::ev::Loop,
+    h: *mut super::ev::Handle,
+    batch: &mut super::event_loop::FinalizeBatch,
+) {
+    unsafe {
+        let s = h as *mut UdpObj;
+        let obj = (*h).data as *mut lean_object;
+        let p_read = core::mem::replace(&mut (*s).promise_read, null_mut());
+        let ba = core::mem::replace(&mut (*s).byte_array, null_mut());
+        if !p_read.is_null() {
+            let _ = udp_ev::recv_stop(s as *mut Udp);
+            batch.promises.push(p_read);
+            if !ba.is_null() {
+                batch.release.push(ba);
+            }
+            if !obj.is_null() {
+                batch.release.push(obj);
+            }
+        }
+        if !batch.keep_flushable {
+            for req in (*s).uv.send_reqs() {
+                let d = (*req).data as *mut SendData;
+                if !d.is_null() {
+                    let p = core::mem::replace(&mut (*d).promise, null_mut());
+                    if !p.is_null() {
+                        batch.promises.push(p);
+                    }
+                }
+            }
+        }
     }
 }

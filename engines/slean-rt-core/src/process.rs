@@ -131,8 +131,41 @@ struct Proc {
     setsid: bool,
     /// Whether a thread of its own reaps it (else `wait` and `tryWait` do, as before v4.37).
     watched: core::sync::atomic::AtomicBool,
+    /// Set by `lean_uv_stop` (pass 2) to wake pending `Child.wait` calls with `LEAN_UV_ESTOPPED`.
+    cancelled: core::sync::atomic::AtomicBool,
     exit: std::sync::Mutex<Option<u32>>,
     exited: std::sync::Condvar,
+}
+
+static LIVE_PROCS: std::sync::Mutex<Vec<std::sync::Weak<Proc>>> = std::sync::Mutex::new(Vec::new());
+
+fn track_proc(p: &std::sync::Arc<Proc>) {
+    let mut g = LIVE_PROCS.lock().unwrap_or_else(|e| e.into_inner());
+    g.retain(|w| w.strong_count() > 0);
+    g.push(std::sync::Arc::downgrade(p));
+}
+
+pub(crate) fn set_all_cancelled(v: bool) {
+    let live: Vec<std::sync::Arc<Proc>> = {
+        let mut g = LIVE_PROCS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut out = Vec::new();
+        g.retain(|w| {
+            if let Some(a) = w.upgrade() {
+                out.push(a);
+                true
+            } else {
+                false
+            }
+        });
+        out
+    };
+    for p in live {
+        let _guard = p.exit.lock().unwrap_or_else(|e| e.into_inner());
+        p.cancelled.store(v, core::sync::atomic::Ordering::Release);
+        if v {
+            p.exited.notify_all();
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -281,9 +314,11 @@ fn new_proc(pid: Pid, setsid: bool) -> std::sync::Arc<Proc> {
         pid,
         setsid,
         watched: core::sync::atomic::AtomicBool::new(true),
+        cancelled: core::sync::atomic::AtomicBool::new(false),
         exit: std::sync::Mutex::new(None),
         exited: std::sync::Condvar::new(),
     });
+    track_proc(&p);
     let reaper = p.clone();
     let watched = std::thread::Builder::new()
         .name("lean-child-reaper".into())
@@ -304,9 +339,11 @@ fn new_proc(pid: Pid, handle: isize, setsid: bool) -> std::sync::Arc<Proc> {
         handle: core::sync::atomic::AtomicIsize::new(handle),
         setsid,
         watched: core::sync::atomic::AtomicBool::new(true),
+        cancelled: core::sync::atomic::AtomicBool::new(false),
         exit: std::sync::Mutex::new(None),
         exited: std::sync::Condvar::new(),
     });
+    track_proc(&p);
     let reaper = p.clone();
     let watched = std::thread::Builder::new()
         .name("lean-child-reaper".into())
@@ -365,6 +402,9 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_wait(
             }
         }
         while exit.is_none() {
+            if p.cancelled.load(core::sync::atomic::Ordering::Acquire) {
+                return crate::uv::io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+            }
             exit = p.exited.wait(exit).unwrap();
         }
         lean_io_result_mk_ok(lean_box_uint32(exit.unwrap()))
@@ -824,6 +864,10 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
     // SAFETY: the owned `SpawnArgs`: its stdio config's three `UInt8` modes, its five object
     // fields (borrowed by `spawn`) and two `UInt8` flags at scalar offset 5 * 8; released after.
     unsafe {
+        if crate::uv::event_loop::is_stopped() {
+            lean_dec(args);
+            return crate::uv::io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+        }
         let cfg = lean_ctor_get(args, 0);
         let modes = [
             lean_ctor_get_uint8(cfg, 0),

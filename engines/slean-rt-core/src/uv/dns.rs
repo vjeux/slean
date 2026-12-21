@@ -16,31 +16,93 @@ use super::{
 use crate::abi;
 use crate::lean::*;
 use core::ffi::{c_char, c_int};
-use std::sync::Mutex;
+use std::collections::VecDeque;
+use std::sync::{Condvar, Mutex, Once};
 
 /// Work done on a worker thread whose completion runs on the loop thread.
 type Done = Box<dyn FnOnce() + Send>;
 
-static COMPLETED: Mutex<Vec<Done>> = Mutex::new(Vec::new());
+struct QueuedWork {
+    promise: SendPtr<*mut lean_object>,
+    run: Box<dyn FnOnce() + Send>,
+}
 
-/// Runs `work` on a worker thread, then `done` with its result on the loop thread. The request
+static COMPLETED: Mutex<Vec<Done>> = Mutex::new(Vec::new());
+static WORK_QUEUE: Mutex<VecDeque<QueuedWork>> = Mutex::new(VecDeque::new());
+static WORK_CV: Condvar = Condvar::new();
+static WORKERS_STARTED: Once = Once::new();
+
+fn ensure_workers() {
+    WORKERS_STARTED.call_once(|| {
+        for _ in 0..4 {
+            let _ = std::thread::Builder::new()
+                .name("lean-uv-work".into())
+                .spawn(|| {
+                    loop {
+                        let item = {
+                            let mut q = WORK_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+                            while q.is_empty() {
+                                q = WORK_CV.wait(q).unwrap_or_else(|e| e.into_inner());
+                            }
+                            q.pop_front()
+                        };
+                        if let Some(item) = item {
+                            (item.run)();
+                        }
+                    }
+                });
+        }
+    });
+}
+
+/// Cancels queued (not yet started) thread-pool work (`cancel_queued_work` of `libuv.cpp`).
+///
+/// # Safety
+/// Called under the event-loop lock.
+pub(crate) unsafe fn cancel_queued(lp: &mut super::ev::Loop, promises: &mut Vec<*mut lean_object>) {
+    let items: Vec<QueuedWork> = {
+        let mut q = WORK_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+        q.drain(..).collect()
+    };
+    for item in items {
+        lp.req_unregister();
+        if !item.promise.0.is_null() {
+            promises.push(item.promise.0);
+        }
+    }
+}
+
+/// Runs `work` on the UV thread pool, then `done` with its result on the loop thread. The request
 /// keeps the loop alive meanwhile (`uv__work_submit`).
 pub(crate) fn work_submit<T: Send + 'static>(
     lp: &mut super::ev::Loop,
+    promise: *mut lean_object,
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + Send + 'static,
 ) {
+    ensure_workers();
     lp.req_register();
     let fd = lp.async_fd();
-    std::thread::Builder::new()
-        .name("lean-uv-work".into())
-        .spawn(move || {
+    let item = QueuedWork {
+        promise: SendPtr(promise),
+        run: Box::new(move || {
             let r = work();
-            COMPLETED.lock().unwrap().push(Box::new(move || done(r)));
+            if super::event_loop::is_stopped() {
+                return;
+            }
+            COMPLETED
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(Box::new(move || done(r)));
             // SAFETY: `fd` is the loop's async wakeup descriptor/socket, open for the whole process.
             unsafe { super::ev::Loop::async_send_fd(fd) };
-        })
-        .expect("failed to start a worker thread");
+        }),
+    };
+    WORK_QUEUE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push_back(item);
+    WORK_CV.notify_one();
 }
 
 /// Completions of finished work (on the loop thread, from the async wakeup).
@@ -49,11 +111,15 @@ pub(crate) fn work_submit<T: Send + 'static>(
 /// Called on the loop thread with the loop's lock held (the async wakeup), with no reference to the
 /// loop live.
 pub(crate) unsafe fn run_completed() {
-    let batch: Vec<Done> = core::mem::take(&mut *COMPLETED.lock().unwrap());
+    let batch: Vec<Done> =
+        core::mem::take(&mut *COMPLETED.lock().unwrap_or_else(|e| e.into_inner()));
+    let stopped = super::event_loop::is_stopped();
     for f in batch {
         // SAFETY: the function's contract (the loop is not borrowed across `f`).
         unsafe { (*loop_ptr()).req_unregister() };
-        f();
+        if !stopped {
+            f();
+        }
     }
 }
 
@@ -147,12 +213,16 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
             2 => AF_INET6,
             _ => AF_UNSPEC,
         };
+        let g = Guard::new();
+        if super::event_loop::is_stopped() {
+            return io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+        }
         let promise = mk_mt_promise();
         lean_inc(promise);
         let p = SendPtr(promise);
-        let g = Guard::new();
         work_submit(
             g.lp(),
+            promise,
             move || {
                 let host = std::ffi::CString::new(host).unwrap();
                 let serv = std::ffi::CString::new(serv).unwrap();
@@ -212,13 +282,17 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
 pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let (ss, len) = socket_address_to_sockaddr(addr);
+        let g = Guard::new();
+        if super::event_loop::is_stopped() {
+            return io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+        }
         let promise = mk_mt_promise();
         lean_inc(promise);
         let p = SendPtr(promise);
         let ss = SendPtr(ss);
-        let g = Guard::new();
         work_submit(
             g.lp(),
+            promise,
             move || {
                 let ss = ss;
                 let mut host = [0 as c_char; 1025];

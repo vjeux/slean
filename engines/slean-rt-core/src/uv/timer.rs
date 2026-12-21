@@ -36,6 +36,9 @@ static CLASS: OnceLock<usize> = OnceLock::new();
 /// Called by the runtime once, as the external object holding the `TimerObj` `p` dies.
 unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     unsafe {
+        if p.is_null() {
+            return;
+        }
         let t = p as *mut TimerObj;
         let promise;
         {
@@ -156,9 +159,18 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_mk(timeout: u64, repeating: u8) ->
             repeating,
             state: State::Initial,
         }));
-        let obj = lean_alloc_external(class(), t as *mut c_void);
-        lean_mark_mt(obj);
-        (*t).uv.handle.data = obj as *mut c_void;
+        let obj = {
+            let g = Guard::new();
+            if super::event_loop::is_stopped() {
+                drop(Box::from_raw(t));
+                return super::io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+            }
+            let obj = lean_alloc_external(class(), t as *mut c_void);
+            lean_mark_mt(obj);
+            (*t).uv.handle.data = obj as *mut c_void;
+            g.lp().register_handle(t as *mut Handle);
+            obj
+        };
         lean_io_result_mk_ok(obj)
     }
 }
@@ -175,6 +187,9 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_next(obj: b_lean_obj_arg) -> lean_
         let mut promise = null_mut();
         {
             let g = Guard::new();
+            if super::event_loop::is_stopped() {
+                return super::io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+            }
             let setup = |promise: &mut *mut lean_object| {
                 let p = mk_mt_promise();
                 (*timer).promise = p;
@@ -311,5 +326,35 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_cancel(obj: b_lean_obj_arg) -> lea
             lean_dec(obj);
         }
         lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+/// Takes a pending timer's promise during `lean_uv_stop` (`timer_take_pending` of `timer.cpp`).
+///
+/// # Safety
+/// Called under the event-loop lock; `h` is a live non-closing `TimerObj` handle.
+pub(crate) unsafe fn take_pending(
+    lp: &mut super::ev::Loop,
+    h: *mut Handle,
+    batch: &mut super::event_loop::FinalizeBatch,
+) {
+    unsafe {
+        let t = h as *mut TimerObj;
+        let obj = (*h).data as *mut lean_object;
+        if (*t).state == State::Running {
+            lp.timer_stop(t as *mut Timer);
+            (*t).state = State::Finished;
+            let p = core::mem::replace(&mut (*t).promise, null_mut());
+            if !p.is_null() {
+                if !promise_is_resolved(p) {
+                    batch.promises.push(p);
+                } else {
+                    batch.release.push(p);
+                }
+                if !obj.is_null() {
+                    batch.release.push(obj);
+                }
+            }
+        }
     }
 }

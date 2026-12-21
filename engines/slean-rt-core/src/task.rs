@@ -85,6 +85,8 @@ pub(crate) struct TaskManager {
     /// Set under the lock at shutdown; read anywhere (`IO.checkCanceled` reads it without the
     /// lock).
     shutting_down: AtomicBool,
+    /// Set by `lean_uv_stop` before waiting for tasks to finish (`IO.checkCanceled` returns true).
+    finishing: AtomicBool,
     queue_cv: Condvar,
     task_finished_cv: Condvar,
     dedicated_finished_cv: Condvar,
@@ -885,7 +887,26 @@ impl TaskManager {
     }
 
     fn shutting_down(&self) -> bool {
-        self.shutting_down.load(Ordering::Relaxed)
+        self.shutting_down.load(Ordering::Relaxed) || self.finishing.load(Ordering::Relaxed)
+    }
+
+    fn has_work(&self, count_blocked: bool) -> bool {
+        let mut lock = Lock::new(&self.mutex);
+        let st = self.locked(&mut lock);
+        if st.queues_size > 0 {
+            return true;
+        }
+        let running_std = st
+            .std_workers
+            .len()
+            .saturating_sub(st.idle_std_workers as usize);
+        let running_ded = st.num_dedicated_workers as usize;
+        if count_blocked {
+            running_std > 0 || running_ded > 0
+        } else {
+            let blocked = st.waiters.len() + st.any_waiters as usize;
+            running_std + running_ded > blocked
+        }
     }
 
     unsafe fn get_task_state(&self, t: *mut lean_task_object) -> u8 {
@@ -947,6 +968,7 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             std_workers_limit: num_workers,
         }),
         shutting_down: AtomicBool::new(false),
+        finishing: AtomicBool::new(false),
         queue_cv: Condvar::new(),
         task_finished_cv: Condvar::new(),
         dedicated_finished_cv: Condvar::new(),
@@ -1017,14 +1039,29 @@ pub extern "C-unwind" fn lean_init_task_manager() {
     lean_init_task_manager_using(get_lean_num_threads());
 }
 
+pub(crate) fn set_finishing(v: bool) {
+    if let Some(m) = tm() {
+        m.finishing.store(v, Ordering::Release);
+    }
+}
+
+pub(crate) fn has_work(count_blocked: bool) -> bool {
+    tm().is_some_and(|m| m.has_work(count_blocked))
+}
+
 #[abi]
 pub extern "C-unwind" fn lean_finalize_task_manager() {
+    let clean = crate::uv::event_loop::lean_uv_stop();
+    if !clean {
+        return;
+    }
     if let Some(m) = tm() {
         m.shutdown();
         // Workers have exited; the manager itself stays allocated (late frees of tasks may
         // still reach `deactivate_task`, which then finds no manager).
         TASK_MANAGER.store(null_mut(), Ordering::Release);
     }
+    crate::uv::event_loop::lean_uv_free_closed();
 }
 
 pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {

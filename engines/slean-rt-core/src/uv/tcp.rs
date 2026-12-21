@@ -32,6 +32,8 @@ pub(crate) struct TcpObj {
     pending_connections: u32,
     /// Whether `close` (v4.37) closed the handle: every later operation fails with `EBADF`.
     closed: bool,
+    /// Whether `lean_uv_stop` (v4.38) closed the handle during finalization: pending ops report `LEAN_UV_ESTOPPED`.
+    cancelled: bool,
 }
 
 static CLASS: OnceLock<usize> = OnceLock::new();
@@ -161,9 +163,23 @@ pub(crate) unsafe fn fit_read_buffer(arr: lean_obj_arg, nread: usize) -> lean_ob
     }
 }
 
+/// What a closed socket's pending operations report (`tcp_close_status` in `tcp.cpp`):
+/// `LEAN_UV_ESTOPPED` when finalization closed it, `EBADF` after a user's `close`.
+#[inline]
+fn close_status(s: &TcpObj, status: c_int) -> c_int {
+    if status != stream::UV_ECANCELED || !s.closed {
+        return status;
+    }
+    if s.cancelled {
+        crate::io::LEAN_UV_ESTOPPED
+    } else {
+        -libc::EBADF
+    }
+}
+
 /// # Safety
-/// The runtime's allocator is set up.
-unsafe fn tcp_new() -> lean_obj_res {
+/// The runtime's allocator is set up; caller holds the event-loop lock.
+unsafe fn tcp_new(lp: &mut super::ev::Loop) -> lean_obj_res {
     unsafe {
         let s = Box::into_raw(Box::new(TcpObj {
             uv: Tcp::new(),
@@ -176,10 +192,12 @@ unsafe fn tcp_new() -> lean_obj_res {
             listening: false,
             pending_connections: 0,
             closed: false,
+            cancelled: false,
         }));
         let obj = lean_alloc_external(class(), s as *mut c_void);
         lean_mark_mt(obj);
         (*s).uv.handle.data = obj as *mut c_void;
+        lp.register_handle(s as *mut super::ev::Handle);
         obj
     }
 }
@@ -190,7 +208,13 @@ unsafe fn tcp_new() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_tcp_new() -> lean_obj_res {
-    unsafe { lean_io_result_mk_ok(tcp_new()) }
+    unsafe {
+        let g = Guard::new();
+        if super::event_loop::is_stopped() {
+            return io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+        }
+        lean_io_result_mk_ok(tcp_new(g.lp()))
+    }
 }
 
 struct ConnectData {
@@ -205,10 +229,13 @@ unsafe fn on_connect(req: *mut ConnectReq, status: c_int) {
     unsafe {
         let req = Box::from_raw(req);
         let d = Box::from_raw(req.data as *mut ConnectData);
-        resolve_with_code(status, d.promise);
+        if !d.promise.is_null() {
+            let s = obj_of(d.socket);
+            resolve_with_code(close_status(&*s, status), d.promise);
+            lean_dec(d.promise);
+        }
         // the event loop does not own the objects anymore
         lean_dec(d.socket);
-        lean_dec(d.promise);
     }
 }
 
@@ -271,8 +298,11 @@ unsafe fn on_write(req: *mut WriteReq, status: c_int) {
     unsafe {
         let req = Box::from_raw(req);
         let d = Box::from_raw(req.data as *mut SendData);
-        resolve_with_code(status, d.promise);
-        lean_dec(d.promise);
+        if !d.promise.is_null() {
+            let s = obj_of(d.socket);
+            resolve_with_code(close_status(&*s, status), d.promise);
+            lean_dec(d.promise);
+        }
         lean_dec(d.data);
         lean_dec(d.socket);
     }
@@ -675,7 +705,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_accept(socket: b_lean_obj_arg) -> le
         let s = obj_of(socket);
         let (client, promise, r);
         {
-            let _g = Guard::new();
+            let g = Guard::new();
             if (*s).closed {
                 return io_result_mk_uv_error(stream::UV_EBADF);
             }
@@ -685,7 +715,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_accept(socket: b_lean_obj_arg) -> le
             if !(*s).listening {
                 return not_listening_error();
             }
-            client = tcp_new();
+            client = tcp_new(g.lp());
             promise = mk_mt_promise();
             r = stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp);
             // `accept` takes the queued connection unless there is none, even when it fails
@@ -720,7 +750,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_try_accept(socket: b_lean_obj_arg) -
         let s = obj_of(socket);
         let (client, r);
         {
-            let _g = Guard::new();
+            let g = Guard::new();
             if (*s).closed {
                 return io_result_mk_uv_error(stream::UV_EBADF);
             }
@@ -730,7 +760,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_try_accept(socket: b_lean_obj_arg) -
             if !(*s).listening {
                 return not_listening_error();
             }
-            client = tcp_new();
+            client = tcp_new(g.lp());
             r = stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp);
             if r != stream::UV_EAGAIN && (*s).pending_connections > 0 {
                 (*s).pending_connections -= 1;
@@ -822,13 +852,16 @@ unsafe fn on_shutdown(req: *mut ShutdownReq, status: c_int) {
         let req = Box::from_raw(req);
         let socket = req.data as *mut lean_object;
         let s = obj_of(socket);
-        if status < 0 {
-            resolve_with_code(status, (*s).promise_shutdown);
-        } else {
-            promise_resolve(mk_except_ok(lean_box(0)), (*s).promise_shutdown);
+        let p = core::mem::replace(&mut (*s).promise_shutdown, null_mut());
+        if !p.is_null() {
+            let st = close_status(&*s, status);
+            if st < 0 {
+                resolve_with_code(st, p);
+            } else {
+                promise_resolve(mk_except_ok(lean_box(0)), p);
+            }
+            lean_dec(p);
         }
-        lean_dec((*s).promise_shutdown);
-        (*s).promise_shutdown = null_mut();
         lean_dec(socket);
     }
 }
@@ -1036,7 +1069,7 @@ pub unsafe fn close(socket: b_lean_obj_arg) -> lean_obj_res {
         let mut loop_refs = 0;
         for (promise, payload) in pending {
             if !promise.is_null() {
-                resolve_with_code(stream::UV_ECANCELED, promise);
+                resolve_with_code(-libc::EBADF, promise);
                 lean_dec(promise);
                 loop_refs += 1;
             }
@@ -1048,6 +1081,93 @@ pub unsafe fn close(socket: b_lean_obj_arg) -> lean_obj_res {
             lean_dec(socket);
         }
         lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+/// Whether `h` (a live non-closing `TcpObj` handle) has pending writes or shutdowns to flush.
+///
+/// # Safety
+/// Called under the event-loop lock.
+pub(crate) unsafe fn has_flush_pending(h: *mut super::ev::Handle) -> bool {
+    unsafe {
+        let s = h as *mut TcpObj;
+        (*s).uv.has_pending_writes() || !(*s).promise_shutdown.is_null()
+    }
+}
+
+/// Takes pending TCP promises during `lean_uv_stop` (`tcp_take_pending` + `tcp_close_cancelled` of `tcp.cpp`).
+///
+/// # Safety
+/// Called under the event-loop lock; `h` is a live non-closing `TcpObj` handle.
+pub(crate) unsafe fn take_pending(
+    lp: &mut super::ev::Loop,
+    h: *mut super::ev::Handle,
+    batch: &mut super::event_loop::FinalizeBatch,
+) {
+    unsafe {
+        let s = h as *mut TcpObj;
+        let obj = (*h).data as *mut lean_object;
+        let p_read = core::mem::replace(&mut (*s).promise_read, null_mut());
+        let ba = core::mem::replace(&mut (*s).byte_array, null_mut());
+        if !p_read.is_null() {
+            stream::read_stop(s as *mut Tcp);
+            batch.promises.push(p_read);
+            if !ba.is_null() {
+                batch.release.push(ba);
+            }
+            if !obj.is_null() {
+                batch.release.push(obj);
+            }
+        }
+        let p_accept = core::mem::replace(&mut (*s).promise_accept, null_mut());
+        let client = core::mem::replace(&mut (*s).client, null_mut());
+        if !p_accept.is_null() {
+            batch.promises.push(p_accept);
+            if !client.is_null() {
+                batch.release.push(client);
+            }
+            if !obj.is_null() {
+                batch.release.push(obj);
+            }
+        }
+        let cancel_connect = (*s).uv.has_pending_connect();
+        let cancel_flushable = !batch.keep_flushable
+            && ((*s).uv.has_pending_writes() || !(*s).promise_shutdown.is_null());
+        if cancel_connect || cancel_flushable {
+            let creq = (*s).uv.connect_req();
+            if !creq.is_null() {
+                let d = (*creq).data as *mut ConnectData;
+                if !d.is_null() {
+                    let p = core::mem::replace(&mut (*d).promise, null_mut());
+                    if !p.is_null() {
+                        batch.promises.push(p);
+                    }
+                }
+            }
+            for wreq in (*s).uv.write_reqs() {
+                let d = (*wreq).data as *mut SendData;
+                if !d.is_null() {
+                    let p = core::mem::replace(&mut (*d).promise, null_mut());
+                    if !p.is_null() {
+                        batch.promises.push(p);
+                    }
+                }
+            }
+            let p_shut = core::mem::replace(&mut (*s).promise_shutdown, null_mut());
+            if !p_shut.is_null() {
+                batch.promises.push(p_shut);
+            }
+            if !(*s).closed {
+                (*s).closed = true;
+                (*s).cancelled = true;
+                if !obj.is_null() {
+                    lean_inc(obj);
+                    lp.close(s as *mut super::ev::Handle, Some(release_on_close), |lp| {
+                        stream::close(lp, s as *mut Tcp)
+                    });
+                }
+            }
+        }
     }
 }
 

@@ -1301,6 +1301,7 @@ fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
         use std::io::Write as _;
         let _ = std::io::stdout().flush();
         let _ = std::io::stderr().flush();
+        flush_std_streams();
     }
     // SAFETY: on Windows, flushes every open C stream (when `flush` is set) and ends the current
     // process immediately via `TerminateProcess(GetCurrentProcess(), code as u32)` instead of UCRT
@@ -1331,12 +1332,19 @@ fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_io_exit(code: u8, _grace_period_ms: u32) -> lean_obj_res {
-    exit_impl(i32::from(code), true, true)
+pub extern "C-unwind" fn lean_io_exit(code: u8, grace_period_ms: u32) -> lean_obj_res {
+    let clean = crate::uv::event_loop::lean_uv_stop_for_exit(grace_period_ms);
+    exit_impl(i32::from(code), clean, true)
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_finalize_for_exit_with_code(_code: c_int) {
+pub extern "C-unwind" fn lean_finalize_for_exit_with_code(code: c_int) {
+    if crate::uv::event_loop::needs_exit_without_finalization() {
+        while crate::uv::event_loop::exit_started() {
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+        }
+        exit_impl(code, false, true);
+    }
     flush_std_streams();
 }
 

@@ -72,6 +72,16 @@ pub struct Udp {
 }
 
 impl Udp {
+    pub fn has_pending_sends(&self) -> bool {
+        !self.write_queue.is_empty() || !self.write_completed.is_empty()
+    }
+    pub fn send_reqs(&self) -> Vec<*mut UdpSend> {
+        self.write_queue
+            .iter()
+            .chain(self.write_completed.iter())
+            .copied()
+            .collect()
+    }
     pub fn new() -> Udp {
         Udp {
             handle: Handle::new(Kind::Udp),

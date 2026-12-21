@@ -171,6 +171,8 @@ pub struct Loop {
     async_fd: RawSock,
     async_watcher: Box<IoWatcher>,
     asyncs: Vec<*mut Async>,
+    /// All registered non-closed user handles (`Timer`, `Signal`, `Tcp`, `Udp`), for `uv_walk`.
+    handles: Vec<*mut Handle>,
     /// Signals blocked while polling (`UV_LOOP_BLOCK_SIGNAL`).
     pub block_sigprof: bool,
 }
@@ -281,6 +283,7 @@ impl Loop {
                 async_fd: async_wr,
                 async_watcher: Box::new(IoWatcher::new(async_io)),
                 asyncs: Vec::new(),
+                handles: Vec::new(),
                 block_sigprof: false,
             };
             let w: *mut IoWatcher = &mut *l.async_watcher;
@@ -399,6 +402,29 @@ impl Loop {
         }
     }
 
+    pub fn register_handle(&mut self, h: *mut Handle) {
+        self.handles.push(h);
+    }
+
+    pub fn unregister_handle(&mut self, h: *mut Handle) {
+        if let Some(i) = self.handles.iter().position(|&x| x == h) {
+            self.handles.swap_remove(i);
+        }
+    }
+
+    pub fn walk(&self) -> Vec<*mut Handle> {
+        self.handles.clone()
+    }
+
+    /// Runs any pending closing handles synchronously under the loop lock (`lean_uv_free_closed`).
+    ///
+    /// # Safety
+    /// Same as `run_closing_handles`.
+    pub unsafe fn run_closing_now(&mut self) -> bool {
+        unsafe { self.run_closing_handles() };
+        !self.closing.is_null()
+    }
+
     /// # Safety
     /// The queued handles are live (see `make_close_pending`).
     unsafe fn run_closing_handles(&mut self) {
@@ -411,6 +437,7 @@ impl Loop {
                     // signals still in the signal pipe: back into the queue
                     self.make_close_pending(p);
                 } else {
+                    self.unregister_handle(p);
                     match (*p).kind {
                         Kind::Tcp => super::stream::destroy(p as *mut super::stream::Tcp),
                         Kind::Udp => super::udp_ev::finish_close(p as *mut super::udp_ev::Udp),

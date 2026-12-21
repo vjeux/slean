@@ -98,6 +98,22 @@ pub struct Tcp {
 }
 
 impl Tcp {
+    pub fn has_pending_writes(&self) -> bool {
+        !self.write_queue.is_empty() || !self.write_completed.is_empty()
+    }
+    pub fn has_pending_connect(&self) -> bool {
+        !self.connect_req.is_null()
+    }
+    pub fn write_reqs(&self) -> Vec<*mut WriteReq> {
+        self.write_queue
+            .iter()
+            .chain(self.write_completed.iter())
+            .copied()
+            .collect()
+    }
+    pub fn connect_req(&self) -> *mut ConnectReq {
+        self.connect_req
+    }
     pub fn new() -> Tcp {
         Tcp {
             handle: Handle::new(Kind::Tcp),

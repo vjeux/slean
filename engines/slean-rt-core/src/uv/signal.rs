@@ -204,7 +204,15 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_mk(signum: u32, repeating: u8) ->
         }));
         let r = {
             let g = Guard::new();
-            signal_ev::signal_init(g.lp(), s as *mut Signal)
+            if super::event_loop::is_stopped() {
+                crate::io::LEAN_UV_ESTOPPED
+            } else {
+                let rc = signal_ev::signal_init(g.lp(), s as *mut Signal);
+                if rc == 0 {
+                    g.lp().register_handle(s as *mut Handle);
+                }
+                rc
+            }
         };
         if r != 0 {
             drop(Box::from_raw(s));
@@ -230,6 +238,9 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_next(obj: b_lean_obj_arg) -> lean
         let mut result = 0;
         {
             let g = Guard::new();
+            if super::event_loop::is_stopped() {
+                return io_result_mk_uv_error(crate::io::LEAN_UV_ESTOPPED);
+            }
             let mut setup = |promise: &mut *mut lean_object| {
                 let p = mk_mt_promise();
                 (*s).promise = p;
@@ -359,5 +370,45 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_cancel(obj: b_lean_obj_arg) -> le
             lean_dec(obj);
         }
         lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+/// Takes a pending signal's promise during `lean_uv_stop` (`signal_take_pending` of `signal.cpp`).
+///
+/// # Safety
+/// Called under the event-loop lock; `h` is a live non-closing `SignalObj` handle.
+pub(crate) unsafe fn take_pending(
+    lp: &mut super::ev::Loop,
+    h: *mut Handle,
+    batch: &mut super::event_loop::FinalizeBatch,
+) {
+    unsafe {
+        let s = h as *mut SignalObj;
+        let obj = (*h).data as *mut lean_object;
+        if (*s).state == State::Running {
+            signal_ev::signal_stop(lp, s as *mut Signal);
+            (*s).state = State::Finished;
+            let p = core::mem::replace(&mut (*s).promise, null_mut());
+            if !p.is_null() {
+                if !promise_is_resolved(p) {
+                    batch.promises.push(p);
+                } else {
+                    batch.release.push(p);
+                }
+                if !obj.is_null() {
+                    batch.release.push(obj);
+                }
+            }
+        }
+    }
+}
+
+/// Stops a signal watcher during `lean_uv_stop_for_exit` so default signal actions return.
+///
+/// # Safety
+/// Called under the event-loop lock; `h` is a live non-closing `SignalObj` handle.
+pub(crate) unsafe fn stop_for_exit(lp: &mut super::ev::Loop, h: *mut Handle) {
+    unsafe {
+        signal_ev::signal_stop(lp, h as *mut Signal);
     }
 }
