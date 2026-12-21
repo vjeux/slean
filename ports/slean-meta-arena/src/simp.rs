@@ -1924,50 +1924,24 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
             chk.ctx.mctx_mut().open_locals.push(c);
             crate::synth::with_new_local_instances(chk, &[x], 0)?;
             xs.push(x);
-            decls.push((name, ty2, v2, nondep));
+            decls.push(crate::synth::Bound::Let { value: v2, nondep });
             t = chk.instantiate_body(b, x);
         }
         let body = dsimp_visit(chk, s, t)?;
-        Ok(mk_let_fvars(
-            chk,
-            &xs,
-            &decls,
-            body,
-            s.cfg.zeta || s.cfg.zeta_unused,
-        ))
+        // `mkLetFVars xs body (usedLetOnly := cfg.zeta || cfg.zetaUnused)
+        // (generalizeNondepLet := false)`
+        let flags = crate::synth::BindingFlags {
+            used_only: false,
+            used_let_only: s.cfg.zeta || s.cfg.zeta_unused,
+            eta_reduce: false,
+            generalize_nondep_let: false,
+        };
+        crate::synth::mk_binding_of(chk, true, &xs, |i| decls[i], body, flags)
     })();
     C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
-}
-
-/// `mkLetFVars xs e (usedLetOnly := used_let_only) (generalizeNondepLet := false)` for the `let`
-/// variables `xs` [`dsimp_visit_let`] declared, `decls` their names, types, values and
-/// nondependence (`MkBinding.mkBinding`'s `ldecl` case: an unused one dropped under
-/// `usedLetOnly`; `abstractRange`'s `elimMVarDeps` instantiates, as in [`crate::elim_inst`]).
-fn mk_let_fvars<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    decls: &[(NameId, ExprId, ExprId, bool)],
-    e: ExprId,
-    used_let_only: bool,
-) -> ExprId {
-    let e = crate::elim_inst(chk, e);
-    let mut r = chk.abstract_fvars(e, xs);
-    for i in (0..xs.len()).rev() {
-        let (name, ty, v, nondep) = decls[i];
-        if used_let_only && !chk.has_loose_bvar(r, 0) {
-            r = chk.lower_loose_bvars(r, 1, 1);
-        } else {
-            let ty = crate::elim_inst(chk, ty);
-            let ty = chk.abstract_fvars(ty, &xs[..i]);
-            let v = crate::elim_inst(chk, v);
-            let v = chk.abstract_fvars(v, &xs[..i]);
-            r = chk.st.mk_let(name, ty, v, r, nondep);
-        }
-    }
-    r
 }
 
 /// `visitPost e`

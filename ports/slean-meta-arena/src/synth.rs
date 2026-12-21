@@ -420,17 +420,6 @@ fn mk_fresh_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
     chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st)
 }
 
-/// `e.headBeta`
-fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if chk.st.expr(e).kind() != slean_term::ExprKind::App
-        || chk.st.expr(chk.st.app_head(e)).kind() != slean_term::ExprKind::Lam
-    {
-        return e;
-    }
-    let (f, args) = crate::app_spine_small(&chk.st, e);
-    crate::beta_rev(chk, f, &args, false)
-}
-
 /// `isClassQuick? e`: `Some(Some c)`, `Some(None)` (`.none`) or `None` (`.undef`).
 fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Option<NameId>> {
     let quick_const = |chk: &mut Checker<'_, C>, n: NameId| -> Option<Option<NameId>> {
@@ -645,7 +634,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 }
 
 /// `mkBinding isLambda lctx xs e (usedOnly := false) (usedLetOnly := true) etaReduce
-/// (generalizeNondepLet := true)`, `xs` the checker's own variables.
+/// (generalizeNondepLet := true)`, `xs` the checker's own variables, none a `let`'s.
 fn mk_binding<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     lambda: bool,
@@ -653,24 +642,103 @@ fn mk_binding<C: ArenaCtx>(
     e: ExprId,
     eta_reduce: bool,
 ) -> R<ExprId> {
+    for &x in xs {
+        match chk.local_decl(x) {
+            Some(d) if d.value.is_none() => {}
+            Some(_) => return decline("mkBinding: a let variable"),
+            None => return decline("mkBinding: a variable the checker does not declare"),
+        }
+    }
+    let flags = BindingFlags {
+        eta_reduce,
+        ..BindingFlags::DEFAULT
+    };
+    mk_binding_of(chk, lambda, xs, |_| Bound::Local, e, flags)
+}
+
+/// How [`mk_binding_of`] abstracts one of its variables: a `fun`'s or `∀`'s (`LocalDecl.cdecl`),
+/// or a `let`'s (`LocalDecl.ldecl`), with its value and whether it is nondependent (a `have`,
+/// whose variable the engine declares without its value: `LocalDecl.value?` hides it).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Bound {
+    /// `cdecl`
+    Local,
+    /// `ldecl`
+    Let {
+        /// Its value.
+        value: ExprId,
+        /// `nondep`
+        nondep: bool,
+    },
+}
+
+/// `mkBinding`'s flags: `usedOnly`, `usedLetOnly`, `etaReduce`, `generalizeNondepLet`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BindingFlags {
+    pub(crate) used_only: bool,
+    pub(crate) used_let_only: bool,
+    pub(crate) eta_reduce: bool,
+    pub(crate) generalize_nondep_let: bool,
+}
+
+impl BindingFlags {
+    /// `mkLambdaFVars xs e`'s and `mkForallFVars xs e`'s defaults.
+    pub(crate) const DEFAULT: BindingFlags = BindingFlags {
+        used_only: false,
+        used_let_only: true,
+        eta_reduce: false,
+        generalize_nondep_let: true,
+    };
+}
+
+/// `MkBinding.mkBinding isLambda lctx xs e usedOnly usedLetOnly etaReduce generalizeNondepLet`
+/// (Lean v4.36.0 `src/Lean/MetavarContext.lean`), `xs` the checker's own variables, `bound i`
+/// how `xs[i]` is abstracted: a `cdecl`, or a nondependent `ldecl` under `generalizeNondepLet`,
+/// is a `fun` (`mkLambda'`, eta-reduced under `etaReduce`) or a `∀` over its head-beta reduced
+/// type, dropped under `usedOnly` when unused; another `ldecl` is a `let` (`nondep` kept), dropped
+/// under `usedLetOnly` when unused. Each `abstractRange`'s `elimMVarDeps` instantiates
+/// ([`elim_mvar_deps`]).
+pub(crate) fn mk_binding_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    lambda: bool,
+    xs: &[ExprId],
+    bound: impl Fn(usize) -> Bound,
+    e: ExprId,
+    flags: BindingFlags,
+) -> R<ExprId> {
     let e = elim_mvar_deps(chk, e);
     let mut r = chk.abstract_fvars(e, xs);
     for i in (0..xs.len()).rev() {
         let Some(decl) = chk.local_decl(xs[i]) else {
             return decline("mkBinding: a variable the checker does not declare");
         };
-        if let Some(value) = decl.value {
-            // A `let` variable: nondependent ones are generalized, the others kept when used.
-            let _ = value;
-            return decline("mkBinding: a let variable");
+        let bi = match bound(i) {
+            Bound::Local => decl.bi,
+            Bound::Let { nondep: true, .. } if flags.generalize_nondep_let => BinderInfo::Default,
+            Bound::Let { value, nondep } => {
+                if !flags.used_let_only || chk.has_loose_bvar(r, 0) {
+                    let ty = elim_mvar_deps(chk, decl.ty);
+                    let ty = chk.abstract_fvars(ty, &xs[..i]);
+                    let v = elim_mvar_deps(chk, value);
+                    let v = chk.abstract_fvars(v, &xs[..i]);
+                    r = chk.st.mk_let(decl.name, ty, v, r, nondep);
+                } else {
+                    r = chk.lower_loose_bvars(r, 1, 1);
+                }
+                continue;
+            }
+        };
+        if flags.used_only && !chk.has_loose_bvar(r, 0) {
+            r = chk.lower_loose_bvars(r, 1, 1);
+            continue;
         }
-        let ty = head_beta(chk, decl.ty);
+        let ty = crate::assign::head_beta(chk, decl.ty);
         let ty = elim_mvar_deps(chk, ty);
         let ty = chk.abstract_fvars(ty, &xs[..i]);
         r = if lambda {
-            mk_lambda_eta(chk, decl.name, decl.bi, ty, r, eta_reduce)
+            mk_lambda_eta(chk, decl.name, bi, ty, r, flags.eta_reduce)
         } else {
-            chk.st.mk_pi(decl.name, ty, r, decl.bi)
+            chk.st.mk_pi(decl.name, ty, r, bi)
         };
     }
     Ok(r)
