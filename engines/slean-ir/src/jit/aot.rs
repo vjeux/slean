@@ -912,6 +912,23 @@ fn compile_module_with(
     // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
     // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
     let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
+    // spec 046 FR11: in an executable, recursion with an accumulator: such a function's body moves
+    // to an internal entry carrying it, which the function calls with the operation's identity.
+    if executable {
+        let mut entries = Vec::new();
+        for d in funcs.iter_mut() {
+            if let Some((function, entry)) = crate::conv::acc::split(d) {
+                *d = Arc::new(function);
+                overlay_decls.insert(d.name().clone(), d.clone());
+                entries.push(Arc::new(entry));
+            }
+        }
+        for e in entries {
+            jit.declare_defined(&e, Linkage::Local)?;
+            overlay_decls.insert(e.name().clone(), e.clone());
+            funcs.push(e);
+        }
+    }
     let cross_plan = if executable {
         Some(crate::opt::cross_inline::optimize_module(
             &funcs,

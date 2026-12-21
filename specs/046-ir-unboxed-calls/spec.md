@@ -34,6 +34,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 - **FR8 — Same behavior.** With every requirement above applied, compiled code MUST produce the results, output and errors interpreter mode produces (spec 015 FR1), and no more heartbeats than Lean charges (spec 015 FR2).
 - **FR9 — Measured.** *(review)* Each step's commit MUST carry same-box before/after numbers: callgrind instructions and `perf stat` cycles and wall of lean-bench's `native-runtime` and of the unboxed-calls micro-suite (one executable per pattern: `MProd` loop state, scalar structure arguments and results, a known closure through `foldl`, `Option`, `Except`, `StateM` and `IO` results), against the previous step and stock Lean.
 - **FR10 — Calls in tail position are jumps.** Where Cranelift's `tail` calling convention passes register arguments, returns one value and preserves registers exactly as the platform's C convention does (x86-64 System V), a compiled Lean function whose arguments all fit in registers MUST take it, and a function's last instruction `let x := f ys; ret x` MUST be a jump (`return_call`) when `f` is such a function called directly, or a closure the call saturates whose code takes at most six arguments (its fixed arguments and `ys`, released as `lean_apply_<n>` releases them; through one helper of the unit per argument count, which dispatches on the closure, so that each site is a jump); not from a function holding stack constructors, nor where heartbeats are charged after the call. A chain of such calls, mutual recursion and chains of continuations included, MUST run in constant stack, as Lean's C does under a C compiler.
+- **FR11 — Recursion with an accumulator is a loop.** In an executable, a self-recursive function returning a machine integer (`UInt8` to `UInt64`, `USize`) whose every path ends in a `ret`, at least one in `let b := f ys; let r := op a b; ret r` with `op` one associative and commutative operation of that type (wrapping `add` and `mul`, `land`, `lor`, `xor`) and `a` another value, MUST run its body in an internal entry taking an accumulator, before the unit's other passes: each such end a self tail call (FR10's jump) with the accumulator combined with `a`, each other `ret v` returning `op acc v`; the function calls the entry with the operation's identity. A tree fold (`count l + count r`) then recurses on one child and loops on the other, as clang's tail recursion elimination does for Lean's C.
 
 ## Verification plan
 
@@ -49,6 +50,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 | FR8 | `oracle lean-tests`; `review: interpreter and compiled results compared on the micro-suite` | integration, review |
 | FR9 | `review: numbers in each commit message` | review |
 | FR10 | `slean-ir tail_conv_is_system_v_for_register_arguments`, `mutual_tail_calls_run_in_constant_stack`, `closure_tail_calls_run_in_constant_stack` | unit, integration |
+| FR11 | slean-ir `a_tree_folds_last_call_carries_the_accumulator`, `recursion_with_an_accumulator_runs_as_the_c_built_one` | unit, integration |
 
 ## Decision log
 

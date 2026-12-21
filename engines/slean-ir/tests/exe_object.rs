@@ -202,6 +202,69 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR11: a tree fold (`1 + check l + check r`) carries its sum in an internal entry that
+/// loops on the right child (as clang's tail recursion elimination does to Lean's C): on a right
+/// spine a million nodes deep (built by a fold, which loops) and on a small one, the program prints
+/// what the reference build's prints, and the object defines the internal entry.
+#[test]
+fn recursion_with_an_accumulator_runs_as_the_c_built_one() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-acc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"accpkg\"\ndefaultTargets = [\"tacc\"]\n\n[[lean_exe]]\nname = \"tacc\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "inductive Tree where\n  | nil\n  | node (l r : Tree)\n\
+         def check : Tree → UInt32\n  | .nil => 0\n  | .node l r => 1 + check l + check r\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 1000000\n  \
+           let t := (List.range n).foldl (fun t _ => Tree.node .nil t) Tree.nil\n  \
+           IO.println s!\"{check t}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    assert!(
+        names_symbol(&object, "l_check__slean__acc"),
+        "check's internal entry carrying the sum"
+    );
+    let exe = dir.join("tacc");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tacc");
+    for args in [&[][..], &["10"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
 /// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
 /// through the boxed wrapper its module defines (a partial application).
