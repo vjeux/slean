@@ -15,7 +15,8 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// The methods `mkMethods` made (`Methods` object, its simprocs, whether its discharger is
     /// `dischargeDefault?`), newest last: a `Simp.main` call with one of them runs
     /// `preDefault`/`postDefault` over those simprocs.
@@ -30,7 +31,7 @@ pub(crate) fn register_methods(
     default_discharge: bool,
     seval: bool,
 ) {
-    METHODS.with(|d| {
+    METHODS.with_fresh(|d| {
         let mut d = d.borrow_mut();
         if d.len() >= 64 {
             d.remove(0);
@@ -47,7 +48,7 @@ pub(crate) fn register_methods(
 /// The simprocs of `methods`, whether its discharger is the default one, and whether they are
 /// `mkSEvalMethods`' (else `mkMethods`'), when one of them made them.
 fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool, bool)> {
-    METHODS.with(|d| {
+    METHODS.with_fresh(|d| {
         d.borrow()
             .iter()
             .rev()

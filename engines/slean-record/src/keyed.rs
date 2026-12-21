@@ -15,7 +15,8 @@ use lean_types::init::prelude::{Name, NameView};
 /// name is hashed again, so that its text is registered).
 pub fn name_fp(n: &Name) -> Fp {
     use lean_obj::Value;
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, Vec<(Name, Fp)>>> =
             std::cell::RefCell::new(rustc_hash::FxHashMap::default());
     }
@@ -24,7 +25,7 @@ pub fn name_fp(n: &Name) -> Fp {
     }
     // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
     let h = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
-    MEMO.with(|memo| {
+    MEMO.with_fresh(|memo| {
         if let Some(bucket) = memo.borrow().get(&h)
             && let Some((_, fp)) = bucket.iter().find(|(m, _)| same_name(m, n))
         {

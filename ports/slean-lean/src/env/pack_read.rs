@@ -2119,11 +2119,13 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
         if !seen.insert(key.clone()) {
             continue;
         }
-        let known = WALKED.with(|w| w.borrow().get(&key).cloned()).filter(|w| {
-            *ids.entry(w.path.clone())
-                .or_insert_with(|| pack_id(&w.path))
-                == Some(w.id)
-        });
+        let known = WALKED
+            .with_fresh(|w| w.borrow().get(&key).cloned())
+            .filter(|w| {
+                *ids.entry(w.path.clone())
+                    .or_insert_with(|| pack_id(&w.path))
+                    == Some(w.id)
+            });
         let walked = match known {
             Some(w) => w,
             None => {
@@ -2143,7 +2145,7 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
                     row,
                     imports,
                 };
-                WALKED.with(|k| k.borrow_mut().insert(key, w.clone()));
+                WALKED.with_fresh(|k| k.borrow_mut().insert(key, w.clone()));
                 w
             }
         };
@@ -2410,7 +2412,8 @@ struct Walked {
     imports: Vec<Name>,
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// spec 017 FR58: the modules earlier walks found in packs, by name: the process's later
     /// imports (a session's, each with another module's header) walk again only the modules they
     /// add.

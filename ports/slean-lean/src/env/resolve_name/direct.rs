@@ -162,7 +162,8 @@ impl LctxNameIndex {
     }
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// 4-entry LRU cache of [`LctxNameIndex`] on this thread. Keeping `decls_obj`/`aux_obj` alive
     /// guarantees pointer equality is ABA-safe, and returning `Rc` ensures full re-entrancy.
     static LCTX_NAME_CACHE: RefCell<Vec<Rc<LctxNameIndex>>> = RefCell::new(Vec::with_capacity(4));
@@ -174,7 +175,7 @@ fn lctx_name_index(
 ) -> Rc<LctxNameIndex> {
     let decls_obj = decls.as_obj();
     let aux_obj = aux.as_obj();
-    if let Some(hit) = LCTX_NAME_CACHE.with(|c| {
+    if let Some(hit) = LCTX_NAME_CACHE.with_fresh(|c| {
         let mut cache = c.borrow_mut();
         if let Some(pos) = cache
             .iter()
@@ -191,7 +192,7 @@ fn lctx_name_index(
         return hit;
     }
     let idx = Rc::new(LctxNameIndex::build(decls, aux));
-    LCTX_NAME_CACHE.with(|c| {
+    LCTX_NAME_CACHE.with_fresh(|c| {
         let mut cache = c.borrow_mut();
         if cache.len() >= 4 {
             cache.pop();

@@ -1696,7 +1696,8 @@ pub mod cache {
         next_idx: usize,
     }
 
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static CLOSURE_MEMO: std::cell::RefCell<Option<ClosureMemo>> =
             const { std::cell::RefCell::new(None) };
     }
@@ -1707,7 +1708,7 @@ pub mod cache {
         local_insts: &LArray<LocalInstance>,
     ) -> Option<NormState> {
         let lctx = m.lctx().clone();
-        CLOSURE_MEMO.with(|c| {
+        CLOSURE_MEMO.with_fresh(|c| {
             let c = c.borrow();
             let x = c.as_ref()?;
             let same_decl =
@@ -1747,7 +1748,7 @@ pub mod cache {
         let Some(n) = &st.lvl else {
             return;
         };
-        CLOSURE_MEMO.with(|c| {
+        CLOSURE_MEMO.with_fresh(|c| {
             *c.borrow_mut() = Some(ClosureMemo {
                 local_insts: local_insts.clone(),
                 decls: st.decls.clone(),

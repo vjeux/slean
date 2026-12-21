@@ -3824,10 +3824,11 @@ fn structural_rec_arg_pos(
 ) -> Option<usize> {
     use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static EXT: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
     }
-    let ext = EXT.with(|x| {
+    let ext = EXT.with_fresh(|x| {
         x.borrow_mut()
             .get_or_insert_with(|| {
                 let n = Name::str(
@@ -5877,11 +5878,12 @@ struct OptionValues {
 
 /// [`OptionValues`] of Meta's options, read again only when the options object changes.
 fn option_values(m: &MetaM<'_>) -> OptionValues {
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, OptionValues)>> = const { RefCell::new(None) };
     }
     let opts = m.inner().options();
-    LAST.with(|l| {
+    LAST.with_fresh(|l| {
         if let Some((o, v)) = &*l.borrow()
             && o.addr() == opts.as_obj().addr()
         {
@@ -5937,11 +5939,12 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::meta::basic::ProjReductionKind as PK;
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, ConfigValues)>> = const { RefCell::new(None) };
     }
     let cfg = m.context().keyed_config().config();
-    LAST.with(|l| {
+    LAST.with_fresh(|l| {
         if let Some((o, v)) = &*l.borrow()
             && o.addr() == cfg.as_obj().addr()
         {

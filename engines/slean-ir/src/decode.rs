@@ -700,15 +700,16 @@ fn persistent_names() -> &'static std::sync::RwLock<crate::code::ByAddr<Name>> {
 /// The name decoded from the persistent `Name` object at `addr`, if one was (since regions were
 /// last released): from this thread's copy first (no lock), then the process's, which fills it.
 fn persistent_name(addr: usize) -> Option<Name> {
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static L1: std::cell::RefCell<crate::code::ByAddr<Name>> =
             std::cell::RefCell::new(crate::code::ByAddr::new());
     }
-    if let Some(n) = L1.with(|m| m.borrow().get(addr).cloned()) {
+    if let Some(n) = L1.with_fresh(|m| m.borrow().get(addr).cloned()) {
         return Some(n);
     }
     let n = persistent_names().read().unwrap().get(addr).cloned()?;
-    L1.with(|m| m.borrow_mut().insert(addr, n.clone()));
+    L1.with_fresh(|m| m.borrow_mut().insert(addr, n.clone()));
     Some(n)
 }
 

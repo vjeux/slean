@@ -1706,11 +1706,12 @@ pub(crate) struct SynthOptions {
 /// The resolution options under `opts` (kept for the last options object: a question reads them
 /// each time).
 pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> SynthOptions {
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static LAST: std::cell::RefCell<Option<(Obj, SynthOptions)>> =
             const { std::cell::RefCell::new(None) };
     }
-    if let Some(r) = LAST.with(|l| {
+    if let Some(r) = LAST.with_fresh(|l| {
         l.borrow()
             .as_ref()
             .filter(|(o, _)| o.ptr_eq(opts.as_obj()))
@@ -1734,7 +1735,7 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
         // `0` in Lean means unlimited heartbeats; all budgets run natively (FR39).
         max_heartbeats: Some(hb.saturating_mul(1000)),
     };
-    LAST.with(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
+    LAST.with_fresh(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
     r
 }
 

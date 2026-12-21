@@ -260,15 +260,18 @@ impl SymSynthCache {
 }
 
 thread_local! {
+    static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
+}
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     static SYNTH_CACHE: ManuallyDrop<RefCell<Kept<SymSynthCache>>> =
         const { ManuallyDrop::new(RefCell::new(Kept::empty())) };
-    static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
 }
 
 /// spec 010 FR24: releases this thread's `Sym.synthInstance?` cache (worker idle / thread exit).
 pub fn release() {
     let taken = SYNTH_CACHE
-        .try_with(|cell| {
+        .try_with_fresh(|cell| {
             cell.try_borrow_mut()
                 .map(|mut k| std::mem::take(&mut *k))
                 .unwrap_or_default()
@@ -542,7 +545,7 @@ pub fn synth_instance_cached(
     ensure_cleanup_registered();
     // L1 (by address) and closed-empty-li L2 lookup.
     let cached: Option<Option<Expr>> = SYNTH_CACHE
-        .try_with(|cell| {
+        .try_with_fresh(|cell| {
             let Ok(mut k) = cell.try_borrow_mut() else {
                 return None;
             };
@@ -604,7 +607,7 @@ pub fn synth_instance_cached(
         cached
     } else if let Some((ref nkey, ref fvars)) = norm_info {
         let hit_abs: Option<Option<Expr>> = SYNTH_CACHE
-            .try_with(|cell| {
+            .try_with_fresh(|cell| {
                 let Ok(mut k) = cell.try_borrow_mut() else {
                     return None;
                 };
@@ -657,7 +660,7 @@ pub fn synth_instance_cached(
     let env_after = m.inner().env();
     let opts_after = m.options().clone();
     let stale: Option<SymSynthCache> = SYNTH_CACHE
-        .try_with(|cell| {
+        .try_with_fresh(|cell| {
             let Ok(mut k) = cell.try_borrow_mut() else {
                 return None;
             };

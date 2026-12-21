@@ -116,7 +116,8 @@ struct ImportedCache {
     headers: Vec<Obj>,
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// Kept past its call: once regions are unmapped, its entries (which may lie there) are
     /// forgotten, never released (spec 003 FR17).
     static IMPORTED: std::cell::RefCell<slean_rt::containers::regions::Kept<ImportedCache>> =
@@ -129,7 +130,7 @@ thread_local! {
 /// (spec 044 OQ2).
 fn release_imported_cache() {
     let old = IMPORTED
-        .try_with(|c| c.try_borrow_mut().ok().map(|mut c| c.take()))
+        .try_with_fresh(|c| c.try_borrow_mut().ok().map(|mut c| c.take()))
         .ok()
         .flatten();
     // released outside the borrow (`take` forgot a stale cache)
@@ -157,7 +158,8 @@ fn find_entry_native<T: Value>(
     let inst = empty_state_inst();
     let header = env.base().private().header().as_obj();
     let key = (header.addr(), ext.addr(), NKey(n.clone()));
-    let cached = IMPORTED.with(|c| c.borrow().current().and_then(|c| c.map.get(&key).cloned()));
+    let cached =
+        IMPORTED.with_fresh(|c| c.borrow().current().and_then(|c| c.map.get(&key).cloned()));
     let imported = match cached {
         Some(i) => i,
         None => {
@@ -188,7 +190,7 @@ fn find_entry_native<T: Value>(
                     Imported::Entry(r.get().map(|d| d.clone().into_obj()))
                 }
             };
-            let stale = IMPORTED.with(|c| {
+            let stale = IMPORTED.with_fresh(|c| {
                 static IDLE: std::sync::Once = std::sync::Once::new();
                 IDLE.call_once(|| slean_rt::task::on_worker_idle(release_imported_cache));
                 let mut c = c.borrow_mut();

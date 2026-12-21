@@ -131,7 +131,8 @@ impl Globals {
     }
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     static GLOBALS: RefCell<Kept<Globals>> = const { RefCell::new(Kept::empty()) };
 }
 
@@ -140,7 +141,7 @@ thread_local! {
 /// unresolved names in (a session's, past the session, spec 044 OQ2).
 fn release_globals() {
     let old = GLOBALS
-        .try_with(|g| g.try_borrow_mut().ok().map(|mut g| g.take()))
+        .try_with_fresh(|g| g.try_borrow_mut().ok().map(|mut g| g.take()))
         .ok()
         .flatten();
     // released outside the borrow (`take` forgot stale facts)
@@ -208,7 +209,7 @@ pub fn unresolve_avoiding_locals(
         ns.as_obj(),
         open_decls.as_obj(),
     ];
-    let stale = GLOBALS.with(|g| {
+    let stale = GLOBALS.with_fresh(|g| {
         static IDLE: std::sync::Once = std::sync::Once::new();
         IDLE.call_once(|| slean_rt::task::on_worker_idle(release_globals));
         let mut g = g.borrow_mut();
@@ -219,7 +220,7 @@ pub fn unresolve_avoiding_locals(
     });
     // the replaced facts are released (or forgotten) outside the borrow
     drop(stale);
-    let answer = GLOBALS.with(|g| {
+    let answer = GLOBALS.with_fresh(|g| {
         let mut g = g.borrow_mut();
         g.get_mut()
             .map(|g| unresolve_name_global_q(g, &names, n0, full_names))

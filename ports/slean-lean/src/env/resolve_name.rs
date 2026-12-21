@@ -73,7 +73,7 @@ pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
 fn builtin_predicates_only(env: &LeanEnvironment) -> bool {
     let ps = reserved_name_predicates(env);
     let ps = LArray::<Obj>::cast_ref(&ps);
-    BUILTIN_ONLY.with(|c| {
+    BUILTIN_ONLY.with_fresh(|c| {
         if let Some((arr, all)) = &*c.borrow() {
             if arr.ptr_eq(ps.as_obj()) {
                 return *all;
@@ -117,7 +117,8 @@ pub fn register_builtin_reserved_name_predicate(p: &Obj) {
     }
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// Whether the predicate array last seen (kept alive here, so its address stays its own) holds
     /// builtin predicates only. The array is the one `reservedNamePredicatesRef` held at
     /// initialization, the same object for a whole run.
@@ -460,7 +461,7 @@ const GLOBAL_NAME_MEMO_SCOPES: usize = 4;
 /// Answers kept per scope before it starts over (each a few names).
 const GLOBAL_NAME_MEMO_CAPACITY: usize = 4096;
 
-thread_local! {
+slean_base::session_cache! {
     /// A [`Kept`](slean_rt::containers::regions::Kept) (spec 003 FR17): `Environment.freeRegions`
     /// (leanchecker) unmaps the imports this memo's objects may point into, and releasing one
     /// then, at the thread's exit or when a scope or its answers are dropped, read freed memory.
@@ -473,7 +474,7 @@ thread_local! {
 fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R {
     static IDLE: std::sync::Once = std::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_global_name_memo));
-    GLOBAL_NAME_MEMO.with(|m| {
+    GLOBAL_NAME_MEMO.with_fresh(|m| {
         let mut kept = m.borrow_mut();
         if kept.get_mut().is_none() {
             drop(kept.replace(Vec::new()));
@@ -488,7 +489,7 @@ fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R 
 /// OQ2).
 fn release_global_name_memo() {
     let old = GLOBAL_NAME_MEMO
-        .try_with(|m| m.try_borrow_mut().ok().map(|mut m| m.take()))
+        .try_with_fresh(|m| m.try_borrow_mut().ok().map(|mut m| m.take()))
         .ok()
         .flatten();
     // released outside the borrow (`take` forgot a stale memo)

@@ -41,7 +41,8 @@ type LOption<T> = lean_types::Option<T>;
 /// at the same index is hashed again). Every state access of a recorded run asks for it.
 fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
     use lean_types::lean::environment::EnvExtensionApi as _;
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static KEYS: std::cell::RefCell<Vec<Option<(Name, Fp)>>> =
             const { std::cell::RefCell::new(Vec::new()) };
     }
@@ -49,7 +50,7 @@ fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
     let Some(idx) = ext.idx().to_small().filter(|&i| i < 1 << 16) else {
         return keyed::ext_fp(&name);
     };
-    KEYS.with(|keys| {
+    KEYS.with_fresh(|keys| {
         if let Some(Some((n, fp))) = keys.borrow().get(idx)
             && n.as_obj().ptr_eq(name.as_obj())
         {
@@ -1705,11 +1706,12 @@ pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
 /// regions, which `freeRegions` unmaps (spec 003 FR17).
 #[allow(dead_code)]
 fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static MEMO: std::cell::RefCell<slean_rt::containers::regions::Kept<(lean_obj::Obj, LArray<Name>)>> =
             const { std::cell::RefCell::new(slean_rt::containers::regions::Kept::empty()) };
     }
-    MEMO.with(|m| {
+    MEMO.with_fresh(|m| {
         let mut kept = m.borrow_mut();
         if let Some((h, names)) = kept.get()
             && h.ptr_eq(header.as_obj())
@@ -4751,7 +4753,8 @@ fn realize_class() -> lean_obj::external::ExternalClass<RealizeParts> {
     *CLASS
 }
 
-thread_local! {
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
     /// This thread's last realization context with parts: its reference and the parts' object
     /// (held, so that neither address is reused while the entry lives).
     static REALIZE_PARTS: std::cell::RefCell<RealizePartsEntry> =
@@ -4762,7 +4765,7 @@ thread_local! {
 /// which keeps that context's realized constants alive), as a task manager worker goes idle.
 fn release_thread_realize_parts() {
     let old = REALIZE_PARTS
-        .try_with(|c| {
+        .try_with_fresh(|c| {
             c.try_borrow_mut()
                 .ok()
                 .map(|mut c| std::mem::take(&mut c.0))
@@ -4813,7 +4816,7 @@ fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<(
     };
     static IDLE: std::sync::Once = std::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_thread_realize_parts));
-    let old = REALIZE_PARTS.with(|c| {
+    let old = REALIZE_PARTS.with_fresh(|c| {
         let mut c = c.try_borrow_mut().ok()?;
         Some(c.0.replace((r.as_obj().clone(), carrier)))
     });
@@ -4839,7 +4842,7 @@ fn realize_slot(
     key: &Obj,
 ) -> Option<RealizeSlot> {
     REALIZE_PARTS
-        .try_with(|c| {
+        .try_with_fresh(|c| {
             // borrowed while looking up only (a `Task.get` may run other code on this thread)
             let c = c.try_borrow().ok()?;
             let (r0, carrier) = c.0.current()?;
