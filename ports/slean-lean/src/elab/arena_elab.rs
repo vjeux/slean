@@ -524,6 +524,9 @@ struct LowerCtx {
     synthetic_mvars_empty: bool,
     fvar_objs: Vec<Expr>,
     info_stxs: Vec<Syntax>,
+    /// Each slot's `getRef` where it is elaborated (`withRef`'s `replaceRef`), and the current one.
+    slot_refs: Vec<Syntax>,
+    current_ref: Syntax,
     /// Each macro expansion by the slot of its `TermInfo` (whose syntax is the syntax before): the
     /// macro's declaration, the syntax after, and the binder of the term in scope there
     /// (`slean_meta_arena::elab::NO_SCOPE`: none).
@@ -575,6 +578,10 @@ impl LowerCtx {
     fn info_slot(&mut self, stx: &Syntax) -> u32 {
         let idx = self.info_stxs.len() as u32;
         self.info_stxs.push(stx.clone());
+        self.slot_refs.push(crate::core::rt::imports::replace_ref(
+            stx,
+            &self.current_ref,
+        ));
         idx
     }
 
@@ -1111,7 +1118,14 @@ impl Lowered {
                     tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
                 }
                 ArenaErr::ImplicitArg { slot, app, .. } => {
-                    let stx = lctx.info_stxs[slot as usize].clone();
+                    // A numeral's names its own syntax (`elabNumLit`'s `stx`); an application's,
+                    // the current reference (`getRef`).
+                    let own = &lctx.info_stxs[slot as usize];
+                    let stx = if get_kind(own.clone()) == *KIND_NUM.get() {
+                        own.clone()
+                    } else {
+                        lctx.slot_refs[slot as usize].clone()
+                    };
                     tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
                 }
                 ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
@@ -1119,7 +1133,7 @@ impl Lowered {
                     use lean_types::lean::elab::term::term_elab_m::{
                         SyntheticMVarKind, SyntheticMVarKindApi as _,
                     };
-                    let stx = lctx.info_stxs[slot as usize].clone();
+                    let stx = lctx.slot_refs[slot as usize].clone();
                     tem::register_synthetic_mvar(
                         m,
                         stx,
@@ -1199,6 +1213,8 @@ pub(crate) fn lower_term(
         synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
+        slot_refs: Vec::new(),
+        current_ref: m.inner().inner().ctx().r#ref().clone(),
         macro_slots: Default::default(),
         op_slots: Default::default(),
         transparent_slots: Default::default(),
@@ -1243,6 +1259,9 @@ fn lower_syntax(
     if matches!(stx.view(), SyntaxView::Missing) {
         return Ok(None);
     }
+    // `elabTerm`'s `withRef stx`, back on success (a decline drops the whole lowering).
+    let inner_ref = crate::core::rt::imports::replace_ref(stx, &ctx.current_ref);
+    let outer_ref = std::mem::replace(&mut ctx.current_ref, inner_ref);
 
     // Expand pure macros on child nodes (`bump_scope == true` corresponds to a recursive
     // `elab_term_aux` call; `false` is root / `App` head `ident` / nested `binop%` inside `toTree`).
@@ -1344,6 +1363,7 @@ fn lower_syntax(
             info_idx: slot,
         };
     }
+    ctx.current_ref = outer_ref;
     Ok(Some(term))
 }
 
