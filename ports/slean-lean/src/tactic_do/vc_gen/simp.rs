@@ -103,25 +103,18 @@ where
         return Ok(SResult::rfl(false, false));
     }
     let scope_cl = scope.clone();
-    let pre = lean_obj::closure::Closure::from_fn_local(1, move |args| {
-        let e = Expr::from_obj(args[0].clone());
-        let r = eqs_simproc(&scope_cl, &e);
-        let res = r.into_obj();
-        lean_obj::closure::Closure::from_fn_local(10, move |sargs| {
-            let w = sargs[9].clone();
-            lean_obj::Obj::new_ctor(0, [res.clone(), w], 0).finish()
-        })
-        .into_obj()
-    })
+    let pre = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
+        1,
+        move |_sm, args| {
+            let e = Expr::from_obj(args[0].clone());
+            Ok(eqs_simproc(&scope_cl, &e).into_obj())
+        },
+    )
     .into_obj();
-    let post = lean_obj::closure::Closure::from_fn_local(1, |_| {
-        let res = SResult::rfl(false, false).into_obj();
-        lean_obj::closure::Closure::from_fn_local(10, move |sargs| {
-            let w = sargs[9].clone();
-            lean_obj::Obj::new_ctor(0, [res.clone(), w], 0).finish()
-        })
-        .into_obj()
-    })
+    let post = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
+        1,
+        |_sm, _args| Ok(SResult::rfl(false, false).into_obj()),
+    )
     .into_obj();
     let methods = Methods::mk(pre, post);
     let config = v.ctx().simp_config().clone();
@@ -190,25 +183,18 @@ pub fn run_substs(v: &mut VCGenM<'_>, scope: Scope, k: Obj, e: Expr) -> MetaResu
         return Ok(SResult::rfl(false, false));
     }
     let scope_cl = scope.clone();
-    let pre = lean_obj::closure::Closure::from_fn_local(1, move |args| {
-        let e = Expr::from_obj(args[0].clone());
-        let r = eqs_simproc(&scope_cl, &e);
-        let res = r.into_obj();
-        lean_obj::closure::Closure::from_fn_local(10, move |sargs| {
-            let w = sargs[9].clone();
-            lean_obj::Obj::new_ctor(0, [res.clone(), w], 0).finish()
-        })
-        .into_obj()
-    })
+    let pre = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
+        1,
+        move |_sm, args| {
+            let e = Expr::from_obj(args[0].clone());
+            Ok(eqs_simproc(&scope_cl, &e).into_obj())
+        },
+    )
     .into_obj();
-    let post = lean_obj::closure::Closure::from_fn_local(1, |_| {
-        let res = SResult::rfl(false, false).into_obj();
-        lean_obj::closure::Closure::from_fn_local(10, move |sargs| {
-            let w = sargs[9].clone();
-            lean_obj::Obj::new_ctor(0, [res.clone(), w], 0).finish()
-        })
-        .into_obj()
-    })
+    let post = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
+        1,
+        |_sm, _args| Ok(SResult::rfl(false, false).into_obj()),
+    )
     .into_obj();
     let methods = Methods::mk(pre, post);
     let config = v.ctx().simp_config().clone();

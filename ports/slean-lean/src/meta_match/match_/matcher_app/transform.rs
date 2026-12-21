@@ -529,7 +529,11 @@ pub fn transform(
                 .zip(discr_infos.iter())
             {
                 if add_equalities && di.h_name_q().get().is_none() {
-                    if crate::meta::infer_type::is_proof(m, arg)? {
+                    // Lean v4.38 (`MatcherApp/Transform.lean`): keep equality for `casesOn` on a
+                    // proof variable (e.g., packed proof arguments of well-founded recursion).
+                    if !(is_cases_on && matches!(discr.view(), ExprView::Fvar { .. }))
+                        && crate::meta::infer_type::is_proof(m, arg)?
+                    {
                         add_heqs.push(None);
                         infos2.push(di.clone());
                     } else {
@@ -831,9 +835,13 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
             motive_args,
             crate::data::vocab::expr::mk_sort(Level::from_obj(lean_obj::Obj::boxed(0))),
         )?;
+        let alt_num_params = crate::meta_match::match_::matcher_app::basic::alt_num_params(ma);
         let mut prop_alts = Vec::new();
-        for term_alt in ma.alts().iter() {
-            let a = lambda_telescope(m, term_alt, |m, xs, term_alt_body| {
+        for (i, term_alt) in ma.alts().iter().enumerate() {
+            // Lean v4.38 (`MatcherApp/Transform.lean`): bounded, as the alternative's body may
+            // itself be a lambda (fixes `funind_partial_app.lean`).
+            let bound = alt_num_params.get(i).copied().unwrap_or(0) + n_extra;
+            let a = lambda_bounded_telescope(m, term_alt, bound, |m, xs, term_alt_body| {
                 // The alternative's parameters, then those of the extra arguments.
                 let split = xs.len() - n_extra.min(xs.len());
                 let (xs1, xs2) = xs.split_at(split);
