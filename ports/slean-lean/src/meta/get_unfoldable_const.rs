@@ -69,7 +69,7 @@ pub fn can_unfold_default_env(
 }
 
 /// `canUnfoldDefault` (or, with `at_matcher`, `canUnfoldAtMatcher`) at transparency `mode` of the
-/// constant named `n`: what Step 3's native reductions ask (spec 027 FR15).
+/// constant named `n`: what the native reductions ask (spec 027 FR15).
 pub fn can_unfold_name_env(
     env: &lean_types::lean::environment::LeanEnvironment,
     mode: TransparencyMode,

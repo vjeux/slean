@@ -1,16 +1,14 @@
-//! Step 3 Phase 3.1.a (spec 027 FR15): shadows of `whnfCore` and `whnf` on the reference
-//! checker's reductions under a Meta context (spec 027 FR22), to measure how far a native Meta
-//! core agrees before it answers anything. Off unless `SLEAN_DEBUG=whnf-core-shadow` (or
-//! `whnf-shadow`); a measurement, not a behavior: the object result is always the one returned.
-//!
-//! At each outermost call on a term without metavariables, after the real call: the term and the
-//! declarations of its free variables (closed over their types and values) are decoded into a
-//! checker's overlay over the fast kernel's store for the environment
-//! (`slean_kernel_lean::nbe_bridge::with_meta_checker`, falling back to Meta's environment for
-//! this file's constants the kernel has not received yet), the checker redoes the call under
-//! [`MetaCtx`] (Meta's transparency and `beta`/`iota`/`zeta`/`zetaDelta`/`proj` settings,
-//! matchers, auxiliary recursors), and its result is compared with the real result, decoded the
-//! same way. The counts go to standard error every 10 seconds and when the process exits.
+//! The native Meta engines' questions (spec 027 FR20, FR21, FR22): Meta's `whnf`, `whnfCore`,
+//! `isDefEq`, `check`, `kabstract` and `MVarId.rewrite` answered by `slean-meta-arena` (type class
+//! resolution: [`synth_shadow`]). Each call's terms, the declarations of their free variables and
+//! the metavariables they read are decoded into a checker's overlay over the fast kernel's store
+//! for the environment (`slean_kernel_lean::nbe_bridge::with_persistent_meta_checker`, falling
+//! back to Meta's environment for this file's constants the kernel has not received yet), the
+//! engine answers under [`MetaCtx`] (Meta's configuration, transparency, matchers, auxiliary
+//! recursors), and its answer and effects are written back into Meta's state. The Obj engines the
+//! questions first shadowed are deleted (Stage 5, spec 006 FR11). Under
+//! `SLEAN_DEBUG=defeq-native-stats` the counts go to standard error every 10 seconds and when the
+//! process exits.
 
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::views::*;
@@ -64,9 +62,8 @@ enum Class {
     DefEqMVars = 3,
 }
 
-/// What a shadowed call answered: a term, or (`isDefEq`, with its right-hand side) a verdict.
+/// What a native question asks.
 enum Want<'a> {
-    Term(&'a Expr),
     /// The native engine answers `isDefEq input other` for Meta ([`is_def_eq_native`]).
     Native(&'a Expr),
     /// The native engine runs `MVarId.rewrite`'s core for Meta ([`rewrite`]): the rule's proof
@@ -220,28 +217,12 @@ fn with_stats<T>(f: impl FnOnce(&mut [Stats; 4]) -> T) -> T {
 
 struct Stats {
     class: &'static str,
-    agree: u64,
-    /// Skipped for a custom `canUnfold?` predicate (a Lean closure the checker cannot ask).
-    skipped_custom: u64,
-
-    differ: u64,
-    declined: u64,
+    /// Questions asked, and those whose input the arena could not decode.
+    questions: u64,
     skipped: u64,
-    /// Nanoseconds of the real calls that agreed, and of the checker on them.
-    obj_ns: u64,
+    /// Nanoseconds of the engine on the questions, and of decoding them.
     native_ns: u64,
-    /// Nanoseconds of all real calls shadowed, and of decoding.
-    obj_all_ns: u64,
     decode_ns: u64,
-    /// The heads of the first differing inputs, for the report.
-    samples: Vec<String>,
-    /// With samples on: the agreeing questions by head (count, native and Meta nanoseconds), for
-    /// where the engine is slower than Meta.
-    by_head: Option<FxHashMap<String, (u64, u64, u64)>>,
-    /// Differences by the input's head.
-    heads: Option<FxHashMap<String, u64>>,
-    /// Declines by reason.
-    declines: Option<FxHashMap<String, u64>>,
     /// Questions run on the arena kept from an earlier one ([`Persist`]).
     kept: u64,
     /// Questions continuing the previous one's session ([`GlueSession`]).
@@ -262,20 +243,10 @@ impl Stats {
     const fn new(class: &'static str) -> Stats {
         Stats {
             class,
-            agree: 0,
-            skipped_custom: 0,
-
-            differ: 0,
-            declined: 0,
+            questions: 0,
             skipped: 0,
-            obj_ns: 0,
             native_ns: 0,
-            obj_all_ns: 0,
             decode_ns: 0,
-            by_head: None,
-            samples: Vec::new(),
-            heads: None,
-            declines: None,
             kept: 0,
             sessions_kept: 0,
             promoted: [0; 3],
@@ -289,40 +260,17 @@ impl Stats {
 }
 
 fn report(s: &Stats) {
-    if s.agree + s.differ + s.declined + s.skipped + s.skipped_custom == 0 {
+    if s.questions == 0 {
         return;
     }
-    let mut heads: Vec<(&String, &u64)> = s.heads.iter().flatten().collect();
-    heads.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-    heads.truncate(12);
     eprintln!(
-        "{}-shadow: all threads (reporting {:?}): agree {} differ {} declined {} skipped {} (custom canUnfold {}); agreeing: real {:.1} ms, checker {:.1} ms; all real {:.1} ms, decoding {:.1} ms; differing heads: {:?}",
-        s.class,
-        std::thread::current().id(),
-        s.agree,
-        s.differ,
-        s.declined,
-        s.skipped,
-        s.skipped_custom,
-        s.obj_ns as f64 / 1e6,
-        s.native_ns as f64 / 1e6,
-        s.obj_all_ns as f64 / 1e6,
-        s.decode_ns as f64 / 1e6,
-        heads
-    );
-    let mut why: Vec<(&String, &u64)> = s.declines.iter().flatten().collect();
-    why.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-    why.truncate(16);
-    if !why.is_empty() {
-        eprintln!("{}-shadow declines: {:?}", s.class, why);
-    }
-    eprintln!(
-        "{}-shadow arena: kept for {} of {} questions, session for {}, configuration key differs on {} (entering {:.1} ms, leaving {:.1} ms)",
+        "{}-shadow arena: kept for {} of {} questions, session for {}, configuration key differs on {}, input not decoded on {} (entering {:.1} ms, leaving {:.1} ms)",
         s.class,
         s.kept,
-        s.agree + s.differ + s.declined + s.skipped,
+        s.questions,
         s.sessions_kept,
         s.key_mismatch,
+        s.skipped,
         s.enter_ns as f64 / 1e6,
         s.exit_ns as f64 / 1e6
     );
@@ -357,22 +305,6 @@ fn report(s: &Stats) {
             t[5] as f64 / 1e6,
             t[6] as f64 / 1e6
         );
-    }
-    if false {
-        let mut heads: Vec<(&String, &(u64, u64, u64))> =
-            s.by_head.iter().flat_map(|m| m.iter()).collect();
-        heads.sort_by_key(|(_, (_, n, o))| std::cmp::Reverse(*n as i64 - *o as i64));
-        for (h, (c, n, o)) in heads.iter().take(12) {
-            eprintln!(
-                "{}-shadow slower head: {h} x{c}: native {:.1} ms, Meta {:.1} ms",
-                s.class,
-                *n as f64 / 1e6,
-                *o as f64 / 1e6
-            );
-        }
-        for x in &s.samples {
-            eprintln!("{}-shadow sample: {x}", s.class);
-        }
     }
 }
 
@@ -3692,7 +3624,6 @@ fn reduce_matcher_core(
 /// each `dite` constant (pre-order, without recursing into replacements) by its definition value
 /// instantiated at its universe levels; otherwise return `e` unchanged.
 fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
-    use slean_meta_arena::ArenaCtx as _;
     let dite = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, "dite");
     let mut seen = FxHashSet::default();
     let mut stack = vec![e];
@@ -4004,7 +3935,6 @@ pub fn whnf_native(
         class,
         e,
         Want::NativeTerm(e),
-        0,
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
@@ -4128,7 +4058,6 @@ pub fn is_def_eq_native(
         class,
         &t,
         Want::Native(&s),
-        0,
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
@@ -4190,7 +4119,6 @@ pub fn check(
         Class::DefEqMVars,
         e,
         Want::Check(e),
-        0,
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
@@ -4330,7 +4258,6 @@ pub fn kabstract(
         Class::DefEqMVars,
         e,
         Want::KAbstract(p, &occs),
-        0,
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
@@ -4386,7 +4313,6 @@ pub fn rewrite(
         Class::DefEqMVars,
         heq,
         Want::Rewrite(e, &cfg, symm),
-        0,
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
@@ -6202,38 +6128,25 @@ fn new_meta_ctx<'a>(
     }
 }
 
-/// [`shadow`], metavariables read from `mctx` (the context before the call) when given.
+/// Asks the native engine `want` about `input`, metavariables read from `mctx` (the context before
+/// the call) when given: its answer, none when its input is not one the arena decodes or (a
+/// `check`) under a custom `canUnfold?` predicate.
 fn shadow_at(
     m: &MetaM<'_>,
     class: Class,
     input: &Expr,
     want: Want<'_>,
-    obj_ns: u64,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ngen: Option<(Name, u64)>,
 ) -> Option<Promotion> {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
     let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
-    // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
-    // promoted run writes nothing of its own on standard error.
-    let quiet = matches!(
-        want,
-        Want::Native(_)
-            | Want::Rewrite(..)
-            | Want::Check(_)
-            | Want::NativeTerm(_)
-            | Want::KAbstract(..)
-    ) && !native_stats_on();
-    if custom
-        && !matches!(
-            want,
-            Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
-        )
-    {
-        if !quiet {
-            with_stats(|s| s[class as usize].skipped_custom += 1);
-        }
+    // A question is counted and reported only when asked (`defeq-native-stats`): a native run
+    // writes nothing of its own on standard error.
+    let quiet = !native_stats_on();
+    // Meta's `check` answers under a custom predicate.
+    if custom && matches!(want, Want::Check(_)) {
         return None;
     }
     let kenv = m.inner().with_state(|s| {
@@ -6261,9 +6174,7 @@ fn shadow_at(
     } else {
         Vec::new()
     };
-    // The context after the call: what Meta assigned.
-    let after = m.mctx();
-    let mctx = mctx.unwrap_or_else(|| after.clone());
+    let mctx = mctx.unwrap_or_else(|| m.mctx());
     meta_tiers::MetaTiers::drop_kept();
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
     // Closed, mvar-free `whnf` / `whnfCore` calls (no `MVar`, no `FVar`, no custom `canUnfold?`)
@@ -6273,20 +6184,12 @@ fn shadow_at(
         && !input.has_expr_mvar()
         && !input.has_level_mvar()
         && !input.has_fvar();
-    let samples = false;
     let mut too_big = false;
     let mut was_kept = false;
     let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it (timed
-    // only when counted: a promoted question is not, unless asked).
-    let timed = !matches!(
-        want,
-        Want::Native(_)
-            | Want::Rewrite(..)
-            | Want::Check(_)
-            | Want::NativeTerm(_)
-            | Want::KAbstract(..)
-    ) || native_stats_on();
+    // only when counted).
+    let timed = !quiet;
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
     // What the question's resolutions leave in Meta's resolution cache.
@@ -6394,10 +6297,7 @@ fn shadow_at(
                     want,
                     (&lctx, &local_insts),
                     &mctx,
-                    &after,
                     ngen,
-                    samples,
-                    obj_ns,
                     timed,
                 );
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
@@ -6454,9 +6354,10 @@ fn shadow_at(
         t.keep();
     }
     let exit_ns = t_exit.map_or(0, |t| t.elapsed().as_nanos() as u64);
-    let (outcome, promotion) = match outcome {
-        // Promoted questions are counted only when asked (`SLEAN_DEBUG=defeq-native-stats`).
-        Outcome::Native { promotion, .. } if !native_stats_on() => return Some(promotion),
+    let promotion = match outcome {
+        // Questions are counted only when asked (`SLEAN_DEBUG=defeq-native-stats`).
+        Outcome::Native { promotion, .. } if quiet => return Some(promotion),
+        Outcome::Skipped if quiet => return None,
         Outcome::Native {
             decode_ns,
             native_ns,
@@ -6485,12 +6386,11 @@ fn shadow_at(
                 s.decode_ns += decode_ns;
                 s.native_ns += native_ns;
             });
-            (Outcome::Skipped, Some(promotion))
+            Some(promotion)
         }
-        _ if quiet => return None,
-        o => (o, None),
+        Outcome::Skipped => None,
     };
-    record_outcome(class, input, obj_ns, outcome, was_kept);
+    record_question(class, promotion.is_none(), was_kept);
     with_stats(|all| {
         let s = &mut all[class as usize];
         s.enter_ns += enter_ns;
@@ -6997,15 +6897,10 @@ fn shadow_question(
     want: Want<'_>,
     lctx: (&lean_types::lean::local_context::LocalContext, &[Expr]),
     mctx: &lean_types::lean::metavar_context::MetavarContext,
-    after: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, u64)>,
-    samples: bool,
-    obj_ns: u64,
     timed: bool,
 ) -> Outcome {
-    let out = shadow_question_on(
-        chk, session, class, input, want, lctx, mctx, after, ngen, samples, obj_ns, timed,
-    );
+    let out = shadow_question_on(chk, session, class, input, want, lctx, mctx, ngen, timed);
     *session = Some(GlueSession::take(chk));
     out
 }
@@ -7019,10 +6914,7 @@ fn shadow_question_on(
     want: Want<'_>,
     (lctx, local_insts): (&lean_types::lean::local_context::LocalContext, &[Expr]),
     mctx: &lean_types::lean::metavar_context::MetavarContext,
-    after: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, u64)>,
-    samples: bool,
-    obj_ns: u64,
     timed: bool,
 ) -> Outcome {
     let t0 = timed.then(std::time::Instant::now);
@@ -7051,8 +6943,7 @@ fn shadow_question_on(
     }
     lap(0, &mut t);
     let other = match &want {
-        Want::Term(out)
-        | Want::Native(out)
+        Want::Native(out)
         | Want::Rewrite(out, ..)
         | Want::Check(out)
         | Want::NativeTerm(out)
@@ -7192,8 +7083,7 @@ fn shadow_question_on(
         prefix: chk.ctx.dec.ngen_prefix_id(&mut chk.st, prefix.as_obj()),
         idx,
     });
-    // The context the engine starts from; with samples on, a copy for the rerun that shows the
-    // steps (the main run moves the tables in).
+    // The context the engine starts from.
     let make_ctx = move |decls,
                          ldecls,
                          eassigned,
@@ -7217,22 +7107,8 @@ fn shadow_question_on(
         a.base_lctx = base_lctx;
         a
     };
-    let rerun = samples.then(|| {
-        (
-            decls.clone(),
-            ldecls.clone(),
-            base.0.clone(),
-            base.1.clone(),
-            delayed_assigns.clone(),
-            base_lctx.clone(),
-        )
-    });
-    let fresh_ctx = move || {
-        let (d, l, e, la, da, b) = rerun.clone().expect("samples keep the starting context");
-        make_ctx(d, l, e, la, da, b)
-    };
     lap(5, &mut t);
-    if lazy_all && !samples {
+    if lazy_all {
         chk.ctx
             .arena
             .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
@@ -7435,78 +7311,47 @@ fn shadow_question_on(
             promotion,
         };
     }
-    if let Want::Native(_) = want {
-        // The native engine answers for Meta: its effects written back on `true`.
-        let prev_unfolds = if chk.ctx.diag_on {
-            chk.unfolds.replace(Default::default())
-        } else {
-            None
-        };
-        let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
-        if let Err(e) = &res {
-            note_unknown_constant(chk, e);
-        }
-        let unfolds_map = if chk.ctx.diag_on {
-            let cur = chk.unfolds.take();
-            chk.unfolds = prev_unfolds;
-            cur
-        } else {
-            None
-        };
-        {
-            use slean_meta_arena::ArenaCtx as _;
-            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
-        }
-        stash_native_effects(chk, unfolds_map);
-        // not a Lean exception: the native engine's.
-        let promotion = match res {
-            Ok(false) => Promotion::Answer(false, None),
-            Ok(true) => match write_back(chk, Some(&[])) {
-                Ok(wb) => Promotion::Answer(true, Some(wb)),
-                Err(why) => Promotion::Fallback(why.to_string()),
-            },
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => Promotion::Fallback(e.msg.clone()),
-        };
-        return Outcome::Native {
-            decode_ns,
-            native_ns: if timed {
-                t1.elapsed().as_nanos() as u64
-            } else {
-                0
-            },
-            promotion,
-        };
-    }
-    let res = match class {
-        Class::Whnf => chk.whnf(id),
-        Class::WhnfCore | Class::DefEq | Class::DefEqMVars => chk.whnf_core(id, false, false),
+    // `Want::Native`: the native engine answers for Meta, its effects written back on `true`.
+    let prev_unfolds = if chk.ctx.diag_on {
+        chk.unfolds.replace(Default::default())
+    } else {
+        None
     };
-    let native_ns = t1.elapsed().as_nanos() as u64;
-    // not a Lean exception: the reference checker's.
-    match res {
-        Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
-            decode_ns,
-            native_ns,
-            slow: None,
+    let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+    if let Err(e) = &res {
+        note_unknown_constant(chk, e);
+    }
+    let unfolds_map = if chk.ctx.diag_on {
+        let cur = chk.unfolds.take();
+        chk.unfolds = prev_unfolds;
+        cur
+    } else {
+        None
+    };
+    {
+        use slean_meta_arena::ArenaCtx as _;
+        NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+        NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+    }
+    stash_native_effects(chk, unfolds_map);
+    // not a Lean exception: the native engine's.
+    let promotion = match res {
+        Ok(false) => Promotion::Answer(false, None),
+        Ok(true) => match write_back(chk, Some(&[])) {
+            Ok(wb) => Promotion::Answer(true, Some(wb)),
+            Err(why) => Promotion::Fallback(why.to_string()),
         },
-        Ok(x) => Outcome::Differ {
-            decode_ns,
-            sample: samples.then(|| {
-                format!(
-                    "IN {} | REAL {} | NATIVE {}",
-                    clip(chk.pp(id)),
-                    clip(chk.pp(rid)),
-                    clip(chk.pp(x))
-                )
-            }),
+        Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+        Err(e) => Promotion::Fallback(e.msg.clone()),
+    };
+    Outcome::Native {
+        decode_ns,
+        native_ns: if timed {
+            t1.elapsed().as_nanos() as u64
+        } else {
+            0
         },
-        Err(e) => Outcome::Declined {
-            decode_ns,
-            why: e.msg.clone(),
-            sample: None,
-        },
+        promotion,
     }
 }
 
@@ -7599,75 +7444,14 @@ pub(super) fn ensure_local_insts_collected(
     chk.ctx.dec.sync_fvar_decls_len();
 }
 
-/// Counts a question's outcome in the class's statistics.
-fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kept: bool) {
+/// Counts a question in the class's statistics: one whose input the arena did not decode when
+/// `skipped`, one run on the arena kept from an earlier one when `kept`.
+fn record_question(class: Class, skipped: bool, kept: bool) {
     with_stats(|all| {
         let s = &mut all[class as usize];
+        s.questions += 1;
+        s.skipped += skipped as u64;
         s.kept += kept as u64;
-        s.obj_all_ns += obj_ns;
-        match outcome {
-            Outcome::Agree {
-                decode_ns,
-                native_ns,
-                slow,
-            } => {
-                if let Some(x) = slow
-                    && s.samples.len() < 80
-                {
-                    s.samples.push(format!("SLOW {}: {x}", head_name(input)));
-                }
-                s.agree += 1;
-                s.obj_ns += obj_ns;
-                s.native_ns += native_ns;
-                s.decode_ns += decode_ns;
-                if false {
-                    let e = s
-                        .by_head
-                        .get_or_insert_with(FxHashMap::default)
-                        .entry(head_name(input))
-                        .or_default();
-                    e.0 += 1;
-                    e.1 += native_ns;
-                    e.2 += obj_ns;
-                }
-            }
-            Outcome::Differ { decode_ns, sample } => {
-                s.differ += 1;
-                s.decode_ns += decode_ns;
-                let h = head_name(input);
-                let seen = s
-                    .heads
-                    .get_or_insert_default()
-                    .entry(h.clone())
-                    .or_insert(0);
-                *seen += 1;
-                if let Some(x) = sample
-                    && *seen <= 3
-                    && s.samples.len() < 80
-                {
-                    s.samples.push(format!("{h}: {x}"));
-                }
-            }
-            Outcome::Declined {
-                decode_ns,
-                why,
-                sample,
-            } => {
-                s.declined += 1;
-                s.decode_ns += decode_ns;
-                if let Some(x) = sample
-                    && s.samples.len() < 120
-                {
-                    s.samples.push(format!("DECLINE {why}: {x}"));
-                }
-                *s.declines
-                    .get_or_insert_with(FxHashMap::default)
-                    .entry(why)
-                    .or_insert(0) += 1;
-            }
-            Outcome::Skipped => s.skipped += 1,
-            Outcome::Native { .. } => {}
-        }
         let now = std::time::Instant::now();
         if s.last.is_none_or(|t| now.duration_since(t).as_secs() >= 10) {
             s.last = Some(now);
@@ -7676,264 +7460,15 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
     });
 }
 
-thread_local! {
-    /// The declines sampled so far, by reason.
-    static DECLINE_SAMPLES: std::cell::RefCell<FxHashMap<String, u32>> =
-        std::cell::RefCell::new(FxHashMap::default());
-}
-
-/// Whether a decline for `why` gets a sample (the first two of each reason).
-
-/// Whether `a` and `b` are the same term but for their metadata maps (the loader keeps a
-/// constant's metadata as its own markers, the shadow's decoding keeps only annotations).
-fn eq_mod_mdata(st: &Local<'_>, a: ExprId, b: ExprId) -> bool {
-    let mut stack = vec![(a, b)];
-    let mut seen = 0usize;
-    while let Some((a, b)) = stack.pop() {
-        if a == b {
-            continue;
-        }
-        seen += 1;
-        if seen > 1_000_000 {
-            return false;
-        }
-        match (st.expr_view(a), st.expr_view(b)) {
-            (TExprView::MData(_, x), TExprView::MData(_, y)) => stack.push((x, y)),
-            (TExprView::App(f, x), TExprView::App(g, y)) => {
-                stack.push((f, g));
-                stack.push((x, y));
-            }
-            (TExprView::Lam(n, t, x, bi), TExprView::Lam(m, u, y, bj))
-            | (TExprView::Pi(n, t, x, bi), TExprView::Pi(m, u, y, bj)) => {
-                if n != m || bi != bj {
-                    return false;
-                }
-                stack.push((t, u));
-                stack.push((x, y));
-            }
-            (TExprView::Let(n, t, v, x, d), TExprView::Let(m, u, w, y, e)) => {
-                if n != m || d != e {
-                    return false;
-                }
-                stack.push((t, u));
-                stack.push((v, w));
-                stack.push((x, y));
-            }
-            (TExprView::Proj(s, i, x), TExprView::Proj(r, j, y)) => {
-                if s != r || i != j {
-                    return false;
-                }
-                stack.push((x, y));
-            }
-            _ => return false,
-        }
-    }
-    true
-}
-
-/// `e` with the metavariables outside `decoded` renamed `?_fresh.k` by first occurrence.
-fn canon_fresh(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    decoded: &FxHashSet<ExprId>,
-) -> ExprId {
-    fn go(
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        e: ExprId,
-        decoded: &FxHashSet<ExprId>,
-        names: &mut FxHashMap<ExprId, ExprId>,
-        memo: &mut FxHashMap<ExprId, ExprId>,
-    ) -> ExprId {
-        if !chk.st.expr(e).has_expr_mvar() {
-            return e;
-        }
-        if let Some(&r) = memo.get(&e) {
-            return r;
-        }
-        let r = match chk.st.expr_view(e) {
-            TExprView::MVar(_) => {
-                if decoded.contains(&e) {
-                    e
-                } else if let Some(&r) = names.get(&e) {
-                    r
-                } else {
-                    let k = names.len();
-                    let n = chk.st.mk_name_from_dotted(&format!("_fresh.{k}"));
-                    let r = chk.st.mk_mvar(n);
-                    names.insert(e, r);
-                    r
-                }
-            }
-            TExprView::App(f, a) => {
-                let f = go(chk, f, decoded, names, memo);
-                let a = go(chk, a, decoded, names, memo);
-                chk.st.mk_app(f, a)
-            }
-            TExprView::Lam(n, t, b, bi) => {
-                let t = go(chk, t, decoded, names, memo);
-                let b = go(chk, b, decoded, names, memo);
-                chk.st.mk_lam(n, t, b, bi)
-            }
-            TExprView::Pi(n, t, b, bi) => {
-                let t = go(chk, t, decoded, names, memo);
-                let b = go(chk, b, decoded, names, memo);
-                chk.st.mk_pi(n, t, b, bi)
-            }
-            TExprView::Let(n, t, v, b, nd) => {
-                let t = go(chk, t, decoded, names, memo);
-                let v = go(chk, v, decoded, names, memo);
-                let b = go(chk, b, decoded, names, memo);
-                chk.st.mk_let(n, t, v, b, nd)
-            }
-            TExprView::MData(m, x) => {
-                let x = go(chk, x, decoded, names, memo);
-                chk.st.mk_mdata(m, x)
-            }
-            TExprView::Proj(s, i, x) => {
-                let x = go(chk, x, decoded, names, memo);
-                chk.st.mk_proj(s, i, x)
-            }
-            _ => e,
-        };
-        memo.insert(e, r);
-        r
-    }
-    go(
-        chk,
-        e,
-        decoded,
-        &mut FxHashMap::default(),
-        &mut FxHashMap::default(),
-    )
-}
-
-/// The first subterms where `a` and `b` differ (metadata maps aside), shown with their kinds.
-fn first_diff(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, a: ExprId, b: ExprId) -> String {
-    let mut stack = vec![(a, b)];
-    while let Some((a, b)) = stack.pop() {
-        if a == b {
-            continue;
-        }
-        match (chk.st.expr_view(a), chk.st.expr_view(b)) {
-            (TExprView::MData(_, x), TExprView::MData(_, y)) => stack.push((x, y)),
-            (TExprView::App(f, x), TExprView::App(g, y)) => {
-                stack.push((x, y));
-                stack.push((f, g));
-            }
-            (TExprView::Lam(n, t, x, bi), TExprView::Lam(m, u, y, bj))
-            | (TExprView::Pi(n, t, x, bi), TExprView::Pi(m, u, y, bj))
-                if n == m && bi == bj =>
-            {
-                stack.push((x, y));
-                stack.push((t, u));
-            }
-            (TExprView::Let(n, t, v, x, d), TExprView::Let(m, u, w, y, e)) if n == m && d == e => {
-                stack.push((x, y));
-                stack.push((v, w));
-                stack.push((t, u));
-            }
-            (TExprView::Proj(s, i, x), TExprView::Proj(r, j, y)) if s == r && i == j => {
-                stack.push((x, y))
-            }
-            (va, vb) => {
-                let kind = |v: &TExprView| match v {
-                    TExprView::BVar(_) => "bvar",
-                    TExprView::FVar(_) => "fvar",
-                    TExprView::MVar(_) => "mvar",
-                    TExprView::Sort(_) => "sort",
-                    TExprView::Const(..) => "const",
-                    TExprView::App(..) => "app",
-                    TExprView::Lam(..) => "lam",
-                    TExprView::Pi(..) => "pi",
-                    TExprView::Let(..) => "let",
-                    TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => "lit",
-                    TExprView::MData(..) => "mdata",
-                    TExprView::Proj(..) => "proj",
-                };
-                return format!(
-                    "{} [{}] vs {} [{}]",
-                    clip(chk.pp(a)),
-                    kind(&va),
-                    clip(chk.pp(b)),
-                    kind(&vb)
-                );
-            }
-        }
-    }
-    "none".to_string()
-}
-
-/// At most 400 characters of `s`.
-fn clip(mut s: String) -> String {
-    if s.len() > 400 {
-        let mut k = 400;
-        while !s.is_char_boundary(k) {
-            k -= 1;
-        }
-        s.truncate(k);
-        s.push('…');
-    }
-    s
-}
-
 enum Outcome {
-    Agree {
-        decode_ns: u64,
-        native_ns: u64,
-        /// The question and the engine's steps, for the first ones much slower than Meta.
-        slow: Option<String>,
-    },
-    Differ {
-        decode_ns: u64,
-        sample: Option<String>,
-    },
-    Declined {
-        decode_ns: u64,
-        why: String,
-        sample: Option<String>,
-    },
+    /// The input is not one the arena decodes.
     Skipped,
-    /// A promoted question ([`Want::Native`]).
+    /// The engine's answer, and what decoding the question and running the engine took.
     Native {
         decode_ns: u64,
         native_ns: u64,
         promotion: Promotion,
     },
-}
-
-/// Whether a question much slower natively than in Meta is shown (the first few per thread).
-
-/// The name of `e`'s head constant, or its kind.
-fn head_name(e: &Expr) -> String {
-    let mut x = e;
-    loop {
-        match x.view() {
-            ExprView::App { r#fn, .. } => x = r#fn,
-            ExprView::Const { decl_name, .. } => return name_string(decl_name),
-            ExprView::Fvar { .. } => return "<fvar>".to_string(),
-            ExprView::Proj { .. } => return "<proj>".to_string(),
-            ExprView::Lam { .. } => return "<lam>".to_string(),
-            ExprView::LetE { .. } => return "<let>".to_string(),
-            ExprView::Mdata { expr, .. } => x = expr,
-            _ => return "<other>".to_string(),
-        }
-    }
-}
-
-/// `n` dotted.
-fn name_string(n: &Name) -> String {
-    match n.view() {
-        NameView::Anonymous => String::new(),
-        NameView::Str { pre, str: s } => {
-            let p = name_string(pre);
-            if p.is_empty() {
-                s.as_str().to_string()
-            } else {
-                format!("{p}.{}", s.as_str())
-            }
-        }
-        NameView::Num { pre, i } => format!("{}.{}", name_string(pre), i.to_u64().unwrap_or(0)),
-    }
 }
 
 /// Decoding into a checker's overlay: Lean's terms by address, free variables as foreign ones
@@ -8396,7 +7931,7 @@ impl Dec {
         };
         if !same_mctx && let Some(ref mc) = mctx {
             use lean_types::lean::metavar_context::MetavarContextApi as _;
-            use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
+            use slean_rt::containers::PersistentHashMapExt as _;
             let dm = mc.d_assignment().as_obj();
             if !self.d_assign_empty.0.as_ref().is_some_and(|o| o.ptr_eq(dm)) {
                 self.d_assign_empty = (Some(dm.clone()), mc.d_assignment().is_empty());

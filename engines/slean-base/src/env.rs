@@ -456,14 +456,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "`lake` loads its workspace both natively (spec 031 FR113) and with Lake's own load, returns Lake's, and prints one line on standard error: `slean lake-catalog-check: matched: <n> packages, <m> modules`, `differs: …` (the first line of the two catalogs that differs, or the two logs) or `fell back (<kind>): <why>` (spec 031 FR114).",
     ),
     e(
-        "whnf-core-shadow",
-        "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
-    ),
-    e(
-        "whnf-shadow-samples",
-        "The `whnfCore` and `whnf` shadows' reports add a few differing terms per head (spec 027 FR15).",
-    ),
-    e(
         "defeq-native-stats",
         "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
     ),
@@ -474,10 +466,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "simp-native-stats",
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
-    ),
-    e(
-        "whnf-shadow",
-        "Step 3 Phase 3.1.a: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
     ),
     e(
         "omega-check",
