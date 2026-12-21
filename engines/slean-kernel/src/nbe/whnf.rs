@@ -455,7 +455,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if nargs < arity {
             return Ok(None);
         }
-        let major = self.whnf(self.arg(v, major_at))?;
+        let major_arg = self.arg(v, major_at);
+        let mt = self.type_of(major_arg)?;
+        let major = if self.is_prop(mt)? {
+            major_arg
+        } else {
+            self.whnf(major_arg)?
+        };
         let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
             return Ok(None);
         };
