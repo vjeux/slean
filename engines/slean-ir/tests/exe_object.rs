@@ -693,40 +693,97 @@ fn a_librarys_object_raises_through_a_weak_reference() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 015 FR56: a constant built from literals alone is static data, read as its address: the
-/// object lays out `Tpkg.small`'s tree (`_slean_ground_…`) and has no once cell for it, where a
-/// constant a function call computes (`Tpkg.computed`) keeps its own.
+/// The object of module `Tpkg.T` (source `src`) for a shared library (`aot::compile_module`),
+/// built in a fresh Lake package; the package's directory and the object.
+fn library_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-lib-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write("Tpkg/T.lean", src);
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let name = slean_ir::name::Name::from_dotted("Tpkg.T");
+    let env =
+        slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env.module_infos().unwrap().pop().unwrap();
+    let object = dir.join("T.lib.o");
+    slean_ir::jit::aot::compile_module(
+        std::sync::Arc::new(env),
+        std::sync::Arc::new(info),
+        &object,
+    )
+    .unwrap();
+    (dir, object)
+}
+
+/// The names of the symbols of the object file at `path`.
+fn symbol_names(path: &Path) -> Vec<String> {
+    use object::{Object, ObjectSymbol};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    file.symbols()
+        .filter_map(|s| s.name().ok().map(str::to_string))
+        .collect()
+}
+
+/// spec 015 FR56: a constant built from literals alone is static data in a library's object, read
+/// as its address: the object lays out `Tpkg.small`'s tree (`_slean_ground_…`) and has no once cell
+/// for it, where a constant a function call computes (`Tpkg.computed`) keeps its own. Not in an
+/// executable's object, whose layout passes rewrite constants' bodies after the constants are laid
+/// out (perf-jit's Cedar crashed at startup reading one): there `Tpkg.small` keeps its once cell.
 #[test]
 fn a_ground_constant_is_static_data() {
-    use object::{Object, ObjectSymbol};
     let src = "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T)\n\n\
                def Tpkg.small : Tpkg.T := .node .leaf .leaf\n\n\
                @[noinline] def Tpkg.f (n : Nat) : Nat := n + 1\n\n\
                def Tpkg.computed : Nat := Tpkg.f 41\n\n\
                @[noinline] def Tpkg.pick (b : Bool) : Tpkg.T := if b then Tpkg.small else .leaf\n";
-    let (dir, exe) = module_object_of("ground", src);
-    let bytes = std::fs::read(&exe).unwrap();
-    let file = object::File::parse(&*bytes).unwrap();
-    let names: Vec<String> = file
-        .symbols()
-        .filter_map(|s| s.name().ok().map(str::to_string))
-        .collect();
-    let has = |prefix: &str, of: &str| {
+    let has = |names: &[String], prefix: &str, of: &str| {
         names
             .iter()
             .any(|n| n.starts_with(prefix) && n.contains(of))
     };
+    let (dir, library) = library_object_of("ground", src);
+    let names = symbol_names(&library);
     assert!(
-        has("_slean_ground_", "Tpkg_small"),
+        has(&names, "_slean_ground_", "Tpkg_small"),
         "Tpkg.small's tree is static data"
     );
     assert!(
-        !has("_slean_once_", "Tpkg_small"),
+        !has(&names, "_slean_once_", "Tpkg_small"),
         "no once cell for Tpkg.small"
     );
     assert!(
-        has("_slean_once_", "Tpkg_computed"),
+        has(&names, "_slean_once_", "Tpkg_computed"),
         "Tpkg.computed keeps its once cell"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let (dir, exe) = module_object_of("ground", src);
+    let names = symbol_names(&exe);
+    assert!(
+        !has(&names, "_slean_ground_", ""),
+        "an executable's object lays out no constant"
+    );
+    assert!(
+        has(&names, "_slean_once_", "Tpkg_small"),
+        "Tpkg.small keeps its once cell there"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

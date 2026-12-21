@@ -1014,10 +1014,13 @@ fn compile_module_with(
     let mut consts = Vec::new();
     // spec 015 FR56: the constants whose bodies build them from literals alone, laid out as static
     // data, each once the constants it reads are (a pass over the others until none is added);
-    // never one an initializer sets.
+    // never one an initializer sets. Not in an executable, whose layout passes (`opt::flat_layout`)
+    // compile constants from bodies they rewrite after this: a static object laid out from the
+    // original body was read with another layout (perf-jit's Cedar crashed at startup in a closed
+    // term's initializer, Dec 20).
     let inits: std::collections::HashSet<&Name> = info.inits.iter().map(|(d, _, _)| d).collect();
     let mut grounds: HashMap<FnId, Ground> = HashMap::new();
-    loop {
+    while !executable {
         let mut added = false;
         for n in &info.decls {
             if inits.contains(n) || grounds.contains_key(&intern(n)) {
