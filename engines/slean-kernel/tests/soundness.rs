@@ -1906,3 +1906,387 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         );
     }
 }
+
+/// spec 014 FR20: `ctor_when_structure` checks the recursor's structural motive codomain sort
+/// (`Sort(Param u)` with `u` not in `InductiveVal.level_params`) rather than a `level_params.len()`
+/// count heuristic: even a `Prop` structure's own recursor (`r.all == [S]`) carrying an extra
+/// universe parameter while eliminating only into `Prop` (`Sort 0`) MUST NOT eta-expand a `Prop`
+/// major premise into projections of its non-`Prop` fields.
+#[test]
+fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
+    use slean_term::decl::{
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
+        ReducibilityHints, TheoremVal,
+    };
+    use slean_term::{BinderInfo, LevelId, LevelView, LevelsId, NameView};
+
+    let store = Store::new();
+    let mut decls: Vec<ConstantInfo> = Vec::new();
+    let (n_dummy, prop, bad_decl) = {
+        let mut b = store.builder();
+        let n = |b: &mut slean_term::Builder<'_>, parts: &[&str]| -> NameId {
+            let mut cur = NameId::ANONYMOUS;
+            for &p in parts {
+                let s = b.intern_str(p);
+                cur = b.intern_name(NameView::Str(cur, s));
+            }
+            cur
+        };
+
+        let l0 = LevelId::ZERO;
+        let l1 = b.mk_succ(l0);
+        let n_u = n(&mut b, &["u"]);
+        let n_v = n(&mut b, &["v"]);
+        let lv_u = b.intern_level(LevelView::Param(n_u));
+        let lv_v = b.intern_level(LevelView::Param(n_v));
+        let ls0 = b.intern_levels(&[l0]);
+        let ls1 = b.intern_levels(&[l1]);
+
+        let prop = b.mk_sort(l0);
+        let type0 = b.mk_sort(l1);
+        let sort_u = b.mk_sort(lv_u);
+        let sort_v = b.mk_sort(lv_v);
+        let b0 = b.mk_bvar(0);
+        let b1 = b.mk_bvar(1);
+        let b2 = b.mk_bvar(2);
+
+        // Eq.{u} : {α : Sort u} → α → α → Prop
+        let n_eq = n(&mut b, &["Eq"]);
+        let n_eq_refl = n(&mut b, &["Eq", "refl"]);
+        let eq1 = b.mk_const(n_eq, ls1);
+        let eq_refl1 = b.mk_const(n_eq_refl, ls1);
+        let eq_ty = {
+            let p3 = b.mk_pi(NameId::ANONYMOUS, b1, prop, BinderInfo::Default);
+            let p2 = b.mk_pi(NameId::ANONYMOUS, b0, p3, BinderInfo::Default);
+            b.mk_pi(NameId::ANONYMOUS, sort_u, p2, BinderInfo::Implicit)
+        };
+        let eq_refl_ty = {
+            let ls_u = b.intern_levels(&[lv_u]);
+            let eq_u = b.mk_const(n_eq, ls_u);
+            let ret = b.mk_apps(eq_u, &[b1, b0, b0]);
+            let p2 = b.mk_pi(NameId::ANONYMOUS, b0, ret, BinderInfo::Default);
+            b.mk_pi(NameId::ANONYMOUS, sort_u, p2, BinderInfo::Implicit)
+        };
+        decls.push(ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_eq,
+                level_params: vec![n_u],
+                ty: eq_ty,
+            },
+            num_params: 2,
+            num_indices: 1,
+            all: vec![n_eq],
+            ctors: vec![n_eq_refl],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }));
+        decls.push(ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_eq_refl,
+                level_params: vec![n_u],
+                ty: eq_refl_ty,
+            },
+            induct: n_eq,
+            cidx: 0,
+            num_params: 2,
+            num_fields: 0,
+            is_unsafe: false,
+        }));
+
+        // Bool : Type | false | true
+        let n_bool = n(&mut b, &["Bool"]);
+        let n_bf = n(&mut b, &["Bool", "false"]);
+        let n_bt = n(&mut b, &["Bool", "true"]);
+        let bool_c = b.mk_const(n_bool, LevelsId::EMPTY);
+        let bt_c = b.mk_const(n_bt, LevelsId::EMPTY);
+        decls.push(ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_bool,
+                level_params: vec![],
+                ty: type0,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_bool],
+            ctors: vec![n_bf, n_bt],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }));
+        for (cidx, cname) in [(0, n_bf), (1, n_bt)] {
+            decls.push(ConstantInfo::Ctor(ConstructorVal {
+                cval: ConstantVal {
+                    name: cname,
+                    level_params: vec![],
+                    ty: bool_c,
+                },
+                induct: n_bool,
+                cidx,
+                num_params: 0,
+                num_fields: 0,
+                is_unsafe: false,
+            }));
+        }
+
+        // BoxW : Bool → Prop | mk : BoxW Bool.true
+        let n_bw = n(&mut b, &["BoxW"]);
+        let n_bw_mk = n(&mut b, &["BoxW", "mk"]);
+        let n_bw_rec = n(&mut b, &["BoxW", "rec"]);
+        let bw_c = b.mk_const(n_bw, LevelsId::EMPTY);
+        let bw_t = b.mk_app(bw_c, bt_c);
+        let bw_ty = b.mk_pi(NameId::ANONYMOUS, bool_c, prop, BinderInfo::Default);
+        let bw_rec_ty = {
+            let bw_b0 = b.mk_app(bw_c, b0);
+            let m_inner = b.mk_pi(NameId::ANONYMOUS, bw_b0, sort_v, BinderInfo::Default);
+            let m_ty = b.mk_pi(NameId::ANONYMOUS, bool_c, m_inner, BinderInfo::Default);
+            let bw_mk_c = b.mk_const(n_bw_mk, LevelsId::EMPTY);
+            let h_ty = b.mk_apps(b0, &[bt_c, bw_mk_c]);
+            let bw_b1 = b.mk_app(bw_c, b0);
+            let ret = b.mk_apps(b2, &[b1, b0]);
+            let p_w = b.mk_pi(NameId::ANONYMOUS, bw_b1, ret, BinderInfo::Default);
+            let p_b = b.mk_pi(NameId::ANONYMOUS, bool_c, p_w, BinderInfo::Default);
+            let p_h = b.mk_pi(NameId::ANONYMOUS, h_ty, p_b, BinderInfo::Default);
+            b.mk_pi(NameId::ANONYMOUS, m_ty, p_h, BinderInfo::Default)
+        };
+        let bw_rec_rhs = {
+            let bw_b0 = b.mk_app(bw_c, b0);
+            let m_inner = b.mk_pi(NameId::ANONYMOUS, bw_b0, sort_v, BinderInfo::Default);
+            let m_ty = b.mk_pi(NameId::ANONYMOUS, bool_c, m_inner, BinderInfo::Default);
+            let bw_mk_c = b.mk_const(n_bw_mk, LevelsId::EMPTY);
+            let h_ty = b.mk_apps(b0, &[bt_c, bw_mk_c]);
+            let l2 = b.mk_lam(NameId::ANONYMOUS, h_ty, b0, BinderInfo::Default);
+            b.mk_lam(NameId::ANONYMOUS, m_ty, l2, BinderInfo::Default)
+        };
+        decls.push(ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_bw,
+                level_params: vec![],
+                ty: bw_ty,
+            },
+            num_params: 0,
+            num_indices: 1,
+            all: vec![n_bw],
+            ctors: vec![n_bw_mk],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }));
+        decls.push(ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_bw_mk,
+                level_params: vec![],
+                ty: bw_t,
+            },
+            induct: n_bw,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 0,
+            is_unsafe: false,
+        }));
+        decls.push(ConstantInfo::Rec(RecursorVal {
+            cval: ConstantVal {
+                name: n_bw_rec,
+                level_params: vec![n_v],
+                ty: bw_rec_ty,
+            },
+            all: vec![n_bw],
+            num_params: 0,
+            num_indices: 1,
+            num_motives: 1,
+            num_minors: 1,
+            rules: vec![RecursorRule {
+                ctor: n_bw_mk,
+                nfields: 0,
+                rhs: bw_rec_rhs,
+            }],
+            k: false,
+            is_unsafe: false,
+        }));
+
+        // inductive S : Prop | mk : Bool → S (0 level_params, non-Prop Bool field!)
+        // Own recursor `S.rec.{v}` (`all = [S]`, 1 extra unused level param `v` > 0 on `S`,
+        // YET its motive is `m : S → Prop` (`Sort 0`), NOT large-eliminating!).
+        let n_s = n(&mut b, &["S"]);
+        let n_s_mk = n(&mut b, &["S", "mk"]);
+        let n_s_rec = n(&mut b, &["S", "rec"]);
+        let s_c = b.mk_const(n_s, LevelsId::EMPTY);
+        let s_mk_c = b.mk_const(n_s_mk, LevelsId::EMPTY);
+        let s_mk_ty = b.mk_pi(NameId::ANONYMOUS, bool_c, s_c, BinderInfo::Default);
+        decls.push(ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_s,
+                level_params: vec![],
+                ty: prop,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_s],
+            ctors: vec![n_s_mk],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }));
+        decls.push(ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_s_mk,
+                level_params: vec![],
+                ty: s_mk_ty,
+            },
+            induct: n_s,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 1,
+            is_unsafe: false,
+        }));
+        // S.rec.{v} (m : S → Prop) (h : ∀ x : Bool, m (S.mk x)) (t : S) : m t
+        let s_rec_ty = {
+            let m_ty = b.mk_pi(NameId::ANONYMOUS, s_c, prop, BinderInfo::Default);
+            let s_mk_b0 = b.mk_app(s_mk_c, b0);
+            let m_s_mk = b.mk_app(b1, s_mk_b0);
+            let h_ty = b.mk_pi(NameId::ANONYMOUS, bool_c, m_s_mk, BinderInfo::Default);
+            let m_t = b.mk_app(b2, b0);
+            let p_t = b.mk_pi(NameId::ANONYMOUS, s_c, m_t, BinderInfo::Default);
+            let p_h = b.mk_pi(NameId::ANONYMOUS, h_ty, p_t, BinderInfo::Default);
+            b.mk_pi(NameId::ANONYMOUS, m_ty, p_h, BinderInfo::Default)
+        };
+        let s_rec_rhs = {
+            let m_ty = b.mk_pi(NameId::ANONYMOUS, s_c, prop, BinderInfo::Default);
+            let s_mk_b0 = b.mk_app(s_mk_c, b0);
+            let m_s_mk = b.mk_app(b1, s_mk_b0);
+            let h_ty = b.mk_pi(NameId::ANONYMOUS, bool_c, m_s_mk, BinderInfo::Default);
+            let h_x = b.mk_app(b1, b0);
+            let l3 = b.mk_lam(NameId::ANONYMOUS, bool_c, h_x, BinderInfo::Default);
+            let l2 = b.mk_lam(NameId::ANONYMOUS, h_ty, l3, BinderInfo::Default);
+            b.mk_lam(NameId::ANONYMOUS, m_ty, l2, BinderInfo::Default)
+        };
+        decls.push(ConstantInfo::Rec(RecursorVal {
+            cval: ConstantVal {
+                name: n_s_rec,
+                level_params: vec![n_v],
+                ty: s_rec_ty,
+            },
+            all: vec![n_s],
+            num_params: 0,
+            num_indices: 0,
+            num_motives: 1,
+            num_minors: 1,
+            rules: vec![RecursorRule {
+                ctor: n_s_mk,
+                nfields: 1,
+                rhs: s_rec_rhs,
+            }],
+            k: false,
+            is_unsafe: false,
+        }));
+
+        // axiom t0 : S
+        let n_t0 = n(&mut b, &["t0"]);
+        let t0_c = b.mk_const(n_t0, LevelsId::EMPTY);
+        decls.push(ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: n_t0,
+                level_params: vec![],
+                ty: s_c,
+            },
+            is_unsafe: false,
+        }));
+
+        // def f : BoxW Bool.true := S.rec.{0} (fun _ => BoxW Bool.true) (fun _ => BoxW.mk) t0
+        let n_f = n(&mut b, &["f"]);
+        let f_c = b.mk_const(n_f, LevelsId::EMPTY);
+        let s_rec0 = b.mk_const(n_s_rec, ls0);
+        let bw_mk_c = b.mk_const(n_bw_mk, LevelsId::EMPTY);
+        let f_val = {
+            let m_arg = b.mk_lam(NameId::ANONYMOUS, s_c, bw_t, BinderInfo::Default);
+            let h_arg = b.mk_lam(NameId::ANONYMOUS, bool_c, bw_mk_c, BinderInfo::Default);
+            b.mk_apps(s_rec0, &[m_arg, h_arg, t0_c])
+        };
+        decls.push(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_f,
+                level_params: vec![],
+                ty: bw_t,
+            },
+            value: f_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_f],
+        }));
+
+        // def g : Bool := BoxW.rec.{1} (fun _ _ => Bool) Bool.true Bool.true f
+        let bw_rec1 = b.mk_const(n_bw_rec, ls1);
+        let n_g = n(&mut b, &["g"]);
+        let g_c = b.mk_const(n_g, LevelsId::EMPTY);
+        let g_val = {
+            let mot = {
+                let bw_b = b.mk_app(bw_c, b0);
+                let inner = b.mk_lam(NameId::ANONYMOUS, bw_b, bool_c, BinderInfo::Default);
+                b.mk_lam(NameId::ANONYMOUS, bool_c, inner, BinderInfo::Default)
+            };
+            b.mk_apps(bw_rec1, &[mot, bt_c, bt_c, f_c])
+        };
+        decls.push(ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_g,
+                level_params: vec![],
+                ty: bool_c,
+            },
+            value: g_val,
+            hints: ReducibilityHints::Regular(2),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_g],
+        }));
+
+        // theorem invalid_defeq : g = Bool.true := Eq.refl Bool.true
+        // Must be REJECTED: `S.rec.{0}` eliminates only into `Prop` (`Sort 0`), so it must NOT
+        // eta-expand `t0 : S` into `S.mk t0.1`.
+        let n_bad = n(&mut b, &["invalid_defeq"]);
+        let bad_ty = b.mk_apps(eq1, &[bool_c, g_c, bt_c]);
+        let bad_val = b.mk_apps(eq_refl1, &[bool_c, bt_c]);
+        let bad_decl = ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+            cval: ConstantVal {
+                name: n_bad,
+                level_params: vec![],
+                ty: bad_ty,
+            },
+            value: bad_val,
+            all: vec![n_bad],
+        }));
+        let n_dummy = n(&mut b, &["Dummy"]);
+        (n_dummy, prop, bad_decl)
+    };
+    let frozen = store.freeze();
+
+    let mut env = Env::new();
+    for c in decls {
+        env.add(c, 0);
+    }
+    let bad_decls = [
+        ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: n_dummy,
+                level_params: vec![],
+                ty: prop,
+            },
+            is_unsafe: false,
+        })),
+        bad_decl,
+    ];
+    for threads in [1, 4] {
+        let opts = CheckOptions {
+            threads,
+            ..CheckOptions::default()
+        };
+        assert!(
+            slean_kernel::nbe::check_nbe_with_env(&frozen, &env, &bad_decls, &opts)
+                .result
+                .is_err(),
+            "Prop recursor with extra level_param must not eta-project non-Prop fields (threads={threads})"
+        );
+    }
+}
