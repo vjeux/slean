@@ -453,67 +453,90 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
         }
     }
     let gamma = dm::ctx(m).do_block_result_type().clone();
+    // Lean v4.38 (`Lean/Elab/BuiltinDo/For.lean`): when `info.returnsEarly`, the state is
+    // `(r?, muts)` — match on `r? = postS.fst` first and bind `muts` inside each branch!
+    let mut_var_only_names: List<Name> = loop_mut_vars
+        .iter()
+        .map(mut_var_get_id)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .fold(List::nil(), |acc, n| List::cons(n, acc));
     let rest = dm::with_local_decl_d(m, s_name, sigma.clone(), |m, post_s| {
-        let (dec4, orc, ret_name, mi4, gamma4, lmv_empty) = (
-            dec.clone(),
-            old_return_cont.clone(),
-            return_var_name.clone(),
-            mi.clone(),
-            gamma.clone(),
-            loop_mut_vars.is_empty(),
-        );
-        let returns_early = info.returns_early();
-        let inner: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-            if returns_early {
-                let ret = get_fvar_from_user_name(m, ret_name.clone())?;
-                let ret = if lmv_empty {
-                    crate::meta::app_builder::exports::mk_app_m(
-                        dm::meta(m),
-                        name_of(&["Prod", "fst"]),
-                        LArray::new().push(ret),
-                    )?
-                } else {
-                    ret
-                };
-                let ret_ty = infer_type(m, ret.clone())?;
-                let m_gamma = mk_monad_app(m, gamma4.clone())?;
-                let motive = crate::data::vocab::expr::mk_lambda(
-                    name_of(&["_"]),
-                    lean_types::lean::expr::BinderInfo::from_repr(0),
-                    ret_ty,
-                    m_gamma,
-                );
-                let app = crate::data::vocab::expr::mk_app3(
-                    c(
-                        &["Break", "runK", "match_1"],
-                        vec![
-                            mi4.u().clone(),
-                            crate::data::vocab::level::mk_level_succ(mi4.v().clone()),
-                        ],
-                    ),
-                    orc.result_type().clone(),
-                    motive,
-                    ret,
-                );
-                let none = crate::data::vocab::expr::mk_simple_thunk(
-                    do_elem_cont_continue_with_unit(m, dec4.clone())?,
-                );
-                let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
-                let some = dm::with_local_decl_d(m, r_name, orc.result_type().clone(), |m, r| {
-                    let b = Expr::from_obj(dm::run(m, orc.k(), vec![r.clone().into_obj()])?);
-                    mk_lambda_fvars(m, &LArray::new().push(r), b)
-                })?;
-                Ok(crate::data::vocab::expr::mk_app2(app, some, none))
-            } else {
-                do_elem_cont_continue_with_unit(m, dec4.clone())
-            }
-        });
-        let b = bind_mut_vars_from_tuple_r(
-            m,
-            loop_mut_var_names.clone(),
-            fvar_id_bang(&post_s),
-            inner,
-        )?;
+        let b = if info.returns_early() {
+            let fields = crate::meta::prod_n::exports::get_prod_fields(
+                dm::meta(m),
+                post_s.clone(),
+                sigma.clone(),
+            )?;
+            let (ret, rest_p) = fields.view();
+            let (ret_ty, rest_p) = rest_p.view();
+            let (muts, muts_ty) = rest_p.view();
+            let (ret, ret_ty, muts, muts_ty) =
+                (ret.clone(), ret_ty.clone(), muts.clone(), muts_ty.clone());
+            let post_s_name = crate::meta::meta_basic::exports::fvar_id_get_user_name(
+                dm::meta(m),
+                fvar_id_bang(&post_s),
+            )?;
+            let with_muts = |m: &mut DoElabM<'_>, k: ExprK| {
+                crate::elab_decl::do_::basic::bind_mut_vars_from_tuple_expr_r(
+                    m,
+                    mut_var_only_names.clone(),
+                    muts.clone(),
+                    muts_ty.clone(),
+                    post_s_name.clone(),
+                    k,
+                )
+            };
+            let m_gamma = mk_monad_app(m, gamma.clone())?;
+            let motive = crate::data::vocab::expr::mk_lambda(
+                name_of(&["_"]),
+                lean_types::lean::expr::BinderInfo::from_repr(0),
+                ret_ty,
+                m_gamma,
+            );
+            let app = crate::data::vocab::expr::mk_app3(
+                c(
+                    &["Break", "runK", "match_1"],
+                    vec![
+                        mi.u().clone(),
+                        crate::data::vocab::level::mk_level_succ(mi.v().clone()),
+                    ],
+                ),
+                old_return_cont.result_type().clone(),
+                motive,
+                ret,
+            );
+            let dec4 = dec.clone();
+            let none_body = with_muts(
+                m,
+                std::rc::Rc::new(move |m| do_elem_cont_continue_with_unit(m, dec4.clone())),
+            )?;
+            let none = crate::data::vocab::expr::mk_simple_thunk(none_body);
+            let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
+            let orc = old_return_cont.clone();
+            let some = dm::with_local_decl_d(m, r_name, orc.result_type().clone(), |m, r| {
+                let r2 = r.clone();
+                let orc2 = orc.clone();
+                let b = with_muts(
+                    m,
+                    std::rc::Rc::new(move |m| {
+                        Ok(Expr::from_obj(dm::run(
+                            m,
+                            orc2.k(),
+                            vec![r2.clone().into_obj()],
+                        )?))
+                    }),
+                )?;
+                mk_lambda_fvars(m, &LArray::new().push(r), b)
+            })?;
+            crate::data::vocab::expr::mk_app2(app, some, none)
+        } else {
+            let dec4 = dec.clone();
+            let inner: ExprK =
+                std::rc::Rc::new(move |m| do_elem_cont_continue_with_unit(m, dec4.clone()));
+            bind_mut_vars_from_tuple_r(m, loop_mut_var_names.clone(), fvar_id_bang(&post_s), inner)?
+        };
         mk_lambda_fvars(m, &LArray::new().push(post_s), b)
     })?;
     mk_bind_app(m, sigma, gamma, for_in, rest)

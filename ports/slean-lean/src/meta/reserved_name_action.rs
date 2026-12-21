@@ -100,26 +100,39 @@ pub fn realize_global_name(
     let mut kept = Vec::new();
     for c in cs.iter() {
         let n = c.fst().clone();
-        let keep = if crate::env::environment::contains(core.env(), n.clone(), true) {
-            true
-        } else {
-            lean_obj::except::try_catch(
-                core,
-                |core| {
-                    execute_reserved_name_action(core, n.clone())?;
-                    Ok(crate::env::environment::contains_on_branch(&core.env(), &n))
-                },
-                |core, ex: Exception| {
-                    let msg = crate::m!(
-                        of_str("Failed to realize constant "),
-                        of_name(&id),
-                        of_str(":"),
-                        indent_d(crate::core::rt::imports::exception_to_message_data(ex))
-                    );
-                    crate::core::rt::log::log_error(core, msg)?;
-                    Ok(false)
-                },
-            )?
+        let keep = {
+            use lean_types::lean::environment::LeanEnvironmentApi as _;
+            let env = core.env();
+            if crate::env::environment::contains(env.clone(), n.clone(), true) {
+                true
+            } else if env.is_exporting()
+                && crate::env::environment::is_imported_const(
+                    &crate::env::environment::set_exporting(env, false),
+                    &n,
+                )
+            {
+                // Lean v4.38 (`Lean/ReservedNameAction.lean`): imported into the private scope
+                // only, so there is nothing to realize for the public scope.
+                false
+            } else {
+                lean_obj::except::try_catch(
+                    core,
+                    |core| {
+                        execute_reserved_name_action(core, n.clone())?;
+                        Ok(crate::env::environment::contains_on_branch(&core.env(), &n))
+                    },
+                    |core, ex: Exception| {
+                        let msg = crate::m!(
+                            of_str("Failed to realize constant "),
+                            of_name(&id),
+                            of_str(":"),
+                            indent_d(crate::core::rt::imports::exception_to_message_data(ex))
+                        );
+                        crate::core::rt::log::log_error(core, msg)?;
+                        Ok(false)
+                    },
+                )?
+            }
         };
         if keep {
             kept.push(c.clone());

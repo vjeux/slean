@@ -349,7 +349,7 @@ pub fn elab_invariant(
         } else {
             return Ok(false);
         };
-    let r: MetaResult<lean_types::lean::expr::Expr> = {
+    let r: MetaResult<(MVarId, lean_types::lean::expr::Expr)> = {
         let mctx = s.inner().ctx().clone();
         let cfg = crate::meta::basic_state::exports::config_with_key_set_transparency(
             lean_types::init::meta_types::TransparencyMode::Default,
@@ -391,7 +391,7 @@ pub fn elab_invariant(
                 .with_lctx(lctx)
                 .with_local_instances(local_insts);
             let mut t_in = t.map_inner(|meta| meta.rebind(&mctx_in));
-            crate::elab::synthetic_m_vars::with_synthesize(
+            let val = crate::elab::synthetic_m_vars::with_synthesize(
                 &mut t_in,
                 |t_syn| {
                     crate::elab::term::term_elab_m::elab_term_ensuring_type(
@@ -403,18 +403,19 @@ pub fn elab_invariant(
                         lean_types::Option::none(),
                     )
                 },
-                0, // Postpone.yes
-            )
+                1, // PostponeBehavior::No (matching `Term.withSynthesize` default `mayPostpone := false`)
+            )?;
+            Ok((mv2, val))
         });
         res
     };
     match r {
-        Ok(val) => {
+        Ok((mv2, val)) => {
             let m = s.inner_mut();
             let val = crate::meta::basic::MetaOps::instantiate_mvars(m, val);
             let val = crate::sym::sym_m::entry_unfold_reducible(m, val)?;
             let val = crate::sym::sym_m::share_common(s, val)?;
-            crate::tactic::calls::assign(s.inner_mut(), mv, val);
+            crate::tactic::calls::assign(s.inner_mut(), &mv2, val);
             Ok(true)
         }
         Err(ex) => {

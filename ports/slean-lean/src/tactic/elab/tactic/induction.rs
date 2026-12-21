@@ -1148,18 +1148,20 @@ fn eval_alts_with_reuse(
     Ok(())
 }
 
-/// `evalInductionCore stx elimInfo targets toTag`.
+/// `evalInductionCore stx elimInfo targets toTag mkInitInfo?`.
 pub fn eval_induction_core(
     t: &mut TacticM<'_>,
     stx: &Syntax,
     elim_info: &ElimInfo,
     targets: &[Expr],
     to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+    mk_init_info_q: Option<lean_obj::Obj>,
 ) -> TacticResult<()> {
     use crate::core::rt::views::ExprExt;
     use crate::tactic::runtime::TacticOps;
     let mvar_id = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let mk_init_info = mk_initial_tactic_info_for_induction(t, stx);
+    let mk_init_info =
+        mk_init_info_q.unwrap_or_else(|| mk_initial_tactic_info_for_induction(t, stx));
     let tag = crate::tactic::meta::tactic::util::get_tag(t.inner_mut().inner_mut(), &mvar_id)?;
     t.with_mvar_context_tactic(&mvar_id, |t| {
         check_induction_targets(t.inner_mut().inner_mut(), targets)?;
@@ -1321,7 +1323,7 @@ pub mod exports {
         elim_info: ElimInfo,
         targets: LArray<Expr>,
         to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
-        _k: lean_types::Option<lean_obj::Obj>,
+        mk_init_info_q: lean_types::Option<lean_obj::Obj>,
     ) -> TacticResult<()> {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
@@ -1329,7 +1331,14 @@ pub mod exports {
             .iter()
             .map(|p| (p.fst().clone(), p.snd().clone()))
             .collect();
-        super::eval_induction_core(t, &stx, &elim_info, &targets, to_tag)
+        super::eval_induction_core(
+            t,
+            &stx,
+            &elim_info,
+            &targets,
+            to_tag,
+            mk_init_info_q.get().cloned(),
+        )
     }
 
     #[lean_obj::lean_export(
@@ -1690,9 +1699,588 @@ fn expand_or_focus(
     crate::tactic::elab::tactic::basic::focus(t, x)
 }
 
+// =========================================================================
+// Lean v4.38 `Induction.Reparametrize` (`Lean/Elab/Tactic/Induction.lean`)
+// =========================================================================
+
+mod reparametrize {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value as _};
+    use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
+    use lean_types::lean::meta::tactic::one_field_structure::{
+        Bijection, BijectionApi as _, BijectionWrappedFVar, BijectionWrappedFVarApi as _,
+    };
+
+    fn is_nil(l: &List<Bijection>) -> bool {
+        l.iter().next().is_none()
+    }
+
+    struct ReparamResult {
+        mvar_id: MVarId,
+        new_fvar_id: FVarId,
+        x_fvar: Expr,
+        x_in_terms_of_y: Expr,
+        simplify_fn: Obj,
+        old_fvars: LArray<Expr>,
+        new_fvars: LArray<Expr>,
+    }
+
+    impl ReparamResult {
+        fn transport(&self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+            let e = m.instantiate_mvars(e.clone());
+            let subst_x = Closure::from_fn_with(
+                vec![
+                    self.x_fvar.clone().into_obj(),
+                    self.x_in_terms_of_y.clone().into_obj(),
+                ],
+                1,
+                |caps, args| {
+                    let cur = Expr::cast_ref(&args[0]);
+                    if crate::meta::meta_tactic::calls::expr_eqv(
+                        &crate::data::vocab::expr::consume_mdata(cur),
+                        Expr::cast_ref(&caps[0]),
+                    ) {
+                        lean_types::Option::some(Expr::cast_ref(&caps[1]).clone()).into_obj()
+                    } else {
+                        lean_types::Option::<Expr>::none().into_obj()
+                    }
+                },
+            )
+            .into_obj();
+            let e = crate::data::util::replace_expr::expr_replace(&subst_x, &e);
+            let e = crate::data::util::replace_expr::expr_replace(&self.simplify_fn, &e);
+            Ok(crate::data::vocab::expr2::replace_fvars(
+                &e,
+                &self.old_fvars,
+                &self.new_fvars,
+            ))
+        }
+    }
+
+    fn decl_fvar(d: &LocalDecl) -> FVarId {
+        match d.view() {
+            LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                fvar_id.clone()
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    fn decl_is_let(d: &LocalDecl) -> bool {
+        matches!(d.view(), LocalDeclView::Ldecl { .. })
+    }
+
+    fn decl_is_aux(d: &LocalDecl) -> bool {
+        match d.view() {
+            LocalDeclView::Cdecl { kind, .. } | LocalDeclView::Ldecl { kind, .. } => {
+                kind == LocalDeclKind::AuxDecl
+            }
+            _ => false,
+        }
+    }
+
+    fn decl_is_impl_detail(d: &LocalDecl) -> bool {
+        match d.view() {
+            LocalDeclView::Cdecl { kind, .. } | LocalDeclView::Ldecl { kind, .. } => {
+                kind != LocalDeclKind::Default
+            }
+            _ => false,
+        }
+    }
+
+    fn decl_depends_on_pred(
+        m: &mut MetaM<'_>,
+        d: &LocalDecl,
+        pred: &dyn Fn(&FVarId) -> bool,
+    ) -> bool {
+        match d.view() {
+            LocalDeclView::Cdecl { r#type, .. } => {
+                crate::meta::depends_on::find_expr_depends_on(m, r#type, pred)
+            }
+            LocalDeclView::Ldecl { r#type, value, .. } => {
+                crate::meta::depends_on::find_expr_depends_on(m, r#type, pred)
+                    || crate::meta::depends_on::find_expr_depends_on(m, value, pred)
+            }
+            _ => false,
+        }
+    }
+
+    fn reparametrize(
+        m: &mut MetaM<'_>,
+        mvar_id: &MVarId,
+        x: &FVarId,
+        y: &FVarId,
+        x_in_terms_of_y: &Expr,
+        y_in_terms_of_x: &Expr,
+        simplify_fn: Obj,
+    ) -> MetaResult<Option<ReparamResult>> {
+        crate::tactic::meta::tactic::util::check_not_assigned(
+            m,
+            mvar_id,
+            &crate::core::rt::names::name(&["reparametrize"]),
+        )?;
+        let mvar_decl = m.get_mvar_decl(mvar_id)?;
+        let deps = crate::meta::meta_tactic::calls::collect_forward_deps(
+            m,
+            &[Expr::fvar(x.clone())],
+            false,
+        )?;
+        let mut aux_decls = Vec::new();
+        let mut to_revert = Vec::new();
+        for d in &deps {
+            if let ExprView::Fvar { fvar_id } = d.view() {
+                let ld = m.get_fvar_decl(fvar_id)?;
+                if decl_is_aux(&ld) {
+                    aux_decls.push(ld);
+                } else {
+                    to_revert.push(ld);
+                }
+            }
+        }
+        let dependents: Vec<LocalDecl> = to_revert
+            .iter()
+            .filter(|d| decl_fvar(d).name() != x.name())
+            .cloned()
+            .collect();
+        let x_decl = m.get_fvar_decl(x)?;
+        let keep_x = decl_is_let(&x_decl)
+            || aux_decls
+                .iter()
+                .any(|d| crate::meta::depends_on::local_decl_depends_on(m, d, x, false));
+        let to_erase: Vec<LocalDecl> = if keep_x {
+            dependents.clone()
+        } else {
+            to_revert
+        };
+        let is_erased = |id: &FVarId| to_erase.iter().any(|d| decl_fvar(d).name() == id.name());
+
+        let mut aux_to_clear = Vec::new();
+        for d in &aux_decls {
+            if decl_depends_on_pred(m, d, &is_erased) {
+                aux_to_clear.push(d.clone());
+            }
+        }
+        if crate::meta::depends_on::find_expr_depends_on(m, x_in_terms_of_y, &is_erased) {
+            return Ok(None);
+        }
+        let y_ty = crate::meta::basic::MetaOps::infer_type(m, Expr::fvar(y.clone()))?;
+        if crate::meta::depends_on::find_expr_depends_on(m, &y_ty, &is_erased) {
+            return Ok(None);
+        }
+
+        let dep_exprs: Vec<Expr> = dependents
+            .iter()
+            .map(|d| Expr::fvar(decl_fvar(d)))
+            .collect();
+        let mvar_ty = {
+            use lean_types::lean::metavar_context::MetavarDeclApi as _;
+            m.instantiate_mvars(mvar_decl.r#type().clone())
+        };
+        let body = crate::meta::binding::mk_forall_fvars(
+            m,
+            &LArray::from_vec(dep_exprs.clone()),
+            mvar_ty,
+            false,
+            false, // usedLetOnly := false
+            false,
+            BinderInfo::Default,
+        )?;
+        let body = crate::meta::binding::elim_mvar_deps(
+            m,
+            &LArray::from_vec(vec![Expr::fvar(x.clone())]),
+            body,
+            false,
+        )?;
+
+        let subst_x = Closure::from_fn_with(
+            vec![
+                Expr::fvar(x.clone()).into_obj(),
+                x_in_terms_of_y.clone().into_obj(),
+            ],
+            1,
+            |caps, args| {
+                let cur = Expr::cast_ref(&args[0]);
+                if crate::meta::meta_tactic::calls::expr_eqv(
+                    &crate::data::vocab::expr::consume_mdata(cur),
+                    Expr::cast_ref(&caps[0]),
+                ) {
+                    lean_types::Option::some(Expr::cast_ref(&caps[1]).clone()).into_obj()
+                } else {
+                    lean_types::Option::<Expr>::none().into_obj()
+                }
+            },
+        )
+        .into_obj();
+        let transported_body = crate::data::util::replace_expr::expr_replace(&subst_x, &body);
+        let transported_body =
+            crate::data::util::replace_expr::expr_replace(&simplify_fn, &transported_body);
+        let new_type = crate::meta::binding::mk_forall_fvars(
+            m,
+            &LArray::from_vec(vec![Expr::fvar(y.clone())]),
+            transported_body,
+            false,
+            true,
+            false,
+            BinderInfo::Default,
+        )?;
+
+        let (mut lctx, orig_insts) = {
+            use lean_types::lean::metavar_context::MetavarDeclApi as _;
+            (
+                mvar_decl.lctx().clone(),
+                mvar_decl.local_instances().clone(),
+            )
+        };
+        let mut erased_all: Vec<FVarId> = to_erase.iter().map(decl_fvar).collect();
+        erased_all.extend(aux_to_clear.iter().map(decl_fvar));
+        for fid in &erased_all {
+            lctx = crate::data::vocab::local_context::erase(lctx, fid);
+        }
+        let filtered_insts: Vec<_> = orig_insts
+            .iter()
+            .filter(|inst| {
+                use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                match inst.fvar().view() {
+                    ExprView::Fvar { fvar_id } => {
+                        !erased_all.iter().any(|e| e.name() == fvar_id.name())
+                    }
+                    _ => true,
+                }
+            })
+            .cloned()
+            .collect();
+        let local_insts = LArray::from_vec(filtered_insts);
+
+        let ok = m.with_local_context(lctx.clone(), local_insts.clone(), |m| {
+            crate::meta::check::is_type_correct(m, &new_type)
+        })?;
+        if !ok {
+            return Ok(None);
+        }
+
+        let tag = crate::tactic::meta::tactic::util::get_tag(m, mvar_id)?;
+        let gen_goal = crate::meta::meta_basic::mk_fresh_expr_mvar_at(
+            m,
+            lctx,
+            local_insts,
+            new_type,
+            lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque as u8,
+            tag,
+            Nat::small(0),
+        );
+        let gen_id = crate::data::vocab::expr::mvar_id_bang(&gen_goal);
+        let non_let_deps: Vec<Expr> = dependents
+            .iter()
+            .filter(|d| !decl_is_let(d))
+            .map(|d| Expr::fvar(decl_fvar(d)))
+            .collect();
+        let app = Expr::app(gen_goal, y_in_terms_of_x.clone());
+        let app = crate::data::vocab::expr::mk_app_n(app, &LArray::from_vec(non_let_deps));
+        crate::tactic::calls::assign(m, mvar_id, app);
+
+        let (fvar_ids, new_goal_id) =
+            crate::meta::meta_tactic::intro::intro_np(m, &gen_id, 1 + dependents.len())?;
+        let mut old_fvars = vec![Expr::fvar(y.clone())];
+        old_fvars.extend(dep_exprs);
+        let new_fvars: Vec<Expr> = fvar_ids.iter().cloned().map(Expr::fvar).collect();
+
+        Ok(Some(ReparamResult {
+            mvar_id: new_goal_id,
+            new_fvar_id: fvar_ids[0].clone(),
+            x_fvar: Expr::fvar(x.clone()),
+            x_in_terms_of_y: x_in_terms_of_y.clone(),
+            simplify_fn,
+            old_fvars: LArray::from_vec(old_fvars),
+            new_fvars: LArray::from_vec(new_fvars),
+        }))
+    }
+
+    #[derive(Clone)]
+    struct IndexState {
+        mvar_id: MVarId,
+        targets: Vec<Expr>,
+        elim_info: ElimInfo,
+        to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+    }
+
+    impl IndexState {
+        fn apply(&self, m: &mut MetaM<'_>, r: &ReparamResult) -> MetaResult<IndexState> {
+            let mut targets = Vec::with_capacity(self.targets.len());
+            for tgt in &self.targets {
+                targets.push(r.transport(m, tgt)?);
+            }
+            let elim_expr = r.transport(m, self.elim_info.elim_expr())?;
+            let elim_type = r.transport(m, self.elim_info.elim_type())?;
+            let elim_info = self
+                .elim_info
+                .clone()
+                .with_elim_expr(elim_expr)
+                .with_elim_type(elim_type);
+            let mut to_tag = Vec::with_capacity(self.to_tag.len());
+            for (id, x) in &self.to_tag {
+                let nx = r.transport(m, &Expr::fvar(x.clone()))?;
+                let fid = match nx.view() {
+                    ExprView::Fvar { fvar_id } => fvar_id.clone(),
+                    _ => x.clone(),
+                };
+                to_tag.push((id.clone(), fid));
+            }
+            Ok(IndexState {
+                mvar_id: r.mvar_id.clone(),
+                targets,
+                elim_info,
+                to_tag,
+            })
+        }
+    }
+
+    fn invert_bijection(
+        m: &mut MetaM<'_>,
+        b: &Bijection,
+        mvar_id: &MVarId,
+        x: &FVarId,
+    ) -> MetaResult<Option<ReparamResult>> {
+        let y_in_terms_of_x = crate::meta::one_field_structure::bijection_mk_app(
+            m.core_mut(),
+            b.clone(),
+            Expr::fvar(x.clone()),
+        )?;
+        let y_ty = crate::meta::basic::MetaOps::infer_type(m, y_in_terms_of_x.clone())?;
+        let x_name = {
+            let xd = m.get_fvar_decl(x)?;
+            crate::data::vocab::local_context::user_name(&xd)
+        };
+        m.with_local_decl(x_name, BinderInfo::Default, y_ty, |m, y| {
+            let y_fvar = match y.view() {
+                ExprView::Fvar { fvar_id } => fvar_id.clone(),
+                _ => unreachable!(),
+            };
+            let b_inv = crate::meta::one_field_structure::bijection_inv(b.clone());
+            let x_in_terms_of_y =
+                crate::meta::one_field_structure::bijection_mk_app(m.core_mut(), b_inv, y.clone())?;
+            let redex = crate::meta::one_field_structure::bijection_mk_app(
+                m.core_mut(),
+                b.clone(),
+                x_in_terms_of_y.clone(),
+            )?;
+            let proj_redex = if !b.is_ctor() {
+                use lean_types::lean::declaration::ConstructorValApi as _;
+                Expr::proj(
+                    b.ctor_val().induct().clone(),
+                    Nat::small(0),
+                    x_in_terms_of_y.clone(),
+                )
+            } else {
+                redex.clone()
+            };
+            let check_proj = !b.is_ctor();
+            let simplify_fn = Closure::from_fn_with(
+                vec![
+                    redex.into_obj(),
+                    proj_redex.into_obj(),
+                    y.into_obj(),
+                    Obj::boxed(check_proj as usize),
+                ],
+                1,
+                |caps, args| {
+                    let e = crate::data::vocab::expr::consume_mdata(Expr::cast_ref(&args[0]));
+                    if crate::meta::meta_tactic::calls::expr_eqv(&e, Expr::cast_ref(&caps[0]))
+                        || (caps[3].unbox() == Some(1)
+                            && crate::meta::meta_tactic::calls::expr_eqv(
+                                &e,
+                                Expr::cast_ref(&caps[1]),
+                            ))
+                    {
+                        lean_types::Option::some(Expr::cast_ref(&caps[2]).clone()).into_obj()
+                    } else {
+                        lean_types::Option::<Expr>::none().into_obj()
+                    }
+                },
+            )
+            .into_obj();
+            reparametrize(
+                m,
+                mvar_id,
+                x,
+                &y_fvar,
+                &x_in_terms_of_y,
+                &y_in_terms_of_x,
+                simplify_fn,
+            )
+        })
+    }
+
+    fn transport_wrapped_fvar(
+        m: &mut MetaM<'_>,
+        w: &BijectionWrappedFVar,
+        x: &FVarId,
+        r: &ReparamResult,
+    ) -> MetaResult<BijectionWrappedFVar> {
+        let fvar_id = if w.fvar_id().name() == x.name() {
+            r.new_fvar_id.clone()
+        } else {
+            let e = r.transport(m, &Expr::fvar(w.fvar_id().clone()))?;
+            match e.view() {
+                ExprView::Fvar { fvar_id } => fvar_id.clone(),
+                _ => w.fvar_id().clone(),
+            }
+        };
+        let mut bs = Vec::new();
+        for b in w.bijections_inside_out().iter() {
+            let mut params = Vec::new();
+            for p in b.params().iter() {
+                params.push(r.transport(m, p)?);
+            }
+            bs.push(Bijection::mk(
+                b.is_ctor(),
+                b.ctor_val().clone(),
+                b.us().clone(),
+                LArray::from_vec(params),
+            ));
+        }
+        Ok(BijectionWrappedFVar::mk(fvar_id, List::from_vec(bs)))
+    }
+
+    fn bijection_wrapped_fvar_for_induction_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+    ) -> MetaResult<Option<BijectionWrappedFVar>> {
+        let Some(w) =
+            crate::meta::one_field_structure::bijection_wrapped_fvar_q(m, e.clone(), List::nil())?
+                .get()
+                .cloned()
+        else {
+            return Ok(None);
+        };
+        let is_empty = is_nil(w.bijections_inside_out());
+        let decl = m.get_fvar_decl(w.fvar_id())?;
+        if is_empty || !decl_is_impl_detail(&decl) {
+            Ok(Some(w))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn make_targets_fvars(
+        t: &mut TacticM<'_>,
+        elim_info: &ElimInfo,
+        targets: &[Expr],
+        to_tag: Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+    ) -> TacticResult<(
+        Vec<Expr>,
+        Vec<(lean_types::init::prelude::TSyntax, FVarId)>,
+        ElimInfo,
+    )> {
+        let mvar_id = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
+        let all_targets = with_main_context(t, |t| {
+            crate::tactic::meta::tactic::elim_info::add_implicit_targets(
+                meta(t),
+                elim_info,
+                targets,
+            )
+        })?;
+        let mut s = IndexState {
+            mvar_id: mvar_id.clone(),
+            targets: all_targets.clone(),
+            elim_info: elim_info.clone(),
+            to_tag,
+        };
+        let mut wrapped_fvars: Vec<Option<BijectionWrappedFVar>> =
+            Vec::with_capacity(all_targets.len());
+        for target in &all_targets {
+            let Some(w) = meta(t).with_mvar_context(&mvar_id, |m| {
+                bijection_wrapped_fvar_for_induction_q(m, target)
+            })?
+            else {
+                wrapped_fvars.push(None);
+                continue;
+            };
+            if let Some(j) = wrapped_fvars.iter().position(|prev| {
+                prev.as_ref()
+                    .is_some_and(|p| p.fvar_id().name() == w.fvar_id().name())
+            }) {
+                let both_empty = is_nil(w.bijections_inside_out())
+                    && wrapped_fvars[j]
+                        .as_ref()
+                        .is_some_and(|p| is_nil(p.bijections_inside_out()));
+                if !both_empty {
+                    let msg = m!(
+                        "Invalid target: The variable `",
+                        Expr::fvar(w.fvar_id().clone()),
+                        "` occurs in more than one target (or index), consider using the `cases` tactic instead",
+                        indent_expr(&all_targets[j]),
+                        indent_expr(target)
+                    );
+                    return meta(t).with_mvar_context(&mvar_id, |m| throw_error(m, msg));
+                }
+            }
+            wrapped_fvars.push(Some(w));
+        }
+        for i in 0..wrapped_fvars.len() {
+            let Some(w0) = wrapped_fvars[i].clone() else {
+                continue;
+            };
+            let n_steps = w0.bijections_inside_out().iter().count();
+            if n_steps == 0 {
+                continue;
+            }
+            let saved_s = s.clone();
+            let saved_wrapped = wrapped_fvars.clone();
+            let saved_mctx = meta(t).mctx();
+            let mut x = w0.fvar_id().clone();
+            for k in 0..n_steps {
+                let Some(bij) = wrapped_fvars[i]
+                    .as_ref()
+                    .and_then(|w| w.bijections_inside_out().iter().nth(k).cloned())
+                else {
+                    break;
+                };
+                let step = {
+                    let m = meta(t);
+                    let r_opt = m.with_mvar_context(&s.mvar_id, |m| {
+                        invert_bijection(m, &bij, &s.mvar_id, &x)
+                    })?;
+                    if let Some(r) = r_opt {
+                        let s2 = s.apply(m, &r)?;
+                        let ok = m.with_mvar_context(&s2.mvar_id, |m| {
+                            crate::meta::check::is_type_correct(m, s2.elim_info.elim_expr())
+                        })?;
+                        if ok { Some((r, s2)) } else { None }
+                    } else {
+                        None
+                    }
+                };
+                let Some((r, s2)) = step else {
+                    s = saved_s;
+                    wrapped_fvars = saved_wrapped;
+                    meta(t).set_mctx(saved_mctx);
+                    break;
+                };
+                s = s2;
+                let mut next_wrapped = Vec::with_capacity(wrapped_fvars.len());
+                for item in &wrapped_fvars {
+                    next_wrapped.push(match item {
+                        Some(w) => Some(transport_wrapped_fvar(meta(t), w, &x, &r)?),
+                        None => None,
+                    });
+                }
+                wrapped_fvars = next_wrapped;
+                x = r.new_fvar_id;
+            }
+        }
+        crate::tactic::elab::tactic::basic::replace_main_goal(
+            t,
+            &List::cons(s.mvar_id, List::nil()),
+        )?;
+        Ok((s.targets, s.to_tag, s.elim_info))
+    }
+}
+
 /// `evalInduction`.
 pub fn eval_induction(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     expand_or_focus(t, stx, |t| {
+        let mk_init_info = mk_initial_tactic_info_for_induction(t, stx);
         let (targets, to_tag, elim_info) =
             crate::tactic::elab::tactic::elab_term::without_tactic_incrementality(t, true, |t| {
                 let target_stxs = syntax::sep_args(&syntax::arg(stx, 1));
@@ -1700,18 +2288,9 @@ pub fn eval_induction(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 let elim_info = with_main_context(t, |t| {
                     get_elim_name_info(t, &syntax::arg(stx, 2), &targets, true)
                 })?;
-                let targets = with_main_context(t, |t| {
-                    Ok(
-                        crate::tactic::meta::tactic::elim_info::add_implicit_targets(
-                            meta(t),
-                            &elim_info,
-                            &targets,
-                        )?,
-                    )
-                })?;
-                Ok((targets, to_tag, elim_info))
+                reparametrize::make_targets_fvars(t, &elim_info, &targets, to_tag)
             })?;
-        eval_induction_core(t, stx, &elim_info, &targets, to_tag)
+        eval_induction_core(t, stx, &elim_info, &targets, to_tag, Some(mk_init_info))
     })
 }
 
@@ -1918,7 +2497,7 @@ pub fn eval_fun_induction(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
                 let targets = generalize_targets(t, &targets)?;
                 Ok((elim_info, targets))
             })?;
-        eval_induction_core(t, stx, &elim_info, &targets, Vec::new())
+        eval_induction_core(t, stx, &elim_info, &targets, Vec::new(), None)
     })
 }
 

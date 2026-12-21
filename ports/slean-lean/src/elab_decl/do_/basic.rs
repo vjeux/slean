@@ -967,7 +967,10 @@ pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> 
         unit_unit,
         true,
         kind,
-        |m, _| dm::run(m, &inner, vec![]).map(Expr::from_obj),
+        |m, _| {
+            let e = Expr::from_obj(dm::run(m, &inner, vec![])?);
+            crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), e)
+        },
     )
 }
 
@@ -1192,10 +1195,32 @@ pub fn bind_mut_vars_from_tuple(
 /// A `DoElabM Expr` continuation that may run more than once.
 pub(crate) type ExprK = std::rc::Rc<dyn Fn(&mut DoElabM<'_>) -> R<Expr>>;
 
-pub(crate) fn bind_mut_vars_from_tuple_r(
+/// `bindMutVarsFromTupleExpr vars tuple tupleTy restName k` (Lean v4.38 `Lean/Elab/Do/Basic.lean`).
+#[lean_obj::lean_export("Lean.Elab.Do.bindMutVarsFromTupleExpr", boxed)]
+pub fn bind_mut_vars_from_tuple_expr(
     m: &mut DoElabM<'_>,
     vars: List<Name>,
-    tuple_var: FVarId,
+    tuple: Expr,
+    tuple_ty: Expr,
+    rest_name: Name,
+    k: Obj,
+) -> R<Expr> {
+    bind_mut_vars_from_tuple_expr_r(
+        m,
+        vars,
+        tuple,
+        tuple_ty,
+        rest_name,
+        std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?))),
+    )
+}
+
+pub(crate) fn bind_mut_vars_from_tuple_expr_r(
+    m: &mut DoElabM<'_>,
+    vars: List<Name>,
+    tuple: Expr,
+    tuple_ty: Expr,
+    rest_name: Name,
     k: ExprK,
 ) -> R<Expr> {
     let erased_vars: Vec<MutVar> = dm::ctx(m)
@@ -1209,10 +1234,28 @@ pub(crate) fn bind_mut_vars_from_tuple_r(
     let k: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
         with_erased_projs_r(m, &erased_vars, false, &*k2)
     });
+    let vars: Vec<Name> = vars.iter().cloned().collect();
+    bind_mut_vars_from_tuple_go_r(m, &vars, tuple, tuple_ty, rest_name, Vec::new(), k)
+}
+
+pub(crate) fn bind_mut_vars_from_tuple_r(
+    m: &mut DoElabM<'_>,
+    vars: List<Name>,
+    tuple_var: FVarId,
+    k: ExprK,
+) -> R<Expr> {
     let tuple_ty =
         crate::meta::meta_basic::exports::fvar_id_get_type(dm::meta(m), tuple_var.clone())?;
-    let vars: Vec<Name> = vars.iter().cloned().collect();
-    bind_mut_vars_from_tuple_go_r(m, &vars, tuple_var, tuple_ty, Vec::new(), k)
+    let rest_name =
+        crate::meta::meta_basic::exports::fvar_id_get_user_name(dm::meta(m), tuple_var.clone())?;
+    bind_mut_vars_from_tuple_expr_r(
+        m,
+        vars,
+        crate::data::vocab::expr::mk_fvar(tuple_var),
+        tuple_ty,
+        rest_name,
+        k,
+    )
 }
 
 /// `bindMutVarsFromTuple.go vars tupleVar tupleTy letFVars k`.
@@ -1225,13 +1268,16 @@ pub fn bind_mut_vars_from_tuple_go(
     k: Obj,
 ) -> R<Expr> {
     let vars: Vec<Name> = vars.iter().cloned().collect();
+    let rest_name =
+        crate::meta::meta_basic::exports::fvar_id_get_user_name(dm::meta(m), tuple_var.clone())?;
     let k: ExprK =
         std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)));
     bind_mut_vars_from_tuple_go_r(
         m,
         &vars,
-        tuple_var,
+        crate::data::vocab::expr::mk_fvar(tuple_var),
         tuple_ty,
+        rest_name,
         let_fvars.iter().cloned().collect(),
         k,
     )
@@ -1244,20 +1290,22 @@ fn larray(v: Vec<Expr>) -> LArray<Expr> {
 fn bind_mut_vars_from_tuple_go_r(
     m: &mut DoElabM<'_>,
     vars: &[Name],
-    tuple_var: FVarId,
+    tuple: Expr,
     tuple_ty: Expr,
+    rest_name: Name,
     let_fvars: Vec<Expr>,
     k: ExprK,
 ) -> R<Expr> {
-    let tuple = crate::data::vocab::expr::mk_fvar(tuple_var.clone());
     match vars {
         [] => {
             let body = k(m)?;
+            let body = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), body)?;
             mk_let_fvars(m, &larray(let_fvars), body, true, true)
         }
         [x] => dm::with_let_decl(m, x.clone(), tuple_ty, tuple, false, 0, |m, xf| {
             register_mut_var_alias(m, x.clone())?;
             let body = k(m)?;
+            let body = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), body)?;
             let mut fv = let_fvars;
             fv.push(xf);
             mk_let_fvars(m, &larray(fv), body, true, true)
@@ -1275,6 +1323,8 @@ fn bind_mut_vars_from_tuple_go_r(
                     register_mut_var_alias(m, x.clone())?;
                     register_mut_var_alias(m, y.clone())?;
                     let body = k(m)?;
+                    let body =
+                        crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), body)?;
                     let mut fv = let_fvars;
                     fv.push(xf);
                     fv.push(yf);
@@ -1292,16 +1342,20 @@ fn bind_mut_vars_from_tuple_go_r(
                 (fst.clone(), fst_ty.clone(), snd.clone(), snd_ty.clone());
             dm::with_let_decl(m, x.clone(), fst_ty, fst, false, 0, |m, xf| {
                 register_mut_var_alias(m, x.clone())?;
-                let user_name = crate::meta::meta_basic::exports::fvar_id_get_user_name(
-                    dm::meta(m),
-                    tuple_var.clone(),
-                )?;
-                dm::with_let_decl(m, user_name, snd_ty.clone(), snd, false, 0, |m, r| {
-                    let mut fv = let_fvars;
-                    fv.push(xf);
-                    fv.push(r.clone());
-                    bind_mut_vars_from_tuple_go_r(m, xs, fvar_id_bang(&r), snd_ty, fv, k)
-                })
+                dm::with_let_decl(
+                    m,
+                    rest_name.clone(),
+                    snd_ty.clone(),
+                    snd,
+                    false,
+                    0,
+                    |m, r| {
+                        let mut fv = let_fvars;
+                        fv.push(xf);
+                        fv.push(r.clone());
+                        bind_mut_vars_from_tuple_go_r(m, xs, r, snd_ty, rest_name.clone(), fv, k)
+                    },
+                )
             })
         }
     }
