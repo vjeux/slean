@@ -686,7 +686,8 @@ fn splice(
     let _ = new_state.env().checked().get();
     // `edited` holds the commands before the cut, the latest first: those starting at or after the
     // first edited command's start are the edited ones.
-    let mut wanted: HashSet<slean_record::Fp> = HashSet::new();
+    // By fingerprint, with how many edited commands have it (two equal commands need a frame each).
+    let mut wanted: HashMap<slean_record::Fp, usize> = HashMap::new();
     for stx in edited.iter() {
         let Some(p) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
             .get()
@@ -698,7 +699,9 @@ fn splice(
             break;
         }
         if (p as usize) < a.cut {
-            wanted.insert(slean_record::syntax_fp_of(stx.as_obj()));
+            *wanted
+                .entry(slean_record::syntax_fp_of(stx.as_obj()))
+                .or_default() += 1;
         }
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -706,19 +709,28 @@ fn splice(
         let stash_cell = STASH.get();
         let mut stash = stash_cell.lock().unwrap_or_else(|e| e.into_inner());
         stash.extend(slean_record::take_collected());
-        let mut mine: HashMap<slean_record::Fp, &CollectedCommand> = HashMap::new();
+        // The latest frame at each position, for each fingerprint wanted.
+        let mut mine: HashMap<(u64, slean_record::Fp), &CollectedCommand> = HashMap::new();
         for c in stash.iter().filter(|c| {
-            (c.pos as usize) >= spans[i].0 && (c.pos as usize) < a.cut && wanted.contains(&c.syntax)
+            (c.pos as usize) >= spans[i].0
+                && (c.pos as usize) < a.cut
+                && wanted.contains_key(&c.syntax)
         }) {
-            mine.insert(c.syntax, c);
+            mine.insert((c.pos, c.syntax), c);
         }
-        if mine.len() == wanted.len() && mine.values().all(|c| c.settled()) {
+        let complete = wanted
+            .iter()
+            .all(|(fp, n)| mine.keys().filter(|(_, f)| f == fp).count() == *n);
+        if complete && mine.values().all(|c| c.settled()) {
             let recs: Vec<Recording> = mine.values().map(|c| c.recording()).collect();
             break merged(recs.iter());
         }
         drop(stash);
         if std::time::Instant::now() > deadline {
             return Err("an edited command's recording did not settle".into());
+        }
+        if slean_rt::session::interrupted() {
+            return Err("the session was interrupted".into());
         }
         std::thread::sleep(std::time::Duration::from_millis(1));
     };

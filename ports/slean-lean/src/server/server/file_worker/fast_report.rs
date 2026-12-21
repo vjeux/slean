@@ -201,7 +201,7 @@ pub(crate) fn keep(
         (recs, unsettled) = collect();
     }
     let mut kept = lock(&f.kept);
-    if kept.as_ref().is_some_and(|k| k.version > version) {
+    if slean_rt::session::interrupted() || kept.as_ref().is_some_and(|k| k.version > version) {
         return;
     }
     // The stash keeps what a later version may still claim: frames that have not settled.
