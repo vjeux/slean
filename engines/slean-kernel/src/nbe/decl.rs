@@ -543,6 +543,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         q: super::Query,
         decode: impl FnOnce(&mut slean_term::Local<'a>) -> super::QueryTerms,
     ) -> R<super::QueryAnswer> {
+        // A query's session serves queries alone (spec 014 FR79).
+        self.vk.enter_mode(super::SessionMode::Query);
         let terms = decode(&mut self.vk.st);
         self.vk.query = true;
         self.vk.exceptions = true;
@@ -630,6 +632,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Checks declaration `k` of an export whose constants are all in the environment (or
     /// come from the worker's loader, [`Worker::with_loader`]).
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
+        // A check's session serves declarations' checks alone (spec 014 FR79).
+        self.vk.enter_mode(super::SessionMode::Check);
         crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
             if self.vk.session_full() {
@@ -775,6 +779,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         &mut self,
         mut decode: impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
+        // A check's session serves declarations' checks alone (spec 014 FR79).
+        self.vk.enter_mode(super::SessionMode::Check);
         let loading = self
             .vk
             .loading
@@ -1861,6 +1867,59 @@ mod tests {
         assert_eq!(w.vk.lctx.len(), 0, "no local for an arrow");
         w.check(&decls, 1).expect("a dependent function type");
         assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
+    }
+
+    /// spec 014 FR79: a session serves queries or declarations' checks, never both. A query on a
+    /// worker whose session checked declarations starts a session of its own, and so does a check
+    /// after a query, so no memo made in one mode answers the other. Two checks, or two queries,
+    /// share their session.
+    #[test]
+    fn a_session_serves_queries_or_checks_never_both() {
+        let store = slean_term::Store::new();
+        let (decls, prop) = {
+            let mut b = store.builder();
+            let n = b.mk_name_str(NameId::ANONYMOUS, "p");
+            let m = b.mk_name_str(NameId::ANONYMOUS, "q");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let axiom = |name| {
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: ConstantVal {
+                        name,
+                        level_params: Vec::new(),
+                        ty: prop,
+                    },
+                    is_unsafe: false,
+                }))
+            };
+            (vec![axiom(n), axiom(m)], prop)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        let query = |w: &mut Worker<'_>| {
+            w.query(super::super::Query::Check, |_| super::super::QueryTerms {
+                locals: vec![],
+                outside: vec![],
+                args: vec![prop],
+            })
+            .expect("Prop is a type");
+        };
+        w.check(&decls, 0).expect("an axiom");
+        let checked = w.vk.epoch;
+        w.check(&decls, 1).expect("an axiom");
+        assert_eq!(w.vk.epoch, checked, "two checks share a session");
+        query(&mut w);
+        let queried = w.vk.epoch;
+        assert!(queried > checked, "a query after a check starts a session");
+        query(&mut w);
+        assert_eq!(w.vk.epoch, queried, "two queries share a session");
+        w.check(&decls, 1).expect("an axiom");
+        assert!(
+            w.vk.epoch > queried,
+            "a check after a query starts a session"
+        );
     }
 
     /// spec 014 FR17: the block checker of an export's check starts a new session once the
