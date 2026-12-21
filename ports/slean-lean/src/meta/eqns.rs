@@ -378,14 +378,15 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
             // `withoutExporting do …`.
             let r = crate::meta::imports::without_exporting(m, |m| -> R<Option<Name>> {
                 let env = m.env();
-                if crate::env::environment::contains(env.clone(), unfold_name.clone(), true) {
-                    return Ok(Some(unfold_name.clone()));
-                }
                 if should_generate_eqn_thms(m, decl_name)? {
                     if crate::meta::completion_name::exports::is_recursive_definition(
                         m.core_mut(),
                         decl_name.clone(),
                     )? {
+                        if crate::env::environment::contains(env.clone(), unfold_name.clone(), true)
+                        {
+                            return Ok(Some(unfold_name.clone()));
+                        }
                         for f in visible_fns(
                             &env,
                             crate::lean_globals::lean::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
@@ -397,6 +398,11 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
                             }
                         }
                     } else if non_rec {
+                        // Lean v4.38: an existing theorem must not be returned for `nonRec := false`.
+                        if crate::env::environment::contains(env.clone(), unfold_name.clone(), true)
+                        {
+                            return Ok(Some(unfold_name.clone()));
+                        }
                         let name = mk_eq_like_name_for(&m.env(), decl_name, UNFOLD_THM_SUFFIX);
                         return mk_simple_eq_thm(m, decl_name, &name);
                     }

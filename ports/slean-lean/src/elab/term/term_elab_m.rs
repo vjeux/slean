@@ -4651,11 +4651,10 @@ pub fn apply_attributes_core(
                     use lean_types::lean::core_m::StateApi as _;
                     s.env().clone()
                 });
-                let deprecated = crate::elab::options::name_of(&["deprecated"]);
                 crate::elab::linter::deprecated::is_deprecated(&env, Name::cast_ref(&caps[0]))
                     || LArray::<Attribute>::cast_ref(&caps[1])
                         .iter()
-                        .any(|a| *a.name() == deprecated)
+                        .any(crate::elab::port_util::attr_marks_deprecated)
             };
             let body =
                 Closure::from_monadic_fn_with::<TermFamily>(caps.to_vec(), 0, |m, caps, _args| {

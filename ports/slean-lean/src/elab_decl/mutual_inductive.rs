@@ -2002,10 +2002,9 @@ fn with_deprecation_context_from_attrs<T>(
     attrs: &LArray<lean_types::lean::elab::attributes::Attribute>,
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
-    use lean_types::lean::elab::attributes::AttributeApi;
     if attrs
         .iter()
-        .any(|a| name_eq(a.name(), DEPRECATED_ATTR.get()))
+        .any(crate::elab::port_util::attr_marks_deprecated)
     {
         crate::elab::term::term_elab_m::without_check_deprecated(m, x)
     } else {

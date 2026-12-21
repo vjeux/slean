@@ -104,7 +104,7 @@ pub mod exports {
         decl = "String.reduceToByteArray",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/ByteArray.lean:49",
         pre,
-        keys = "c:String.toByteArray:1 *",
+        keys = "p:String:0:0 *",
         sets = "simp seval"
     )]
     #[lean_obj::lean_export(

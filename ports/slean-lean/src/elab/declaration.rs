@@ -406,10 +406,11 @@ fn elab_axiom_body(
         Syntax::from_obj(ax.modifiers.stx().clone().into_obj()),
         ax.stx.clone(),
     );
-    let deprecated = ax.modifiers.attrs().iter().any(|a| {
-        slean_rt::containers::name::quick_cmp(a.name(), &name_of(&["deprecated"]))
-            == std::cmp::Ordering::Equal
-    });
+    let deprecated = ax
+        .modifiers
+        .attrs()
+        .iter()
+        .any(crate::elab::port_util::attr_marks_deprecated);
     // `elabBinders binders.getArgs fun xs => ...`
     let (ax2, dn, sl, ul, dq) = (
         SharedAxiom::new(&ax),
@@ -1367,9 +1368,10 @@ fn elab_attr_ident(
             use lean_types::lean::core_m::StateApi as _;
             t.inner().inner().with_state(|s| s.env().clone())
         };
-        let deprecated = crate::elab::options::name_of(&["deprecated"]);
         crate::elab::linter::deprecated::is_deprecated(&env, &decl_name)
-            || attrs.iter().any(|a| *a.name() == deprecated)
+            || attrs
+                .iter()
+                .any(crate::elab::port_util::attr_marks_deprecated)
     };
     if !(attrs.is_empty() || (is_deprecated && !automation_attrs.is_empty())) {
         crate::elab::linter::deprecated::check_deprecated_at(

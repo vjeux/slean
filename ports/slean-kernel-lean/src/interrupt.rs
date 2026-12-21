@@ -133,9 +133,11 @@ pub(crate) fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
 }
 
-/// `scope_max_heartbeat`, `scope_max_rec_depth` and `scope_cancel_tk` together, as the
-/// kernel entry points set them up.
+/// `scope_restore_num_heartbeats`, `scope_max_heartbeat`, `scope_max_rec_depth` and
+/// `scope_cancel_tk` together, as the Lean v4.38 kernel entry points set them up.
 pub(crate) struct Scopes {
+    num_heartbeats: u64,
+    heartbeat: usize,
     max_heartbeat: usize,
     max_rec_depth: usize,
     rec_depth: usize,
@@ -143,7 +145,8 @@ pub(crate) struct Scopes {
 }
 
 impl Scopes {
-    /// Sets the limits and the cancellation token for the scope's duration.
+    /// Sets the limits and the cancellation token for the scope's duration, resetting the per-decl
+    /// kernel heartbeat counter and restoring the elaborator's `get_num_heartbeats` on exit.
     pub(crate) fn new(
         max_heartbeat: usize,
         max_rec_depth: usize,
@@ -159,6 +162,8 @@ impl Scopes {
             });
         }
         Scopes {
+            num_heartbeats: slean_rt::alloc::get_num_heartbeats(),
+            heartbeat: HEARTBEAT.with(|h| h.replace(0)),
             max_heartbeat: MAX_HEARTBEAT.with(|m| m.replace(max_heartbeat)),
             max_rec_depth: MAX_REC_DEPTH.with(|m| m.replace(max_rec_depth)),
             rec_depth: REC_DEPTH.with(|d| d.replace(0)),
@@ -210,6 +215,8 @@ impl Drop for Scopes {
         REC_DEPTH.with(|d| d.set(self.rec_depth));
         MAX_REC_DEPTH.with(|m| m.set(self.max_rec_depth));
         MAX_HEARTBEAT.with(|m| m.set(self.max_heartbeat));
+        HEARTBEAT.with(|h| h.set(self.heartbeat));
+        slean_rt::alloc::set_heartbeats(self.num_heartbeats);
     }
 }
 

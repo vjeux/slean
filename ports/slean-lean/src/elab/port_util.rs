@@ -234,19 +234,23 @@ pub(crate) fn with_reuse_context<T>(
     )
 }
 
+/// `Attribute.marksDeprecated` (Lean v4.38 `Lean/Elab/Attributes.lean`): whether `attr` or any
+/// transitively forwarded attribute is `@[deprecated]`.
+pub(crate) fn attr_marks_deprecated(attr: &lean_types::lean::elab::attributes::Attribute) -> bool {
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    let deprecated = crate::elab::options::name_of(&["deprecated"]);
+    lean_types::externs::init::prelude::name_beq(attr.name(), &deprecated)
+        || attr.forwarded().iter().any(attr_marks_deprecated)
+}
+
 /// `withDeprecationContextFromAttrs attrs x`: `x` without deprecation checks when the attributes
-/// include `deprecated`.
+/// include `deprecated` (directly or forwarded).
 pub(crate) fn with_deprecation_context_from_attrs<T>(
     m: &mut TermM<'_>,
     attrs: &lean_obj::LArray<lean_types::lean::elab::attributes::Attribute>,
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
-    use lean_types::lean::elab::attributes::AttributeApi;
-    let deprecated = crate::elab::options::name_of(&["deprecated"]);
-    if attrs
-        .iter()
-        .any(|a| lean_types::externs::init::prelude::name_beq(a.name(), &deprecated))
-    {
+    if attrs.iter().any(attr_marks_deprecated) {
         crate::elab::term::term_elab_m::without_check_deprecated(m, x)
     } else {
         x(m)

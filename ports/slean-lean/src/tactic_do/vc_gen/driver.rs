@@ -287,7 +287,8 @@ crate::tactic_do_name! {
 }
 
 /// `elabInvariant ctx n mv` (Lean v4.38 `VCGen/Driver.lean`): elaborate the user's `invariants`
-/// alternative using `ctx.term_ctx` and `ctx.level_names`.
+/// alternative using `ctx.term_ctx` and `ctx.level_names`, renaming inaccessibles and elaborating
+/// `rhs` directly via `Term.elabTermEnsuringType`.
 pub fn elab_invariant(
     s: &mut lean_types::monad::SymM<'_>,
     ctx: &lean_types::lean::elab::tactic::vc_gen::context::Context,
@@ -303,12 +304,8 @@ pub fn elab_invariant(
     let Some(alt) = ctx.invariant_alts().get(n).cloned() else {
         return Ok(false);
     };
-    let r = (|| -> MetaResult<bool> {
-        let atom = |info: &lean_types::init::prelude::SourceInfo, v: &str| {
-            Syntax::atom(info.clone(), lean_obj::LString::new(v))
-        };
-        let core_ctx = s.inner().inner().ctx().clone();
-        let tac = if slean_init::core_data::init::prelude::syntax_is_of_kind(
+    let (names, rhs): (Vec<Syntax>, Syntax) =
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
             alt.clone(),
             INVARIANT_DOT_ALT.get(),
         ) {
@@ -323,14 +320,7 @@ pub fn elab_invariant(
                 &alt,
                 &lean_obj::Nat::small(1),
             );
-            let info =
-                slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
-            slean_init::core_data::init::prelude::syntax_node2(
-                info.clone(),
-                TACTIC_EXACT.get().clone(),
-                atom(&info, "exact"),
-                rhs,
-            )
+            (Vec::new(), rhs)
         } else if slean_init::core_data::init::prelude::syntax_is_of_kind(
             alt.clone(),
             INVARIANT_CASE_ALT.get(),
@@ -355,49 +345,11 @@ pub fn elab_invariant(
                 &alt,
                 &lean_obj::Nat::small(3),
             );
-            let info =
-                slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
-            let rename = slean_init::core_data::init::prelude::syntax_node2(
-                info.clone(),
-                RENAME_I.get().clone(),
-                atom(&info, "rename_i"),
-                Syntax::node(info.clone(), NULL_KIND.get().clone(), args),
-            );
-            let exact = slean_init::core_data::init::prelude::syntax_node2(
-                info.clone(),
-                TACTIC_EXACT.get().clone(),
-                atom(&info, "exact"),
-                rhs,
-            );
-            let seq = slean_init::core_data::init::prelude::syntax_node3(
-                info.clone(),
-                NULL_KIND.get().clone(),
-                rename,
-                atom(&info, ";"),
-                exact,
-            );
-            let seq = slean_init::core_data::init::prelude::syntax_node1(
-                info.clone(),
-                TACTIC_SEQ1_INDENTED.get().clone(),
-                seq,
-            );
-            let seq = slean_init::core_data::init::prelude::syntax_node1(
-                info.clone(),
-                TACTIC_SEQ.get().clone(),
-                seq,
-            );
-            slean_init::core_data::init::prelude::syntax_node3(
-                info.clone(),
-                TACTIC_PAREN.get().clone(),
-                atom(&info, "("),
-                seq,
-                atom(&info, ")"),
-            )
+            (args.iter().cloned().collect(), rhs)
         } else {
             return Ok(false);
         };
-        let new_ref = slean_init::core_data::init::prelude::replace_ref(&alt, core_ctx.r#ref());
-        let core_ctx2 = core_ctx.with_ref(new_ref);
+    let r: MetaResult<lean_types::lean::expr::Expr> = {
         let mctx = s.inner().ctx().clone();
         let cfg = crate::meta::basic_state::exports::config_with_key_set_transparency(
             lean_types::init::meta_types::TransparencyMode::Default,
@@ -406,31 +358,65 @@ pub fn elab_invariant(
         let mctx2 = mctx.with_keyed_config(cfg);
         let term_state = crate::tactic_do::vc_gen::solve::term_state_default()
             .with_level_names(ctx.level_names().clone());
-        {
-            let mut m2 = s.inner_mut().map_inner(|core| core.rebind(&core_ctx2));
-            let mut m3 = m2.rebind(&mctx2);
-            crate::tactic_meta::elab::tactic::meta::exports::run_tactic(
-                &mut m3,
-                mv.clone(),
-                tac,
-                ctx.term_ctx().clone(),
-                term_state,
-            )?;
-        }
-        let m = s.inner_mut();
-        if !crate::tactic::meta::tactic::util::is_assigned(m, mv) {
-            return Ok(false);
-        }
-        if let Some(val) = crate::meta::basic::MetaOps::get_expr_mvar_assignment(m, mv) {
+        let m2 = s.inner_mut().rebind(&mctx2);
+        let (res, _) = lean_obj::monad::Layer::run(ctx.term_ctx(), term_state, m2, |t| {
+            let mv2 = {
+                let alt1 = slean_init::core_data::init::prelude::syntax_get_arg(
+                    &alt,
+                    &lean_obj::Nat::small(1),
+                );
+                let core_ctx = t.inner().inner().ctx().clone();
+                let new_ref =
+                    slean_init::core_data::init::prelude::replace_ref(&alt1, core_ctx.r#ref());
+                let core_ctx2 = core_ctx.with_ref(new_ref);
+                let mut t2 = t.map_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx2)));
+                crate::tactic::elab::tactic::rename_inaccessibles::rename_inaccessibles(
+                    &mut t2, mv, &names,
+                )?
+            };
+            let mv_ty = crate::tactic::meta::tactic::util::get_type(t.inner_mut(), &mv2)?;
+            let decl = crate::meta::basic::MetaOps::get_mvar_decl(t.inner_mut(), &mv2)?;
+            let lctx = {
+                use lean_types::lean::metavar_context::MetavarDeclApi as _;
+                decl.lctx().clone()
+            };
+            let local_insts = {
+                use lean_types::lean::metavar_context::MetavarDeclApi as _;
+                decl.local_instances().clone()
+            };
+            let mctx_in = t
+                .inner()
+                .ctx()
+                .clone()
+                .with_lctx(lctx)
+                .with_local_instances(local_insts);
+            let mut t_in = t.map_inner(|meta| meta.rebind(&mctx_in));
+            crate::elab::synthetic_m_vars::with_synthesize(
+                &mut t_in,
+                |t_syn| {
+                    crate::elab::term::term_elab_m::elab_term_ensuring_type(
+                        t_syn,
+                        rhs,
+                        lean_types::Option::some(mv_ty),
+                        true,
+                        true,
+                        lean_types::Option::none(),
+                    )
+                },
+                0, // Postpone.yes
+            )
+        });
+        res
+    };
+    match r {
+        Ok(val) => {
+            let m = s.inner_mut();
             let val = crate::meta::basic::MetaOps::instantiate_mvars(m, val);
             let val = crate::sym::sym_m::entry_unfold_reducible(m, val)?;
             let val = crate::sym::sym_m::share_common(s, val)?;
             crate::tactic::calls::assign(s.inner_mut(), mv, val);
+            Ok(true)
         }
-        Ok(true)
-    })();
-    match r {
-        Ok(b) => Ok(b),
         Err(ex) => {
             if crate::env::exception::is_interrupt(&ex)
                 || crate::env::core_m::is_runtime(ex.clone())

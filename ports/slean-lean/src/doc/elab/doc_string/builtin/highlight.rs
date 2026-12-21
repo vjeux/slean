@@ -66,10 +66,24 @@ fn deepest_nodes_at(trees: &PersistentArray<InfoTree>, stx: &Syntax) -> Vec<(Con
         args.pop();
         let i = Info::from_obj(args.pop().expect("the info"));
         let ci = args.pop().expect("the context info");
-        if slean_init::core_data::init::meta::defs::syntax_struct_eq(
-            &crate::elab::info_tree::basic::info_stx(&i),
-            Syntax::cast_ref(&caps[0]),
-        ) {
+        let i_stx = crate::elab::info_tree::basic::info_stx(&i);
+        let target = Syntax::cast_ref(&caps[0]);
+        let same_range = {
+            use lean_types::init::prelude::PosRawApi as _;
+            use lean_types::lean::syntax::RangeApi as _;
+            match (
+                crate::data::vocab::syntax::get_range_q(&i_stx, false).get(),
+                crate::data::vocab::syntax::get_range_q(target, false).get(),
+            ) {
+                (Some(a), Some(b)) => {
+                    a.start().byte_idx() == b.start().byte_idx()
+                        && a.stop().byte_idx() == b.stop().byte_idx()
+                }
+                (None, None) => true,
+                _ => false,
+            }
+        };
+        if same_range && slean_init::core_data::init::meta::defs::syntax_struct_eq(&i_stx, target) {
             LOption::some(Prod::new(ContextInfo::from_obj(ci), i)).into_obj()
         } else {
             LOption::<Prod<ContextInfo, Info>>::none().into_obj()

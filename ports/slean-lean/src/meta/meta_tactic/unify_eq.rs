@@ -130,11 +130,11 @@ fn unify_eq_inverting_bijections_q(
             let (is_let, is_impl) = match x_decl.view() {
                 LocalDeclView::Cdecl { kind, .. } => (
                     false,
-                    kind == lean_types::lean::local_context::LocalDeclKind::ImplDetail,
+                    kind != lean_types::lean::local_context::LocalDeclKind::Default,
                 ),
                 LocalDeclView::Ldecl { kind, .. } => (
                     true,
-                    kind == lean_types::lean::local_context::LocalDeclKind::ImplDetail,
+                    kind != lean_types::lean::local_context::LocalDeclKind::Default,
                 ),
                 _ => (false, false),
             };

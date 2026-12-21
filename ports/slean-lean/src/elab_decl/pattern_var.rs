@@ -501,6 +501,7 @@ static_names! {
     K_UNOP = "Lean.Parser.Term.unop";
     K_INACCESSIBLE = "Lean.Parser.Term.inaccessible";
     K_STR = "str";
+    K_BYTE_STR = "byteStr";
     K_NUM = "num";
     K_SCIENTIFIC = "scientific";
     K_CHAR = "char";
@@ -732,6 +733,7 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     }
     if is(K_INACCESSIBLE.get())
         || is(K_STR.get())
+        || is(K_BYTE_STR.get())
         || is(K_NUM.get())
         || is(K_SCIENTIFIC.get())
         || is(K_CHAR.get())
