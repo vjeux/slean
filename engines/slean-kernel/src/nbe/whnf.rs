@@ -47,7 +47,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// keeps only the tag and memo tests.
     #[inline(never)]
     fn whnf_core_fill(&mut self, v: V) -> R<V> {
-        self.count_step()?;
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         self.memo_mut(v).whnf_core = r;
@@ -217,7 +216,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(m);
         }
         stat!(self.whnf_misses);
-        self.count_step()?;
         self.guard()?;
         // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
         // (Only where regions open: below, nothing is rolled back to forget.)
@@ -264,7 +262,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The values the loop passes through: they all have the same normal form.
         let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
-            self.count_step()?;
+            if !chain.is_empty() {
+                self.count_step()?;
+            }
             let t1 = match self.whnf_core(t) {
                 Ok(x) => x,
                 Err(e) => {
@@ -575,18 +575,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
-        // A query's terms are Lean's (spec 014 FR29): Lean v4.36.0's order (`inductive_reduce_rec`,
-        // src/kernel/inductive.h), the major premise reduced first, then structure eta for one
-        // that is not a literal. A check takes structure eta first, as Lean after lean4 PR #15351
-        // (the same result; a major without a weak head normal form reduces): its verdicts are
-        // Lean's (tests/elab/kernel_is_prop_issue's `Issue.controlSeed`, which Lean rejects, is
-        // accepted in the other order).
-        if !self.query
-            && self.tag(major) != Tag::Str
-            && let Some(induct) = self.major_induct(r)
-        {
-            major = self.ctor_when_structure(r, induct, major)?;
-        }
+        // Stock Lean v4.36.0's single `inductive_reduce_rec` order (`src/kernel/inductive.h`) for
+        // both checks and queries: reduce the major premise to WHNF first, then structure-eta for
+        // non-literal non-`Prop` structures (spec 014 FR29).
         if self.debug {
             self.debug_ctx.push("iota-major");
         }
@@ -595,8 +586,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_ctx.pop();
         }
         major = mw?;
-        if self.query
-            && !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
+        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
             && let Some(induct) = self.major_induct(r)
         {
             major = self.ctor_when_structure(r, induct, major)?;

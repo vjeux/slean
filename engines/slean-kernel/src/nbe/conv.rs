@@ -198,8 +198,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let key = pair(t, s);
         stat!(self.def_eqs);
-        if let Some(&r) = self.deq_memo.get(&key)
-            && (r || !self.eager)
+        if !self.eager
+            && let Some(&r) = self.deq_memo.get(&key)
         {
             return Ok(r);
         }
@@ -225,7 +225,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if t == s {
             return Ok(Some(true));
         }
-        if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
+        if !self.eager
+            && let Some(&true) = self.deq_memo.get(&pair(t, s))
+        {
             return Ok(Some(true));
         }
         self.quick_shapes(t, s)
@@ -389,11 +391,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             };
             let h = info.1;
             let key = pair(t, s);
-            // Match stock Lean's `lazy_delta_reduction`: only probe arguments first for regular
-            // definitions (`ReducibilityHints::Regular`). Abbreviations (e.g. `HPow.hPow`) must
-            // unfold first so built-in `Nat` evaluation limits (32-bit exponents / `LEAN_NAT_MAX_SIZE`)
-            // are enforced identically to stock Lean even behind `let`/definition aliases (spec 014 FR42).
-            if matches!(h, ReducibilityHints::Regular(_))
+            // Match stock Lean's `lazy_delta_reduction`: probe arguments first for regular and
+            // opaque definitions (`!ReducibilityHints::Abbrev`, e.g. `unsafe` `_unsafe_rec` in
+            // `tests/elab/issue12404.lean`), outside `eagerReduce` (`!self.eager`). Abbreviations
+            // (`HPow.hPow`) unfold first so built-in `Nat` evaluation limits apply identically to
+            // stock Lean (spec 014 FR42); under `eagerReduce`, stock Lean runs `reduce_nat` on
+            // open terms before comparing arguments (`tests/elab/kernel_is_prop_issue`).
+            if !self.eager
+                && !matches!(h, ReducibilityHints::Abbrev)
                 && !self.deq_fail.contains_key(&key)
                 && !self.cases_alike(t, s)?
             {
@@ -963,9 +968,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         && ks > 0
                         && ct == cs
                     {
-                        let regular = matches!(ht, ReducibilityHints::Regular(_));
+                        let not_abbrev = !matches!(ht, ReducibilityHints::Abbrev);
                         let key = pair(*t_n, *s_n);
-                        if regular
+                        if not_abbrev
                             && !self.deq_fail.contains_key(&key)
                             && !self.cases_alike(*t_n, *s_n)?
                         {
@@ -1155,7 +1160,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let closed = !self.open(*t_n) && !self.open(*s_n);
             if closed || self.eager {
                 let (t_op, s_op) = (self.is_nat_op_app(*t_n), self.is_nat_op_app(*s_n));
-                if t_op || s_op {
+                if !self.eager && (t_op || s_op) {
                     wait = nat_wait(
                         t_op,
                         s_op,
@@ -1163,9 +1168,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         self.side_delta(&mut sides.right, *s_n).is_some(),
                     );
                 }
-                // spec 014 FR34: the same operation on both sides settles on equal arguments,
-                // compared on a small budget before either side is evaluated.
-                if t_op
+                // spec 014 FR34: outside `eagerReduce`, the same closed `Nat` operation on both
+                // sides settles on equal arguments before either side is evaluated. Under
+                // `eagerReduce`, stock Lean calls `reduce_nat` directly first.
+                if !self.eager
+                    && t_op
                     && s_op
                     && let (Some((ct, _, _)), Some((cs, _, _))) =
                         (self.const_head(*t_n), self.const_head(*s_n))
