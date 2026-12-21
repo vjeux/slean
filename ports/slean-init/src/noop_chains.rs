@@ -3655,18 +3655,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module init_data_nat_bigruntime = "Init.Data.Nat.BigRuntime";
-    initializers runtime_initialize_Init_Data_Nat_BigRuntime, meta_initialize_Init_Data_Nat_BigRuntime, initialize_Init_Data_Nat_BigRuntime;
-    imports [
-        Init_Data_Nat_Big: runtime_initialize_Init_Data_Nat_Big, initialize_Init_Data_Nat_Big;
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Big, runtime_initialize_Init_Data_SInt_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module init_data_nat_big_int = "Init.Data.Nat.Big.Int";
     initializers runtime_initialize_Init_Data_Nat_Big_Int, meta_initialize_Init_Data_Nat_Big_Int, initialize_Init_Data_Nat_Big_Int;
     imports [

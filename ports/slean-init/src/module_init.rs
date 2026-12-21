@@ -883,6 +883,14 @@ lean_obj::lean_module_init! {
             exported l_Lean_Runtime_Big_parseBasecaseDigits,
         ];
     }
+    "Init.Data.Nat.BigRuntime" {
+        imports ["Init.Data.Nat.Big", "Init.Data.SInt.Basic"];
+        steps [
+            exported l_Lean_Runtime_maxSmallNat,
+            exported l_Lean_Runtime_smallIntBound,
+            exported l_Lean_Runtime_uintMax,
+        ];
+    }
     "Init.Data.Nat.Bitwise" {
         imports ["Init.Data.Nat.Bitwise.Basic", "Init.Data.Nat.Bitwise.Lemmas"];
     }

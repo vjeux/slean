@@ -134,22 +134,8 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
         if crate::tactic::meta::tactic::util::is_assigned(meta_v(v), g.mvar_id()) {
             continue;
         }
-        let pending = {
-            use slean_rt::containers::hash_map::HashMapExt as _;
-            v.with_state(|st| st.pending_join_points().get(g.mvar_id()).cloned())
-        };
-        if let Some(entry) = pending {
-            use lean_types::ProdApi as _;
-            use slean_rt::containers::hash_map::HashMapExt as _;
-            let key = g.mvar_id().clone();
-            v.state().update(|st| {
-                let p = st.pending_join_points().clone().erase(&key);
-                st.with_pending_join_points(p)
-            });
-            let jumps: Vec<_> = entry.snd().iter().cloned().collect();
-            super::join_point::finalize_join_point(v, entry.fst(), &jumps)?;
-        }
-        let g = process_hypotheses(v, g)?;
+        let mvar_id = super::join_point::finalize_join_point(v, g.mvar_id())?;
+        let g = process_hypotheses(v, g.with_mvar_id(mvar_id))?;
         if g.to_goal_state().inconsistent() {
             continue;
         }

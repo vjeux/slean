@@ -9601,6 +9601,16 @@ lean_obj::lean_module_init! {
             exported l_Lean_levelZero,
             exported l_Lean_Level_one,
             exported l_Lean_levelOne,
+            exported l_Lean_Level_Canonical_instOrdName,
+            exported l_Lean_Level_Canonical_instBEqVarNode,
+            exported l_Lean_Level_Canonical_instOrdVarNode,
+            exported l_Lean_Level_Canonical_instReprVarNode,
+            exported l_Lean_Level_Canonical_instInhabitedNode_default,
+            exported l_Lean_Level_Canonical_instInhabitedNode,
+            exported l_Lean_Level_Canonical_instBEqNode,
+            exported l_Lean_Level_Canonical_instOrdNode,
+            exported l_Lean_Level_Canonical_instReprNode,
+            exported l_Lean_Level_Canonical_instBEqNormLevel,
         ];
         extern_boxed [
             l_Lean_Level_mkData___boxed = lean_level_mk_data(u64, O, u8, u8) -> u64;

@@ -22,7 +22,7 @@ use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::util::{get_app_args, get_app_fn, mk_app_n, mvar_id_bang};
 use crate::tactic_do_name;
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, Nat, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::vc_gen::context::{
@@ -618,20 +618,16 @@ fn mk_or_intro(
 type TriePath = Vec<(usize, usize)>;
 
 /// `mkTrie xs leafParams jumps i`: the trie of the `jumps` from local `i` on, over the parameters
-/// `xs` of `?H`. Its disjuncts bind each distinct local `i` of the jumps above the trie of the jumps
-/// that share it, and give the equations `xs[j] = args[j]` for `j ∈ leafParams` of each jump without
-/// local `i`. Returns the path of each jump.
+/// `mkTrie jumps i`: the trie of `jumps` (each carrying its locals and leaf proposition) from
+/// local `i` on. Returns `(trie, paths)`.
 fn mk_trie(
     v: &mut VCGenM<'_>,
-    xs: &[Expr],
-    leaf_params: &[usize],
-    jumps: &[(Jump, Vec<LocalDecl>)],
+    jumps: &[(Jump, Vec<LocalDecl>, Expr)],
     i: usize,
 ) -> MetaResult<(Expr, Vec<TriePath>)> {
     let mut groups: Vec<Vec<usize>> = Vec::new();
-    // `byLocal`: the group of each local `i`.
     let mut by_local: Vec<(FVarId, usize)> = Vec::new();
-    for (k, (_, locals)) in jumps.iter().enumerate() {
+    for (k, (_, locals, _)) in jumps.iter().enumerate() {
         if let Some(d) = locals.get(i) {
             let id = decl_fvar_id(d);
             if let Some(&(_, g)) = by_local.iter().find(|(f, _)| *f == id) {
@@ -646,40 +642,19 @@ fn mk_trie(
     let mut paths: Vec<TriePath> = vec![Vec::new(); jumps.len()];
     let n = groups.len();
     for (g, ks) in groups.iter().enumerate() {
-        let (jump, locals) = &jumps[ks[0]];
+        let (jump, locals, leaf) = &jumps[ks[0]];
         let (disjunct, sub_paths) = match locals.get(i) {
             Some(d) => {
-                let sub: Vec<(Jump, Vec<LocalDecl>)> =
+                let sub: Vec<(Jump, Vec<LocalDecl>, Expr)> =
                     ks.iter().map(|&k| jumps[k].clone()).collect();
-                let (phi, sub_paths) = mk_trie(v, xs, leaf_params, &sub, i + 1)?;
+                let (phi, sub_paths) = mk_trie(v, &sub, i + 1)?;
                 let decl = meta_v(v).get_mvar_decl(jump.proof())?;
                 let bound = with_lctx_v(v, decl.lctx(), decl.local_instances(), |v| {
                     bind_local(v, d, phi)
                 })?;
                 (bound, sub_paths)
             }
-            None => {
-                let mut eqs = Vec::with_capacity(leaf_params.len());
-                for &j in leaf_params {
-                    let alpha = crate::sym::infer_type::infer_type(sym_v(v), xs[j].clone())?;
-                    let u = crate::sym::infer_type::get_level(sym_v(v), alpha.clone())?;
-                    eqs.push(mk_app_n(
-                        Expr::r#const(EQ.get().clone(), List::cons(u, List::nil())),
-                        &[
-                            alpha,
-                            xs[j].clone(),
-                            jump.args()
-                                .get(j)
-                                .cloned()
-                                .unwrap_or_else(|| Expr::bvar(Nat::small(0))),
-                        ],
-                    ));
-                }
-                (
-                    crate::data::vocab::expr3::mk_and_n(List::from_vec(eqs)),
-                    vec![Vec::new()],
-                )
-            }
+            None => (leaf.clone(), vec![Vec::new()]),
         };
         disjuncts.push(disjunct);
         for (&k, path) in ks.iter().zip(sub_paths) {
@@ -691,41 +666,375 @@ fn mk_trie(
     Ok((mk_or_tree(&disjuncts, 0, disjuncts.len()), paths))
 }
 
-/// `mkEqsProof φ`: a proof of the equations `args = args`, by `rfl` on each.
-fn mk_eqs_proof(m: &mut MetaM<'_>, phi: &Expr) -> MetaResult<Expr> {
-    if let Some(args) = match_expr(phi, AND.get(), 2) {
-        let pa = mk_eqs_proof(m, &args[0])?;
-        let pb = mk_eqs_proof(m, &args[1])?;
-        return Ok(mk_app_n(
-            const0(AND_INTRO.get()),
-            &[args[0].clone(), args[1].clone(), pa, pb],
-        ));
-    }
-    if match_expr(phi, TRUE.get(), 0).is_some() {
-        return Ok(const0(TRUE_INTRO.get()));
-    }
-    if let Some(args) = match_expr(phi, EQ.get(), 3) {
-        return Ok(mk_app_n(
-            Expr::r#const(EQ_REFL.get().clone(), head_levels(phi)),
-            &[args[0].clone(), args[1].clone()],
-        ));
-    }
-    throw_error(
-        m,
-        m!(
-            "vcgen +jp: unexpected equations",
-            crate::core::rt::message::indent_expr(phi)
-        ),
-    )
+// -----------------------------------------------------------------------------------------------
+// Anti-unification of the jump arguments (Lean v4.38 `VCGen/JoinPoint.lean`)
+// -----------------------------------------------------------------------------------------------
+
+#[derive(Clone)]
+struct Hole {
+    fvar_id: FVarId,
+    ty: Expr,
+    vals: Vec<Expr>,
 }
 
-/// `mkTrieProof φ path locals`: a proof of `φ`, a trie of `mkTrie` at the arguments of a jump, along
-/// the `path` of the jump, whose `locals` witness its `∃`s and its conjuncts.
+#[derive(Clone)]
+struct Column {
+    lhs: Expr,
+    ty: Expr,
+    vals: Vec<Expr>,
+}
+
+#[derive(Clone, Default)]
+struct AUState {
+    holes: Vec<Hole>,
+    cache: std::collections::HashMap<Vec<usize>, Option<Expr>>,
+}
+
+struct AUContext {
+    cutoff: usize,
+    lctxs: Vec<LocalContext>,
+}
+
+fn au_key(ts: &[Expr]) -> Vec<usize> {
+    ts.iter().map(|e| e.as_obj().addr()).collect()
+}
+
+fn au_is_common(v: &mut VCGenM<'_>, ctx: &AUContext, e: &Expr) -> MetaResult<bool> {
+    use crate::data::vocab::local_context as lc;
+    let max = crate::sym::max_fvar::get_max_fvar(e, sym_v(v))?;
+    let Some(fvar_id) = max.get().cloned() else {
+        return Ok(true);
+    };
+    let lctx = meta_v(v).ctx().lctx().clone();
+    let Some(d) = lc::find_q(lctx, fvar_id).get().cloned() else {
+        return Ok(false);
+    };
+    let idx = lc::index(&d).to_small().unwrap_or(usize::MAX);
+    Ok(idx < ctx.cutoff)
+}
+
+fn au_rigid_args(m: &mut MetaM<'_>, fn_expr: &Expr, n: usize) -> MetaResult<Vec<bool>> {
+    use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
+    let info = crate::meta::fun_info::get_fun_info_n_args(m, fn_expr, n)?;
+    let mut rigid: Vec<bool> = info
+        .param_info()
+        .iter()
+        .map(|p| p.has_fwd_deps() || p.binder_info() == BinderInfo::InstImplicit || p.is_prop())
+        .collect();
+    for idx in info.result_deps().iter() {
+        let i = idx.to_small().unwrap_or(usize::MAX);
+        if i < rigid.len() {
+            rigid[i] = true;
+        }
+    }
+    Ok(rigid)
+}
+
+fn au_mk_hole(
+    v: &mut VCGenM<'_>,
+    ctx: &AUContext,
+    st: &mut AUState,
+    ts: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    let ty = crate::sym::infer_type::infer_type(sym_v(v), ts[0].clone())?;
+    if !au_is_common(v, ctx, &ty)? {
+        return Ok(None);
+    }
+    let fvar_id = FVarId::mk(meta_v(v).mk_fresh_id());
+    st.holes.push(Hole {
+        fvar_id: fvar_id.clone(),
+        ty,
+        vals: ts.to_vec(),
+    });
+    Ok(Some(mk_fvar_s(sym_v(v), fvar_id)?))
+}
+
+fn au_look_through(cutoff: usize, lctx: &LocalContext, t: &Expr) -> Option<Expr> {
+    use crate::data::vocab::local_context as lc;
+    let ExprView::Fvar { fvar_id } = t.view() else {
+        return None;
+    };
+    let d = lc::find_q(lctx.clone(), fvar_id.clone()).get().cloned()?;
+    let LocalDeclView::Ldecl {
+        index,
+        value,
+        nondep,
+        ..
+    } = d.view()
+    else {
+        return None;
+    };
+    if nondep || index.to_small().unwrap_or(usize::MAX) < cutoff {
+        return None;
+    }
+    Some(au_look_through(cutoff, lctx, value).unwrap_or_else(|| value.clone()))
+}
+
+fn au_anti_unify(
+    v: &mut VCGenM<'_>,
+    ctx: &AUContext,
+    st: &mut AUState,
+    ts: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    let key = au_key(ts);
+    if let Some(r) = st.cache.get(&key) {
+        return Ok(r.clone());
+    }
+    let r = match au_common_part(v, ctx, st, ts)? {
+        Some(g) => Some(g),
+        None => au_mk_hole(v, ctx, st, ts)?,
+    };
+    st.cache.insert(key, r.clone());
+    Ok(r)
+}
+
+fn au_common_part(
+    v: &mut VCGenM<'_>,
+    ctx: &AUContext,
+    st: &mut AUState,
+    ts: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    let t = &ts[0];
+    if ts.iter().all(|s| crate::sym::expr_ptr::is_same_expr(t, s)) && au_is_common(v, ctx, t)? {
+        return Ok(Some(t.clone()));
+    }
+    let mut vs = Vec::with_capacity(ts.len());
+    let mut any_changed = false;
+    for (k, tk) in ts.iter().enumerate() {
+        match au_look_through(ctx.cutoff, &ctx.lctxs[k], tk) {
+            Some(val) => {
+                if !crate::sym::expr_ptr::is_same_expr(&val, tk) {
+                    any_changed = true;
+                }
+                vs.push(val);
+            }
+            None => vs.push(tk.clone()),
+        }
+    }
+    if any_changed {
+        return au_common_part(v, ctx, st, &vs);
+    }
+    let fn_expr = get_app_fn(t);
+    let n = get_app_args(t).len();
+    if n == 0
+        || !ts.iter().all(|s| {
+            crate::sym::expr_ptr::is_same_expr(&get_app_fn(s), &fn_expr)
+                && get_app_args(s).len() == n
+        })
+    {
+        return Ok(None);
+    }
+    if !au_is_common(v, ctx, &fn_expr)? {
+        return Ok(None);
+    }
+    let saved = st.clone();
+    let rigid = au_rigid_args(meta_v(v), &fn_expr, n)?;
+    let argss: Vec<Vec<Expr>> = ts.iter().map(get_app_args).collect();
+    let mut args = Vec::with_capacity(n);
+    for i in 0..n {
+        let ai: Vec<Expr> = argss.iter().map(|a| a[i].clone()).collect();
+        let a = &ai[0];
+        if ai.iter().all(|s| crate::sym::expr_ptr::is_same_expr(a, s)) && au_is_common(v, ctx, a)? {
+            args.push(a.clone());
+        } else if rigid.get(i).copied().unwrap_or(true) {
+            *st = saved;
+            return Ok(None);
+        } else if let Some(u) = au_anti_unify(v, ctx, st, &ai)? {
+            args.push(u);
+        } else {
+            *st = saved;
+            return Ok(None);
+        }
+    }
+    Ok(Some(mk_app_n_s(
+        sym_v(v),
+        fn_expr.clone(),
+        &LArray::from_vec(args),
+    )?))
+}
+
+fn anti_unify_jumps(
+    v: &mut VCGenM<'_>,
+    jp: &JoinPoint,
+    xs: &[Expr],
+    jumps: &[Jump],
+) -> MetaResult<(Vec<(usize, Expr)>, Vec<Column>, Vec<Hole>)> {
+    use crate::data::vocab::local_context as lc;
+    let Some(jump0) = jumps.first() else {
+        return Ok((Vec::new(), Vec::new(), Vec::new()));
+    };
+    let mut types = Vec::with_capacity(xs.len());
+    for x in xs {
+        types.push(crate::sym::infer_type::infer_type(sym_v(v), x.clone())?);
+    }
+    let decl0 = meta_v(v).get_mvar_decl(jump0.proof())?;
+    let spec_fvar = match jp.spec().view() {
+        ExprView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => unreachable!(),
+    };
+    let cutoff = lc::index(&lc::get_bang(decl0.lctx().clone(), spec_fvar))
+        .to_small()
+        .unwrap_or(usize::MAX)
+        + 1;
+    let mut lctxs = Vec::with_capacity(jumps.len());
+    for jump in jumps {
+        lctxs.push(meta_v(v).get_mvar_decl(jump.proof())?.lctx().clone());
+    }
+    let ctx = AUContext { cutoff, lctxs };
+    let mut st = AUState::default();
+    let (eqs, mut columns) = with_lctx_v(v, decl0.lctx(), decl0.local_instances(), |v| {
+        for (j, x) in xs.iter().enumerate() {
+            if !crate::data::vocab::expr::is_const_of(&types[j], PUNIT.get()) {
+                let x_s = crate::sym::sym_m::share(sym_v(v), x.clone())?;
+                let key: Vec<usize> = jumps
+                    .iter()
+                    .map(|jp| jp.args().get(j).map_or(0, |a| a.as_obj().addr()))
+                    .collect();
+                st.cache.insert(key, Some(x_s));
+            }
+        }
+        let mut eqs = Vec::new();
+        let mut columns = Vec::new();
+        for (j, x) in xs.iter().enumerate() {
+            if crate::data::vocab::expr::is_const_of(&types[j], PUNIT.get()) {
+                continue;
+            }
+            let ts: Vec<Expr> = jumps
+                .iter()
+                .map(|jp| {
+                    jp.args()
+                        .get(j)
+                        .cloned()
+                        .unwrap_or_else(|| Expr::bvar(Nat::small(0)))
+                })
+                .collect();
+            if let Some(g) = au_common_part(v, &ctx, &mut st, &ts)? {
+                eqs.push((j, g));
+            } else {
+                columns.push(Column {
+                    lhs: x.clone(),
+                    ty: types[j].clone(),
+                    vals: ts,
+                });
+            }
+        }
+        Ok((eqs, columns))
+    })?;
+    for h in &st.holes {
+        columns.push(Column {
+            lhs: Expr::fvar(h.fvar_id.clone()),
+            ty: h.ty.clone(),
+            vals: h.vals.clone(),
+        });
+    }
+    Ok((eqs, columns, st.holes))
+}
+
+fn mk_conj_proof(m: &mut MetaM<'_>, phi: &Expr, pfs: &[Expr]) -> MetaResult<Expr> {
+    match pfs {
+        [] => Ok(const0(TRUE_INTRO.get())),
+        [pf] => Ok(pf.clone()),
+        [pf, rest @ ..] => {
+            let Some(args) = match_expr(phi, AND.get(), 2) else {
+                return throw_error(
+                    m,
+                    m!(
+                        "vcgen +jp: expected `∧`",
+                        crate::core::rt::message::indent_expr(phi)
+                    ),
+                );
+            };
+            let pb = mk_conj_proof(m, &args[1], rest)?;
+            Ok(mk_app_n(
+                const0(AND_INTRO.get()),
+                &[args[0].clone(), args[1].clone(), pf.clone(), pb],
+            ))
+        }
+    }
+}
+
+enum Step {
+    Bind(Expr),
+    Conj(Vec<Expr>),
+    LetLocal,
+}
+
+fn mk_step_proof(
+    m: &mut MetaM<'_>,
+    phi: &Expr,
+    step: &Step,
+    k: impl FnOnce(&mut MetaM<'_>, &Expr) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    match step {
+        Step::LetLocal => {
+            let ExprView::LetE { value, body, .. } = phi.view() else {
+                return k(m, phi);
+            };
+            let phi2 = crate::tactic_do::util::instantiate1(body, value);
+            k(m, &phi2)
+        }
+        Step::Conj(pfs) => {
+            let Some(args) = match_expr(phi, AND.get(), 2) else {
+                return throw_error(
+                    m,
+                    m!(
+                        "vcgen +jp: expected `∧`",
+                        crate::core::rt::message::indent_expr(phi)
+                    ),
+                );
+            };
+            let pa = mk_conj_proof(m, &args[0], pfs)?;
+            let pb = k(m, &args[1])?;
+            Ok(mk_app_n(
+                const0(AND_INTRO.get()),
+                &[args[0].clone(), args[1].clone(), pa, pb],
+            ))
+        }
+        Step::Bind(e) => {
+            if let Some(args) = match_expr(phi, EXISTS.get(), 2) {
+                let body = crate::tactic_do::util::beta(args[1].clone(), &[e.clone()]);
+                let p = k(m, &body)?;
+                return Ok(mk_app_n(
+                    Expr::r#const(EXISTS_INTRO.get().clone(), head_levels(phi)),
+                    &[args[0].clone(), args[1].clone(), e.clone(), p],
+                ));
+            }
+            if let Some(args) = match_expr(phi, AND.get(), 2) {
+                let p = k(m, &args[1])?;
+                return Ok(mk_app_n(
+                    const0(AND_INTRO.get()),
+                    &[args[0].clone(), args[1].clone(), e.clone(), p],
+                ));
+            }
+            throw_error(
+                m,
+                m!(
+                    "vcgen +jp: unexpected binder",
+                    crate::core::rt::message::indent_expr(phi)
+                ),
+            )
+        }
+    }
+}
+
+fn mk_steps_proof(
+    m: &mut MetaM<'_>,
+    phi: &Expr,
+    steps: &[Step],
+    k: impl FnOnce(&mut MetaM<'_>, &Expr) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    match steps {
+        [] => k(m, phi),
+        [step, rest @ ..] => mk_step_proof(m, phi, step, |m, phi| mk_steps_proof(m, phi, rest, k)),
+    }
+}
+
 fn mk_trie_proof(
     m: &mut MetaM<'_>,
     phi: &Expr,
     path: &[(usize, usize)],
-    locals: &[LocalDecl],
+    steps: &[Step],
+    leaf_pfs: &[Expr],
 ) -> MetaResult<Expr> {
     let Some(((g, n), path)) = path.split_first() else {
         return throw_error(
@@ -738,9 +1047,9 @@ fn mk_trie_proof(
     };
     let mut k = |m: &mut MetaM<'_>, phi: &Expr| -> MetaResult<Expr> {
         if path.is_empty() {
-            return mk_eqs_proof(m, phi);
+            return mk_conj_proof(m, phi, leaf_pfs);
         }
-        let Some((d, locals)) = locals.split_first() else {
+        let Some((step, rest_steps)) = steps.split_first() else {
             return throw_error(
                 m,
                 m!(
@@ -749,171 +1058,203 @@ fn mk_trie_proof(
                 ),
             );
         };
-        use crate::data::vocab::local_context as lc;
-        if lc::value_q(d, false).get().is_some() {
-            // `bindLocal` drops a `let` that the rest of `φ` does not use.
-            let ExprView::LetE { value, body, .. } = phi.view() else {
-                return mk_trie_proof(m, phi, path, locals);
-            };
-            let phi2 = crate::tactic_do::util::instantiate1(body, value);
-            return mk_trie_proof(m, &phi2, path, locals);
-        }
-        let w = lc::to_expr(d.clone());
-        if let Some(args) = match_expr(phi, EXISTS.get(), 2) {
-            let body = crate::tactic_do::util::beta(args[1].clone(), &[w.clone()]);
-            let p = mk_trie_proof(m, &body, path, locals)?;
-            return Ok(mk_app_n(
-                Expr::r#const(EXISTS_INTRO.get().clone(), head_levels(phi)),
-                &[args[0].clone(), args[1].clone(), w, p],
-            ));
-        }
-        if let Some(args) = match_expr(phi, AND.get(), 2) {
-            let p = mk_trie_proof(m, &args[1], path, locals)?;
-            return Ok(mk_app_n(
-                const0(AND_INTRO.get()),
-                &[args[0].clone(), args[1].clone(), w, p],
-            ));
-        }
-        throw_error(
-            m,
-            m!(
-                "vcgen +jp: unexpected binder",
-                crate::core::rt::message::indent_expr(phi)
-            ),
-        )
+        mk_step_proof(m, phi, step, |m, phi| {
+            mk_trie_proof(m, phi, path, rest_steps, leaf_pfs)
+        })
     };
     mk_or_intro(m, phi, *g, 0, *n, &mut k)
 }
 
-/// `commonArg? jp jumps j`: the argument `jumps[k].args[j]` of every jump, if it is one term that
-/// mentions only locals common to all jumps (those up to `__do_jp_spec`).
-fn common_arg_q(
-    v: &mut VCGenM<'_>,
-    jp: &JoinPoint,
-    jumps: &[Jump],
-    j: usize,
-) -> MetaResult<Option<Expr>> {
-    use crate::data::vocab::local_context as lc;
-    let Some(jump0) = jumps.first() else {
-        return Ok(None);
-    };
-    let a = jump0
-        .args()
-        .get(j)
-        .cloned()
-        .unwrap_or_else(|| Expr::bvar(Nat::small(0)));
-    if !jumps.iter().all(|jump| {
-        crate::sym::expr_ptr::is_same_expr(
-            &a,
-            &jump
-                .args()
-                .get(j)
-                .cloned()
-                .unwrap_or_else(|| Expr::bvar(Nat::small(0))),
-        )
-    }) {
-        return Ok(None);
+fn simp_join_term(v: &mut VCGenM<'_>, scope: &Scope, e: Expr) -> MetaResult<(Expr, Option<Expr>)> {
+    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
+    let e = crate::sym::sym_m::share_common_inc(sym_v(v), e)?;
+    let r = super::simp::run_simp_fn(v, scope, e.clone(), crate::sym::simp::simp_m::simp)?;
+    match r.view() {
+        ResultView::Rfl { .. } => Ok((e, None)),
+        ResultView::Step { e_prime, proof, .. } => Ok((e_prime.clone(), Some(proof.clone()))),
+        _ => Ok((e, None)),
     }
-    let decl0 = meta_v(v).get_mvar_decl(jump0.proof())?;
-    let max = with_lctx_v(v, decl0.lctx(), decl0.local_instances(), |v| {
-        Ok(crate::sym::max_fvar::get_max_fvar(&a, sym_v(v))?)
-    })?;
-    let Some(fvar_id) = max.get().cloned() else {
-        return Ok(Some(a));
-    };
-    let Some(d) = lc::find_q(decl0.lctx().clone(), fvar_id).get().cloned() else {
-        return Ok(None);
-    };
-    let spec_fvar = match jp.spec().view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!(),
-    };
-    let spec_index = lc::index(&lc::get_bang(decl0.lctx().clone(), spec_fvar));
-    Ok(if lc::index(&d) <= spec_index {
-        Some(a)
-    } else {
-        None
-    })
 }
 
-/// `finalizeJoinPoint jp jumps`: `?H` of `jp` assigned the equations of the parameters that all its
-/// `jumps` agree on, above the trie of the jumps (`False` when no jump reaches `jp`), and each
-/// jump's `?pf` its proof. `vcgen` processes the RHS goal of `jp` after every goal below the
-/// registration, so every jump is known by then.
-pub fn finalize_join_point(v: &mut VCGenM<'_>, jp: &JoinPoint, jumps: &[Jump]) -> MetaResult<()> {
+fn mk_join_eq(
+    v: &mut VCGenM<'_>,
+    scope: &Scope,
+    alpha: &Expr,
+    lhs: &Expr,
+    rhs: &Expr,
+) -> MetaResult<(Expr, Option<Expr>)> {
+    let (rhs_prime, pf_q) = simp_join_term(v, scope, rhs.clone())?;
+    let u = crate::sym::infer_type::get_level(sym_v(v), alpha.clone())?;
+    let eq = mk_app_n(
+        Expr::r#const(EQ.get().clone(), List::cons(u, List::nil())),
+        &[alpha.clone(), lhs.clone(), rhs_prime],
+    );
+    Ok((eq, pf_q))
+}
+
+fn mk_join_eq_proof(v: &mut VCGenM<'_>, lhs: &Expr, pf_q: Option<&Expr>) -> MetaResult<Expr> {
+    if let Some(pf) = pf_q {
+        return Ok(pf.clone());
+    }
+    let alpha = crate::sym::infer_type::infer_type(sym_v(v), lhs.clone())?;
+    let u = crate::sym::infer_type::get_level(sym_v(v), alpha.clone())?;
+    Ok(mk_app_n(
+        Expr::r#const(EQ_REFL.get().clone(), List::cons(u, List::nil())),
+        &[alpha, lhs.clone()],
+    ))
+}
+
+/// `finalizeJoinPoint goal` (Lean v4.38 `VCGen/JoinPoint.lean`): if `goal` is a pending join point's
+/// RHS goal, anti-unify jump arguments, simplify leaf values, assign `?H` and each jump's `?pf`,
+/// and introduce binders via `introsHygienic`. Otherwise return `goal` unchanged.
+pub fn finalize_join_point(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
+    use crate::data::vocab::local_context as lc;
+    use slean_rt::containers::hash_map::HashMapExt as _;
+    let Some(entry) = v.with_state(|st| st.pending_join_points().get(goal).cloned()) else {
+        return Ok(goal.clone());
+    };
+    let key = goal.clone();
+    v.state().update(|st| {
+        let p = st.pending_join_points().clone().erase(&key);
+        st.with_pending_join_points(p)
+    });
+    let (jp, jumps): (JoinPoint, Vec<Jump>) = {
+        use lean_types::ProdApi as _;
+        (entry.fst().clone(), entry.snd().iter().cloned().collect())
+    };
     let mut jumps_locals = Vec::with_capacity(jumps.len());
-    for jump in jumps {
-        let locals = jump_locals(meta_v(v), jp, jump)?;
+    for jump in &jumps {
+        let locals = jump_locals(meta_v(v), &jp, jump)?;
         jumps_locals.push((jump.clone(), locals));
     }
-    let hyp_ty = get_type(meta_v(v), jp.hyp())?;
-    let (ctx, xs) =
-        meta_v(v).forall_telescope(hyp_ty, false, |m, xs, _| Ok((m.ctx().clone(), xs.to_vec())))?;
-    let (paths, has_eqs) = with_meta_ctx_v(v, &ctx, |v| {
-        let mut eqs = Vec::new();
-        let mut leaf_params = Vec::new();
-        for (j, x) in xs.iter().enumerate() {
-            let alpha = crate::sym::infer_type::infer_type(sym_v(v), x.clone())?;
-            // A `PUnit` parameter, such as the result `__r` of a `Unit` statement, is irrelevant.
-            if crate::data::vocab::expr::is_const_of(&alpha, PUNIT.get()) {
-                continue;
+    let (paths, holes, eq_params, leaf_pfs) = with_mvar_context_v(v, jp.hyp(), |v| {
+        let hyp_ty = get_type(meta_v(v), jp.hyp())?;
+        let (ctx, xs) = meta_v(v)
+            .forall_telescope(hyp_ty, false, |m, xs, _| Ok((m.ctx().clone(), xs.to_vec())))?;
+        with_meta_ctx_v(v, &ctx, |v| {
+            let (eqs, columns, holes) = anti_unify_jumps(v, &jp, &xs, &jumps)?;
+            let mut leaves: Vec<Vec<(Expr, Expr, Option<Expr>)>> = Vec::with_capacity(jumps.len());
+            for (k, jump) in jumps.iter().enumerate() {
+                let decl = meta_v(v).get_mvar_decl(jump.proof())?;
+                let row = with_lctx_v(v, decl.lctx(), decl.local_instances(), |v| {
+                    let mut out = Vec::with_capacity(columns.len());
+                    for c in &columns {
+                        let val = c.vals[k].clone();
+                        let (eq_expr, pf_q) = mk_join_eq(v, jump.scope(), &c.ty, &c.lhs, &val)?;
+                        out.push((val, eq_expr, pf_q));
+                    }
+                    Ok(out)
+                })?;
+                leaves.push(row);
             }
-            if let Some(a) = common_arg_q(v, jp, jumps, j)? {
+            let trie_jumps: Vec<(Jump, Vec<LocalDecl>, Expr)> = jumps_locals
+                .iter()
+                .zip(&leaves)
+                .map(|((jump, locals), leaf)| {
+                    let eq_list: Vec<Expr> = leaf.iter().map(|(_, eq, _)| eq.clone()).collect();
+                    (
+                        jump.clone(),
+                        locals.clone(),
+                        crate::data::vocab::expr3::mk_and_n(List::from_vec(eq_list)),
+                    )
+                })
+                .collect();
+            let (trie, paths) = mk_trie(v, &trie_jumps, 0)?;
+            let mut eq_terms = Vec::with_capacity(eqs.len());
+            for (j, g) in &eqs {
+                let alpha = crate::sym::infer_type::infer_type(sym_v(v), xs[*j].clone())?;
                 let u = crate::sym::infer_type::get_level(sym_v(v), alpha.clone())?;
-                eqs.push(mk_app_n(
+                eq_terms.push(mk_app_n(
                     Expr::r#const(EQ.get().clone(), List::cons(u, List::nil())),
-                    &[alpha, x.clone(), a],
+                    &[alpha, xs[*j].clone(), g.clone()],
                 ));
+            }
+            let body = if eq_terms.is_empty() {
+                trie
             } else {
-                leaf_params.push(j);
-            }
-        }
-        let (trie, paths) = mk_trie(v, &xs, &leaf_params, &jumps_locals, 0)?;
-        let has_eqs = !eqs.is_empty();
-        let phi = if has_eqs {
-            crate::data::vocab::expr3::mk_and(
-                crate::data::vocab::expr3::mk_and_n(List::from_vec(eqs)),
-                trie,
-            )
-        } else {
-            trie
-        };
-        let val = calls::mk_lambda_fvars(meta_v(v), &xs, phi)?;
-        calls::assign(meta_v(v), jp.hyp(), val);
-        Ok((paths, has_eqs))
-    })?;
-    for ((jump, locals), path) in jumps_locals.iter().zip(paths) {
-        meta_v(v).with_mvar_context(jump.proof(), |m| {
-            let ty = get_type(m, jump.proof())?;
-            let phi = m.instantiate_mvars(ty);
-            if !has_eqs {
-                let p = mk_trie_proof(m, &phi, &path, locals)?;
-                calls::assign(m, jump.proof(), p);
-                return Ok(());
-            }
-            let Some(args) = match_expr(&phi, AND.get(), 2) else {
-                return throw_error(
-                    m,
-                    m!(
-                        "vcgen +jp: expected `∧`",
-                        crate::core::rt::message::indent_expr(&phi)
-                    ),
-                );
+                crate::data::vocab::expr3::mk_and(
+                    crate::data::vocab::expr3::mk_and_n(List::from_vec(eq_terms)),
+                    trie,
+                )
             };
-            let pa = mk_eqs_proof(m, &args[0])?;
-            let pb = mk_trie_proof(m, &args[1], &path, locals)?;
-            calls::assign(
-                m,
-                jump.proof(),
-                mk_app_n(
-                    const0(AND_INTRO.get()),
-                    &[args[0].clone(), args[1].clone(), pa, pb],
-                ),
-            );
+            let mut lctx = meta_v(v).ctx().lctx().clone();
+            let z_name = crate::core::rt::names::name(&["z"]);
+            for h in &holes {
+                lctx = lc::mk_local_decl(
+                    lctx,
+                    h.fvar_id.clone(),
+                    z_name.clone(),
+                    h.ty.clone(),
+                    BinderInfo::Default,
+                    lean_types::lean::local_context::LocalDeclKind::Default,
+                );
+            }
+            let local_insts = meta_v(v).ctx().local_instances().clone();
+            let phi = with_lctx_v(v, &lctx, &local_insts, |v| {
+                let mut phi = body;
+                for h in holes.iter().rev() {
+                    let u = crate::sym::infer_type::get_level(sym_v(v), h.ty.clone())?;
+                    let lam =
+                        calls::mk_lambda_fvars(meta_v(v), &[Expr::fvar(h.fvar_id.clone())], phi)?;
+                    phi = mk_app_n(
+                        Expr::r#const(EXISTS.get().clone(), List::cons(u, List::nil())),
+                        &[h.ty.clone(), lam],
+                    );
+                }
+                Ok(phi)
+            })?;
+            let val = calls::mk_lambda_fvars(meta_v(v), &xs, phi)?;
+            calls::assign(meta_v(v), jp.hyp(), val);
+            let eq_params: Vec<usize> = eqs.into_iter().map(|(j, _)| j).collect();
+            let leaf_pfs: Vec<Vec<(Expr, Option<Expr>)>> = leaves
+                .into_iter()
+                .map(|row| row.into_iter().map(|(val, _, pf_q)| (val, pf_q)).collect())
+                .collect();
+            Ok((paths, holes, eq_params, leaf_pfs))
+        })
+    })?;
+    for (k, (jump, locals)) in jumps_locals.iter().enumerate() {
+        with_mvar_context_v(v, jump.proof(), |v| {
+            let ty = get_type(meta_v(v), jump.proof())?;
+            let phi = meta_v(v).instantiate_mvars(ty);
+            let mut eq_pfs_k = Vec::with_capacity(eq_params.len());
+            for &j in &eq_params {
+                let arg_j = jump
+                    .args()
+                    .get(j)
+                    .cloned()
+                    .unwrap_or_else(|| Expr::bvar(Nat::small(0)));
+                eq_pfs_k.push(mk_join_eq_proof(v, &arg_j, None)?);
+            }
+            let mut leaf_pfs_k = Vec::with_capacity(leaf_pfs[k].len());
+            for (val, pf_q) in &leaf_pfs[k] {
+                leaf_pfs_k.push(mk_join_eq_proof(v, val, pf_q.as_ref())?);
+            }
+            let mut top: Vec<Step> = holes
+                .iter()
+                .map(|h| Step::Bind(h.vals[k].clone()))
+                .collect();
+            if !eq_params.is_empty() {
+                top.push(Step::Conj(eq_pfs_k));
+            }
+            let steps: Vec<Step> = locals
+                .iter()
+                .map(|d| {
+                    if lc::value_q(d, false).get().is_some() {
+                        Step::LetLocal
+                    } else {
+                        Step::Bind(lc::to_expr(d.clone()))
+                    }
+                })
+                .collect();
+            let prf = mk_steps_proof(meta_v(v), &phi, &top, |m, phi| {
+                mk_trie_proof(m, phi, &paths[k], &steps, &leaf_pfs_k)
+            })?;
+            calls::assign(meta_v(v), jump.proof(), prf);
             Ok(())
         })?;
     }
-    Ok(())
+    super::util::intros_hygienic(v, goal)
 }
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
@@ -952,14 +1293,8 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.finalizeJoinPoint", boxed)]
-    pub fn finalize_join_point(v: &mut VCGenM<'_>, rhs_goal: MVarId) -> MetaResult<()> {
+    pub fn finalize_join_point(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         crate::tactic_do::util::init();
-        use slean_rt::containers::hash_map::HashMapExt as _;
-        let entry = v.with_state(|s| s.pending_join_points().get(&rhs_goal).cloned());
-        if let Some(p) = entry {
-            let jumps: Vec<Jump> = p.snd().iter().cloned().collect();
-            super::finalize_join_point(v, p.fst(), &jumps)?;
-        }
-        Ok(())
+        super::finalize_join_point(v, &goal)
     }
 }

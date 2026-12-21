@@ -6,6 +6,28 @@ use lean_obj::Obj;
 use lean_obj::Value;
 use lean_obj::closure::Closure;
 
+/// `Lean.Runtime.maxSmallNat`: `((0 : USize) - 1) >>> 1`.
+#[lean_obj::lean_export("Lean.Runtime.maxSmallNat", module = "Init.Data.Nat.BigRuntime")]
+pub fn max_small_nat() -> usize {
+    usize::MAX >> 1
+}
+
+/// `Lean.Runtime.smallIntBound`: `LEAN_MAX_SMALL_INT + 1`.
+#[lean_obj::lean_export("Lean.Runtime.smallIntBound", module = "Init.Data.Nat.BigRuntime")]
+pub fn small_int_bound() -> u64 {
+    if usize::BITS == 64 {
+        0x8000_0000
+    } else {
+        0x4000_0000
+    }
+}
+
+/// `Lean.Runtime.uintMax`: `0xFFFFFFFF`.
+#[lean_obj::lean_export("Lean.Runtime.uintMax", module = "Init.Data.Nat.BigRuntime")]
+pub fn uint_max() -> usize {
+    0xFFFF_FFFF
+}
+
 /// `Lean.Runtime.Big.Res.pure`: `⟨a, True⟩`, which is `a` at run time.
 #[lean_obj::lean_export(
     "Lean.Runtime.Big.Res.pure",
