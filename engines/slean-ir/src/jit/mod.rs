@@ -608,19 +608,24 @@ mod rt {
             HandleEnv::Held(env) => Some(env.clone()),
             HandleEnv::Referenced(weak) => weak.upgrade(),
         };
+        // spec 044 FR33: then every environment the process keeps ([`interp::holder_of`]).
         let holder = compiling
             .into_iter()
             .chain(interp::recorded_session_envs())
-            .find(|e| interp::holds(&**e, f));
+            .find(|e| interp::holds(&**e, f))
+            .or_else(|| interp::holder_of(f));
         match holder {
             // (an interpreter of its own: the environment is not the bound session's to record)
             Some(e) => {
                 interp::with_interpreter_of(e, Some(f), |i| (run.take().expect("runs once"))(i))
             }
-            // SAFETY: as above.
-            None => interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
-                (run.take().expect("runs once"))(i)
-            }),
+            None => {
+                interp::log_no_holder("compiled code's call back", f);
+                // SAFETY: as above.
+                interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
+                    (run.take().expect("runs once"))(i)
+                })
+            }
         }
     }
 
