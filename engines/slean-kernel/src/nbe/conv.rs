@@ -1752,7 +1752,7 @@ mod tests {
         let nat = w.w.nat;
         let zero1 = w.st.intern_levels(&[LevelId::ZERO]);
         let zero3 = w.st.intern_levels(&[LevelId::ZERO; 3]);
-        let mut cst = |w: &mut Vk<'_>, s: &str, ls: LevelsId| {
+        let cst = |w: &mut Vk<'_>, s: &str, ls: LevelsId| {
             let n = w.st.mk_name_from_dotted(s);
             w.mk_const(n, ls)
         };
