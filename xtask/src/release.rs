@@ -1586,8 +1586,11 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// instance stays pending as Lean leaves it (the core's hygienic names, `FileMap.toPosition`'s
 /// matcher among them); 8 since the elaborator synthesizes an instance argument at the current
 /// `synthPendingDepth`, as Lean's `synthesizeInstMVarCore` does (an instance whose application
-/// resolves two levels of pending instances answers first).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 8;
+/// resolves two levels of pending instances answers first); 9 since the native elaborator solves
+/// the postponed universe constraints at each `universeConstraintsCheckpoint` Lean's elaborator
+/// runs (an application's end, `∀`, a `let` before its body), which orders some universes'
+/// `max` as Lean does (`max v u` where a core built before held `max u v`).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 9;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock

@@ -209,6 +209,9 @@ fn elab_let_go<C: ArenaCtx>(
     }
     let val = crate::elab::elab_term_go(chk, es, val_term, Some(ty))?;
     ensure_has_type(chk, val, Some(ty))?;
+    // `elabBindersEx binders …`, no binders: its `universeConstraintsCheckpoint` once the type and
+    // the value are elaborated, before the body is.
+    crate::elab::univ_checkpoint(chk)?;
     let ty_inst = inst(chk, ty);
     if crate::synth::is_class(chk, ty_inst)?.is_some() {
         return decline("let: a binding whose type is a class");
