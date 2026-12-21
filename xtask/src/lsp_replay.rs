@@ -46,6 +46,9 @@ pub const USAGE: &str =
       BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
+/// Lean's `LeanFileProgressKind.fatalError`: a range no worker processes any more.
+const FATAL: u64 = 2;
+
 /// A language server over standard input and output: JSON-RPC messages with `Content-Length`
 /// headers, read on a thread.
 pub(crate) struct Lsp {
@@ -229,7 +232,7 @@ impl Lsp {
 
     /// Waits until the file worker reports `uri` at `version` processed; the time it took and
     /// the last diagnostics published for that version.
-    fn processed(
+    pub(crate) fn processed(
         &mut self,
         uri: &str,
         version: u64,
@@ -246,6 +249,14 @@ impl Lsp {
                     if p["version"].as_u64().is_none_or(|w| w == version) {
                         diagnostics = p["diagnostics"].clone();
                     }
+                }
+                Some("$/lean/fileProgress")
+                    if p["textDocument"]["uri"] == uri
+                        && p["processing"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|r| r["kind"] == FATAL)) =>
+                {
+                    return Err(format!("{uri}: its worker crashed, or its header failed"));
                 }
                 Some("$/lean/fileProgress")
                     if p["textDocument"]["uri"] == uri
@@ -371,6 +382,12 @@ impl Lsp {
         let _ = self.child.kill();
         let _ = self.child.wait();
         Err("the server did not exit after `exit`".into())
+    }
+
+    /// Ends the server at once, as a client that crashed leaves it.
+    pub(crate) fn kill(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 
     pub(crate) fn stop(mut self) {

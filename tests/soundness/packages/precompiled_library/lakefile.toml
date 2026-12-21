@@ -1,0 +1,15 @@
+# A library whose modules `lean` loads as native code: `precompileModules` with a link argument, which
+# makes Lake link a shared library. Each `Lost`, `Chain` and `Nest` holds a program that a pass of the
+# executable compiler once miscompiled, and `Check<name>` asks `native_decide` for its wrong answer.
+name = "precompiled"
+defaultTargets = ["Native"]
+
+[[lean_lib]]
+name = "Native"
+roots = ["Lost", "Chain", "Nest"]
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckLost", "CheckChain", "CheckNest"]
