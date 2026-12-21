@@ -201,7 +201,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
             // local context holds them all (one whose body does not read it still shadows another
             // of its name: `x✝`). The check that built the exception is made again with a local
-            // for every binder ([`Vk::binder_var`]); a rejection is rare.
+            // for every binder ([`Vk::with_binder_var`]); a rejection is rare.
             self.holes_off = true;
             r = self.check_constant_inner(c);
             self.holes_off = false;

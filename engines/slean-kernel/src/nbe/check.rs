@@ -59,12 +59,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(t)
     }
 
-    /// The variable a check of the binder term `e`'s body (a `Lam` or `Pi`, its domain `d`) puts
-    /// for it: none when the body does not read it (the placeholder value, which no value the body
-    /// makes holds: an arrow's codomain and an unused binder's body are then the same value for
-    /// every binder, and no local is opened or closed), else a local of `d` opened for it (closed
-    /// by [`Vk::close_binder_var`]).
-    pub(super) fn binder_var(&mut self, e: ExprId, d: V) -> V {
+    /// Runs `f` with a binder variable for binder term `e` (a `Lam` or `Pi`, its domain `d`) open
+    /// for the entire duration of `f`, closing it unconditionally when `f` returns (on both `Ok`
+    /// and `Err`). When the body does not read the binder, passes the placeholder (`w.dummy`) so
+    /// no local is opened or closed.
+    ///
+    /// Scoped API prevents closing a binder variable before body type inference finishes, which
+    /// otherwise let inner binders of the same domain reuse the same canonical `FVar` (spec 014
+    /// FR20).
+    #[inline(always)]
+    pub(super) fn with_binder_var<T>(
+        &mut self,
+        e: ExprId,
+        d: V,
+        f: impl FnOnce(&mut Self, V) -> T,
+    ) -> T {
+        let x = self.open_binder_var(e, d);
+        let r = f(self, x);
+        if x != self.w.dummy {
+            self.close(x);
+        }
+        r
+    }
+
+    /// Private helper for [`Vk::with_binder_var`] and [`Vk::check_against_in`]'s telescope loop.
+    fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
         if !self.holes_off && !self.reads_binder(b, &bn) {
@@ -74,13 +93,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let x = self.open_local(d, V::NONE);
         self.note_binder(x, e);
         x
-    }
-
-    /// Closes what [`Vk::binder_var`] opened.
-    pub(super) fn close_binder_var(&mut self, x: V) {
-        if x != self.w.dummy {
-            self.close(x);
-        }
     }
 
     /// [`Vk::check_v`] of `v` by its form, not memoized.
@@ -314,7 +326,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     self.note_binder(x, e);
                     x
                 } else {
-                    self.binder_var(e, d)
+                    self.open_binder_var(e, d)
                 };
                 if x != self.w.dummy {
                     opened.push(x);
@@ -349,11 +361,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Err(err) = self.ensure_sort(s) {
             return self.type_expected_value(err, d);
         }
-        let x = self.binder_var(e, d);
-        let env2 = self.push(env, x);
-        let r = self.eval(b, env2, sub).and_then(|body| self.check_v(body));
-        self.close_binder_var(x);
-        let bt = r?;
+        let bt = self.with_binder_var(e, d, |k, x| {
+            let env2 = k.push(env, x);
+            let body = k.eval(b, env2, sub)?;
+            k.check_v(body)
+        })?;
         let open = self.open(d) || self.env_open(env);
         let p = self.intern(Node::new(Tag::PiTyped, open, e.0, env.0, sub.0, d.0));
         // A body type with no free variable is the type for every argument (as in `infer`).
@@ -378,19 +390,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Ok(u) => u,
             Err(err) => return self.type_expected_value(err, d),
         };
-        let x = self.binder_var(e, d);
-        let env2 = self.push(env, x);
         let body = self.ex(e).binder_body();
-        let r = self.eval(body, env2, sub).and_then(|bv| {
-            let s2 = self.check_v(bv)?;
-            Ok((bv, s2))
-        });
-        let r = r.and_then(|(bv, s2)| match self.ensure_sort(s2) {
-            Ok(w) => Ok(w),
-            Err(err) => self.type_expected_value(err, bv),
-        });
-        self.close_binder_var(x);
-        let w = r?;
+        let w = self.with_binder_var(e, d, |k, x| {
+            let env2 = k.push(env, x);
+            let bv = k.eval(body, env2, sub)?;
+            let s2 = k.check_v(bv)?;
+            match k.ensure_sort(s2) {
+                Ok(w) => Ok(w),
+                Err(err) => k.type_expected_value(err, bv),
+            }
+        })?;
         let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
         Ok(self.mk_sort(l))
     }
@@ -419,14 +428,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
             });
         }
-        let x = self.open_local(tv, vv);
-        let i = self.node(x).a as usize;
-        self.lctx[i].name = name;
-        self.lctx[i].bi = BinderInfo::Default;
-        let env2 = self.push(env, x);
-        let r = self.eval(b, env2, sub).and_then(|bv| self.check_v(bv));
-        self.close(x);
-        r
+        self.with_local(tv, vv, |k, x| {
+            let i = k.node(x).a as usize;
+            k.lctx[i].name = name;
+            k.lctx[i].bi = BinderInfo::Default;
+            let env2 = k.push(env, x);
+            let bv = k.eval(b, env2, sub)?;
+            k.check_v(bv)
+        })
     }
 
     /// `err`, or, for argument `i` of the application of `h` to `args` that does not fit the
