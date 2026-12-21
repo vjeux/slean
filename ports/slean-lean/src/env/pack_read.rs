@@ -1357,6 +1357,7 @@ struct Builder<'a> {
 }
 
 /// A subterm to visit, or a node to build from its subterms' objects ([`Builder::expr`]).
+#[derive(Clone, Copy)]
 enum ExprJob {
     Visit(u32),
     Build(u32, slean_term::ExprView),
@@ -1677,29 +1678,28 @@ impl Builder<'_> {
         }
         let (mut jobs, mut out) = std::mem::take(&mut self.scratch.0);
         jobs.push(ExprJob::Visit(id));
-        while let Some(job) = jobs.pop() {
+        'jobs: while let Some(job) = jobs.pop() {
             let (e, v) = match job {
-                ExprJob::Visit(e) => {
+                ExprJob::Visit(e) => 'leaf: {
                     if let Some(x) = self.m.exprs.get(e as usize) {
                         out.push(x);
-                        continue;
+                        continue 'jobs;
                     }
                     let v = self.tt.expr(e)?;
-                    let kids = match &v {
-                        V::App(f, a) => [Some(*f), Some(*a), None],
-                        V::Lam(_, t, b, _) | V::Pi(_, t, b, _) => [Some(*t), Some(*b), None],
-                        V::Let(_, t, val, b, _) => [Some(*t), Some(*val), Some(*b)],
-                        V::MData(_, x) | V::Proj(_, _, x) => [Some(*x), None, None],
-                        _ => [None, None, None],
-                    };
-                    if kids[0].is_some() {
-                        jobs.push(ExprJob::Build(e, v));
-                        for k in kids.iter().rev().flatten() {
-                            jobs.push(ExprJob::Visit(k.0));
+                    // The node's build, then its subterms' visits, the first on top.
+                    let (build, visit) = (ExprJob::Build(e, v), ExprJob::Visit);
+                    match v {
+                        V::App(f, a) => jobs.extend([build, visit(a.0), visit(f.0)]),
+                        V::Lam(_, t, b, _) | V::Pi(_, t, b, _) => {
+                            jobs.extend([build, visit(b.0), visit(t.0)])
                         }
-                        continue;
+                        V::Let(_, t, val, b, _) => {
+                            jobs.extend([build, visit(b.0), visit(val.0), visit(t.0)])
+                        }
+                        V::MData(_, x) | V::Proj(_, _, x) => jobs.extend([build, visit(x.0)]),
+                        _ => break 'leaf (e, v),
                     }
-                    (e, v)
+                    continue 'jobs;
                 }
                 ExprJob::Build(e, v) => (e, v),
             };
