@@ -1,5 +1,7 @@
 //! The memo maps of a worker: results by key, for a session.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use super::value::mix2;
 
 /// A memo map key.
@@ -80,6 +82,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     /// The value of `k`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(crate) fn get(&self, k: &K) -> Option<&V> {
         let h = k.hash32();
         let mut i = self.home(h);
@@ -103,6 +106,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     /// Sets the value of `k`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(crate) fn insert(&mut self, k: K, v: V) {
         if (self.len + 1) * 2 > self.slots.len() {
             if self.slots.len() >= MAX_SLOTS {
@@ -134,6 +138,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     /// Removes `k`'s entry, if any (spec 014 FR30: a region's entries go when it is rolled
     /// back): the entries after it in its run move back over the hole, so that every entry
     /// stays reachable from its home slot.
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(crate) fn remove(&mut self, k: &K) {
         let h = k.hash32();
         let mut i = self.home(h);
@@ -182,6 +187,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     /// Drops every entry, keeping the slots: those filled since the last time, if known, else
     /// all of them.
+    #[allow(clippy::indexing_slicing)] // the dirty list holds slots of this table
     fn clear_slots(&mut self) {
         if self.tracked {
             for &i in &self.filled {
@@ -204,6 +210,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
 
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn grow(&mut self) {
         let old = std::mem::take(&mut self.slots);
         let size = old.len() * 2;

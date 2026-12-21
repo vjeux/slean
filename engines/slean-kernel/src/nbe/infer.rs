@@ -1,6 +1,8 @@
 //! Type inference: the types of terms (in an environment of values) and of values, as
 //! values. Follows Lean 4's `infer_type_core` (lean4 `src/kernel/type_checker.cpp`, v4.36.0).
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -144,6 +146,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The type of a value.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn type_of(&mut self, v: V) -> R<V> {
         let m = self.memo(v).ty;
         if !m.is_none() {
@@ -220,6 +223,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// of an application from the type of its head). Pi closures are walked as chains of Pi
     /// terms, as in `infer_app`: only the type after the last argument is made a value, and
     /// no domain is evaluated.
+    #[allow(clippy::indexing_slicing)] // `i` runs below the arguments' length
     fn inst_args(&mut self, mut ft: V, xs: &[V]) -> R<V> {
         let mut i = 0;
         while i < xs.len() {
@@ -258,6 +262,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The type of the projection `s.i x`, where `x` has type `xt` (Lean's `infer_proj`).
+    #[allow(clippy::indexing_slicing)] // one constructor, checked above
     pub(super) fn proj_type(&mut self, s: NameId, idx: u32, x: V, xt: V) -> R<V> {
         let ty = self.whnf(xt)?;
         let Some((i_name, i_levels, nargs)) = self.const_head(ty) else {

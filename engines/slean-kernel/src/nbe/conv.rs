@@ -3,6 +3,8 @@
 //! `whnf_core`, proof irrelevance, lazy delta reduction by definitional height, then congruence,
 //! eta, structure eta, string literal expansion and unit-like types.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -486,6 +488,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// application of a constant whose type, past its arguments, is a sort (a type); or
     /// one whose type's head is a constant of a sort above `Prop` (data); or a local of
     /// such a type.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn statically_not_proof(&self, v: V) -> bool {
         match self.tag(v) {
             Tag::Sort | Tag::Pi | Tag::PiTyped | Tag::Nat | Tag::NatBig | Tag::Str => true,
@@ -1390,6 +1393,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `i` runs below both spines' lengths, checked equal
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
         let ta = self.args(t);
         let sa = self.args(s);
@@ -1526,6 +1530,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Whether term `e` (under binders whose types are `doms`, innermost last) is a
     /// proposition, judging by its head's declared type (nano-lean's `prop_type`).
+    #[allow(clippy::indexing_slicing)] // a position found in the list it indexes
     fn is_prop_type(&self, e: ExprId, doms: &mut smallvec::SmallVec<[ExprId; 16]>) -> bool {
         if let Shape::Pi(d, b) = self.ex(e).shape() {
             doms.push(d);
@@ -1573,6 +1578,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `is_def_eq_app`: same head and pairwise equal arguments.
+    #[allow(clippy::indexing_slicing)] // `i` runs below both spines' lengths, checked equal
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
         let (nt, ns) = (self.node(t), self.node(s));
         if nt.tag != Tag::App || ns.tag != Tag::App || nt.c != ns.c {
