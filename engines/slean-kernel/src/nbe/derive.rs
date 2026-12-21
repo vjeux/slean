@@ -59,7 +59,14 @@ pub(super) enum DNode {
     /// The reduct (a compiled template), or none when it is too large to instantiate.
     Leaf(Option<u32>),
     /// Split the value bound at `slot` by constructor: `branches[start..start + len]`.
-    Split { slot: u32, start: u32, len: u32 },
+    /// `may_be_prop` is true when the split inductive can live in `Prop`, so `fire` guards `whnf`
+    /// with `!is_prop(type_of(val))` (Lean v4.37 `src/kernel/inductive.h:109`, GitHub #25).
+    Split {
+        slot: u32,
+        start: u32,
+        len: u32,
+        may_be_prop: bool,
+    },
 }
 
 /// An operand of a compiled template: a value the instantiation leaves alone, a value
@@ -321,6 +328,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             n if n == nl + 1 => self.st.intern_levels(&lvls[1..]),
             _ => return Ok(self.dnode(leaf)),
         };
+        let may_be_prop = self.induct_may_be_prop(ind);
         if ind.ctors.len() > MAX_CTORS {
             return Ok(self.dnode(leaf));
         }
@@ -355,12 +363,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             slot: s as u32,
             start,
             len,
+            may_be_prop,
         }))
     }
 
     fn dnode(&mut self, n: DNode) -> u32 {
         self.derived.nodes.push(n);
         self.derived.nodes.len() as u32 - 1
+    }
+
+    /// True unless `ind`'s type manifestly lands in `Type _` (`Sort (Succ _)`) — i.e., `ind`
+    /// lives in `Prop` (`Sort 0`) or is sort-polymorphic (`Sort u` / `IMax` / `Max`), so `fire`
+    /// must guard `whnf` with `!is_prop(type_of(val))` (Lean v4.37 `src/kernel/inductive.h:109`).
+    fn induct_may_be_prop(&self, ind: &InductiveVal) -> bool {
+        let mut t = ind.cval.ty;
+        loop {
+            match self.ex(t).shape() {
+                Shape::Pi(_, b) | Shape::MData(_, b) => t = b,
+                Shape::Sort(l) => return !matches!(self.st.level_view(l), LevelView::Succ(_)),
+                _ => return true,
+            }
+        }
     }
 
     /// The value of slot `i`: its variable, or the constructor application it was split into.
@@ -397,7 +420,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     let Some(induct) = self.major_induct(rec) else {
                         return Ok(None);
                     };
-                    let m = self.whnf(m)?;
+                    let mt = self.type_of(m)?;
+                    let m = if self.is_prop(mt)? { m } else { self.whnf(m)? };
                     let mn = self.node(m);
                     if mn.tag == Tag::FVar {
                         let s = slots.iter().position(|s| s.fvar == m && s.split.is_none());
@@ -497,8 +521,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     // A rule that does not reduce the call is no use (and would loop).
                     return Ok((r != v).then_some(r));
                 }
-                DNode::Split { slot, start, len } => {
-                    let x = self.whnf(bind[slot as usize])?;
+                DNode::Split {
+                    slot,
+                    start,
+                    len,
+                    may_be_prop,
+                } => {
+                    let val = bind[slot as usize];
+                    let x = if may_be_prop {
+                        let vt = self.type_of(val)?;
+                        if self.is_prop(vt)? {
+                            val
+                        } else {
+                            self.whnf(val)?
+                        }
+                    } else {
+                        self.whnf(val)?
+                    };
                     let Some(b) = self.guard_match(x, start, len, &mut bind)? else {
                         return Ok(None);
                     };

@@ -445,7 +445,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if nargs < arity {
             return Ok(None);
         }
-        let major = self.whnf(self.arg(v, major_at))?;
+        let major_arg = self.arg(v, major_at);
+        let mt = self.type_of(major_arg)?;
+        let major = if self.is_prop(mt)? {
+            major_arg
+        } else {
+            self.whnf(major_arg)?
+        };
         let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
             return Ok(None);
         };
@@ -540,28 +546,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
-        // A query's terms are Lean's (spec 014 FR29): Lean v4.36.0's order (`inductive_reduce_rec`,
-        // src/kernel/inductive.h), the major premise reduced first, then structure eta for one
-        // that is not a literal. A check takes structure eta first, as Lean after lean4 PR #15351
-        // (the same result; a major without a weak head normal form reduces): its verdicts are
-        // Lean's (tests/elab/kernel_is_prop_issue's `Issue.controlSeed`, which Lean rejects, is
-        // accepted in the other order).
-        if !self.query
-            && self.tag(major) != Tag::Str
-            && let Some(induct) = self.major_induct(r)
-        {
-            major = self.ctor_when_structure(r, induct, major)?;
+        // spec 036 FR3: Lean v4.37.0 (`src/kernel/inductive.h:109`, GitHub #25): do not `whnf` a
+        // proof major premise before recursor reduction (`if (!is_prop(infer_type(major)))`), then
+        // apply structure eta for non-literals (`to_cnstr_when_structure`).
+        let mt = self.type_of(major)?;
+        if !self.is_prop(mt)? {
+            if self.debug {
+                self.debug_ctx.push("iota-major");
+            }
+            let mw = self.whnf(major);
+            if self.debug {
+                self.debug_ctx.pop();
+            }
+            major = mw?;
         }
-        if self.debug {
-            self.debug_ctx.push("iota-major");
-        }
-        let mw = self.whnf(major);
-        if self.debug {
-            self.debug_ctx.pop();
-        }
-        major = mw?;
-        if self.query
-            && !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
+        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
             && let Some(induct) = self.major_induct(r)
         {
             major = self.ctor_when_structure(r, induct, major)?;

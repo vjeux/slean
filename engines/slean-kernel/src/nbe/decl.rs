@@ -2371,6 +2371,212 @@ mod tests {
         assert!(eq(rhs, lhs));
     }
 
+    /// spec 036 FR3: Lean v4.37's `!is_prop(infer_type(major))` guard before `whnf(major)` in
+    /// recursor reduction (`src/kernel/inductive.h:109`, GitHub #25): for a non-K,
+    /// non-structure-eta (recursive) `Prop` inductive `R` eliminating into `Sort u` (like `Acc`),
+    /// a `Prop` `abbrev` major premise `r0 := R.mk True.intro` is NOT unfolded to `R.mk` by
+    /// `reduce_ind_rec` OR by derived rules (`derive::fire` after `HOT = 32` calls), whereas a
+    /// direct constructor major `R.mk True.intro` still reduces.
+    #[test]
+    fn a_prop_major_premise_is_not_unfolded_by_recursor_reduction() {
+        use slean_term::decl::{
+            ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
+            ReducibilityHints,
+        };
+        let store = slean_term::Store::new();
+        let (decls, f_r0, f_ctor, e_btrue) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let (t_true, t_bool, t_r) = (n(&mut b, "True"), n(&mut b, "Bool"), n(&mut b, "R"));
+            let (intro, bfalse, btrue, rmk, rrec) = (
+                sub(&mut b, t_true, "intro"),
+                sub(&mut b, t_bool, "false"),
+                sub(&mut b, t_bool, "true"),
+                sub(&mut b, t_r, "mk"),
+                sub(&mut b, t_r, "rec"),
+            );
+            let (nr0, nf, nh, nt, nmotive, nminor, nu) = (
+                n(&mut b, "r0"),
+                n(&mut b, "f"),
+                n(&mut b, "h"),
+                n(&mut b, "t"),
+                n(&mut b, "motive"),
+                n(&mut b, "minor"),
+                n(&mut b, "u"),
+            );
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
+            let (e_true, e_intro, e_bool, e_btrue, e_r, e_rmk) = (
+                c(&mut b, t_true),
+                c(&mut b, intro),
+                c(&mut b, t_bool),
+                c(&mut b, btrue),
+                c(&mut b, t_r),
+                c(&mut b, rmk),
+            );
+            let d = BinderInfo::Default;
+            let mk_ty = b.mk_pi(nh, e_true, e_r, d);
+            let lu = b.mk_param(nu);
+            let sort_u = b.mk_sort(lu);
+            let motive_ty = b.mk_pi(nt, e_r, sort_u, d);
+            let minor_ty = {
+                let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+                let mk_h = b.mk_app(e_rmk, v0);
+                let body = b.mk_app(v1, mk_h);
+                b.mk_pi(nh, e_true, body, d)
+            };
+            let rec_ty = {
+                let (v0, v2) = (b.mk_bvar(0), b.mk_bvar(2));
+                let body = b.mk_app(v2, v0);
+                let tail = b.mk_pi(nt, e_r, body, d);
+                let r = b.mk_pi(nminor, minor_ty, tail, d);
+                b.mk_pi(nmotive, motive_ty, r, BinderInfo::Implicit)
+            };
+            let rule_rhs = {
+                let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+                let body = b.mk_app(v1, v0);
+                let l3 = b.mk_lam(nh, e_true, body, d);
+                let l2 = b.mk_lam(nminor, minor_ty, l3, d);
+                b.mk_lam(nmotive, motive_ty, l2, BinderInfo::Implicit)
+            };
+            let ones = b.intern_levels(&[one]);
+            let e_rec = b.mk_const(rrec, ones);
+            let motive = b.mk_lam(nt, e_r, e_bool, d);
+            let minor = b.mk_lam(nh, e_true, e_btrue, d);
+            let f_ty = b.mk_pi(nh, e_r, e_bool, d);
+            let f_val = {
+                let v0 = b.mk_bvar(0);
+                let body = b.mk_apps(e_rec, &[motive, minor, v0]);
+                b.mk_lam(nh, e_r, body, d)
+            };
+            let r0_val = b.mk_app(e_rmk, e_intro);
+            let cval = |name, level_params, ty| ConstantVal {
+                name,
+                level_params,
+                ty,
+            };
+            let decls = vec![
+                ExportDecl::Constant(ConstantInfo::Induct(InductiveVal {
+                    cval: cval(t_true, vec![], prop),
+                    num_params: 0,
+                    num_indices: 0,
+                    all: vec![t_true],
+                    ctors: vec![intro],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(intro, vec![], e_true),
+                    induct: t_true,
+                    cidx: 0,
+                    num_params: 0,
+                    num_fields: 0,
+                    is_unsafe: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Induct(InductiveVal {
+                    cval: cval(t_bool, vec![], ty),
+                    num_params: 0,
+                    num_indices: 0,
+                    all: vec![t_bool],
+                    ctors: vec![bfalse, btrue],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(bfalse, vec![], e_bool),
+                    induct: t_bool,
+                    cidx: 0,
+                    num_params: 0,
+                    num_fields: 0,
+                    is_unsafe: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(btrue, vec![], e_bool),
+                    induct: t_bool,
+                    cidx: 1,
+                    num_params: 0,
+                    num_fields: 0,
+                    is_unsafe: false,
+                })),
+                // Recursive `Prop` inductive (like `Acc`): non-K and no structure eta.
+                ExportDecl::Constant(ConstantInfo::Induct(InductiveVal {
+                    cval: cval(t_r, vec![], prop),
+                    num_params: 0,
+                    num_indices: 0,
+                    all: vec![t_r],
+                    ctors: vec![rmk],
+                    num_nested: 0,
+                    is_rec: true,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(rmk, vec![], mk_ty),
+                    induct: t_r,
+                    cidx: 0,
+                    num_params: 0,
+                    num_fields: 1,
+                    is_unsafe: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Rec(RecursorVal {
+                    cval: cval(rrec, vec![nu], rec_ty),
+                    all: vec![t_r],
+                    num_params: 0,
+                    num_indices: 0,
+                    num_motives: 1,
+                    num_minors: 1,
+                    rules: vec![RecursorRule {
+                        ctor: rmk,
+                        nfields: 1,
+                        rhs: rule_rhs,
+                    }],
+                    k: false,
+                    is_unsafe: false,
+                })),
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(nr0, vec![], e_r),
+                    value: r0_val,
+                    hints: ReducibilityHints::Abbrev,
+                    safety: DefinitionSafety::Safe,
+                    all: vec![nr0],
+                })),
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(nf, vec![], f_ty),
+                    value: f_val,
+                    hints: ReducibilityHints::Regular(1),
+                    safety: DefinitionSafety::Safe,
+                    all: vec![nf],
+                })),
+            ];
+            let (e_f, e_r0) = (c(&mut b, nf), c(&mut b, nr0));
+            let f_r0 = b.mk_app(e_f, e_r0);
+            let f_ctor = b.mk_app(e_f, r0_val);
+            (decls, f_r0, f_ctor, e_btrue)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut eq = |a: ExprId, b: ExprId| {
+            let (a, b) = (
+                w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
+                w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
+            );
+            w.def_eq(a, b).expect("no failure")
+        };
+        // Exercise both direct `reduce_ind_rec` and derived-rule `derive::fire` (`HOT = 32`).
+        for _ in 0..40 {
+            assert!(eq(f_ctor, e_btrue));
+            assert!(!eq(f_r0, e_btrue));
+            assert!(!eq(e_btrue, f_r0));
+        }
+    }
+
     /// spec 014 FR31: a theorem whose value has another type is rejected with Lean's
     /// `declTypeMismatch` and the value's type read back. A program can match on that exception:
     /// Lean v4.37's tests/elab/12520_1 does. `bad : False := True.intro` gives `True`, inferred by
