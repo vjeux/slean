@@ -1507,6 +1507,31 @@ fn an_array_reads_panic_path_is_cold() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 047 FR15, FR16: a hash's slot (`(h &&& 31).toNat`, as `PersistentHashMap.insertAux`
+/// computes it) is boxed without the test of its top bit (FR15: no call of
+/// `lean_big_usize_to_nat`), and compared with an array's size as the two numbers, the comparison
+/// branched on its flags (FR16: no `setb`, `0F 92`, materializing it after boxing both).
+#[test]
+fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
+    let src = "@[noinline] def Tpkg.slot (es : Array Nat) (h : USize) : Nat :=\n\
+               \x20 let j := (h &&& 31).toNat\n\
+               \x20 if j < es.size then j + 1 else 0\n";
+    let (dir, exe) = module_object_of("natfacts", src);
+    let f = "lp_tpkg_Tpkg_slot";
+    for slow in ["lean_big_usize_to_nat", "lean_nat_big_lt"] {
+        assert!(
+            relocation_offsets(&exe, f, slow).is_empty(),
+            "{f}: a call of {slow}"
+        );
+    }
+    let code = function_code(&exe, f);
+    assert!(
+        !code.windows(2).any(|w| w == [0x0f, 0x92]),
+        "{f}: the comparison's flag materialized"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR27: `Int` products and negations of small integers are compiled inline: their
 /// functions call neither `lean_int_mul` nor `lean_int_neg`, only the big-integer fallbacks
 /// (`lean_int_big_mul`, `lean_int_big_neg`) on their cold paths.

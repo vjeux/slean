@@ -3544,6 +3544,54 @@ impl Translator<'_, '_> {
         }
     }
 
+    /// spec 047 FR15: whether the 64-bit value `v` has its top bit clear (it is at most
+    /// `LEAN_MAX_SMALL_NAT`), as the instructions making it show: a non-negative constant, a mask
+    /// with such a value (Cranelift's `band_imm_u` is a constant and a `band`), a right shift by a
+    /// constant amount of at least one, a zero extension.
+    pub(super) fn top_bit_clear(&self, v: ir::Value) -> bool {
+        self.top_bit_clear_at(v, 4)
+    }
+
+    fn top_bit_clear_at(&self, v: ir::Value, depth: u32) -> bool {
+        use ir::{InstructionData as I, Opcode as O};
+        let dfg = &self.b.func.dfg;
+        let ir::ValueDef::Result(inst, 0) = dfg.value_def(v) else {
+            return false;
+        };
+        let constant = |x: ir::Value| match dfg.value_def(x) {
+            ir::ValueDef::Result(i, 0) => match dfg.insts[i] {
+                I::UnaryImm {
+                    opcode: O::Iconst,
+                    imm,
+                } => Some(imm.bits()),
+                _ => None,
+            },
+            _ => None,
+        };
+        match dfg.insts[inst] {
+            I::UnaryImm {
+                opcode: O::Iconst,
+                imm,
+            } => imm.bits() >= 0,
+            I::Unary {
+                opcode: O::Uextend, ..
+            } => true,
+            I::Binary {
+                opcode: O::Band,
+                args,
+            } => {
+                depth > 0
+                    && (self.top_bit_clear_at(args[0], depth - 1)
+                        || self.top_bit_clear_at(args[1], depth - 1))
+            }
+            I::Binary {
+                opcode: O::Ushr,
+                args,
+            } => constant(args[1]).is_some_and(|c| c & 63 != 0),
+            _ => false,
+        }
+    }
+
     /// spec 015 FR63: emits `f`'s code as part of a cold path: every block it creates is cold
     /// too. A cold block's `lean_inc` (`lean_array_get_panic`'s default value's) made blocks of
     /// its own, not cold, so the call after it was laid out in the hot code.

@@ -457,6 +457,11 @@ impl Translator<'_, '_> {
         v
     }
 
+    /// Whether this code boxed `v` from a number ([`Self::box_usize_small`]): a scalar.
+    fn boxed_here(&self, v: ir::Value) -> bool {
+        self.facts.unboxed.contains_key(&v)
+    }
+
     /// The number the boxed small `Nat` `v` holds: the value this code boxed it from (spec 015
     /// FR49), else `v >> 1`.
     pub(super) fn unbox_small(&mut self, v: ir::Value) -> ir::Value {
@@ -572,6 +577,10 @@ impl Translator<'_, '_> {
 
     /// `lean_usize_to_nat`.
     fn usize_to_nat(&mut self, n: ir::Value) -> ir::Value {
+        // spec 047 FR15: a number known small (`h &&& 31`) is boxed without the test.
+        if self.top_bit_clear(n) {
+            return self.box_usize_small(n);
+        }
         // `n <= LEAN_MAX_SMALL_NAT` (`i64::MAX`): its top bit is clear.
         let small = self
             .b
@@ -618,7 +627,9 @@ impl Translator<'_, '_> {
         self.nat_binop_known(a, b, false, ty, slow_name, fast)
     }
 
-    /// [`Self::nat_binop`], only `fast` when both operands are known scalars (spec 047 FR3).
+    /// [`Self::nat_binop`], only `fast` when both operands are known scalars: by the IR's facts
+    /// (spec 047 FR3), or boxed by this code from their numbers (spec 047 FR16: `USize.toNat`'s
+    /// result, an array's size).
     fn nat_binop_known(
         &mut self,
         a: ir::Value,
@@ -628,7 +639,7 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
-        if scalars {
+        if scalars || self.boxed_here(a) && self.boxed_here(b) {
             return fast(self, a, b);
         }
         let both = self.b.ins().band(a, b);
@@ -973,6 +984,11 @@ impl Translator<'_, '_> {
         slow: &str,
         scalars: bool,
     ) -> ir::Value {
+        // spec 047 FR16: two numbers this code boxed compare as the numbers themselves (no box made
+        // for the comparison: an array's size was boxed only to be compared).
+        if let (Some(&x), Some(&y)) = (self.facts.unboxed.get(&a), self.facts.unboxed.get(&b)) {
+            return self.b.ins().icmp(cc, x, y);
+        }
         // Boxed small numbers compare like the numbers.
         self.nat_binop_known(a, b, scalars, types::I8, slow, |t, a, b| {
             t.b.ins().icmp(cc, a, b)
