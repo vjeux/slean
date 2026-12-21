@@ -29,6 +29,7 @@ mod elab_linter_registries;
 mod elab_parse_imports_fast;
 mod elab_proof_cache;
 mod elab_scoped;
+mod env_core_m;
 mod env_fs_view;
 mod env_lazy_import;
 mod env_native_slean;
