@@ -539,7 +539,7 @@ pub fn may_cut(
     }
     log(&format!(
         "{lean_file}: cut off ({} reads, through {})",
-        reads.reads.len(),
+        reads.n_reads,
         through.join(", ")
     ));
     closure_fp(&modules, outs.iter().map(|(_, now)| now))

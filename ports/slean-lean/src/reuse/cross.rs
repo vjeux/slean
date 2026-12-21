@@ -518,22 +518,17 @@ pub fn file_changed(reads: &ReadsList) -> Option<&str> {
 
 pub fn conflict(reads: &ReadsList, changed: &Changed) -> Option<Read> {
     if reads.poisoned.is_some() {
-        return reads
-            .reads
-            .iter()
-            .copied()
-            .find(|r| slean_record::import_reads::poison_reason(r).is_some());
+        return Some(Read::Volatile);
     }
-    reads.reads.iter().copied().find(|r| {
-        !matches!(
-            r,
-            Read::Source
-                | Read::Position
-                | Read::Option { .. }
-                | Read::FreshIdBase
-                | Read::TcCache { .. }
-                // Kept by what the run saw of each file ([`file_changed`]).
-                | Read::IoFile { .. }
-        ) && crate::reuse::fast::conflicts(r, changed)
-    })
+    reads.conflict(
+        changed.consts.iter().map(|(&n, &p)| (n, p)),
+        changed.const_set,
+        |e| {
+            changed
+                .exts
+                .get(&e)
+                .map(|k| k.as_ref().map(|k| k.iter().copied().collect()))
+        },
+        |e| changed.positional.contains(&e),
+    )
 }
