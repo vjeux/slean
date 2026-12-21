@@ -187,6 +187,7 @@ fn verdict(e: Exit) -> &'static str {
         Exit::Code(2) => "declined",
         Exit::Timeout => "timeout",
         Exit::Memory => "memory",
+        Exit::Deadlock => "deadlock",
         _ => "error",
     }
 }

@@ -541,7 +541,7 @@ fn verdict(exit: Exit) -> Verdict {
         Exit::Code(0) => Verdict::Accepted,
         Exit::Code(1) => Verdict::Rejected,
         Exit::Code(2) => Verdict::Declined,
-        Exit::Timeout | Exit::Memory => Verdict::Timeout,
+        Exit::Timeout | Exit::Memory | Exit::Deadlock => Verdict::Timeout,
         _ => Verdict::Error,
     }
 }
@@ -1646,7 +1646,8 @@ pub fn reference_padding_count(ctx: &Ctx) -> u64 {
 /// such a failure was cached and served as a permanent fail until `--rerun`).
 fn transient(is_slean: bool, r: &ScriptRun) -> bool {
     is_slean
-        && !matches!(r.exit, Exit::Timeout | Exit::Memory | Exit::Code(0))
+        && !r.exit.limit()
+        && r.exit != Exit::Code(0)
         && r.produced.as_deref().is_none_or(|p| p.trim().is_empty())
         && r.usage.user_s < 0.5
 }
@@ -1852,8 +1853,11 @@ fn run_script_once(
         usage: o.usage,
         produced,
         log: match stacks {
-            Some(s) if o.exit == Exit::Timeout => {
-                format!("{log_tail}\n--- the stacks of its processes at the timeout ---\n{s}")
+            Some(s) if matches!(o.exit, Exit::Timeout | Exit::Deadlock) => {
+                format!(
+                    "{log_tail}\n--- {}: the stacks of its processes ---\n{s}",
+                    o.exit
+                )
             }
             _ => log_tail,
         },
