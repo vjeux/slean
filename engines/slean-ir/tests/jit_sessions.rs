@@ -413,6 +413,85 @@ fn compiled_codes_call_back_records_no_environment_as_the_sessions() {
     drop(jit);
 }
 
+/// The test's declarations (`decls`, or none) as an environment of identity `(id, 0)`, its shared
+/// copies the same: environments whose identities differ, as a session's import and a base's do.
+struct IdEnv {
+    id: usize,
+    decls: Decls,
+}
+
+impl IdEnv {
+    fn new(id: usize, decls: HashMap<Name, Arc<Decl>>) -> IdEnv {
+        IdEnv {
+            id,
+            decls: Decls {
+                decls,
+                codes: Mutex::new(HashMap::new()),
+            },
+        }
+    }
+}
+
+impl Env for IdEnv {
+    fn code(&self, f: FnId) -> Option<Arc<Code>> {
+        self.decls.code(f)
+    }
+    fn symbol_stem(&self, f: &Name) -> String {
+        self.decls.symbol_stem(f)
+    }
+    fn export_name(&self, f: &Name) -> Option<String> {
+        self.decls.export_name(f)
+    }
+    fn has_init_attr(&self, f: &Name) -> bool {
+        self.decls.has_init_attr(f)
+    }
+    fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+        self.decls.regular_init_fn_name(f)
+    }
+    fn sorry_dep(&self, f: &Name) -> Option<Name> {
+        self.decls.sorry_dep(f)
+    }
+    fn main_returns_uint32(&self) -> bool {
+        false
+    }
+    fn identity(&self) -> (usize, usize) {
+        (self.id, 0)
+    }
+    fn closure_ctx(&self) -> (Obj, Obj) {
+        (abi::lean_box(0), abi::lean_box(0))
+    }
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
+        Some(Arc::new(IdEnv::new(self.id, self.decls.decls.clone())))
+    }
+}
+
+/// spec 044 FR34: a session's import environment answers compiled code's call back for a
+/// declaration of its imports after the session's interpreter ran at top level on an environment
+/// lacking it, which became the session's: a session extending an import base had the base's
+/// environment become its own after its import recorded the extension, and a cold in-process Lake
+/// build of Mathlib v4.37 aborted on `unknown declaration 'Mathlib.Linter.declTypeLinter._lam_0._boxed'`.
+#[test]
+fn a_sessions_import_environment_answers_its_call_backs() {
+    setup();
+    let f = intern(&Name::from_dotted("Test.f"));
+    bind(52);
+    // The session's import, which holds `Test.f`.
+    let import: Arc<dyn Env> = Arc::new(IdEnv::new(5201, decls()));
+    slean_ir::interp::note_bound_session_env(&import);
+    // Its interpreter then runs at top level on an environment without it (a base's).
+    let other: Arc<dyn Env> = Arc::new(IdEnv::new(5202, HashMap::new()));
+    slean_ir::interp::with_interpreter(other, None, |_| ());
+    let session = slean_ir::interp::session_env().map(|e| e.identity());
+    let holder = slean_ir::interp::holder_of(f).map(|e| e.identity());
+    bind(0);
+    assert_eq!(
+        session,
+        Some((5202, 0)),
+        "the session's environment lacks it"
+    );
+    assert_eq!(holder, Some((5201, 0)), "its import holds it");
+}
+
 /// The test's declarations as an environment registered for the process (`register_env`, its
 /// number `.0`): a stub closure made on it carries that number, and runs on it.
 struct Registered(AtomicUsize, Decls);
