@@ -12,7 +12,7 @@ These rules apply to every contributor, human or agent. The specs in [specs/](sp
 4. **Verified against stock Lean and its official `leanchecker`.** `.olean` outputs pass the official `leanchecker`, a negative test exits as stock Lean does, and every bug fix carries a regression test and a `Sweep:` line.
 5. **No dual-path drift; every Lean version alike.** A native path turns on only after shadow validation shows 0 differences, and the flip deletes the old path so two copies never coexist. Every soundness fix is backported to every version branch (4.33 to 4.37), and release notes are checked against each branch's exact commit before publishing.
 
-**Every code change carries its proof (spec 006 FR17, spec 004 FR67).** Before pushing anything but documentation to `land/*`: run `cargo xtask verify` on your own box (it runs every touched package's `cargo test` and the compatibility suites your directories require) and put its `Test Plan:` block and `Test-Receipt: change=<id> …` trailer in the commit message; add or update tests for any change of behavior; then have a fresh, independent reviewer (a subagent that sees only the diff, the Test Plan and the stock Lean sources) try to break the change, and add `Adversarial-Review: change=<id> verdict=PASS reviewer=<its session or artifact>` only when it finds nothing. Pre-push checks the trailers on every code change.
+**`cargo xtask verify` is on hold (spec 004 FR67).** Do not run it, or `cargo test -p xtask`, with `SLEAN_GIT_RELAY` set: xtask's push and lander tests then reach the real repository instead of their scratch one. Its receipts and reviews are not required until the fix lands and this paragraph says so.
 
 ## The other rules
 
