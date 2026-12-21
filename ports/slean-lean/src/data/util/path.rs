@@ -228,13 +228,15 @@ pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
     fp(&add_extension(&p, ext.as_str()))
 }
 fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
-    let base = std::path::Path::new(base_str);
-    let d = join(base_str, pkg);
-    let d_path = std::path::Path::new(&d);
-    if crate::env::fs_view::is_dir(d_path) {
+    // spec 044 FR8: resolve relative search-path entries (and empty `""` entries) against the bound
+    // session's working directory before querying `fs_view`, `package_holds_root`, or `part_holder`.
+    let base_cow = crate::env::fs_view::resolve_path(std::path::Path::new(base_str));
+    let base = base_cow.as_ref();
+    let d_path = base.join(pkg);
+    if crate::env::fs_view::is_dir(&d_path) {
         return true;
     }
-    let f = add_extension(&d, ext);
+    let f = add_extension(&d_path.to_string_lossy(), ext);
     let f_path = std::path::Path::new(&f);
     if crate::env::fs_view::exists(f_path) {
         return true;
@@ -289,7 +291,11 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
         RwLock::new(None);
 
     let pkg = root_string(m);
-    if !slean_pack::mem_store::is_enabled()
+    let all_abs = sp
+        .iter()
+        .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
+    if all_abs
+        && !slean_pack::mem_store::is_enabled()
         && let Some(e_since) = crate::env::fs_view::current_epoch()
     {
         let k = root_cache_key(sp, ext, &pkg);
