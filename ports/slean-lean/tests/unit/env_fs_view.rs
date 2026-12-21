@@ -346,3 +346,114 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
         let _ = std::fs::remove_dir_all(&root);
     });
 }
+
+/// spec 044 FR22: 64 concurrent in-process sessions sharing a 61-entry search path must not
+/// invalidate each other's `fs_view::dir`, `package_packs`, or `find_root` snapshots (no single
+/// `Epoch { session, import }` overwrite thrashing), while a later import still observes a newly
+/// added shadowing root directory.
+#[test]
+fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    use lean_types::{List, ListApi as _, OptionApi as _};
+    use std::sync::{Arc, Barrier};
+
+    let root = scratch("concurrent-64");
+    let mut sp_paths = Vec::with_capacity(61);
+    for i in 0..61 {
+        let d = root.join(format!("pkg_{i:02}"));
+        std::fs::create_dir_all(&d).unwrap();
+        sp_paths.push(d);
+    }
+    let target_dir = sp_paths[60].join("TargetPkg");
+    std::fs::create_dir_all(&target_dir).unwrap();
+    put(&target_dir.join("Foo.olean"), b"olean");
+
+    let sp_paths = Arc::new(sp_paths);
+    let barrier = Arc::new(Barrier::new(64));
+
+    // Warm once so all 64 sessions start concurrently and hit the shared clock watermark.
+    let mut handles = Vec::with_capacity(64);
+    let stats_before = slean_lean::env::fs_view::dir_stat_count();
+    for _ in 0..64 {
+        let sp_paths = sp_paths.clone();
+        let barrier = barrier.clone();
+        handles.push(std::thread::spawn(move || {
+            in_session(|| {
+                begin_import_in((*sp_paths).clone());
+                // All 64 sessions begin their imports before querying simultaneously so any
+                // single-session `Epoch` slot would thrash 100% of calls across all 64 threads.
+                barrier.wait();
+                let sp = List::from_vec(
+                    sp_paths
+                        .iter()
+                        .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())))
+                        .collect(),
+                );
+                let ext = LString::new("olean");
+                let m = Name::str(
+                    Name::str(Name::anonymous(), LString::new("TargetPkg")),
+                    LString::new("Foo"),
+                );
+                let expected = sp_paths[60]
+                    .join("TargetPkg/Foo.olean")
+                    .to_str()
+                    .unwrap()
+                    .to_owned();
+                let target_file = sp_paths[60].join("TargetPkg/Foo.olean");
+                for _ in 0..200 {
+                    assert!(exists(&target_file));
+                    assert!(slean_lean::env::fs_view::is_dir(
+                        &sp_paths[60].join("TargetPkg")
+                    ));
+                    assert!(slean_lean::env::pack_read::package_packs(&sp_paths[0]).is_empty());
+                    let found =
+                        slean_lean::data::util::path::find_with_ext(sp.clone(), &ext, m.clone())
+                            .unwrap();
+                    let got = found.get().expect("found TargetPkg").to_string();
+                    assert_eq!(got.as_str(), expected);
+                }
+            });
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    let stats_after = slean_lean::env::fs_view::dir_stat_count();
+    let delta = stats_after.saturating_sub(stats_before);
+    // 64 sessions * 200 iters * 61 dirs would trigger ~780,000+ stats under epoch thrashing;
+    // with `IMPORT_CLOCK` + `ROOT_CACHE`, every directory is stated at most ~1-2x per burst.
+    assert!(
+        delta < 2_500,
+        "expected bounded dir stats across 64 concurrent sessions, got {delta}"
+    );
+
+    // Verify invalidation: adding a shadowing `TargetPkg` in entry 0 is seen by the next import.
+    let shadow_dir = sp_paths[0].join("TargetPkg");
+    std::fs::create_dir_all(&shadow_dir).unwrap();
+    put(&shadow_dir.join("Foo.olean"), b"shadow");
+    in_session(|| {
+        begin_import_in((*sp_paths).clone());
+        let sp = List::from_vec(
+            sp_paths
+                .iter()
+                .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())))
+                .collect(),
+        );
+        let ext = LString::new("olean");
+        let m = Name::str(
+            Name::str(Name::anonymous(), LString::new("TargetPkg")),
+            LString::new("Foo"),
+        );
+        let found = slean_lean::data::util::path::find_with_ext(sp, &ext, m).unwrap();
+        let got = found.get().expect("found shadowed TargetPkg").to_string();
+        assert_eq!(
+            got.as_str(),
+            sp_paths[0].join("TargetPkg/Foo.olean").to_str().unwrap(),
+            "next import must observe newly created shadowing root in entry 0"
+        );
+    });
+
+    let _ = std::fs::remove_dir_all(&root);
+}
