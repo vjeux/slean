@@ -502,6 +502,29 @@ mod muxed {
     }
 
     static POOL: Mutex<Option<Pool>> = Mutex::new(None);
+
+    /// Whether this build's `lean` has the worker: slean-driver runs `--lake-worker` with slean's
+    /// runtime on Linux only. Elsewhere each module runs in a `lean` of its own from the start,
+    /// as when a worker declines. GitHub #2: on macOS every `lake build` asked a worker of a `lean`
+    /// that has none, which printed its usage.
+    const WORKERS: bool = cfg!(target_os = "linux");
+
+    #[cfg(test)]
+    mod tests {
+        /// spec 031 FR66: a `lean` that is no worker (one that answers anything but `ready`:
+        /// nothing, its usage, `unsupported`) leaves each module to a `lean` of its own; off Linux
+        /// none is asked (GitHub #2).
+        #[test]
+        fn a_lean_that_is_no_worker_runs_each_module_by_itself() {
+            assert_eq!(super::WORKERS, cfg!(target_os = "linux"));
+            for not_a_worker in ["true", "echo", "/nonexistent/lean"] {
+                assert!(
+                    super::start(not_a_worker, &[], 64, 1).is_none(),
+                    "{not_a_worker}"
+                );
+            }
+        }
+    }
     static ROOM: Condvar = Condvar::new();
 
     fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -555,6 +578,9 @@ mod muxed {
         max_workers: usize,
         at_once: usize,
     ) -> Option<(Arc<Muxed>, u64)> {
+        if !WORKERS {
+            return None;
+        }
         let mut g = lock(&POOL);
         loop {
             let pool = g.get_or_insert_with(Pool::default);
