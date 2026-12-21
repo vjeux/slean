@@ -298,8 +298,8 @@ impl Session {
     }
 
     /// spec 044 FR7: the session's standard stream `i` (0 input, 1 output, 2 error) reads from or
-    /// writes to `fd`, through a C stream of its own; what it writes reaches `fd` once
-    /// [`Session::flush_streams`] ran.
+    /// writes to `fd`, through a C stream of its own; what it writes to its output reaches `fd` once
+    /// [`Session::flush_streams`] ran, what it writes to its error at once.
     #[cfg(unix)]
     pub fn capture(&self, i: usize, fd: std::os::fd::OwnedFd) -> std::io::Result<()> {
         use std::os::fd::IntoRawFd as _;
@@ -314,6 +314,11 @@ impl Session {
                 let e = std::io::Error::last_os_error();
                 libc::close(raw);
                 return Err(e);
+            }
+            // The session's standard error is unbuffered, as C's `stderr` is: what it prints
+            // (`dbg_trace`, `IO.eprintln`) reaches the client before the session's next output.
+            if i == 2 {
+                libc::setvbuf(f, std::ptr::null_mut(), libc::_IONBF, 0);
             }
             let stream = crate::io::stream_of_file(f);
             self.set_stream(i, stream);
