@@ -1,5 +1,5 @@
 //! Port of Lake's `Lake.Build.Job.Register` (`src/lake/Lake/Build/Job/Register.lean`): renewing
-//! jobs and registering them with the build (`BuildContext.registeredJobs`, field 4: an
+//! jobs and registering them with the build (`BuildContext.registeredJobs`, [`REGISTERED_JOBS`]: an
 //! `IO.Ref (Array OpaqueJob)`), and `ensureJob`, which turns a `FetchM` failure into a failed job.
 //!
 //! `FetchM` ports take the index build function, the current package, the call stack, the store
@@ -11,6 +11,14 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::InhabitedApi;
+
+/// `BuildContext.registeredJobs`'s field index: `BuildContext extends BuildConfig, Context` with
+/// `leanTrace`, `leanIncludeDirs`, then `registeredJobs` (Lake v4.36's `Lake/Build/Context.lean`;
+/// v4.34 and earlier have no `leanIncludeDirs`, so it is 3 there). Every port reaching the
+/// registered jobs reads it here, so that a merge into another Lean version's branch carries the
+/// name, not the number: lean-4.34.1's plan jobs read main's 4 and every second `lake build`
+/// crashed (Dec 20).
+pub(crate) const REGISTERED_JOBS: usize = 4;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -85,7 +93,7 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
     .finish();
     // spec 031 FR112: the plan keeps the jobs registered outside the root package.
     crate::plan::jobs::saw_register(&job);
-    let jobs = ctx.ctor().expect("a BuildContext").field(4);
+    let jobs = ctx.ctor().expect("a BuildContext").field(REGISTERED_JOBS);
     let arr = st_ref_take_r(jobs);
     let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
     let _ = st_ref_put_r(jobs, arr.into_obj());
@@ -332,7 +340,11 @@ pub fn register_job_m(
     let s = lean_obj::Shared::new;
     let (js, bs, ps, ls) = (s(job), s(bind.clone()), s(pure), s(lift.into_obj()));
     let k = Closure::from_fn(1, move |args| {
-        let jobs = args[0].ctor().expect("a BuildContext").field(4).clone();
+        let jobs = args[0]
+            .ctor()
+            .expect("a BuildContext")
+            .field(REGISTERED_JOBS)
+            .clone();
         let j = s(js.get().clone());
         let push = Closure::from_fn(1, move |a| {
             let opaque = crate::build::job_basic::to_opaque(j.get().clone());
@@ -353,4 +365,44 @@ pub fn register_job_m(
     })
     .into_obj();
     Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), build.into_obj(), k])
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 031 FR112: the ports reach the build's registered jobs at the field the vendored
+    /// Lake's `BuildContext` gives them (its parents first, then its fields in order).
+    #[test]
+    fn the_registered_jobs_field_is_the_vendored_lake_s() {
+        assert_eq!(super::REGISTERED_JOBS, registered_jobs_index());
+    }
+
+    /// `registeredJobs`'s index in `stdlib`'s `Lake/Build/Context.lean`.
+    fn registered_jobs_index() -> usize {
+        let src = include_str!("../../../../stdlib/src/lake/Lake/Build/Context.lean");
+        let head = "public structure BuildContext extends ";
+        let start = src.find(head).expect("BuildContext");
+        let rest = &src[start + head.len()..];
+        let (parents, body) = rest.split_once(" where").expect("its fields");
+        let mut i = parents.split(',').count();
+        for line in body.lines().skip(1) {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with("--") || t.starts_with("/-") || t.starts_with("-/") {
+                continue;
+            }
+            if !line.starts_with("  ") {
+                break;
+            }
+            let Some((name, _)) = t.split_once(" :") else {
+                continue;
+            };
+            if name.contains(' ') {
+                continue;
+            }
+            if name == "registeredJobs" {
+                return i;
+            }
+            i += 1;
+        }
+        panic!("BuildContext has no registeredJobs field")
+    }
 }
