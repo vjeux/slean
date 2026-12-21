@@ -170,7 +170,8 @@ pub fn section_hash(bytes: &[u8]) -> [u8; 32] {
 }
 
 /// The most bytes of a section [`section_hash`] hashes on one thread: past it, the two subtrees
-/// BLAKE3's tree splits it into are hashed on threads of their own, down to subtrees of at most
+/// BLAKE3's tree splits it into are hashed side by side (the left one on a helper the process's
+/// thread budget lends, spec 010 FR58, else after the right one), down to subtrees of at most
 /// this many bytes, and their chaining values merged (`blake3::hazmat`): the same hash, a
 /// package pack's 2.4 GB expression section in a tenth of the time.
 const HASH_LEAF: usize = 64 << 20;
@@ -188,17 +189,13 @@ fn hash_cut(bytes: &[u8], leaf: usize) -> [u8; 32] {
 }
 
 /// The chaining values of two sibling subtrees (each its bytes and their offset in the input),
-/// the left one on a thread of its own.
+/// the left one on a helper the process's thread budget lends if it has one.
 fn subtrees(
     l: (&[u8], u64),
     r: (&[u8], u64),
     leaf: usize,
 ) -> (blake3::hazmat::ChainingValue, blake3::hazmat::ChainingValue) {
-    std::thread::scope(|s| {
-        let left = s.spawn(|| subtree(l.0, l.1, leaf));
-        let right = subtree(r.0, r.1, leaf);
-        (left.join().expect("a hashing thread"), right)
-    })
+    slean_base::concurrency::join(|| subtree(l.0, l.1, leaf), || subtree(r.0, r.1, leaf))
 }
 
 /// The chaining value of the subtree `bytes`, at offset `at` of the input.
