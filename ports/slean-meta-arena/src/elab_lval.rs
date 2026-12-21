@@ -114,7 +114,7 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
                 levels, info_idx, ..
             } => (levels.as_deref(), *info_idx),
         };
-        let (e, target) = resolve_lval(chk, es, f, lval, has_args)?;
+        let (e, target) = resolve_lval(chk, es, f, lval, has_args, ref_slot)?;
         let (head, all) = match target {
             LValTarget::ProjFn {
                 path,
@@ -155,13 +155,15 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
 }
 
 /// `resolveLVal` / `resolveLValLoop`: the access on `e`'s type, after its implicit arguments, the
-/// type's head definition unfolded while the access does not resolve.
+/// type's head definition unfolded while the access does not resolve. `cur_ref` is the reference
+/// Lean's elaboration has there (the application's syntax, `elabAppFn`'s).
 fn resolve_lval<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     e: ExprId,
     lval: &LValSel,
     has_args: bool,
+    cur_ref: u32,
 ) -> R<(ExprId, LValTarget)> {
     let (key, ref_idx) = match lval {
         LValSel::Field { name, ref_idx, .. } => (LValKey::Field(*name), *ref_idx),
@@ -170,7 +172,7 @@ fn resolve_lval<C: ArenaCtx>(
     let mut e = e;
     let mut ty = infer::infer_type(chk, e)?;
     loop {
-        let (e1, t1) = consume_implicits(chk, es, e, ty, has_args, ref_idx)?;
+        let (e1, t1) = consume_implicits(chk, es, e, ty, has_args, ref_idx, cur_ref)?;
         // `tryPostponeIfMVar` / `isMVarApp`: the full elaborator postpones or applies default
         // instances.
         let t1 = inst(chk, t1);
@@ -196,7 +198,9 @@ fn resolve_lval<C: ArenaCtx>(
 
 /// `consumeImplicits`: `whnfCore` of the type, then an argument for each leading implicit
 /// (strict-implicit too when the application has arguments) or instance-implicit parameter, with
-/// the error context Lean registers for it at the access (`ref_idx`).
+/// the error context Lean registers for it at the access (`ref_idx`, `lval.getRef`); an instance
+/// left pending is registered at the current reference (`cur_ref`: `mkInstMVar`'s
+/// `registerSyntheticMVarWithCurrentRef`).
 fn consume_implicits<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -204,6 +208,7 @@ fn consume_implicits<C: ArenaCtx>(
     mut ty: ExprId,
     has_args: bool,
     ref_idx: u32,
+    cur_ref: u32,
 ) -> R<(ExprId, ExprId)> {
     loop {
         ty = chk.whnf_core(ty, false, false)?;
@@ -239,7 +244,7 @@ fn consume_implicits<C: ArenaCtx>(
                     lctx,
                     0,
                 );
-                crate::elab::mk_inst_mvar_pending(chk, es, m, ref_idx)?;
+                crate::elab::mk_inst_mvar_pending(chk, es, m, cur_ref)?;
                 // `registerMVarErrorImplicitArgInfo`, with the application it makes.
                 let app = chk.st.mk_app(e, m);
                 es.push_err(ElabErrInfo::ImplicitArg {

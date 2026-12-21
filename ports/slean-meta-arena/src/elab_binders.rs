@@ -11,8 +11,9 @@
 //! it, as Lean's elaborator does. It declines: a binder whose type is a class (a local instance
 //! of the body's type class resolution), a binder type still holding metavariables at the end
 //! (Lean reports them through the error contexts `registerFailedToInferBinderTypeInfo` makes), a
-//! metavariable made under the binders still unassigned at the end (`elimMVarDeps` would make a
-//! delayed assignment), and a body whose type needs a coercion.
+//! metavariable made under the binders still unassigned at the end other than a pending instance
+//! (which `elimMVarDeps` abstracts, as Lean's `mkLambdaFVars` does), and a body whose type needs a
+//! coercion.
 
 use crate::elab::{ElabState, ElabTerm, ensure_has_type, ensure_is_type};
 use crate::{ArenaCtx, Checker, decline, inst};
@@ -64,7 +65,6 @@ fn elab_fun_go<C: ArenaCtx>(
     if !blocks && expects_implicit_lambda(chk, expected_ty)? {
         return decline("fun: an expected type Lean opens with implicit lambdas");
     }
-    let insts = es.inst_mvar_count();
     let mut xs = Vec::with_capacity(binders.len());
     for b in binders {
         // `elabType binderView.type`, in the previous binders' context.
@@ -94,7 +94,7 @@ fn elab_fun_go<C: ArenaCtx>(
     }
     let e = crate::elab::elab_term_go(chk, es, body, expected_ty)?;
     ensure_has_type(chk, e, expected_ty)?;
-    let e = close_binders(chk, es, &xs, e, insts)?;
+    let e = close_binders(chk, es, &xs, e)?;
     crate::synth::mk_lambda_fvars(chk, &xs, e, false)
 }
 
@@ -136,7 +136,6 @@ fn elab_forall_go<C: ArenaCtx>(
     binders: &[FunBinder],
     body: &ElabTerm,
 ) -> R<ExprId> {
-    let insts = es.inst_mvar_count();
     let mut xs = Vec::with_capacity(binders.len());
     for b in binders {
         let ty = elab_type(chk, es, &b.ty)?;
@@ -159,7 +158,7 @@ fn elab_forall_go<C: ArenaCtx>(
     }
     // `elabType term`.
     let e = elab_type(chk, es, body)?;
-    let e = close_binders(chk, es, &xs, e, insts)?;
+    let e = close_binders(chk, es, &xs, e)?;
     crate::synth::mk_forall_fvars(chk, &xs, e)
 }
 
@@ -244,10 +243,9 @@ fn elab_let_go<C: ArenaCtx>(
     if expects_implicit_lambda(chk, expected_ty)? {
         return decline("let: a body Lean would open with implicit lambdas");
     }
-    let body_insts = es.inst_mvar_count();
     let body_e = crate::elab::elab_term_go(chk, es, body_term, expected_ty)?;
     ensure_has_type(chk, body_e, expected_ty)?;
-    let body_e = close_binders(chk, es, &[x], body_e, body_insts)?;
+    let body_e = close_binders(chk, es, &[x], body_e)?;
     // `mkLetFVars #[x] body (usedLetOnly := false) (generalizeNondepLet := false)`.
     let ty_i = inst(chk, ty);
     let ty_final = crate::assign::head_beta(chk, ty_i);
@@ -258,15 +256,13 @@ fn elab_let_go<C: ArenaCtx>(
 
 /// What `mkLambdaFVars` / `mkForallFVars` needs of the binders `xs` and the term `e` under them:
 /// binder types without metavariables (Lean reports them through the error contexts
-/// `registerFailedToInferBinderTypeInfo` makes), and no metavariable made under the binders
-/// left unassigned (`elimMVarDeps` would replace it); an instance pending there is synthesized
-/// now (see [`elab_fun`]).
+/// `registerFailedToInferBinderTypeInfo` makes), and no metavariable made under the binders left
+/// unassigned but pending instances, which `elimMVarDeps` abstracts over the binders.
 fn close_binders<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     xs: &[ExprId],
     e: ExprId,
-    insts: usize,
 ) -> R<ExprId> {
     // `mkLambdaFVars` / `mkForallFVars` instantiate as `elimMVarDeps` does: the assigned
     // expression metavariables, not the universe ones, which Meta's later `inferType` normalizes
@@ -282,17 +278,14 @@ fn close_binders<C: ArenaCtx>(
     let pending = open_mvars(chk, xs, e);
     if !pending.is_empty() {
         // An instance still pending under the binders reaches Lean's `mkLambdaFVars` unassigned:
-        // `elimMVarDeps` abstracts it over the binders (an auxiliary metavariable, one name of
-        // the generator) and its synthesis assigns it later, which ends in the instance its
-        // synthesis finds now, its type being known.
-        crate::elab::synthesize_inst_mvars_fixpoint(chk, es, insts)?;
-        e = crate::elim_inst(chk, e);
-        if !open_mvars(chk, xs, e).is_empty() {
+        // `elimMVarDeps` replaces it by an auxiliary metavariable made outside them, applied to
+        // the binders it depends on (`?m := ?n xs`), and Lean's next `synthesizeSyntheticMVars`
+        // synthesizes `?m` through that value (`isDefEq (?n xs) inst`). Any other metavariable
+        // left there is one Lean reports or solves later: declined.
+        if pending.iter().any(|&m| !es.is_pending_inst(m)) {
             return decline("binders: a metavariable under the binders left unassigned");
         }
-        for _ in &pending {
-            chk.ctx.mctx_mut().skip_name();
-        }
+        e = crate::assign::elim_mvar_deps(chk, xs, e)?;
     }
     Ok(e)
 }

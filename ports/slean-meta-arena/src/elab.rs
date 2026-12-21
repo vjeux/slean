@@ -457,6 +457,9 @@ pub struct ElabState {
     /// in the order Lean registers them: a literal's (`mkInstMVar`), dot notation's, and each
     /// application's own instance arguments its `synthesizeAppInstMVars` does not assign.
     pending: Vec<PendingInst>,
+    /// The pending instances a synthesis pass here assigned (Lean's `synthesizeSyntheticMVars`
+    /// drops them from its pending list): not registered for Lean.
+    pending_done: crate::FxHashSet<ExprId>,
     /// Set while an operator tree's own operand (`binop%`/`unop%`, which `Op.toTree`'s `go`
     /// takes into the same tree) is elaborated: that operand's tree is its parent's.
     op_child: bool,
@@ -495,6 +498,7 @@ impl ElabState {
             inst_resolved: Vec::new(),
             inst_failed: Vec::new(),
             pending: Vec::new(),
+            pending_done: crate::FxHashSet::default(),
             op_child: false,
             infos: Vec::new(),
             info_stack: Vec::new(),
@@ -515,6 +519,7 @@ impl ElabState {
             inst_resolved: Vec::new(),
             inst_failed: Vec::new(),
             pending: Vec::new(),
+            pending_done: crate::FxHashSet::default(),
             op_child: false,
             infos: Vec::new(),
             info_stack: Vec::new(),
@@ -540,58 +545,24 @@ impl ElabState {
         let mut out = Vec::new();
         for err in std::mem::take(&mut self.errs) {
             match err {
-                // An instance still pending (a literal's, dot notation's or an application's
-                // argument), though possibly through another metavariable now (`checkAssignment`'s `mkAuxMVar` assigns `?inst := ?inst'` when
-                // a term created before a binder takes it): that one is registered, as Lean's
-                // `synthesizeInstMVarCore` reaches it through the assigned value.
-                // Closing a binder the literal was under abstracts it over the binder
-                // (`elimMVarDeps`: `?inst := ?n x`): `?n`, an instance of type `∀ x, OfNat α n`,
-                // is what is left, which Lean's `synthesizeInstMVarCore` assigns through
-                // `isDefEq (?n x) inst`.
-                ElabErrInfo::PendingInst { mvar, slot } => {
-                    let now = inst(chk, mvar);
-                    if matches!(chk.st.expr_view(now), ExprView::MVar(_)) {
-                        out.push(ElabErrInfo::PendingInst { mvar: now, slot });
-                        continue;
-                    }
-                    if let Some(head) = abstracted_mvar(chk, now) {
-                        out.push(ElabErrInfo::PendingInst { mvar: head, slot });
-                        continue;
-                    }
-                    // Any other value with a metavariable left is one Lean's synthesis would
-                    // still assign through `isDefEq`, which no registration here reaches.
-                    if chk.st.expr(now).has_expr_mvar() {
-                        return decline("elab: a pending instance is a term with metavariables");
-                    }
-                }
-                // `logUnassignedUsingErrorInfos` reports an error context whose metavariable's
-                // value still holds a pending one (`getMVars` of the assigned value), with that
-                // metavariable's own goal: one assigned a term with a metavariable (closing a
-                // binder abstracts it, `?m := ?n x`) cannot be registered here.
-                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ImplicitArg { mvar, .. }
-                    if inst(chk, mvar) != mvar && {
-                        let now = inst(chk, mvar);
-                        chk.st.expr(now).has_expr_mvar()
-                    } =>
-                {
-                    return decline(
-                        "elab: an error context's metavariable is assigned a term with metavariables",
-                    );
-                }
-                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
-                    if inst(chk, mvar) == mvar {
-                        out.push(err);
-                    }
-                }
+                // Each error context and pending instance goes to Lean under its own metavariable,
+                // assigned since or not, as Lean registered it: the engine's metavariables are
+                // all declared there with their assignments (`write_back`). Lean's
+                // `synthesizeSyntheticMVars` runs `synthesizeInstMVarCore` on a pending instance a
+                // unification assigned since (an instance synthesized for its type, unified with
+                // the value: `?n x` where closing a binder abstracted it, `elimMVarDeps`), and
+                // `logUnassignedUsingErrorInfos` reports an error context whose value still has a
+                // metavariable. A pending instance a synthesis pass here assigned is no longer in
+                // Lean's list.
+                ElabErrInfo::PendingInst { mvar, .. } if self.pending_done.contains(&mvar) => {}
                 ElabErrInfo::ImplicitArg { mvar, slot, app } => {
-                    if inst(chk, mvar) == mvar {
-                        out.push(ElabErrInfo::ImplicitArg {
-                            mvar,
-                            slot,
-                            app: inst(chk, app),
-                        });
-                    }
+                    out.push(ElabErrInfo::ImplicitArg {
+                        mvar,
+                        slot,
+                        app: inst(chk, app),
+                    });
                 }
+                other => out.push(other),
             }
         }
         Ok(out)
@@ -647,6 +618,12 @@ impl ElabState {
     /// after).
     pub(crate) fn pending_count(&self) -> usize {
         self.pending.len()
+    }
+
+    /// Whether `m` is an instance left pending for Lean ([`ElabState::pending`]) that no synthesis
+    /// pass here has assigned.
+    pub(crate) fn is_pending_inst(&self, m: ExprId) -> bool {
+        !self.pending_done.contains(&m) && self.pending.iter().any(|p| p.mvar == m)
     }
 
     /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
@@ -921,7 +898,6 @@ pub fn elab_term<C: ArenaCtx>(
                 );
             }
         }
-        synthesize_assigned_pending(chk, &mut es)?;
         let errs = es.take_errs(chk)?;
         Ok(ElabOut {
             expr: e,
@@ -1573,19 +1549,6 @@ fn elab_term_inner<C: ArenaCtx>(
             elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)
         }
     }
-}
-
-/// `?n` when `e` is `?n x₁ … xₖ` (k ≥ 1, local variables): a metavariable `elimMVarDeps`
-/// abstracted over the binders it was under.
-fn abstracted_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<ExprId> {
-    let mut head = e;
-    while let ExprView::App(f, a) = chk.st.expr_view(head) {
-        if !matches!(chk.st.expr_view(a), ExprView::FVar(_)) {
-            return None;
-        }
-        head = f;
-    }
-    (head != e && matches!(chk.st.expr_view(head), ExprView::MVar(_))).then_some(head)
 }
 
 /// `elabAndAddNewArg`'s expected type for an argument: `fType`'s domain as it stands, taken
@@ -3064,6 +3027,7 @@ fn try_synthesize_inst_at<C: ArenaCtx>(
         let r = C::synth_inst_mvar_core(chk, target)?;
         if r == crate::InstSynth::Assigned && unassigned_target_mvar(chk, target).is_none() {
             es.inst_resolved[i] = true;
+            es.pending_done.insert(m);
             return Ok(true);
         }
         es.inst_failed[i] = r == crate::InstSynth::Failed;
@@ -3087,6 +3051,7 @@ fn try_synthesize_inst_at<C: ArenaCtx>(
         let val = inst(chk, probe);
         if defeq::is_def_eq(chk, old_val, val)? {
             es.inst_resolved[i] = true;
+            es.pending_done.insert(m);
             return Ok(true);
         }
         chk.ctx.mctx_mut().rollback(cp);
@@ -3188,25 +3153,6 @@ pub(crate) fn mk_inst_mvar_pending<C: ArenaCtx>(
     Ok(())
 }
 
-/// The pending instance arguments a unification assigned since their application's end (an outer
-/// instance's answer unified with the class application they are arguments of: `WP x α Pred
-/// EPosts`'s `[Assertion Pred]`, Std/WP/Monad/Lemmas.lean): Lean's next `synthesizeSyntheticMVars`
-/// still runs `synthesizeInstMVarCore` on each (an instance synthesized for its type, unified with
-/// its value), whose answer later searches find in the cache. Their registration no longer reaches
-/// Lean (the encoding is the value): synthesized here, at the term's end.
-fn synthesize_assigned_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &mut ElabState) -> R<()> {
-    for k in 0..es.pending.len() {
-        let p = es.pending[k];
-        if let Some(i) = p.arg
-            && !es.inst_resolved[i]
-            && unassigned_target_mvar(chk, p.mvar).is_none()
-        {
-            try_synthesize_inst_at(chk, es, i)?;
-        }
-    }
-    Ok(())
-}
-
 /// Whether the pending instance `es.pending[k]` is assigned now.
 fn pending_resolved<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &ElabState, k: usize) -> bool {
     let p = es.pending[k];
@@ -3271,7 +3217,10 @@ fn synthesize_pending_range<C: ArenaCtx>(
                     if let Some(target) = unassigned_target_mvar(chk, p.mvar) {
                         C::synth_inst_mvar(chk, target)?;
                     }
-                    progress |= unassigned_target_mvar(chk, p.mvar).is_none();
+                    if unassigned_target_mvar(chk, p.mvar).is_none() {
+                        es.pending_done.insert(p.mvar);
+                        progress = true;
+                    }
                 }
             }
         }
