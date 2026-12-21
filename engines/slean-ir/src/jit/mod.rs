@@ -97,6 +97,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_int_big_le",
     "lean_int_big_lt",
     "lean_int_big_sub",
+    "lean_internal_panic",
     "lean_mark_persistent",
     "lean_mk_string_unchecked",
     "lean_nat_big_add",
@@ -127,7 +128,6 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "slean_aot_sessions",
     "slean_ir_add_heartbeats",
     "slean_ir_rt_stack_escape",
-    "slean_ir_throw",
 ];
 
 /// The functions that batches of hot code compile now, on any thread: a batch leaves out those
@@ -901,6 +901,9 @@ pub struct Jit {
     /// spec 015 FR2: an object's helper charging several heartbeats ([`Jit::heartbeats_helper`]),
     /// once a function needs it, and whether defined yet.
     hb_helper: Option<(FuncId, bool)>,
+    /// spec 015 FR54: an object's helper raising an interpreter error ([`Jit::throw_helper`]),
+    /// once a function needs it, and whether defined yet.
+    throw_helper: Option<(FuncId, bool)>,
     /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
     /// declared where a function first needs one, and whether defined yet.
     tail_helpers: HashMap<usize, (FuncId, bool)>,
@@ -1273,6 +1276,7 @@ impl Jit {
             counts_runs: quick,
             counter: None,
             hb_helper: None,
+            throw_helper: None,
             tail_helpers: HashMap::new(),
             mv: HashMap::new(),
             mv_returns: None,
@@ -1719,6 +1723,48 @@ impl Jit {
         })?;
         self.hb_helper = Some((id, true));
         Ok(self.funcs.get("lean_add_heartbeats").copied())
+    }
+
+    /// spec 015 FR54: an object's helper raising the interpreter error its message names
+    /// ([`Translator::throw_body`]): one per object, local to it, so that an object with an error
+    /// path (an `unreachable`, an unknown declaration) links with a runtime alone (an executable's
+    /// shim, built as a library, with slean's static runtime).
+    fn throw_helper(&mut self) -> Result<FuncId, String> {
+        if let Some((id, _)) = self.throw_helper {
+            return Ok(id);
+        }
+        let sig = self.throw_signature();
+        let id = self
+            .m()
+            .declare_function("_slean_throw", Linkage::Local, &sig)
+            .map_err(|e| format!("_slean_throw: {e}"))?;
+        self.throw_helper = Some((id, false));
+        Ok(id)
+    }
+
+    /// The message (a C string) and its length.
+    fn throw_signature(&self) -> ir::Signature {
+        let mut sig = self.m_ref().make_signature();
+        sig.params.push(AbiParam::new(types::I64));
+        sig.params.push(AbiParam::new(types::I64));
+        sig
+    }
+
+    /// spec 015 FR54: defines the object's throw helper if a function declared it, before the
+    /// object is finished; the symbol of `slean_ir_throw` it names, which the object must import
+    /// weakly.
+    pub(super) fn define_throw_helper(&mut self) -> Result<Option<FuncId>, String> {
+        let Some((id, false)) = self.throw_helper else {
+            return Ok(None);
+        };
+        let sig = self.throw_signature();
+        let name = Name::from_dotted("_slean_throw");
+        aot::define_with(self, id, sig, &name, |t, params| {
+            t.throw_body(params[0], params[1]);
+            Ok(())
+        })?;
+        self.throw_helper = Some((id, true));
+        Ok(self.funcs.get("slean_ir_throw").copied())
     }
 
     /// spec 046 FR10: the unit's helper applying a closure in tail position to `n` arguments
@@ -2521,6 +2567,41 @@ impl Translator<'_, '_> {
         self.b.ins().return_(&[]);
     }
 
+    /// spec 015 FR54: the body of an object's helper raising the interpreter error `msg` (a C
+    /// string of `len` bytes): `slean_ir_throw` when the process has it (slean's binaries and
+    /// `libleanshared`, where an interpreter catches it; a weak reference, null elsewhere), else
+    /// the runtime's panic with the message (`lean_internal_panic`), as a program with no
+    /// interpreter ends.
+    fn throw_body(&mut self, msg: ir::Value, len: ir::Value) {
+        let mut sig = self.jit.m_ref().make_signature();
+        sig.params.push(AbiParam::new(types::I64));
+        sig.params.push(AbiParam::new(types::I64));
+        let throw = match self.jit.funcs.get("slean_ir_throw") {
+            Some(&id) => id,
+            None => {
+                let id = self
+                    .jit
+                    .m()
+                    .declare_function("slean_ir_throw", Linkage::Import, &sig)
+                    .unwrap_or_else(|e| interp::throw(format!("slean_ir_throw: {e}")));
+                self.jit.funcs.insert("slean_ir_throw".to_string(), id);
+                id
+            }
+        };
+        let throw = self.func_ref(throw);
+        let addr = self.b.ins().func_addr(types::I64, throw);
+        let raise = self.b.create_block();
+        let panic = self.b.create_block();
+        self.b.ins().brif(addr, raise, &[], panic, &[]);
+        self.b.switch_to_block(raise);
+        let sig = self.b.import_signature(sig);
+        self.b.ins().call_indirect(sig, addr, &[msg, len]);
+        self.b.ins().return_(&[]);
+        self.b.switch_to_block(panic);
+        self.c_call("lean_internal_panic", &[types::I64], types::INVALID, &[msg]);
+        self.b.ins().return_(&[]);
+    }
+
     fn rt(&mut self, name: &str) -> ir::FuncRef {
         let id = self.jit.rt[name];
         self.func_ref(id)
@@ -2590,8 +2671,8 @@ impl Translator<'_, '_> {
     }
 
     /// Raises the interpreter error `msg`: through the helper `slean_ir_rt_throw` just in time
-    /// (the message stays in memory for the code's lifetime), through `slean_ir_throw` (which the
-    /// process exports) in object files. An executable has no interpreter to raise it (its C code
+    /// (the message stays in memory for the code's lifetime), through the object's helper in
+    /// object files ([`Jit::throw_helper`]). An executable has no interpreter to raise it (its C code
     /// would not link): its module is not compiled, `msg` the error (spec 017 DEC-10).
     fn throw_in_object(&mut self, msg: &str) -> Result<(), String> {
         if self.jit.executable() {
@@ -2606,12 +2687,10 @@ impl Translator<'_, '_> {
         }
         let data = self.jit.cstring(msg)?;
         let p = self.data_addr(data);
-        self.c_call(
-            "slean_ir_throw",
-            &[types::I64, types::I64],
-            types::INVALID,
-            &[p, len],
-        );
+        // spec 015 FR54: through the object's helper, which names `slean_ir_throw` weakly.
+        let helper = self.jit.throw_helper()?;
+        let f = self.func_ref(helper);
+        self.b.ins().call(f, &[p, len]);
         Ok(())
     }
 
@@ -4759,10 +4838,11 @@ mod runtime_import_tests {
         "lean_string_utf8_next_fast",
     ];
 
-    /// The C names object code imports weakly (spec 015 FR2): slean's runtime has them, Lean's
-    /// does not, where the code falls back on entries it has ([`Jit::heartbeats_helper`]); so
-    /// they are in no list of what every runtime must provide.
-    const WEAK: &[&str] = &["lean_add_heartbeats"];
+    /// The C names object code imports weakly (spec 015 FR2, FR54): slean's runtime or binaries
+    /// have them, Lean's runtime (or slean's static one) does not, where the code falls back on
+    /// entries it has ([`Jit::heartbeats_helper`], [`Jit::throw_helper`]); so they are in no list
+    /// of what every runtime must provide.
+    const WEAK: &[&str] = &["lean_add_heartbeats", "slean_ir_throw"];
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
     /// runtime's panic for `unreachable`, which its static link binds, as for Lean's C backend's

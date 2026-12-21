@@ -555,6 +555,72 @@ fn a_box_made_before_a_case_unboxes_in_its_alternatives() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR54: a library's object with an error path (here an `unreachable`, `nomatch` on
+/// `Empty`) raises it through its own helper, which names `slean_ir_throw` weakly and falls back on
+/// the runtime's `lean_internal_panic`: an executable's shim, built as a library, links with
+/// slean's static runtime alone, which has no `slean_ir_throw` (the reference was strong, an
+/// undefined symbol there).
+#[test]
+fn a_librarys_object_raises_through_a_weak_reference() {
+    use object::{Object, ObjectSymbol};
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-throw-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write(
+        "Tpkg/U.lean",
+        "@[noinline] def Tpkg.absurd (e : Empty) : Nat := nomatch e\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let name = slean_ir::name::Name::from_dotted("Tpkg.U");
+    let env =
+        slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env.module_infos().unwrap().pop().unwrap();
+    let library = dir.join("U.lib.o");
+    slean_ir::jit::aot::compile_module(
+        std::sync::Arc::new(env),
+        std::sync::Arc::new(info),
+        &library,
+    )
+    .unwrap();
+    let bytes = std::fs::read(&library).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let throw: Vec<_> = file
+        .symbols()
+        .filter(|s| s.name() == Ok("slean_ir_throw"))
+        .collect();
+    assert!(
+        !throw.is_empty(),
+        "the object raises its unreachable's error"
+    );
+    assert!(
+        throw.iter().all(|s| s.is_undefined() && s.is_weak()),
+        "slean_ir_throw is named weakly"
+    );
+    assert!(
+        names_symbol(&library, "lean_internal_panic"),
+        "the object falls back on the runtime's panic"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.

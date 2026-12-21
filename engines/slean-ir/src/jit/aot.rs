@@ -839,6 +839,7 @@ fn compile_module_with(
         counts_runs: false,
         counter: None,
         hb_helper: None,
+        throw_helper: None,
         tail_helpers: HashMap::new(),
         mv: HashMap::new(),
         mv_returns: None,
@@ -1190,6 +1191,7 @@ fn compile_module_with(
         main_fn(&mut jit, &info)?;
     }
     let add_heartbeats = jit.define_heartbeats_helper()?;
+    let throw = jit.define_throw_helper()?;
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
     };
@@ -1202,6 +1204,12 @@ fn compile_module_with(
     // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
     // null there, where the object's helper charges one heartbeat at a time.
     if let Some(id) = add_heartbeats {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
+    // spec 015 FR54: `slean_ir_throw`, which slean's static runtime lacks, weakly: null there,
+    // where the object's helper panics with the message.
+    if let Some(id) = throw {
         let s = product.function_symbol(id);
         product.object.symbol_mut(s).weak = true;
     }
