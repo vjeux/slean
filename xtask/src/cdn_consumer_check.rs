@@ -130,6 +130,22 @@ pub fn judge(
             .collect::<Vec<_>>()
             .join("; ")
     };
+    // A dependency the first build compiled is one the channel did not serve: the check is of the
+    // CDN's replay, so a build that compiled Mathlib instead (slean falls back to building when the
+    // CDN cannot be reached, FR5) fails here, whatever became of it.
+    let deps: Vec<&str> = first
+        .1
+        .lines()
+        .filter_map(built_module)
+        .filter(|m| *m != "Probe")
+        .collect();
+    if let Some(m) = deps.first() {
+        return Err(format!(
+            "the CDN served nothing: the first lake build compiled {} dependency module(s), {m} first{}",
+            deps.len(),
+            if first.0 { "" } else { ", and failed" }
+        ));
+    }
     if !first.0 || first.1.contains('✖') {
         return Err(format!("the first lake build failed: {}", failed(&first.1)));
     }
@@ -150,6 +166,12 @@ pub fn judge(
         ));
     }
     Ok(())
+}
+
+/// The module a Lake progress line says was built (`✔ [3/9] Built Mathlib.Order.Basic (1.2s)`).
+fn built_module(line: &str) -> Option<&str> {
+    let rest = line.split_once("] Built ")?.1;
+    Some(rest.split_once(" (").map_or(rest, |(m, _)| m).trim())
 }
 
 /// The project's lakefile: Mathlib at `tag`, and the probe's library.
@@ -328,5 +350,36 @@ mod tests {
                 .unwrap_err()
                 .contains("did not print true")
         );
+    }
+
+    /// spec 035 FR30: a first build that compiled a dependency fails the check, as the channel
+    /// served nothing (v4.37.0 on a box where the channel was not installed: Mathlib built from
+    /// source, then aborted on a linter's `_boxed`), whether that build then passed or failed.
+    #[test]
+    fn a_first_build_that_compiles_a_dependency_fails_the_check() {
+        let ok = |s: &str| (true, s.to_string());
+        let noop = ok("Build completed successfully (1309 jobs).");
+        let yes = ok("true\n");
+        let from_source = ok(
+            "✔ [479/1309] Built Batteries.Tactic.Trans (1.2s)\n✔ [481/1309] Built Mathlib.Tactic.Eqns (421ms)\n⚠ [1307/1309] Built Probe (840ms)\nBuild completed successfully (1309 jobs).",
+        );
+        let e = judge(&from_source, &noop, &yes).unwrap_err();
+        assert!(
+            e.contains("the CDN served nothing")
+                && e.contains("2 dependency module(s), Batteries.Tactic.Trans first"),
+            "{e}"
+        );
+        let aborted = (
+            false,
+            "✔ [871/1309] Built Batteries.Tactic.Exact (92ms)\nterminate called".to_string(),
+        );
+        assert!(
+            judge(&aborted, &noop, &yes)
+                .unwrap_err()
+                .ends_with("and failed")
+        );
+        let replayed =
+            ok("⚠ [1307/1309] Built Probe (840ms)\nBuild completed successfully (1309 jobs).");
+        assert!(judge(&replayed, &noop, &yes).is_ok());
     }
 }
