@@ -28,10 +28,26 @@ pub fn run(root: &Path) -> Result<(), String> {
     // crate's frontend), the smoke check's builds and runs yield the CPU: this thread, and so every
     // process it starts, runs at niceness 5 (Linux: a thread's own priority, inherited by children).
     lower_this_threads_priority();
-    // A core another compiler of the archives built stands in for a missing one: rebuilding all
-    // 2,591 modules after each code-generation change took pre-push past five minutes (Dec 20:
-    // lake-smoke 69–339 s after the type-check); post-merge builds the exact core.
+    // A core of the same sources stands in for a missing one: rebuilding all 2,591 modules after
+    // each code-generation change or core-layout bump took pre-push past five minutes (Dec 20:
+    // lake-smoke 69–382 s after the type-check); post-merge builds the exact core, and so does a
+    // smoke check failing with a stand-in before it fails.
     crate::stdlib::build_slean(["--core-of-any-compiler".to_string()].into_iter())?;
+    let toolchain = root.join("target/slean-toolchain");
+    match smoke(root) {
+        Err(e) if crate::dev_core::stood_in(&toolchain).is_some() => {
+            eprintln!(
+                "pre-push: lake-smoke failed with a stand-in core; building the exact core and checking again (spec 004 FR53):\n{e}"
+            );
+            crate::stdlib::build_slean(std::iter::empty())?;
+            smoke(root)
+        }
+        r => r,
+    }
+}
+
+/// `lake new smoke`, `lake build` and `lake exe smoke` with `root`'s toolchain ([`USAGE`]).
+fn smoke(root: &Path) -> Result<(), String> {
     let bin = root.join("target/slean-toolchain/bin");
     let scratch = root.join("target/lake-smoke");
     let _ = std::fs::remove_dir_all(&scratch);

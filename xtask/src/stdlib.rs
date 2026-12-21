@@ -105,8 +105,10 @@ pub const USAGE: &str =
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
       --core-of-any-compiler (spec 004 FR53, the lander's Lake smoke check) takes, when the
       core of this compiler of the static archives' objects is not cached, the newest cached core
-      of the same sources, headers and pack format that another compiler built, instead of
-      building the library.
+      of the same sources, headers and pack format that another compiler built (else one of an
+      earlier core layout: a layout bump changes what a core holds, not whether it reads),
+      instead of building the library; the smoke check builds the exact core when it fails with
+      one.
       No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
@@ -681,8 +683,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                     entry.display()
                 )
             }
-            crate::dev_core::Got::OtherCompiler(entry) => eprintln!(
-                "library: Lean's core from {}, built by another compiler of the archives' objects (--core-of-any-compiler, spec 004 FR53)",
+            crate::dev_core::Got::StandIn(entry) => eprintln!(
+                "library: Lean's core from {}, standing in: the same sources, headers and pack format, another compiler of the archives' objects or an earlier core layout (--core-of-any-compiler, spec 004 FR53)",
                 entry.display()
             ),
             crate::dev_core::Got::Built {
