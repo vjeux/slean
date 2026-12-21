@@ -1009,6 +1009,11 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
         #[unsafe(no_mangle)]
         #[allow(unused_variables)]
         pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
+            {
+                static __CENSUS: ::lean_obj::census::Counter =
+                    ::lean_obj::census::Counter::new(stringify!(#symbol));
+                __CENSUS.hit();
+            }
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
             // handle borrows the trailing arguments for the call.
             #body
