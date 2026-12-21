@@ -197,10 +197,12 @@ pub(crate) fn decl_label(d: &LDecl) -> String {
     crate::name::name_to_string(n)
 }
 
-/// [`check`], a panic of the fast kernel (a bug in it) logged and taken as no verdict, so that it
-/// never takes the elaborator down.
-fn check_caught(env: &Environment, d: &LDecl) -> Verdict {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(env, d))) {
+/// [`check_with_policy`], a panic of the fast kernel (a bug in it) logged and taken as no verdict,
+/// so that it never takes the elaborator down.
+fn check_caught<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> Verdict {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check_with_policy::<P>(env, d)
+    })) {
         Ok(v) => v,
         Err(p) => {
             let msg = p
@@ -338,7 +340,7 @@ fn decide(
 fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<Vec<(Name, u64)>>) {
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
     UNFOLDS.with(|u| *u.borrow_mut() = diag.then(Vec::new));
-    let v = check_caught(env, d);
+    let v = check_caught::<cache_access::VerifiedCache>(env, d);
     let counts = UNFOLDS.with(|u| u.borrow_mut().take());
     DEPTH_LIMIT.with(|c| c.set(None));
     (v, counts)
@@ -699,9 +701,24 @@ struct Dec<'s, B: TermsMut> {
     mdatas: Option<(Vec<Obj>, FxHashMap<usize, u64>)>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]): their terms' metadata
     /// gets markers there, for the terms the fast kernel gives back.
+<<<<<<< HEAD
     kvt: Option<&'s std::cell::RefCell<KvTable>>,
     /// [`ANONYMOUS_STAND_IN`]'s id, once asked for ([`Dec::stand_in`]).
     stand_in: Option<NameId>,
+=======
+    kvt: Option<&'s SharedKvTable>,
+    /// [`ANON_CONST_MARKER`]'s id, once asked for ([`Dec::anon_const`]).
+    anon_const: Option<NameId>,
+    /// The memo of the store a scratch decoding's overlay is over ([`Known::memo`], read only):
+    /// a name or level it holds an id for has that id in the overlay too (the overlay interns
+    /// over the store, `slean_term::Local`), so it is not decoded again (spec 014 FR15).
+    base: Option<&'s Memo>,
+    /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
+    /// ([`Dec::kvt`], a loaded constant's terms), whose terms the store's ids are then; not for a
+    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]) and whose nesting is
+    /// measured ([`Dec::max_depth`]).
+    base_exprs: bool,
+>>>>>>> 547cf263e (slean-kernel-lean, slean-lean (spec 014 FR15, FR20, FR23, FR41): compile-time speculative cache isolation and collision-free NUL-escaping Name bijection)
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -721,7 +738,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             outside: Vec::new(),
             kvt: None,
             mdatas: None,
-            stand_in: None,
+            anon_const: None,
         }
     }
 
@@ -773,7 +790,18 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         for c in chain.into_iter().rev() {
             id = match c.view() {
                 LNameView::Str { str, .. } => {
-                    let sid = self.b.intern_str(str.as_str());
+                    // Bijective root-segment NUL escaping (spec 014 FR20): any non-anonymous
+                    // Lean name whose root string segment starts with `\0` gets one leading `\0`
+                    // prepended (`\0...` -> `\0\0...`, length >= 2), leaving the 1-byte marker
+                    // `"\0"` (`ANON_CONST_MARKER`) exclusively for `Dec::const_name(Name.anonymous)`.
+                    // No user-authored Lean `Name` can ever collide with the anonymous constant.
+                    let raw = str.as_str();
+                    let sid = if id == NameId::ANONYMOUS {
+                        let enc = encode_root_str(raw);
+                        self.b.intern_str(&enc)
+                    } else {
+                        self.b.intern_str(raw)
+                    };
                     self.b.intern_name(NameView::Str(id, sid))
                 }
                 LNameView::Num { i, .. } => {
@@ -793,30 +821,27 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         id
     }
 
-    /// The id of the constant name `n`: the anonymous name's is [`ANONYMOUS_STAND_IN`]'s (spec 014
-    /// FR20).
+    /// The id of the constant name `n`: `Name.anonymous` maps to the collision-free 1-byte marker
+    /// [`ANON_CONST_MARKER`] while every other Lean `Name` is encoded bijectively via [`Dec::name`]
+    /// (spec 014 FR20).
     fn const_name(&mut self, n: &Name) -> NameId {
         if is_anonymous(n) {
-            return self.stand_in();
+            return self.anon_const();
         }
-        let id = self.name(n);
-        if id == self.stand_in() {
-            self.unsupported.get_or_insert(STAND_IN_NAME);
-        }
-        id
+        self.name(n)
     }
 
     fn const_names(&mut self, l: &List<Name>) -> Vec<NameId> {
         l.iter().map(|n| self.const_name(n)).collect()
     }
 
-    /// [`ANONYMOUS_STAND_IN`]'s id.
-    fn stand_in(&mut self) -> NameId {
-        if let Some(id) = self.stand_in {
+    /// [`ANON_CONST_MARKER`]'s id.
+    fn anon_const(&mut self) -> NameId {
+        if let Some(id) = self.anon_const {
             return id;
         }
-        let id = self.b.mk_name_str(NameId::ANONYMOUS, ANONYMOUS_STAND_IN);
-        self.stand_in = Some(id);
+        let id = self.b.mk_name_str(NameId::ANONYMOUS, ANON_CONST_MARKER);
+        self.anon_const = Some(id);
         id
     }
 
@@ -1304,32 +1329,80 @@ impl<'e> Loader<'e> {
 /// Lean's name for `n`, made from its components in `t`: the store's names (whose ids stay what
 /// they are for the life of the store) kept in `cache`, the overlay's made again each
 /// time (the checker may start a new session between two loads, which drops its overlay's ids).
-/// Whether `n` is the top-level [`ANONYMOUS_STAND_IN`] name (spec 014 FR20).
-fn is_stand_in<T: Terms>(n: NameId, t: &T) -> bool {
-    matches!(
-        t.name(n).view(),
-        NameView::Str(NameId::ANONYMOUS, s) if t.str(s) == ANONYMOUS_STAND_IN
-    )
+/// Encodes a non-anonymous Lean `Name`'s root string segment under the bijective NUL-escaping
+/// scheme shared by `slean-kernel-lean` and `slean-lean`'s Meta bridge (spec 014 FR20): any root
+/// segment starting with `'\0'` gets one leading `'\0'` prepended (`"\0..."` -> `"\0\0..."`,
+/// length >= 2), leaving the 1-byte marker `"\0"` exclusively for `Dec::const_name(Name.anonymous)`.
+#[inline]
+pub fn encode_root_str(raw: &str) -> std::borrow::Cow<'_, str> {
+    if raw.as_bytes().first() == Some(&0) {
+        let mut escaped = String::with_capacity(raw.len() + 1);
+        escaped.push('\0');
+        escaped.push_str(raw);
+        std::borrow::Cow::Owned(escaped)
+    } else {
+        std::borrow::Cow::Borrowed(raw)
+    }
+}
+
+/// Decodes a root string segment `text` back to Lean's `Name` under the bijective NUL-escaping
+/// encoding of [`encode_root_str`] / [`Dec::const_name`] (spec 014 FR20):
+/// - `"\0"` (`ANON_CONST_MARKER`) -> `Name.anonymous`
+/// - `"\0" + rest` (non-empty `rest`) -> `Name.str Name.anonymous rest`
+/// - anything else -> `Name.str Name.anonymous text`
+pub fn decode_root_str(text: &str) -> Name {
+    if text == ANON_CONST_MARKER {
+        Name::anonymous()
+    } else if let Some(unescaped) = text.strip_prefix('\0') {
+        Name::str(Name::anonymous(), LString::new(unescaped))
+    } else {
+        Name::str(Name::anonymous(), LString::new(text))
+    }
+}
+
+/// Interns `NameView::Str(pre, raw)` into `st`, applying [`encode_root_str`] at the root
+/// (spec 014 FR20).
+#[inline]
+pub fn intern_name_str<T: TermsMut>(st: &mut T, pre: NameId, raw: &str) -> NameId {
+    let sid = if pre == NameId::ANONYMOUS {
+        let enc = encode_root_str(raw);
+        st.intern_str(&enc)
+    } else {
+        st.intern_str(raw)
+    };
+    st.intern_name(NameView::Str(pre, sid))
+}
+
+/// Decodes a Lean `Name` into `st` under the shared NUL-escaping root bijection (spec 014 FR20).
+pub fn dec_name_into<T: TermsMut>(st: &mut T, n: &Name) -> NameId {
+    match n.view() {
+        LNameView::Anonymous => NameId::ANONYMOUS,
+        LNameView::Str { pre, str } => {
+            let p = dec_name_into(st, pre);
+            intern_name_str(st, p, str.as_str())
+        }
+        LNameView::Num { pre, i } => {
+            let p = dec_name_into(st, pre);
+            st.mk_name_num(p, i.to_u64().unwrap_or(0))
+        }
+    }
+}
+
+/// Encodes a `slean-term` `NameId` back to Lean's `Name` under the shared NUL-escaping root
+/// bijection (spec 014 FR20).
+pub fn enc_name_from<T: Terms>(st: &T, id: NameId) -> Name {
+    match st.name(id).view() {
+        NameView::Anonymous => Name::anonymous(),
+        NameView::Str(NameId::ANONYMOUS, s) => decode_root_str(st.str(s)),
+        NameView::Str(p, s) => Name::str(enc_name_from(st, p), LString::new(st.str(s))),
+        NameView::Num(p, k) => Name::num(enc_name_from(st, p), lean_obj::Nat::from_u64(k)),
+    }
 }
 
 /// `n` as a Lean `Name`, the store's ids (names that do not carry `LOCAL_BIT`: fixed for what
 /// they are for the life of the store) kept in `cache`, the overlay's made again each
 /// time (the checker may start a new session between two loads, which drops its overlay's ids).
-///
-/// Only the top-level stand-in id maps back to `Name.anonymous` (spec 014 FR20); parent
-/// components named `"\0anonymous"` are preserved verbatim and never aliased to `_root_`.
 fn lean_name<T: Terms>(
-    n: NameId,
-    t: &T,
-    cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
-) -> Name {
-    if is_stand_in(n, t) {
-        return Name::anonymous();
-    }
-    lean_name_raw(n, t, cache)
-}
-
-fn lean_name_raw<T: Terms>(
     n: NameId,
     t: &T,
     cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
@@ -1340,8 +1413,9 @@ fn lean_name_raw<T: Terms>(
     }
     let o = match t.name(n).view() {
         NameView::Anonymous => Name::anonymous(),
-        NameView::Str(p, s) => Name::str(lean_name_raw(p, t, cache), LString::new(t.str(s))),
-        NameView::Num(p, k) => Name::num(lean_name_raw(p, t, cache), lean_obj::Nat::from_u64(k)),
+        NameView::Str(NameId::ANONYMOUS, s) => decode_root_str(t.str(s)),
+        NameView::Str(p, s) => Name::str(lean_name(p, t, cache), LString::new(t.str(s))),
+        NameView::Num(p, k) => Name::num(lean_name(p, t, cache), lean_obj::Nat::from_u64(k)),
     };
     if held {
         cache
@@ -1474,6 +1548,137 @@ const BUILTINS: &[&[&str]] = &[
     &["Eq"],
 ];
 
+/// Compile-time cache-access boundary between verified kernel checks and speculative checks
+/// (spec 014 FR23, FR41). `SharedBuffers` keeps `Option<Buffers>` private to this submodule so
+/// speculative checks can only check out a read-only handle (`SpeculativeCache`) that disables
+/// `ClosedValues` recording and drops unverified local-declaration updates (`locals_next`,
+/// `values_next`), making speculative cache poisoning a compile-time error.
+mod cache_access {
+    use super::Known;
+    use lean_obj::Obj;
+    use slean_kernel::nbe::Buffers;
+
+    #[derive(Default)]
+    pub(super) struct SharedBuffers(Option<Buffers>);
+
+    pub(super) struct CheckedBuffers(Buffers);
+
+    pub(super) struct ReadOnlyBuffers {
+        inner: Buffers,
+        closed_len_at_checkout: usize,
+    }
+
+    pub(super) trait CachePolicy {
+        type Handle;
+        fn checkout(known: &mut Known) -> (Buffers, Self::Handle);
+        fn checkin(known: &mut Known, buffers: Option<Buffers>, handle: Self::Handle);
+        fn record_loaded(
+            known: &mut Known,
+            imported: Vec<Obj>,
+            fresh: Vec<(Obj, Obj)>,
+            asked: Vec<(Obj, Obj)>,
+        );
+    }
+
+    /// Policy for real, verified kernel checks (`addDecl`, `nbe_inductive`, `nbe_query`).
+    pub(super) struct VerifiedCache;
+
+    /// Policy for speculative checks on unchecked environments (`speculate_check`): read-only
+    /// access to `ClosedValues` and zero write-back of speculative local constants.
+    pub(super) struct SpeculativeCache;
+
+    impl SharedBuffers {
+        pub(super) fn take_checked(&mut self) -> CheckedBuffers {
+            debug_assert!(
+                !crate::spec::recording(),
+                "VerifiedCache checkout must never run during speculation"
+            );
+            let mut b = self.0.take().unwrap_or_else(Buffers::small);
+            b.set_keep_closed_values(true);
+            CheckedBuffers(b)
+        }
+
+        pub(super) fn put_checked(&mut self, b: Option<CheckedBuffers>) {
+            self.0 = b.map(|mut c| {
+                c.0.trim();
+                c.0
+            });
+        }
+
+        pub(super) fn take_readonly(&mut self) -> ReadOnlyBuffers {
+            let mut b = self.0.take().unwrap_or_else(Buffers::small);
+            b.set_keep_closed_values(false);
+            let closed_len_at_checkout = b.closed_values().0;
+            ReadOnlyBuffers {
+                inner: b,
+                closed_len_at_checkout,
+            }
+        }
+
+        pub(super) fn put_readonly(&mut self, b: Option<ReadOnlyBuffers>) {
+            self.0 = b.map(|mut r| {
+                debug_assert!(
+                    r.inner.closed_values().0 <= r.closed_len_at_checkout,
+                    "speculative check must never grow ClosedValues"
+                );
+                r.inner.trim();
+                r.inner
+            });
+        }
+    }
+
+    impl CachePolicy for VerifiedCache {
+        type Handle = ();
+
+        fn checkout(known: &mut Known) -> (Buffers, ()) {
+            (known.buffers.take_checked().0, ())
+        }
+
+        fn checkin(known: &mut Known, buffers: Option<Buffers>, (): ()) {
+            known.buffers.put_checked(buffers.map(CheckedBuffers));
+        }
+
+        fn record_loaded(
+            known: &mut Known,
+            imported: Vec<Obj>,
+            fresh: Vec<(Obj, Obj)>,
+            asked: Vec<(Obj, Obj)>,
+        ) {
+            known.keep_loaded(imported, fresh, asked);
+        }
+    }
+
+    impl CachePolicy for SpeculativeCache {
+        type Handle = usize;
+
+        fn checkout(known: &mut Known) -> (Buffers, usize) {
+            let ro = known.buffers.take_readonly();
+            (ro.inner, ro.closed_len_at_checkout)
+        }
+
+        fn checkin(known: &mut Known, buffers: Option<Buffers>, closed_len_at_checkout: usize) {
+            known
+                .buffers
+                .put_readonly(buffers.map(|inner| ReadOnlyBuffers {
+                    inner,
+                    closed_len_at_checkout,
+                }));
+        }
+
+        fn record_loaded(
+            known: &mut Known,
+            imported: Vec<Obj>,
+            _fresh: Vec<(Obj, Obj)>,
+            _asked: Vec<(Obj, Obj)>,
+        ) {
+            // Only immutable imported constants may persist from a speculative check; unverified
+            // file-local constants and value-requests from `SpecEnv` are never promoted into
+            // `Known::locals_next` / `Known::values_next`.
+            known.keep_loaded(imported, Vec::new(), Vec::new());
+        }
+    }
+}
+
 /// The constants decoded so far, in a slean-term store that grows from one declaration to the
 /// next (the imports a file's declarations name are decoded once), with the slean-kernel
 /// environment over them: every constant at order 0, the declaration checked after them.
@@ -1486,8 +1691,8 @@ struct Known {
     env: slean_kernel::Env,
     /// The object each constant was decoded from (kept alive), by name.
     objs: FxHashMap<NameId, SharedObj>,
-    /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
-    buffers: Option<slean_kernel::nbe::Buffers>,
+    /// The last worker's large allocations, encapsulated behind [`cache_access::SharedBuffers`].
+    buffers: cache_access::SharedBuffers,
     /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
     epoch: u64,
     /// Every constant of [`BUILTINS`] is decoded.
@@ -1653,7 +1858,7 @@ impl Known {
             kvt: Default::default(),
             env: slean_kernel::Env::new(),
             objs: FxHashMap::default(),
-            buffers: None,
+            buffers: cache_access::SharedBuffers::default(),
             builtins: false,
             epoch: regions_epoch(),
             locals: Vec::new(),
@@ -1680,24 +1885,29 @@ impl Known {
     }
 }
 
-/// The fast kernel's verdict on adding `d` to `env`.
-pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
+/// The fast kernel's verdict on adding `d` to `env` under cache policy `P`.
+fn check_with_policy<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;
     }
-    let v = with_known(|known| check_with(known, env, d, kind));
+    let v = with_known(|known| check_with::<P>(known, env, d, kind));
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
         Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, |known| {
-            check_with(known, env, d, kind)
+            check_with::<P>(known, env, d, kind)
         }),
         v => v,
     }
 }
 
-fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -> Verdict {
+fn check_with<P: cache_access::CachePolicy>(
+    known: &mut Known,
+    env: &Environment,
+    d: &LDecl,
+    kind: DeclKind,
+) -> Verdict {
     let t0 = Instant::now();
     let decoded = prepare(known, env, d);
     let t_decode = t0.elapsed();
@@ -1706,6 +1916,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         Ok(x) => x,
         Err(v) => return v,
     };
+    let (buffers, buf_handle) = P::checkout(known);
     let frozen = known.store.as_ref().expect("frozen");
     let env_ref = &known.env;
     let theorems = known.theorems;
@@ -1720,13 +1931,6 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         &known.names,
         &known.kvt,
     ));
-    let mut buffers = known
-        .buffers
-        .take()
-        .unwrap_or_else(slean_kernel::nbe::Buffers::small);
-    // spec 014 FR23, FR41: speculative checks run on an unchecked environment; never commit their
-    // reductions into the shared ClosedValues cache.
-    buffers.set_keep_closed_values(!crate::spec::recording());
     let quot = kind == DeclKind::Quot;
     // The deepest of the declaration's own terms, as the checker decodes them.
     let depth = std::cell::Cell::new(0usize);
@@ -1845,14 +2049,11 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
     let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
     let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
     drop(loading);
-    known.keep_loaded(imported, fresh, asked);
+    P::record_loaded(known, imported, fresh, asked);
     let r = match r {
         Ok((r, buffers, mismatch)) => {
             // What one large check grew the buffers to is not kept for every check after it.
-            known.buffers = buffers.map(|mut b| {
-                b.trim();
-                b
-            });
+            P::checkin(known, buffers, buf_handle);
             if let Some(m) = mismatch {
                 log_line(&format!(
                     "slean-kernel inductive mismatch: {}: {m}",
@@ -2062,14 +2263,11 @@ const BIG_PROJ: u32 = u32::MAX;
 /// Why a check whose terms hold an index or a count past 2^32 is refused
 /// ([`Dec::unsupported`], DIFFERENCES.md).
 const BIG_INDEX: &str = "an index or a count past 2^32";
-/// The name the fast kernel gives the constant of the anonymous name (spec 014 FR20): Lean's kernel
-/// declares and resolves one (a declaration the parser recovered without its name), while the fast
-/// kernel's placeholder for an unused variable is the constant of the anonymous name, which never
-/// resolves. [`Enc`] gives the anonymous name back for it.
-const ANONYMOUS_STAND_IN: &str = "\u{0}anonymous";
-/// Why a check whose terms hold a name of Lean's that is [`ANONYMOUS_STAND_IN`] is refused
-/// ([`Dec::unsupported`], DIFFERENCES.md).
-const STAND_IN_NAME: &str = "the name the fast kernel gives the anonymous constant";
+/// Single-byte marker reserved exclusively for `Dec::const_name(Name.anonymous)` (spec 014 FR20).
+/// Every non-anonymous Lean `Name` whose root string segment starts with `'\0'` is encoded by
+/// [`Dec::name`] with an extra leading `'\0'` (length >= 2), forming a total collision-free
+/// bijection between all Lean `Name`s and `slean-term` `NameId`s.
+const ANON_CONST_MARKER: &str = "\0";
 
 /// `add_mutual`'s own checks of a mutual block (`Declaration.mutualDefnDecl`), made by the bridge
 /// in Lean's order with Lean's messages (spec 014 FR31; `src/kernel/environment.cpp` of Lean
@@ -2360,30 +2558,18 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 
     pub(crate) fn name(&mut self, n: NameId) -> Name {
-        // Only the top-level stand-in id maps back to `Name.anonymous` (spec 014 FR20);
-        // never rewrite a parent component whose literal name is `"\0anonymous"`, and never
-        // populate `self.names` with `Name::anonymous()` under the stand-in id.
-        if matches!(
-            self.t.name_view(n),
-            NameView::Str(NameId::ANONYMOUS, s) if self.t.str(s) == ANONYMOUS_STAND_IN
-        ) {
-            return Name::anonymous();
-        }
-        self.name_raw(n)
-    }
-
-    fn name_raw(&mut self, n: NameId) -> Name {
         if let Some(o) = self.names.get(&n) {
             return o.clone();
         }
         let o = match self.t.name_view(n) {
             NameView::Anonymous => Name::anonymous(),
+            NameView::Str(NameId::ANONYMOUS, s) => decode_root_str(self.t.str(s)),
             NameView::Str(p, s) => {
-                let p = self.name_raw(p);
+                let p = self.name(p);
                 Name::str(p, LString::new(self.t.str(s)))
             }
             NameView::Num(p, k) => {
-                let p = self.name_raw(p);
+                let p = self.name(p);
                 Name::num(p, lean_obj::Nat::from_u64(k))
             }
         };
@@ -2859,7 +3045,14 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             }
             Err(v) => return IndOutcome::Declined(format!("decoding: {}", v.label())),
         };
+        let (buffers, buf_handle) =
+            <cache_access::VerifiedCache as cache_access::CachePolicy>::checkout(known);
         let Some(frozen) = known.store.as_ref() else {
+            <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(
+                known,
+                Some(buffers),
+                buf_handle,
+            );
             return IndOutcome::Declined("no store".into());
         };
         // spec 014 FR15: the constants the block names, loaded when the check first needs one;
@@ -2877,11 +3070,6 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             &known.names,
             &known.kvt,
         ));
-        let mut buffers = known
-            .buffers
-            .take()
-            .unwrap_or_else(slean_kernel::nbe::Buffers::small);
-        buffers.set_keep_closed_values(!crate::spec::recording());
         let (outcome, buffers) = {
             // spec 014 FR9: the worker's block checker builds what the block generates, on the
             // evaluation-based kernel.
@@ -3009,17 +3197,17 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             };
             (outcome, w.into_buffers())
         };
-        // What one large check grew the buffers to is not kept for every check after it.
-        known.buffers = Some({
-            let mut b = buffers;
-            b.trim();
-            b
-        });
         // What the check loaded goes to the store before the next, as for any other check.
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
+        // What one large check grew the buffers to is not kept for every check after it.
+        <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(
+            known,
+            Some(buffers),
+            buf_handle,
+        );
         known.keep_loaded(imported, fresh, asked);
         outcome
     })
@@ -3098,7 +3286,19 @@ pub(crate) fn kernel_query(
         let based = decode_query(env, &store, known);
         known.store = Some(store.freeze());
         based.map_err(|v| format!("decoding: {}", v.label()))?;
-        let frozen = known.store.as_ref().ok_or("no store")?;
+        let (buffers, buf_handle) =
+            <cache_access::VerifiedCache as cache_access::CachePolicy>::checkout(known);
+        let frozen = match known.store.as_ref() {
+            Some(f) => f,
+            None => {
+                <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(
+                    known,
+                    Some(buffers),
+                    buf_handle,
+                );
+                return Err("no store".into());
+            }
+        };
         let skip = FxHashSet::default();
         let loading = slean_kernel::Loading::new(Loader::new(
             env,
@@ -3112,11 +3312,6 @@ pub(crate) fn kernel_query(
         ));
         let theorems = known.theorems;
         let kvt = &known.kvt;
-        let mut buffers = known
-            .buffers
-            .take()
-            .unwrap_or_else(slean_kernel::nbe::Buffers::small);
-        buffers.set_keep_closed_values(!crate::spec::recording());
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         let env_ref = &known.env;
@@ -3207,15 +3402,14 @@ pub(crate) fn kernel_query(
         };
         let (r, buffers) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
             .unwrap_or_else(|_| (Err("a panic".into()), None));
-        known.buffers = buffers.map(|mut b| {
-            b.trim();
-            b
-        });
         // The imported constants the query loaded go to the store before the next check.
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
+        <cache_access::VerifiedCache as cache_access::CachePolicy>::checkin(
+            known, buffers, buf_handle,
+        );
         known.keep_loaded(imported, fresh, asked);
         r
     })
@@ -3502,7 +3696,9 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
         return false;
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    let v = check_caught(env, d);
+    // Compile-time read-only cache policy: speculative checks cannot write into `ClosedValues`,
+    // `locals_next`, or `values_next` (spec 014 FR23, FR41).
+    let v = check_caught::<cache_access::SpeculativeCache>(env, d);
     DEPTH_LIMIT.with(|c| c.set(None));
     matches!(v, Verdict::Accept)
 }
@@ -3511,52 +3707,99 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
 mod tests {
     use super::*;
 
-    /// spec 014 FR20: only the top-level `ANONYMOUS_STAND_IN` constant name maps back to
-    /// `Name.anonymous`; a multi-component name whose prefix is `"\0anonymous"` (such as
-    /// `«\0anonymous».P`) must decode back to `«\0anonymous».P` in both `lean_name` and `Enc::name`
-    /// and never alias `_root_.P`.
+    /// spec 014 FR20: bijective root-segment NUL escaping encodes `Name.anonymous` as the 1-byte
+    /// marker `"\0"` and escapes every non-anonymous root segment starting with `'\0'` by
+    /// prepending `'\0'`, so NO user-authored Lean `Name` (`«\0»`, `«\0».P`, `«\0anonymous»`,
+    /// `«\0anonymous».P`, `foo.«\0bar»`) can ever collide with `Name.anonymous` or alias `_root_`.
     #[test]
     fn anonymous_stand_in_prefix_does_not_alias_root_constants() {
         let store = slean_term::Store::new();
-        let (stand_in, root_p, prefixed_p) = {
-            let mut b = store.builder();
-            let s = b.mk_name_str(NameId::ANONYMOUS, ANONYMOUS_STAND_IN);
-            let rp = b.mk_name_str(NameId::ANONYMOUS, "P");
-            let pp = b.mk_name_str(s, "P");
-            b.give_back();
-            (s, rp, pp)
-        };
-        let frozen = store.freeze();
-        let cache = std::cell::RefCell::new(FxHashMap::default());
-        assert!(is_anonymous(&lean_name(stand_in, &frozen, &cache)));
-        let decoded_root = lean_name(root_p, &frozen, &cache);
-        let decoded_prefixed = lean_name(prefixed_p, &frozen, &cache);
-        assert_ne!(
-            decoded_root.obj().addr(),
-            decoded_prefixed.obj().addr(),
-            "«\\0anonymous».P must not alias _root_.P"
-        );
-        let parent_of = |nm: &Name| match nm.view() {
-            lean_types::init::prelude::NameView::Str { pre, str } => {
-                (pre.clone(), str.as_str().to_string())
-            }
-            _ => panic!("expected Name.str"),
-        };
-        let (p1, leaf) = parent_of(&decoded_prefixed);
-        assert_eq!(leaf, "P");
-        let (p0, root_seg) = parent_of(&p1);
-        assert_eq!(root_seg, ANONYMOUS_STAND_IN);
-        assert!(is_anonymous(&p0));
+        let mut b = store.builder();
+        let mut dec = Dec::new(&mut b, Memo::default(), false);
 
+        let mk_str = |p: Name, s: &str| Name::str(p, LString::new(s));
+        let cases: Vec<Name> = vec![
+            Name::anonymous(),
+            mk_str(Name::anonymous(), "P"),
+            mk_str(Name::anonymous(), "\0"),
+            mk_str(mk_str(Name::anonymous(), "\0"), "P"),
+            mk_str(Name::anonymous(), "\0anonymous"),
+            mk_str(mk_str(Name::anonymous(), "\0anonymous"), "P"),
+            mk_str(Name::anonymous(), "\0\0"),
+            mk_str(mk_str(Name::anonymous(), "foo"), "\0bar"),
+        ];
+        let ids: Vec<NameId> = cases.iter().map(|nm| dec.const_name(nm)).collect();
+        assert!(dec.unsupported.is_none(), "no name may be refused");
+        let unique: FxHashSet<NameId> = ids.iter().copied().collect();
+        assert_eq!(
+            unique.len(),
+            cases.len(),
+            "collision in const_name encoding"
+        );
+        assert!(!ids.contains(&NameId::ANONYMOUS));
+        drop(dec);
+        b.give_back();
+        drop(b);
+        let frozen = store.freeze();
+
+        let to_parts = |mut nm: Name| -> Vec<String> {
+            let mut out = Vec::new();
+            loop {
+                match nm.view() {
+                    lean_types::init::prelude::NameView::Anonymous => break,
+                    lean_types::init::prelude::NameView::Str { pre, str } => {
+                        out.push(str.as_str().to_string());
+                        nm = pre.clone();
+                    }
+                    lean_types::init::prelude::NameView::Num { pre, i } => {
+                        out.push(format!("#{}", i.to_u64().unwrap()));
+                        nm = pre.clone();
+                    }
+                }
+            }
+            out.reverse();
+            out
+        };
+
+        let cache = std::cell::RefCell::new(FxHashMap::default());
         let mut local = slean_term::Local::new(&frozen);
         let mut enc = Enc::new(&mut local);
-        assert!(is_anonymous(&enc.name(stand_in)));
-        let enc_prefixed = enc.name(prefixed_p);
-        let (ep1, eleaf) = parent_of(&enc_prefixed);
-        assert_eq!(eleaf, "P");
-        let (ep0, eroot_seg) = parent_of(&ep1);
-        assert_eq!(eroot_seg, ANONYMOUS_STAND_IN);
-        assert!(is_anonymous(&ep0));
+        for (expected, &id) in cases.iter().zip(&ids) {
+            let want = to_parts(expected.clone());
+            assert_eq!(to_parts(lean_name(id, &frozen, &cache)), want);
+            assert_eq!(to_parts(enc.name(id)), want);
+        }
+    }
+
+    /// spec 014 FR23, FR41: `SpeculativeCache` checks out buffers in read-only mode (cannot record
+    /// into `ClosedValues`) and drops speculative local-declaration promotions (`locals_next`,
+    /// `values_next`), while `VerifiedCache` preserves both.
+    #[test]
+    fn speculative_cache_policy_isolates_shared_known_caches() {
+        use cache_access::{CachePolicy, SpeculativeCache, VerifiedCache};
+        let mut known = Known::new(false);
+        let (bufs, handle) = SpeculativeCache::checkout(&mut known);
+        assert_eq!(bufs.closed_values(), (0, 0));
+        SpeculativeCache::checkin(&mut known, Some(bufs), handle);
+        SpeculativeCache::record_loaded(
+            &mut known,
+            Vec::new(),
+            vec![(Obj::boxed(1), Obj::boxed(2))],
+            vec![(Obj::boxed(3), Obj::boxed(4))],
+        );
+        assert!(known.locals_next.is_empty());
+        assert!(known.values_next.is_empty());
+
+        let (bufs, handle) = VerifiedCache::checkout(&mut known);
+        VerifiedCache::checkin(&mut known, Some(bufs), handle);
+        VerifiedCache::record_loaded(
+            &mut known,
+            Vec::new(),
+            vec![(Obj::boxed(1), Obj::boxed(2))],
+            vec![(Obj::boxed(3), Obj::boxed(4))],
+        );
+        assert_eq!(known.locals_next.len(), 1);
+        assert_eq!(known.values_next.len(), 1);
     }
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
     /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep

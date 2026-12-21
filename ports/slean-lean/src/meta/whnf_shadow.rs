@@ -246,8 +246,7 @@ impl MetaCtx {
             NameView::Anonymous => NameId::ANONYMOUS,
             NameView::Str { pre, str: s } => {
                 let p = self.name_id(st, pre);
-                let sid = st.intern_str(s.as_str());
-                st.intern_name(TNameView::Str(p, sid))
+                slean_kernel_lean::nbe_bridge::intern_name_str(st, p, s.as_str())
             }
             NameView::Num { pre, i } => {
                 let p = self.name_id(st, pre);
@@ -262,6 +261,9 @@ impl MetaCtx {
         }
         let x = match st.name_view(n) {
             TNameView::Anonymous => Name::anonymous(),
+            TNameView::Str(NameId::ANONYMOUS, s) => {
+                slean_kernel_lean::nbe_bridge::decode_root_str(st.str(s))
+            }
             TNameView::Str(p, s) => {
                 let p = self.name_obj(st, p);
                 Name::str(p, lean_obj::LString::new(st.str(s)))
@@ -1590,8 +1592,7 @@ impl<'l> Dec<'l> {
             NameView::Anonymous => NameId::ANONYMOUS,
             NameView::Str { pre, str: s } => {
                 let p = self.name(st, pre.as_obj());
-                let sid = st.intern_str(s.as_str());
-                st.intern_name(TNameView::Str(p, sid))
+                slean_kernel_lean::nbe_bridge::intern_name_str(st, p, s.as_str())
             }
             NameView::Num { pre, i } => {
                 let p = self.name(st, pre.as_obj());
