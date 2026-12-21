@@ -363,6 +363,56 @@ fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
     drop(jit);
 }
 
+/// spec 044 FR33: compiled code's call back in a session that recorded no environment runs on the
+/// one a session recorded last without recording it as the running session's: recorded so, another
+/// session's environment answered the running session's later call backs, and lacked the
+/// declarations of its own imports (a cold in-process Lake build of Mathlib aborted on `unknown
+/// declaration '…_lam_0._boxed'`).
+#[test]
+fn compiled_codes_call_back_records_no_environment_as_the_sessions() {
+    setup();
+    let env = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    // The environment the code calls back with, gone once compiled (the handle only refers to it).
+    let compiling: Arc<SharedEnv> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    let f = Name::from_dotted("Test.f");
+    let _ = intern(&f);
+    let mut jit = Jit::new(env.clone(), compiling).expect("a JIT");
+    let compiled = jit
+        .compile_unregistered(std::slice::from_ref(&f))
+        .expect("Test.f compiled");
+    let addr = compiled
+        .iter()
+        .find(|(n, _)| *n == f)
+        .map(|&(_, a)| a)
+        .expect("Test.f's address");
+    // Another session records an environment, at top level.
+    bind(50);
+    let other: Arc<dyn Env> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    slean_ir::interp::with_interpreter(other, None, |_| ());
+    // A session that recorded none runs the code, which calls back for the constant.
+    bind(51);
+    // SAFETY: as in `compiled_code_reads_each_sessions_constants`.
+    let f: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(addr) };
+    let v = abi::lean_unbox(f(abi::lean_box(0)));
+    let recorded = slean_ir::interp::session_env();
+    bind(0);
+    assert_eq!(v, 510, "session 51's own value");
+    assert!(
+        recorded.is_none(),
+        "session 51 recorded no environment of its own"
+    );
+    drop(jit);
+}
+
 /// The test's declarations as an environment registered for the process (`register_env`, its
 /// number `.0`): a stub closure made on it carries that number, and runs on it.
 struct Registered(AtomicUsize, Decls);
