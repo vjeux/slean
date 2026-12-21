@@ -104,7 +104,7 @@ pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
             crate::env::environment::contains(
                 exporting.clone(),
                 lean_types::init::prelude::Name::from_obj(n),
-                false,
+                true,
             )
         })
         .cloned()

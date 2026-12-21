@@ -2679,9 +2679,8 @@ pub fn command_elab_mutual_def(
                 &crate::elab::language::basic::get_as(old.val().clone()),
             );
             if let Some(old_defs) = typed.get() {
-                let id_inst = Closure::from_fn(1, |args| args[0].clone()).into_obj();
                 crate::elab::language::basic::cancel_rec(
-                    id_inst,
+                    crate::elab::language::basic::inst_to_snapshot_tree_snapshot_tree(),
                     ::lean_obj::retype(old_defs.post_body_snap().clone()),
                 );
             }
@@ -3281,20 +3280,8 @@ fn elab_mutual_def_go_body(
             .state()
             .update(|s| s.with_snapshot_tasks(LArray::from_vec(pre)));
         let empty_snap = Snapshot::mk(
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                name_of(&[
-                    "_private",
-                    "Lean",
-                    "Elab",
-                    "MutualDef",
-                    "0",
-                    "Lean",
-                    "Elab",
-                    "Term",
-                    "elabMutualDef",
-                    "go",
-                ]),
-                true,
+            lean_obj::LString::new(
+                "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.go",
             ),
             crate::elab::language::basic::diagnostics_empty(),
             LOption::none(),
@@ -4498,20 +4485,8 @@ fn elab_async_body(
             .state()
             .update(|s| s.with_snapshot_tasks(LArray::new()));
         let empty_snap = Snapshot::mk(
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                name_of(&[
-                    "_private",
-                    "Lean",
-                    "Elab",
-                    "MutualDef",
-                    "0",
-                    "Lean",
-                    "Elab",
-                    "Term",
-                    "elabMutualDef",
-                    "elabAsync",
-                ]),
-                true,
+            lean_obj::LString::new(
+                "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabAsync",
             ),
             crate::elab::language::basic::diagnostics_empty(),
             LOption::none(),

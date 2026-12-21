@@ -177,8 +177,14 @@ pub fn lazy_discr_tree_tmp_star() -> Expr {
     Expr::mvar(discr_tree_tmp_mvar_id())
 }
 
-/// `eqnAffectingOptions`: `#[backward.eqns.nonrecursive, backward.eqns.deepRecursiveSplit,
-/// backward.defeqAttrib.useBackward]`, the option objects themselves.
+lean_obj::global! {
+    pub static BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> =
+        "l_Lean_Meta_backward_isDefEq_respectTransparency";
+    pub static BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY_TYPES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> =
+        "l_Lean_Meta_backward_isDefEq_respectTransparency_types";
+}
+
+/// `eqnAffectingOptions` (Lean v4.38 `Lean/Meta/Eqns.lean`): the 7 equation-affecting option objects.
 #[lean_obj::lean_export("Lean.Meta.eqnAffectingOptions", module = "Lean.Meta.Eqns")]
 pub fn eqn_affecting_options()
 -> lean_obj::LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> {
@@ -190,6 +196,14 @@ pub fn eqn_affecting_options()
             .get()
             .clone(),
         crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD
+            .get()
+            .clone(),
+        BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY.get().clone(),
+        BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY_TYPES.get().clone(),
+        crate::lean_globals::lean::meta::whnf::REDUCIBLE_CLASS_FIELD
+            .get()
+            .clone(),
+        crate::lean_globals::lean::meta::whnf::SMART_UNFOLDING
             .get()
             .clone(),
     ])
