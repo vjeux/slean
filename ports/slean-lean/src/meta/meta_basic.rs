@@ -454,7 +454,7 @@ pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool
 /// `isExprDefEq t s` (`Lean.Meta.isExprDefEq`): routed directly through native
 /// `slean-meta-arena::defeq` (spec 027 FR20, spec 006 FR11).
 pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-    crate::meta::whnf_shadow::is_def_eq_native(m, t, s)
+    crate::meta::arena::is_def_eq_native(m, t, s)
 }
 
 /// `isExprDefEqGuarded a b`.

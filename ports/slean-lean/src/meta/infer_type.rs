@@ -255,7 +255,7 @@ pub fn throw_type_expected<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<T> {
 
 /// `getLevel type`: `u` when `type : Sort u`; an assignable metavariable type becomes `Sort ?u`.
 pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
-    crate::meta::whnf_shadow::get_level_native(m, ty)
+    crate::meta::arena::get_level_native(m, ty)
 }
 
 /// `withInferTypeConfig x`.
@@ -312,7 +312,7 @@ pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
     // the compiled original there.
 
-    m.with_inc_rec_depth(|m| crate::meta::whnf_shadow::infer_type_native(m, &e))
+    m.with_inc_rec_depth(|m| crate::meta::arena::infer_type_native(m, &e))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -515,7 +515,7 @@ pub fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     match is_prop_quick(m, e)? {
         LBool::True => Ok(true),
         LBool::False => Ok(false),
-        LBool::Undef => crate::meta::whnf_shadow::is_prop_native(m, e),
+        LBool::Undef => crate::meta::arena::is_prop_native(m, e),
     }
 }
 
@@ -539,18 +539,18 @@ pub fn is_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     match is_proof_quick(m, e)? {
         LBool::True => Ok(true),
         LBool::False => Ok(false),
-        LBool::Undef => crate::meta::whnf_shadow::is_proof_native(m, e),
+        LBool::Undef => crate::meta::arena::is_proof_native(m, e),
     }
 }
 
 /// `isType e`.
 pub fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    crate::meta::whnf_shadow::is_type_native(m, e)
+    crate::meta::arena::is_type_native(m, e)
 }
 
 /// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or `As → Sort u`.
 pub fn type_former_type_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>> {
-    crate::meta::whnf_shadow::type_former_type_level_native(m, ty)
+    crate::meta::arena::type_former_type_level_native(m, ty)
 }
 
 /// `isTypeFormerType type`.
@@ -565,7 +565,7 @@ pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 
 /// `isTypeFormer e`.
 pub fn is_type_former(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    crate::meta::whnf_shadow::is_type_former_native(m, e)
+    crate::meta::arena::is_type_former_native(m, e)
 }
 
 /// Whether `t` mentions one of the free variables `xs`.

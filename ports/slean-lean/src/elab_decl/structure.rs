@@ -840,7 +840,7 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
                     parent_info.fvar().clone(),
                 )?;
                 if crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), mty, pty)? {
-                    crate::meta::whnf_shadow::checked_assign(
+                    crate::meta::arena::checked_assign(
                         m.inner_mut(),
                         mv,
                         parent_info.fvar().clone(),

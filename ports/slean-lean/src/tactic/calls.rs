@@ -577,7 +577,7 @@ pub fn find_mvar_decl(
 
 /// `mvarId.checkedAssign val`: assigns unless the occurs check or the local context forbids it.
 pub fn checked_assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) -> MetaResult<bool> {
-    crate::meta::whnf_shadow::checked_assign(m, id.clone(), val)
+    crate::meta::arena::checked_assign(m, id.clone(), val)
 }
 
 /// `getMVars e`: the unassigned metavariables of `e`.

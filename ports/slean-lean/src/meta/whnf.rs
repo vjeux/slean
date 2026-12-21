@@ -428,7 +428,7 @@ pub fn reduce_matcher_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<lean_types::lean::meta::whnf::ReduceMatcherResult> {
-    crate::meta::whnf_shadow::reduce_matcher_native(m, e)
+    crate::meta::arena::reduce_matcher_native(m, e)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -481,7 +481,7 @@ pub fn project_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option<Expr
 
 /// `reduceProj? e`.
 pub fn reduce_proj_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    crate::meta::whnf_shadow::reduce_proj_native(m, e)
+    crate::meta::arena::reduce_proj_native(m, e)
 }
 
 /// `expandLet e vs zetaHave`.
@@ -613,7 +613,7 @@ pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         if is_trivially_whnf_after_easy(m, &e, true) {
             return Ok(e);
         }
-        crate::meta::whnf_shadow::whnf_native(m, &e, true)
+        crate::meta::arena::whnf_native(m, &e, true)
     })
 }
 
@@ -622,12 +622,12 @@ pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 
 /// `unfoldProjInst? e`.
 pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    crate::meta::whnf_shadow::unfold_proj_inst_native(m, e)
+    crate::meta::arena::unfold_proj_inst_native(m, e)
 }
 
 /// `unfoldDefinition? e ignoreTransparency`.
 pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaResult<Option<Expr>> {
-    crate::meta::whnf_shadow::unfold_definition_native(m, e, ignore)
+    crate::meta::arena::unfold_definition_native(m, e, ignore)
 }
 
 /// `unfoldDefinition e`.
@@ -678,7 +678,7 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    crate::meta::whnf_shadow::reduce_rec_matcher_native(m, e)
+    crate::meta::arena::reduce_rec_matcher_native(m, e)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -732,7 +732,7 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
             let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
                 m.check_system("whnf")?;
-                let r = crate::meta::whnf_shadow::whnf_native(m, &e, false)?;
+                let r = crate::meta::arena::whnf_native(m, &e, false)?;
                 cache(m, use_cache, &e, r)
             };
             if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {

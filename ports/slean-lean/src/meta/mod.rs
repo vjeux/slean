@@ -30,6 +30,7 @@ pub mod binding;
 
 pub mod cache_keys;
 
+pub mod arena;
 pub mod canonicalizer;
 pub mod cases_info;
 pub mod check;
@@ -121,7 +122,6 @@ pub mod try_this;
 pub mod unification_hint;
 pub mod util_diff;
 pub mod whnf;
-pub mod whnf_shadow;
 
 pub mod options_startup;
 pub mod term;

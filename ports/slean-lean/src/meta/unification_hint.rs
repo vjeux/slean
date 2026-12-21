@@ -82,7 +82,7 @@ fn trace_hint(
 
 /// `isDefEqPattern p e`: `withReducible <| Meta.isExprDefEqAux p e`.
 fn is_def_eq_pattern(m: &mut MetaM<'_>, p: &Expr, e: &Expr) -> MetaResult<bool> {
-    m.with_reducible(|m| crate::meta::whnf_shadow::is_def_eq_native(m, p.clone(), e.clone()))
+    m.with_reducible(|m| crate::meta::arena::is_def_eq_native(m, p.clone(), e.clone()))
 }
 
 /// `tryUnificationHints.tryCandidate candidate`.
@@ -153,8 +153,7 @@ fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> Met
                     m!(candidate.clone(), " succeeded, applying constraints")
                 })?;
                 for c in &hint.constraints {
-                    if !crate::meta::whnf_shadow::is_def_eq_native(m, c.lhs.clone(), c.rhs.clone())?
-                    {
+                    if !crate::meta::arena::is_def_eq_native(m, c.lhs.clone(), c.rhs.clone())? {
                         return Ok(false);
                     }
                 }

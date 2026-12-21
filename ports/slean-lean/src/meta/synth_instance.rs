@@ -298,9 +298,9 @@ pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
 fn throw_synth_stop(
     m: &mut MetaM<'_>,
     ty: &Expr,
-    stop: crate::meta::whnf_shadow::synth_shadow::SynthStop,
+    stop: crate::meta::arena::synth_shadow::SynthStop,
 ) -> MetaResult<Option<AbstractMVarsResult>> {
-    use crate::meta::whnf_shadow::synth_shadow::SynthStop;
+    use crate::meta::arena::synth_shadow::SynthStop;
     let res: MetaResult<()> = match stop {
         SynthStop::Interrupted => m.inner_mut().check_interrupted(),
         SynthStop::SynthHeartbeats => {
@@ -538,7 +538,7 @@ fn synth_instance_search(
                 };
                 // Native type class resolution (spec 023 FR83, spec 006 FR11): the old Obj
                 // search engine is deleted; every resolution runs natively on slean-meta-arena.
-                use crate::meta::whnf_shadow::synth_shadow::{Native, native_main};
+                use crate::meta::arena::synth_shadow::{Native, native_main};
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
                 match native_main(m, &raw_key, &ty, &t, max_result_size, before, ngen)? {
@@ -637,7 +637,7 @@ fn synth_instance_search(
         // metavariables (persisted with the answers: it holds nothing of the query's).
         if let (Err(e), Some(_)) = (&searched, &mkey)
             && norm.get().is_some()
-            && crate::meta::whnf_shadow::synth_shadow::is_lean_stuck(e)
+            && crate::meta::arena::synth_shadow::is_lean_stuck(e)
         {
             let log = m.inner().with_state(|s| s.recorded_deps().clone());
             let value = lean_types::Option::some(cache::stuck_value());
@@ -1261,7 +1261,7 @@ pub mod cache {
             return Ok(lean_types::Option::some(result));
         }
         // spec 023 FR85: natively, Meta's check where the engine declines.
-        crate::meta::whnf_shadow::check(m, &result, |m| {
+        crate::meta::arena::check(m, &result, |m| {
             crate::meta::check::exports::check(m, result.clone(), TransparencyMode::All).map(|_| ())
         })?;
         Ok(lean_types::Option::some(result))

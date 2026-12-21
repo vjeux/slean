@@ -1464,11 +1464,8 @@ pub(crate) fn with_duplicable_cont_r(
                     },
                 )
             })?;
-            if !crate::meta::whnf_shadow::checked_assign(
-                dm::meta(m),
-                mvar_id.clone(),
-                join_rhs.clone(),
-            )? {
+            if !crate::meta::arena::checked_assign(dm::meta(m), mvar_id.clone(), join_rhs.clone())?
+            {
                 return dm::mvar_with_context(m, &mvar_id, |m| {
                     let msg = msg(vec![
                         text("Bug in a `do` elaborator. Failed to assign join point RHS"),

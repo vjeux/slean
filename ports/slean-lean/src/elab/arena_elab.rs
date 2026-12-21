@@ -5,7 +5,7 @@
 //! arrows, sorts, holes, numerals, string literals, and unambiguously resolved local/global
 //! identifiers — expanding pure child macros along the way) into [`slean_meta_arena::elab::ElabTerm`]
 //! and elaborates the entire tree in one persistent `Checker<'_, MetaCtx>` arena session via
-//! [`crate::meta::whnf_shadow::run_arena_elab`].
+//! [`crate::meta::arena::run_arena_elab`].
 //!
 //! Any unsupported syntax, coercion, postponement, macro error, or type error declines cleanly
 //! with zero `MetaM` mutations so the standard `TermElabM` elaborator handles it identically.
@@ -139,7 +139,7 @@ impl LoweredLevel {
     }
 }
 
-/// Intermediate lowered tree built from `Syntax` before entering `whnf_shadow::PERSIST`.
+/// Intermediate lowered tree built from `Syntax` before entering `arena::PERSIST`.
 enum LoweredTerm {
     FVar {
         slot: usize,
@@ -537,9 +537,9 @@ pub(crate) enum ArenaErr {
     },
 }
 
-/// A `TermInfo` of a native elaboration ([`crate::meta::whnf_shadow::ArenaElab`]): its syntax slot, its parent record
+/// A `TermInfo` of a native elaboration ([`crate::meta::arena::ArenaElab`]): its syntax slot, its parent record
 /// (`u32::MAX`: a root), its expression, its expected type, the binder of the term in scope
-/// ([`crate::meta::whnf_shadow::ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and whether it is a binder's
+/// ([`crate::meta::arena::ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and whether it is a binder's
 /// own (`isBinder`).
 pub(crate) struct ArenaInfo {
     pub(crate) slot: u32,
@@ -763,7 +763,7 @@ pub(crate) fn try_elab_term(
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     }
-    let arena_res = crate::meta::whnf_shadow::run_arena_elab(
+    let arena_res = crate::meta::arena::run_arena_elab(
         m.inner_mut(),
         expected_type_q.get(),
         lowered.fvar_objs(),
@@ -1257,7 +1257,7 @@ pub(crate) fn lower_term(
     }
     if m.ctx().in_pattern()
         || crate::elab::info_tree::batch::in_full_info()
-        || !crate::meta::whnf_shadow::arena_elab_ready(m.inner())
+        || !crate::meta::arena::arena_elab_ready(m.inner())
     {
         return Ok(None);
     }

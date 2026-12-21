@@ -3308,11 +3308,7 @@ fn synth_opt_param_fields_body(
                     field_type.clone(),
                     selected_type.clone(),
                 )? {
-                    if crate::meta::whnf_shadow::checked_assign(
-                        meta,
-                        mvar_id,
-                        selected_val.clone(),
-                    )? {
+                    if crate::meta::arena::checked_assign(meta, mvar_id, selected_val.clone())? {
                         to_remove.push(selected.field_name.clone());
                     } else {
                         assign_errors.push(crate::m!(

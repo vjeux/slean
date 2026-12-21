@@ -190,7 +190,7 @@ fn assign_generalized_pattern_proof(
     eq_proof: Expr,
     origin: &Origin,
 ) -> Res<bool> {
-    if crate::meta::whnf_shadow::checked_assign(meta_m(m), mvar_id.clone(), eq_proof.clone())? {
+    if crate::meta::arena::checked_assign(meta_m(m), mvar_id.clone(), eq_proof.clone())? {
         return Ok(true);
     }
     let o = origin_pp(origin);
@@ -325,7 +325,7 @@ fn process_unassigned(
         }
     };
     if is_def_eq_d(meta_m(m), mvar_type.clone(), v_type.clone())? {
-        if !crate::meta::whnf_shadow::checked_assign(meta_m(m), mvar_id.clone(), v.clone())? {
+        if !crate::meta::arena::checked_assign(meta_m(m), mvar_id.clone(), v.clone())? {
             return unassign_or_fail(m, c);
         }
         return Ok(true);
@@ -345,7 +345,7 @@ fn process_unassigned(
             CAST.get().clone(),
             LArray::from_vec(vec![heq, v.clone()]),
         )?;
-        if !crate::meta::whnf_shadow::checked_assign(meta_m(m), mvar_id, v2)? {
+        if !crate::meta::arena::checked_assign(meta_m(m), mvar_id, v2)? {
             return unassign_or_fail(m, c);
         }
         Ok(true)

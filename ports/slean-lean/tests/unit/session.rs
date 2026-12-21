@@ -73,7 +73,7 @@ mod tests {
     /// of FLT's environments alive at once in a build running one module at a time.
     #[test]
     fn the_warm_question_slots_go_with_the_threads_session() {
-        use slean_lean::meta::whnf_shadow::{put_persist, take_persist, warm_persists};
+        use slean_lean::meta::arena::{put_persist, take_persist, warm_persists};
         std::thread::spawn(|| {
             slean_base::session_cache::follow(1);
             let lctx = slean_lean::data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));

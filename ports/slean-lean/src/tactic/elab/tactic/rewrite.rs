@@ -265,7 +265,7 @@ fn native_elab_rewrite(
         arena_elab::restore_macro_scope(t.inner_mut(), scope);
         return Ok(None);
     };
-    let native = crate::meta::whnf_shadow::rewrite_rule(
+    let native = crate::meta::arena::rewrite_rule(
         meta(t),
         lowered.fvar_objs(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),

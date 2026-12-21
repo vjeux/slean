@@ -57,7 +57,7 @@ pub fn rewrite_q(
     let _ = tag;
     // A tactic's code (`norm_cast`'s squash step, `Simp.rewrite?`'s callers) is answered by the
     // native engine (spec 027 FR27).
-    let op = crate::meta::whnf_shadow::simp_native::Op::Rewrite {
+    let op = crate::meta::arena::simp_native::Op::Rewrite {
         tree: s.as_obj().clone(),
         erased: erased.clone(),
         rfl_only,
@@ -373,7 +373,7 @@ pub fn mk_methods(
     well_behaved_discharge: bool,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
     let methods = methods_of(s.clone(), discharge_q, well_behaved_discharge);
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &s, false, false);
+    crate::meta::arena::simp_native::register_methods(&methods, &s, false, false);
     methods
 }
 
@@ -399,7 +399,7 @@ pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
     let methods = methods_of(simprocs.clone(), discharge_default_pap().into_obj(), true);
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &simprocs, true, false);
+    crate::meta::arena::simp_native::register_methods(&methods, &simprocs, true, false);
     methods
 }
 
@@ -435,7 +435,7 @@ pub fn mk_seval_methods(
         discharge_ground_pap().into_obj(),
         true,
     );
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &arr, false, true);
+    crate::meta::arena::simp_native::register_methods(&methods, &arr, false, true);
     Ok(methods)
 }
 
@@ -539,7 +539,7 @@ pub mod exports {
         e: Expr,
         thm: SimpTheorem,
     ) -> R<lean_types::Option<SimpResult>> {
-        let op = crate::meta::whnf_shadow::simp_native::Op::TryTheorem(thm);
+        let op = crate::meta::arena::simp_native::Op::TryTheorem(thm);
         native_step(m, &e, op)
     }
 
@@ -570,7 +570,7 @@ pub mod exports {
     /// `dpreDefault s e`: the native engine's step ([`native_step`]).
     #[lean_obj::lean_export("Lean.Meta.Simp.dpreDefault", monad = MetaSimpM, boxed)]
     pub fn dpre_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
-        let op = crate::meta::whnf_shadow::simp_native::Op::DDefault {
+        let op = crate::meta::arena::simp_native::Op::DDefault {
             post: false,
             simprocs: s.clone(),
         };
@@ -579,7 +579,7 @@ pub mod exports {
     /// `dpostDefault s e`: the native engine's step ([`native_step`]).
     #[lean_obj::lean_export("Lean.Meta.Simp.dpostDefault", monad = MetaSimpM, boxed)]
     pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
-        let op = crate::meta::whnf_shadow::simp_native::Op::DDefault {
+        let op = crate::meta::arena::simp_native::Op::DDefault {
             post: true,
             simprocs: s.clone(),
         };
@@ -598,7 +598,7 @@ pub mod exports {
     }
     /// [`pre_default`]'s and [`post_default`]'s step: the native engine's.
     fn default_step(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr, post: bool) -> St {
-        let op = crate::meta::whnf_shadow::simp_native::Op::Default {
+        let op = crate::meta::arena::simp_native::Op::Default {
             post,
             simprocs: s.clone(),
             seval: false,
@@ -609,15 +609,15 @@ pub mod exports {
     pub(super) fn native_step<T: Value>(
         m: &mut SimpM<'_>,
         e: &Expr,
-        op: crate::meta::whnf_shadow::simp_native::Op,
+        op: crate::meta::arena::simp_native::Op,
     ) -> R<T> {
-        use crate::meta::whnf_shadow::simp_native;
+        use crate::meta::arena::simp_native;
         let p = simp_native::promote_op(m, e, op)?;
         simp_native::apply_op(m, p)
     }
     /// `simpMatchCore matcherName e`: the native engine's step ([`native_step`]).
     pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: Name, e: Expr) -> St {
-        let op = crate::meta::whnf_shadow::simp_native::Op::SimpMatchCore(matcher_name);
+        let op = crate::meta::arena::simp_native::Op::SimpMatchCore(matcher_name);
         native_step(m, &e, op)
     }
     /// `simpMatchDiscrs? info e`: the native engine's step ([`native_step`]).
@@ -628,7 +628,7 @@ pub mod exports {
     ) -> R<lean_types::Option<SimpResult>> {
         use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
         let small = |n: &lean_obj::Nat| n.to_small().unwrap_or(usize::MAX);
-        let op = crate::meta::whnf_shadow::simp_native::Op::SimpMatchDiscrs {
+        let op = crate::meta::arena::simp_native::Op::SimpMatchDiscrs {
             prefix: small(info.num_params()).saturating_add(1),
             ndiscrs: small(info.num_discrs()),
             arity: crate::meta_match::match_::matcher_info::arity(&info),
@@ -644,7 +644,7 @@ pub mod exports {
     /// `preSEval s e`: the native engine's step ([`native_step`]).
     #[lean_obj::lean_export("Lean.Meta.Simp.preSEval", monad = MetaSimpM, boxed)]
     pub fn pre_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
-        let op = crate::meta::whnf_shadow::simp_native::Op::Default {
+        let op = crate::meta::arena::simp_native::Op::Default {
             post: false,
             simprocs: s.clone(),
             seval: true,
@@ -654,7 +654,7 @@ pub mod exports {
     /// `postSEval s e`: the native engine's step ([`native_step`]).
     #[lean_obj::lean_export("Lean.Meta.Simp.postSEval", monad = MetaSimpM, boxed)]
     pub fn post_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
-        let op = crate::meta::whnf_shadow::simp_native::Op::Default {
+        let op = crate::meta::arena::simp_native::Op::Default {
             post: true,
             simprocs: s.clone(),
             seval: true,
@@ -664,19 +664,19 @@ pub mod exports {
     /// `dischargeGround e`: the native engine's step ([`native_step`]).
     #[lean_obj::lean_export("Lean.Meta.Simp.dischargeGround", monad = MetaSimpM, boxed)]
     pub fn discharge_ground(m: &mut SimpM<'_>, e: Expr) -> Opt {
-        let op = crate::meta::whnf_shadow::simp_native::Op::Discharge { ground: true };
+        let op = crate::meta::arena::simp_native::Op::Discharge { ground: true };
         native_step(m, &e, op)
     }
     /// `dischargeDefault? e`: the native engine's step ([`native_step`]). `e` is borrowed by
     /// v4.37's compiled signature (as in `isEqnThmHypothesis`) and owned before.
     #[lean_obj::lean_export("Lean.Meta.Simp.dischargeDefault?", monad = MetaSimpM, boxed, types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn discharge_default_q(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> Opt {
-        let op = crate::meta::whnf_shadow::simp_native::Op::Discharge { ground: false };
+        let op = crate::meta::arena::simp_native::Op::Discharge { ground: false };
         native_step(m, e.borrow(), op)
     }
     /// `dischargeRfl e`: the native engine's step ([`native_step`]).
     pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
-        let op = crate::meta::whnf_shadow::simp_native::Op::DischargeRfl;
+        let op = crate::meta::arena::simp_native::Op::DischargeRfl;
         native_step(m, &e, op)
     }
     pub fn is_eqn_thm_hypothesis(e: impl std::borrow::Borrow<Expr>) -> bool {

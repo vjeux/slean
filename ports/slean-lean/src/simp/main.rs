@@ -165,7 +165,7 @@ pub fn with_new_lemmas<T>(
 /// methods' `Simp.simp` on a subterm, from a closure the native simp runs or not), answered by the
 /// native engine as `Simp.main`'s are (spec 027 FR27).
 pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
-    use crate::meta::whnf_shadow::simp_native;
+    use crate::meta::arena::simp_native;
     let p = simp_native::promote(m, &e)?;
     simp_native::apply(m, p)
 }
@@ -459,7 +459,7 @@ pub fn main_core(
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
         with_catching_runtime_ex(sm, |sm| {
             // The native engine answers (spec 027 FR27).
-            use crate::meta::whnf_shadow::simp_native;
+            use crate::meta::arena::simp_native;
             let p = simp_native::promote(sm, &e)?;
             simp_native::apply(sm, p)
         })
@@ -494,7 +494,7 @@ pub fn dsimp_main_core(
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
         with_catching_runtime_ex(sm, |sm| {
             // The native engine answers (spec 027 FR27).
-            use crate::meta::whnf_shadow::simp_native;
+            use crate::meta::arena::simp_native;
             let p = simp_native::promote_dsimp(sm, &e)?;
             simp_native::apply_dsimp(sm, p)
         })

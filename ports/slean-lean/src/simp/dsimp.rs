@@ -46,7 +46,7 @@ pub mod exports {
     /// the native engine as `Simp.dsimpMain`'s are (spec 027 FR27).
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl", symbol = "lean_dsimp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
     pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
-        use crate::meta::whnf_shadow::simp_native;
+        use crate::meta::arena::simp_native;
         let p = simp_native::promote_dsimp(m, &e)?;
         simp_native::apply_dsimp(m, p)
     }

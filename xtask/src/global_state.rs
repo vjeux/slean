@@ -2183,7 +2183,7 @@ pub fn thread_local_check(root: &Path) -> Result<Vec<String>, String> {
 /// spec 003 FR22, spec 044 FR3: the thread-locals that hold Lean objects past the call that made
 /// them, outside `slean_rt::session_cache!`: classed anything but `thread` (the state of the call
 /// running on the thread) while their type holds a Lean object, directly or through a struct or
-/// enum of their file (whnf_shadow's `PERSIST: RefCell<Vec<Box<Persist>>>`, classed `immutable`,
+/// enum of their file (arena's `PERSIST: RefCell<Vec<Box<Persist>>>`, classed `immutable`,
 /// kept another session's arenas). A thread that runs the next session's work keeps them, unless
 /// the session switch releases them ([`SwitchReleases`]). The ones there were when this check
 /// came are listed in [`OBJECT_HOLDERS_TSV`], which only shrinks: a new one fails, as does a line

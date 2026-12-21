@@ -1259,17 +1259,17 @@ slean-lean	meta::meta_tactic::unify_eq	ELIM_OFFSET	static	immutable	LeanStatic: 
 slean-lean	meta::realize	DEPTH	thread-local	thread	how many realize_const calls run on this thread
 slean-lean	meta::realize	REALIZED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the constants realize_const was asked for while recording_realized runs)
 slean-lean	meta::unification_hint	NO_HINT_MATCH	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24); each entry carries the options it holds for
-slean-lean	meta::whnf_shadow	DEPTH	thread-local	thread	the nesting depth of the native engines' questions on this thread
-slean-lean	meta::whnf_shadow	DIAGNOSTICS_RERUN	thread-local	thread	whether this thread's questions are mkUnfoldAxiomsNote's check again (spec 027 FR20): set for that one synchronous call by rerun_with_diagnostics and put back after it
-slean-lean	meta::whnf_shadow	SETUP_NS	atomic	process	statistics, read only for a log
-slean-lean	meta::whnf_shadow	STATS	lock	process	statistics (SLEAN_LOG), read only for a log
-slean-lean	meta::whnf_shadow::native_stats_on	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
-slean-lean	meta::whnf_shadow::simp_native	COUNTS	lock	process	statistics, read only for a log
-slean-lean	meta::whnf_shadow::simp_native::count	HOOKED	once	immutable	registers the statistics' reporter once
-slean-lean	meta::whnf_shadow::synth_shadow	COUNTS	lock	process	statistics, read only for a log
-slean-lean	meta::whnf_shadow::synth_shadow::stats_enabled	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
-slean-lean	meta::whnf_shadow::synth_shadow::with_counts	HOOKED	once	immutable	registers the statistics' reporter once
-slean-lean	meta::whnf_shadow::with_stats	HOOKED	once	immutable	registers the statistics' reporter once
+slean-lean	meta::arena	DEPTH	thread-local	thread	the nesting depth of the native engines' questions on this thread
+slean-lean	meta::arena	DIAGNOSTICS_RERUN	thread-local	thread	whether this thread's questions are mkUnfoldAxiomsNote's check again (spec 027 FR20): set for that one synchronous call by rerun_with_diagnostics and put back after it
+slean-lean	meta::arena	SETUP_NS	atomic	process	statistics, read only for a log
+slean-lean	meta::arena	STATS	lock	process	statistics (SLEAN_LOG), read only for a log
+slean-lean	meta::arena::native_stats_on	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
+slean-lean	meta::arena::simp_native	COUNTS	lock	process	statistics, read only for a log
+slean-lean	meta::arena::simp_native::count	HOOKED	once	immutable	registers the statistics' reporter once
+slean-lean	meta::arena::synth_shadow	COUNTS	lock	process	statistics, read only for a log
+slean-lean	meta::arena::synth_shadow::stats_enabled	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session
+slean-lean	meta::arena::synth_shadow::with_counts	HOOKED	once	immutable	registers the statistics' reporter once
+slean-lean	meta::arena::with_stats	HOOKED	once	immutable	registers the statistics' reporter once
 slean-lean	meta_match::shell	RETURNS	atomic	immutable	set once by the lake worker at its start (spec 031 FR66)
 slean-lean	meta_match::shell	VERSION_SPECIAL_DESC	static	immutable	global! reader of l_Lean_version_specialDesc: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	meta_match::shell	VERSION_STRING_CORE	static	immutable	global! reader of l_Lean_versionStringCore: a builtin global its module initializer stores once, in the pristine phase
@@ -2753,20 +2753,20 @@ slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: th
 slean-lean	env::pack_read	OPEN_AT	thread-local	immutable	spec 003 FR22: the opened packs by path, each with the file identity it was opened at and used only while the file still has it: the same pack whatever ran before
 slean-lean	grind::arena_bridge	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: the synthesis cache's release registered
 slean-lean	meta::level_def_eq	LEVEL_OVERLAY	thread-local	immutable	spec 003 FR22: the overlay of names and well-known terms the last level checker interned over the process-wide frozen base (content, not a session's objects): the same answers whatever ran before
-slean-lean	meta::whnf_shadow	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)
-slean-lean	meta::whnf_shadow	NATIVE_NGEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the name generator's index after the last promoted question, which its caller advances to)
-slean-lean	meta::whnf_shadow	NATIVE_READS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the reads the last promoted answer noted, which its caller records)
-slean-lean	meta::whnf_shadow::meta_tiers	KEPT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (a promoted question's cache entries until the same call's flush_kept files them)
-slean-lean	meta::whnf_shadow::simp_native	SIMP_CALLS	thread-local	thread	a count numbering this thread's native simp calls
-slean-lean	meta::whnf_shadow::simp_native::foreign	IN_CLOSURE	thread-local	thread	how many Lean closures the native simp engine runs on this thread
-slean-lean	meta::whnf_shadow::simp_native::foreign	INTERRUPT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (an interrupt Lean's code met inside a run, which the engine cannot pass on, taken and thrown by the run's caller when the run stops)
-slean-lean	meta::whnf_shadow::simp_native::foreign	THROWN	thread-local	thread	the state of the call running on this thread (the exception a closure the native simp ran threw, which unwinds the engine and which the run's caller takes and throws, or which a try-catch of Lean's simp the engine follows forgets)
-slean-lean	meta::whnf_shadow::simp_native::foreign	GROUND_EQNS	thread-local	thread	the state of the call running on this thread (sevalGround's equation theorems as their realization found them for the native simp's top-level call, forgotten when the next top-level call starts)
-slean-lean	meta::whnf_shadow::simp_native::foreign	CONGR_REALIZED	thread-local	thread	the state of the call running on this thread (the congr_simp theorems whose reserved name action ran for the native simp's top-level call, made or not, which mkCongrSimpForConst? then answers none for; forgotten when the next top-level call starts)
-slean-lean	meta::whnf_shadow::simp_native::foreign	NESTED_CACHE	thread-local	thread	the state of the call running on this thread (per closure call the native simp runs, innermost last: the Simp.State reference the closure runs in and the cache entries the native calls answered in that state added, which the engine takes in after the closure)
-slean-lean	meta::whnf_shadow::simp_native	THROWN_RECORD	thread-local	thread	the state of the call running on this thread (what the native simp run whose exception the host holds had recorded: its used theorems, diagnostics, traces and step count, which the run's caller writes into Lean's state before it throws, or forgets with the exception)
-slean-lean	meta::whnf_shadow::simp_native::foreign	WANTED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the constant a run declined for, taken by its caller)
-slean-lean	meta::whnf_shadow::synth_shadow	UNFOLD_LOG	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the unfolding decisions while a getUnify is recorded)
+slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)
+slean-lean	meta::arena	NATIVE_NGEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the name generator's index after the last promoted question, which its caller advances to)
+slean-lean	meta::arena	NATIVE_READS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the reads the last promoted answer noted, which its caller records)
+slean-lean	meta::arena::meta_tiers	KEPT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (a promoted question's cache entries until the same call's flush_kept files them)
+slean-lean	meta::arena::simp_native	SIMP_CALLS	thread-local	thread	a count numbering this thread's native simp calls
+slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	thread	how many Lean closures the native simp engine runs on this thread
+slean-lean	meta::arena::simp_native::foreign	INTERRUPT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (an interrupt Lean's code met inside a run, which the engine cannot pass on, taken and thrown by the run's caller when the run stops)
+slean-lean	meta::arena::simp_native::foreign	THROWN	thread-local	thread	the state of the call running on this thread (the exception a closure the native simp ran threw, which unwinds the engine and which the run's caller takes and throws, or which a try-catch of Lean's simp the engine follows forgets)
+slean-lean	meta::arena::simp_native::foreign	GROUND_EQNS	thread-local	thread	the state of the call running on this thread (sevalGround's equation theorems as their realization found them for the native simp's top-level call, forgotten when the next top-level call starts)
+slean-lean	meta::arena::simp_native::foreign	CONGR_REALIZED	thread-local	thread	the state of the call running on this thread (the congr_simp theorems whose reserved name action ran for the native simp's top-level call, made or not, which mkCongrSimpForConst? then answers none for; forgotten when the next top-level call starts)
+slean-lean	meta::arena::simp_native::foreign	NESTED_CACHE	thread-local	thread	the state of the call running on this thread (per closure call the native simp runs, innermost last: the Simp.State reference the closure runs in and the cache entries the native calls answered in that state added, which the engine takes in after the closure)
+slean-lean	meta::arena::simp_native	THROWN_RECORD	thread-local	thread	the state of the call running on this thread (what the native simp run whose exception the host holds had recorded: its used theorems, diagnostics, traces and step count, which the run's caller writes into Lean's state before it throws, or forgets with the exception)
+slean-lean	meta::arena::simp_native::foreign	WANTED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the constant a run declined for, taken by its caller)
+slean-lean	meta::arena::synth_shadow	UNFOLD_LOG	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the unfolding decisions while a getUnify is recorded)
 slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the scoped caches of parse_command, each popped on Drop
 slean-leanobj	abstract_	ABSTRACT_TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (abstract's tables)
 slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the builtin module whose initializer runs, with_init_module, spec 011 FR32)
