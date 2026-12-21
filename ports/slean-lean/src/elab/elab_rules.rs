@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use super::macro_rules::attributes;
+use super::macro_rules::match_alt_parts;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
 use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
@@ -54,35 +56,8 @@ fn throw_error<T>(m: &mut CommandM<'_>, mm: MessageData) -> R<T> {
     crate::elab::syntax::throw_error_cmd(m, mm)
 }
 
-/// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
-fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
-    let mut items = Vec::new();
-    for (i, a) in attrs.into_iter().enumerate() {
-        if i > 0 {
-            items.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
-                ",",
-            )));
-        }
-        items.push(a);
-    }
-    q.node(
-        term("attributes"),
-        vec![q.atom("@["), q.null(items), q.atom("]")],
-    )
-}
-
 fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
     q.null(x.into_iter().collect())
-}
-
-/// `(matchAltExpr| | $pats,* => $rhs)`: the comma-separated patterns and the right-hand side.
-fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
-    let a1 = arg(alt, 1);
-    if is_of_kind(alt, &term("matchAlt")) && matches_null(&a1, 1) {
-        Some((arg(&a1, 0), arg(alt, 3)))
-    } else {
-        None
-    }
 }
 
 /// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s `mapM`).

@@ -211,7 +211,7 @@ pub mod entries {
 }
 
 /// `Syntax.isNone`: `missing`, or a null node without arguments.
-fn is_none(stx: &Syntax) -> bool {
+pub(crate) fn is_none(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => *kind == name(&["null"]) && args.is_empty(),

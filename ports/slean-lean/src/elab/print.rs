@@ -41,7 +41,7 @@ fn line() -> MessageData {
     crate::data::vocab::message::message_of_format(Format::line())
 }
 
-fn cat(parts: Vec<MessageData>) -> MessageData {
+pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
     let mut it = parts.into_iter();
     let first = it.next().unwrap_or_else(|| s(""));
     it.fold(first, MessageData::compose)

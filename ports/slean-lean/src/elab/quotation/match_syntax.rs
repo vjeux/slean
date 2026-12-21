@@ -29,24 +29,24 @@ fn s(text: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
-fn tsyntax(stx: Syntax) -> TSyntax {
+pub(crate) fn tsyntax(stx: Syntax) -> TSyntax {
     TSyntax::from_obj(stx.into_obj())
 }
 
-fn raw(t: &TSyntax) -> Syntax {
+pub(crate) fn raw(t: &TSyntax) -> Syntax {
     Syntax::from_obj(t.as_obj().clone())
 }
 
-fn term_kind(k: &str) -> Name {
+pub(crate) fn term_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Term", k])
 }
 
-fn decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
+pub(crate) fn decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
     use lean_types::init::prelude::PreresolvedApi as _;
     lean_types::init::prelude::Preresolved::decl(name(parts), List::nil())
 }
 
-fn namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
+pub(crate) fn namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
     use lean_types::init::prelude::PreresolvedApi as _;
     lean_types::init::prelude::Preresolved::namespace(name(parts))
 }
@@ -1041,7 +1041,7 @@ fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
 }
 
 /// `fun x => body` quoted.
-fn quoted_fun1(q: &Quot, x: Syntax, body: Syntax) -> Syntax {
+pub(crate) fn quoted_fun1(q: &Quot, x: Syntax, body: Syntax) -> Syntax {
     q.node(
         term_kind("fun"),
         vec![
@@ -1055,11 +1055,11 @@ fn quoted_fun1(q: &Quot, x: Syntax, body: Syntax) -> Syntax {
 }
 
 /// `mkAtom ","`.
-fn comma() -> Syntax {
+pub(crate) fn comma() -> Syntax {
     Syntax::atom(SourceInfo::none(), LString::new(","))
 }
 
-fn sep_array(xs: Vec<Syntax>, sep: Syntax) -> Vec<Syntax> {
+pub(crate) fn sep_array(xs: Vec<Syntax>, sep: Syntax) -> Vec<Syntax> {
     let mut out = Vec::new();
     for (i, x) in xs.into_iter().enumerate() {
         if i > 0 {

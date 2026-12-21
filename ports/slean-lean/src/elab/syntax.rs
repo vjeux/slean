@@ -1454,7 +1454,7 @@ struct SyntaxCmd {
     cat: Syntax,
 }
 
-fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
+pub(crate) fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
     if is_none(stx) {
         return Some(None);
     }

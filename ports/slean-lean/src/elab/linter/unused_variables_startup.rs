@@ -3,6 +3,7 @@
 //! stack opts => …)` blocks register, each lambda an exported entry (spec 002 FR26) and each
 //! `initFn` its registration. Ported by kernel perf (the all-Rust finish line's init steps).
 
+use super::builtin::is_none;
 use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value as _};
@@ -250,16 +251,6 @@ fn arg(stx: &Syntax, i: usize) -> Syntax {
 
 fn matches_null(stx: &Syntax, n: usize) -> bool {
     slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(n))
-}
-
-/// `Syntax.isNone`: `missing`, or a null node without arguments.
-fn is_none(stx: &Syntax) -> bool {
-    use lean_types::init::prelude::SyntaxView;
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } => *kind == name(&["null"]) && args.is_empty(),
-        SyntaxView::Missing => true,
-        _ => false,
-    }
 }
 
 /// An optional part `$[k]?` of a quotation pattern: absent, or a one-element null node holding

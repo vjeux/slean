@@ -1144,14 +1144,6 @@ fn loption_trace_result(r: &Result<LOption<Expr>>) -> crate::core::rt::trace::Tr
     }
 }
 
-/// `ToMessageData (Option Expr)`.
-fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
-    match o.get() {
-        Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
-        None => text("<not-available>"),
-    }
-}
-
 fn defeq_msg(a: &Expr, b: &Expr) -> MessageData {
     MessageData::compose(
         MessageData::compose(
@@ -2012,15 +2004,6 @@ fn array_msg(items: Vec<MessageData>) -> MessageData {
     crate::data::vocab::message::message_of_list(List::from_vec(items))
 }
 
-fn bool_msg(b: bool) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(if b {
-        "true"
-    } else {
-        "false"
-    })))
-}
-
 /// `elabAppArgs.elabAsElim?`: the eliminator info when `f` is applied as an eliminator (its
 /// motive not given, or given as `_`).
 fn elab_as_elim_q(
@@ -2512,6 +2495,8 @@ pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
 // ---------------------------------------------------------------------------------------------
 // Field notation: `e.f`, `e.1`, ...
 
+use super::extra::bool_msg;
+use super::extra::option_expr_msg;
 #[allow(unused_imports)] // the view reads lvals in the v4.36 bodies (v4.37 forwards them)
 use lean_types::lean::elab::app::{LValResolution, LValResolutionView};
 use lean_types::lean::elab::term::term_elab_m::LVal;

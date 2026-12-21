@@ -651,7 +651,7 @@ fn sarg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
 }
 
-fn kind_is(stx: &Syntax, k: &Name) -> bool {
+pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
         k,

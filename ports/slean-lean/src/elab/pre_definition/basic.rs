@@ -277,7 +277,11 @@ use lean_types::lean::metavar_context::LocalInstance;
 pub type DocCtx = Prod<LocalContext, LArray<LocalInstance>>;
 
 /// `withRef ref x` in `MetaM`.
-fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+pub(crate) fn with_ref_meta<R>(
+    m: &mut MetaM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
     let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
@@ -308,7 +312,7 @@ pub(crate) fn with_decl_name_for_aux_naming_meta<T>(
     r
 }
 
-fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
+pub(crate) fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
     ConstantVal::mk(
         pre_def.decl_name().clone(),
         pre_def.level_params().clone(),
@@ -747,7 +751,7 @@ pub fn add_and_compile_unsafe(
 }
 
 /// `preDefs[i]!`.
-fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
+pub(crate) fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
     match pre_defs.get(i) {
         Some(p) => p.clone(),
         None => lean_types::externs::init::prelude::panic_core(

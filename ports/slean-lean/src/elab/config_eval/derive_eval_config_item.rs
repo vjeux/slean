@@ -17,7 +17,7 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 
 /// `addConstInfo stx n expectedType?` at `TermElabM`.
-fn add_const_info(
+pub(crate) fn add_const_info(
     m: &mut TermM<'_>,
     stx: Syntax,
     n: Name,
@@ -30,12 +30,6 @@ fn add_const_info(
 lean_obj::global! {
     pub static EVAL_TERM_BOOL: Obj = "l_Lean_Elab_ConfigEval_EvalTerm_instBool";
     pub static EVAL_EXPR_BOOL: Obj = "l_Lean_Elab_ConfigEval_EvalExpr_instBool";
-}
-
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
 }
 
 /// `evalBoolItem item`: the item's cached boolean (with term information), else its value
@@ -108,6 +102,7 @@ pub mod entries {
 // ---------------------------------------------------------------------------------------------
 // `defEvalConfigItem`: the derived `EvalConfigItem` of a structure.
 
+use super::basic::info_enabled;
 use crate::elab::quot::{Quot, name};
 use lean_obj::{LArray, LString, Value as _};
 use lean_types::init::prelude::{NameView, Preresolved, TSyntax};

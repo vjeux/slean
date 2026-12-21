@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use super::basic::info_enabled;
+use super::derive_eval_config_item::add_const_info;
 use crate::elab::quot::{arg, args, is_of_kind, name};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, Syntax};
@@ -13,17 +15,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-/// `addConstInfo stx n expectedType?` at `TermElabM`.
-fn add_const_info(
-    m: &mut TermM<'_>,
-    stx: Syntax,
-    n: Name,
-    expected: Obj,
-) -> Result<Obj, Exception> {
-    crate::elab::log::term_add_const_info(m, &stx, &n, lean_types::Option::from_obj(expected))
-        .map(|()| Obj::boxed(0))
-}
 
 /// `mkConstWithLevelParams c` at `TermElabM`.
 fn mk_const_with_level_params(m: &mut TermM<'_>, c: Name) -> Result<Expr, Exception> {
@@ -51,12 +42,6 @@ fn unsupported<T>() -> R<T> {
 fn env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::core_m::StateApi as _;
     m.inner().inner().with_state(|s| s.env().clone())
-}
-
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
 }
 
 /// `resolveAtomicNameForConstNamespace c id` (private): `s` when `id` resolves to `c.s`.

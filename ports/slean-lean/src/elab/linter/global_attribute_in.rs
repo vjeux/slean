@@ -5,8 +5,11 @@
 
 #![forbid(unsafe_code)]
 
+use super::basic::kind;
+use crate::elab::quot::arg;
+use crate::elab::quot::args;
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::init::prelude::{Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
@@ -17,26 +20,6 @@ use crate::core::rt::names::name;
 /// `logErrorAt ref msg` at `CommandElabM` (the compiled `globalAttributeIn`'s specialization).
 fn log_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result<Obj, Exception> {
     crate::core::rt::log::log_error_at(m, &r#ref, msg).map(|()| Obj::boxed(0))
-}
-
-fn kind(stx: &Syntax) -> Name {
-    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
-}
-
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => {
-            args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
-        }
-        _ => Syntax::missing(),
-    }
-}
-
-fn args(stx: &Syntax) -> Vec<Syntax> {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
-        _ => Vec::new(),
-    }
 }
 
 /// `stx.matchesNull n`: a null node with `n` arguments.

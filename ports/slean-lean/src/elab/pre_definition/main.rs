@@ -142,6 +142,9 @@ pub fn should_use_wf(pre_defs: &LArray<PreDefinition>) -> bool {
 
 // ------------------------------------------------------------------ adding the predefinitions
 
+use super::basic::constant_val;
+use super::basic::get_pre_def;
+use super::basic::with_ref_meta;
 use crate::core::rt::CoreOps;
 use crate::core::rt::trace::TraceM;
 use crate::elab::pre_definition::basic::DocCtx;
@@ -150,8 +153,8 @@ use lean_types::init::prelude::InhabitedApi as _;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::attributes::AttributeApplicationTime;
 use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
-    DefinitionValApi, ReducibilityHints, ReducibilityHintsApi, TheoremVal, TheoremValApi,
+    Declaration, DeclarationApi, DefinitionSafety, DefinitionVal, DefinitionValApi,
+    ReducibilityHints, ReducibilityHintsApi, TheoremVal, TheoremValApi,
 };
 use lean_types::lean::elab::decl_modifiers::ModifiersApi as _;
 use lean_types::lean::elab::def_view::DefKind;
@@ -177,21 +180,6 @@ fn msg_cat(parts: &[MessageData]) -> MessageData {
     let mut it = parts.iter().cloned();
     let first = it.next().unwrap_or_else(|| text(""));
     it.fold(first, MessageData::compose)
-}
-
-/// `preDefs[i]!`.
-fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
-    match pre_defs.get(i) {
-        Some(p) => p.clone(),
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(
-                crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
-                    .get()
-                    .clone(),
-            ),
-            LString::new("Error: index out of bounds"),
-        ),
-    }
 }
 
 /// `trace[cls] msg` (the message built only when the class is enabled).
@@ -238,15 +226,6 @@ fn throw_abort_command<T>() -> MetaResult<T> {
 /// Whether `try .. catch` (`Core.tryCatch`) lets the exception through to its handler.
 fn catchable(ex: &Exception) -> bool {
     !(crate::core::rt::trace::is_uncatchable(ex))
-}
-
-/// `withRef ref x` in `MetaM`.
-fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-    use lean_types::lean::core_m::ContextApi as _;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
 
 /// `instantiateMVars e` in `MetaM`.
@@ -410,14 +389,6 @@ pub fn ensure_no_unassigned_mvars_at_pre_def(
     } else {
         throw_abort_command()
     }
-}
-
-fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
-    ConstantVal::mk(
-        pre_def.decl_name().clone(),
-        pre_def.level_params().clone(),
-        pre_def.r#type().clone(),
-    )
 }
 
 /// `addSorried docCtx preDefs`: the predefinitions not yet declared added with `sorry` values.

@@ -4,24 +4,16 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::quot::arg;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 use crate::core::rt::names::name;
 
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => {
-            args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
-        }
-        _ => Syntax::missing(),
-    }
-}
-
-fn kind(stx: &Syntax) -> Name {
+pub(crate) fn kind(stx: &Syntax) -> Name {
     slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 

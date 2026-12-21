@@ -1188,7 +1188,8 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
 // ## The views, monad-generic (plain Rust over the caller's `Monad` and `MonadError`
 // dictionaries; `Elab.throwUnsupportedSyntax` through its `MonadExceptOf Exception`)
 
-use crate::elab::html_elab::{arg, args, kind_is, num_args};
+use crate::elab::html_elab::{arg, args, num_args};
+use crate::elab::struct_inst::kind_is;
 use lean_types::lean::data::html::syntax as hs;
 
 /// The dictionaries a view runs over.

@@ -45,12 +45,6 @@ fn c(n: &[&str], lvls: usize) -> Expr {
     Expr::r#const(name(n), List::from_vec(ls))
 }
 
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
-}
-
 /// `EvalTerm.evalTermWithInfo expectedType? f stx`: `f` on the unparenthesized syntax at `stx`,
 /// then term information for `stx` when info trees are on.
 pub fn eval_term_with_info<T>(
@@ -496,6 +490,7 @@ pub mod entries {
 // ---------------------------------------------------------------------------------------------
 // `EvalExpr` evaluators (Instances.lean, namespace EvalExpr)
 
+use super::basic::info_enabled;
 use super::basic::{throw_unsupported_expr, with_whnf};
 use lean_types::lean::expr::ExprView;
 use lean_types::lean::message::MessageData;

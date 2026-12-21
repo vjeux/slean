@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use super::dup_namespace::run_command_action;
 use crate::core::rt::names::name;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, PosRawApi as _, Syntax, SyntaxView};
@@ -21,14 +22,6 @@ use slean_rt::containers::tree_set::TreeSetExt;
 use std::collections::BTreeMap;
 
 type R<T> = Result<T, Exception>;
-
-/// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
-fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {
-    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
-        .call(m, Vec::new())
-        .map(lean_obj::Value::from_obj)
-        .map_err(lean_obj::Value::from_obj)
-}
 
 /// `getLinterOptions` at `CommandElabM`.
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {

@@ -6,8 +6,12 @@
 
 #![forbid(unsafe_code)]
 
+use super::basic::kind;
 use crate::core::rt::names::name;
 use crate::elab::linter::rt_helpers::log_lint;
+use crate::elab::quot::arg;
+use crate::elab::quot::args;
+use crate::elab::quot::get_id;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
@@ -57,29 +61,6 @@ lean_obj::global! {
 // ---------------------------------------------------------------------------------------------
 // Syntax access
 
-/// `stx[i]`: the `i`th argument of a node, else `missing`.
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => {
-            args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
-        }
-        _ => Syntax::missing(),
-    }
-}
-
-/// `stx.getArgs`.
-fn args(stx: &Syntax) -> Vec<Syntax> {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// `stx.getKind`.
-fn kind(stx: &Syntax) -> Name {
-    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
-}
-
 /// `stx.isNone`: an empty null node, or `missing`.
 fn is_none(stx: &Syntax) -> bool {
     match stx.view() {
@@ -93,10 +74,6 @@ fn is_none(stx: &Syntax) -> bool {
         SyntaxView::Missing => true,
         _ => false,
     }
-}
-
-fn get_id(stx: &Syntax) -> Name {
-    slean_init::core_data::init::prelude::syntax_get_id(stx)
 }
 
 fn name_str(n: &Name) -> String {

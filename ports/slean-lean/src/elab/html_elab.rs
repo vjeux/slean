@@ -2,8 +2,10 @@
 //! the `html%{…}` term elaborator and the element checks. The views of
 //! Lean/Data/Html/Syntax.lean are monad-generic; they are plain Rust here.
 
+use super::struct_inst::kind_is;
 pub(crate) use crate::data::names::{name, name_fresh};
 use crate::elab::port_util::text;
+use crate::elab::term::term_elab_m::with_ref;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::Sum;
@@ -22,12 +24,6 @@ type CoreResult<T> = Result<T, Exception>;
 
 pub(crate) fn html_kind(k: &str) -> Name {
     name_fresh(&["Lean", "Html", "Syntax", k])
-}
-pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_types::externs::init::prelude::name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
-        k,
-    )
 }
 pub(crate) fn arg(stx: &Syntax, i: usize) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
@@ -372,17 +368,6 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
 }
 
 // ## The elaborator
-
-/// `withRef ref x` in `TermElabM`.
-fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
-    let core_ctx = m.inner().inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(
-        |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
-        |m| f(m),
-    )
-}
 
 fn core<'a, 'b>(m: &'a mut TermM<'b>) -> &'a mut CoreM<'b> {
     m.inner_mut().inner_mut()

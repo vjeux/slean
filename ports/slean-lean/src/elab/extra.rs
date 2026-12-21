@@ -456,14 +456,14 @@ fn compose_all(parts: Vec<MessageData>) -> MessageData {
     it.fold(first, MessageData::compose)
 }
 
-fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
+pub(crate) fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
     match o.get() {
         Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
         None => text("<not-available>"),
     }
 }
 
-fn bool_msg(b: bool) -> MessageData {
+pub(crate) fn bool_msg(b: bool) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::message_of_format(Format::text(LString::new(if b {
         "true"

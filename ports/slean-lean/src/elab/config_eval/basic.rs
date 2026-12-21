@@ -184,7 +184,7 @@ pub fn throw_cannot_set_option<T>(
     throw_error_at(m, item.option().raw().clone(), msg)
 }
 
-fn info_enabled(m: &TermM<'_>) -> bool {
+pub(crate) fn info_enabled(m: &TermM<'_>) -> bool {
     use crate::elab::info_tree::main::InfoTreeM as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     m.get_info_state().enabled()

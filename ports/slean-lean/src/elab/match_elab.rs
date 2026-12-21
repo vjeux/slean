@@ -220,21 +220,6 @@ fn meta_env(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.inner().with_state(|s| s.env().clone())
 }
 
-/// `instantiateMVars e` at `MetaM`.
-fn instantiate_mvars_meta(m: &mut MetaM<'_>, e: Expr) -> Expr {
-    use lean_types::expr_data::ExprDataApi;
-    use lean_types::lean::meta::basic::StateApi;
-    if !e.has_expr_mvar() && !e.has_level_mvar() {
-        return e;
-    }
-    let mctx = m.with_state(|s| s.mctx().clone());
-    let p = crate::data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
-    let (r, mctx) = (p.fst().clone(), p.snd().clone());
-    drop(p);
-    m.state().update(|s| s.with_mctx(mctx));
-    r
-}
-
 /// The Meta context a compiled MetaM combinator (`run`, given its continuation) gives its
 /// continuation, for running a `TermElabM` continuation under it (the combinators only change the
 /// context, with `withReader`, and do nothing after the continuation).
@@ -829,6 +814,7 @@ pub fn erase_indices(m: &mut MetaM<'_>, ty: Expr) -> Result<Expr> {
 
 // ------------------------------------------------------------------------- ToDepElimPattern
 
+use super::port_util::instantiate_mvars_meta;
 use lean_types::lean::elab::r#match::{
     Context as DepElimContext, ContextApi as DepElimContextApi, TopSortState, TopSortStateApi,
 };

@@ -181,7 +181,7 @@ fn find_common(a: &[Name], b: &[Name]) -> Name {
     }
 }
 
-fn components(n: &Name) -> Vec<Name> {
+pub(crate) fn components(n: &Name) -> Vec<Name> {
     crate::data::data::name::components(n.clone())
         .iter()
         .cloned()

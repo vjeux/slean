@@ -271,13 +271,6 @@ pub fn with_macro_expansion_info<A>(
 
 // ----- CoreM -----
 
-/// `LocalContext.empty`, a constant of Lean.LocalContext.
-fn empty_lctx() -> LocalContext {
-    crate::lean_globals::lean::local_context::EMPTY
-        .get()
-        .clone()
-}
-
 /// `mkConstWithLevelParams n` at `CoreM` (Lean/MonadEnv.lean): `getConstVal`, then the constant
 /// at its own universe parameters.
 pub fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> Result<Expr, Exception> {
@@ -1800,6 +1793,7 @@ pub fn with_info_tree_context_entry(
     )
 }
 
+use super::basic::empty_lctx;
 use lean_obj::Value as _;
 
 mod push_info_paps {
