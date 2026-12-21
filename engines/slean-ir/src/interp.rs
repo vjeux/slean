@@ -940,7 +940,76 @@ pub fn forget_session(session: u64) {
         // released once the map is not locked any more (the environment's objects are freed then)
         let env = session_envs().write().unwrap().remove(&session);
         drop(env);
+        let stubs = forget_stub_envs(session);
+        drop(stubs);
     }
+}
+
+/// spec 044 FR32: the environments the stub closures made in each session were made in, by number.
+/// A closure made in a session holds its environment's number (`(box(n), box(1))`, never the
+/// environment), and this map holds the environment until the session ends ([`forget_session`]).
+/// A closure holding its environment closed reference cycles no count frees: an environment's
+/// promises, tasks and realization references reach the extension states of later environments,
+/// where closures held later environments, which hold the earlier ones; every module a process
+/// built in a session kept its environments (30 MB a module in a `lake build` of FLT).
+#[derive(Default)]
+struct StubEnvs {
+    next: u64,
+    by_number: FxMap<u64, (u64, Arc<SharedEnv>)>,
+    by_identity: FxMap<(u64, (usize, usize)), u64>,
+}
+
+fn stub_envs() -> &'static RwLock<StubEnvs> {
+    static S: OnceLock<RwLock<StubEnvs>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// The number of `env` among session `s`'s stub environments ([`stub_envs`]), given one the first
+/// time (holding its shared copy, [`Env::shared`]); `None` when it cannot be shared.
+fn stub_env_id(s: u64, env: &dyn Env) -> Option<u64> {
+    let key = (s, env.identity());
+    if let Some(&n) = stub_envs().read().unwrap().by_identity.get(&key) {
+        return Some(n);
+    }
+    let shared = env.shared()?;
+    let mut m = stub_envs().write().unwrap();
+    if let Some(&n) = m.by_identity.get(&key) {
+        drop(m);
+        drop(shared);
+        return Some(n);
+    }
+    m.next += 1;
+    let n = m.next;
+    m.by_number.insert(n, (s, shared));
+    m.by_identity.insert(key, n);
+    Some(n)
+}
+
+/// The environment of number `n` among the stub environments ([`stub_envs`]), unless its session
+/// ended.
+fn stub_env(n: u64) -> Option<Arc<SharedEnv>> {
+    stub_envs()
+        .read()
+        .unwrap()
+        .by_number
+        .get(&n)
+        .map(|(_, e)| e.clone())
+}
+
+/// Removes session `session`'s stub environments ([`stub_envs`]), returned so that the caller
+/// releases them once the map is not locked.
+fn forget_stub_envs(session: u64) -> Vec<Arc<SharedEnv>> {
+    let mut m = stub_envs().write().unwrap();
+    m.by_identity.retain(|(s, _), _| *s != session);
+    let gone: Vec<u64> = m
+        .by_number
+        .iter()
+        .filter(|(_, (s, _))| *s == session)
+        .map(|(n, _)| *n)
+        .collect();
+    gone.iter()
+        .filter_map(|n| m.by_number.remove(n).map(|(_, e)| e))
+        .collect()
 }
 
 /// spec 044 OQ1: the environment each session's interpreter last ran on at top level, for
@@ -1184,6 +1253,9 @@ pub struct Interp {
     /// The session it was made in (spec 044 FR5: its constants may hold that session's `[init]`
     /// values), 0 for none.
     session: u64,
+    /// spec 044 FR32: the session and number its environment has in [`stub_envs`], once a stub
+    /// closure made in that session needed it; `(0, 0)` before.
+    stub_env: Cell<(u64, u64)>,
 }
 
 thread_local! {
@@ -1536,6 +1608,7 @@ impl Interp {
                 slots: SlotTable::default(),
             }),
             session: abi::session_id(),
+            stub_env: Cell::new((0, 0)),
         }
     }
 
@@ -1980,7 +2053,8 @@ impl Interp {
 
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
     /// (`mk_stub_closure`). The first three fixed arguments are the environment's closure context
-    /// ([`Env::closure_ctx`]) and the boxed function id.
+    /// ([`Env::closure_ctx`]), or in a session its number in [`stub_envs`] (spec 044 FR32), and the
+    /// declaration ([`Env::closure_decl`]).
     unsafe fn stub_closure(&self, code: &Code, args: &mut [Obj]) -> Obj {
         // SAFETY: a closure over the stub of arity `3 + params`, its fixed arguments the owned
         // closure context, the boxed function id and the owned `args`.
@@ -1991,7 +2065,10 @@ impl Interp {
                 size as u32,
                 (3 + args.len()) as u32,
             );
-            let (a, b) = self.env.closure_ctx();
+            let (a, b) = match self.session_stub_env() {
+                Some(n) => (abi::lean_box(n as usize), abi::lean_box(1)),
+                None => self.env.closure_ctx(),
+            };
             abi::lean_closure_set(cls, 0, a);
             abi::lean_closure_set(cls, 1, b);
             abi::lean_closure_set(cls, 2, self.env.closure_decl(code));
@@ -2000,6 +2077,24 @@ impl Interp {
             }
             cls
         }
+    }
+
+    /// spec 044 FR32: the number of this interpreter's environment in [`stub_envs`] for a stub
+    /// closure made in the bound session: `None` outside sessions, for an environment registered
+    /// for the process (its context already a number) and for one that cannot be shared, whose
+    /// closures hold it as in C++.
+    fn session_stub_env(&self) -> Option<u64> {
+        let s = abi::session_id();
+        if s == 0 || abi::lean_is_scalar(self.env.identity().0 as Obj) {
+            return None;
+        }
+        let (cached_s, n) = self.stub_env.get();
+        if cached_s == s {
+            return Some(n);
+        }
+        let n = stub_env_id(s, &*self.env)?;
+        self.stub_env.set((s, n));
+        Some(n)
     }
 
     fn push_frame(&self, f: FnId) {
@@ -2693,6 +2788,34 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                 .unwrap_or_else(|e| reraise(e))
         };
         let cur = CURRENT.with(|c| c.get());
+        // spec 044 FR32: a closure made in a session, which holds its environment's number: that
+        // environment while the session lives, else one of the caller's that holds the
+        // declaration (a closure a shared state kept past the session that made it).
+        if abi::lean_is_scalar(a) && abi::lean_unbox(b) == 1 {
+            let env: Option<Arc<dyn Env>> = match stub_env(abi::lean_unbox(a) as u64) {
+                Some(e) => {
+                    if !cur.is_null() && (*cur).env.identity() == e.identity() {
+                        return run(&*cur);
+                    }
+                    Some(e)
+                }
+                None => {
+                    if !cur.is_null() && holds(&*(*cur).env, (*cur).env.stub_code(d).id) {
+                        return run(&*cur);
+                    }
+                    session_env()
+                        .into_iter()
+                        .chain(recorded_session_envs())
+                        .find(|e| holds(&**e, e.stub_code(d).id))
+                        .map(|e| e as Arc<dyn Env>)
+                }
+            };
+            let Some(env) = env else {
+                throw("(interpreter) a closure's environment ended with its session");
+            };
+            let decl = env.stub_code(d).id;
+            return enter(env, false, false, Some(decl), run);
+        }
         if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
             return run(&*cur);
         }
@@ -2821,6 +2944,163 @@ mod env_factory_tests {
         super::set_lean_env_factory_init(setup);
         super::ensure_lean_env_factory();
         assert!(super::lean_env_factory_set());
+    }
+}
+
+#[cfg(test)]
+mod session_stub_tests {
+    use super::*;
+    use crate::types::{Arg, Decl, DeclInfo, FnBody, IrType, Param, Terminal};
+
+    thread_local! {
+        static SESSION: Cell<u64> = const { Cell::new(0) };
+    }
+
+    fn session() -> u64 {
+        SESSION.with(|s| s.get())
+    }
+
+    unsafe fn hold(_: usize) {}
+
+    /// An environment whose environment and options objects are two objects of the test, holding
+    /// references to them when `owning` (its shared copy); its declarations take one parameter and
+    /// return it.
+    struct ObjEnv {
+        env: usize,
+        opts: usize,
+        owning: bool,
+    }
+
+    impl Drop for ObjEnv {
+        fn drop(&mut self) {
+            if self.owning {
+                // SAFETY: the references this copy took.
+                unsafe {
+                    abi::lean_dec(self.env as Obj);
+                    abi::lean_dec(self.opts as Obj);
+                }
+            }
+        }
+    }
+
+    impl Env for ObjEnv {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            let d = Decl::Fdecl {
+                name: name_of(f),
+                params: vec![Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                }],
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Ret(Arg::Var(1)),
+                },
+                info: DeclInfo {
+                    sorry_dep: None,
+                    max_jp: 0,
+                    max_var: 1,
+                },
+            };
+            Some(Arc::new(crate::code::compile(&d).unwrap()))
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            f.mangle("l_")
+        }
+        fn native_names(&self, f: &Name, _: bool) -> (String, Option<String>) {
+            (self.symbol_stem(f), None)
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (self.env, self.opts)
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            // SAFETY: new references for the closure.
+            unsafe {
+                abi::lean_inc(self.env as Obj);
+                abi::lean_inc(self.opts as Obj);
+            }
+            (self.env as Obj, self.opts as Obj)
+        }
+        fn shared(&self) -> Option<Arc<SharedEnv>> {
+            // SAFETY: the copy's own references.
+            unsafe {
+                abi::lean_inc(self.env as Obj);
+                abi::lean_inc(self.opts as Obj);
+            }
+            Some(Arc::new(ObjEnv {
+                env: self.env,
+                opts: self.opts,
+                owning: true,
+            }))
+        }
+    }
+
+    /// spec 044 FR32: a stub closure made in a session holds its environment's number, the session
+    /// the environment: two closures add one reference to the environment (the session's), which
+    /// the session's end releases, the closure then run by the caller's interpreter that holds its
+    /// declaration; outside sessions a closure holds the environment, as in C++.
+    #[test]
+    fn a_stub_closure_made_in_a_session_holds_no_environment() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        abi::set_session_hooks(abi::SessionHooks { id: session, hold });
+        // SAFETY: two fresh objects standing for an environment and its options, and stub closures
+        // of an interpreter over them, applied to an owned argument.
+        unsafe {
+            let (e, o) = (abi::lean_alloc_ctor(0, 0, 0), abi::lean_alloc_ctor(0, 0, 0));
+            let env = Arc::new(ObjEnv {
+                env: e as usize,
+                opts: o as usize,
+                owning: false,
+            });
+            let i = Interp::new(env.clone());
+            let f = intern(&Name::from_dotted("fr32SessionStub.unary"));
+            let (code, _) = i.slot(f).unwrap();
+            SESSION.with(|s| s.set(7));
+            let c1 = i.stub_closure(code, &mut []);
+            let c2 = i.stub_closure(code, &mut []);
+            assert!(
+                abi::lean_is_scalar(abi::lean_closure_get(c1, 0)),
+                "a number, not the environment"
+            );
+            assert_eq!((*e).m_rc, 2, "the session's reference alone");
+            forget_session(7);
+            SESSION.with(|s| s.set(0));
+            assert_eq!((*e).m_rc, 1, "the session's end released it");
+            let r = with_interpreter(env.clone(), None, |j| j.apply(c1, &mut [abi::lean_box(5)]));
+            assert_eq!(
+                r.ok(),
+                Some(abi::lean_box(5)),
+                "the caller's interpreter ran it"
+            );
+            abi::lean_dec(c2);
+            let c3 = i.stub_closure(code, &mut []);
+            assert_eq!(
+                abi::lean_closure_get(c3, 0),
+                e,
+                "outside sessions, the environment"
+            );
+            abi::lean_dec(c3);
+            assert_eq!((*e).m_rc, 1);
+            abi::lean_dec(e);
+            abi::lean_dec(o);
+        }
     }
 }
 
