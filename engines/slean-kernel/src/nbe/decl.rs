@@ -713,6 +713,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.vk.reset_session();
         }
         let (mut k, mut retries) = (1, 0);
+        // Cumulative missed constant names across retries (spec 014 FR15): preserved across
+        // `reset_session()` so a second retry never forgets constants loaded by an earlier retry,
+        // and overlay-local `NameId`s are captured as owned paths before `reset_session()` drops
+        // the overlay.
+        let mut pinned_vk: Vec<SavedName> = Vec::new();
+        let mut pinned_blk: Vec<SavedName> = Vec::new();
         loop {
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
@@ -726,11 +732,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             r = self.check_decoded_one(&decls, k, &mut port, &mut decode);
             if r.is_err() {
                 // A decline that followed lookups the loader had not answered (spec 014 FR15):
-                // the declaration is checked again, on a new session, with those constants
-                // loaded (no second checker takes it, vjeux, Dec 17, 2026).
-                if retries < MISSED_RETRIES && self.load_missed()? {
+                // accumulate the missed names before resetting, then reload ALL pinned names on a
+                // fresh session (no second checker takes it).
+                if retries < MISSED_RETRIES && self.load_missed(&mut pinned_vk, &mut pinned_blk)? {
                     retries += 1;
                     continue;
+                }
+                if matches!(&r, Err(e) if e.failure == Failure::Decline) {
+                    self.vk.reset_session();
                 }
                 break;
             }
@@ -747,12 +756,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// Starts a new session with the constants the last check looked up without asking the
-    /// loader for them loaded: whether there was one to load.
-    fn load_missed(&mut self) -> R<bool> {
-        let mut loaded = load_missed_into(&mut self.vk)?;
+    /// Starts a new session with every constant missed across retries loaded: whether at least one
+    /// new constant was loaded.
+    fn load_missed(
+        &mut self,
+        pinned_vk: &mut Vec<SavedName>,
+        pinned_blk: &mut Vec<SavedName>,
+    ) -> R<bool> {
+        let mut loaded = load_missed_into(&mut self.vk, pinned_vk)?;
         if let Some(b) = self.blk.as_mut() {
-            loaded |= load_missed_into(b)?;
+            loaded |= load_missed_into(b, pinned_blk)?;
         }
         Ok(loaded)
     }
@@ -781,10 +794,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 r => r,
             };
-            // As in [`Worker::check`]: a decline is no verdict.
-            if matches!(&r, Err(e) if e.failure == Failure::Decline) {
-                self.vk.reset_session();
-            }
+            // Leave `self.vk`'s overlay intact until `load_missed` captures any overlay-local
+            // `missed_names` before calling `reset_session()`.
             return r;
         }
         let loading = self.vk.loading.expect("check_decoded needs a loader");
@@ -807,19 +818,86 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 }
 
+/// A missed constant name captured before `reset_session()` wipes the overlay: store-resident ids
+/// stay valid across resets, while overlay-local ids are saved as their path components and
+/// re-interned into the fresh overlay.
+#[derive(Clone, PartialEq, Eq)]
+enum SavedName {
+    Store(NameId),
+    Local(Vec<NameSeg>),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+enum NameSeg {
+    Str(String),
+    Num(u64),
+}
+
+fn save_name<T: Terms>(st: &T, id: NameId) -> SavedName {
+    if !id.is_local() {
+        return SavedName::Store(id);
+    }
+    let mut segs = Vec::new();
+    let mut cur = id;
+    loop {
+        match st.name(cur).view() {
+            NameView::Anonymous => break,
+            NameView::Str(p, s) => {
+                segs.push(NameSeg::Str(st.str(s).to_owned()));
+                cur = p;
+            }
+            NameView::Num(p, k) => {
+                segs.push(NameSeg::Num(k));
+                cur = p;
+            }
+        }
+    }
+    segs.reverse();
+    SavedName::Local(segs)
+}
+
+fn restore_name<T: TermsMut>(st: &mut T, saved: &SavedName) -> NameId {
+    match saved {
+        SavedName::Store(id) => *id,
+        SavedName::Local(segs) => {
+            let mut cur = NameId::ANONYMOUS;
+            for seg in segs {
+                cur = match seg {
+                    NameSeg::Str(s) => st.mk_name_str(cur, s),
+                    NameSeg::Num(k) => st.mk_name_num(cur, *k),
+                };
+            }
+            cur
+        }
+    }
+}
+
 /// [`Worker::load_missed`] for one of the worker's checkers.
 fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
     vk: &mut Vk<'_, O, F, L>,
+    pinned: &mut Vec<SavedName>,
 ) -> R<bool> {
     let names = std::mem::take(&mut *vk.missed_names.borrow_mut());
     if names.is_empty() {
         return Ok(false);
     }
+    let mut grew = false;
+    for n in names {
+        let saved = save_name(&vk.st, n);
+        if !pinned.contains(&saved) {
+            pinned.push(saved);
+            grew = true;
+        }
+    }
+    if !grew {
+        return Ok(false);
+    }
     vk.reset_session();
     let mut loaded = false;
-    for n in names {
-        vk.ensure_const(n)?;
-        loaded |= vk.decl_any(n).is_some();
+    for saved in pinned.iter() {
+        let id = restore_name(&mut vk.st, saved);
+        vk.ensure_const(id)?;
+        loaded |= vk.decl_any(id).is_some();
     }
     Ok(loaded)
 }

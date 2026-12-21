@@ -279,16 +279,118 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     }
 
     pub(crate) fn whnf(&mut self, e: ExprId) -> R<ExprId> {
-        match self.vk.st.expr_view(e) {
-            ExprView::Pi(..) | ExprView::Lam(..) | ExprView::Sort(_) => return Ok(e),
-            ExprView::FVar(_) if self.fvar_index(e).is_some() => return Ok(e),
-            _ => {}
+        // spec 014 FR15: preserve `MData` through syntactic head reductions (matching Lean 4's
+        // `type_checker::whnf`) and run the NbE fallback in `query` mode (Lean v4.36.0's
+        // `whnf(major)` before structure-eta order) so generated `RecursorVal` terms match Lean's
+        // kernel syntactically (`Expr.eqv`).
+        if let Some(w) = self.whnf_syntactic(e)? {
+            return Ok(w);
         }
         self.run(|s| {
-            let v = s.value(e)?;
-            let w = s.vk.whnf(v)?;
-            s.term(w)
+            let prev = s.vk.query;
+            s.vk.query = true;
+            let r = s
+                .value(e)
+                .and_then(|v| s.vk.whnf(v))
+                .and_then(|w| s.term(w));
+            s.vk.query = prev;
+            r
         })
+    }
+
+    /// Syntactic head normalizer for `BlockTc::whnf`: handles `MData`-preserving beta/zeta/delta
+    /// and WHNF heads (inductives, constructors, axioms, opaques, theorems, `Quot`, `Quot.mk`,
+    /// binders, sorts, literals, free variables) without passing arguments through `Vk::eval`,
+    /// which strips `MData`. Returns `Ok(None)` for recursors, projections, `Quot.lift`/`ind`,
+    /// built-in `Nat` operations, or deep chains so NbE decides them.
+    fn whnf_syntactic(&mut self, mut cur: ExprId) -> R<Option<ExprId>> {
+        for _ in 0..64 {
+            let mut head = cur;
+            let mut args: smallvec::SmallVec<[ExprId; 8]> = smallvec::SmallVec::new();
+            while let ExprView::App(f, a) = self.vk.st.expr_view(head) {
+                args.push(a);
+                head = f;
+            }
+            args.reverse();
+            match self.vk.st.expr_view(head) {
+                ExprView::Pi(..)
+                | ExprView::Sort(_)
+                | ExprView::NatSmall(_)
+                | ExprView::NatBig(_)
+                | ExprView::Str(_)
+                | ExprView::BVar(_)
+                | ExprView::MVar(_) => return Ok(Some(cur)),
+                ExprView::Lam(_, _, body, _) => {
+                    if args.is_empty() {
+                        return Ok(Some(cur));
+                    }
+                    let b = crate::expr::instantiate1(&mut self.vk.st, body, args[0]);
+                    cur = self.vk.st.mk_apps(b, &args[1..]);
+                }
+                ExprView::MData(_, inner) => {
+                    cur = self.vk.st.mk_apps(inner, &args);
+                }
+                ExprView::Let(_, _, val, body, _) => {
+                    let b = crate::expr::instantiate1(&mut self.vk.st, body, val);
+                    cur = self.vk.st.mk_apps(b, &args);
+                }
+                ExprView::FVar(_) if self.fvar_index(head).is_some() => return Ok(Some(cur)),
+                ExprView::Const(c, ls) => {
+                    self.vk.ensure_const(c)?;
+                    let Some(info) = self.vk.decl(c) else {
+                        return Ok(Some(cur));
+                    };
+                    match info {
+                        ConstantInfo::Defn(d) => {
+                            let safe_ok = d.safety == DefinitionSafety::Safe
+                                || self.safety == DefinitionSafety::Unsafe;
+                            let is_nat = self.vk.nat_op(c).is_some() || c == self.vk.names.nat_succ;
+                            if !safe_ok || is_nat {
+                                return Ok(if is_nat { None } else { Some(cur) });
+                            }
+                            let lvls: smallvec::SmallVec<[LevelId; 4]> =
+                                self.vk.st.levels(ls).iter().copied().collect();
+                            if lvls.len() != d.cval.level_params.len() {
+                                return Ok(Some(cur));
+                            }
+                            let (raw_val, lps) = (d.value, d.cval.level_params.clone());
+                            let val = if L::LOADS {
+                                self.vk.def_value(c, raw_val)?
+                            } else {
+                                raw_val
+                            };
+                            if val == ExprId::NONE {
+                                return Ok(Some(cur));
+                            }
+                            let body = crate::expr::instantiate_lparams(
+                                &mut self.vk.st,
+                                val,
+                                &lps,
+                                &lvls,
+                                false,
+                            );
+                            cur = self.vk.st.mk_apps(body, &args);
+                        }
+                        ConstantInfo::Induct(_)
+                        | ConstantInfo::Ctor(_)
+                        | ConstantInfo::Axiom(_)
+                        | ConstantInfo::Opaque(_)
+                        | ConstantInfo::Thm(_) => return Ok(Some(cur)),
+                        ConstantInfo::Quot(q)
+                            if matches!(
+                                q.kind,
+                                slean_term::decl::QuotKind::Type | slean_term::decl::QuotKind::Ctor
+                            ) =>
+                        {
+                            return Ok(Some(cur));
+                        }
+                        _ => return Ok(None),
+                    }
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok(None)
     }
 
     pub(crate) fn infer(&mut self, e: ExprId) -> R<ExprId> {
