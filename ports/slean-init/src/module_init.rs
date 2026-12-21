@@ -424,6 +424,7 @@ lean_obj::lean_module_init! {
             exported l_instReprAtomFloat,
         ];
         extern_boxed [
+            l_Float_abs___boxed = fabs(f64) -> f64;
             l_Float_acos___boxed = acos(f64) -> f64;
             l_Float_acosh___boxed = acosh(f64) -> f64;
             l_Float_add___boxed = lean_float_add(f64, f64) -> f64;
@@ -496,6 +497,7 @@ lean_obj::lean_module_init! {
             exported l_instReprAtomFloat32,
         ];
         extern_boxed [
+            l_Float32_abs___boxed = fabsf(f32) -> f32;
             l_Float32_acos___boxed = acosf(f32) -> f32;
             l_Float32_acosh___boxed = acoshf(f32) -> f32;
             l_Float32_add___boxed = lean_float32_add(f32, f32) -> f32;

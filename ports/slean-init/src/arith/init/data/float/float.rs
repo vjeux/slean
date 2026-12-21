@@ -46,12 +46,6 @@ pub fn repr(n: f64, prec: &Nat) -> Format {
     }
 }
 
-/// `Float.abs` (`@[extern "fabs"]`): the sign bit cleared.
-#[lean_obj::lean_export("Float.abs", symbol = "fabs", boxed)]
-pub fn abs(x: f64) -> f64 {
-    x.abs()
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
