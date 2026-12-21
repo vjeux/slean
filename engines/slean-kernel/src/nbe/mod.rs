@@ -185,6 +185,9 @@ impl Stats {
 /// the arena Mathlib export at -j 1 85.0 against 92.4 s; p11 at -j 1 7.3-7.6 against 7.7-8.2 s
 /// (376 against 410 MB) and at -j 4 8.3-8.6 against 8.8 s (430-450 against 574 MB); 2^20 is
 /// slower still and holds more (p11 -j 4: 860 MB); 2^15 about as fast as 2^16.
+/// The entries of [`Vk::level_ok`].
+const LEVEL_OK: usize = 1 << 10;
+
 const SESSION_VALUES: usize = 1 << 16;
 
 /// The values all the workers of one check keep together before their sessions restart: each
@@ -856,6 +859,10 @@ pub(crate) struct Vk<
     holed: bool,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
+    /// The levels [`Vk::check_level`] found to name only universe parameters of the list it
+    /// was given (its pairs `(uparams, level)`, direct-mapped): a declaration's checks meet the
+    /// same levels again and again.
+    level_ok: Box<[(u32, u32); LEVEL_OK]>,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
@@ -1261,6 +1268,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             safety: DefinitionSafety::Safe,
             mode_uses: 0,
             scoped: 0,
+            level_ok: Box::new([(u32::MAX, u32::MAX); LEVEL_OK]),
             eager: false,
             debug_unfolds: 0,
             diag_unfolds: None,
@@ -1428,6 +1436,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.derived.clear();
         if !keep_levels {
             self.sub_level.clear();
+            // The levels' ids are handed out again.
+            self.level_ok.fill((u32::MAX, u32::MAX));
             self.sub_levels.clear();
             self.level_eq.clear();
         }
@@ -3171,12 +3181,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(());
         }
         self.scoped += 1;
+        let key = (self.uparams.0, l.0);
+        let slot = (mix2(u64::from(key.0), u64::from(key.1)) as usize) & (LEVEL_OK - 1);
+        if self.level_ok[slot] == key {
+            return Ok(());
+        }
         if let Some(p) = crate::level::LevelOps::undef_param(&self.st, l, &self.uparam_names) {
             return reject(format!(
                 "invalid reference to undefined universe level parameter '{}'",
                 self.name_str(p)
             ));
         }
+        self.level_ok[slot] = key;
         Ok(())
     }
 
