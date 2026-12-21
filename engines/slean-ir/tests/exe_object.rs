@@ -1067,18 +1067,19 @@ fn a_ground_constant_is_static_data() {
     }
 }
 
-/// spec 015 FR57: a function refers to each symbol once, and to one per constant it reads: compile_bench
-/// deriv's `Expr.mul` (a loop, its tail calls jumps) reads the closed term `Expr.pown._closed_0`
-/// (`Int.ofNat 0`) in four places, and its code loads the address of that term's variable (its
-/// value, then its once cell) at most twice, once in each of the two branches that read it, and
-/// never its initializer's, which the term's cold function calls. A reference per read loaded the
-/// value's, the once cell's and the initializer's addresses at each read (each hoisted out of the
-/// loop on its own and kept, spilled, across it in the linked program: 18 at `Expr.mul`'s entry;
-/// deriv took 7% more instructions).
+/// spec 015 FR57: a function refers to each symbol once, and to one per constant it reads.
+/// `Tpkg.zero` is computed once by a call (no literal folds it). `Tpkg.count` reads it three times
+/// in a row (each use a read, spec 015 FR48), and its code loads the address of `Tpkg.zero`'s
+/// variable once, where a reference per read loaded it three times. `Expr.mul` (compile_bench
+/// deriv's, comparing with constants: a loop, its tail calls jumps) loads that address at most once
+/// in each branch that reads it, and never its initializer's, which the constant's cold function
+/// calls: the initializer passed to `lean_obj_once_cold` by the reading code was one more address
+/// per read, hoisted out of the loop and kept, spilled, across it in the linked program (18
+/// addresses at deriv's `Expr.mul` entry, which took 7% more instructions).
 #[test]
 fn a_function_refers_to_each_symbol_once() {
     use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
-    let src = "inductive Expr\n| Val : Int → Expr\n| Var : String → Expr\n| Add : Expr → Expr → Expr\n| Mul : Expr → Expr → Expr\n| Pow : Expr → Expr → Expr\n| Ln  : Expr → Expr\n\nnamespace Expr\n\npartial def pown : Int → Int → Int\n| a, 0 => 1\n| a, 1 => a\n| a, n =>\n  let b := pown a (n / 2);\n  b * b * (if n % 2 = 0 then 1 else a)\n\npartial def add : Expr → Expr → Expr\n| Val n,     Val m           => Val (n + m)\n| Val 0,     f               => f\n| f,         Val 0           => f\n| f,         Val n           => add (Val n) f\n| Val n,     Add (Val m) f   => add (Val (n+m)) f\n| f,         Add (Val n) g   => add (Val n) (add f g)\n| Add f g,   h               => add f (add g h)\n| f,         g               => Add f g\n\npartial def mul : Expr → Expr → Expr\n| Val n,     Val m           => Val (n*m)\n| Val 0,     _               => Val 0\n| _,         Val 0           => Val 0\n| Val 1,     f               => f\n| f,         Val 1           => f\n| f,         Val n           => mul (Val n) f\n| Val n,     Mul (Val m) f   => mul (Val (n*m)) f\n| f,         Mul (Val n) g   => mul (Val n) (mul f g)\n| Mul f g,   h               => mul f (mul g h)\n| f,         g               => Mul f g\n";
+    let src = "@[noinline] def Tpkg.mk (n : Nat) : Int := n\ndef Tpkg.zero : Int := Tpkg.mk 0\ndef Tpkg.one : Int := Tpkg.mk 1\n@[noinline] def Tpkg.count (a b c : Int) : Nat :=\n  (if a == Tpkg.zero then 1 else 0) + (if b == Tpkg.zero then 1 else 0) + (if c == Tpkg.zero then 1 else 0)\ninductive Expr where\n  | Val : Int → Expr\n  | Var : String → Expr\n  | Add : Expr → Expr → Expr\n  | Mul : Expr → Expr → Expr\npartial def Expr.mul : Expr → Expr → Expr\n  | .Val n, .Val m => .Val (n * m)\n  | .Val n, f => if n == Tpkg.zero then .Val Tpkg.zero else if n == Tpkg.one then f else Expr.mul f (.Val n)\n  | f, .Val n => if n == Tpkg.zero then .Val Tpkg.zero else if n == Tpkg.one then f else .Mul (.Val n) f\n  | .Mul f g, h => Expr.mul f (Expr.mul g h)\n  | f, g => .Mul f g\n";
     let (dir, exe) = module_object_of("onceref", src);
     let bytes = std::fs::read(&exe).unwrap();
     let file = object::File::parse(&*bytes).unwrap();
@@ -1098,15 +1099,29 @@ fn a_function_refers_to_each_symbol_once() {
             })
             .count()
     };
-    let variable = loads("lp_tpkg_Expr_pown___closed__0");
+    let variable = loads("lp_tpkg_Tpkg_zero");
+    let init = loads("_init_lp_tpkg_Tpkg_zero");
+    let g = file
+        .symbols()
+        .find(|s| s.name() == Ok("lp_tpkg_Tpkg_count"))
+        .expect("Tpkg.count");
+    let (gs, ge) = (g.address(), g.address() + g.size());
+    let in_count = section
+        .relocations()
+        .filter(|(off, r)| {
+            (gs..ge).contains(off)
+                && matches!(r.target(), RelocationTarget::Symbol(i)
+                    if file.symbol_by_index(i).ok().and_then(|s| s.name().ok()) == Some("lp_tpkg_Tpkg_zero"))
+        })
+        .count();
+    assert_eq!(in_count, 1, "Tpkg.count loads Tpkg.zero's address once");
     assert!(
         (1..=2).contains(&variable),
-        "{variable} loads of the address of Expr.pown._closed_0's variable in Expr.mul"
+        "{variable} loads of the address of Tpkg.zero's variable in Expr.mul"
     );
     assert_eq!(
-        loads("_init_lp_tpkg_Expr_pown___closed__0"),
-        0,
-        "Expr.mul refers to the term's cold function, not to its initializer"
+        init, 0,
+        "Expr.mul refers to Tpkg.zero's cold function, not to its initializer"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
