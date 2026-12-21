@@ -1499,11 +1499,12 @@ pub const TEST_BIN_LAYOUT: u64 = 2;
 /// side-ref/side-sln (build outputs embed their path).
 pub const SCRIPT_KEY_VERSION: u64 = 12;
 
-/// The same for command items. 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
+/// The same for command items. 8: running an executable records no build outputs (its build's, in
+/// a setup step a second before, were taken for its own). 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
 /// slean::ENV_SLOTS variables. 4: build outputs of
 /// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 7;
+pub const CMD_KEY_VERSION: u64 = 8;
 
 /// The start of a result's key: its kind, the harness version, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -2565,7 +2566,9 @@ fn run_cmd_side_with(
                     OutputMode::Lake => normalize_lake(&raw),
                 },
                 exercised: exercised(()),
-                artifacts: if t.copy {
+                // What the compared step wrote. An executable builds nothing: a file dated in the
+                // margin before its start is its setup step's.
+                artifacts: if t.copy && matches!(t.step.program, Program::Tool(_)) {
                     collect_artifacts(&dir, started, "", None)
                 } else {
                     BTreeMap::new()
