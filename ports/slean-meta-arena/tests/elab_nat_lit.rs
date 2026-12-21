@@ -159,6 +159,9 @@ impl ArenaCtx for Host {
     fn lval_target(_chk: &mut Checker<'_, Self>, _s: Option<NameId>, _key: LValKey) -> LValLookup {
         LValLookup::NotFound
     }
+    fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
+        5_000_000_000
+    }
 }
 
 fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
@@ -234,5 +237,59 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
         if let Err(e) = elab_term(chk, &lit, Some(u), false) {
             assert!(!e.msg.contains("universe `max`"), "{}", e.msg);
         }
+    });
+}
+
+/// spec 027 FR20: `reduce_nat` evaluates `Nat.shiftLeft 0 (2^32)` to `0` and `Nat.shiftLeft 1
+/// (1 << 25)` to `2^(2^25)` instead of falling back to recursive unfolding, and leaves
+/// `Nat.shiftLeft 1 (2^32)` and `Nat.pow 2 (2^32)` (even under a raised threshold) unreduced
+/// without hanging or OOMing.
+#[test]
+fn reduce_nat_shift_left_zero_and_pow_bounds() {
+    use slean_term::{ExprView, Terms as _};
+
+    with_host(|chk| {
+        let shl = konst(chk, "Nat.shiftLeft", &[]);
+        let pow = konst(chk, "Nat.pow", &[]);
+        let z0 = chk.st.mk_nat_small(0);
+        let one = chk.st.mk_nat_small(1);
+        let two = chk.st.mk_nat_small(2);
+        let big_exp = chk.st.mk_nat_small(1u64 << 32);
+        let mid_exp = chk.st.mk_nat_small(1u64 << 25);
+
+        // `0 <<< (2^32)` reduces to `0`.
+        let e_shl0 = chk.st.mk_apps(shl, &[z0, big_exp]);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_shl0).unwrap(),
+            Some(z0)
+        );
+
+        // `1 <<< (1 << 25)` reduces to a literal (4 MiB).
+        let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
+        let r_mid = slean_meta_arena::offset::reduce_nat(chk, e_shl_mid)
+            .unwrap()
+            .expect("1 <<< (1 << 25) reduces");
+        assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
+
+        // `1 <<< (2^32)` and `2 ^ (2^32)` leave unreduced cleanly without hanging/OOMing.
+        let e_shl_huge = chk.st.mk_apps(shl, &[one, big_exp]);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_shl_huge).unwrap(),
+            None
+        );
+        let e_pow_huge = chk.st.mk_apps(pow, &[two, big_exp]);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_pow_huge).unwrap(),
+            None
+        );
+
+        // `2 ^ 10` reduces accurately via binary exponentiation.
+        let ten = chk.st.mk_nat_small(10);
+        let e_pow10 = chk.st.mk_apps(pow, &[two, ten]);
+        let expected_1024 = chk.st.mk_nat_small(1024);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_pow10).unwrap(),
+            Some(expected_1024)
+        );
     });
 }
