@@ -112,14 +112,61 @@ pub(crate) struct Memo {
     /// Delta: the unfolded value, `V::NONE` if not computed, [`NO_UNFOLD`] if the head
     /// does not unfold.
     pub unfold: V,
-    /// spec 014 DEC-21: whether `ty` is the type of a check of the value (lazy values,
-    /// [`super::Vk::check_v`]), and for which declarations: [`UNCHECKED`] if not, the universe
-    /// parameters it holds under if it used them, `LevelsId::EMPTY` (0) for every declaration.
-    pub checked: u32,
+    /// spec 014 DEC-21, FR79: whether `ty` is the type of a check of the value (lazy values,
+    /// [`super::Vk::check_v`]), in which mode, and for which declarations.
+    pub checked: CheckedTag,
 }
 
-/// [`Memo::checked`] of a value no check has typed (`ty` unset, or computed for conversion alone).
-pub(crate) const UNCHECKED: u32 = u32::MAX;
+/// What a value's memo says of its checks (spec 014 DEC-21, FR79): none, a kernel query's
+/// (`Kernel.check`, which skips universe-parameter scope checks), or a declaration's, for every
+/// declaration (it used no universe parameter) or for those of one list of universe parameters.
+/// The tag is sealed: only [`CheckedTag::of_check`] and [`CheckedTag::of_query`] make one, and
+/// [`CheckedTag::answers`] alone reads it. So a query's check, which never looked at universe
+/// parameters' scope, answers queries but never a declaration's check (#28), and still spares
+/// a query the re-check of every shared subterm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct CheckedTag(u32);
+
+impl CheckedTag {
+    /// No check typed the value (`ty` unset, or computed for conversion alone).
+    pub(crate) const UNCHECKED: CheckedTag = CheckedTag(u32::MAX);
+    /// A query's check. Were a declaration's universe list to have this id, its checks would be
+    /// read as a query's: answering queries alone, never a declaration's check wrongly.
+    const QUERY: CheckedTag = CheckedTag(u32::MAX - 1);
+
+    /// A declaration's check that used the declaration's universe parameters (`scoped`, then for
+    /// `uparams`' declarations alone) or none (then for every declaration).
+    pub(crate) fn of_check(scoped: bool, uparams: LevelsId) -> CheckedTag {
+        CheckedTag(if scoped { uparams.0 } else { LevelsId::EMPTY.0 })
+    }
+
+    /// A kernel query's check.
+    pub(crate) fn of_query() -> CheckedTag {
+        CheckedTag::QUERY
+    }
+
+    /// Whether the check it records answers a check now (a query's when `query`, under
+    /// universe parameters `uparams`): `Some(scoped)`, `scoped` when it holds for `uparams`'
+    /// declarations alone, or `None`. A declaration's check is answered only by a declaration's
+    /// check; a query by either.
+    pub(crate) fn answers(self, query: bool, uparams: LevelsId) -> Option<bool> {
+        if self == CheckedTag::UNCHECKED {
+            None
+        } else if self == CheckedTag::QUERY {
+            query.then_some(false)
+        } else if self.0 == LevelsId::EMPTY.0 {
+            Some(false)
+        } else {
+            (self.0 == uparams.0).then_some(true)
+        }
+    }
+
+    /// Whether this tag, of a check made now, may replace `old`: a query's never replaces a
+    /// declaration's, which answers queries too.
+    pub(crate) fn replaces(self, old: CheckedTag) -> bool {
+        self != CheckedTag::QUERY || old == CheckedTag::UNCHECKED
+    }
+}
 
 impl Memo {
     pub const EMPTY: Memo = Memo {
@@ -127,7 +174,7 @@ impl Memo {
         whnf: V::NONE,
         ty: V::NONE,
         unfold: V::NONE,
-        checked: UNCHECKED,
+        checked: CheckedTag::UNCHECKED,
     };
 }
 
