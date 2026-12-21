@@ -654,6 +654,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         crate::specs::run(std::iter::empty())?;
         // spec 004 FR65: Stage 4–5's line ratchet (a fraction of a second).
         crate::stage5_ratchet::pre_push(&ratchet_base)?;
+        // spec 004 FR67, spec 006 FR17: every code change pushed carries its `Test-Receipt:` and
+        // its `Adversarial-Review:` (named, not yet refused, while the lanes adopt `cargo xtask
+        // verify`).
+        match crate::verify::check(&crate::util::repo_root(), &ratchet_base) {
+            Ok(c) if c.changes == 0 => eprintln!("pre-push: receipts: no change of code"),
+            Ok(c) if c.problems.is_empty() => eprintln!(
+                "pre-push: receipts: {} change(s) of code, each with its receipt and review",
+                c.changes
+            ),
+            Ok(c) => {
+                for p in c.problems {
+                    eprintln!("pre-push: receipts (spec 004 FR67, not yet enforced): {p}");
+                }
+            }
+            Err(e) => eprintln!("pre-push: receipts: {e}"),
+        }
         // spec 003 FR1 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
         eprintln!("pre-push: unsafe-report --check");
         crate::unsafe_report::run(&["--check".to_string()])?;

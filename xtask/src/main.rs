@@ -106,6 +106,7 @@ mod tactic_prof;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
+mod verify;
 mod verify_batch;
 mod win_dll;
 
@@ -131,6 +132,7 @@ fn usage() -> String {
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
         stage5_ratchet::USAGE,
+        verify::USAGE,
         push::USAGE,
         merge_lines::USAGE,
         release::USAGE,
@@ -237,6 +239,7 @@ fn main() {
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),
+        Some("verify") => verify::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
         Some("submit") => lander::submit(args),
