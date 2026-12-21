@@ -303,6 +303,7 @@ pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section>
     use slean_base::concurrency::par_map;
     use slean_term::{Cold, ExprKind};
     use std::convert::Infallible as Never;
+    use std::sync::Mutex;
     const CHUNK: usize = 1 << 16;
     let r = o.renumbering();
     // `f` of each row of `order`, in chunks on threads, joined in order.
@@ -311,11 +312,37 @@ pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section>
             f(&order[c * CHUNK..((c + 1) * CHUNK).min(order.len())])
         })
     }
+    // `f` writing the rows of each chunk of `order` (`len` bytes each) in place in one buffer
+    // (with room for `extra` bytes more), on threads; what each chunk's `f` gives.
+    fn fill<R: Send>(
+        order: &[u32],
+        len: usize,
+        extra: usize,
+        f: impl Fn(&[u32], &mut [u8]) -> R + Sync,
+    ) -> (Vec<u8>, Vec<R>) {
+        let mut b = Vec::with_capacity(order.len() * len + extra);
+        b.resize(order.len() * len, 0);
+        let slots: Vec<_> = b
+            .chunks_mut(CHUNK * len)
+            .map(|c| Mutex::new(Some(c)))
+            .collect();
+        let got = par_map(slots.len(), |c| {
+            let out = slots[c].lock().unwrap_or_else(|e| e.into_inner()).take();
+            f(
+                &order[c * CHUNK..((c + 1) * CHUNK).min(order.len())],
+                out.expect("a chunk"),
+            )
+        });
+        drop(slots);
+        (b, got)
+    }
     let rows = |order: &[u32], f: &(dyn Fn(u32) -> [u8; 24] + Sync)| {
-        chunked(order, |xs| {
-            xs.iter().flat_map(|&x| f(x)).collect::<Vec<u8>>()
-        })
-        .concat()
+        let fill_rows = |xs: &[u32], out: &mut [u8]| {
+            for (&x, row) in xs.iter().zip(out.chunks_exact_mut(24)) {
+                row.copy_from_slice(&f(x));
+            }
+        };
+        fill(order, 24, 0, fill_rows).0
     };
     let items = |order: &[u32], f: &(dyn Fn(u32) -> Vec<u8> + Sync)| {
         let parts = chunked(order, |xs| xs.iter().map(|&x| f(x)).collect::<Vec<_>>());
@@ -331,13 +358,16 @@ pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section>
         match e {}
     }
     let [strs, names, levels, lists, nats, syntaxes, mdatas, exprs] = &o.store;
-    // spec 017 DEC-11: the expression rows, then the cold table of those that have cold fields.
-    let parts = chunked(exprs, |xs| {
-        let mut b = Vec::with_capacity(xs.len() * slean_term::rows::ROW);
+    // spec 017 DEC-11: the expression rows, then the cold table of those that have cold fields
+    // (room for every row to have them).
+    let n = exprs.len() as u32;
+    let room = slean_term::rows::section_len(n, n) - exprs.len() * slean_term::rows::ROW;
+    let (mut expr_bytes, colds) = fill(exprs, slean_term::rows::ROW, room, |xs, out| {
         let mut cold = Vec::new();
-        for (i, &x) in xs.iter().enumerate() {
+        let rows = out.chunks_exact_mut(slean_term::rows::ROW);
+        for (i, (&x, row)) in xs.iter().zip(rows).enumerate() {
             let node = t.expr(ExprId(x));
-            b.extend_from_slice(&node.renumbered(&r).to_le_bytes());
+            row.copy_from_slice(&node.renumbered(&r).to_le_bytes());
             if matches!(
                 node.kind(),
                 ExprKind::Lam | ExprKind::Pi | ExprKind::Let | ExprKind::Proj
@@ -345,16 +375,14 @@ pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section>
                 cold.push((i as u32, t.cold(ExprId(x)).renumbered(node.kind(), &r)));
             }
         }
-        (b, cold)
+        cold
     });
-    let mut expr_bytes = Vec::with_capacity(exprs.len() * slean_term::rows::ROW);
     let mut cold: Vec<(u32, Cold)> = Vec::new();
-    for (c, (b, cs)) in parts.into_iter().enumerate() {
+    for (c, cs) in colds.into_iter().enumerate() {
         let start = (c * CHUNK) as u32;
         cold.extend(cs.into_iter().map(|(i, k)| (start + i, k)));
-        expr_bytes.extend_from_slice(&b);
     }
-    slean_term::rows::push_cold_table(&mut expr_bytes, exprs.len() as u32, &cold);
+    slean_term::rows::push_cold_table(&mut expr_bytes, n, &cold);
     vec![
         Section {
             kind: SectionKind::Name,

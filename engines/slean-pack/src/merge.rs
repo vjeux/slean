@@ -12,7 +12,7 @@ use crate::index::Last;
 use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, ValueTable};
 use crate::terms::{O_EXPR, O_LEVEL, O_LIST, O_MDATA, O_NAME, O_NAT, O_STR, O_SYNTAX};
-use crate::terms::{ORDER_KINDS, RowOrder, TermMap, TermTables};
+use crate::terms::{RowOrder, TermMap, TermTables};
 use crate::write;
 use slean_term::{NameId, NameView, Store, Terms};
 
@@ -227,7 +227,7 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
     }
     let dense = |p: u32| base[(p >> LOCAL) as usize] + (p & ((1 << LOCAL) - 1));
     let ids: Vec<Vec<u32>> = par_map(ids.len(), |j| ids[j].iter().map(|&p| dense(p)).collect());
-    let (new, order) = first_occurrence(&ids, n, 0);
+    let (new, order) = first_occurrence(&ids, |v| v.len(), |v, r| v[r], n, 0);
     // The rows in their new order, renumbered: built in chunks on threads, then joined.
     const CHUNK: usize = 1 << 16;
     let chunks = par_map(order.len().div_ceil(CHUNK), |c| {
@@ -263,8 +263,9 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
 /// same packs give the same ids whatever the threads did. The store, that order, and each pack's
 /// row ids in it.
 fn thaw_terms(packs: &[&Pack]) -> Result<(slean_term::Frozen, RowOrder, Vec<TermMap>)> {
-    use slean_base::concurrency::{par_map, par_map_init_with_mem};
+    use slean_base::concurrency::{par_for, par_map_init_with_mem};
     use slean_term::*;
+    use std::sync::Mutex;
     let store = Store::new();
     // Room for every row the packs hold, so that no index table grows as they are interned.
     let mut rows = (0, 0, 0);
@@ -283,68 +284,65 @@ fn thaw_terms(packs: &[&Pack]) -> Result<(slean_term::Frozen, RowOrder, Vec<Term
         || store.builder(),
         |b, i| TermTables::of(packs[i]).and_then(|t| t.thaw_into(b)),
     );
-    let maps = maps
+    let mut maps = maps
         .into_iter()
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let frozen = store.freeze();
     let counts = frozen.counts();
-    // The store's own rows (`Name.anonymous`, the empty string, `Level.zero`, the empty level
-    // list) keep id 0, as they do in a store one thread fills.
-    type Ids = fn(&TermMap) -> Vec<u32>;
-    let kinds: [(u32, u32, Ids); ORDER_KINDS] = [
-        (counts.strs, 1, |m| m.strs.iter().map(|x| x.0).collect()),
-        (counts.names, 1, |m| m.names.iter().map(|x| x.0).collect()),
-        (counts.levels, 1, |m| m.levels.iter().map(|x| x.0).collect()),
-        (counts.level_lists, 1, |m| {
-            m.lists.iter().map(|x| x.0).collect()
-        }),
-        (counts.nats, 0, |m| m.nats.iter().map(|x| x.0).collect()),
-        (counts.syntaxes, 0, |m| {
-            m.syntaxes.iter().map(|x| x.0).collect()
-        }),
-        (counts.mdatas, 0, |m| m.mdatas.iter().map(|x| x.0).collect()),
-        (counts.exprs, 0, |m| m.exprs.iter().map(|x| x.0).collect()),
-    ];
     let mut order = RowOrder {
         store: Default::default(),
         new: Default::default(),
     };
-    for (k, (n, preset, ids)) in kinds.into_iter().enumerate() {
-        let ids: Vec<Vec<u32>> = par_map(maps.len(), |j| ids(&maps[j]));
-        (order.new[k], order.store[k]) = first_occurrence(&ids, n, preset);
+    // Each kind numbered, then each pack's ids of it renumbered in place, on threads (a chunk of
+    // packs each): the store's own rows (`Name.anonymous`, the empty string, `Level.zero`, the
+    // empty level list) keep id 0, as they do in a store one thread fills.
+    macro_rules! number {
+        ($field:ident, $k:expr, $n:expr, $preset:expr, $id:ident) => {{
+            let ids = |m: &TermMap, r: usize| m.$field[r].0;
+            let (new, store) = first_occurrence(&maps, |m| m.$field.len(), ids, $n, $preset);
+            let chunks: Vec<_> = maps.chunks_mut(64).map(|c| Mutex::new(Some(c))).collect();
+            par_for(chunks.len(), |c| {
+                let chunk = chunks[c].lock().unwrap_or_else(|e| e.into_inner()).take();
+                for m in chunk.into_iter().flatten() {
+                    for x in m.$field.iter_mut() {
+                        *x = $id(new[x.0 as usize]);
+                    }
+                }
+            });
+            (order.new[$k], order.store[$k]) = (new, store);
+        }};
     }
-    let renumbered: Vec<TermMap> = par_map(maps.len(), |j| {
-        let m = &maps[j];
-        let at = |k: usize, x: u32| order.new[k][x as usize];
-        TermMap {
-            strs: m.strs.iter().map(|x| StrId(at(O_STR, x.0))).collect(),
-            names: m.names.iter().map(|x| NameId(at(O_NAME, x.0))).collect(),
-            levels: m.levels.iter().map(|x| LevelId(at(O_LEVEL, x.0))).collect(),
-            lists: m.lists.iter().map(|x| LevelsId(at(O_LIST, x.0))).collect(),
-            nats: m.nats.iter().map(|x| NatId(at(O_NAT, x.0))).collect(),
-            syntaxes: m
-                .syntaxes
-                .iter()
-                .map(|x| SyntaxId(at(O_SYNTAX, x.0)))
-                .collect(),
-            mdatas: m.mdatas.iter().map(|x| MDataId(at(O_MDATA, x.0))).collect(),
-            exprs: m.exprs.iter().map(|x| ExprId(at(O_EXPR, x.0))).collect(),
-        }
-    });
-    Ok((frozen, order, renumbered))
+    number!(strs, O_STR, counts.strs, 1, StrId);
+    number!(names, O_NAME, counts.names, 1, NameId);
+    number!(levels, O_LEVEL, counts.levels, 1, LevelId);
+    number!(lists, O_LIST, counts.level_lists, 1, LevelsId);
+    number!(nats, O_NAT, counts.nats, 0, NatId);
+    number!(syntaxes, O_SYNTAX, counts.syntaxes, 0, SyntaxId);
+    number!(mdatas, O_MDATA, counts.mdatas, 0, MDataId);
+    number!(exprs, O_EXPR, counts.exprs, 0, ExprId);
+    Ok((frozen, order, maps))
 }
 
-/// The rows `0..n` of one kind of a store numbered by where each first occurs in `ids` (pack `j`'s
-/// row `r` holds the store's row `ids[j][r]`; a pack's rows come before the next pack's, in their
-/// order), the store's own rows below `preset` keeping their ids: each row's new id (`u32::MAX`
-/// for a row no pack holds), and each new id's row.
-fn first_occurrence(ids: &[Vec<u32>], n: u32, preset: u32) -> (Vec<u32>, Vec<u32>) {
+/// The rows `0..n` of one kind of a store numbered by where each first occurs in `packs` (pack
+/// `j`'s row `r`, for `r` below `len(&packs[j])`, holds the store's row `id(&packs[j], r)`; a
+/// pack's rows come before the next pack's, in their order), the store's own rows below `preset`
+/// keeping their ids: each row's new id (`u32::MAX` for a row no pack holds), and each new id's
+/// row.
+fn first_occurrence<P: Sync>(
+    packs: &[P],
+    len: impl Fn(&P) -> usize + Sync,
+    id: impl Fn(&P, usize) -> u32 + Sync,
+    n: u32,
+    preset: u32,
+) -> (Vec<u32>, Vec<u32>) {
     use slean_base::concurrency::{par_for, par_map};
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
     let key = |j: usize, r: usize| ((j as u64) << 32) | r as u64;
+    let (len, id) = (&len, &id);
+    let rows = |j: usize| (0..len(&packs[j])).map(move |r| (r, id(&packs[j], r)));
     let first: Vec<AtomicU64> = (0..n).map(|_| AtomicU64::new(u64::MAX)).collect();
-    par_for(ids.len(), |j| {
-        for (r, &x) in ids[j].iter().enumerate() {
+    par_for(packs.len(), |j| {
+        for (r, x) in rows(j) {
             if x >= preset {
                 first[x as usize].fetch_min(key(j, r), Relaxed);
             }
@@ -352,14 +350,10 @@ fn first_occurrence(ids: &[Vec<u32>], n: u32, preset: u32) -> (Vec<u32>, Vec<u32
     });
     let is_first =
         |j: usize, r: usize, x: u32| x >= preset && first[x as usize].load(Relaxed) == key(j, r);
-    let counts: Vec<u32> = par_map(ids.len(), |j| {
-        let firsts = ids[j]
-            .iter()
-            .enumerate()
-            .filter(|&(r, &x)| is_first(j, r, x));
-        firsts.count() as u32
+    let counts: Vec<u32> = par_map(packs.len(), |j| {
+        rows(j).filter(|&(r, x)| is_first(j, r, x)).count() as u32
     });
-    let mut base = Vec::with_capacity(ids.len());
+    let mut base = Vec::with_capacity(packs.len());
     let mut next = preset;
     for c in &counts {
         base.push(next);
@@ -368,9 +362,9 @@ fn first_occurrence(ids: &[Vec<u32>], n: u32, preset: u32) -> (Vec<u32>, Vec<u32
     let new: Vec<AtomicU32> = (0..n)
         .map(|x| AtomicU32::new(if x < preset { x } else { u32::MAX }))
         .collect();
-    par_for(ids.len(), |j| {
+    par_for(packs.len(), |j| {
         let mut at = base[j];
-        for (r, &x) in ids[j].iter().enumerate() {
+        for (r, x) in rows(j) {
             if is_first(j, r, x) {
                 new[x as usize].store(at, Relaxed);
                 at += 1;
