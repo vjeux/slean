@@ -1681,7 +1681,7 @@ pub fn doc_code_push(
     hl_q: LOption<lean_types::lean::elab::doc_string::builtin::DocHighlight>,
 ) -> lean_types::lean::elab::doc_string::builtin::DocCode {
     use lean_types::lean::elab::doc_string::builtin::{DocCode, DocCodeApi};
-    DocCode::mk(code.code().clone().push(Prod::new(str, hl_q)))
+    DocCode::mk(code.into_code().push(Prod::new(str, hl_q)))
 }
 
 /// `output.withNl s`: `s` ending in a newline.

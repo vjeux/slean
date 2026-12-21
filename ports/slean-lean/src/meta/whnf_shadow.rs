@@ -5403,11 +5403,12 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
                 DelayedMetavarAssignment, DelayedMetavarAssignmentApi as _, MetavarContextApi as _,
             };
             use slean_rt::containers::PersistentHashMapExt as _;
-            let d = mctx.d_assignment().clone().insert(
-                id,
-                DelayedMetavarAssignment::mk(lean_obj::LArray::from_vec(fvars), pending),
-            );
-            mctx.with_d_assignment(d)
+            mctx.update_d_assignment(|d| {
+                d.insert(
+                    id,
+                    DelayedMetavarAssignment::mk(lean_obj::LArray::from_vec(fvars), pending),
+                )
+            })
         });
     }
     for (id, v) in wb.lassigned {

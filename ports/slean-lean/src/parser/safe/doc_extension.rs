@@ -269,8 +269,7 @@ pub mod rest {
     pub fn snippet_add_block(snippet: Snippet, block: Blk) -> Snippet {
         let n = snippet.sections().len();
         if n == 0 {
-            let text = snippet.text().clone().push(block);
-            return snippet.with_text(text);
+            return snippet.update_text(|text| text.push(block));
         }
         let mut sections: Vec<_> = snippet.sections().iter().cloned().collect();
         let last = sections.pop().unwrap();
@@ -292,11 +291,7 @@ pub mod rest {
         range: lean_types::lean::data::declaration_range::DeclarationRange,
         part: Prt,
     ) -> Snippet {
-        let sections = snippet
-            .sections()
-            .clone()
-            .push(Prod::new(level, Prod::new(range, part)));
-        snippet.with_sections(sections)
+        snippet.update_sections(|sections| sections.push(Prod::new(level, Prod::new(range, part))))
     }
 
     /// `DocContext.level ctx`: the number of open frames.
@@ -366,8 +361,7 @@ pub mod rest {
                 return Except::error(LString::new(&msg));
             }
             if part_level == level {
-                let parts = ctx.prior_parts().clone().push(part);
-                return Except::ok(ctx.with_prior_parts(parts));
+                return Except::ok(ctx.update_prior_parts(|parts| parts.push(part)));
             }
             match doc_context_close(ctx).view() {
                 ExceptView::Ok { a0 } => ctx = a0.clone(),

@@ -84,8 +84,7 @@ pub fn insert(
     action: Obj,
 ) -> CommandCodeActions {
     if tactic_kinds.is_empty() {
-        let on_any = this.on_any_cmd().clone().push(action);
-        return this.with_on_any_cmd(on_any);
+        return this.update_on_any_cmd(|on_any| on_any.push(action));
     }
     let mut m: TreeMap<Name, LArray<Obj>> = Value::from_obj(this.on_cmd().clone());
     for a in tactic_kinds.iter() {

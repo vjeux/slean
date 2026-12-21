@@ -2246,14 +2246,12 @@ pub fn add_attr_entry(
     >,
 ) -> lean_types::lean::attributes::AttributeExtensionState {
     use lean_types::lean::attributes::{
-        AttributeExtensionState, AttributeExtensionStateApi as _, AttributeImplApi as _,
-        AttributeImplCoreApi as _,
+        AttributeExtensionStateApi as _, AttributeImplApi as _, AttributeImplCoreApi as _,
     };
     use slean_rt::containers::HashMapExt;
     let name = e.snd().to_attribute_impl_core().name().clone();
-    let map = s.map().clone().insert(name, e.snd().clone());
-    let new_entries = lean_types::List::cons(e.fst().clone(), s.new_entries().clone());
-    AttributeExtensionState::mk(new_entries, map)
+    s.update_map(|map| map.insert(name, e.snd().clone()))
+        .update_new_entries(|new_entries| lean_types::List::cons(e.fst().clone(), new_entries))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

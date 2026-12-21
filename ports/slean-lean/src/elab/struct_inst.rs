@@ -135,19 +135,15 @@ pub fn add_struct_field_aux(m: &mut StructInstM<'_>, field_name: Name, e: Expr) 
             )),
         )
     })?;
-    let s = m.with_state(|s| s.clone());
-    let ty = crate::data::vocab::expr::binding_body_bang(s.r#type());
-    let fields = s.fields().clone().push(e.clone());
-    let field_map = crate::data::data::name_map::basic::name_map_insert_as(
-        s.field_map().clone(),
-        field_name,
-        e,
-    );
-    let s = s
-        .with_type(ty)
-        .with_fields(fields)
-        .with_field_map(field_map.into_obj());
-    m.state().set(s);
+    m.state().update(|s| {
+        let ty = crate::data::vocab::expr::binding_body_bang(s.r#type());
+        s.with_type(ty)
+            .update_fields(|fields| fields.push(e.clone()))
+            .update_field_map(|field_map| {
+                crate::data::data::name_map::basic::name_map_insert_as(field_map, field_name, e)
+                    .into_obj()
+            })
+    });
     Ok(())
 }
 

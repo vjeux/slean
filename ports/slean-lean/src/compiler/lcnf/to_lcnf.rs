@@ -378,10 +378,8 @@ pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
             .map(lean_types::Boxed::new)
     })?;
     let cached = b.clone();
-    m.state().update(|s| {
-        let cache = s.is_type_former_type_cache().clone().insert(ty, cached);
-        s.with_is_type_former_type_cache(cache)
-    });
+    m.state()
+        .update(|s| s.update_is_type_former_type_cache(|cache| cache.insert(ty, cached)));
     Ok(b.get())
 }
 
@@ -943,10 +941,8 @@ pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
     })?;
     let t = apply_to_any(m, t);
     let cached = t.clone();
-    m.state().update(|s| {
-        let cache = s.type_cache().clone().insert(ty, cached);
-        s.with_type_cache(cache)
-    });
+    m.state()
+        .update(|s| s.update_type_cache(|cache| cache.insert(ty, cached)));
     Ok(t)
 }
 

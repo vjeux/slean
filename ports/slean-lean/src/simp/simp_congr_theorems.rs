@@ -27,7 +27,7 @@ pub fn add_simp_congr_theorem_entry(
     d: SimpCongrTheorems,
     e: SimpCongrTheorem,
 ) -> SimpCongrTheorems {
-    let lemmas = d.lemmas().clone();
+    let lemmas = d.into_lemmas();
     let es = match lemmas.find(e.fun_name()) {
         None => List::cons(e.clone(), List::nil()),
         Some(es) => insert(&e, es),

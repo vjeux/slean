@@ -1202,8 +1202,7 @@ pub fn queue_push_kind(
     q: CompressWorkItemQueue,
     kind: CompressWorkItemKind,
 ) -> CompressWorkItemQueue {
-    let kinds = q.kinds().clone().push(lean_types::Boxed::new(kind));
-    q.with_kinds(kinds)
+    q.update_kinds(|kinds| kinds.push(lean_types::Boxed::new(kind)))
 }
 /// `CompressWorkItemQueue.pushValue q value`.
 #[lean_obj::lean_export(

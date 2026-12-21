@@ -316,21 +316,20 @@ pub fn thread_new(name: LString) -> Thread {
 #[lean_obj::lean_export("Lean.Firefox.FrameTable.push")]
 pub fn frame_table_push(t: FrameTable, e: lean_types::lean::util::profiler::Entry) -> FrameTable {
     use lean_types::lean::util::profiler::EntryApi;
-    FrameTable::mk(
-        t.address().clone().push(e.address().clone()),
-        t.inline_depth().clone().push(e.inline_depth().clone()),
-        t.category().clone().push(e.category().clone()),
-        t.subcategory().clone().push(e.subcategory().clone()),
-        t.func().clone().push(e.func().clone()),
-        t.native_symbol().clone().push(e.native_symbol().clone()),
-        t.inner_window_id()
-            .clone()
-            .push(e.inner_window_id().clone()),
-        t.implementation().clone().push(e.implementation().clone()),
-        t.line().clone().push(e.line().clone()),
-        t.column().clone().push(e.column().clone()),
-        t.length().add(&Nat::small(1)),
-    )
+    // Each column taken out of `t` and pushed in place, as Lean's `{ t with … }` on an
+    // exclusive table.
+    let length = t.length().add(&Nat::small(1));
+    t.update_address(|c| c.push(e.address().clone()))
+        .update_inline_depth(|c| c.push(e.inline_depth().clone()))
+        .update_category(|c| c.push(e.category().clone()))
+        .update_subcategory(|c| c.push(e.subcategory().clone()))
+        .update_func(|c| c.push(e.func().clone()))
+        .update_native_symbol(|c| c.push(e.native_symbol().clone()))
+        .update_inner_window_id(|c| c.push(e.inner_window_id().clone()))
+        .update_implementation(|c| c.push(e.implementation().clone()))
+        .update_line(|c| c.push(e.line().clone()))
+        .update_column(|c| c.push(e.column().clone()))
+        .with_length(length)
 }
 
 /// `Profile.export name startTime traceStates opts`: one thread per thread id (the main thread

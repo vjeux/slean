@@ -1251,12 +1251,10 @@ pub mod finder_entries {
 
     type Candidates = HashMap<FVarId, CandidateInfo>;
 
-    fn candidates(f: &JpFindM<'_>) -> Candidates {
-        f.with_state(|s| s.candidates().clone())
-    }
-
-    fn set_candidates(f: &mut JpFindM<'_>, c: Candidates) {
-        f.state().update(|_| FindState::mk(c));
+    /// `modify fun s => { s with candidates := g s.candidates }`: the candidates taken out of the
+    /// state (a `FindState` is its map), so `g` updates them in place when nothing else holds them.
+    fn update_candidates(f: &mut JpFindM<'_>, g: impl FnOnce(Candidates) -> Candidates) {
+        f.state().update(|s| FindState::mk(g(s.into_candidates())));
     }
 
     /// `eraseCandidate fvarId`: the candidate and, recursively, those associated with it.
@@ -1264,8 +1262,7 @@ pub mod finder_entries {
         let Some(info) = f.with_state(|s| s.candidates().get(&fvar_id).cloned()) else {
             return Ok(());
         };
-        let c = candidates(f).erase(&fvar_id);
-        set_candidates(f, c);
+        update_candidates(f, |c| c.erase(&fvar_id));
         let assoc: Vec<FVarId> = info.associated().fold(Vec::new(), |mut acc, k| {
             acc.push(k.clone());
             acc
@@ -1481,7 +1478,7 @@ pub mod extender_entries {
             )?;
             let t = t.insert(fvar.clone(), p);
             e.state()
-                .update(|s| ExtendState::mk(s.fvar_map().clone().insert(jp, t)));
+                .update(|s| ExtendState::mk(s.into_fvar_map().insert(jp, t)));
         }
         Ok(())
     }

@@ -245,9 +245,8 @@ pub fn mk_var(d: &mut NormM<'_>, e: &Expr) -> Nat {
     let x = Nat::from_u64(d.with_state(|s| s.vars().len()) as u64);
     let x2 = x.clone();
     d.state().update(|s| {
-        let vars = s.vars().clone().push(e.clone());
-        let m = VarMap::from_obj(s.var_map().clone()).insert(key, x2);
-        s.with_vars(vars).with_var_map(m.into_obj())
+        s.update_vars(|vars| vars.push(e.clone()))
+            .update_var_map(|m| VarMap::from_obj(m).insert(key, x2).into_obj())
     });
     x
 }

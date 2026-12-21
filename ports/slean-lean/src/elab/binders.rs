@@ -751,18 +751,15 @@ pub fn fun_binders_elab_fun_binder_views(
             let next = i.add(&Nat::from_u64(1));
             match class_q.get() {
                 Some(class_name) if kind == 0 => {
-                    let insts = s.local_insts().clone().push(LocalInstance::mk(
-                        class_name.clone(),
-                        crate::data::vocab::expr::mk_fvar(::lean_obj::Value::from_obj(
-                            ::lean_obj::Value::into_obj(fvar_id),
-                        )),
-                    ));
-                    fun_binders_elab_fun_binder_views(
-                        m,
-                        binder_views,
-                        next,
-                        s.with_local_insts(insts),
-                    )
+                    let s = s.update_local_insts(|insts| {
+                        insts.push(LocalInstance::mk(
+                            class_name.clone(),
+                            crate::data::vocab::expr::mk_fvar(::lean_obj::Value::from_obj(
+                                ::lean_obj::Value::into_obj(fvar_id),
+                            )),
+                        ))
+                    });
+                    fun_binders_elab_fun_binder_views(m, binder_views, next, s)
                 }
                 _ => fun_binders_elab_fun_binder_views(m, binder_views, next, s),
             }

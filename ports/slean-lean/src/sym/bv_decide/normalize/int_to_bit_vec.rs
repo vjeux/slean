@@ -220,8 +220,7 @@ pub fn add_size_term(
 ) -> lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeState {
     use lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeStateApi;
     use slean_rt::containers::HashSetExt;
-    let terms = s.relevant_terms().clone().insert(e);
-    s.with_relevant_terms(terms)
+    s.update_relevant_terms(|terms| terms.insert(e))
 }
 
 /// `M.addSizeHyp f` (unused in Lean as well): `f` recorded among the hypotheses that mention them.
@@ -231,8 +230,7 @@ pub fn add_size_hyp(
 ) -> lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeState {
     use lean_types::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeStateApi;
     use slean_rt::containers::HashSetExt;
-    let hyps = s.relevant_hyps().clone().insert(f);
-    s.with_relevant_hyps(hyps)
+    s.update_relevant_hyps(|hyps| hyps.insert(f))
 }
 
 /// `intToBitVecPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.

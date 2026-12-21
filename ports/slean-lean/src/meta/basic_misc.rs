@@ -31,10 +31,8 @@ pub fn get_zeta_delta_fvar_ids(m: &MetaM<'_>) -> TreeSet<FVarId> {
 
 /// `addZetaDeltaFVarId fvarId`.
 pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) {
-    m.state().update(|s: State| {
-        let set = s.zeta_delta_f_var_ids().clone().insert(fvar_cmp, fvar_id);
-        s.with_zeta_delta_f_var_ids(set)
-    });
+    m.state()
+        .update(|s: State| s.update_zeta_delta_f_var_ids(|set| set.insert(fvar_cmp, fvar_id)));
 }
 
 /// `getLocalDeclFromUserName userName`.

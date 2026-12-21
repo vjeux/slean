@@ -393,10 +393,7 @@ pub fn check_fun_info_cache(
     };
     let finfo = FunInfo::from_obj(finfo);
     let fi = finfo.clone();
-    crate::meta::basic_state::modify_cache(m, |c| {
-        let map = c.fun_info().clone().insert(key, fi);
-        c.with_fun_info(map)
-    });
+    crate::meta::basic_state::modify_cache(m, |c| c.update_fun_info(|map| map.insert(key, fi)));
     Ok(finfo)
 }
 

@@ -187,9 +187,8 @@ pub mod impl_entries {
     }
 
     fn cache_r(i: usize, key: Expr, result: &Expr, s: State) -> State {
-        let keys = s.keys().clone().set(i, key);
-        let results = s.results().clone().set(i, result.clone());
-        State::mk(keys, results)
+        s.update_keys(|keys| keys.set(i, key))
+            .update_results(|results| results.set(i, result.clone()))
     }
 
     /// `cache i key result`.

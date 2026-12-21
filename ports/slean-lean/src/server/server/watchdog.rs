@@ -3535,10 +3535,9 @@ pub fn handle_request(
             atomically(ctx.reference_data(), |r| {
                 let defer_response = || {
                     r.modify(|rd| {
-                        let pending = rd.pending_wait_for_i_lean_requests().clone().push(
+                        rd.update_pending_wait_for_i_lean_requests(|pending| pending.push(
                             WaitForILeanRequest::mk(uri.clone(), id.clone(), version.clone()),
-                        );
-                        rd.with_pending_wait_for_i_lean_requests(pending)
+                        ))
                     })
                 };
                 let Some(last) = r

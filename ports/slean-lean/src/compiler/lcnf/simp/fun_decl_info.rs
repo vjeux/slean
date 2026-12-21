@@ -132,7 +132,7 @@ pub mod entries {
     ) -> Result<FunDeclInfoMap, Exception> {
         Ok(FunDeclInfoMap::mk(update_map(
             m,
-            s.map().clone(),
+            s.into_map(),
             &code,
             must_inline,
         )?))

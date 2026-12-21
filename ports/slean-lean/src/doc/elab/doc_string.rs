@@ -496,10 +496,7 @@ pub fn add_deferred_check(
         get_options(m),
         check,
     );
-    modify_internal(m, |s| {
-        let d = s.deferred().clone();
-        s.with_deferred(d.push(entry))
-    });
+    modify_internal(m, |s| s.update_deferred(|d| d.push(entry)));
     Ok(index)
 }
 

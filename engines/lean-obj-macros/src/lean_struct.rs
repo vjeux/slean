@@ -665,6 +665,12 @@ fn trivial(
     }
     let lean = &opts.lean;
     let (fid, ft) = (&f.ident, &f.ty);
+    let into = format_ident!("into_{}", unraw(fid));
+    let into_doc = format!(
+        "`self.{}`, `self` given up: the field itself, exclusive when `self` was (an update of it \
+         after is in place, as Lean's `{{ self with {0} := … }}`).",
+        f.lean
+    );
     let doc = format!("`{lean}`, represented by its field `{}`.", f.lean);
     let api_doc = format!("Constructor and field of [`{name}`].");
     let ctor_doc = format!("`{ctor}`");
@@ -694,6 +700,8 @@ fn trivial(
             #[doc = #ctor_doc]
             fn mk(#fid: #ft) -> Self;
             fn #fid(&self) -> &#ft;
+            #[doc = #into_doc]
+            fn #into(self) -> #ft;
         }
 
         impl<#(#gs: ::lean_obj::Value),*> #api<#(#gs),*> for #name<#(#gs),*> {
@@ -702,6 +710,9 @@ fn trivial(
             }
             fn #fid(&self) -> &#ft {
                 self.view()
+            }
+            fn #into(self) -> #ft {
+                <#ft as ::lean_obj::Value>::from_obj(::lean_obj::Value::into_obj(self))
             }
         }
     })

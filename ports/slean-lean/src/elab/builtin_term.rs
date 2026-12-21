@@ -2194,10 +2194,8 @@ pub fn mvar_id_assign_spec<I: lean_obj::Value, V: lean_obj::Value>(
         lean_types::lean::expr::MVarId::from_obj(mvar_id),
         lean_types::lean::expr::Expr::from_obj(val),
     );
-    m.inner_mut().modify_mctx(|mctx| {
-        let a = mctx.e_assignment().clone().insert(mvar_id, val);
-        mctx.with_e_assignment(a)
-    });
+    m.inner_mut()
+        .modify_mctx(|mctx| mctx.update_e_assignment(|a| a.insert(mvar_id, val)));
     Ok(lean_obj::Obj::boxed(0))
 }
 

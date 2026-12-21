@@ -33,7 +33,7 @@ pub fn frame_procs_insert(
 ) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
     use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcApi, FrameProcsApi};
     use slean_rt::containers::hash_map::HashMapExt;
-    let by_prog = s.by_prog().clone().insert(fp.prog().clone(), fp);
+    let by_prog = s.into_by_prog().insert(fp.prog().clone(), fp);
     lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs::mk(by_prog)
 }
 

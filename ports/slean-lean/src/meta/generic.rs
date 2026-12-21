@@ -2090,11 +2090,13 @@ pub fn freshen_lctx_user_names_since_idx(
                                 lean_types::lean::metavar_context::MetavarDecl::cast_ref(&caps[1])
                                     .clone()
                                     .with_lctx(LocalContext::cast_ref(&caps[2]).clone());
-                            let decls = mctx.decls().clone().insert(
-                                lean_types::lean::expr::MVarId::cast_ref(&caps[0]).clone(),
-                                decl,
-                            );
-                            mctx.with_decls(decls).into_obj()
+                            mctx.update_decls(|decls| {
+                                decls.insert(
+                                    lean_types::lean::expr::MVarId::cast_ref(&caps[0]).clone(),
+                                    decl,
+                                )
+                            })
+                            .into_obj()
                         },
                     );
                     let modify = dict_field(&caps[0], 1);

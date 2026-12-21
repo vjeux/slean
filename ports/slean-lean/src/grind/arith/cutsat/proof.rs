@@ -280,10 +280,7 @@ fn mk_var_decl(m: &mut PM<'_>, x: &Nat) -> Res<Expr> {
         m,
         x.as_obj(),
         |ds| ds.var_decls().get(x).cloned(),
-        move |ds, v| {
-            let mp = ds.var_decls().clone().insert(x2, v);
-            ds.with_var_decls(mp)
-        },
+        move |ds, v| ds.update_var_decls(|mp| mp.insert(x2, v)),
     )
 }
 

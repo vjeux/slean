@@ -41,17 +41,15 @@ name! {
 
 /// `Array.modify 0 f` on the extension states.
 fn modify_ext0(params: Params, f: impl FnOnce(ExtensionState) -> ExtensionState) -> Params {
-    let exts = params.extensions().clone();
-    if exts.len() == 0 {
-        return params;
-    }
-    let mut exts = exts;
-    {
-        let mut a = exts.make_mut();
-        let e = a.take(0);
-        a.set(0, f(e));
-    }
-    params.with_extensions(exts)
+    // The states taken out of `params` (and the first out of them), so `f` updates it in place.
+    params.update_extensions(|mut exts| {
+        if exts.len() > 0 {
+            let mut a = exts.make_mut();
+            let e = a.take(0);
+            a.set(0, f(e));
+        }
+        exts
+    })
 }
 
 /// `throwError msg` at `CoreM` (the partial message context).
@@ -775,8 +773,7 @@ pub fn process_param(
                         false,
                     ))
                 ;
-                let exts = params.extensions().clone().push(st);
-                return Ok(params.with_extensions(exts));
+                return Ok(params.update_extensions(|exts| exts.push(st)));
             }
             // `!id.getId.getPrefix.isAnonymous`
             let has_prefix = match n.view() {

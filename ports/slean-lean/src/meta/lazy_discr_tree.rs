@@ -1867,12 +1867,7 @@ pub fn find_matches(
 
 /// `Trie.pushPending t e`.
 pub fn trie_push_pending(t: Trie<Obj>, e: Obj) -> Trie<Obj> {
-    Trie::mk(
-        t.values().clone(),
-        t.star().clone(),
-        t.children().clone(),
-        t.pending().clone().push(e),
-    )
+    t.update_pending(|pending| pending.push(e))
 }
 
 /// `pushRootCase r k args cases`.

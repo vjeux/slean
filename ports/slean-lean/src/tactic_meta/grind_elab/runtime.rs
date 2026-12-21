@@ -256,11 +256,9 @@ pub fn add_raw_trace(
     let r = core_ctx(t).r#ref().clone();
     let msg = TraceM::add_message_context(t, msg)?;
     let elem = TraceElem::mk(r, msg);
-    core(t).state().update(|s| {
-        let ts = s.trace_state().clone();
-        let traces = ts.traces().clone().push(elem);
-        s.with_trace_state(ts.with_traces(traces))
-    });
+    core(t)
+        .state()
+        .update(|s| s.update_trace_state(|ts| ts.update_traces(|traces| traces.push(elem))));
     Ok(())
 }
 

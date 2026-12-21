@@ -128,9 +128,8 @@ pub fn register_builtin_cbv_simproc(
         ));
     }
     r.modify(|s| {
-        let ks = s.keys().clone().insert(decl_name.clone(), keys);
-        let procs = s.procs().clone().insert(decl_name.clone(), proc);
-        BuiltinCbvSimprocs::mk(ks, procs)
+        s.update_keys(|ks| ks.insert(decl_name.clone(), keys))
+            .update_procs(|procs| procs.insert(decl_name.clone(), proc))
     });
     Ok(())
 }

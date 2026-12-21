@@ -21,10 +21,8 @@ fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
 
 /// `markUsedFVar fvarId`.
 pub fn mark_used_fvar(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) {
-    s.state().update(|st| {
-        let used = st.used().clone().insert(fvar_cmp, fvar_id.clone());
-        st.with_used(used)
-    })
+    s.state()
+        .update(|st| st.update_used(|used| used.insert(fvar_cmp, fvar_id.clone())))
 }
 
 /// `markUsedArg arg`.

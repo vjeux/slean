@@ -632,14 +632,12 @@ pub fn references_remove_ilean(
         acc
     });
     names.into_iter().fold(this, |this, name| {
-        let ileans = this.ileans().clone().erase(quick_cmp, &name);
-        this.with_ileans(ileans)
+        this.update_ileans(|ileans| ileans.erase(quick_cmp, &name))
     })
 }
 
 fn insert_worker(this: References, name: Name, w: TransientWorkerILean) -> References {
-    let workers = this.workers().clone().insert(quick_cmp, name, w);
-    this.with_workers(workers)
+    this.update_workers(|workers| workers.insert(quick_cmp, name, w))
 }
 
 /// `Lean.Server.References.updateWorkerSetupInfo self name moduleUri version directImports
@@ -802,8 +800,7 @@ pub fn references_finalize_worker_refs(
 /// `Lean.Server.References.removeWorkerRefs self name`.
 #[lean_obj::lean_export("Lean.Server.References.removeWorkerRefs", boxed)]
 pub fn references_remove_worker_refs(this: References, name: &Name) -> References {
-    let workers = this.workers().clone().erase(quick_cmp, name);
-    this.with_workers(workers)
+    this.update_workers(|workers| workers.erase(quick_cmp, name))
 }
 
 type RefsEntry = Prod<LString, Prod<LspModuleRefs, Decls>>;

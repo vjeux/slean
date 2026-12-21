@@ -686,9 +686,8 @@ pub fn register_builtin_simproc_core(
         ));
     }
     r.modify(|b| {
-        let keys = b.keys().clone().insert(decl_name.clone(), key);
-        let procs = b.procs().clone().insert(decl_name, proc);
-        b.with_keys(keys).with_procs(procs)
+        b.update_keys(|keys| keys.insert(decl_name.clone(), key))
+            .update_procs(|procs| procs.insert(decl_name, proc))
     });
     Ok(())
 }

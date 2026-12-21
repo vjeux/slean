@@ -325,10 +325,7 @@ pub fn queue_request(
     _ctx: &WorkerContext,
     st: &StRef<Obj, WorkerState>,
 ) -> Result<Obj, IoError> {
-    state_ref(st).modify(|s| {
-        let p = s.pending_requests().clone().insert(cmp_id, id, r);
-        s.with_pending_requests(p)
-    });
+    state_ref(st).modify(|s| s.update_pending_requests(|p| p.insert(cmp_id, id, r)));
     Ok(Obj::boxed(0))
 }
 

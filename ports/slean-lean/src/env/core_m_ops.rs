@@ -362,10 +362,7 @@ pub fn record_option_access(
             (seen, same)
         });
         if !seen && same {
-            modify_recorded_deps(m, |d| {
-                let opts = d.options().clone().push(name);
-                d.with_options(opts)
-            });
+            modify_recorded_deps(m, |d| d.update_options(|opts| opts.push(name)));
         }
         Ok(unit())
     }
@@ -402,8 +399,7 @@ pub fn record_ext_gen_access(
             let env = m.with_state(|s| s.env().clone());
             let generation = crate::env::environment::env_ext_get_gen_at(&env, &i);
             modify_recorded_deps(m, |d| {
-                let gens = d.ext_gens().clone().push(Prod::new(i, generation));
-                d.with_ext_gens(gens)
+                d.update_ext_gens(|gens| gens.push(Prod::new(i, generation)))
             });
         }
         Ok(unit())
@@ -597,10 +593,8 @@ pub fn log_snapshot_task(
     >,
 ) -> Result<Obj, Exception> {
     use lean_types::lean::core_m::StateApi;
-    m.state().update(|s| {
-        let t = s.snapshot_tasks().clone().push(task.clone());
-        s.with_snapshot_tasks(t)
-    });
+    m.state()
+        .update(|s| s.update_snapshot_tasks(|t| t.push(task.clone())));
     Ok(Obj::boxed(0))
 }
 

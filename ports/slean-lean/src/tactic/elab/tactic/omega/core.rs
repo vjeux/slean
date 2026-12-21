@@ -979,7 +979,6 @@ fn add_assumption(
             add_inequality_proof(m, c, x, prf)
         })
     });
-    let assumptions = p.assumptions().clone().push(proof.into_obj());
     let neg = r_const.neg();
     let constraint = Constraint::mk(
         lean_types::Option::some(neg.clone()),
@@ -996,7 +995,7 @@ fn add_assumption(
     );
     let f = replay_eliminations(&p, f);
     let f = fact_tidy(f);
-    add_constraint(p.with_assumptions(assumptions), f)
+    add_constraint(p.update_assumptions(|a| a.push(proof.into_obj())), f)
 }
 
 /// `Problem.addInequality p const coeffs prf?`: `const + coeffs ⬝ atoms ≥ 0`.

@@ -608,8 +608,7 @@ pub mod monad_entries {
                 return st;
             };
             if beq(&decision, &LeanDecision::unknown()) {
-                let d = st.decision().clone().insert(fvar.clone(), arm.clone());
-                st.with_decision(d)
+                st.update_decision(|d| d.insert(fvar.clone(), arm.clone()))
             } else if !beq(&decision, arm) {
                 let d = st
                     .decision()

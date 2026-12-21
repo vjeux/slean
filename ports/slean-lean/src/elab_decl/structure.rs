@@ -624,8 +624,7 @@ pub fn add_parent_info(
     parent: lean_types::lean::elab::structure::StructParentInfo,
     s: StructState,
 ) -> StructR<lean_obj::Obj> {
-    let parents = s.parents().clone().push(parent);
-    Ok(Prod::new(unit(), s.with_parents(parents)))
+    Ok(Prod::new(unit(), s.update_parents(|p| p.push(parent))))
 }
 
 /// `findFieldInfo? fieldName`.
@@ -691,7 +690,6 @@ pub fn add_field_info(
         return throw_error(m, msg);
     }
     let idx = lean_obj::Nat::from_u64(s.fields().len() as u64);
-    let fields = s.fields().clone().push(info.clone());
     let field_idx = name_map(s.field_idx()).insert(qc, info.name().clone(), idx.clone());
     let fvar_idx = fvar_map(s.fvar_id_field_idx()).insert(
         fvar_qc,
@@ -706,7 +704,7 @@ pub fn add_field_info(
         _ => s.ancestor_field_idx().clone(),
     };
     let s = s
-        .with_fields(fields)
+        .update_fields(|fields| fields.push(info.clone()))
         .with_field_idx(field_idx.into_obj())
         .with_fvar_id_field_idx(fvar_idx.into_obj())
         .with_ancestor_field_idx(ancestor);
@@ -739,16 +737,17 @@ pub fn replace_field_info(
     match name_map(s.field_idx()).get(qc, info.name()).cloned() {
         Some(idx) => {
             let i = nat_usize(&idx);
-            let fields = if i < s.fields().len() {
-                s.fields().clone().set(i, info)
+            let s = if i < s.fields().len() {
+                s.update_fields(|fields| fields.set(i, info))
             } else {
                 // `Array.set!` out of bounds: Lean's panic, the array unchanged.
-                panic_with(
+                let fields = panic_with(
                     LString::new("Error: index out of bounds"),
                     s.fields().clone(),
-                )
+                );
+                s.with_fields(fields)
             };
-            Ok(Prod::new(unit(), s.with_fields(fields)))
+            Ok(Prod::new(unit(), s))
         }
         None => {
             let msg = crate::m!(

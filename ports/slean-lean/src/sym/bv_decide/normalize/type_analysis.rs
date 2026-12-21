@@ -86,21 +86,11 @@ fn is_structure(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) 
 pub fn seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> Res<()> {
     for ty in types.iter() {
         if is_enum_type(m.meta_m_mut(), ty)? {
-            mark(
-                m,
-                |ta, n| {
-                    ta.clone()
-                        .with_interesting_enums(ta.interesting_enums().clone().insert(n))
-                },
-                ty,
-            );
+            mark(m, |ta, n| ta.update_interesting_enums(|s| s.insert(n)), ty);
         } else if is_structure(&env(m), ty) {
             mark(
                 m,
-                |ta, n| {
-                    ta.clone()
-                        .with_interesting_structures(ta.interesting_structures().clone().insert(n))
-                },
+                |ta, n| ta.update_interesting_structures(|s| s.insert(n)),
                 ty,
             );
         } else {
@@ -121,15 +111,14 @@ pub fn seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> R
 fn mark(
     m: &mut PreProcessM<'_>,
     f: impl FnOnce(
-        &lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis,
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis,
         Name,
     ) -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysis,
     n: &Name,
 ) {
-    m.state().update(|s| {
-        let ta = f(s.type_analysis(), n.clone());
-        s.with_type_analysis(ta)
-    });
+    // The analysis taken out of the state, so `f`'s insert is in place (Lean's `modify`).
+    m.state()
+        .update(|s| s.update_type_analysis(|ta| f(ta, n.clone())));
 }
 
 /// `typeAnalysisPass.analyzeConst n`: whether `n` should be revealed by case splitting on the
@@ -153,19 +142,13 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
             let k2 = kind.clone();
             mark(
                 m.inner_mut(),
-                move |ta, n| {
-                    ta.clone()
-                        .with_interesting_matchers(ta.interesting_matchers().clone().insert(n, k2))
-                },
+                move |ta, n| ta.update_interesting_matchers(|s| s.insert(n, k2)),
                 n,
             );
         } else {
             mark(
                 m.inner_mut(),
-                |ta, n| {
-                    ta.clone()
-                        .with_uninteresting(ta.uninteresting().clone().insert(n))
-                },
+                |ta, n| ta.update_uninteresting(|s| s.insert(n)),
                 n,
             );
         }
@@ -173,10 +156,7 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
     } else if restricted {
         mark(
             m.inner_mut(),
-            |ta, n| {
-                ta.clone()
-                    .with_uninteresting(ta.uninteresting().clone().insert(n))
-            },
+            |ta, n| ta.update_uninteresting(|s| s.insert(n)),
             n,
         );
         return Ok(false);
@@ -184,40 +164,28 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
         if analyze_structure(m, n)? {
             mark(
                 m.inner_mut(),
-                |ta, n| {
-                    ta.clone()
-                        .with_interesting_structures(ta.interesting_structures().clone().insert(n))
-                },
+                |ta, n| ta.update_interesting_structures(|s| s.insert(n)),
                 n,
             );
             return Ok(true);
         }
         mark(
             m.inner_mut(),
-            |ta, n| {
-                ta.clone()
-                    .with_uninteresting(ta.uninteresting().clone().insert(n))
-            },
+            |ta, n| ta.update_uninteresting(|s| s.insert(n)),
             n,
         );
         return Ok(false);
     } else if is_enum_type(m.meta_m_mut(), n)? {
         mark(
             m.inner_mut(),
-            |ta, n| {
-                ta.clone()
-                    .with_interesting_enums(ta.interesting_enums().clone().insert(n))
-            },
+            |ta, n| ta.update_interesting_enums(|s| s.insert(n)),
             n,
         );
         return Ok(true);
     }
     mark(
         m.inner_mut(),
-        |ta, n| {
-            ta.clone()
-                .with_uninteresting(ta.uninteresting().clone().insert(n))
-        },
+        |ta, n| ta.update_uninteresting(|s| s.insert(n)),
         n,
     );
     Ok(false)

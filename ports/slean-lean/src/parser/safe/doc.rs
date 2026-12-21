@@ -4735,8 +4735,7 @@ fn no_tabs(c: &ParserContext, s: ParserState) -> ParserState {
         );
         let s2 = skip_blank(c, next(s1, input(c), p));
         let entry = Prod::new(pos(p), Prod::new(s2.stx_stack().clone(), err));
-        let errs = s2.recovered_errors().clone().push(entry);
-        s2.with_recovered_errors(errs)
+        s2.update_recovered_errors(|errs| errs.push(entry))
     } else {
         s
     }

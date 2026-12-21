@@ -184,9 +184,10 @@ pub fn unassign(c: Choice, bidx: &Nat) -> Choice {
     if i >= c.assignment().len() {
         return c;
     }
-    let mut a = c.assignment().clone();
-    a.make_mut().set(i, unassigned());
-    c.with_assignment(a)
+    c.update_assignment(|mut a| {
+        a.make_mut().set(i, unassigned());
+        a
+    })
 }
 
 fn app_fn(e: &Expr) -> &Expr {

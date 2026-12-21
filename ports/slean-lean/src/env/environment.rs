@@ -1305,8 +1305,7 @@ pub fn kernel_is_quot_init(env: KernelEnvironment) -> bool {
 )]
 pub fn kernel_add(env: KernelEnvironment, cinfo: ConstantInfo) -> KernelEnvironment {
     let n = crate::data::vocab::declaration::ci_name(&cinfo);
-    let cs = env.constants().clone().insert(n, cinfo);
-    env.with_constants(cs)
+    env.update_constants(|cs| cs.insert(n, cinfo))
 }
 /// `Kernel.Diagnostics.isEnabled d` (`lean_kernel_diag_is_enabled`).
 #[lean_obj::lean_export(

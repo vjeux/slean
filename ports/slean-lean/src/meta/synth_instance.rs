@@ -1341,21 +1341,30 @@ pub mod cache {
 
     /// `RecordedDeps.mergeInto child parent`.
     pub fn merge_into(child: &RecordedDeps, parent: RecordedDeps) -> RecordedDeps {
-        let mut options = parent.options().clone();
-        for n in child.options().iter() {
-            if options.iter().any(|x| x == n) || !same_option(parent.base(), child.base(), n) {
-                continue;
-            }
-            options = options.push(n.clone());
-        }
-        let mut ext_gens = parent.ext_gens().clone();
-        for d in child.ext_gens().iter() {
-            if ext_gens.iter().any(|x| x.fst() == d.fst()) {
-                continue;
-            }
-            ext_gens = ext_gens.push(d.clone());
-        }
-        parent.with_options(options).with_ext_gens(ext_gens)
+        // The new options: those the parent's base and the child's agree on, not recorded yet.
+        let new: Vec<_> = child
+            .options()
+            .iter()
+            .filter(|n| same_option(parent.base(), child.base(), n))
+            .cloned()
+            .collect();
+        parent
+            .update_options(|mut options| {
+                for n in new {
+                    if !options.iter().any(|x| *x == n) {
+                        options = options.push(n);
+                    }
+                }
+                options
+            })
+            .update_ext_gens(|mut ext_gens| {
+                for d in child.ext_gens().iter() {
+                    if !ext_gens.iter().any(|x| x.fst() == d.fst()) {
+                        ext_gens = ext_gens.push(d.clone());
+                    }
+                }
+                ext_gens
+            })
     }
 
     pub(crate) type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
