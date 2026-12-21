@@ -779,6 +779,9 @@ fn closed_values_do_not_cache_overlay_levels() {
         fn serial(&self, _: NameId) -> Option<u64> {
             Some(1)
         }
+        fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
+            Some(Vec::new())
+        }
     }
 
     std::thread::scope(|s| {
