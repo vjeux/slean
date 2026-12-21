@@ -15,7 +15,6 @@
 use crate::reuse::fast::Changed;
 use lean_obj::{Obj, Value};
 use lean_types::ProdApi as _;
-use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_record::import_reads::{ImportReads, ReadsList};
@@ -246,7 +245,12 @@ impl ExportDigest {
             let mut es: Vec<(Fp, Fp)> = lean_obj::LArray::<Obj>::cast_ref(e.snd().as_obj())
                 .iter()
                 .map(|entry| {
-                    let k = if keyed { entry_key(entry) } else { 0 };
+                    let decl = decl_entry_key(key, entry);
+                    let k = if keyed {
+                        decl.unwrap_or_else(|| keyed::entry_key(entry))
+                    } else {
+                        0
+                    };
                     (k, fp(entry))
                 })
                 .collect();
@@ -382,47 +386,18 @@ fn ext_record_keys() -> FxHashMap<Fp, Fp> {
     m
 }
 
-/// The key a keyed read of an entry looks up: a declaration name (the entry, or its first field),
-/// else the structural digest of its first field (`closedTermCacheExt`, `auxLemmasExt`: keyed by
-/// objects, slean-record's `keyed::obj_key_fp`); `0` for none.
-fn entry_key(entry: &Obj) -> Fp {
-    if is_name(entry) {
-        return keyed::name_fp(Name::cast_ref(entry));
-    }
-    let Some(c) = entry.ctor() else { return 0 };
-    if c.num_objs() == 0 {
-        return 0;
-    }
-    let f = c.field(0);
-    if is_name(f) {
-        return keyed::name_fp(Name::cast_ref(f));
-    }
-    keyed::obj_key_fp(f).unwrap_or(0)
-}
-
-/// Whether `o` is a `Name` (`anonymous`, the scalar 0; `str p s`, `num p n`: two fields and the
-/// hash, down to `anonymous`).
-fn is_name(o: &Obj) -> bool {
-    let mut o = o;
-    loop {
-        if o.is_scalar() {
-            return o.unbox() == Some(0);
-        }
-        let Some(c) = o.ctor() else { return false };
-        if c.num_objs() != 2 || c.scalar_size() < 8 {
-            return false;
-        }
-        let last = c.field(1);
-        let ok = match c.tag() {
-            1 => last.is_string(),
-            2 => last.is_scalar() || last.tag() == Some(slean_rt::lean::LeanMPZ),
-            _ => false,
-        };
-        if !ok {
-            return false;
-        }
-        o = c.field(0);
-    }
+/// The key a read of an entry of the extension recorded as `ext` looks up when it is
+/// `Lean.Compiler.LCNF.baseExt` or `monoExt`: their `Decl`s are read by the declaration's name
+/// (compiler::lcnf::phase_ext's `record_key`), and start with its signature.
+fn decl_entry_key(ext: Fp, entry: &Obj) -> Option<Fp> {
+    use crate::lean_globals::lean::compiler::lcnf::phase_ext::{BASE_EXT, MONO_EXT};
+    use lean_types::lean::compiler::lcnf::basic::{Decl, DeclApi as _, SignatureApi as _};
+    use lean_types::lean::environment::{PersistentEnvExtensionApi as _, kinds};
+    [BASE_EXT.get(), MONO_EXT.get()]
+        .into_iter()
+        .filter_map(|e| e.downcast::<kinds::PersistentEnvExtension<Obj, Obj, Obj>>())
+        .any(|e| keyed::ext_fp(&lean_types::compat::env_ext_name(e.to_env_extension())) == ext)
+        .then(|| keyed::name_fp(Decl::cast_ref(entry).to_signature().name()))
 }
 
 /// Saves the exports digest of the module being written (its private level's data) for
