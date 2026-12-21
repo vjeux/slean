@@ -1842,16 +1842,67 @@ pub unsafe extern "C-unwind" fn lean_free_small_object_core(o: *mut lean_object)
     unsafe { free_small(o) }
 }
 
+/// An object of `sz` bytes, at least a header (`lean.h`'s callers: arrays, strings, scalar arrays,
+/// big numbers), not marked small (`m_cs_sz` 0). A size of a small object finds its bin in
+/// [`SMALL_BINS`] by its 8-byte slot, as [`alloc_small`] does, and the slow paths are tail calls,
+/// so the fast path saves no register.
 #[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object {
-    // SAFETY: a fresh block of `sz` bytes, at least an object header (`lean.h`'s callers).
-    unsafe {
-        let o = raw_alloc(sz);
-        // not a small object
-        (*o).m_cs_sz = 0;
-        o
+    if sz > LEAN_MAX_SMALL_OBJECT_SIZE {
+        // SAFETY: as below.
+        return unsafe { large_object(sz) };
     }
+    // SAFETY: as `alloc_block_now`; `(sz + 7) / 8` is a slot of `SMALL_BINS` (`sz` is at most
+    // `LEAN_MAX_SMALL_OBJECT_SIZE`), whose bins are below `NBINS`; the header's size field is
+    // written into the fresh block of at least 8 bytes.
+    unsafe {
+        let bin = *SMALL_BINS.get_unchecked((sz + 7) >> 3) as usize;
+        TLS.with(|t| {
+            let pg = *(*t.heap.get()).direct.get_unchecked(bin);
+            let b = (*pg).free;
+            if b.is_null() {
+                return object_slow(bin);
+            }
+            (*pg).free = (*b).next;
+            (*pg).used += 1;
+            big_object(b as *mut lean_object)
+        })
+    }
+}
+
+/// [`lean_alloc_object`] when its bin's page has no free block.
+#[cfg(feature = "runtime")]
+#[cold]
+#[inline(never)]
+unsafe fn object_slow(bin: usize) -> *mut lean_object {
+    // SAFETY: a fresh block of the bin, of at least 8 bytes.
+    unsafe { big_object(alloc_slow(bin) as *mut lean_object) }
+}
+
+/// [`lean_alloc_object`] past the small objects' sizes: a medium block or the C library's.
+#[cfg(feature = "runtime")]
+#[cold]
+#[inline(never)]
+unsafe fn large_object(sz: usize) -> *mut lean_object {
+    let o = raw_alloc(sz);
+    // SAFETY: a fresh block of `sz` bytes, at least a header (memcheck noted it in `raw_alloc`).
+    unsafe { (*o).m_cs_sz = 0 };
+    o
+}
+
+/// The fresh block `o` as an object that is not marked small (`m_cs_sz` 0).
+///
+/// # Safety
+/// `o` is a block of at least 8 bytes this allocator just handed out.
+#[cfg(feature = "runtime")]
+#[inline(always)]
+unsafe fn big_object(o: *mut lean_object) -> *mut lean_object {
+    #[cfg(feature = "memcheck")]
+    crate::memcheck::on_alloc(o as *mut u8);
+    // SAFETY: the header of a block of at least 8 bytes (the caller's contract).
+    unsafe { (*o).m_cs_sz = 0 };
+    o
 }
 
 /// The allocation entry points that Lean's own `lean.h` (built with mimalloc) inlines into compiled
@@ -2459,6 +2510,40 @@ mod tests {
             let r = RustAlloc.realloc(q, big, 32);
             assert!(in_segment(r) && r as usize % 16 == 0 && *r.add(31) == 7);
             RustAlloc.dealloc(r, Layout::from_size_align(32, 16).unwrap());
+        }
+    }
+
+    /// spec 010 FR4: `lean_alloc_object` serves each size from a block of at least that size (a
+    /// page's block, its bin looked up by slot up to the small objects' bound, then a medium block,
+    /// then the C library's), unmarked as small (`m_cs_sz` 0), and the block takes `sz` bytes.
+    #[cfg(feature = "abi")]
+    #[test]
+    fn objects_get_blocks_of_their_size() {
+        for sz in [
+            8,
+            9,
+            24,
+            1023,
+            1024,
+            1025,
+            4095,
+            4096,
+            4097,
+            MEDIUM_MAX,
+            MEDIUM_MAX + 1,
+        ] {
+            // SAFETY: a fresh object of `sz` bytes, written within them and freed once with its
+            // size.
+            unsafe {
+                let o = lean_alloc_object(sz);
+                assert_eq!((*o).m_cs_sz, 0, "size {sz}");
+                if sz <= MEDIUM_MAX {
+                    let pg = page_of(segment_of(o as *mut u8), o as *mut u8);
+                    assert!((*pg).block_size as usize >= sz, "size {sz}");
+                }
+                core::ptr::write_bytes((o as *mut u8).add(8), 0xa5, sz - 8);
+                dealloc(o, sz);
+            }
         }
     }
 
