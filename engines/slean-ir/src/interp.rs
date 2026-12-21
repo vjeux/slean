@@ -2484,25 +2484,34 @@ impl Interp {
         // variable is never initialized (its module's initializer does not run there): the
         // session computes the constant from its body, as without native code.
         let native = native.filter(|n| !session_scoped_native(n.addr as usize));
+        // SAFETY: a symbol of a constant is the variable holding it, of type `t`.
+        let variable = |p: *mut c_void| unsafe {
+            match t {
+                Ty::Float => (*(p as *const f64)).to_bits(),
+                Ty::Float32 => (*(p as *const f32)).to_bits() as u64,
+                Ty::U8 => *(p as *const u8) as u64,
+                Ty::U16 => *(p as *const u16) as u64,
+                Ty::U32 => *(p as *const u32) as u64,
+                Ty::U64 => *(p as *const u64),
+                Ty::USize => *(p as *const usize) as u64,
+                Ty::Obj => *(p as *const Obj) as u64,
+            }
+        };
         if let Some(n) = native {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
-            // SAFETY: the symbol is the variable holding the constant, of type `t`.
-            unsafe {
-                return Ok(match t {
-                    Ty::Float => (*(n.addr as *const f64)).to_bits(),
-                    Ty::Float32 => (*(n.addr as *const f32)).to_bits() as u64,
-                    Ty::U8 => *(n.addr as *const u8) as u64,
-                    Ty::U16 => *(n.addr as *const u16) as u64,
-                    Ty::U32 => *(n.addr as *const u32) as u64,
-                    Ty::U64 => *(n.addr as *const u64),
-                    Ty::USize => *(n.addr as *const usize) as u64,
-                    Ty::Obj => *(n.addr as *const Obj) as u64,
-                });
-            }
+            return Ok(variable(n.addr));
         }
         // No native code, so it might be part of the current module.
         if self.env.regular_init_fn_name(&code.name).is_some() {
+            // spec 015 FR70: or of an imported one a library retired since initialized.
+            if let Some(m) = self.env.native_module(&code.name) {
+                let (symbol, _) = self.env.native_names(&code.name, false);
+                let p = abi::retired_variable(&symbol, &m.init_symbol);
+                if !p.is_null() && (t != Ty::Obj || variable(p) != 0) {
+                    return Ok(variable(p));
+                }
+            }
             // We don't know whether `[init]` decls can be re-executed, so let's not.
             return Err(fail(format!(
                 "cannot evaluate `[init]` declaration '{}' in the same module",

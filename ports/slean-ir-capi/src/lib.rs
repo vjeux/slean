@@ -1303,18 +1303,15 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         let sp = sym as RawLean;
         let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
         let p = abi::lookup_symbol(&name);
-        // spec 015 FR4, spec 044 OQ1: in a process running sessions, a package module's
-        // initializer in an ahead-of-time library would set its `[init]` values and its
-        // initialized flag in the library's variables, for every session: the module counts as
-        // having none, so each session runs its `[init]` declarations itself (`runInitAttrForMod`'s
-        // interpreted path, which keeps each session's values), calling the library's code for them.
-        if p.is_null() || (abi::session_hooks().is_some() && abi::in_aot_library(p as usize)) {
+        // (a module without one runs `runInitAttrForMod`'s interpreted path)
+        if p.is_null() || !abi::runs_initializer(p as usize) {
             return abi::lean_io_result_mk_ok(abi::lean_box(0));
         }
         let f =
             std::mem::transmute::<*mut std::ffi::c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
         let r = f(0);
         if abi::lean_io_result_is_ok(r) {
+            abi::note_initializer_run(p as usize);
             abi::lean_dec(r);
             abi::lean_io_result_mk_ok(abi::lean_box(1))
         } else {

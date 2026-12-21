@@ -78,9 +78,7 @@ pub fn read_package_held(
     }
     let dir = search_dir(m, olean.as_str())?;
     let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
-    if !ir {
-        slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()));
-    }
+    slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()), ir);
     Some(parts)
 }
 
@@ -132,9 +130,7 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
         return None;
     }
     note_held(&own);
-    if !ir {
-        slean_olean_abi::externs::note_olean_read(&olean);
-    }
+    slean_olean_abi::externs::note_olean_read(&olean, ir);
     Some(crate::env::pack_read::read_parts(&own, ir, limit))
 }
 
@@ -160,8 +156,7 @@ pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
     m_file.clone()
 }
 
-/// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
-/// in `.slean`): its path.
+/// The `.slean` or store `--setup` names for the module (its import artifacts' first path), if any.
 pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
     let p = first?.to_string();
     p.as_str()
@@ -169,16 +164,19 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
         .then(|| PathBuf::from(p.as_str()))
 }
 
+/// spec 015 FR4: notes that the import read module `m` from `first`, the first file its setup names.
+pub fn note_artifact(m: &Name, first: Option<&FilePath>) {
+    if let (Some(m), Some(f)) = (dotted(m), first) {
+        slean_olean_abi::externs::note_artifact_read(Path::new(f.to_string().as_str()), &m);
+    }
+}
+
 /// spec 017 FR44: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)
-/// from the `.slean` `--setup` names for it (a module pack, or a package pack holding it): as many
-/// as the import artifacts list (Lake writes the lists it writes for `.olean` files, each path the
-/// module's `.slean`: a plain import of a `module` reads no private part).
+/// from the `.slean` `--setup` names for it (its module pack or a package pack): as many as the
+/// import artifacts list (a plain import of a `module` reads no private part).
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let name = dotted(m).unwrap_or_default();
-    // spec 035 FR22: a package pack (a CDN install's) holding the module, which Lake names as the
-    // artifact of a module it holds: its header read once while the file is unchanged (a header
-    // names its package's pack for each part of each import it holds, Mathlib's 9,117 modules
-    // twice each; spec 044 FR22)
+    // spec 035 FR22, spec 044 FR22: a package pack, its header read once while it is unchanged
     if crate::env::pack_read::is_package_pack(slean) {
         let dir = slean.parent().unwrap_or(Path::new(""));
         return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {
