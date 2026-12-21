@@ -24,6 +24,10 @@ pub fn cli(_args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// [`USAGE`]'s check in `root`.
 pub fn run(root: &Path) -> Result<(), String> {
+    // spec 004 FR19: beside the union's type-check (pre-push's longest phase, its critical path one
+    // crate's frontend), the smoke check's builds and runs yield the CPU: this thread, and so every
+    // process it starts, runs at niceness 5 (Linux: a thread's own priority, inherited by children).
+    lower_this_threads_priority();
     // A core another compiler of the archives built stands in for a missing one: rebuilding all
     // 2,591 modules after each code-generation change took pre-push past five minutes (Dec 20:
     // lake-smoke 69–339 s after the type-check); post-merge builds the exact core.
@@ -73,6 +77,26 @@ pub fn run(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The smoke check's niceness (spec 004 FR19): its builds yield to the type-check beside it.
+const SMOKE_NICENESS: &str = "5";
+
+/// Lowers the calling thread's priority to [`SMOKE_NICENESS`] with `renice` on its thread id (Linux:
+/// `/proc/thread-self` names it), so that the processes it starts inherit it; elsewhere, or when
+/// that fails, it keeps its priority.
+fn lower_this_threads_priority() {
+    let Ok(link) = std::fs::read_link("/proc/thread-self") else {
+        return;
+    };
+    let Some(tid) = link.file_name().map(|t| t.to_string_lossy().to_string()) else {
+        return;
+    };
+    let _ = Command::new("renice")
+        .args(["-n", SMOKE_NICENESS, "-p", &tid])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
 /// The executable's output holds its greeting.
 fn greeted(out: &str) -> Result<(), String> {
     if out.contains(GREETING) {
@@ -103,5 +127,41 @@ mod tests {
         let e = greeted("INTERNAL PANIC: pack Expr row 1 invalid reference").unwrap_err();
         assert!(e.contains("invalid reference"), "{e}");
         assert!(greeted("").is_err());
+    }
+
+    /// spec 004 FR19: the smoke check's thread lowers its own priority to niceness 5, which the
+    /// processes it starts inherit, and leaves the other threads' alone (positive control: a
+    /// thread that does not call it keeps the process's niceness). Linux only.
+    #[test]
+    fn the_smoke_checks_thread_yields_to_the_type_check() {
+        let niceness = |pid: String| -> Option<i64> {
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+            stat.rsplit_once(')')?
+                .1
+                .split_whitespace()
+                .nth(16)?
+                .parse()
+                .ok()
+        };
+        let Some(before) = niceness(std::process::id().to_string()) else {
+            return;
+        };
+        let child = std::thread::spawn(move || {
+            lower_this_threads_priority();
+            let tid = std::fs::read_link("/proc/thread-self").ok()?;
+            let tid = tid.file_name()?.to_string_lossy().to_string();
+            let own = niceness(format!("{}/task/{tid}", std::process::id()))?;
+            let out = Command::new("sh")
+                .args(["-c", "cut -d' ' -f19 /proc/self/stat"])
+                .output()
+                .ok()?;
+            let inherited: i64 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
+            Some((own, inherited))
+        });
+        if let Some((own, inherited)) = child.join().unwrap() {
+            assert_eq!(own, before.max(5));
+            assert_eq!(inherited, own);
+        }
+        assert_eq!(niceness(std::process::id().to_string()), Some(before));
     }
 }
