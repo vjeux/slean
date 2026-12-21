@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
-               [--compare] [--hovers] [--reference BIN] [--versions] [--maps] [--out FILE]
-               <file or dir>...
+               [--compare] [--hovers] [--reference BIN] [--versions] [--rapid MS] [--maps]
+               [--out FILE] <file or dir>...
       Editing sessions through the language server (spec 031 FR98, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
       LEAN_PATH, from --lean-path, finds the imports), then sent the versions of
@@ -35,6 +35,11 @@ pub const USAGE: &str =
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
       `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits.
+      With --rapid MS, after the initial didOpen finishes processing, intermediate didChange
+      versions are sent MS milliseconds apart without waiting for `$/lean/fileProgress` done
+      (exercising overlapping edits, cancellations, fast-report races and FR12 splices); only the
+      final version is awaited and checked against a fresh server (diagnostics, hovers, definitions,
+      zero fast-report contradictions).
       With --maps, each server process's anonymous memory at the end is also shown by kind of
       mapping (/proc's smaps: the C library's heap, anonymous mappings by size, private file
       pages, stacks), the largest first.
@@ -207,6 +212,19 @@ impl Lsp {
             }
         }
         Ok(out)
+    }
+
+    /// Drains server messages (answering any server requests) for `gap` without waiting for
+    /// `$/lean/fileProgress` done; fails only if the server exits unexpectedly (`--rapid`).
+    fn drain_for(&mut self, gap: Duration) -> Result<(), String> {
+        let deadline = Instant::now() + gap;
+        loop {
+            match self.next(deadline) {
+                Ok(_) => {}
+                Err(e) if e == "timed out" => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
     }
 
     /// Waits until the file worker reports `uri` at `version` processed; the time it took and
@@ -475,6 +493,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "env",
             "out",
             "reference",
+            "rapid",
         ],
     )?;
     args.check(&[
@@ -490,6 +509,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "env",
         "out",
         "reference",
+        "rapid",
         "compare",
         "hovers",
         "versions",
@@ -521,6 +541,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let hovers = args.has("hovers");
     let compare = hovers || args.has("compare") || args.value("reference").is_some();
     let maps = args.has("maps");
+    let rapid: Option<Duration> = match args.value("rapid") {
+        Some(v) => Some(Duration::from_millis(
+            v.parse::<u64>().map_err(|_| format!("--rapid: {v}"))?,
+        )),
+        None => None,
+    };
     let server_args: Vec<String> = args
         .flags
         .iter()
@@ -630,6 +656,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     }),
                 )?;
             }
+            if let Some(gap) = rapid
+                && rapid_should_overlap(k, texts.len())
+            {
+                lsp.drain_for(gap)
+                    .map_err(|e| format!("{} version {k} ({desc}, --rapid): {e}", rel.display()))?;
+                continue;
+            }
             let (took, diagnostics) = lsp
                 .processed(&uri, version, sent, timeout)
                 .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
@@ -720,7 +753,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
-            if spliced_marks.get(k).copied().unwrap_or(false) {
+            if rapid.is_none() && spliced_marks.get(k).copied().unwrap_or(false) {
                 let spliced = splice_versions.get(&(k as u64 + 1));
                 if !spliced.is_some_and(|w| w.starts_with("spliced ")) {
                     expected_spliced.push(format!(
@@ -731,7 +764,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     ));
                 }
             }
-            if kind == "marked fast"
+            if rapid.is_none()
+                && kind == "marked fast"
                 && !decision
                     .as_deref()
                     .is_some_and(|w| w.starts_with("fast report"))
@@ -884,6 +918,21 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
 }
 
+/// Under `--rapid`:
+/// - On scenarios with `>= 4` versions, `k == 0` (`didOpen`) and `k == 1` (the first `didChange`,
+///   which turns on command recording and populates `FAST.kept`) are awaited so `ARMED` and the
+///   fast report are live before the rapid burst; all intermediate edits `2..total-1` overlap
+///   without waiting for "processed", and the final version `total - 1` is awaited and compared
+///   against a fresh server.
+/// - On 3-version scenarios, `k == 1` overlaps with `k == 2` so rapid cancellations still run.
+fn rapid_should_overlap(k: usize, total: usize) -> bool {
+    if total >= 4 {
+        k >= 2 && k + 1 < total
+    } else {
+        k > 0 && k + 1 < total
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -933,6 +982,28 @@ mod tests {
         assert_eq!(sorted(&a), sorted(&b));
         assert_ne!(sorted(&a), sorted(&json!([{"message": "x"}])));
         assert!(sorted(&Value::Null).is_empty());
+    }
+
+    /// spec 031 FR98, FR99, spec 043 FR12: `--rapid` warms up recording (`k <= 1` when `total >= 4`)
+    /// so `FAST.kept` and `ARMED` are live before overlapping all intermediate edits, and always
+    /// awaits the final version.
+    #[test]
+    fn lsp_replay_rapid_overlaps_only_intermediate_versions() {
+        assert!(!rapid_should_overlap(0, 1));
+        assert!(!rapid_should_overlap(0, 2));
+        assert!(!rapid_should_overlap(1, 2));
+        assert_eq!(
+            (0..3)
+                .map(|k| rapid_should_overlap(k, 3))
+                .collect::<Vec<_>>(),
+            [false, true, false]
+        );
+        assert_eq!(
+            (0..6)
+                .map(|k| rapid_should_overlap(k, 6))
+                .collect::<Vec<_>>(),
+            [false, false, true, true, true, false]
+        );
     }
 }
 
