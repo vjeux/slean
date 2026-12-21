@@ -2271,6 +2271,17 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// `getConstVal c` for a theorem: Meta's `findConstVal?` answers an asynchronous theorem's
+    /// header signature, which the declaration the environment ends up with need not have (a
+    /// theorem whose syntax ends early is added as `sorry`'s). Its universe parameters and type;
+    /// `None`: the loaded constant's.
+    fn theorem_signature(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+    ) -> Option<(Vec<NameId>, ExprId)> {
+        None
+    }
+
     /// `isReducible c`
     fn is_reducible(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 

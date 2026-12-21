@@ -91,7 +91,11 @@ fn infer_const_type<C: ArenaCtx>(
             "inferType: an unknown constant",
         );
     };
-    let (ps, ty) = (info.cval().level_params.clone(), info.cval().ty);
+    let is_thm = matches!(*info, ConstantInfo::Thm(_));
+    let (mut ps, mut ty) = (info.cval().level_params.clone(), info.cval().ty);
+    if is_thm && let Some(sig) = C::theorem_signature(chk, c) {
+        (ps, ty) = sig;
+    }
     let us = chk.st.levels(ls).to_vec();
     if ps.len() != us.len() {
         return fail(

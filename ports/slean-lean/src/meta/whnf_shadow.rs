@@ -1501,6 +1501,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.decode_level_mvar_self(&mut chk.st, l)
     }
 
+    fn theorem_signature(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<(Vec<NameId>, ExprId)> {
+        use {crate::env::environment::find_const_val_with, lean_types::lean::declaration::*};
+        let f = Some(const_facts(chk, c)).filter(|f| !f.imported)?;
+        let (ps, ty) = find_const_val_with(&chk.ctx.env, &f.name, false, |v| {
+            v.map(|v| (v.level_params().clone(), v.r#type().clone()))
+        })?;
+        let ty = chk.ctx.dec.expr(&mut chk.st, ty.as_obj())?;
+        let ps = ps.iter().map(|n| chk.ctx.dec.name(&mut chk.st, n.as_obj()));
+        Some((ps.collect(), ty))
+    }
+
     fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
         chk.ctx.defeq_trace.is_some() || chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
     }
@@ -6881,6 +6895,7 @@ fn shadow_at(
                     ngen,
                     timed,
                 );
+                *session = Some(GlueSession::take(chk));
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
                 meta_out = chk.ctx.meta_tiers.take();
                 *synth_memo = chk.ctx.synth_memo.take();
@@ -7472,26 +7487,9 @@ pub fn warm_persists() -> usize {
         .unwrap_or(0)
 }
 
-/// One question on the checker: decoded, run natively, compared with Meta's answer.
+/// One question on the checker, decoded and run natively.
 #[allow(clippy::too_many_arguments)]
 fn shadow_question(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    session: &mut Option<GlueSession>,
-    class: Class,
-    input: &Expr,
-    want: Want<'_>,
-    lctx: (&lean_types::lean::local_context::LocalContext, &[Expr]),
-    mctx: &lean_types::lean::metavar_context::MetavarContext,
-    ngen: Option<(Name, u64)>,
-    timed: bool,
-) -> Outcome {
-    let out = shadow_question_on(chk, session, class, input, want, lctx, mctx, ngen, timed);
-    *session = Some(GlueSession::take(chk));
-    out
-}
-
-#[allow(clippy::too_many_arguments)]
-fn shadow_question_on(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     session: &mut Option<GlueSession>,
     class: Class,
