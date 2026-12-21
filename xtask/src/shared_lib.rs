@@ -182,9 +182,12 @@ pub fn wrapper_main() -> ! {
 }
 
 /// The executable's link arguments `args` turned into the shared library's, written to `out`.
-/// On Linux, `-pie` becomes `-shared` with the SONAME, calls between the library's own functions
-/// bound within it (`-Bsymbolic-functions`, as they are in the executable), and the entry point
-/// exported as [`ENTRY`]. On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
+/// On Linux, `-pie` becomes `-shared` with the SONAME, every reference between the library's own
+/// symbols bound within it (`-Bsymbolic`, as they are in the executable, and as in stock Lean's
+/// library), and the entry point exported as [`ENTRY`]. Bound functions alone left its references
+/// to its own data (the Lean globals, 27,000 of them) for the dynamic loader to look up in every
+/// process that loads it: two thirds of the instructions of a program that imports `Lean` and does
+/// nothing (spec 035 FR10). On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
 /// being position-independent anyway), `-dynamiclib` with the install name `@rpath/<SONAME>` and
 /// the entry point as an alias of `main` (the two-level namespace already binds the library's
 /// own calls within it). `-o` names `out`. None for a link that makes no executable.
@@ -211,7 +214,7 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
         if a == "-pie" && !apple {
             v.push("-shared".to_string());
             v.push(format!("-Wl,-soname,{SONAME}"));
-            v.push("-Wl,-Bsymbolic-functions".to_string());
+            v.push("-Wl,-Bsymbolic".to_string());
             v.push(format!("-Wl,--defsym,{ENTRY}=main"));
         } else if a == "-o" && i + 1 < args.len() {
             v.push("-o".to_string());
@@ -606,7 +609,7 @@ mod tests {
     }
 
     /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into
-    /// `-shared` with the SONAME, symbolic function binding and the exported entry point; on macOS
+    /// `-shared` with the SONAME, symbolic binding and the exported entry point; on macOS
     /// (FR7) `-dynamiclib` with the install name and the entry point as an alias of `main`; `-o`
     /// names the library; every other argument (objects, libraries, the binary's own link
     /// arguments) kept in order.
@@ -643,7 +646,7 @@ mod tests {
                 "/t/libleanshared",
                 "-shared",
                 "-Wl,-soname,libleanshared.so",
-                "-Wl,-Bsymbolic-functions",
+                "-Wl,-Bsymbolic",
                 "-Wl,--defsym,slean_lib_main=main",
                 "-Wl,-O1",
                 "libStd.a",
