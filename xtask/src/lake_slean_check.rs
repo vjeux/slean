@@ -6087,9 +6087,10 @@ pub fn run(args: &Args) -> Result<(), String> {
         exit_wrong.join("\n"),
     );
     // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
-    // same trace (spec 031 FR120): the second workspace's `lakefile.olean` is the one the cache
-    // keeps, and both print what Lake's own configuration prints, the elaboration's warning (its
-    // file the workspace's own) included. Red first: every fresh workspace elaborated its
+    // same trace (spec 031 FR120): the second workspace's `lakefile.olean` holds the bytes the
+    // cache keeps, in a file of its own written by that run (not a link keeping the cache's
+    // modification time), and both print what Lake's own configuration prints, the elaboration's
+    // warning (its file the workspace's own) included. Red first: every fresh workspace elaborated its
     // configuration again (Mathlib's and ProofWidgets' 1.27 s of a cold `lake env true`).
     let cfgs = scratch.join("shared-config");
     let _ = std::fs::remove_dir_all(&cfgs);
@@ -6097,7 +6098,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     let lakefile = "import Lake\nopen Lake DSL\n\npackage c\n\ndef unused (x : Nat) : Nat := 1\n\nlean_lib C\n";
     let mut cfg_wrong = Vec::new();
     let mut outs = Vec::new();
+    let mut second_start = std::time::SystemTime::now();
     for name in ["one", "two"] {
+        second_start = std::time::SystemTime::now();
         // (Each in a directory of its own: outputs are compared with that directory as `<ws>`.)
         let (ws, own_ws) = (
             cfgs.join(name).join("w"),
@@ -6125,9 +6128,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         outs.push(ws);
     }
-    #[cfg(unix)]
     {
-        use std::os::unix::fs::MetadataExt as _;
         let kept: Vec<PathBuf> = std::fs::read_dir(Path::new(&cfg_xdg).join("slean/lake-config"))
             .map(|rd| {
                 rd.filter_map(|e| e.ok().map(|e| e.path()))
@@ -6135,12 +6136,21 @@ pub fn run(args: &Args) -> Result<(), String> {
                     .collect()
             })
             .unwrap_or_default();
-        let ino = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok();
         let two = outs[1].join(".lake/config/0/lakefile.olean");
-        if kept.len() != 1 || ino(&kept[0]).is_none() || ino(&kept[0]) != ino(&two) {
+        let bytes = |p: &Path| std::fs::read(p).ok();
+        let written = std::fs::metadata(&two)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t >= second_start);
+        if kept.len() != 1 || bytes(&kept[0]).is_none() || bytes(&kept[0]) != bytes(&two) {
             cfg_wrong.push(format!(
                 "the second workspace's configuration is not the one kept: kept {kept:?}"
             ));
+        } else if !written {
+            cfg_wrong.push(
+                "the second workspace's configuration was not written by its run (a link keeps \
+                 the cache's modification time)"
+                    .to_string(),
+            );
         }
     }
     step(

@@ -612,15 +612,16 @@ mod shared {
     }
 
     impl Place {
-        /// The kept `.olean` linked (else copied) to `olean`, and the messages its elaboration
-        /// logged; `None` when none is kept (or it cannot be put there).
+        /// The kept `.olean` copied to `olean`, and the messages its elaboration logged; `None`
+        /// when none is kept (or it cannot be put there). A copy of its own, written now, as
+        /// Lake's own `.olean` is: a link would keep the kept file's modification time, so that
+        /// the workspace's file read as older than the run that put it there (the oracle's
+        /// build-output comparison took such configurations for files only the reference wrote).
         pub(super) fn take(&self, olean: &Path) -> Option<Vec<(u8, String)>> {
             let logged: Vec<(u8, String)> =
                 serde_json::from_slice(&std::fs::read(&self.log).ok()?).ok()?;
             let _ = std::fs::remove_file(olean);
-            (std::fs::hard_link(&self.olean, olean).is_ok()
-                || std::fs::copy(&self.olean, olean).is_ok())
-            .then_some(logged)
+            std::fs::copy(&self.olean, olean).is_ok().then_some(logged)
         }
 
         /// Keeps `olean`, just written, and the messages `logged`: the `.olean` first, each under
