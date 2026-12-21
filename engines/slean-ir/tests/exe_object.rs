@@ -1126,6 +1126,37 @@ fn a_function_refers_to_each_symbol_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR58: a natural-number addition's slow path is one call of `lean_nat_add` (a carry
+/// past `LEAN_MAX_SMALL_NAT` or a big operand alike), where it had two call sites, one for each.
+#[test]
+fn a_natural_addition_has_one_slow_call() {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    let src = "@[noinline] def Tpkg.add (a b : Nat) : Nat := a + b\n";
+    let (dir, exe) = module_object_of("natadd", src);
+    let bytes = std::fs::read(&exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let f = file
+        .symbols()
+        .find(|s| s.name() == Ok("lp_tpkg_Tpkg_add"))
+        .expect("Tpkg.add");
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let (start, end) = (f.address(), f.address() + f.size());
+    let calls = |sym: &str| {
+        section
+            .relocations()
+            .filter(|(off, r)| {
+                (start..end).contains(off)
+                    && matches!(r.target(), RelocationTarget::Symbol(i)
+                        if file.symbol_by_index(i).ok().and_then(|s| s.name().ok()) == Some(sym))
+            })
+            .count()
+    };
+    assert_eq!(calls("lean_nat_add"), 1, "one slow call");
+    assert_eq!(calls("lean_nat_big_add"), 0);
+    assert_eq!(calls("lean_big_usize_to_nat"), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
