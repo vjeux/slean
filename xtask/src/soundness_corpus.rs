@@ -257,10 +257,14 @@ fn verify_lean_case(
     extra_slean_env: &[(&str, &str)],
     force_repeat: Option<usize>,
 ) -> Result<bool, CaseFailure> {
+    // The file's path in the repository (unique across the suite's directories: spec 040 FR92),
+    // else its name.
     let name = file
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("unknown")
+        .strip_prefix(crate::util::repo_root())
+        .ok()
+        .or_else(|| file.file_name().map(Path::new))
+        .unwrap_or(file)
+        .display()
         .to_string();
     let src = std::fs::read_to_string(file).map_err(|e| CaseFailure {
         name: name.clone(),
@@ -273,7 +277,7 @@ fn verify_lean_case(
         return Ok(false);
     }
 
-    let case_tmp = tmp_root.join(format!("lean_{name}"));
+    let case_tmp = tmp_root.join(format!("lean_{}", name.replace(['/', '\\'], "_")));
     let _ = std::fs::remove_dir_all(&case_tmp);
     let _ = std::fs::create_dir_all(&case_tmp);
 
@@ -423,6 +427,30 @@ fn matches_filters(name: &str, filters: &[String]) -> bool {
     filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()))
 }
 
+/// spec 040 FR92: the `.lean` files of slean-tests' adversarial suite, `tests/lean/adversarial/`
+/// and its subsystems' directories, sorted.
+fn adversarial_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+        let entries = std::fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))?;
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out)?;
+            } else if p.extension().is_some_and(|x| x == "lean") {
+                out.push(p);
+            }
+        }
+        Ok(())
+    }
+    let dir = root.join("tests").join("lean").join("adversarial");
+    let mut out = vec![];
+    if dir.is_dir() {
+        walk(&dir, &mut out)?;
+    }
+    out.sort();
+    Ok(out)
+}
+
 /// P1-1: Permanent fast adversarial soundness corpus (`cargo xtask oracle soundness-corpus`).
 pub fn run_corpus(
     slean_arg: Option<&Path>,
@@ -468,6 +496,14 @@ pub fn run_corpus(
             matches_filters(n, filters)
         })
         .collect();
+    // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
+    // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
+    lean_files.extend(adversarial_files(&root)?.into_iter().filter(|p| {
+        matches_filters(
+            &p.strip_prefix(&root).unwrap_or(p).display().to_string(),
+            filters,
+        )
+    }));
     lean_files.sort();
 
     let lean_results: Vec<Result<bool, CaseFailure>> = pool.install(|| {
@@ -836,5 +872,44 @@ mod tests {
                 "'u' does not depend on any axioms".to_string()
             ]
         );
+    }
+
+    /// spec 040 FR92: the soundness corpus takes every `.lean` file under
+    /// `tests/lean/adversarial/`, each subsystem's directory included, and nothing else.
+    #[test]
+    fn the_adversarial_suite_is_walked_directory_by_directory() {
+        let root =
+            std::env::temp_dir().join(format!("slean-adversarial-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("tests/lean/adversarial");
+        for d in ["kernel", "ir", "ir/deep"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        for f in [
+            "kernel/b.lean",
+            "kernel/a.lean",
+            "ir/c.lean",
+            "ir/deep/d.lean",
+            "kernel/a.olean",
+            "ir/README.md",
+        ] {
+            std::fs::write(dir.join(f), "").unwrap();
+        }
+        let files: Vec<String> = adversarial_files(&root)
+            .unwrap()
+            .iter()
+            .map(|p| p.strip_prefix(&dir).unwrap().display().to_string())
+            .collect();
+        assert_eq!(
+            files,
+            [
+                "ir/c.lean",
+                "ir/deep/d.lean",
+                "kernel/a.lean",
+                "kernel/b.lean"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(adversarial_files(&root).unwrap().is_empty());
     }
 }
