@@ -217,6 +217,10 @@ impl Package {
                                 map_names(&mut k, &mut |n| {
                                     mapped(&m.names, n.0).map_err(|x| e(&x))
                                 })?;
+                            } else {
+                                map_names(&mut k, &mut |n| {
+                                    tt.check_name(n.0).map(|()| n).map_err(|x| e(&x))
+                                })?;
                             }
                             map_exprs(&mut k, &mut |x| {
                                 expr(&tt, map, b, &memo, x).map_err(|x| e(&x))
