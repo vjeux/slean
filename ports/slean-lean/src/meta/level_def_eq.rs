@@ -54,30 +54,30 @@ impl LevelBridge {
         st: &mut Local<'_>,
         mctx: &lean_types::lean::metavar_context::MetavarContext,
         u: &Level,
-    ) -> LevelId {
+    ) -> Option<LevelId> {
         use slean_rt::containers::PersistentHashMapExt as _;
-        match u.view() {
+        Some(match u.view() {
             LevelView::Zero => LevelId::ZERO,
             LevelView::Succ { a0 } => {
-                let a = self.dec_level(st, mctx, a0);
+                let a = self.dec_level(st, mctx, a0)?;
                 st.mk_succ(a)
             }
             LevelView::Max { a0, a1 } => {
-                let a = self.dec_level(st, mctx, a0);
-                let b = self.dec_level(st, mctx, a1);
+                let a = self.dec_level(st, mctx, a0)?;
+                let b = self.dec_level(st, mctx, a1)?;
                 st.mk_max(a, b)
             }
             LevelView::Imax { a0, a1 } => {
-                let a = self.dec_level(st, mctx, a0);
-                let b = self.dec_level(st, mctx, a1);
+                let a = self.dec_level(st, mctx, a0)?;
+                let b = self.dec_level(st, mctx, a1)?;
                 st.mk_imax(a, b)
             }
             LevelView::Param { a0 } => {
-                let n = dec_name(st, a0);
+                let n = dec_name(st, a0)?;
                 st.intern_level(TLevelView::Param(n))
             }
             LevelView::Mvar { a0 } => {
-                let n = dec_name(st, a0.name());
+                let n = dec_name(st, a0.name())?;
                 let lid = st.intern_level(TLevelView::MVar(n));
                 if !self.seen.contains_key(&lid) {
                     self.seen.insert(lid, a0.clone());
@@ -90,13 +90,13 @@ impl LevelBridge {
                         depth: decl.depth().to_u64().unwrap_or(0) as u32,
                     });
                     if let Some(val) = mctx.l_assignment().find(a0) {
-                        let v_id = self.dec_level(st, mctx, val);
+                        let v_id = self.dec_level(st, mctx, val)?;
                         self.lassigned.push((lid, v_id));
                     }
                 }
                 lid
             }
-        }
+        })
     }
 
     fn enc_level(&self, st: &Local<'_>, l: LevelId) -> Level {
@@ -226,10 +226,19 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         lassigned: Vec::new(),
         seen: FxHashMap::default(),
     };
-    let lhs_id = bridge.dec_level(&mut chk.st, &mctx_obj, &lhs);
-    let rhs_id = bridge.dec_level(&mut chk.st, &mctx_obj, &rhs);
     let ngen_before = m.inner().with_state(|s| s.ngen().clone());
-    let prefix = dec_name(&mut chk.st, ngen_before.name_prefix());
+    // A name with a number past 2^64 is no name of the checker's store (two such names would be
+    // one, spec 014 FR78): refused, as slean's kernel refuses it (DIFFERENCES.md).
+    let (Some(lhs_id), Some(rhs_id), Some(prefix)) = (
+        bridge.dec_level(&mut chk.st, &mctx_obj, &lhs),
+        bridge.dec_level(&mut chk.st, &mctx_obj, &rhs),
+        dec_name(&mut chk.st, ngen_before.name_prefix()),
+    ) else {
+        return crate::meta::synth_instance::throw_error(
+            m,
+            m!("slean: unsupported: a universe level's name has a number past 2^64"),
+        );
+    };
     let ngen_start = ngen_before.idx().to_u64().unwrap_or(0);
     chk.ctx.mctx = MCtx::new(
         depth,

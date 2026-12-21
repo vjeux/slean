@@ -12,7 +12,7 @@ pub const USAGE: &str =
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo check --workspace
       --all-targets` (CI and post-merge build and link every target), `cargo xtask spec-check`,
-      `cargo xtask unsafe-report --check` (what CI runs), byname-check, env-check and abi-verify.
+      `cargo xtask unsafe-report --check` (what CI runs), byname-check, env-check, lossy-check and abi-verify.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise the
@@ -666,6 +666,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 010 FR58: every thread count from slean-base's budget.
         eprintln!("pre-push: concurrency-check");
         crate::concurrency_check::check(&crate::util::repo_root())?;
+        // spec 014 FR78: the trusted core reads no Lean number with a default.
+        eprintln!("pre-push: lossy-check");
+        crate::lossy_check::check(&crate::util::repo_root())?;
         // spec 003 FR22: no thread_local! the global-state table leaves unlisted, when the
         // commits change a file that declares one (the whole workspace's scan, about 40 s).
         if thread_locals {
