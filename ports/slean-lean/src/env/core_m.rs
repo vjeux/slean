@@ -53,7 +53,6 @@ names! {
     RUNTIME_MAX_HEARTBEATS = "runtime.maxHeartbeats";
     RESPECT_TRANSPARENCY = "backward.isDefEq.respectTransparency";
     RESPECT_TRANSPARENCY_TYPES = "backward.isDefEq.respectTransparency.types";
-    RESPECT_TRANSPARENCY_INST = "backward.isDefEq.respectTransparency.instanceSearchTypes";
     IMPLICIT_BUMP = "backward.isDefEq.implicitBump";
     REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
     LAZY_PROJ_DELTA = "backward.isDefEq.lazyProjDelta";
@@ -88,7 +87,7 @@ pub fn get_diag(opts: &Options) -> bool {
 /// `optionFlags` field, so `whnf` / `isDefEq` query this on every unfold/comparison (spec 036 FR4).
 pub fn option_flags_of_options(opts: &Options) -> u16 {
     if opts.as_obj().is_scalar() {
-        return 0x0ff;
+        return 0x0fb;
     }
     thread_local! {
         static MEMO: std::cell::RefCell<
@@ -124,7 +123,10 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
     let flag = |b: bool, mask: u16| if b { mask } else { 0 };
     let v = flag(get_b(&RESPECT_TRANSPARENCY, true), 0x001)
         | flag(get_b(&RESPECT_TRANSPARENCY_TYPES, true), 0x002)
-        | flag(get_b(&RESPECT_TRANSPARENCY_INST, true), 0x004)
+        // v4.33.1 has no `backward.isDefEq.respectTransparency.instanceSearchTypes` (the
+        // instance-typed assignment check of lean4#9077 came with v4.35): off, as v4.33.1
+        // assigns an instance metavariable like any other (spec 036 FR1).
+        | flag(false, 0x004)
         | flag(get_b(&IMPLICIT_BUMP, true), 0x008)
         | flag(get_b(&REDUCIBLE_CLASS_FIELD, true), 0x010)
         | flag(get_b(&LAZY_PROJ_DELTA, true), 0x020)
