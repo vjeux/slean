@@ -51,7 +51,7 @@ fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckErro
 /// `ladder : T := (fun x₁ => … (fun xₙ => f x₁ (f x₂ (… (f xₙ z)))) z …) z`: `n` beta redexes
 /// over a body that reads every binder (the arena's `perf/beta-ladder`, without `Nat`).
 fn beta_ladder(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -126,7 +126,7 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
 /// fun x => eₙ` where `e₀ = x` and `eᵢ₊₁ = g eᵢ eᵢ`: an open term of `n + 1` nodes whose tree
 /// has `2ⁿ` leaves, each node met twice by the inference of the one above it.
 fn shared_open_term(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -170,7 +170,7 @@ fn shared_open_term(n: u32) -> Vec<u8> {
 /// `u` infers `g x`, whose type is `C x … x` evaluated, and compares it with the declared one, an
 /// application wider than the evaluator's and the inference's fixed spines.
 fn wide_application(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -367,7 +367,7 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
 /// An export of axioms `T : Type`, `z : T`, `f : T → T` and the definition
 /// `deep : T := f (f (… (f z)))`, `n` applications deep.
 fn deep_chain(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     for (i, name) in ["T", "z", "f", "deep"].iter().enumerate() {
         s.push_str(&format!(
             "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{name}\"}}}}\n",
