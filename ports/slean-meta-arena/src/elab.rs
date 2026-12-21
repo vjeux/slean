@@ -467,6 +467,10 @@ pub struct ElabState {
     /// places): its literal leaves' and its operator applications', which Lean's `toTree` does not
     /// have pending yet ([`synthesize_pending_not_owned`]).
     tree_owned: crate::FxHashSet<usize>,
+    /// Where the innermost `withSynthesize`/`withSynthesizeLight` scope's pending instances start
+    /// (`ElabState::pending` places): Lean's scope sets the outer ones aside, so its
+    /// `synthesizeSyntheticMVars` calls see only those made inside it.
+    scope_from: usize,
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
@@ -505,6 +509,7 @@ impl ElabState {
             pending_done: crate::FxHashSet::default(),
             op_child: false,
             tree_owned: crate::FxHashSet::default(),
+            scope_from: 0,
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -527,6 +532,7 @@ impl ElabState {
             pending_done: crate::FxHashSet::default(),
             op_child: false,
             tree_owned: crate::FxHashSet::default(),
+            scope_from: 0,
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -624,6 +630,23 @@ impl ElabState {
     /// after).
     pub(crate) fn pending_count(&self) -> usize {
         self.pending.len()
+    }
+
+    /// Opens a `withSynthesize` scope ([`ElabState::scope_from`]): the enclosing scope's start, which
+    /// [`ElabState::leave_synth_scope`] puts back.
+    pub(crate) fn enter_synth_scope(&mut self) -> usize {
+        std::mem::replace(&mut self.scope_from, self.pending.len())
+    }
+
+    /// Where the innermost `withSynthesize` scope's pending instances start.
+    pub(crate) fn scope_from(&self) -> usize {
+        self.scope_from
+    }
+
+    /// Closes the scope [`ElabState::enter_synth_scope`] opened: its pending instances join the
+    /// enclosing scope's (Lean's `s.pendingMVars ++ pendingMVarsSaved`, the order kept).
+    pub(crate) fn leave_synth_scope(&mut self, outer: usize) {
+        self.scope_from = outer;
     }
 
     /// The instances left pending from `from` on are the current operator tree's own
@@ -1200,8 +1223,14 @@ fn elab_term_inner<C: ArenaCtx>(
         }
         ElabTerm::Paren { inner, .. } => elab_term_go(chk, es, inner, expected_ty),
         ElabTerm::TypeAscription { term, ty, .. } => {
+            // `elabTypeAscription`: `withSynthesize (postpone := .yes) <| elabType type`, whose
+            // default instances (`synthesizeUsingDefaultLoop`) the native elaborator does not
+            // apply: one left pending there is declined.
+            let outer_scope = es.enter_synth_scope();
             let ty_expr = elab_term_go(chk, es, ty, None)?;
             ensure_is_type(chk, ty_expr)?;
+            synthesize_pending_insts(chk, es, es.scope_from, true)?;
+            es.leave_synth_scope(outer_scope);
             let e = elab_term_go(chk, es, term, Some(ty_expr))?;
             ensure_has_type(chk, e, Some(ty_expr))?;
             ensure_has_type(chk, e, expected_ty)?;
@@ -1255,6 +1284,8 @@ fn elab_term_inner<C: ArenaCtx>(
             explicit_ty,
             info_idx,
         } => {
+            // `elabStructInst`: `withSynthesize (postpone := .yes) <| elabStructInstView ..`.
+            let outer_scope = es.enter_synth_scope();
             let et = if let Some(ty_term) = explicit_ty {
                 let ty_expr = elab_term_go(chk, es, ty_term, None)?;
                 if let Some(outer_et) = expected_ty {
@@ -1292,7 +1323,10 @@ fn elab_term_inner<C: ArenaCtx>(
                 order.push(pos);
             }
             let ctor = elab_const_head(chk, ctor_name, None)?;
-            elab_struct_ctor_args(chk, es, ctor, fields, &order, et, *info_idx)
+            let e = elab_struct_ctor_args(chk, es, ctor, fields, &order, et, *info_idx)?;
+            synthesize_pending_insts(chk, es, es.scope_from, false)?;
+            es.leave_synth_scope(outer_scope);
+            Ok(e)
         }
         ElabTerm::BinOp {
             f,
@@ -1420,7 +1454,9 @@ fn elab_term_inner<C: ArenaCtx>(
             };
             // `elabBinRelCore` runs under `withSynthesizeLight`: the instances its operands leave
             // pending (literals' and applications') are synthesized at its end.
-            let pending_from = es.pending_count();
+            // `withSynthesizeLight`'s scope: the instances pending before it are set aside.
+            let outer_scope = es.enter_synth_scope();
+            let pending_from = es.scope_from;
             // `toTree lhs`, then `toTree rhs`, each ending with `synthesizeSyntheticMVars`
             // ([`synthesize_pending_not_owned`]): an operator side is in the relation's tree.
             let outer_owned = std::mem::take(&mut es.tree_owned);
@@ -1443,6 +1479,7 @@ fn elab_term_inner<C: ArenaCtx>(
             let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
             synthesize_pending_insts(chk, es, pending_from, true)?;
             es.tree_owned = outer_owned;
+            es.leave_synth_scope(outer_scope);
             Ok(e)
         }
         ElabTerm::Expr { id } => Ok(*id),
@@ -2288,7 +2325,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
             if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
                 if arg_idx < args.len() {
                     try_synthesize_app_inst_mvars(chk, es, &own)?;
-                    synthesize_pending_insts(chk, es, 0, false)?;
+                    synthesize_pending_insts(chk, es, es.scope_from, false)?;
                     let ft_i = inst(chk, f_type);
                     f_type = chk.whnf(ft_i)?;
                     if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
@@ -2484,7 +2521,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                     // Normalize function type (synthesizing any pending instance mvars first so
                     // polymorphic heads like `HAdd.hAdd` / `CoeFun` expose their `Pi`).
                     try_synthesize_app_inst_mvars(chk, es, &own)?;
-                    synthesize_pending_insts(chk, es, 0, false)?;
+                    synthesize_pending_insts(chk, es, es.scope_from, false)?;
                     let ft_i = inst(chk, f_type);
                     f_type = chk.whnf(ft_i)?;
                     if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
@@ -2815,7 +2852,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
             if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
                 if arg_idx < pre_args.len() {
                     try_synthesize_app_inst_mvars(chk, es, &own)?;
-                    synthesize_pending_insts(chk, es, 0, false)?;
+                    synthesize_pending_insts(chk, es, es.scope_from, false)?;
                     let ft_i = inst(chk, f_type);
                     f_type = chk.whnf(ft_i)?;
                     if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
@@ -3243,7 +3280,7 @@ fn synthesize_pending_not_owned<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
 ) -> R<()> {
-    let ks: Vec<usize> = (0..es.pending.len())
+    let ks: Vec<usize> = (es.scope_from..es.pending.len())
         .filter(|k| !es.tree_owned.contains(k))
         .collect();
     synthesize_pending_at(chk, es, &ks, false)
