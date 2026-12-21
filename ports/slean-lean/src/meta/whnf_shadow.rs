@@ -3431,6 +3431,12 @@ fn smart_unfolding_reduce(
             Ok(Some(chk.mk_lambda(&xs, r)))
         }
         TExprView::App(f, a) => {
+            // spec 036 FR3: Lean v4.37.0 (`src/Lean/Meta/WHNF.lean:733`, lean4#17079): do not
+            // visit the discarded argument of `Bool.and`/`Bool.or`/`cond`/`ite`/`dite` where a
+            // marked `match` may be stuck.
+            if let Some(reduced) = reduce_smart_unfolding_cond(chk, e)? {
+                return smart_unfolding_reduce(chk, reduced);
+            }
             let Some(f) = smart_unfolding_reduce(chk, f)? else {
                 return Ok(None);
             };
@@ -3456,6 +3462,107 @@ fn smart_unfolding_reduce(
         }
         _ => Ok(Some(e)),
     }
+}
+
+/// `reduceSmartUnfoldingCond? e` (`src/Lean/Meta/WHNF.lean:733`, Lean v4.37.0, lean4#17079):
+/// `ite`, `dite`, `cond`, `Bool.and`, and `Bool.or` are `match`-expressions in disguise; when `e`
+/// applies one and its condition reduces to `Bool.true` or `Bool.false`, return the selected
+/// branch without traversing the discarded one.
+fn reduce_smart_unfolding_cond(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    use slean_meta_arena::ArenaCtx as _;
+    let f = chk.st.app_head(e);
+    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
+        return Ok(None);
+    };
+    let n_and = MetaCtx::static_name(chk, "Bool.and");
+    let n_or = MetaCtx::static_name(chk, "Bool.or");
+    let n_cond = MetaCtx::static_name(chk, "cond");
+    let n_ite = MetaCtx::static_name(chk, "ite");
+    let n_dite = MetaCtx::static_name(chk, "dite");
+    if c != n_and && c != n_or && c != n_cond && c != n_ite && c != n_dite {
+        return Ok(None);
+    }
+    let mut args = Vec::new();
+    chk.st.app_spine(e, &mut args);
+
+    let select = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+                  cond: ExprId|
+     -> slean_kernel::R<Option<bool>> {
+        let w = chk.whnf(cond)?;
+        let TExprView::Const(n, _) = chk.st.expr_view(w) else {
+            return Ok(None);
+        };
+        if n == MetaCtx::static_name(chk, "Bool.true") {
+            Ok(Some(true))
+        } else if n == MetaCtx::static_name(chk, "Bool.false") {
+            Ok(Some(false))
+        } else {
+            Ok(None)
+        }
+    };
+    let mk_decide = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+                     prop: ExprId,
+                     inst: ExprId|
+     -> ExprId {
+        let dec = nat_const(chk, "Decidable.decide");
+        chk.st.mk_apps(dec, &[prop, inst])
+    };
+
+    if c == n_and && args.len() == 2 {
+        return Ok(match select(chk, args[0])? {
+            Some(true) => Some(args[1]),
+            Some(false) => Some(nat_const(chk, "Bool.false")),
+            None => None,
+        });
+    }
+    if c == n_or && args.len() == 2 {
+        return Ok(match select(chk, args[0])? {
+            Some(true) => Some(nat_const(chk, "Bool.true")),
+            Some(false) => Some(args[1]),
+            None => None,
+        });
+    }
+    if c == n_cond && args.len() == 4 {
+        return Ok(match select(chk, args[1])? {
+            Some(true) => Some(args[2]),
+            Some(false) => Some(args[3]),
+            None => None,
+        });
+    }
+    if c == n_ite && args.len() == 5 {
+        let d = mk_decide(chk, args[1], args[2]);
+        return Ok(match select(chk, d)? {
+            Some(true) => Some(args[3]),
+            Some(false) => Some(args[4]),
+            None => None,
+        });
+    }
+    if c == n_dite && args.len() == 5 {
+        let d = mk_decide(chk, args[1], args[2]);
+        let Some(taken) = select(chk, d)? else {
+            return Ok(None);
+        };
+        let l1 = chk
+            .st
+            .intern_level(slean_term::LevelView::Succ(LevelId::ZERO));
+        let ls1 = chk.st.intern_levels(&[l1]);
+        let eq_refl_n = MetaCtx::static_name(chk, "Eq.refl");
+        let eq_refl = chk.st.mk_const(eq_refl_n, ls1);
+        let bool_ty = nat_const(chk, "Bool");
+        let (dn, b_const, branch) = if taken {
+            ("of_decide_eq_true", nat_const(chk, "Bool.true"), args[3])
+        } else {
+            ("of_decide_eq_false", nat_const(chk, "Bool.false"), args[4])
+        };
+        let refl = chk.st.mk_apps(eq_refl, &[bool_ty, b_const]);
+        let of_dec = nat_const(chk, dn);
+        let proof = chk.st.mk_apps(of_dec, &[args[1], args[2], refl]);
+        return Ok(Some(beta(chk, branch, &[proof])));
+    }
+    Ok(None)
 }
 
 /// `smartUnfoldingReduce?.goMatch e`: the match `e` reduced (`reduceMatcher?`), its
