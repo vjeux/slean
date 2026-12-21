@@ -952,8 +952,9 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<bool, Error> {
 /// The package packs of a search-path directory: its `*.slean` files whose profile is a package
 /// pack's (`lib/lean/core.slean`, a package's `<name>.package.slean`), found once a process, or
 /// once an import while the directory is unchanged (spec 044 FR22).
-pub fn package_packs(dir: &Path) -> Vec<PathBuf> {
-    static FOUND: crate::env::fs_view::DirFacts<Vec<PathBuf>> = crate::env::fs_view::Facts::new();
+pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
+    static FOUND: crate::env::fs_view::DirFacts<Arc<Vec<PathBuf>>> =
+        crate::env::fs_view::Facts::new();
     crate::env::fs_view::of_dir(&FOUND, dir, || {
         let mut out = Vec::new();
         // A directory one of whose packs could not be made raw is listed again next time (a
@@ -980,7 +981,7 @@ pub fn package_packs(dir: &Path) -> Vec<PathBuf> {
                 }
             }
         }
-        (out, !failed)
+        (Arc::new(out), !failed)
     })
 }
 
@@ -1015,13 +1016,20 @@ fn holder_row(olean: &Path) -> Option<(PathBuf, u32)> {
         if !packs.is_empty() {
             let stem = olean.with_extension("");
             let rel = stem.strip_prefix(d).ok()?;
+            // Fast negative filter: skip opening/scanning multi-GiB package packs (e.g. a
+            // workspace's `<pkg>.package.slean`) when none of `d`'s packs hold `rel`'s root.
+            if let Some(first) = rel.components().next().and_then(|c| c.as_os_str().to_str())
+                && !package_holds_root(d, first)
+            {
+                return None;
+            }
             let mut m = c::name_anonymous();
             for comp in rel.components() {
                 m = c::name_str(m, LString::new(&comp.as_os_str().to_string_lossy()));
             }
-            return packs.into_iter().find_map(|p| {
-                let row = PackMat::open(&p).ok()?.module_row(&m).ok()??;
-                Some((p, row))
+            return packs.iter().find_map(|p| {
+                let row = PackMat::open(p).ok()?.module_row(&m).ok()??;
+                Some((p.clone(), row))
             });
         }
         dir = d.parent();
@@ -1061,8 +1069,8 @@ pub fn part_holder(path: &Path) -> Option<PathBuf> {
 /// as).
 pub fn package_modules(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
-    for path in package_packs(dir) {
-        if let Ok(pack) = PackMat::open(&path) {
+    for path in package_packs(dir).iter() {
+        if let Ok(pack) = PackMat::open(path) {
             out.extend(pack.module_paths().unwrap_or_default());
         }
     }
@@ -1073,21 +1081,64 @@ pub fn package_modules(dir: &Path) -> Vec<String> {
 /// `pkg` (`findOLean`'s root, `Init` of `Init.Data.List`), its roots read again only when its
 /// package packs change (spec 044 FR22: shared by a process's threads and sessions).
 pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
+    use std::sync::atomic::{AtomicU64, Ordering};
     type Packs = Vec<(PathBuf, Option<[u8; 32]>)>;
+    struct RootsEntry {
+        checked_at: AtomicU64,
+        packs: Packs,
+        roots: Arc<std::collections::HashSet<String>>,
+    }
     // (the packs read, by path and content id, and the roots they hold)
-    static ROOTS: crate::env::fs_view::Facts<(Packs, Arc<std::collections::HashSet<String>>)> =
-        crate::env::fs_view::Facts::new();
-    let packs: Packs = package_packs(dir)
-        .into_iter()
+    static ROOTS: crate::env::fs_view::Facts<Arc<RootsEntry>> = crate::env::fs_view::Facts::new();
+
+    let e_since = crate::env::fs_view::current_epoch();
+    let held = ROOTS.get(dir);
+    if let (Some(e_since), Some(h)) = (e_since, &held)
+        && h.checked_at.load(Ordering::Acquire) >= e_since
+    {
+        return h.roots.contains(pkg);
+    }
+
+    let pack_paths = package_packs(dir);
+    if pack_paths.is_empty() {
+        if let Some(e_since) = e_since {
+            let checked_at = crate::env::fs_view::dir_identity(dir)
+                .map(|(at, _)| at)
+                .unwrap_or(e_since);
+            if let Some(h) = &held
+                && h.packs.is_empty()
+            {
+                h.checked_at.fetch_max(checked_at, Ordering::Release);
+            } else {
+                ROOTS.put(
+                    dir,
+                    Arc::new(RootsEntry {
+                        checked_at: AtomicU64::new(checked_at),
+                        packs: Vec::new(),
+                        roots: Arc::new(std::collections::HashSet::new()),
+                    }),
+                );
+            }
+        }
+        return false;
+    }
+    let packs: Packs = pack_paths
+        .iter()
         .map(|p| {
-            let id = pack_id(&p);
-            (p, id)
+            let id = pack_id(p);
+            (p.clone(), id)
         })
         .collect();
-    if let Some((held, roots)) = ROOTS.get(dir)
-        && held == packs
+    let checked_at = e_since
+        .and_then(|_| crate::env::fs_view::dir_identity(dir).map(|(at, _)| at))
+        .unwrap_or(0);
+    if let Some(h) = &held
+        && h.packs == packs
     {
-        return roots.contains(pkg);
+        if checked_at > 0 {
+            h.checked_at.fetch_max(checked_at, Ordering::Release);
+        }
+        return h.roots.contains(pkg);
     }
     let mut roots = std::collections::HashSet::new();
     for (path, _) in &packs {
@@ -1097,7 +1148,14 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
         let _ = pack.roots(&mut roots);
     }
     let holds = roots.contains(pkg);
-    ROOTS.put(dir, (packs, Arc::new(roots)));
+    ROOTS.put(
+        dir,
+        Arc::new(RootsEntry {
+            checked_at: AtomicU64::new(checked_at),
+            packs,
+            roots: Arc::new(roots),
+        }),
+    );
     holds
 }
 
@@ -1168,8 +1226,8 @@ pub fn read_package(
     ir: bool,
     limit: usize,
 ) -> Option<Result<Parts, IoError>> {
-    for path in package_packs(dir) {
-        let pack = match PackMat::open(&path) {
+    for path in package_packs(dir).iter() {
+        let pack = match PackMat::open(path) {
             Ok(p) => p,
             Err(e) => return Some(Err(e)),
         };
@@ -1182,14 +1240,14 @@ pub fn read_package(
                     Ok(p) => return Some(Ok(p)),
                     Err(g) => g,
                 };
-                let parts = match parts_to(&pack, &path, row, ir, need, total) {
+                let parts = match parts_to(&pack, path, row, ir, need, total) {
                     Ok(p) => p,
                     Err(e) => return Some(Err(e)),
                 };
                 return Some(Ok(preloaded_parts(id, row, ir, need).unwrap_or(parts)));
             }
             Ok(None) => {}
-            Err(e) => return Some(Err(fail(&path, &e))),
+            Err(e) => return Some(Err(fail(path, &e))),
         }
     }
     None
@@ -2372,11 +2430,11 @@ fn locate(m: &Name, olean: &Path) -> Option<(PathBuf, u32)> {
     if !crate::env::fs_view::exists(olean) && is_pack_file(&own) {
         return Some((own, 0));
     }
-    for path in package_packs(Path::new(dir)) {
-        if let Ok(p) = PackMat::open(&path)
+    for path in package_packs(Path::new(dir)).iter() {
+        if let Ok(p) = PackMat::open(path)
             && let Ok(Some(row)) = p.module_row(m)
         {
-            return Some((path, row));
+            return Some((path.clone(), row));
         }
     }
     None
