@@ -24,11 +24,16 @@ use slean_pack::format::Ref;
 
 /// spec 017 FR54: the pack holding module `m` and its row: a package pack of the first
 /// search-path directory that has one holding it (the top-level `*.slean` files whose header says
-/// package pack), else the module's own pack beside where its `.olean` would be.
-fn held_by_pack(search_path: &[PathBuf], m: &Name) -> Option<(Arc<PackSrc>, u32)> {
+/// package pack), else the module's own pack beside where its `.olean` would be; each pack opened
+/// by `open`.
+fn held_by_pack(
+    search_path: &[PathBuf],
+    m: &Name,
+    open: &mut dyn FnMut(&Path) -> Option<Arc<PackSrc>>,
+) -> Option<(Arc<PackSrc>, u32)> {
     for dir in search_path {
         for path in package_packs(dir) {
-            if let Ok(src) = PackSrc::open(&path)
+            if let Some(src) = open(&path)
                 && let Some(row) = src.module_row(m)
             {
                 return Some((src, row));
@@ -49,7 +54,7 @@ fn held_by_pack(search_path: &[PathBuf], m: &Name) -> Option<(Arc<PackSrc>, u32)
             && slean_pack::raw::is_pack(&magic)
             && magic[12] == slean_pack::format::Profile::Module as u8;
         if pack
-            && let Ok(src) = PackSrc::open(&own)
+            && let Some(src) = open(&own)
             && let Some(row) = src.module_row(m)
         {
             return Some((src, row));
@@ -650,6 +655,12 @@ pub struct FileEnv {
     reg: OnceLock<usize>,
     /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
     me: OnceLock<std::sync::Weak<FileEnv>>,
+    /// spec 015 FR55: every pack the loading walk opened, held for this environment's life: the
+    /// walk looks a module up in each package pack of a directory in turn, and a pack it only
+    /// looked in, held by nothing, left the process's eight kept packs as other walks went on, so
+    /// that each module looked it up again (compfiles' 121 parallel `:c.o` jobs opened each of
+    /// their ten dependencies' packs 5,548 times, 139 s of the build's time).
+    packs: HashMap<PathBuf, Arc<PackSrc>>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -808,7 +819,7 @@ impl FileEnv {
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
         find_module_file(search_path, m, "ir").is_some()
             || find_module_file(search_path, m, "olean").is_some()
-            || held_by_pack(search_path, m).is_some()
+            || held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok()).is_some()
     }
 
     fn empty() -> FileEnv {
@@ -825,6 +836,7 @@ impl FileEnv {
             purity: std::sync::Mutex::new(HashMap::new()),
             reg: OnceLock::new(),
             me: OnceLock::new(),
+            packs: HashMap::new(),
         }
     }
 
@@ -919,9 +931,18 @@ impl FileEnv {
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
         // too for a file outside the module system (no `.ir`). A module no file holds may be
         // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
+        let packs = &mut self.packs;
+        let mut open = |p: &Path| -> Option<Arc<PackSrc>> {
+            if let Some(src) = packs.get(p) {
+                return Some(src.clone());
+            }
+            let src = PackSrc::open(p).ok()?;
+            packs.insert(p.to_path_buf(), src.clone());
+            Some(src)
+        };
         if olean.is_none()
             && ir.is_none()
-            && let Some((src, row)) = held_by_pack(search_path, m)
+            && let Some((src, row)) = held_by_pack(search_path, m, &mut open)
         {
             let img = Src::Pack(src.clone(), row);
             let imports = img.with_md(|md| md.imports_with_meta(dec))?;
