@@ -886,7 +886,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 LExprView::Lit { a0 } => match a0.view() {
                     LiteralView::NatVal { val } => match val.limbs() {
-                        None => ExprView::NatSmall(small(val) as u64),
+                        None => ExprView::NatSmall(
+                            val.as_obj()
+                                .unbox()
+                                .expect("a natural number without limbs is a scalar")
+                                as u64,
+                        ),
                         Some(_)
                             if lean_obj::Int::cast_ref(val.as_obj())
                                 .parts()

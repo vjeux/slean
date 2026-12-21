@@ -132,6 +132,22 @@ pub fn run(
     if let Some((_, what)) = &opts.selection {
         notes.push(format!("{what}: {} item(s) of this corpus", items.len()));
     }
+    // spec 040 FR91: one shard of the corpus, by a stable hash of each item's id.
+    let items: Vec<corpus::Item> = match opts.shard {
+        None => items,
+        Some((k, n)) => {
+            let all = items.len();
+            let kept: Vec<corpus::Item> = items
+                .into_iter()
+                .filter(|i| crate::corpora::shard_of(&i.id, n) == k)
+                .collect();
+            notes.push(format!(
+                "shard {k}/{n}: {} of the {all} selected item(s) (spec 040 FR91)",
+                kept.len()
+            ));
+            kept
+        }
+    };
     // spec 040 FR42: a run that checks nothing fails, naming what selected nothing (a canary run
     // of the wrong corpus once reported success on 0 items).
     if items.is_empty() {
@@ -249,6 +265,7 @@ pub fn run(
                 (side.to_string(), found, computed)
             })
             .collect(),
+        shard: opts.shard.map(|(k, n)| format!("{k}/{n}")),
         notes,
         results,
     })
@@ -385,6 +402,7 @@ mod tests {
             reference: String::new(),
             slean: None,
             cache: vec![],
+            shard: None,
             notes: vec![],
             results: vec![
                 item("A", corpus::Status::Pass),
