@@ -2032,7 +2032,7 @@ fn dsimp_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
         if matches!(chk.st.expr_view(e2), ExprView::FVar(_)) {
             e2 = reduce_fvar(chk, s, e2)?;
         }
-        Ok(if e2 != e {
+        Ok(if !crate::defeq::eqv(chk, e2, e) {
             DStep::Visit(e2)
         } else {
             DStep::Done(e)
@@ -2157,7 +2157,8 @@ fn visit_pre_continue<C: SimpHost>(
     r: Res,
 ) -> R<Res> {
     let e_new = reduce_step(chk, s, r.expr)?;
-    if e_new != r.expr {
+    // `eNew != r.expr`: Lean's `==` on terms (`Expr.eqv`), binder names and infos aside.
+    if !crate::defeq::eqv(chk, e_new, r.expr) {
         let r = Res { expr: e_new, ..r };
         let r2 = simp_loop(chk, s, r.expr)?;
         let r = res_trans(chk, r, r2)?;
@@ -2191,7 +2192,7 @@ fn visit_post_continue<C: SimpHost>(
     e: ExprId,
     mut r: Res,
 ) -> R<Res> {
-    if !(s.cfg.single_pass || e == r.expr) {
+    if !(s.cfg.single_pass || crate::defeq::eqv(chk, e, r.expr)) {
         let r2 = simp_loop(chk, s, r.expr)?;
         r = res_trans(chk, r, r2)?;
     }
@@ -3318,7 +3319,11 @@ fn consume_unused_let<C: SimpHost>(chk: &mut Checker<'_, C>, mut e: ExprId) -> E
 fn reduce<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
     with_inc_rec_depth(chk, s, |chk, s| {
         let e2 = reduce_step(chk, s, e)?;
-        if e2 == e { Ok(e2) } else { reduce(chk, s, e2) }
+        if crate::defeq::eqv(chk, e2, e) {
+            Ok(e2)
+        } else {
+            reduce(chk, s, e2)
+        }
     })
 }
 
@@ -4211,7 +4216,7 @@ fn try_theorem_core<C: SimpHost>(
         unreachable!("an equation")
     };
     let e_inst = inst(chk, e);
-    if e_inst == rhs {
+    if crate::defeq::eqv(chk, e_inst, rhs) {
         return Ok(None);
     }
     // `acLt rhs e .reduceSimpleOnly`: a permutation theorem rewrites only to a smaller term.
