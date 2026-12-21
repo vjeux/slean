@@ -11,7 +11,7 @@
 
 use super::{ReadBuf, Source, chunking, memchr, read_range};
 use crate::ndjson::{DRec, ERec, Rec, fast, parse};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 
 /// The expressions the store holds: a bit per export id, and each one's store id (the number
@@ -96,18 +96,98 @@ struct Scan {
     /// The first expression id (when `n > 0`) and the number of expression lines.
     first: u64,
     n: u64,
-    /// The chunk's expressions reachable from its own declarations' held terms: bit `i` is
-    /// id `first + i`.
-    hot: Vec<u64>,
     /// Ids before `first` that this chunk's held terms reach.
     external: Vec<u64>,
-    /// Each expression's children ([`kids`]), for the marks later chunks set on them.
-    kids: Vec<[u32; 3]>,
+    /// The chunk's expressions reachable from its own declarations' held terms, and the children
+    /// of the others, for the marks later chunks set on them.
+    kids: Kids,
     /// Each declaration's record: the number of expression lines of the chunk before it.
     decl_lines: Vec<u64>,
     /// A record the cold path does not read (`mdata`, ids out of range or out of order): the
     /// reader then holds every expression.
     unsupported: bool,
+}
+
+/// A chunk's expressions reachable from its own declarations' held terms, and the children of the
+/// others (export ids, [`NONE`] for none), for the marks later chunks set on them: those reached
+/// are marked, with their children. Two ids each, a `let`'s third beside, found by their rank
+/// among the unreached: all of them, 12 bytes each, were 1.28 GB of the Mathlib export's read, its
+/// peak at -j 4.
+#[derive(Default)]
+struct Kids {
+    /// The chunk's expressions.
+    n: u64,
+    /// Bit `i`: the chunk's expression `i` is reached from its own declarations.
+    hot: Vec<u64>,
+    /// For each word of `hot`, the unreached expressions before it, and the `let`s among them.
+    rank: Vec<(u32, u32)>,
+    /// The unreached expressions' first two children, in id order.
+    two: Vec<[u32; 2]>,
+    /// The unreached `let`s' third children, by their rank, in order.
+    third: Vec<(u32, u32)>,
+}
+
+impl Kids {
+    /// `all`, every expression's children, but those of the expressions `hot` marks.
+    fn new(hot: Vec<u64>, all: &[[u32; 3]]) -> Kids {
+        let reached: usize = hot.iter().map(|w| w.count_ones() as usize).sum();
+        let mut k = Kids {
+            n: all.len() as u64,
+            rank: Vec::with_capacity(hot.len()),
+            two: Vec::with_capacity(all.len() - reached),
+            third: Vec::new(),
+            hot,
+        };
+        for (w, &h) in k.hot.iter().enumerate() {
+            k.rank.push((k.two.len() as u32, k.third.len() as u32));
+            let lo = 64 * w;
+            for (b, c) in all[lo..all.len().min(lo + 64)].iter().enumerate() {
+                if h >> b & 1 == 0 {
+                    if c[2] != NONE {
+                        k.third.push((k.two.len() as u32, c[2]));
+                    }
+                    k.two.push([c[0], c[1]]);
+                }
+            }
+        }
+        k
+    }
+
+    /// The chunk's unreached expressions with their children, in id order.
+    fn unreached(&self) -> impl Iterator<Item = (u64, [u32; 3])> + '_ {
+        let mut third = self.third.iter().peekable();
+        (0..self.n)
+            .filter(|&i| self.hot[(i / 64) as usize] >> (i % 64) & 1 == 0)
+            .zip(self.two.iter().enumerate())
+            .map(move |(i, (r, &[f, a]))| {
+                let t = match third.peek() {
+                    Some(&&(k, t)) if k as usize == r => {
+                        third.next();
+                        t
+                    }
+                    _ => NONE,
+                };
+                (i, [f, a, t])
+            })
+    }
+
+    /// The children of the chunk's unreached expression `i`.
+    fn get(&self, i: u64) -> Option<[u32; 3]> {
+        let (w, b) = ((i / 64) as usize, i % 64);
+        let h = *self.hot.get(w)?;
+        if i >= self.n || h >> b & 1 == 1 {
+            return None;
+        }
+        let (r0, t0) = self.rank[w];
+        let r = r0 + (!h & ((1u64 << b) - 1)).count_ones();
+        let [f, a] = *self.two.get(r as usize)?;
+        let t = self.third[t0 as usize..]
+            .iter()
+            .take_while(|&&(k, _)| k <= r)
+            .find(|&&(k, _)| k == r)
+            .map_or(NONE, |&(_, t)| t);
+        Some([f, a, t])
+    }
 }
 
 /// The expression children of `e` (export ids), [`NONE`] for none; `None` if one is too large.
@@ -197,6 +277,8 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
     let end_rel = (end - read_start) as usize;
     let mut ar = crate::ndjson::Arenas::default();
     let mut roots: Vec<u64> = Vec::new();
+    // Every expression's children, until the chunk's own marks are set.
+    let mut all: Vec<[u32; 3]> = Vec::new();
     while pos < end_rel && (read_start + pos as u64) < size {
         // A line running past the buffer: read on.
         if memchr(b'\n', rb.bytes(), pos).is_none() && read_start + (rb.len as u64) < size {
@@ -227,7 +309,7 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
                     s.unsupported = true;
                     return s;
                 }
-                s.kids.push(k);
+                all.push(k);
                 s.n += 1;
             }
             Some(Rec::Decl(d)) => {
@@ -238,7 +320,7 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
         }
     }
     // Marks from this chunk's declarations, within the chunk; the ids before it are passed on.
-    s.hot = vec![0u64; s.n.div_ceil(64) as usize];
+    let mut hot = vec![0u64; s.n.div_ceil(64) as usize];
     let mut stack = roots;
     while let Some(id) = stack.pop() {
         if id < s.first || s.n == 0 {
@@ -252,16 +334,17 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
             return s;
         }
         let (w, b) = ((i / 64) as usize, i % 64);
-        if s.hot[w] >> b & 1 == 1 {
+        if hot[w] >> b & 1 == 1 {
             continue;
         }
-        s.hot[w] |= 1 << b;
-        for &c in &s.kids[i as usize] {
+        hot[w] |= 1 << b;
+        for &c in &all[i as usize] {
             if c != NONE {
                 stack.push(u64::from(c));
             }
         }
     }
+    s.kids = Kids::new(hot, &all);
     s
 }
 
@@ -274,7 +357,7 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
     let (tx, rx) = mpsc::channel::<(usize, Scan)>();
     let mut bits: Vec<u64> = Vec::new();
     // Each chunk's first id and its expressions' children, in chunk order.
-    let mut kids: Vec<(u64, Vec<[u32; 3]>)> = Vec::new();
+    let mut kids: Vec<(u64, Kids)> = Vec::new();
     let mut total: u64 = 0;
     let mut external: Vec<u64> = Vec::new();
     let mut decl_pos: Vec<u64> = Vec::new();
@@ -316,7 +399,7 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                 // The chunk's marks, at its ids.
                 let words = (total + s.n).div_ceil(64) as usize;
                 bits.resize(words, 0);
-                for (j, &w) in s.hot.iter().enumerate() {
+                for (j, &w) in s.kids.hot.iter().enumerate() {
                     if w == 0 {
                         continue;
                     }
@@ -348,40 +431,12 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
         return None;
     }
     // The marks a chunk set on an earlier one's expressions, and what those reach, by the
-    // children the scans kept (12 bytes an expression, until here): reading their lines again,
-    // through an offset every 16 lines, took 0.30 s of lp's read, one thread at any -j.
-    let mut todo: Vec<u64> = Vec::new();
-    let mark = |bits: &mut Vec<u64>, id: u64, todo: &mut Vec<u64>| {
-        let (w, b) = ((id / 64) as usize, id % 64);
-        if bits[w] >> b & 1 == 0 {
-            bits[w] |= 1 << b;
-            todo.push(id);
-        }
-    };
-    for id in external {
-        if id >= total {
-            return None;
-        }
-        mark(&mut bits, id, &mut todo);
+    // children the scans kept: reading their lines again, through an offset every 16 lines, took
+    // 0.30 s of lp's read, one thread at any -j.
+    if external.iter().any(|&id| id >= total) {
+        return None;
     }
-    let reach = |bits: &mut Vec<u64>, todo: &mut Vec<u64>| -> Option<()> {
-        while let Some(id) = todo.pop() {
-            let k = kids
-                .partition_point(|&(first, _)| first <= id)
-                .checked_sub(1)?;
-            let (first, ks) = &kids[k];
-            for &c in ks.get((id - first) as usize)? {
-                if c != NONE {
-                    if u64::from(c) >= id {
-                        return None;
-                    }
-                    mark(bits, u64::from(c), todo);
-                }
-            }
-        }
-        Some(())
-    };
-    reach(&mut bits, &mut todo)?;
+    reach(&mut bits, &kids, external, threads)?;
     // The expressions named from `FAR` ids or more after them, and what they reach, are held
     // too: the chunks' children scanned on the reader's threads.
     let far: Vec<u64> = {
@@ -397,9 +452,9 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                             let Some((first, ks)) = kids.get(k) else {
                                 break far;
                             };
-                            for (i, cs) in ks.iter().enumerate() {
-                                let id = first + i as u64;
-                                for &c in cs {
+                            for (i, cs) in ks.unreached() {
+                                let id = first + i;
+                                for c in cs {
                                     let c = u64::from(c);
                                     if c != u64::from(NONE) && c + FAR <= id && !held(c) {
                                         far.push(c);
@@ -416,15 +471,59 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                 .collect()
         })
     };
-    for id in far {
-        mark(&mut bits, id, &mut todo);
-    }
-    reach(&mut bits, &mut todo)?;
+    reach(&mut bits, &kids, far, threads)?;
     drop(kids);
     Some(HotPass {
         remap: Remap::new(bits, total)?,
         decl_pos,
     })
+}
+
+/// Marks `seeds` in `bits` and what they reach by `kids` (each chunk's first id and its
+/// children), on `threads` threads; `None` if an expression names one at or after its own id.
+fn reach(bits: &mut Vec<u64>, kids: &[(u64, Kids)], seeds: Vec<u64>, threads: usize) -> Option<()> {
+    let marks: Vec<AtomicU64> = std::mem::take(bits)
+        .into_iter()
+        .map(AtomicU64::new)
+        .collect();
+    // Whether `id` was unmarked, marking it.
+    let mark = |id: u64| {
+        let bit = 1u64 << (id % 64);
+        marks[(id / 64) as usize].fetch_or(bit, Ordering::Relaxed) & bit == 0
+    };
+    let bad = AtomicBool::new(false);
+    std::thread::scope(|sc| {
+        for part in seeds.chunks(seeds.len().div_ceil(threads.max(1)).max(1)) {
+            let (mark, bad) = (&mark, &bad);
+            sc.spawn(move || {
+                let mut todo: Vec<u64> = Vec::new();
+                for &seed in part {
+                    if mark(seed) {
+                        todo.push(seed);
+                    }
+                    while let Some(id) = todo.pop() {
+                        let k = kids.partition_point(|&(first, _)| first <= id);
+                        let cs = k.checked_sub(1).and_then(|k| kids[k].1.get(id - kids[k].0));
+                        let Some(cs) = cs else {
+                            bad.store(true, Ordering::Relaxed);
+                            return;
+                        };
+                        for c in cs.into_iter().filter(|&c| c != NONE).map(u64::from) {
+                            if c >= id {
+                                bad.store(true, Ordering::Relaxed);
+                                return;
+                            }
+                            if mark(c) {
+                                todo.push(c);
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+    *bits = marks.into_iter().map(AtomicU64::into_inner).collect();
+    (!bad.load(Ordering::Relaxed)).then_some(())
 }
 
 /// spec 014 FR26: the declarations' terms at their store ids, the theorems' values the store
@@ -501,4 +600,41 @@ pub(super) fn translate_decls(
         }
     }
     Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kids, NONE};
+
+    /// spec 014 FR26: the children a chunk keeps for the marks of later chunks are those of the
+    /// expressions its own declarations do not reach, a `let`'s third among them, each found by
+    /// its id and in id order.
+    #[test]
+    fn a_chunk_keeps_the_children_of_what_it_does_not_reach() {
+        let all: Vec<[u32; 3]> = (0..300u32)
+            .map(|i| match i % 7 {
+                0 => [NONE; 3],
+                3 => [i + 1000, i + 2000, i + 3000],
+                _ => [i + 1000, i + 2000, NONE],
+            })
+            .collect();
+        let reached = |i: u64| i % 5 == 1 || (64..128).contains(&i);
+        let mut hot = vec![0u64; all.len().div_ceil(64)];
+        for i in (0..all.len() as u64).filter(|&i| reached(i)) {
+            hot[(i / 64) as usize] |= 1 << (i % 64);
+        }
+        let k = Kids::new(hot, &all);
+        let mut want = Vec::new();
+        for (i, c) in all.iter().enumerate() {
+            let i = i as u64;
+            if reached(i) {
+                assert_eq!(k.get(i), None, "expression {i} is reached");
+            } else {
+                assert_eq!(k.get(i), Some(*c), "expression {i}");
+                want.push((i, *c));
+            }
+        }
+        assert_eq!(k.get(all.len() as u64), None, "past the chunk");
+        assert_eq!(k.unreached().collect::<Vec<_>>(), want);
+    }
 }
