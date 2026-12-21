@@ -1343,7 +1343,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// these arguments decides equality when they agree and decides nothing when they
     /// do not.
     pub(super) fn relevant_args(&mut self, c: NameId, k: u32) -> u64 {
-        if let Some(&m) = self.arg_masks.get(&(c.0, k)) {
+        let local = c.0 & LOCAL_BIT != 0 || self.own_consts.contains_key(&c);
+        let masks = if local {
+            &self.arg_masks_local
+        } else {
+            &self.arg_masks
+        };
+        if let Some(&m) = masks.get(&(c.0, k)) {
             return m;
         }
         let k64 = k.min(64);
@@ -1420,7 +1426,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             doms.push(dom);
             ty = b;
         }
-        self.arg_masks.insert((c.0, k), mask);
+        if local {
+            self.arg_masks_local.insert((c.0, k), mask);
+        } else {
+            self.arg_masks.insert((c.0, k), mask);
+        }
         mask
     }
 
