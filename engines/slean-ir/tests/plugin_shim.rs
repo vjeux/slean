@@ -107,9 +107,11 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
 /// spec 015 FR13 with FR18: an ahead-of-time library calling a function of Lean's own libraries
 /// that this slean lacks natively (as it lacks those it ported to Rust and dropped from its
 /// binary: the library would not load) gets that function's shim, named by the library's note,
-/// which the loader loads and initializes first; with every function there, no shim and no note.
-/// (Iris's library, Dec 13: `l_Lean_Expr_getMVarDependencies` and
-/// `l_Lean_Meta_SynthInstance_tryResolve`, "undefined symbol", no ahead-of-time code at all.)
+/// which the loader loads and initializes first; with every function there, no shim and no note;
+/// and what the loading process lacks decides, not the note: a library noted without a shim gets
+/// one as it loads in a process that lacks a function. (Iris's library, Dec 13:
+/// `l_Lean_Expr_getMVarDependencies` and `l_Lean_Meta_SynthInstance_tryResolve`, "undefined
+/// symbol", no ahead-of-time code at all.)
 #[test]
 fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
     use slean_ir::fileenv::FileEnv;
@@ -190,6 +192,17 @@ fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
         Ok(None)
     );
     assert!(!shim::library_note(&lib).exists(), "the note is removed");
+    // A library noted without a shim (a process that lacked nothing linked it) loads in a process
+    // that lacks a function: what this process lacks decides, and its shim is built then
+    // (bsd-further's library, Dec 20: `undefined symbol: l_System_SearchPath_toString`).
+    shim::load_library_shim(&lib, &search, &cache, &has, &KEY).expect("built, then loaded");
+    let note = std::fs::read_to_string(shim::library_note(&lib)).expect("the note names a shim");
+    let built = cache.join(format!("{}{}", note.trim(), std::env::consts::DLL_SUFFIX));
+    let (defined, _) = dynamic_symbols(&built);
+    assert!(
+        defined.contains(&gone),
+        "{gone}: defined by the shim built as the library loads"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

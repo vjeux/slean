@@ -570,10 +570,13 @@ pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<
     note_library_shim(lib, &search_path(), &cache, &has, key).map(|_| ())
 }
 
-/// Before the ahead-of-time library `lib` is loaded: the shim its note names, if any, loaded from
-/// `cache` and initialized. A shim the cache lost, or whose seal fails (spec 003 FR14), is never
-/// loaded: it is built again for this process first (`has`, from the IR in `search_path`), and
-/// nothing is loaded when the process lacks nothing the library imports.
+/// Before the ahead-of-time library `lib` is loaded: the shim of what this process lacks of what
+/// the library imports, loaded from `cache` and initialized; nothing when it lacks nothing. The
+/// shim the library's note names when it is sealed (spec 003 FR14) and defines all of that, else
+/// one built (or found in `cache`) for this process now (`has`, from the IR in `search_path`), which
+/// the note then names. What the process that linked the library lacked decided its note, and a
+/// process can lack more (bsd-further's library, noted without a shim, failed to load in `lean`:
+/// `undefined symbol: l_System_SearchPath_toString`).
 pub fn load_library_shim(
     lib: &Path,
     search_path: &[PathBuf],
@@ -581,28 +584,44 @@ pub fn load_library_shim(
     has: &dyn Fn(&str) -> bool,
     key: &crate::jit::seal::Key,
 ) -> Result<(), String> {
-    let note = library_note(lib);
-    let Ok(text) = std::fs::read_to_string(&note) else {
-        return Ok(());
-    };
-    let mut name = text.trim().to_string();
-    if !is_shim_name(&name) {
-        return Err(format!("{}: not a shim's name", note.display()));
-    }
     // The runtime functions its initializer's run needs, bound to this process's (the first native
     // code of a process may be this library's).
     crate::abi::load_process()?;
-    let mut shim = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
-    if crate::jit::seal::verify_with(key, &shim).is_err() {
-        let Some(rebuilt) = note_library_shim(lib, search_path, cache, has, key)? else {
-            return Ok(());
-        };
-        shim = rebuilt;
-        name = std::fs::read_to_string(&note)
-            .map_err(|e| format!("{}: {e}", note.display()))?
-            .trim()
-            .to_string();
+    let lacks: Vec<String> = undefined_symbols(lib)?
+        .into_iter()
+        .filter(|s| !has(s))
+        .collect();
+    if lacks.is_empty() {
+        return Ok(());
     }
+    let note = library_note(lib);
+    let noted = std::fs::read_to_string(&note)
+        .ok()
+        .map(|t| t.trim().to_string())
+        .filter(|n| is_shim_name(n))
+        .map(|n| {
+            (
+                cache.join(format!("{n}{}", std::env::consts::DLL_SUFFIX)),
+                n,
+            )
+        })
+        .filter(|(shim, _)| {
+            crate::jit::seal::verify_with(key, shim).is_ok()
+                && defines_all(shim, &lacks).unwrap_or(false)
+        });
+    let (shim, name) = match noted {
+        Some(found) => found,
+        None => {
+            let Some(shim) = note_library_shim(lib, search_path, cache, has, key)? else {
+                return Ok(());
+            };
+            let name = std::fs::read_to_string(&note)
+                .map_err(|e| format!("{}: {e}", note.display()))?
+                .trim()
+                .to_string();
+            (shim, name)
+        }
+    };
     crate::jit::seal::load_with(key, &shim)?;
     let init = crate::name::module_init_fn_name(&Name::from_dotted(&name), None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {
@@ -610,6 +629,29 @@ pub fn load_library_shim(
         Some(false) => Err(format!("{}: its initializer failed", shim.display())),
         Some(true) => Ok(()),
     }
+}
+
+/// Whether the shared object `path` defines (exports) every symbol of `names`.
+fn defines_all(path: &Path, names: &[String]) -> Result<bool, String> {
+    use cranelift_object::object::BinaryFormat;
+    use cranelift_object::object::read::{Object, ObjectSymbol};
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = cranelift_object::object::File::parse(&*data)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let macho = file.format() == BinaryFormat::MachO;
+    let defined: std::collections::HashSet<String> = if macho {
+        file.symbols()
+            .filter(|s| s.is_definition() && s.is_global())
+            .filter_map(|s| s.name().ok())
+            .map(|n| n.strip_prefix('_').unwrap_or(n).to_string())
+            .collect()
+    } else {
+        file.dynamic_symbols()
+            .filter(|s| s.is_definition())
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .collect()
+    };
+    Ok(names.iter().all(|n| defined.contains(n)))
 }
 
 /// Before `plugin` is loaded: the SONAME-only stubs of Lean's shared libraries loaded, so that the
