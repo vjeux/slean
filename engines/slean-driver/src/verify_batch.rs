@@ -72,8 +72,8 @@ static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// `--kernel-replay`: each file's constants are checked again by the kernel (spec 033 FR9).
 static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// `--memory-limit-mb`, in KiB (0: none): a worker whose private memory (`RssAnon`) goes over it is
-/// stopped, and the file that took it there found as a crash's is (spec 033 FR11).
+/// `--memory-limit-mb`, in KiB (0: none): a worker whose private memory (`RssAnon` plus `VmSwap`)
+/// goes over it is stopped, and the file that took it there found as a crash's is (spec 033 FR11).
 static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Worker processes started (one for the batch, more after a crash or a limit).
@@ -123,13 +123,12 @@ fn watch_deadlines(timeout: std::time::Duration) {
 /// How often a worker's memory is read against `--memory-limit-mb`.
 const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
 
-/// A process's private resident memory (`RssAnon` in /proc/PID/status), in KiB: imported
-/// modules' mapped files are shared and not counted.
-pub(crate) fn rss_anon_kb(pid: u32) -> Option<u64> {
-    let s = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
-    s.lines()
-        .find_map(|l| l.strip_prefix("RssAnon:"))
-        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+/// A process's private memory, resident or swapped out (`RssAnon` plus `VmSwap` in
+/// /proc/PID/status: spec 044 FR35's `slean_base::mem::anon_kib`), in KiB: imported modules'
+/// mapped files are shared and not counted, and the pages the kernel swapped out still are (a
+/// worker whose cold pages were swapped would otherwise pass the limit holding more).
+pub(crate) fn anon_kb(pid: u32) -> Option<u64> {
+    slean_base::mem::anon_kib(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)
 }
 
 /// The constants `after` added to the imported environment `imported`, replayed through the
@@ -601,7 +600,7 @@ fn run_worker_once(
             && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY
         {
             last_memory_check = Instant::now();
-            if rss_anon_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
+            if anon_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
                 let _ = child.kill();
                 over_memory = true;
             }
@@ -830,7 +829,7 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
             Ok(env) => {
                 // spec 033 FR11: what the header's import took, which the memory limit leaves
                 // out (a pack's modules are built in the worker's own memory, not mapped).
-                if let Some(kb) = rss_anon_kb(std::process::id()) {
+                if let Some(kb) = anon_kb(std::process::id()) {
                     emit(&json!({"imported": kb}));
                 }
                 let m = group.len();

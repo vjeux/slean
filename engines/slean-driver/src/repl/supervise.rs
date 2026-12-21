@@ -325,7 +325,7 @@ impl Worker {
         let (o, child, pid) = (over.clone(), child.clone(), *pid);
         std::thread::spawn(move || {
             while !done.load(Ordering::SeqCst) {
-                if crate::verify_batch::rss_anon_kb(pid).is_some_and(|kb| kb > limit_kb) {
+                if crate::verify_batch::anon_kb(pid).is_some_and(|kb| kb > limit_kb) {
                     o.store(true, Ordering::SeqCst);
                     let _ = child.lock().unwrap_or_else(|e| e.into_inner()).kill();
                     return;
