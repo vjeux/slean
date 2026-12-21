@@ -396,6 +396,46 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
     steps
 }
 
+/// spec 031 FR124: a language server session that only shakes hands (`initialize`, `initialized`,
+/// `shutdown`, `exit`) initializes none of Lean's frontend (the watchdog deferred it, `SLEAN_LOG`'s
+/// `server-init` lines say so), and its answer to `initialize` still offers what the full
+/// server offers.
+fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    step(&mut steps, "lsp: handshake without the frontend", || {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let log = dir.join("handshake.log");
+        let env = [("SLEAN_LOG".to_string(), "server-init".to_string())];
+        let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&log))?;
+        let id = lsp.request(
+            "initialize",
+            json!({"processId": null, "rootUri": format!("file://{}", dir.display()), "capabilities": {}}),
+        )?;
+        let v = answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        if v["result"]["capabilities"]["hoverProvider"].is_null() {
+            return Err("no hoverProvider in the server's capabilities".into());
+        }
+        lsp.notify("initialized", json!({}))?;
+        let status = lsp.shutdown(timeout)?;
+        if !status.success() {
+            return Err(format!("the server exited with {status}"));
+        }
+        let text = std::fs::read_to_string(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+        let Some(deferred) = text
+            .lines()
+            .find_map(|l| l.strip_prefix("deferred "))
+            .and_then(|n| n.trim().parse::<u64>().ok())
+        else {
+            return Err(format!("the watchdog deferred nothing:\n{text}"));
+        };
+        if text.contains("frontend initialized") {
+            return Err(format!("the handshake initialized the frontend:\n{text}"));
+        }
+        Ok(format!("{deferred} modules deferred, none initialized"))
+    });
+    steps
+}
+
 /// Inserts `testDriver = "<exe>"` among a `lakefile.toml`'s top-level keys (after its first line,
 /// `name = …`), so that `lake test` runs that executable.
 /// The file the proof-term cache part opens: a tactic proof (whose goal `$/lean/plainGoal`
@@ -1417,7 +1457,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         scratch.join("env"),
     );
     let lsp_bin = bin.clone();
-    let lsp = std::thread::spawn(move || lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
+    let lsp = std::thread::spawn(move || {
+        let mut steps = handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout);
+        steps.extend(lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
+        steps
+    });
     let cache_bin = bin.clone();
     let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let gc_bin = bin.clone();

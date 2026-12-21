@@ -393,6 +393,17 @@ impl WinGetopt {
 /// How long `initialize_impl` took in this process (the `initialization` line of `--profile`).
 static INIT_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
 
+/// spec 031 FR85: what [`init_runtime`] initializes the packages with in place of every module's
+/// initializer ([`set_initializer`]).
+static INITIALIZER: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// spec 031 FR85: makes [`init_runtime`] initialize the packages with `init` (which defers some
+/// modules' initializers: the language server's watchdog defers Lean's frontend until it is first
+/// needed) instead of running every module's initializer.
+pub fn set_initializer(init: fn()) {
+    let _ = INITIALIZER.set(init);
+}
+
 /// spec 010 FR33: `lean_main`'s first half, and the setup of a process running sessions (a lake
 /// worker, the session server, `lake` itself, spec 044): the runtime and the packages initialized,
 /// the search path read from `LEAN_PATH`, initializers' execution enabled and the thread stack
@@ -404,7 +415,10 @@ pub fn init_runtime() -> Result<(), String> {
     // idempotent; the Lean results are consumed.
     unsafe {
         let init_start = std::time::Instant::now();
-        initialize_impl(false);
+        match INITIALIZER.get() {
+            Some(init) => init(),
+            None => initialize_impl(false),
+        }
         let _ = INIT_TIME.set(init_start.elapsed());
         // Remark: This currently runs under `IO.initializing = true`.
         let r = lean_init_search_path();

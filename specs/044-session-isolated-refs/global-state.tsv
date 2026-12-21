@@ -2792,3 +2792,10 @@ slean-ir	interp::slean_aot_session_const	IDS	lock	process	by pointer, the FnId o
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	jit::aot	RETIRED	atomic	process	whether a loaded ahead-of-time library was retired, a flag (IR, Dec 20)
 slean-ir	jit::nat_op	OPS	once	immutable	five (FnId, NatOp) pairs, set once (IR, Dec 20)
+lean-obj	ffi	UNSET_HOOK	once	immutable	registered once at start-up, before any session, by a program that deferred some modules' initializers (spec 031 FR85): the same whatever ran before
+slean-driver	server_init	DEFERRED	atomic	process	the language server's watchdog's own start-up (spec 031 FR124), which runs no session
+slean-driver	server_init::ensure_frontend	DONE	atomic	process	the language server's watchdog's own start-up (spec 031 FR124), which runs no session
+slean-driver	server_init::ensure_frontend	LOCK	lock	process	the language server's watchdog's own start-up (spec 031 FR124), which runs no session
+slean-driver	server_init::ensure_frontend	INITIALIZING	thread-local	thread	a flag of this thread, set and cleared around its own work: the frontend's deferred initialization runs on it
+slean-rt-core	startup	INITIALIZER	once	immutable	registered once at start-up, before any session (the watchdog's deferring initializer, spec 031 FR124): the same whatever ran before
+slean-lean	server::server::watchdog::ensure_frontend	STARTED	once	process	the language server's watchdog's own state (spec 031 FR124), which runs no session

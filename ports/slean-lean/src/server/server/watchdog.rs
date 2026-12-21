@@ -2690,6 +2690,18 @@ pub fn run_client_task(ctx: &ServerContext) -> Result<ServerTask<ServerEvent>, I
     ))
 }
 
+/// spec 031 FR124: the frontend a deferring start-up left, then the references, before the first
+/// message past the handshake.
+fn ensure_frontend(ctx: &ServerContext) -> Result<(), IoError> {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    let mut r = Ok(());
+    if slean_leanobj::port::frontend_deferred() {
+        slean_leanobj::port::frontend_needed();
+        STARTED.call_once(|| r = start_loading_references(ctx.reference_data().clone()).map(drop));
+    }
+    r
+}
+
 /// `Lean.Server.Watchdog.mainLoop clientTask` (ServerM): handles the client's messages and the
 /// workers' events until `shutdown`.
 #[lean_obj::lean_export("Lean.Server.Watchdog.mainLoop", io, boxed, types(ret = "()"))]
@@ -2743,6 +2755,7 @@ pub fn main_loop(
                     let Some(params) = params_q.get() else {
                         return server_error("Got invalid JSON-RPC message".into());
                     };
+                    ensure_frontend(ctx)?;
                     let j = to_json_at(
                         crate::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                             .get()
@@ -2778,6 +2791,7 @@ pub fn main_loop(
                     let Some(params) = params_q.get() else {
                         return server_error("Got invalid JSON-RPC message".into());
                     };
+                    ensure_frontend(ctx)?;
                     let j = to_json_at(
                         crate::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                             .get()
@@ -3598,7 +3612,10 @@ pub fn init_and_run_watchdog(
             )
             .into_obj(),
         ));
-    start_loading_references(reference_data.clone())?;
+    // spec 031 FR124: else with the frontend, on the first message past the handshake.
+    if !slean_leanobj::port::frontend_deferred() {
+        start_loading_references(reference_data.clone())?;
+    }
     let file_workers_ref = lean_obj::monad::LeanRef::alloc(FileWorkers::empty());
     let server_request_data =
         lean_obj::monad::LeanRef::alloc(ServerRequestData::mk(TreeMap::empty(), Nat::small(0)));

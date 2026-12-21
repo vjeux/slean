@@ -285,10 +285,12 @@ impl<T: Value> Global<T> {
     /// (a compiled initializer calling a port that reads it: spec 002 FR5) is computed then,
     /// by the forcer its module registered.
     pub fn get(&'static self) -> &'static T {
-        if (self.read)().is_null()
-            && let Some(force) = forcer_of((self.read)())
-        {
-            force();
+        if (self.read)().is_null() {
+            match forcer_of((self.read)()) {
+                Some(force) => force(),
+                // spec 031 FR85: a module a program deferred, whose initializers then run.
+                None => run_unset_hook(),
+            }
         }
         let slot = (self.read)();
         assert!(
@@ -298,6 +300,23 @@ impl<T: Value> Global<T> {
         // SAFETY: the slot is the global variable itself ('static); it holds a persistent object
         // (set by its module's initializer, never replaced or freed), so the borrow lives forever.
         unsafe { borrow::<T>(slot) }
+    }
+}
+
+/// spec 031 FR85: what a program that deferred some modules' initializers runs when a global of
+/// one of them is read before they ran (the initializers of the deferred modules).
+static UNSET_HOOK: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// spec 031 FR85: registers what runs the deferred modules' initializers when a global they set
+/// is read unset ([`Global::get`], [`crate::statics::LeanStatic::get`]).
+pub fn set_unset_hook(hook: fn()) {
+    let _ = UNSET_HOOK.set(hook);
+}
+
+/// Runs the hook [`set_unset_hook`] registered, if any.
+pub(crate) fn run_unset_hook() {
+    if let Some(hook) = UNSET_HOOK.get() {
+        hook();
     }
 }
 

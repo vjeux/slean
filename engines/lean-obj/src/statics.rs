@@ -47,6 +47,10 @@ impl<T: Value> LeanStatic<T> {
         // `T` is `repr(transparent)` over `Obj`, which is `repr(transparent)` over the pointer.
         unsafe {
             let p = self.cell.get();
+            // spec 031 FR85: a module a program deferred, whose initializers then run.
+            if (*p).is_null() {
+                crate::ffi::run_unset_hook();
+            }
             assert!(
                 !(*p).is_null(),
                 "a LeanStatic is read before its module's initializer ran"

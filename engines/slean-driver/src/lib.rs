@@ -30,6 +30,8 @@ mod lake_worker;
 mod repl;
 /// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(feature = "slean-runtime")]
+mod server_init;
 mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
@@ -383,6 +385,11 @@ pub fn main() {
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
         slean_rt::io::at_exit(write_region_stats);
+    }
+    // spec 031 FR85: the language server's watchdog defers Lean's frontend until it is needed.
+    #[cfg(feature = "slean-runtime")]
+    if server_init::is_watchdog(&args) {
+        slean_rt::startup::set_initializer(server_init::initialize);
     }
     match slean_frontend::lean_main_with(&args) {
         Some(code) => {

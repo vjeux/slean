@@ -584,6 +584,12 @@ pub fn set_frontend_hook(hook: fn()) {
     let _ = FRONTEND_HOOK.set(hook);
 }
 
+/// spec 031 FR85: whether this program deferred Lean's frontend at startup ([`set_frontend_hook`]):
+/// what it does lazily (the language server's references) waits for its first use.
+pub fn frontend_deferred() -> bool {
+    FRONTEND_HOOK.get().is_some()
+}
+
 /// spec 031 FR85: Lean's frontend is about to be used (modules are imported into an environment:
 /// their extensions and attribute implementations are the frontend's modules' registrations): runs
 /// the hook a program that deferred the frontend registered, if any.
