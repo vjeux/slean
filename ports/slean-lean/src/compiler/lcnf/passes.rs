@@ -385,7 +385,6 @@ fn pass_manager_state(m: &CoreM<'_>) -> Obj {
 }
 
 /// `getPassManager`: the pass manager in `passManagerExt`'s state.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getPassManager", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
     let s = pass_manager_state(m);
     Ok(PassManager::from_obj(
@@ -423,7 +422,6 @@ pub fn installers_applied(m: &CoreM<'_>) -> bool {
 
 /// `addPass declName`: the pass installer `declName` run on the current pass manager, the result
 /// recorded in `passManagerExt`; an error when `declName` is not a `PassInstaller`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.addPass", boxed)]
 pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let info = get_const_info(m, decl_name.clone())?;
     let ty = crate::data::vocab::declaration::ci_type(&info);
@@ -495,7 +493,7 @@ fn mk_unknown_identifier_message_core(
     msg: lean_types::lean::message::MessageData,
     decl_hint: &Name,
 ) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
     use lean_types::lean::message::MessageData;
     let env = m.env().clone();
     if matches!(

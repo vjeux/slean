@@ -1040,31 +1040,7 @@ pub mod cache_entries {
     use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
     use lean_types::lean::data::s_map::SMap;
 
-    /// `cacheSpec key declName`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.cacheSpec", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
-    pub fn cache_spec(
-        c: &mut lean_types::monad::CoreM<'_>,
-        key: lean_types::lean::expr::Expr,
-        decl_name: Name,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        super::cache_spec(c, key, decl_name);
-        Ok(())
-    }
-
-    /// `findSpecCache? key`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.findSpecCache?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn find_spec_cache_q(
-        c: &mut lean_types::monad::CoreM<'_>,
-        key: &lean_types::lean::expr::Expr,
-    ) -> Result<lean_types::Option<Name>, lean_types::lean::exception::Exception> {
-        Ok(match super::find_spec_cache_q(c, key) {
-            Some(n) => lean_types::Option::some(n),
-            None => lean_types::Option::none(),
-        })
-    }
-
     /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.addEntry")]
     pub fn add_entry(
         cache: SMap<lean_types::lean::expr::Expr, Name>,
         e: CacheEntry,
@@ -1271,7 +1247,6 @@ pub mod spec_cache_ext_startup {
         use lean_obj::Obj;
         use lean_obj::closure::Closure;
         use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
-        use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
         use lean_types::lean::environment::{
             AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         };

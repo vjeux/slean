@@ -227,7 +227,6 @@ fn find_entry_native<T: Value>(
 }
 
 /// `getDeclCore? env ext declName`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclCore?", boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, repr(x0 = u8))]
 pub fn get_decl_core(
     pu: Purity,
     env: LeanEnvironment,
@@ -247,7 +246,6 @@ pub fn get_decl_core(
 }
 
 /// `getSigCore? env ext declName`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getSigCore?", boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, repr(x0 = u8))]
 pub fn get_sig_core(
     pu: Purity,
     env: LeanEnvironment,
@@ -267,7 +265,6 @@ pub fn get_sig_core(
 }
 
 /// `getBaseDecl? declName`: `getDeclCore? (← getEnv) baseExt declName`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getBaseDecl?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn get_base_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Decl>> {
     use crate::core::rt::core_m::CoreOps as _;
     Ok(get_decl_core(
@@ -281,7 +278,6 @@ pub fn get_base_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<D
 }
 
 /// `getMonoDecl? declName`: `getDeclCore? (← getEnv) monoExt declName`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getMonoDecl?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn get_mono_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Decl>> {
     use crate::core::rt::core_m::CoreOps as _;
     Ok(get_decl_core(
@@ -295,7 +291,6 @@ pub fn get_mono_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<D
 }
 
 /// `getImpureSignature? declName`: `getSigCore? (← getEnv) impureSigExt declName`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getImpureSignature?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Signature>> {
     use crate::core::rt::core_m::CoreOps as _;
     Ok(get_sig_core(
@@ -355,7 +350,6 @@ fn find_local(s: &DeclExtState, decl_name: &Name) -> LOption<Decl> {
 }
 
 /// `getLocalImpureDecl? declName`: `impureExt.getState env |>.find? declName`, a read at the key.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getLocalImpureDecl?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_local_impure_decl(m: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<LOption<Decl>> {
     use crate::core::rt::core_m::CoreOps as _;
     keyed::read_lazy(impure_fp, decl_name);
@@ -363,7 +357,6 @@ pub fn get_local_impure_decl(m: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<
 }
 
 /// `getDeclAt? declName phase`: `getBaseDecl?`, `getMonoDecl?`, or the error of the impure phase.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclAt?", boxed, repr(x1 = u8))]
 pub fn get_decl_at(m: &mut CoreM<'_>, decl_name: Name, phase: Phase) -> CoreResult<LOption<Decl>> {
     use crate::core::rt::message::ToMessageData as _;
     match phase {
@@ -377,7 +370,6 @@ pub fn get_decl_at(m: &mut CoreM<'_>, decl_name: Name, phase: Phase) -> CoreResu
 }
 
 /// `getLocalDeclAt? declName phase`: the phase's extension's state, looked up at the key.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getLocalDeclAt?", boxed, red_arg(x0 borrowed, x1, x5 borrowed, void), red_arg_boxed, repr(x1 = u8))]
 pub fn get_local_decl_at(
     m: &mut CompilerM<'_>,
     decl_name: &Name,
@@ -441,7 +433,6 @@ fn with_purity(phase: Phase, d: LOption<Decl>) -> LOption<DeclWithPurity> {
 }
 
 /// `getDecl? declName`: `getDeclAt? declName (← getPhase)` with the phase's purity.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getDecl?", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn get_decl_q(m: &mut CompilerM<'_>, decl_name: Name) -> CoreResult<LOption<DeclWithPurity>> {
     let phase = m.ctx().phase();
     let d = get_decl_at(m.inner_mut(), decl_name, phase)?;
@@ -449,7 +440,6 @@ pub fn get_decl_q(m: &mut CompilerM<'_>, decl_name: Name) -> CoreResult<LOption<
 }
 
 /// `getLocalDecl? declName`: `getLocalDeclAt? declName (← getPhase)` with the phase's purity.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getLocalDecl?", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn get_local_decl_q(
     m: &mut CompilerM<'_>,
     decl_name: &Name,
@@ -582,28 +572,6 @@ fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment 
     })
 }
 
-/// `saveBaseDeclCore env decl`: `baseExt.addEntry env decl`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.saveBaseDeclCore")]
-pub fn save_base_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
-    record_save(Phase::Base, &decl);
-    save_core(Phase::Base, env, decl)
-}
-
-/// `saveMonoDeclCore env decl`: `monoExt.addEntry env decl`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.saveMonoDeclCore")]
-pub fn save_mono_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
-    record_save(Phase::Mono, &decl);
-    save_core(Phase::Mono, env, decl)
-}
-
-/// `saveImpureDeclCore env decl`: the declaration in `impureExt`'s state, its signature added to
-/// `impureSigExt`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.saveImpureDeclCore")]
-pub fn save_impure_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
-    record_save(Phase::Impure, &decl);
-    save_core(Phase::Impure, env, decl)
-}
-
 /// `Decl.saveBase`, `Decl.saveMono` or `Decl.saveImpure` by `phase`: `modifyEnv (save*DeclCore ·
 /// decl)`.
 fn decl_save_at(m: &mut CoreM<'_>, phase: Phase, decl: Decl) -> CoreResult<Obj> {
@@ -644,19 +612,16 @@ pub(crate) fn save_normalized(m: &mut CoreM<'_>, phase: Phase, decl: Decl) -> Co
 }
 
 /// `Decl.saveBase decl`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.saveBase", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn decl_save_base(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
     decl_save_at(m, Phase::Base, decl)
 }
 
 /// `Decl.saveMono decl`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.saveMono", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn decl_save_mono(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
     decl_save_at(m, Phase::Mono, decl)
 }
 
 /// `Decl.saveImpure decl`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.saveImpure", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn decl_save_impure(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
     decl_save_at(m, Phase::Impure, decl)
 }
@@ -664,7 +629,6 @@ pub fn decl_save_impure(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
 /// `Decl.save decl`: saved in the current phase's extension. A purity that does not match the
 /// phase is `Phase.withPurityCheck`'s panic, after which the action is `instInhabitedOfMonad`'s
 /// `pure default`: nothing saved (the write is still recorded, conservatively).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.save", boxed, repr(x0 = u8), types(ret = "()"))]
 pub fn decl_save(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> CoreResult<Obj> {
     let phase = m.ctx().phase();
     if crate::compiler::lcnf::compiler_m_ports::phase_to_purity(phase) as u8 != pu as u8 {
@@ -736,22 +700,8 @@ fn transparency_ext(phase: Phase) -> environment::EnvExtension<Obj> {
     environment::EnvExtension::<Obj>::from_obj(g.clone())
 }
 
-/// `getTransparencyExt phase`: the phase's set of declarations whose bodies are exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.getTransparencyExt", boxed, repr(x0 = u8))]
-pub fn get_transparency_ext(
-    phase: Phase,
-) -> environment::EnvExtension<
-    lean_types::Prod<
-        lean_types::List<Name>,
-        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
-    >,
-> {
-    environment::EnvExtension::from_obj(transparency_ext(phase).into_obj())
-}
-
 /// `isDeclTransparent env phase declName`: every declaration outside the module system, else the
 /// phase's transparency set's membership.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.isDeclTransparent", boxed, repr(x1 = u8))]
 pub fn is_decl_transparent(env: LeanEnvironment, phase: Phase, decl_name: &Name) -> bool {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     if !crate::env::environment::header(&env).is_module() {
@@ -766,7 +716,6 @@ pub fn is_decl_transparent(env: LeanEnvironment, phase: Phase, decl_name: &Name)
 
 /// `setDeclTransparent env phase declName`: the environment itself when the declaration is already
 /// transparent, else the set's `(declName :: s.1, s.2.insert declName)`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.setDeclTransparent", boxed, repr(x1 = u8))]
 pub fn set_decl_transparent(
     env: LeanEnvironment,
     phase: Phase,
@@ -790,7 +739,6 @@ lean_obj::global! {
 
 /// `recordFinalImpureDecl env name`: `declOrderExt.modifyState env fun s => (name :: s.1,
 /// s.2.insert name)`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.recordFinalImpureDecl")]
 pub fn record_final_impure_decl(env: LeanEnvironment, name: Name) -> LeanEnvironment {
     let ext = environment::EnvExtension::<Obj>::from_obj(DECL_ORDER_EXT.get().clone());
     crate::compiler_ir::compiler::lcnf::public_decls_ext::decl_set_insert(env, &ext, name)
@@ -809,7 +757,6 @@ fn impure_decl_indices_panic(line: u32, col: u32, msg: &str) {
 /// recently recorded declaration (the head of its list) `set.size`, the next one less. Its two
 /// `assert!`s as compiled: a panic in the loop ends it with `ForInStep`'s default (`done (∅, 0)`),
 /// the final one returns `Std.HashMap`'s default (`∅`).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getImpureDeclIndices", boxed)]
 pub fn get_impure_decl_indices(
     env: LeanEnvironment,
     targets: &lean_obj::LArray<Name>,
@@ -862,18 +809,6 @@ pub fn get_impure_decl_indices(
     map
 }
 
-/// `declLt a b`: `Name.quickLt a.name b.name`.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.declLt", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
-pub fn decl_lt(_pu: Purity, a: &Decl, b: &Decl) -> bool {
-    crate::data::data::name::quick_lt(decl_name(a), decl_name(b))
-}
-
-/// `sigLt a b`: `Name.quickLt a.name b.name`.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.sigLt", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
-pub fn sig_lt(_pu: Purity, a: &Signature, b: &Signature) -> bool {
-    crate::data::data::name::quick_lt(a.name(), b.name())
-}
-
 /// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean, `binSearchAux` with its `lo`/`hi` steps and
 /// its two `none` exits) for `lt` comparing names by `Name.quickLt` and a key `k` carrying `key`.
 fn bin_search_by_name<T: Value>(
@@ -907,7 +842,6 @@ fn bin_search_by_name<T: Value>(
 }
 
 /// `findDeclAtSorted? decls declName`: `decls.binSearch { default with name := declName } declLt`.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.findDeclAtSorted?", boxed, repr(x0 = u8))]
 pub fn find_decl_at_sorted_q(
     _pu: Purity,
     decls: &lean_obj::LArray<Decl>,
@@ -917,7 +851,6 @@ pub fn find_decl_at_sorted_q(
 }
 
 /// `findSigAtSorted? sigs declName`: `sigs.binSearch { default with name := declName } sigLt`.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.findSigAtSorted?", boxed, repr(x0 = u8))]
 pub fn find_sig_at_sorted_q(
     _pu: Purity,
     sigs: &lean_obj::LArray<Signature>,
@@ -929,7 +862,6 @@ pub fn find_sig_at_sorted_q(
 /// `getLocalImpureDecls` (PhaseExt.lean): the names in impureExt's state (`getState` with its
 /// defaults: the extension's asyncMode, no asyncDecl), in `PersistentHashMap.toArray`'s order (its
 /// `foldl`).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getLocalImpureDecls", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<Name>> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::environment::EnvExtensionApi as _;

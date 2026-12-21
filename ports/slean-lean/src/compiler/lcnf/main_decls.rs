@@ -133,22 +133,6 @@ pub fn is_valid_main_type(ty: &Expr) -> bool {
     }
 }
 
-/// Port entries of `Lean.Compiler.LCNF.Main`.
-pub mod entries {
-    use super::*;
-
-    /// `shouldGenerateCode`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.shouldGenerateCode", boxed)]
-    pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-        super::should_generate_code(m, &decl_name)
-    }
-    /// `isValidMainType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isValidMainType", boxed)]
-    pub fn is_valid_main_type(ty: &Expr) -> bool {
-        super::is_valid_main_type(ty)
-    }
-}
-
 /// `Decl.size`: its code's size, `0` for an extern.
 fn decl_size(
     pu: lean_types::lean::compiler::lcnf::basic::Purity,
@@ -239,7 +223,6 @@ pub mod driver_entries {
     use super::*;
 
     /// `PassManager.run`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.run", boxed)]
     pub fn pass_manager_run(
         m: &mut lean_types::monad::CompilerM<'_>,
         decl_names: &lean_obj::LArray<Name>,
@@ -266,18 +249,6 @@ pub mod driver_entries {
         base_opts: lean_types::lean::data::options::Options,
     ) -> Res<()> {
         super::resume_compilation(m, decl_name, base_opts)
-    }
-
-    /// `checkpoint`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkpoint", boxed, repr(x0 = u8))]
-    pub fn checkpoint(
-        m: &mut lean_types::monad::CompilerM<'_>,
-        pu: lean_types::lean::compiler::lcnf::basic::Purity,
-        step_name: Name,
-        decls: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>,
-        should_check: bool,
-    ) -> Res<()> {
-        super::checkpoint(m, pu, step_name, decls, should_check)
     }
 }
 

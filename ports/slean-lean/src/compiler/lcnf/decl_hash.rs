@@ -5,8 +5,8 @@
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValue, DeclValueView,
-    FunDeclApi as _, LetDeclApi as _, Param, ParamApi as _, Signature, SignatureApi as _,
+    Alt, AltView, Arg, CasesApi as _, Code, CodeView, FunDeclApi as _, LetDeclApi as _, Param,
+    ParamApi as _,
 };
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::prelude::*;
@@ -176,77 +176,15 @@ pub fn hash_code(pu: u8, code: &Code) -> u64 {
     }
 }
 
-/// The derived `hash` of a `DeclValue`.
-pub fn decl_value_hash(pu: u8, v: &DeclValue) -> u64 {
-    match v.view() {
-        DeclValueView::Code { code } => mix_hash(0, hash_code(pu, code)),
-        DeclValueView::Extern { extern_attr_data } => {
-            mix_hash(1, extern_attr_data_hash(extern_attr_data))
-        }
-    }
-}
-
-/// The derived `hash` of a `Signature`.
-pub fn signature_hash(s: &Signature) -> u64 {
-    let lp = s
-        .level_params()
-        .iter()
-        .fold(7, |r, n| mix_hash(r, name_hash(n)));
-    let h = mix_hash(0, name_hash(s.name()));
-    let h = mix_hash(h, lp);
-    let h = mix_hash(h, expr_hash(s.r#type()));
-    let h = mix_hash(h, hash_params(s.params()));
-    mix_hash(h, bool_hash(s.safe()))
-}
-
-/// The derived `hash` of a `Decl`.
-pub fn decl_hash(pu: u8, d: &Decl) -> u64 {
-    let h = mix_hash(0, signature_hash(d.to_signature()));
-    let h = mix_hash(h, decl_value_hash(pu, d.value()));
-    let h = mix_hash(h, bool_hash(d.recursive()));
-    let inline = match d.inline_attr_q().get() {
-        None => 11,
-        Some(k) => mix_hash(inline_attribute_kind_hash(k.get() as u8), 13),
-    };
-    mix_hash(h, inline)
-}
-
 /// Port entries of `Lean.Compiler.LCNF.DeclHash`.
 pub mod entries {
     use super::*;
     use lean_types::lean::compiler::lcnf::basic::Purity;
 
-    /// `hashParams`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashParams", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
-    pub fn hash_params(_pu: Purity, ps: &LArray<Param>) -> u64 {
-        super::hash_params(ps)
-    }
     /// `hashCode`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.hashCode", boxed, repr(x0 = u8))]
     pub fn hash_code(pu: Purity, code: &Code) -> u64 {
         super::hash_code(pu as u8, code)
-    }
-    /// `hashAlt`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashAlt", boxed, repr(x0 = u8))]
-    pub fn hash_alt(pu: Purity, alt: &Alt) -> u64 {
-        super::hash_alt(pu as u8, alt)
-    }
-    /// `hashAlts`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashAlts", boxed, repr(x0 = u8))]
-    pub fn hash_alts(pu: Purity, alts: &LArray<Alt>) -> u64 {
-        super::hash_alts(pu as u8, alts)
-    }
-    /// `instHashableDeclValue.hash`.
-    pub fn decl_value_hash(pu: Purity, v: &DeclValue) -> u64 {
-        super::decl_value_hash(pu as u8, v)
-    }
-    /// `instHashableSignature.hash`.
-    pub fn signature_hash(_pu: Purity, s: &Signature) -> u64 {
-        super::signature_hash(s)
-    }
-    /// `instHashableDecl.hash`.
-    pub fn decl_hash(pu: Purity, d: &Decl) -> u64 {
-        super::decl_hash(pu as u8, d)
     }
 }
 

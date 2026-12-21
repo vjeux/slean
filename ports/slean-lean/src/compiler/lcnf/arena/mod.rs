@@ -16,7 +16,6 @@
 
 pub(crate) mod alpha;
 pub(crate) mod infer;
-pub(crate) mod lean_api;
 pub(crate) mod simp;
 pub(crate) mod simp_body;
 pub(crate) mod simp_main;

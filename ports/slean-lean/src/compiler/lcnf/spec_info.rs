@@ -81,7 +81,6 @@ fn has_fwd_deps(params: &LArray<Param>, infos: &[Info], j: usize) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.computeSpecEntries`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.computeSpecEntries", boxed)]
 pub fn compute_spec_entries(
     m: &mut CompilerM<'_>,
     decls: LArray<Decl>,
@@ -283,7 +282,6 @@ pub mod entries {
     }
 
     /// `SpecParamInfo.causesSpecialization`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.SpecParamInfo.causesSpecialization", boxed)]
     pub fn causes_specialization(i: &SpecParamInfo) -> bool {
         info_of(i).causes_specialization()
     }
@@ -472,7 +470,6 @@ pub mod entries {
 
     /// `getSpecEntryCore? env declName`: `findExtEntry? env specExtension declName findAtSorted?
     /// (·.2.specInfo.find?)`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.getSpecEntryCore?")]
     pub fn get_spec_entry_core_q(
         env: LeanEnvironment,
         decl_name: Name,

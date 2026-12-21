@@ -14,7 +14,6 @@ use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
-use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
@@ -585,41 +584,6 @@ pub(crate) fn next_idx(m: &mut CompilerM<'_>) -> Nat {
         s.with_next_idx(next)
     });
     out.expect("set by the update")
-}
-
-/// `modifyLCtx f` for a function of the whole `LCtx` (the `modifyLCtx` export's): the local context
-/// taken out of the state (so `f` updates it in place when nothing else holds it, as Lean's `modify`
-/// does) and put back, built from the run's store and taken back into it when the run has one
-/// (`lctx_store::modify`). The binder additions and erasures go through `lctx_store`'s own.
-pub(crate) fn modify_lctx(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
-    crate::compiler::lcnf::lctx_store::modify(m, f);
-}
-
-/// `LCtx.addParam`.
-pub(crate) fn lctx_add_param(lctx: LCtx, pu: Purity, p: Param) -> LCtx {
-    let k = p.fvar_id().clone();
-    match pu {
-        Purity::Pure => lctx.update_params_pure(|m| m.insert(k, p)),
-        Purity::Impure => lctx.update_params_impure(|m| m.insert(k, p)),
-    }
-}
-
-/// `LCtx.addLetDecl`.
-pub(crate) fn lctx_add_let_decl(lctx: LCtx, pu: Purity, d: LetDecl) -> LCtx {
-    let k = d.fvar_id().clone();
-    match pu {
-        Purity::Pure => lctx.update_let_decls_pure(|m| m.insert(k, d)),
-        Purity::Impure => lctx.update_let_decls_impure(|m| m.insert(k, d)),
-    }
-}
-
-/// `LCtx.addFunDecl`.
-pub(crate) fn lctx_add_fun_decl(lctx: LCtx, pu: Purity, d: FunDecl) -> LCtx {
-    let k = d.fvar_id().clone();
-    match pu {
-        Purity::Pure => lctx.update_fun_decls_pure(|m| m.insert(k, d)),
-        Purity::Impure => lctx.update_fun_decls_impure(|m| m.insert(k, d)),
-    }
 }
 
 /// `mkReturnErased`: `let _x := ◾; return _x`.

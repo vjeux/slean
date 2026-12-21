@@ -21,11 +21,6 @@ lean_obj::import! {
         "l___private_Lean_Compiler_LCNF_PassManager_0__Lean_Compiler_LCNF_PassInstaller_getPassInstallerUnsafe"(n, m..2);
 }
 
-/// `Phase.toNat`.
-pub fn phase_to_nat(p: Phase) -> Nat {
-    Nat::small(p as usize)
-}
-
 /// `toString` of a `Phase`.
 fn phase_str(p: Phase) -> &'static str {
     match p as u8 {
@@ -119,24 +114,6 @@ fn install(m: &mut CoreM<'_>, inst: &PassInstaller, passes: LArray<Pass>) -> Res
     Ok(LArray::<Pass>::from_obj(r))
 }
 
-/// `PassInstaller.installAtEnd phase p`.
-pub fn install_at_end(phase: Phase, p: Pass) -> PassInstaller {
-    installer(phase, vec![p.into_obj()], |_, caps, passes| {
-        let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        v.push(Pass::from_obj(caps[0].clone()));
-        Ok(LArray::from_vec(v))
-    })
-}
-
-/// `PassInstaller.append phase passesNew`.
-pub fn append(phase: Phase, passes_new: LArray<Pass>) -> PassInstaller {
-    installer(phase, vec![passes_new.into_obj()], |_, caps, passes| {
-        let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        v.extend(LArray::<Pass>::cast_ref(&caps[0]).iter().cloned());
-        Ok(LArray::from_vec(v))
-    })
-}
-
 /// `PassInstaller.withEachOccurrence phase targetName f`.
 pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller {
     installer(phase, vec![target.into_obj(), f], move |m, caps, passes| {
@@ -181,134 +158,6 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
 const PANIC_LINE: usize = 170;
 const PANIC_COL: usize = 8;
 
-fn find_idx(passes: &LArray<Pass>, target: &Name, occurrence: &Nat) -> Option<usize> {
-    passes
-        .iter()
-        .position(|p| p.name() == target && p.occurrence() == occurrence)
-}
-
-/// `PassInstaller.installAfter phase targetName p occurrence`.
-pub fn install_after(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-    installer(
-        phase,
-        vec![target.into_obj(), p, occurrence.into_obj()],
-        |m, caps, passes| {
-            let (target, p, occurrence) =
-                (Name::cast_ref(&caps[0]), &caps[1], Nat::cast_ref(&caps[2]));
-            let Some(idx) = find_idx(&passes, target, occurrence) else {
-                let t = name_str(target);
-                return throw_str(
-                    m,
-                    &format!(
-                        "Tried to insert pass after {t}, occurrence {occurrence} but {t} is not in the pass list"
-                    ),
-                );
-            };
-            let mut v: Vec<Pass> = passes.iter().cloned().collect();
-            let new =
-                Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
-            v.insert(idx + 1, new);
-            Ok(LArray::from_vec(v))
-        },
-    )
-}
-
-/// `PassInstaller.installBefore phase targetName p occurrence`.
-pub fn install_before(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-    installer(
-        phase,
-        vec![target.into_obj(), p, occurrence.into_obj()],
-        |m, caps, passes| {
-            let (target, p, occurrence) =
-                (Name::cast_ref(&caps[0]), &caps[1], Nat::cast_ref(&caps[2]));
-            let Some(idx) = find_idx(&passes, target, occurrence) else {
-                let t = name_str(target);
-                return throw_str(
-                    m,
-                    &format!(
-                        "Tried to insert pass after {t}, occurrence {occurrence} but {t} is not in the pass list"
-                    ),
-                );
-            };
-            let mut v: Vec<Pass> = passes.iter().cloned().collect();
-            let new =
-                Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
-            v.insert(idx, new);
-            Ok(LArray::from_vec(v))
-        },
-    )
-}
-
-/// `PassInstaller.replacePass phase targetName p occurrence`.
-pub fn replace_pass(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-    installer(
-        phase,
-        vec![target.into_obj(), p, occurrence.into_obj()],
-        |m, caps, passes| {
-            let (target, p, occurrence) =
-                (Name::cast_ref(&caps[0]), &caps[1], Nat::cast_ref(&caps[2]));
-            let Some(idx) = find_idx(&passes, target, occurrence) else {
-                let t = name_str(target);
-                return throw_str(
-                    m,
-                    &format!(
-                        "Tried to replace {t}, occurrence {occurrence} but {t} is not in the pass list"
-                    ),
-                );
-            };
-            let mut v: Vec<Pass> = passes.iter().cloned().collect();
-            v[idx] = Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
-            Ok(LArray::from_vec(v))
-        },
-    )
-}
-
-/// A closure `fun occurrence => mk phase targetName p occurrence`.
-fn per_occurrence(
-    phase: Phase,
-    target: Name,
-    p: Obj,
-    mk: fn(Phase, Name, Obj, Nat) -> PassInstaller,
-) -> Obj {
-    Closure::from_fn_with(vec![target.into_obj(), p], 1, move |c, a| {
-        mk(
-            phase,
-            Name::from_obj(c[0].clone()),
-            c[1].clone(),
-            Nat::from_obj(a[0].clone()),
-        )
-        .into_obj()
-    })
-    .into_obj()
-}
-
-/// `PassInstaller.installAfterEach phase targetName p`.
-pub fn install_after_each(phase: Phase, target: Name, p: Obj) -> PassInstaller {
-    with_each_occurrence(
-        phase,
-        target.clone(),
-        per_occurrence(phase, target, p, install_after),
-    )
-}
-
-/// `PassInstaller.installBeforeEachOccurrence phase targetName p`.
-pub fn install_before_each_occurrence(phase: Phase, target: Name, p: Obj) -> PassInstaller {
-    with_each_occurrence(
-        phase,
-        target.clone(),
-        per_occurrence(phase, target, p, install_before),
-    )
-}
-
-/// `PassInstaller.replaceEachOccurrence phase targetName p`.
-pub fn replace_each_occurrence(phase: Phase, target: Name, p: Obj) -> PassInstaller {
-    with_each_occurrence(
-        phase,
-        target.clone(),
-        per_occurrence(phase, target, p, replace_pass),
-    )
-}
-
 /// `PassInstaller.run manager installer`.
 pub fn run(m: &mut CoreM<'_>, manager: PassManager, inst: &PassInstaller) -> Res<PassManager> {
     Ok(match inst.phase() as u8 {
@@ -339,84 +188,10 @@ pub fn run_from_decl(m: &mut CoreM<'_>, manager: PassManager, decl_name: Name) -
 pub mod entries {
     use super::*;
 
-    /// `Phase.toNat`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.toNat", boxed, repr(x0 = u8))]
-    pub fn phase_to_nat(p: Phase) -> Nat {
-        super::phase_to_nat(p)
-    }
-    /// `PassManager.validate`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.validate", boxed)]
-    pub fn validate(m: &mut CoreM<'_>, manager: &PassManager) -> Res<()> {
-        super::validate(m, manager)
-    }
-    /// `PassManager.findOccurrenceBounds`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.findOccurrenceBounds", boxed)]
-    pub fn find_occurrence_bounds(
-        m: &mut CoreM<'_>,
-        target: Name,
-        passes: &LArray<Pass>,
-    ) -> Res<lean_types::Prod<Nat, Nat>> {
-        let (l, h) = super::find_occurrence_bounds(m, &target, passes)?;
-        Ok(lean_types::Prod::new(l, h))
-    }
-    /// `PassInstaller.installAtEnd`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installAtEnd", boxed, repr(x0 = u8))]
-    pub fn install_at_end(phase: Phase, p: Pass) -> PassInstaller {
-        super::install_at_end(phase, p)
-    }
-    /// `PassInstaller.append`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.append", boxed, repr(x0 = u8))]
-    pub fn append(phase: Phase, passes_new: LArray<Pass>) -> PassInstaller {
-        super::append(phase, passes_new)
-    }
     /// `PassInstaller.withEachOccurrence`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.withEachOccurrence", boxed, repr(x0 = u8))]
     pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller {
         super::with_each_occurrence(phase, target, f)
-    }
-    /// `PassInstaller.installAfter`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installAfter", boxed, repr(x0 = u8))]
-    pub fn install_after(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-        super::install_after(phase, target, p, occurrence)
-    }
-    /// `PassInstaller.installAfterEach`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installAfterEach", boxed, repr(x0 = u8))]
-    pub fn install_after_each(phase: Phase, target: Name, p: Obj) -> PassInstaller {
-        super::install_after_each(phase, target, p)
-    }
-    /// `PassInstaller.installBefore`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installBefore", boxed, repr(x0 = u8))]
-    pub fn install_before(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-        super::install_before(phase, target, p, occurrence)
-    }
-    /// `PassInstaller.installBeforeEachOccurrence`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installBeforeEachOccurrence", boxed, repr(x0 = u8))]
-    pub fn install_before_each_occurrence(phase: Phase, target: Name, p: Obj) -> PassInstaller {
-        super::install_before_each_occurrence(phase, target, p)
-    }
-    /// `PassInstaller.replacePass`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.replacePass", boxed, repr(x0 = u8))]
-    pub fn replace_pass(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-        super::replace_pass(phase, target, p, occurrence)
-    }
-    /// `PassInstaller.replaceEachOccurrence`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.replaceEachOccurrence", boxed, repr(x0 = u8))]
-    pub fn replace_each_occurrence(phase: Phase, target: Name, p: Obj) -> PassInstaller {
-        super::replace_each_occurrence(phase, target, p)
-    }
-    /// `PassInstaller.run`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.run", boxed)]
-    pub fn run(m: &mut CoreM<'_>, manager: PassManager, inst: PassInstaller) -> Res<PassManager> {
-        super::run(m, manager, &inst)
-    }
-    /// `PassInstaller.runFromDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.runFromDecl", boxed)]
-    pub fn run_from_decl(
-        m: &mut CoreM<'_>,
-        manager: PassManager,
-        decl_name: Name,
-    ) -> Res<PassManager> {
-        super::run_from_decl(m, manager, decl_name)
     }
 }
 
@@ -446,7 +221,6 @@ pub mod pass_entries {
     }
 
     /// `Phase.withPurityCheck pp ip x`: `x h` when `pp.toPurity = ip`, a panic otherwise.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.withPurityCheck", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4), red_arg_boxed, repr(x2 = u8, x3 = u8))]
     pub fn with_purity_check(
         inst: &lean_types::init::prelude::Inhabited<Obj>,
         pp: Phase,
@@ -467,22 +241,6 @@ pub mod pass_entries {
             "PANIC at Lean.Compiler.LCNF.Phase.withPurityCheck Lean.Compiler.LCNF.PassManager:33:4: Compiler error: {phase} is not equivalent to IR phase {purity}, this is a bug"
         );
         lean_types::externs::init::prelude::panic_core(inst, LString::new(&msg))
-    }
-}
-
-/// Port entries of src/Lean/Compiler/LCNF/PassManager.lean's phase order.
-pub mod phase_order_entries {
-    use super::*;
-
-    /// `instance : Decidable (p1 < p2) := Nat.decLt p1.toNat p2.toNat`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instDecidableLtPhase", boxed, repr(x0 = u8, x1 = u8))]
-    pub fn inst_decidable_lt_phase(p1: Phase, p2: Phase) -> bool {
-        (p1 as u8) < (p2 as u8)
-    }
-    /// `instance : Decidable (p1 ≤ p2) := Nat.decLe p1.toNat p2.toNat`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instDecidableLePhase", boxed, repr(x0 = u8, x1 = u8))]
-    pub fn inst_decidable_le_phase(p1: Phase, p2: Phase) -> bool {
-        (p1 as u8) <= (p2 as u8)
     }
 }
 

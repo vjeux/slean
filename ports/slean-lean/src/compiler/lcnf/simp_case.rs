@@ -182,7 +182,6 @@ pub mod entries {
         super::decl_simp_case(m, decl)
     }
     /// `ensureHasDefault`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ensureHasDefault")]
     pub fn ensure_has_default(alts: LArray<Alt>) -> LArray<Alt> {
         super::ensure_has_default(&alts)
     }
