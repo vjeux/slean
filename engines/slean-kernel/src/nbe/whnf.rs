@@ -3,6 +3,8 @@
 //!
 //! Follows Lean 4's `type_checker.cpp` and `inductive.h` (lean4 `src/kernel`, v4.36.0).
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use num_bigint::BigUint;
 use num_traits::{One, ToPrimitive, Zero};
 use slean_term::decl::*;
@@ -25,6 +27,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// structure of a projection is brought to `whnf` (see [`Vk::whnf_core_cheap`] for Lean's
     /// `cheap_proj`).
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -63,6 +66,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// instructions, its instances' projections left stuck.) A result is memoized as the full
     /// one when no structure was left in `whnf_core`. A recursor's major premise is brought to
     /// `whnf` under the same bound (as with Lean's `cheap_rec`, which stops at `whnf_core`).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -91,6 +95,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `whnf_core` (`cheap`: of [`Vk::whnf_core_cheap`]) of `v`, not memoized.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn whnf_core_miss(&mut self, v: V, cheap: bool) -> R<V> {
         self.tick()?;
         let (h, _) = self.head(v);
@@ -199,6 +204,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Weak head normal form.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -467,6 +473,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// constructor's fields and the arguments past the definition's lambdas: the value unfolding
     /// the definition and the rule's iota reduction make, without binding the arguments to the
     /// definition's lambdas or making the recursor's application. `None`: `v` unfolds as before.
+    #[allow(clippy::indexing_slicing)] // `nargs >= arity`, and the major premise's arguments number its constructor's parameters and fields (`cases_minor`), checked above
     fn cases_unfold(&mut self, v: V) -> R<Option<V>> {
         let Some((c, _, nargs)) = self.const_head(v) else {
             return Ok(None);
@@ -505,6 +512,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `args.len() > mk_pos > arg_pos`, checked above
     fn reduce_quot(&mut self, kind: QuotKind, v: V) -> R<Option<V>> {
         let (mk_pos, arg_pos) = match kind {
             QuotKind::Lift => (5, 3),
@@ -565,6 +573,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // the major premise below the spine's length, a rule found among the recursor's, and its fields below the constructor's arguments, checked above
     fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<V>> {
         let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
         if major_idx >= nargs as usize {
@@ -668,6 +677,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
     /// constructor when its type agrees.
+    #[allow(clippy::indexing_slicing)] // `targs.len() >= num_params`, checked above
     fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
         let t = self.type_of(e)?;
         let app_type = self.whnf(t)?;
@@ -698,6 +708,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
+    #[allow(clippy::indexing_slicing)] // one constructor, checked above
     pub(super) fn structure_ctor(&self, i: NameId) -> Option<&ConstructorVal> {
         match self.decl(i) {
             Some(ConstantInfo::Induct(v))
@@ -716,6 +727,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// matching stock Lean v4.36.0 (`src/kernel/inductive.h:to_cnstr_when_structure`). Propositions
     /// (including `And`) are never eta-expanded, so default slean acceptance and generated `.olean`
     /// files match stock Lean and stock `leanchecker` 100% (spec 014 DEC-13 reverted).
+    #[allow(clippy::indexing_slicing)] // sliced to at most the spine's length
     fn ctor_when_structure(&mut self, _r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
@@ -1171,6 +1183,7 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
 /// multiplies the short operand into every digit of the long one, zeros included (the Lean
 /// Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200
 /// nonzero digits by 13-digit ones, 2 s of its 3 s).
+#[allow(clippy::indexing_slicing)] // limb positions below the product's length
 fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
     let (long, short) = if a.bits() >= b.bits() { (a, b) } else { (b, a) };
     let (ll, sl) = (long.iter_u64_digits().len(), short.iter_u64_digits().len());

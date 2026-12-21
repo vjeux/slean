@@ -238,3 +238,38 @@ fn the_quotient_refuses_an_eq_written_with_annotations() {
         Some("failed to initialize quot module, unexpected type for 'Eq' type constructor")
     );
 }
+
+/// spec 014 FR82: a quotient constant declared without the universe parameter its type needs
+/// (`Quot` with none, `Quot.lift` with one) is refused, never read past
+/// (`data/quot-package.ndjson` with the records' level parameters cut).
+#[test]
+fn a_quotient_constant_without_its_universe_parameters_is_refused() {
+    let text = include_str!("data/quot-package.ndjson");
+    let check = |text: &str| {
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let opts = CheckOptions {
+            threads: 1,
+            ..CheckOptions::default()
+        };
+        check_export_nbe(&ex.store, &ex.decls, &opts).result
+    };
+    assert!(check(text).is_ok());
+    for (old, new) in [
+        (
+            "{\"quot\":{\"kind\":\"type\",\"levelParams\":[2],",
+            "{\"quot\":{\"kind\":\"type\",\"levelParams\":[],",
+        ),
+        (
+            "{\"quot\":{\"kind\":\"lift\",\"levelParams\":[2,20],",
+            "{\"quot\":{\"kind\":\"lift\",\"levelParams\":[2],",
+        ),
+    ] {
+        assert!(text.contains(old), "{old}");
+        let r = check(&text.replacen(old, new, 1));
+        assert!(
+            r.as_ref()
+                .is_err_and(|e| e.error.failure == slean_kernel::Failure::Reject),
+            "{new}: {r:?}"
+        );
+    }
+}

@@ -13,6 +13,8 @@
 //! builds and the region tests), and between sessions, which clear every structure that holds
 //! ids (`Vk::start_session`).
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use super::value::{EnvNode, Memo, Node};
 
 /// What makes an id's constructor this module's alone: an id's index is read as `.0` anywhere
@@ -250,6 +252,7 @@ pub(crate) struct EnvsView<'a>(&'a [EnvNode]);
 impl<'a> EnvsView<'a> {
     /// Environment `e`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // an id this arena minted
     pub fn get(self, e: EnvId) -> &'a EnvNode {
         &self.0[e.0 as usize]
     }

@@ -21,6 +21,8 @@
 //! An operation whose check fails or runs out is not native: its applications unfold as any
 //! definition's. A worker keeps the verdicts of an environment's constants across sessions.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use rustc_hash::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
@@ -94,6 +96,7 @@ pub(super) struct Verified {
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// `b` with only the native operations whose definitions are Lean's (spec 014 FR63), `found`
     /// the constants [`Vk::find_builtins`] read.
+    #[allow(clippy::indexing_slicing)] // `op` runs below the operations' count
     pub(super) fn verify_builtins(
         &mut self,
         mut b: Builtins,
@@ -239,6 +242,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The constant of a `Nat` operation checked already, if it is native.
+    #[allow(clippy::indexing_slicing)] // `op` is one of the built-in operations
     fn native_op(&mut self, op: usize) -> Option<V> {
         let c = crate::builtins::nat_ops(&self.names)[op];
         self.builtins

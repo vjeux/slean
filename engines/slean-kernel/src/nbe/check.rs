@@ -5,6 +5,8 @@
 //! Follows Lean 4's `infer_type_core` in check mode (lean4 `src/kernel/type_checker.cpp`,
 //! v4.36.0).
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
+
 use slean_term::*;
 
 use super::Vk;
@@ -105,6 +107,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// [`Vk::check_v`] of `v` by its form, not memoized.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn check_node(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -158,6 +161,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The application value `v`: its head checked, then each argument against the domain of the
     /// head's type, through the chain of Pi terms under a Pi closure: a value is made only for the
     /// type after the last argument.
+    #[allow(clippy::indexing_slicing)] // `i` runs below the spine's length
     fn check_app_v(&mut self, v: V) -> R<V> {
         let (h, k) = self.head(v);
         let args = self.args(v);
@@ -414,6 +418,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The `let` value `v`: its type a type, its value of that type, its body checked with the
     /// variable free and bound to the value (as Lean's kernel checks it).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn check_let_v(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
@@ -451,6 +456,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// type, the argument's.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // `i` is an argument of the spine the caller walked
     fn app_mismatch_v<T>(
         &mut self,
         err: Box<crate::error::KernelError>,

@@ -1883,6 +1883,76 @@ mod tests {
         assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
     }
 
+    /// spec 014 FR20, FR82: the block checker leaves a projection whose index is near `u32::MAX`
+    /// stuck. `num_params + idx` is summed in `usize`: in `u32`, `4294967295` over a structure of
+    /// one parameter wrapped to position 0, and the projection reduced to the parameter.
+    #[test]
+    fn a_projection_index_near_the_end_of_u32_names_no_field() {
+        let store = slean_term::Store::new();
+        let (decl, projs, field) = {
+            let mut b = store.builder();
+            let s = b.mk_name_str(NameId::ANONYMOUS, "S");
+            let mk = b.mk_name_str(s, "mk");
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let l1 = b.mk_succ(LevelId::ZERO);
+            let type0 = b.mk_sort(l1);
+            // S : Type -> Type, S.mk : (a : Type) -> a -> S a
+            let s_ty = b.mk_pi(x, type0, type0, BinderInfo::Default);
+            let ls = b.intern_levels(&[]);
+            let s_c = b.mk_const(s, ls);
+            let v1 = b.mk_bvar(1);
+            let s_a = b.mk_app(s_c, v1);
+            let v0 = b.mk_bvar(0);
+            let inner = b.mk_pi(x, v0, s_a, BinderInfo::Default);
+            let mk_ty = b.mk_pi(x, type0, inner, BinderInfo::Default);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: Vec::new(),
+                ty,
+            };
+            let decl = ExportDecl::Inductive {
+                types: vec![InductiveVal {
+                    cval: cval(s, s_ty),
+                    num_params: 1,
+                    num_indices: 0,
+                    all: vec![s],
+                    ctors: vec![mk],
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: false,
+                    is_reflexive: false,
+                }],
+                ctors: vec![ConstructorVal {
+                    cval: cval(mk, mk_ty),
+                    induct: s,
+                    cidx: 0,
+                    num_params: 1,
+                    num_fields: 1,
+                    is_unsafe: false,
+                }],
+                recs: Vec::new(),
+            };
+            // S.mk Prop Type, its parameter and its field told apart (reduction reads no type).
+            let mk_c = b.mk_const(mk, ls);
+            let v = b.mk_apps(mk_c, &[prop, type0]);
+            let projs = [0, 1, u32::MAX - 1, u32::MAX].map(|i| (i, b.mk_proj(s, i, v)));
+            (decl, projs, type0)
+        };
+        let decls = vec![decl];
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        for (i, e) in projs {
+            let mut tc = super::super::block::BlockTc::new(w.blk(), &loading, 1);
+            let r = tc.whnf(e);
+            let r = tc.finish(r).expect("a weak head normal form");
+            assert_eq!(r, if i == 0 { field } else { e }, "field {i}");
+        }
+    }
+
     /// spec 014 FR79: a session serves queries or declarations' checks, never both. A query on a
     /// worker whose session checked declarations starts a session of its own, and so does a check
     /// after a query, so no memo made in one mode answers the other. Two checks, or two queries,
