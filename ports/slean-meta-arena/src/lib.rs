@@ -57,6 +57,26 @@ pub enum InstSynth {
     Failed,
 }
 
+/// [`ArenaCtx::synth_inst_value`]'s default: the search through a fresh metavariable of `m`'s type
+/// ([`ArenaCtx::synth_inst_mvar_core`]), one more than Lean's `mvarCounter` counts.
+pub fn default_synth_inst_value<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+) -> R<(InstSynth, Option<ExprId>)> {
+    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+        return Ok((InstSynth::Failed, None));
+    };
+    let ty = inst(chk, d.ty);
+    let probe =
+        chk.ctx
+            .mctx_mut()
+            .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, d.lctx, 0);
+    Ok(match C::synth_inst_mvar_core(chk, probe)? {
+        InstSynth::Assigned => (InstSynth::Assigned, Some(inst(chk, probe))),
+        r => (r, None),
+    })
+}
+
 /// Meta's `TransparencyMode`, in its order (`TransparencyMode.lt`: `none < reducible < instances
 /// < implicit < default < all`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2402,6 +2422,14 @@ pub trait ArenaCtx: ReduceCtx {
     /// keeps the default, which is it.
     fn synth_inst_mvar(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
         Self::synth_pending(chk, m)
+    }
+
+    /// The instance `synthesizeInstMVarCore` synthesizes for the type of the instance metavariable
+    /// `m`, already assigned (its caller unifies the two), without assigning `m`. The default
+    /// searches through a fresh metavariable of that type, one more than Lean's `mvarCounter`
+    /// counts.
+    fn synth_inst_value(chk: &mut Checker<'_, Self>, m: ExprId) -> R<(InstSynth, Option<ExprId>)> {
+        default_synth_inst_value(chk, m)
     }
 
     /// [`ArenaCtx::synth_inst_mvar`] with what Lean's search answered ([`InstSynth`]). The default

@@ -685,6 +685,17 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
+    fn synth_inst_value(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        m: ExprId,
+    ) -> slean_kernel::R<(slean_meta_arena::InstSynth, Option<ExprId>)> {
+        if chk.ctx.synth.is_some() {
+            slean_meta_arena::synth::synth_inst_value(chk, m)
+        } else {
+            slean_meta_arena::default_synth_inst_value(chk, m)
+        }
+    }
+
     fn synth_inst_mvar_core(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         m: ExprId,

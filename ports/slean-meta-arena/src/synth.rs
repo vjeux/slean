@@ -2362,6 +2362,34 @@ pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<b
     synth_mvar(chk, m, false)
 }
 
+/// `synthesizeInstMVarCore`'s `trySynthInstance` on the type of the instance metavariable `m`,
+/// already assigned: the answer, which the caller unifies with `m`'s value. No metavariable is made
+/// for it (Lean's `mvarCounter` counts each one: Mathlib's `TermCongr` holes record it).
+pub fn synth_inst_value<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+) -> R<(crate::InstSynth, Option<ExprId>)> {
+    use crate::InstSynth;
+    if chk.ctx.mctx().decl(m).is_none() {
+        C::decode_mvar(chk, m);
+    }
+    let Some(d) = chk.ctx.mctx().decl(m) else {
+        return decline("synthesizeInstMVarCore: a metavariable the question did not decode");
+    };
+    let (ty, scope, lctx) = (d.ty, d.scope.clone(), d.lctx.clone());
+    let ty = inst(chk, ty);
+    if is_class(chk, ty)?.is_none() {
+        return Ok((InstSynth::Failed, None));
+    }
+    Ok(
+        match try_synth_instance(chk, ty, Some(&scope), Some(lctx), false)? {
+            None => (InstSynth::Stuck, None),
+            Some(None) => (InstSynth::Failed, None),
+            Some(Some(v)) => (InstSynth::Assigned, Some(v)),
+        },
+    )
+}
+
 /// [`synth_inst_mvar`] with what `synthesizeInstMVarCore`'s `trySynthInstance` answered: an
 /// instance (assigned), `.undef` (a stuck search: `false`, tried again later), or `.none` (no
 /// instance: Lean's `failed to synthesize` error).

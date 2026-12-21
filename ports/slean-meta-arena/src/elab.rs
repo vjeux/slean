@@ -3077,13 +3077,9 @@ fn try_synthesize_inst_at<C: ArenaCtx>(
         return Ok(false);
     }
     let cp = chk.ctx.mctx().checkpoint();
-    let probe =
-        chk.ctx
-            .mctx_mut()
-            .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, d.lctx, 0);
-    if C::synth_inst_mvar(chk, probe)? && unassigned_target_mvar(chk, probe).is_none() {
+    if let (crate::InstSynth::Assigned, Some(val)) = C::synth_inst_value(chk, m)? {
         let old_val = inst(chk, m);
-        let val = inst(chk, probe);
+        let val = inst(chk, val);
         if defeq::is_def_eq(chk, old_val, val)? {
             es.inst_resolved[i] = true;
             es.pending_done.insert(m);
