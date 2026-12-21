@@ -34,33 +34,6 @@ crate::static_name! {
 /// `Simp.State.cache`'s index, and `SMap`'s fields (`map₁`, `map₂`, the byte `stage₁`).
 const STATE_CACHE: usize = 0;
 
-/// `withPreservedCache x`: the cache switched to stage 2 while `x` runs, its `map₂` and `stage₁`
-/// put back afterwards (whatever happens).
-fn with_preserved_cache<T>(m: &mut SimpM<'_>, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
-    let (saved_map2, saved_stage1) = m.with_simp_state(|s| {
-        let c = s.cache().ctor().expect("SMap: a constructor");
-        (c.field(1).clone(), c.u8(0))
-    });
-    m.modify_simp_state(|s| {
-        set_cache(s, |c| {
-            let cc = c.ctor().expect("SMap: a constructor");
-            Obj::new_ctor(0, [cc.field(0).clone(), cc.field(1).clone()], 1)
-                .u8(0, 0)
-                .finish()
-        })
-    });
-    let r = f(m);
-    m.modify_simp_state(|s| {
-        set_cache(s, |c| {
-            let cc = c.ctor().expect("SMap: a constructor");
-            Obj::new_ctor(0, [cc.field(0).clone(), saved_map2], 1)
-                .u8(0, saved_stage1)
-                .finish()
-        })
-    });
-    r
-}
-
 fn set_cache(s: State, f: impl FnOnce(&Obj) -> Obj) -> State {
     let mut o = s.into_obj();
     {
@@ -493,18 +466,7 @@ pub fn mk_seval_context(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
-    /// `withPreservedCache x`.
-    #[lean_obj::lean_export("Lean.Meta.Simp.withPreservedCache", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn with_preserved_cache_e(m: &mut SimpM<'_>, x: Obj) -> R<Obj> {
-        super::with_preserved_cache(m, |m| {
-            lean_obj::closure::Closure::cast_ref(&x)
-                .call(m, Vec::new())
-                .map_err(Exception::from_obj)
-        })
-    }
-
     /// `andThen f g e` with `f`, `g` Lean simprocs.
-    #[lean_obj::lean_export("Lean.Meta.Simp.andThen", monad = MetaSimpM, boxed)]
     pub fn and_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<Step> {
         let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<Step> {
             lean_obj::closure::Closure::cast_ref(p)
@@ -515,7 +477,6 @@ pub mod exports {
         super::and_then(m, &e, |m, e| call(m, &f, e), |m, e| call(m, &g, e))
     }
     /// `dandThen f g e` with `f`, `g` Lean dsimprocs.
-    #[lean_obj::lean_export("Lean.Meta.Simp.dandThen", monad = MetaSimpM, boxed)]
     pub fn dand_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<TransformStep> {
         let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<TransformStep> {
             lean_obj::closure::Closure::cast_ref(p)
@@ -526,18 +487,6 @@ pub mod exports {
         super::dand_then(m, &e, |m, e| call(m, &f, e), |m, e| call(m, &g, e))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeEqnThmHypothesis?.go?",
-        boxed
-    )]
-    pub fn discharge_eqn_thm_hypothesis_go_q(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-    ) -> R<lean_types::Option<MVarId>> {
-        Ok(lean_types::Option::from_option(
-            super::discharge_eqn_thm_hypothesis_go_q(m, mvar_id)?,
-        ))
-    }
     #[lean_obj::lean_export("Lean.Meta.Simp.dischargeEqnThmHypothesis?", boxed)]
     pub fn discharge_eqn_thm_hypothesis_q(
         m: &mut MetaM<'_>,
@@ -568,13 +517,11 @@ pub mod exports {
     ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
         super::mk_default_methods(m)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.mkSEvalMethods", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn mk_seval_methods(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
         super::mk_seval_methods(m)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.mkSEvalContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn mk_seval_context(
         m: &mut MetaM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -669,13 +616,11 @@ pub mod exports {
         simp_native::apply_op(m, p)
     }
     /// `simpMatchCore matcherName e`: the native engine's step ([`native_step`]).
-    #[lean_obj::lean_export("Lean.Meta.Simp.simpMatchCore", monad = MetaSimpM, boxed)]
     pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: Name, e: Expr) -> St {
         let op = crate::meta::whnf_shadow::simp_native::Op::SimpMatchCore(matcher_name);
         native_step(m, &e, op)
     }
     /// `simpMatchDiscrs? info e`: the native engine's step ([`native_step`]).
-    #[lean_obj::lean_export("Lean.Meta.Simp.simpMatchDiscrs?", monad = MetaSimpM, boxed)]
     pub fn simp_match_discrs_q(
         m: &mut SimpM<'_>,
         info: lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
@@ -690,11 +635,9 @@ pub mod exports {
         };
         native_step(m, &e, op)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.simpGround", monad = MetaSimpM, boxed)]
     pub fn simp_ground(m: &mut SimpM<'_>, e: Expr) -> St {
         super::simp_ground(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Simp.seval", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn seval(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::seval(m, &e)
     }
@@ -732,16 +675,10 @@ pub mod exports {
         native_step(m, e.borrow(), op)
     }
     /// `dischargeRfl e`: the native engine's step ([`native_step`]).
-    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeRfl", monad = MetaSimpM, boxed)]
     pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
         let op = crate::meta::whnf_shadow::simp_native::Op::DischargeRfl;
         native_step(m, &e, op)
     }
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.isEqnThmHypothesis",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
     pub fn is_eqn_thm_hypothesis(e: impl std::borrow::Borrow<Expr>) -> bool {
         super::is_eqn_thm_hypothesis(e.borrow())
     }
