@@ -361,15 +361,30 @@ fn by_memory() -> usize {
     mem_total_mib().map_or(usize::MAX, |m| (m / 4096).max(1) as usize)
 }
 
-/// The anonymous memory (MiB) past which a worker retires after an answer: half the machine's
-/// memory shared among the `workers`, at least 4 GiB (a worker holds up to [`AT_ONCE`] modules'
-/// sessions and what ended sessions left, spec 044 OQ2); `SLEAN_TUNE=lake-worker-rss-mib`
-/// overrides it.
-pub fn rss_budget_mib(workers: usize) -> u64 {
-    slean_base::tune::<u64>("lake-worker-rss-mib").unwrap_or_else(|| {
-        let share = mem_total_mib().map_or(u64::MAX, |m| m / 2 / workers.max(1) as u64);
-        share.max(4096)
-    })
+/// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
+/// when less), at least 4 GiB, shared by the Lake process's own sessions and its workers. A module
+/// runs as a session of the Lake process while the two hold less ([`build_anon_mib`]); a worker
+/// gets, as it starts, what they leave ([`worker_budget_mib`]). Each had half the machine before:
+/// a Lake process grown to its half started workers budgeted for the other half, and filled the
+/// machine (an OpenAI BSD build: 140 GiB resident and 98 GiB swapped out on a 313 GiB host).
+pub fn build_budget_mib() -> u64 {
+    mem_total_mib().map_or(u64::MAX, |m| m / 2).max(4096)
+}
+
+/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and its
+/// live workers hold.
+pub fn build_anon_mib() -> u64 {
+    slean_base::mem::process_anon_mib(None).unwrap_or(0) + muxed::workers_anon_mib()
+}
+
+/// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
+/// answer: what the build's `budget` leaves past what is `held` (the Lake process and the live
+/// workers), shared among the `slots` workers left to start, at least 4 GiB (a worker holds up to
+/// [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
+/// `SLEAN_TUNE=lake-worker-rss-mib` sets it.
+pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
+    slean_base::tune::<u64>("lake-worker-rss-mib")
+        .unwrap_or_else(|| (budget.saturating_sub(held) / slots.max(1) as u64).max(4096))
 }
 
 /// The machine's memory in MiB (`MemTotal`, or the process's cgroup limit when less).
@@ -485,6 +500,8 @@ mod muxed {
 
     struct Muxed {
         child: Mutex<Child>,
+        /// The worker's process id (its memory read from its /proc status, spec 044 FR35).
+        pid: u32,
         stdin: Mutex<Option<ChildStdin>>,
         /// The requests sent and not answered yet, each with where its answer goes.
         pending: Mutex<HashMap<u64, mpsc::Sender<Exchange>>>,
@@ -571,6 +588,19 @@ mod muxed {
         ran
     }
 
+    /// The anonymous memory, resident or swapped out (MiB), the pool's live workers hold.
+    fn anon_of(pool: &Pool) -> u64 {
+        pool.workers
+            .iter()
+            .filter_map(|w| slean_base::mem::process_anon_mib(Some(w.pid)))
+            .sum()
+    }
+
+    /// [`anon_of`] the build's pool (spec 044 FR35).
+    pub(super) fn workers_anon_mib() -> u64 {
+        lock(&POOL).as_ref().map_or(0, anon_of)
+    }
+
     /// A worker with room for one more request, and the request's id.
     fn checkout(
         lean: &str,
@@ -609,7 +639,9 @@ mod muxed {
                 .filter(|w| !w.draining.load(Ordering::Acquire))
                 .count();
             if live < max_workers {
-                let budget = super::rss_budget_mib(max_workers);
+                let held = slean_base::mem::process_anon_mib(None).unwrap_or(0) + anon_of(pool);
+                let budget =
+                    super::worker_budget_mib(super::build_budget_mib(), held, max_workers - live);
                 match start(lean, env, budget, at_once) {
                     Some(w) => {
                         w.in_flight.fetch_add(1, Ordering::AcqRel);
@@ -679,6 +711,7 @@ mod muxed {
             return None;
         }
         let w = Arc::new(Muxed {
+            pid: child.id(),
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),
             pending: Mutex::new(HashMap::new()),

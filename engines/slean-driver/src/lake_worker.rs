@@ -390,9 +390,9 @@ fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
     Some((argv, std::path::PathBuf::from(cwd)))
 }
 
-/// The anonymous memory the worker holds, in MiB (`RssAnon` of /proc/self/status).
+/// The anonymous memory the worker holds, resident or swapped out, in MiB (spec 044 FR35).
 fn anon_rss_mib() -> Option<u64> {
-    status_kib("RssAnon").map(|kib| kib / 1024)
+    slean_base::mem::process_anon_mib(None)
 }
 
 /// The anonymous memory (MiB) past which the worker retires: the build's share, from its command line.
@@ -535,8 +535,9 @@ pub fn run_in_process(
         return None;
     }
     slean_lake::lake_main::ensure_in_process_frontend();
-    let budget = slean_lake::build::lake_workers::rss_budget_mib(1);
-    if status_kib("RssAnon").is_some_and(|k| k / 1024 > budget) {
+    // spec 044 FR35: the build's one budget, which the Lake process's sessions and its workers share
+    use slean_lake::build::lake_workers::{build_anon_mib, build_budget_mib};
+    if build_anon_mib() > build_budget_mib() {
         return None;
     }
     let cwd = std::env::current_dir().ok()?;
@@ -633,7 +634,7 @@ pub fn run_in_process(
     slean_base::logln!(
         "lake-worker",
         "in-process session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
-        status_kib("RssAnon").unwrap_or(0) / 1024
+        anon_rss_mib().unwrap_or(0)
     );
     Some(slean_lake::build::lake_workers::Ran {
         exit: exit as u32,

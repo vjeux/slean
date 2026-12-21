@@ -14,6 +14,24 @@ use std::sync::{Arc, Mutex};
 /// The process slots are the process's: the tests taking them run one at a time.
 static SLOTS_TAKEN: Mutex<()> = Mutex::new(());
 
+/// spec 044 FR35: the build has one memory budget, which the Lake process's own sessions and its
+/// workers share: a worker starting gets what the Lake process and the live workers leave of it,
+/// shared among the workers left to start, at least 4 GiB; the budget is half the machine's memory
+/// (its cgroup's limit when less).
+#[test]
+fn a_worker_gets_what_the_builds_budget_leaves() {
+    use lake_workers::{build_budget_mib, worker_budget_mib};
+    assert_eq!(worker_budget_mib(64_000, 40_000, 4), 6_000);
+    assert_eq!(
+        worker_budget_mib(64_000, 70_000, 4),
+        4_096,
+        "never below 4 GiB"
+    );
+    assert_eq!(worker_budget_mib(64_000, 0, 0), 64_000);
+    let total = slean_base::mem::total().map_or(u64::MAX, |b| b >> 20);
+    assert!(build_budget_mib() <= (total / 2).max(4096));
+}
+
 /// spec 031 FR115: a module's priority is the length of the longest chain of the build's modules
 /// importing it, itself included, as their headers' imports are recorded.
 #[test]
