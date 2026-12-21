@@ -19,6 +19,8 @@ struct Inner<K, I, T> {
     entries: HashMap<K, Entry<I, T>>,
     /// The values used last, at most `keep`, the most recent last.
     kept: VecDeque<Arc<T>>,
+    /// How many entries the last sweep of closed values left ([`Inner::sweep`]).
+    swept: usize,
 }
 
 struct Entry<I, T> {
@@ -50,18 +52,24 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
 
     /// The value of `key` whose files have the identity `id`: the one open, else the one being
     /// opened (waited for), else `open()`'s, run outside the cache's lock. An identity that
-    /// changed (a file rewritten) opens it again.
+    /// changed (a file rewritten) opens it again. What the cache lets go of (a value no longer
+    /// kept, an entry replaced) is released once the lock is not held: closing a value (a pack's
+    /// unmapping) under it made every other thread wait.
     pub(crate) fn get_or_open(
         &self,
         key: K,
         id: I,
         open: impl FnOnce() -> Result<T, String>,
     ) -> Result<Arc<T>, String> {
+        // Declared before the guards, so released after them.
+        let mut released: Vec<Arc<T>> = Vec::new();
+        let mut replaced: Vec<Entry<I, T>> = Vec::new();
         let slot = {
             let mut guard = self.lock();
             let inner = guard.get_or_insert_with(|| Inner {
                 entries: HashMap::new(),
                 kept: VecDeque::new(),
+                swept: 0,
             });
             let found = match inner.entries.get(&key) {
                 Some(e) if e.id == id => match &e.state {
@@ -72,19 +80,19 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
             };
             match found {
                 Some(Ok(v)) => {
-                    inner.keep(&v, self.keep);
+                    inner.keep(&v, self.keep, &mut released);
                     return Ok(v);
                 }
                 Some(Err(s)) => s,
                 None => {
                     let s: Slot<T> = Arc::new(OnceLock::new());
-                    inner.entries.insert(
+                    replaced.extend(inner.entries.insert(
                         key.clone(),
                         Entry {
                             id,
                             state: State::Opening(s.clone()),
                         },
-                    );
+                    ));
                     s
                 }
             }
@@ -99,33 +107,44 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
         {
             match &r {
                 Ok(v) => e.state = State::Open(Arc::downgrade(v)),
-                Err(_) => {
-                    inner.entries.remove(&key);
-                }
+                Err(_) => replaced.extend(inner.entries.remove(&key)),
             }
         }
         if let Ok(v) = &r {
-            inner.keep(v, self.keep);
+            inner.keep(v, self.keep, &mut released);
         }
-        inner.entries.retain(|_, e| match &e.state {
-            State::Open(w) => w.strong_count() > 0,
-            State::Opening(_) => true,
-        });
+        inner.sweep();
         r
     }
 }
 
 impl<K, I, T> Inner<K, I, T> {
-    /// Notes `v` used now: among the `keep` values kept open, the most recent.
-    fn keep(&mut self, v: &Arc<T>, keep: usize) {
+    /// Notes `v` used now: among the `keep` values kept open, the most recent; the value no longer
+    /// kept goes to `released`.
+    fn keep(&mut self, v: &Arc<T>, keep: usize, released: &mut Vec<Arc<T>>) {
         if keep == 0 {
             return;
         }
-        self.kept.retain(|k| !Arc::ptr_eq(k, v));
+        if let Some(i) = self.kept.iter().position(|k| Arc::ptr_eq(k, v)) {
+            released.extend(self.kept.remove(i));
+        }
         self.kept.push_back(v.clone());
         while self.kept.len() > keep {
-            self.kept.pop_front();
+            released.extend(self.kept.pop_front());
         }
+    }
+
+    /// Forgets the entries of values nothing holds any more, once the entries doubled since the
+    /// last sweep (at least 16): a sweep at every call scanned them all under the lock.
+    fn sweep(&mut self) {
+        if self.entries.len() < 2 * self.swept.max(16) {
+            return;
+        }
+        self.entries.retain(|_, e| match &e.state {
+            State::Open(w) => w.strong_count() > 0,
+            State::Opening(_) => true,
+        });
+        self.swept = self.entries.len();
     }
 }
 
@@ -223,5 +242,48 @@ mod tests {
         drop(none.get_or_open("a", 1, || open(1)).unwrap());
         drop(none.get_or_open("a", 1, || open(1)).unwrap());
         assert_eq!(opens.load(Ordering::SeqCst), 6, "kept while held only");
+    }
+
+    /// A value that opens another through the same cache as it closes, as a test of where the
+    /// cache releases what it lets go of.
+    struct Reopens(&'static OpenCache<u32, u8, Reopens>, u32);
+
+    impl Drop for Reopens {
+        fn drop(&mut self) {
+            if self.1 < 3 {
+                let k = self.1 + 100;
+                drop(self.0.get_or_open(k, 1, || Ok(Reopens(self.0, k))));
+            }
+        }
+    }
+
+    /// spec 015 FR55: what the cache lets go of is released outside its lock: a value no longer
+    /// kept whose closing uses the cache closes (it waited for the lock it was dropped under).
+    #[test]
+    fn a_value_let_go_of_closes_outside_the_lock() {
+        static CACHE: OpenCache<u32, u8, Reopens> = OpenCache::new(1);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for k in 0..3 {
+                drop(CACHE.get_or_open(k, 1, || Ok(Reopens(&CACHE, k))).unwrap());
+            }
+            tx.send(()).unwrap();
+        });
+        assert!(
+            rx.recv_timeout(Duration::from_secs(10)).is_ok(),
+            "the values let go of closed"
+        );
+    }
+
+    /// spec 015 FR55: the entries of values nothing holds are forgotten, so the cache's map does
+    /// not grow with every file ever opened, without scanning it at every call.
+    #[test]
+    fn entries_of_closed_values_are_forgotten() {
+        let cache: OpenCache<u32, u8, u32> = OpenCache::new(0);
+        for k in 0..1000 {
+            drop(cache.get_or_open(k, 1, || Ok(k)).unwrap());
+        }
+        let n = cache.lock().as_ref().unwrap().entries.len();
+        assert!(n < 64, "{n} entries for values nothing holds");
     }
 }
