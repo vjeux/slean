@@ -12,10 +12,15 @@
 //! that this kernel's own reductions found, so a check accepts and rejects what it did before.
 //!
 //! The kept term names constants and universe levels by their store ids, which every later
-//! check's overlay shares; ids of an overlay are never kept. A term is used only while its
-//! constant is the one it was ([`crate::EnvLoader::serial`]): Lean elaborates a constant once,
-//! in an environment that holds everything it depends on, and its environments never change, so
-//! the same constant means the same dependencies. The kept terms are bounded ([`MAX_NODES`]).
+//! check's overlay shares; ids of an overlay are never kept. A term is used only while what it
+//! was computed from is what it was (spec 014 FR77): its constant ([`crate::EnvLoader::serial`])
+//! and every constant of the file the check that kept it loaded
+//! ([`crate::EnvLoader::loaded_locals`]), each still the constant it was then. The imports'
+//! constants are the same in every environment of those imports (the loader's serial fixes them,
+//! and the known store a check uses holds one set of imports). The constant's own identity is
+//! not enough: two environments of the same imports can share one constant object whose value
+//! names a constant they hold differently (meta code builds such environments), and the value
+//! one computed would answer for the other. The kept terms are bounded ([`MAX_NODES`]).
 
 use super::Vk;
 use super::value::{BaseLevelId, BaseLevelsId, BaseNameId, Tag, V};
@@ -49,11 +54,13 @@ enum Node {
     Proj(BaseNameId, u32, u32),
 }
 
-/// A kept value: its term (the last node is the root) and the constant's serial.
+/// A kept value: its term (the last node is the root), the constant's serial, and the file's
+/// constants it may have been computed from with theirs (spec 014 FR77).
 #[derive(Clone, Debug)]
 struct Entry {
     nodes: Arc<[Node]>,
     serial: u64,
+    deps: Arc<[(BaseNameId, u64)]>,
 }
 
 /// Why a value was not read back.
@@ -160,7 +167,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.closed.enabled {
             return;
         }
-        for noted in std::mem::take(&mut self.closed_noted) {
+        let noted = std::mem::take(&mut self.closed_noted);
+        if noted.is_empty() {
+            return;
+        }
+        // What the noted values may have been computed from, besides their constants and the
+        // imports (spec 014 FR77): none of them is kept when the loader cannot say.
+        let Some(deps) = self.closed_deps() else {
+            return;
+        };
+        for noted in noted {
             let key = (noted.name, noted.levels);
             if self.closed.entries.contains_key(&key) {
                 continue;
@@ -187,6 +203,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         Entry {
                             nodes: nodes.into(),
                             serial,
+                            deps: deps.clone(),
                         },
                     );
                 }
@@ -196,6 +213,35 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
         }
+    }
+
+    /// The constants of the file this check loaded, with their serials, as the kept values'
+    /// dependencies (spec 014 FR77): `None` when the loader cannot vouch for one of them or one
+    /// is named by an id of the overlay. Without a loader, the environment is the worker's, the
+    /// same for its life: nothing else to check.
+    fn closed_deps(&self) -> Option<Arc<[(BaseNameId, u64)]>> {
+        if !L::LOADS {
+            return Some(Arc::from([]));
+        }
+        let locals = self.loading?.loader().loaded_locals()?;
+        let mut deps = Vec::with_capacity(locals.len());
+        for (n, s) in locals {
+            deps.push((BaseNameId::new(n)?, s));
+        }
+        deps.sort_unstable_by_key(|&(n, s)| (n.get().0, s));
+        deps.dedup();
+        Some(deps.into())
+    }
+
+    /// Whether the kept value's dependency `d`, of serial `s` when it was kept, is still that
+    /// constant in this check's environment (spec 014 FR77): asked of the loader without
+    /// loading it, and never for one of the check's own constants.
+    fn closed_dep_holds(&self, d: BaseNameId, s: u64) -> bool {
+        let raw = d.get();
+        !self.own_consts.contains_key(&raw)
+            && self
+                .loading
+                .is_some_and(|l| l.loader().holds(raw, s, &self.st))
     }
 
     /// The kept value of constant `c` at levels `ls`, evaluated: `None` when none is kept for
@@ -209,12 +255,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(entry) = self.closed.entries.get(&key) else {
             return Ok(None);
         };
-        if self.closed_serial(c) != Some(entry.serial) {
+        let (nodes, deps, serial) = (entry.nodes.clone(), entry.deps.clone(), entry.serial);
+        let current = self.closed_serial(c) == Some(serial)
+            && deps.iter().all(|&(d, s)| self.closed_dep_holds(d, s));
+        if !current {
             let entry = self.closed.entries.remove(&key).expect("present");
             self.closed.nodes -= entry.nodes.len();
             return Ok(None);
         }
-        let nodes = entry.nodes.clone();
         self.closed.hits += 1;
         let e = self.rebuild(&nodes);
         Ok(Some(self.eval(

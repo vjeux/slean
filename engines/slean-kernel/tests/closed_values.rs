@@ -32,6 +32,11 @@ impl EnvLoader for Serving<'_> {
     fn serial(&self, name: NameId) -> Option<u64> {
         self.env.get(name).map(|_| self.serial.get())
     }
+
+    /// The environment's constants are all imported ones: none of the file's.
+    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
+        Some(Vec::new())
+    }
 }
 
 /// What a check did: its verdict, and the buffers' kept values and the unfoldings they
@@ -198,4 +203,139 @@ fn set_keep_closed_values_gates_recording() {
     assert_eq!(buffers.closed_values(), (0, 0));
     buffers.set_keep_closed_values(true);
     assert_eq!(buffers.closed_values(), (0, 0));
+}
+
+/// Two environments of the same imports that hold `N.sub` differently, `ge` (whose value takes
+/// `N.sub`) being the same object in both: `ge`'s serial is the same in both, `N.sub`'s is not.
+/// The loader vouches for both as the file's constants, as the kernel's loader does for
+/// constants an environment of the file holds.
+struct TwoEnvs {
+    /// The environment of the current check (0 or 1).
+    env: Cell<usize>,
+    /// The file's constants, with their serials in each environment.
+    locals: Vec<(NameId, [u64; 2])>,
+}
+
+impl EnvLoader for TwoEnvs {
+    fn load(&self, _: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
+        Ok(None)
+    }
+
+    fn serial(&self, name: NameId) -> Option<u64> {
+        let local = self.locals.iter().find(|(n, _)| *n == name);
+        Some(local.map_or(0, |(_, s)| s[self.env.get()]))
+    }
+
+    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
+        Some(
+            self.locals
+                .iter()
+                .map(|&(n, s)| (n, s[self.env.get()]))
+                .collect(),
+        )
+    }
+
+    fn holds(&self, name: NameId, serial: u64, _: &Local<'_>) -> bool {
+        self.serial(name) == Some(serial)
+    }
+}
+
+/// spec 014 FR77: a kept value is used only while every constant of the file it may have been
+/// computed from is still the one it was, not only its own constant. Environment B holds `N.sub`
+/// as `N.add`, so `ge` is 3201 there and `t1 : Eq' (N.pred ge) N.z` is false, while `ge` itself is
+/// the same object in both environments. The value environment A kept for `ge` (1) is not used
+/// in B: B rejects `t1`, and A, checked after, computes `ge` again and uses its value from then.
+#[test]
+fn a_kept_value_follows_the_constants_it_was_computed_from() {
+    let r = std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(|| {
+            let ex =
+                slean_olean::ndjson::read_bytes(EXPORT.as_bytes(), 1).expect("read the export");
+            let name = |n: NameId| ex.store.name_to_string(n);
+            let decl_name = |d: &ExportDecl| match d {
+                ExportDecl::Constant(c) => name(c.name()),
+                _ => String::new(),
+            };
+            let (theorems, rest): (Vec<_>, Vec<_>) = ex
+                .decls
+                .iter()
+                .cloned()
+                .partition(|d| matches!(decl_name(d).as_str(), "t1" | "t2"));
+            let built = slean_kernel::build_env(&ex.store, &rest).expect("the environment");
+            let defn = |n: &str| {
+                built.iter().find_map(|e| match &e.info {
+                    ConstantInfo::Defn(d) if name(d.cval.name) == n => Some(d.clone()),
+                    _ => None,
+                })
+            };
+            let add = defn("N.add").expect("N.add");
+            let (sub, ge) = (defn("N.sub").expect("N.sub"), defn("ge").expect("ge"));
+            let mut envs = [Env::new(), Env::new()];
+            for e in built.iter() {
+                envs[0].add(e.info.clone(), 0);
+                let mut info = e.info.clone();
+                if let ConstantInfo::Defn(d) = &mut info
+                    && d.cval.name == sub.cval.name
+                {
+                    d.value = add.value;
+                }
+                envs[1].add(info, 0);
+            }
+            let loading = Loading::new(TwoEnvs {
+                env: Cell::new(0),
+                locals: vec![(ge.cval.name, [5, 5]), (sub.cval.name, [1, 2])],
+            });
+            let mut buffers = Buffers::small();
+            buffers.keep_closed_values();
+            let mut out = Vec::new();
+            for (at, thm) in [(0, "t1"), (1, "t1"), (0, "t2"), (0, "t1")] {
+                loading.loader().env.set(at);
+                let d = theorems
+                    .iter()
+                    .find(|d| decl_name(d) == thm)
+                    .expect("theorem");
+                let mut w = Worker::<true, false, TwoEnvs>::with_loader(
+                    &ex.store, &envs[at], buffers, &loading,
+                );
+                w.set_stack_room(256 << 20);
+                let r = w.check_decoded(|_| vec![d.clone(), d.clone()]);
+                buffers = w.into_buffers();
+                let (kept, hits) = buffers.closed_values();
+                out.push(Outcome {
+                    ok: r.is_ok(),
+                    kept,
+                    hits,
+                });
+            }
+            out
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
+    assert_eq!(
+        r,
+        [
+            Outcome {
+                ok: true,
+                kept: 1,
+                hits: 0
+            },
+            Outcome {
+                ok: false,
+                kept: 0,
+                hits: 0
+            },
+            Outcome {
+                ok: true,
+                kept: 1,
+                hits: 0
+            },
+            Outcome {
+                ok: true,
+                kept: 1,
+                hits: 1
+            },
+        ]
+    );
 }

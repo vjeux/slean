@@ -1204,6 +1204,9 @@ struct Loader<'e> {
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
     /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
     fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+    /// This file's constants loaded (and those whose values were), with the objects they were
+    /// decoded from.
+    locals_loaded: std::cell::RefCell<Vec<(NameId, Obj)>>,
 }
 
 impl Loader<'_> {
@@ -1241,6 +1244,7 @@ impl<'e> Loader<'e> {
             values: Default::default(),
             asked: Default::default(),
             fallback: None,
+            locals_loaded: Default::default(),
         }
     }
 }
@@ -1368,6 +1372,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(ci.obj())
         {
+            self.locals_loaded
+                .borrow_mut()
+                .push((name, ci.obj().clone()));
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
@@ -1383,7 +1390,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Err(why.into());
         }
         if local_const {
-            self.fresh.borrow_mut().push((n.into_obj(), ci.into_obj()));
+            let ci = ci.into_obj();
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+            self.fresh.borrow_mut().push((n.into_obj(), ci));
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
@@ -1409,6 +1418,37 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             .map(|_| 0)
     }
 
+    /// spec 014 FR77: this file's constants the check loaded, each with the serial of the object
+    /// the store held for it; `None` when one was decoded afresh (no serial: another branch's or
+    /// an edit's, or one held nowhere yet).
+    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
+        let vouched = self.vouched.borrow();
+        self.locals_loaded
+            .borrow()
+            .iter()
+            .map(|(n, _)| vouched.get(n).map(|&s| (*n, s)))
+            .collect()
+    }
+
+    /// spec 014 FR77: whether the environment's constant `name` is the object the store holds
+    /// under `serial`: the one this check loaded, or else the one Lean's environment has now,
+    /// looked up without decoding it.
+    fn holds(&self, name: NameId, serial: u64, local: &slean_term::Local<'_>) -> bool {
+        if name == NameId::ANONYMOUS || self.skip.contains(&name) {
+            return false;
+        }
+        if let Some(&s) = self.vouched.borrow().get(&name) {
+            return s == serial;
+        }
+        let (Some((o, _)), Some(&s)) = (self.held.get(&name), self.serials.get(&name)) else {
+            return false;
+        };
+        s == serial
+            && self
+                .find(&lean_name(name, local, self.names))
+                .is_some_and(|ci| o.get().ptr_eq(ci.obj()))
+    }
+
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
@@ -1427,7 +1467,12 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
-        self.asked.borrow_mut().push((n.into_obj(), ci.into_obj()));
+        let local_const = !self.env.is_imported_const(&n, &ci);
+        let ci = ci.into_obj();
+        if local_const {
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+        }
+        self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
     }
 }

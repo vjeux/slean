@@ -37,6 +37,23 @@ pub trait EnvLoader {
         let _ = name;
         None
     }
+    /// The constants of the file the current check loaded (its imports' excepted, which
+    /// [`EnvLoader::serial`] fixes for the process), each with its [`EnvLoader::serial`]: what a
+    /// value the check keeps for later ones may have been computed from, besides the constant
+    /// itself (spec 014 FR23, FR77). A later check uses the value only while every one of them is
+    /// still the constant it was. `None` (the default) when the loader cannot vouch for one of
+    /// them: nothing the check found is carried to a later check.
+    fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
+        None
+    }
+    /// Whether constant `name` of the current check's environment is still the one
+    /// [`EnvLoader::loaded_locals`] gave `serial` for in an earlier check, asked without loading
+    /// it (spec 014 FR77): a kept value's dependency the current check has not needed yet. Names
+    /// are read in `local` (the worker's overlay). The default: never.
+    fn holds(&self, name: NameId, serial: u64, local: &Local<'_>) -> bool {
+        let _ = (name, serial, local);
+        false
+    }
 }
 
 /// Loads nothing: the environment holds every constant (`slean check`, the arena,
