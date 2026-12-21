@@ -209,6 +209,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // Natural number operations reduce natively on literals.
             return Ok(Hot::Never);
         }
+        self.ensure_const(c)?;
         let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
             return Ok(Hot::Never);
         };
@@ -308,6 +309,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let Some((s, induct, ls)) = split else {
             return Ok(self.dnode(leaf));
         };
+        self.ensure_const(induct)?;
         let Some(ConstantInfo::Induct(ind)) = self.decl(induct) else {
             return Ok(self.dnode(leaf));
         };
@@ -324,6 +326,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let mut bs: smallvec::SmallVec<[Branch; 8]> = smallvec::SmallVec::new();
         for &ctor in &ind.ctors {
+            self.ensure_const(ctor)?;
             let Some(ConstantInfo::Ctor(cv)) = self.decl(ctor) else {
                 return Ok(self.dnode(leaf));
             };
@@ -380,6 +383,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let hn = self.node(h);
             r = match hn.tag {
                 Tag::Const => {
+                    self.ensure_const(NameId(hn.a))?;
                     let Some(ConstantInfo::Rec(rec)) = self.decl(NameId(hn.a)) else {
                         return Ok(None);
                     };
