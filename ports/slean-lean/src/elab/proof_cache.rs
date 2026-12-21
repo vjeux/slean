@@ -1995,6 +1995,9 @@ pub struct Probe {
     body_key: Option<StxKey>,
     /// spec 017 FR48: the command is recorded: the entry holds its reads.
     recorded: bool,
+    /// The key a run that records nothing gives the body (by the text before the declaration),
+    /// which a recording language server reads too.
+    text_key: Option<Key>,
 }
 
 /// The last kernel pre-check's scratch-environment and check times (microseconds), for the log's
@@ -2221,18 +2224,30 @@ fn probe_or_miss(
         scope.extend_from_slice(text);
         scope.extend_from_slice(&imports.to_le_bytes());
         scope.extend_from_slice(&binary_fp().to_le_bytes());
-        if recorded {
-            scope.push(1);
-        } else {
-            scope.push(0);
-            let before = src.get(..usize::try_from(s).ok()?)?;
-            scope.extend_from_slice(blake3::hash(before).as_bytes());
-        }
-        scope
+        let mut by_text = scope.clone();
+        by_text.push(0);
+        let before = src.get(..usize::try_from(s).ok()?)?;
+        by_text.extend_from_slice(blake3::hash(before).as_bytes());
+        let mut by_reads = scope;
+        by_reads.push(1);
+        (by_reads, by_text)
     };
     // The whole declaration (its header, attributes and doc comment with the body): the
     // command's linters see all of it.
-    let key = key(&closed_ty, decl_stx, &scope)?;
+    let (by_reads, by_text) = scope;
+    // spec 017 FR48, spec 031 FR99: the language server records its commands from a file's opening,
+    // but the entries it reads are written by builds, which record nothing and key theirs by the
+    // text before the declaration: it takes such an entry too, its hit then depending on that text.
+    let text_key = if recorded && read_only() {
+        key(&closed_ty, decl_stx, &by_text)
+    } else {
+        None
+    };
+    let key = key(
+        &closed_ty,
+        decl_stx,
+        if recorded { &by_reads } else { &by_text },
+    )?;
     let env_before = {
         use crate::core::rt::CoreOps as _;
         m.inner_mut().inner_mut().env()
@@ -2251,6 +2266,7 @@ fn probe_or_miss(
         origin,
         body_key: stx_key(stx),
         recorded,
+        text_key,
     })
 }
 
@@ -2276,9 +2292,16 @@ impl Probe {
         use crate::core::rt::CoreOps as _;
         use lean_types::expr_data::ExprDataApi as _;
         let start = Instant::now();
-        let Some(mut entry) = lookup(dir()?, &self.key) else {
-            log("miss", &self.decl, start.elapsed().as_micros());
-            return None;
+        let dir = dir()?;
+        let (mut entry, by_text) = match lookup(dir.clone(), &self.key) {
+            Some(e) => (e, false),
+            None => match self.text_key.as_ref().and_then(|k| lookup(dir, k)) {
+                Some(e) => (e, true),
+                None => {
+                    log("miss", &self.decl, start.elapsed().as_micros());
+                    return None;
+                }
+            },
         };
         let t_lookup = start.elapsed().as_micros();
         // spec 017 FR48: everything the stored elaboration read must read the same now (an
@@ -2301,9 +2324,14 @@ impl Probe {
             }
             return None;
         }
-        // The hit depends on them as the elaboration did (spec 031 FR88).
+        // The hit depends on them as the elaboration did (spec 031 FR88); one keyed by the text
+        // before the declaration depends on that text, which no recording compares (an edit
+        // anywhere else declines the language server's fast path for this command).
         for &(r, fp) in &entry.reads {
             slean_record::record(r, fp);
+        }
+        if by_text {
+            slean_record::record(slean_record::Read::Source, 0);
         }
         if entry.body.loose_bvar_range() as usize > self.fvars.len() {
             log("reject-shape", &self.decl, start.elapsed().as_micros());
