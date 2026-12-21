@@ -651,7 +651,22 @@ pub(crate) fn shadow_elab_term(
         Ok(None) => unreachable!("handled above"),
     };
     let native_snap = Snapshot::take(m, native_out, &b)?;
+    // `SavedState.restore` keeps Meta's caches (backtracking keeps what it learned), and the native
+    // run's answers there hold only with its own assignments: a type class answer the ported
+    // elaborator finds cached skips the `check result` its own resolution runs, which assigns the
+    // outer universe metavariables the answer implies (`synthInstance?`'s
+    // `allowLevelAssignments`). Std/Internal/ForIn/Lemmas.lean's `[IteratorLoop α Id Id]` kept
+    // `Id.{?u}`, generalized to `u_1`: "failed to synthesize ForIn Id (Iter γ) γ" and a kernel
+    // type mismatch. The ported elaborator starts from the caches the native one started from.
+    let cache0 = {
+        use lean_types::lean::meta::basic::StateApi as _;
+        s0.meta().meta().cache().clone()
+    };
     crate::elab::term::term_elab_m::saved_state_restore(m, s0, true)?;
+    {
+        use lean_types::lean::meta::basic::StateApi as _;
+        m.inner_mut().state().update(|st| st.with_cache(cache0));
+    }
     // `SavedState.restore` never takes the macro scope back (backtracking must not reuse one):
     // the ported elaborator starts from the scope the native one started from.
     m.inner_mut().inner_mut().state().update(|st| {
