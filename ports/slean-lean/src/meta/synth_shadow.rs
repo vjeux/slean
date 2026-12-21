@@ -84,8 +84,15 @@ pub(crate) struct SynthState {
     terms: usize,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
-    /// The nested resolutions' answers whose keys have metavariables (this question's only).
+    /// The nested resolutions' answers whose keys have metavariables (this resolution's only).
     nested_open: slean_meta_arena::FxHashMap<
+        slean_meta_arena::synth::NestedKey,
+        (Option<AbstractResult>, u8),
+    >,
+    /// The nested resolutions' answers whose keys mention the engine's own variables
+    /// ([`slean_meta_arena::synth::NestedTier::Telescope`]), from [`SynthSeed::nested_telescope`]
+    /// and back: kept across the question's resolutions.
+    nested_telescope: slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
         (Option<AbstractResult>, u8),
     >,
@@ -715,28 +722,33 @@ impl SynthHost for MetaCtx<'_> {
 
     fn nested_insert(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        closed: bool,
+        tier: slean_meta_arena::synth::NestedTier,
         key: slean_meta_arena::synth::NestedKey,
         v: (Option<AbstractResult>, u8),
     ) {
-        if closed && state(chk).tree.is_some() {
+        use slean_meta_arena::synth::NestedTier;
+        if tier == NestedTier::Closed && state(chk).tree.is_some() {
             state(chk).nested_new.push(key.clone());
         }
-        Self::nested_cache(chk, closed).insert(key, v);
+        Self::nested_cache(chk, tier).insert(key, v);
     }
 
     fn nested_cache<'c>(
         chk: &'c mut slean_meta_arena::Checker<'_, Self>,
-        closed: bool,
+        tier: slean_meta_arena::synth::NestedTier,
     ) -> &'c mut slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
         (Option<AbstractResult>, u8),
     > {
+        use slean_meta_arena::synth::NestedTier;
         let s = state(chk);
-        if closed && let Some(t) = s.tree.as_mut() {
-            return &mut t.memo.nested;
+        match tier {
+            NestedTier::Closed if s.tree.is_some() => {
+                &mut s.tree.as_mut().expect("a tree").memo.nested
+            }
+            NestedTier::Telescope => &mut s.nested_telescope,
+            _ => &mut s.nested_open,
         }
-        &mut s.nested_open
     }
 
     fn lean_cache_find(
@@ -968,6 +980,7 @@ pub(crate) fn native_main(
         terms: 0,
         max_size: opts.max_size,
         nested_open: Default::default(),
+        nested_telescope: Default::default(),
         nested_new: Vec::new(),
         lean: Some(lean_tiers),
         diag: diag_on,
@@ -1605,6 +1618,12 @@ pub(crate) struct SynthSeed {
     pub(crate) lean: Option<Box<LeanTiers>>,
     /// Deferred [`LeanTiers`] seed materialized only if `resolution_in` is actually entered.
     pub(crate) lazy_lean: Option<LazyLeanTiers>,
+    /// The nested answers keyed by the engine's own variables ([`SynthState::nested_telescope`]),
+    /// across the question's resolutions.
+    pub(crate) nested_telescope: slean_meta_arena::FxHashMap<
+        slean_meta_arena::synth::NestedKey,
+        (Option<AbstractResult>, u8),
+    >,
 }
 
 impl LeanTiers {
@@ -1782,6 +1801,7 @@ pub(super) fn with_base_synth<R>(
         terms: chk.st.num_local_exprs(),
         max_size: seed.opts.max_size,
         nested_open: Default::default(),
+        nested_telescope: std::mem::take(&mut seed.nested_telescope),
         nested_new: Vec::new(),
         lean: seed.lean.take(),
         diag: false,
@@ -1799,6 +1819,7 @@ pub(super) fn with_base_synth<R>(
             .as_ref()
             .and_then(|l| l.pending.last().map(|(k, _, _)| k.clone()));
         seed.lean = s.lean.take();
+        seed.nested_telescope = std::mem::take(&mut s.nested_telescope);
         if let Some(mut t) = s.tree {
             if let Some(k) = last_marker {
                 t.memo.marker = Some(k);
@@ -2077,6 +2098,7 @@ fn resolution_in<T>(
             terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
             nested_open: Default::default(),
+            nested_telescope: std::mem::take(&mut seed.nested_telescope),
             nested_new: Vec::new(),
             // Meta's cache, its entries kept across the question's resolutions.
             lean: seed.lean.take(),
@@ -2091,6 +2113,7 @@ fn resolution_in<T>(
         let r = k(chk);
         if let Some(mut s) = chk.ctx.synth.take() {
             seed.lean = s.lean.take();
+            seed.nested_telescope = std::mem::take(&mut s.nested_telescope);
             if let Some(t) = s.tree {
                 chk.ctx.synth_memo = Some(t.memo);
             }
