@@ -420,17 +420,6 @@ fn mk_fresh_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
     chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st)
 }
 
-/// A fresh free variable of a binder Meta opens (`mkFreshFVarId`, then `mkLocalDecl`): the
-/// checker's own variable, its name taken from the generator.
-fn mk_local_decl<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    name: NameId,
-    ty: ExprId,
-    bi: BinderInfo,
-) -> ExprId {
-    chk.mk_local_decl(name, ty, bi)
-}
-
 /// `e.headBeta`
 fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.st.expr(e).kind() != slean_term::ExprKind::App
@@ -608,15 +597,9 @@ fn telescope<C: ArenaCtx, T>(
         loop {
             if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
                 let d = chk.instantiate_rev(d, &fvars[j..]);
-                let x = mk_local_decl(chk, n, d, bi);
                 // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
                 // congruence hypotheses).
-                let idx = mctx(chk).next_name_idx();
-                mctx(chk).skip_name();
-                if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x))
-                {
-                    mctx(chk).fvar_ngen.insert(k, i);
-                }
+                let x = crate::fresh_local(chk, n, d, bi, None);
                 fvars.push(x);
                 t = b;
                 continue;
@@ -646,9 +629,8 @@ fn with_local_decl<C: SynthHost, T>(
     ty: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<T>,
 ) -> R<T> {
-    let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
     // `mkFreshFVarId`
-    mctx(chk).skip_name();
+    let x = crate::fresh_local(chk, name, ty, BinderInfo::Default, None);
     let before = C::local_instances(chk).len();
     let r = with_new_local_instances(chk, &[x], 0).and_then(|_| k(chk, x));
     C::local_instances(chk).truncate(before);
@@ -872,8 +854,7 @@ impl Abst {
                     user
                 };
                 // `mkFreshFVarId`
-                mctx(chk).skip_name();
-                let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
+                let x = crate::fresh_local(chk, name, ty, BinderInfo::Default, None);
                 self.emap.insert(e, x);
                 self.fvars.push(x);
                 self.mvars.push(e);

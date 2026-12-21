@@ -736,8 +736,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let d2 = instantiate_rev(chk, d2, &fvars);
         // `mkFreshFVarId` (a name of the generator); `lctx.mkLocalDecl fvarId n d₁` (default
         // binder info).
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, d1, BinderInfo::Default);
+        let x = crate::fresh_local(chk, n, d1, BinderInfo::Default, None);
         fvars.push(x);
         ds2.push(d2);
         e1 = b1;
