@@ -19,11 +19,14 @@ use crate::types::Decl;
 
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
-/// (spec 035 FR7, FR10).
+/// (spec 035 FR7, FR10). The file is mapped rather than read: its symbol tables are a small part
+/// of it, and every process loading an ahead-of-time library reads them (spec 015 FR18), a
+/// Mathlib-scale library's hundreds of megabytes included.
 pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let data = slean_olean::archive::map_readonly(path)
+        .ok_or_else(|| format!("{}: cannot be mapped", path.display()))?;
     let file = cranelift_object::object::File::parse(&*data)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     if file.format() == BinaryFormat::MachO {
