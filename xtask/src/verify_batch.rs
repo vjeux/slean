@@ -523,6 +523,32 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && mtook < std::time::Duration::from_secs(60),
         format!("{mres:?} in {mtook:?}"),
     );
+    // FR11: the limit leaves out what the header's import took: files importing Lean (more
+    // memory than the limit, its modules built from core.slean in the worker) pass under it.
+    let bdir = dir.join("memory-import");
+    std::fs::create_dir_all(&bdir).map_err(|e| e.to_string())?;
+    let importing = vec![
+        (
+            "import-a".to_string(),
+            "import Lean\ntheorem ia : 1 = 1 := rfl\n".to_string(),
+        ),
+        (
+            "import-b".to_string(),
+            "import Lean\ntheorem ib : 2 = 2 := rfl\n".to_string(),
+        ),
+    ];
+    let (bres, _, berr) = run_batch(
+        &slean,
+        &bdir,
+        &importing,
+        &["--memory-limit-mb", "400"],
+        None,
+    )?;
+    check(
+        "--memory-limit-mb leaves out the header's import".into(),
+        bres.len() == 2 && bres.iter().all(|r| r["ok"] == true) && berr.contains("1 worker(s)"),
+        format!("{bres:?}: {berr}"),
+    );
     // FR7: a wall-clock limit stops a file that runs past it, not the others.
     let tdir = dir.join("timeout");
     std::fs::create_dir_all(&tdir).map_err(|e| e.to_string())?;
@@ -550,6 +576,47 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && tres[1]["ok"] == true
             && took < std::time::Duration::from_secs(30),
         format!("{tres:?} in {took:?}"),
+    );
+    // FR7: a file past the limit whose elaboration checks for interrupts stops in place: the
+    // worker goes on with the files beside it and after it, one worker for the whole batch.
+    let idir = dir.join("interrupt");
+    std::fs::create_dir_all(&idir).map_err(|e| e.to_string())?;
+    let spinning = vec![
+        (
+            "spin".to_string(),
+            "partial def spin (n : Nat) : IO Nat := do\n  if ← IO.checkCanceled then return n\n  spin (n + 1)\n#eval spin 0\ntheorem after : 2 = 2 := rfl\n".to_string(),
+        ),
+        (
+            "beside".to_string(),
+            "theorem b : 3 = 3 := rfl\n".to_string(),
+        ),
+        (
+            "later".to_string(),
+            "theorem l : 4 = 4 := by decide\n".to_string(),
+        ),
+    ];
+    let t0 = Instant::now();
+    let (ires, _, ierr) = run_batch(
+        &slean,
+        &idir,
+        &spinning,
+        &["--timeout-ms", "2000", "--jobs", "1"],
+        None,
+    )?;
+    let took = t0.elapsed();
+    check(
+        "--timeout-ms interrupts the spinning file in place: one worker, the files after it ok"
+            .into(),
+        ires.len() == 3
+            && ires[0]["ok"] == false
+            && ires[0]["messages"][0]["text"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("timeout"))
+            && ires[1]["ok"] == true
+            && ires[2]["ok"] == true
+            && ierr.contains("1 worker(s)")
+            && took < std::time::Duration::from_secs(30),
+        format!("{ires:?} in {took:?}: {ierr}"),
     );
     // spec 017 FR48: the batch serves theorems from the proof-term cache and stores them there, as
     // a command-line run does: a second batch over the same file finds the first one's entry,

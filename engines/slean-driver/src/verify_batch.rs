@@ -37,15 +37,18 @@ JSON line per input, in input order:
 where ok means no error and no declaration using `sorry`. A summary goes to stderr.
 
   --jobs N        files elaborated at once (default: the machine's parallelism)
-  --timeout-ms T  fail a file still running after T ms (its worker is stopped; the others
-                  run again), on top of the `maxHeartbeats` limit
+  --timeout-ms T  fail a file still running after T ms (its elaboration is interrupted, its
+                  worker and the other files go on; a file that does not stop within the grace
+                  period after stops its worker, the others running again), on top of the
+                  `maxHeartbeats` limit
   --forbid-axioms a file whose declarations use an axiom beyond propext, Classical.choice and
                   Quot.sound (its `axioms`, always reported) is not ok
   --kernel-replay check each file's constants again with the kernel, from the imported
                   environment, whatever options or metaprograms added them (as leanchecker)
   --strict        --forbid-axioms and --kernel-replay
-  --memory-limit-mb M  stop a worker whose private memory goes over M MB; the file that took it
-                  there fails, the others run again (as for a crash)
+  --memory-limit-mb M  stop a worker whose private memory, beyond what its header's import
+                  took, goes over M MB; the file that took it there fails, the others run
+                  again (as for a crash)
   --out F         write the results to F instead of stdout";
 
 /// One input file.
@@ -75,6 +78,47 @@ static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::Atomic
 
 /// Worker processes started (one for the batch, more after a crash or a limit).
 static WORKERS: AtomicUsize = AtomicUsize::new(0);
+
+/// `--timeout-ms` in a worker, in ms (0: none): a file still running after it is interrupted in
+/// place (spec 033 FR7, [`watch_deadlines`]).
+static WORKER_TIMEOUT_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How long after its wall-clock limit a file interrupted in place may take to stop (its
+/// elaboration's next interrupt check, its tasks' end) before its worker is stopped (spec 033
+/// FR7): a quarter of the limit, at least 2 s.
+fn grace(timeout: std::time::Duration) -> std::time::Duration {
+    (timeout / 4).max(std::time::Duration::from_secs(2))
+}
+
+/// A worker's running files: each one's index among the worker's files, when it started, its
+/// session (whose interruption stops its elaboration and its tasks), and whether it was
+/// interrupted for running past the limit (spec 033 FR7).
+struct Running {
+    files: Vec<(usize, Instant, Arc<slean_rt::session::Session>, bool)>,
+}
+
+static RUNNING: Mutex<Running> = Mutex::new(Running { files: Vec::new() });
+
+/// spec 033 FR7: a worker's watch of its files' wall-clock limit: a file still running `timeout`
+/// after it started has its session interrupted (`IO.checkCanceled` true in its elaboration and
+/// its tasks), so that it stops at its next check and fails as a timeout, the worker going on with
+/// the other files.
+fn watch_deadlines(timeout: std::time::Duration) {
+    let _ = std::thread::Builder::new()
+        .name("verify-batch-deadlines".into())
+        .spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                let mut r = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+                for (_, started, session, late) in r.files.iter_mut() {
+                    if !*late && started.elapsed() >= timeout {
+                        session.interrupt();
+                        *late = true;
+                    }
+                }
+            }
+        });
+}
 
 /// How often a worker's memory is read against `--memory-limit-mb`.
 const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
@@ -197,6 +241,11 @@ fn run(args: &[String]) -> Result<i32, String> {
         // for a limit of 1, which a limit of 0 does not stop.
         #[cfg(unix)]
         let _ = nix::sys::resource::setrlimit(nix::sys::resource::Resource::RLIMIT_CORE, 1, 1);
+        // spec 033 FR7: the worker interrupts its own files past the limit.
+        if let Some(t) = timeout {
+            WORKER_TIMEOUT_MS.store(t.as_millis() as u64, Ordering::Relaxed);
+            watch_deadlines(t);
+        }
         run_here(snippets, jobs)?;
         return Ok(0);
     } else {
@@ -452,6 +501,12 @@ fn run_worker_once(
     let mut child = std::process::Command::new(exe)
         .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
         .args(
+            timeout
+                .map(|t| ["--timeout-ms".to_string(), t.as_millis().to_string()])
+                .into_iter()
+                .flatten(),
+        )
+        .args(
             FORBID_AXIOMS
                 .load(Ordering::Relaxed)
                 .then_some("--forbid-axioms"),
@@ -493,6 +548,8 @@ fn run_worker_once(
     });
     let (mut done, mut started, mut timed_out, mut killed) = (vec![], vec![], vec![], false);
     let (mut over_memory, mut last_memory_check) = (false, Instant::now());
+    // The worker's private memory once it imported its header (spec 033 FR11).
+    let mut imported_kb = 0u64;
     let mut running: Vec<(usize, Instant)> = vec![];
     loop {
         match rx.recv_timeout(std::time::Duration::from_millis(20)) {
@@ -506,6 +563,13 @@ fn run_worker_once(
                 if let Some(i) = v.get("start").and_then(Json::as_u64) {
                     started.push(i as usize);
                     running.push((i as usize, Instant::now()));
+                } else if let Some(kb) = v.get("imported").and_then(Json::as_u64) {
+                    imported_kb = kb;
+                } else if v.get("stop").is_some() {
+                    // spec 033 FR7: a file interrupted past the limit whose tasks did not end
+                    // within the grace period: the worker stops itself, its other files not
+                    // suspects.
+                    killed = true;
                 } else if let (Some(i), Some(r)) =
                     (v.get("done").and_then(Json::as_u64), v.get("result"))
                 {
@@ -516,12 +580,14 @@ fn run_worker_once(
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
+        // spec 033 FR7: the worker interrupts a file at the limit; one still running after the grace
+        // period (an elaboration that checks for no interrupt) stops the worker.
         if let Some(t) = timeout
             && !killed
         {
             let late: Vec<usize> = running
                 .iter()
-                .filter(|(_, s)| s.elapsed() >= t)
+                .filter(|(_, s)| s.elapsed() >= t + grace(t))
                 .map(|(k, _)| *k)
                 .collect();
             if !late.is_empty() {
@@ -531,13 +597,15 @@ fn run_worker_once(
             }
         }
         let limit_kb = MEMORY_LIMIT_KB.load(Ordering::Relaxed);
+        // (while files run: a header's import, which no file's memory is, is left out)
         if limit_kb > 0
             && !killed
             && !over_memory
+            && !running.is_empty()
             && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY
         {
             last_memory_check = Instant::now();
-            if rss_anon_kb(child.id()).is_some_and(|kb| kb > limit_kb) {
+            if rss_anon_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
                 let _ = child.kill();
                 over_memory = true;
             }
@@ -764,6 +832,11 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
                 break;
             }
             Ok(env) => {
+                // spec 033 FR11: what the header's import took, which the memory limit leaves
+                // out (a pack's modules are built in the worker's own memory, not mapped).
+                if let Some(kb) = rss_anon_kb(std::process::id()) {
+                    emit(&json!({"imported": kb}));
+                }
                 let m = group.len();
                 let work = Arc::new(Work {
                     snippets: group,
@@ -871,12 +944,53 @@ impl Work {
                 return;
             };
             emit(&json!({"start": self.ids[i]}));
+            // spec 033 FR7: each file in a session of its own, which the worker's watch interrupts
+            // (with the tasks the file starts) once it runs past the limit.
+            let session = slean_rt::session::Session::new();
+            let started = Instant::now();
+            RUNNING
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .files
+                .push((self.ids[i], started, session.clone(), false));
             // spec 006 FR13: each file in its own elaboration session, so that it starts with none
             // of the last file's memos on this thread.
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                slean_lean::session::ElabSession::run(|| self.check(i, s))
-            }))
-            .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+            let r = session
+                .run(|| {
+                    // (the batch elaboration's flags are the session's own: spec 017 FR48's hits
+                    // and stores, spec 023 FR8's elided info trees, as in the worker's own)
+                    let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
+                    slean_lean::session::ElabSession::run(|| self.check(i, s))
+                })
+                .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+            let late = {
+                let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+                let at = running.files.iter().position(|f| f.0 == self.ids[i]);
+                at.is_some_and(|k| running.files.remove(k).3)
+            };
+            let r = if late {
+                let timeout =
+                    std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
+                let r = timeout_failure(&s.id, Some(timeout));
+                // Its tasks, interrupted with it, end before the worker goes on; one that does
+                // not stops the worker (a late task's writes are no other file's).
+                if !session.wait_tasks(grace(timeout)) {
+                    emit(&json!({"done": self.ids[i], "result": r}));
+                    emit(&json!({"stop": true}));
+                    std::process::exit(0);
+                }
+                r
+            } else if let Some(code) = session.exit_code() {
+                // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails
+                // as a crash, its session ended and the worker going on.
+                failure(
+                    &s.id,
+                    &format!("the checker crashed on this file (exit status: {code})"),
+                    ms(started),
+                )
+            } else {
+                r
+            };
             emit(&json!({"done": self.ids[i], "result": r}));
             self.results.lock().expect("results")[i] = Some(r);
         }
