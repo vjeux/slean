@@ -4133,7 +4133,9 @@ fn matcher_body(
 
 /// Native `Lean.Meta.whnf` / `Lean.Meta.whnfCore` (Stage 5C): runs `slean-meta-arena`'s
 /// `Checker::whnf` / `Checker::whnf_core` on `Persist`'s persistent overlay (with `lazy_fvars`
-/// and zero-alloc return when unchanged).
+/// and zero-alloc return when unchanged). A question the engine declines throws Lean's exception
+/// its effects hold (`maxRecDepth`, `maxHeartbeats`, an interruption, `Unknown constant`), else is
+/// `none`: the caller's Obj engine (`meta/whnf.rs`) answers.
 pub fn whnf_native(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -4178,15 +4180,24 @@ pub fn whnf_native(
             advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
             crate::meta::basic_misc::throw_is_def_eq_stuck()
         }
-        Some(Promotion::Fallback(_)) => {
-            flush_native_effects(m, eff)?;
-            Ok(None)
-        }
         _ => {
             flush_native_effects(m, eff)?;
             Ok(None)
         }
     }
+}
+
+/// Why a native question was never asked: its input could not be decoded onto the arena.
+const UNASKED: &str = "its input is not a term the arena decodes";
+
+/// spec 027 FR20: what a native `isDefEq` question the engine declined throws once its effects
+/// threw nothing of Lean's: an internal error. The Obj engine that answered such questions is
+/// deleted (Stage 5B, spec 006 FR11), and answering `false` instead answered wrong without a word.
+fn declined<T>(m: &mut MetaM<'_>, why: &str) -> crate::meta::imports::MetaResult<T> {
+    let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
+        "internal error: the native `isDefEq` declined: {why} (spec 027 FR20)"
+    )));
+    crate::meta::imports::throw_error_meta(m, msg)
 }
 
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
@@ -4282,13 +4293,16 @@ pub fn is_def_eq_native(
             advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
             crate::meta::basic_misc::throw_is_def_eq_stuck()
         }
-        Some(Promotion::Fallback(_))
-        | Some(Promotion::Rewritten(_))
+        Some(Promotion::Fallback(why)) => {
+            flush_native_effects(m, eff)?;
+            declined(m, &why)
+        }
+        Some(Promotion::Rewritten(_))
         | Some(Promotion::Term(_))
         | Some(Promotion::Abstracted(_))
         | None => {
             flush_native_effects(m, eff)?;
-            Ok(false)
+            declined(m, UNASKED)
         }
     }
 }
@@ -5328,6 +5342,22 @@ fn flush_native_effects(
 /// Encodes the trace, diagnostics, hidden definitions' axioms, tracked zeta-delta free variables
 /// and stop conditions a native question recorded (while `fvar_objs`/`kv_objs` are lent) into
 /// [`NATIVE_EFFECTS`], for its caller to flush into Meta's state ([`flush_native_effects`]).
+/// spec 027 FR20: a question the engine rejected for a constant Meta's environment does not have
+/// (a private declaration met outside its module, or one the exporting view hides): Meta's
+/// `getConstInfo` throws Lean's `Unknown constant` there, which the question's effects then throw
+/// ([`flush_native_effects`]), as for the constants `getUnfoldableConst?` meets.
+pub(super) fn note_unknown_constant(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: &slean_kernel::KernelError,
+) {
+    if let Some(r) = &e.detail
+        && let slean_kernel::error::Detail::UnknownConstant(n) = r.detail
+        && chk.ctx.unknown_const.is_none()
+    {
+        chk.ctx.unknown_const = Some(n);
+    }
+}
+
 fn stash_native_effects(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     unfolds_map: Option<rustc_hash::FxHashMap<NameId, u64>>,
@@ -7509,6 +7539,9 @@ fn shadow_question_on(
             Class::Whnf => chk.whnf(id),
             _ => chk.whnf_core(id, false, false),
         };
+        if let Err(e) = &res {
+            note_unknown_constant(chk, e);
+        }
         let unfolds_map = if chk.ctx.diag_on {
             let cur = chk.unfolds.take();
             chk.unfolds = prev_unfolds;
@@ -7580,6 +7613,9 @@ fn shadow_question_on(
             None
         };
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        if let Err(e) = &res {
+            note_unknown_constant(chk, e);
+        }
         let unfolds_map = if chk.ctx.diag_on {
             let cur = chk.unfolds.take();
             chk.unfolds = prev_unfolds;

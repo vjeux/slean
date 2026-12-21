@@ -1211,6 +1211,7 @@ pub(crate) fn native_main(
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
+                        super::note_unknown_constant(chk, &e);
                         if let Some(c) = chk.ctx.unknown_const.take() {
                             promoted_unknown_constant = Some(chk.ctx.name_obj(&chk.st, c));
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
@@ -1305,6 +1306,11 @@ pub(crate) fn native_main(
     if !too_big {
         super::put_persist(persist);
     }
+    let declined = match &out {
+        Out::Answered => None,
+        Out::Declined(why) => Some(why.clone()),
+        Out::Skipped => Some("its question is not one the arena decodes".to_string()),
+    };
     with_counts(|c| match out {
         Out::Answered => c.answered += 1,
         Out::Declined(why) => {
@@ -1313,6 +1319,14 @@ pub(crate) fn native_main(
         }
         Out::Skipped => c.skipped += 1,
     });
+    // spec 023 FR83: the Obj search engine is deleted, so a resolution the engine declines has no
+    // other answer: an internal error, not `none` (a failure to synthesize, without a word).
+    if let Some(why) = declined {
+        let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
+            "internal error: the native type class resolution declined: {why} (spec 023 FR83)"
+        )));
+        return crate::meta::imports::throw_error_meta(m, msg);
+    }
     if promoted.is_some()
         || promoted_stuck
         || promoted_not_a_class
