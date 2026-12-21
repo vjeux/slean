@@ -133,7 +133,6 @@ pub fn mk_arrow(m: &mut CoreM<'_>, d: Expr, b: Expr) -> CoreResult<Expr> {
     Ok(Expr::forall_e(x, d, b, BinderInfo::Default))
 }
 /// `mkArrowN ds e`: the arrows built from the last domain to the first.
-#[lean_obj::lean_export("Lean.mkArrowN", boxed)]
 pub fn mk_arrow_n(m: &mut CoreM<'_>, ds: &LArray<Expr>, e: Expr) -> CoreResult<Expr> {
     let mut e = e;
     let ds: Vec<Expr> = ds.iter().cloned().collect();
@@ -143,13 +142,11 @@ pub fn mk_arrow_n(m: &mut CoreM<'_>, ds: &LArray<Expr>, e: Expr) -> CoreResult<E
     Ok(e)
 }
 /// `Core.setMessageLog messages`.
-#[lean_obj::lean_export("Lean.Core.setMessageLog", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn set_message_log(m: &mut CoreM<'_>, messages: MessageLog) -> CoreResult<Obj> {
     m.state().update(|s| s.with_messages(messages));
     Ok(unit())
 }
 /// `Core.resetMessageLog`.
-#[lean_obj::lean_export("Lean.Core.resetMessageLog", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn reset_message_log(m: &mut CoreM<'_>) -> CoreResult<Obj> {
     set_message_log(m, crate::lean_globals::lean::message::EMPTY.get().clone())
 }
@@ -159,7 +156,6 @@ pub fn get_message_log(m: &mut CoreM<'_>) -> CoreResult<MessageLog> {
     Ok(m.with_state(|s| s.messages().clone()))
 }
 /// `Core.getAndEmptyMessageLog`: the log, and in the state the same log marked reported.
-#[lean_obj::lean_export("Lean.Core.getAndEmptyMessageLog", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_and_empty_message_log(m: &mut CoreM<'_>) -> CoreResult<MessageLog> {
     let mut out = None;
     m.state().update(|s| {
@@ -234,7 +230,6 @@ pub fn instantiate_type_level_params(
 }
 /// `Core.instantiateValueLevelParams c us allowOpaque`, cached by name; a constant without a value
 /// is Lean's error.
-#[lean_obj::lean_export("Lean.Core.instantiateValueLevelParams", boxed)]
 pub fn instantiate_value_level_params(
     m: &mut CoreM<'_>,
     c: &ConstantInfo,
@@ -268,7 +263,6 @@ pub fn instantiate_value_level_params(
     Ok(r)
 }
 /// `logMessageKind kind`: `true` the first time `kind` is logged.
-#[lean_obj::lean_export("Lean.logMessageKind", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
     let kind = &kind;
     if m.with_state(|s| s.messages().logged_kinds().contains(quick_cmp, kind)) {
@@ -293,7 +287,6 @@ fn modify_recorded_deps(
 }
 
 /// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
-#[lean_obj::lean_export("Lean.Core.checkMaxHeartbeatsCore", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn check_max_heartbeats_core(
     m: &mut CoreM<'_>,
     module_name: lean_obj::LString,
@@ -438,13 +431,11 @@ pub fn compile_decl(
 // ----- Cancellation, the system checks, diagnostics and macro scopes -----
 
 /// `Core.checkInterrupted`: the interrupt exception once the cancellation token is set.
-#[lean_obj::lean_export("Lean.Core.checkInterrupted", boxed, types(ret = "()"))]
 pub fn check_interrupted(m: &mut CoreM<'_>) -> CoreResult<Obj> {
     crate::core::rt::imports::core_check_interrupted(m).map(|()| unit())
 }
 
 /// `Core.checkMaxHeartbeats moduleName`: against the context's `maxHeartbeats`.
-#[lean_obj::lean_export("Lean.Core.checkMaxHeartbeats", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn check_max_heartbeats(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
     let max = m.ctx().to_cold().max_heartbeats().clone();
     let opt = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
@@ -459,7 +450,6 @@ pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreRe
 }
 
 /// `isDiagnosticsEnabled`: the `diag` bit of the context's option flags.
-#[lean_obj::lean_export("Lean.isDiagnosticsEnabled", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn is_diagnostics_enabled(m: &mut CoreM<'_>) -> CoreResult<bool> {
     Ok(lean_types::compat::core_ctx_is_diag(m.ctx()))
 }
@@ -585,7 +575,6 @@ pub fn mk_snapshot_q(
 }
 
 /// `Core.logSnapshotTask task`: the task added to the state's snapshot tasks.
-#[lean_obj::lean_export("Lean.Core.logSnapshotTask", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn log_snapshot_task(
     m: &mut CoreM<'_>,
     task: lean_types::lean::language::basic::SnapshotTask<
@@ -653,7 +642,6 @@ pub fn with_restore_or_save_full(
 }
 
 /// `Core.getAndEmptySnapshotTasks`: the state's snapshot tasks, now emptied.
-#[lean_obj::lean_export("Lean.Core.getAndEmptySnapshotTasks", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_and_empty_snapshot_tasks(
     m: &mut CoreM<'_>,
 ) -> Result<
@@ -737,7 +725,6 @@ lean_obj::import! {
 
 /// `traceBlock tag t`: a finished task's value; an unfinished one waited for under an
 /// `Elab.block` trace node tagged `tag` (its message `tag`), the wait profiled as `blocked`.
-#[lean_obj::lean_export("Lean.traceBlock", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn trace_block(
     m: &mut CoreM<'_>,
     tag: lean_obj::LString,
@@ -1274,11 +1261,6 @@ fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
 /// `compileDecls.doCompile`'s body (`_lam_0`, given the declarations and `logErrors`): the
 /// compiler, its failure rolling the state back and marking the declarations `noncomputable`
 /// (rethrown when `logErrors`).
-#[lean_obj::lean_export(
-    "_private.Lean.CoreM.0.Lean.compileDecls.doCompile._lam_0",
-    via = "Lean.Core.CoreM",
-    boxed
-)]
 pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result<Obj, Exception> {
     let state = save_state(m)?;
     lean_obj::except::try_catch(
@@ -1299,11 +1281,6 @@ pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result
 
 /// `compileDecls.doCompile decls logErrors` (private): nothing when the kernel rejected one of the
 /// declarations; otherwise the compiler, not exporting.
-#[lean_obj::lean_export(
-    "_private.Lean.CoreM.0.Lean.compileDecls.doCompile",
-    boxed,
-    types(ret = "()")
-)]
 pub fn do_compile(
     m: &mut CoreM<'_>,
     decls: LArray<Name>,
@@ -1324,7 +1301,6 @@ pub fn do_compile(
 
 /// `compileDecls`' commit (`_lam_0`, the `finally` of the checking task): the kernel environment
 /// the compiler leaves, committed.
-#[lean_obj::lean_export("Lean.compileDecls._lam_0", via = "Lean.Core.CoreM", boxed)]
 pub fn cd_lam_0(m: &mut CoreM<'_>, res: &Obj) -> Result<Obj, Exception> {
     use lean_types::lean::core_m::StateApi;
     let env = m.with_state(|s| s.env().clone());
@@ -1780,7 +1756,6 @@ pub fn core_m_to_io(
 }
 
 /// `CoreM.toIO' x ctx s`: [`core_m_to_io`]'s value.
-#[lean_obj::lean_export("Lean.Core.CoreM.toIO'", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn core_m_to_io_prime(
     x: Obj,
     ctx: Context,
@@ -1813,7 +1788,6 @@ pub(crate) fn with_consistent_ctx_raw(x: &Obj, ctx: Context, st: &Obj) -> Obj {
 }
 
 /// `withConsistentCtx x`.
-#[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.Core.withConsistentCtx", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn with_consistent_ctx(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
     let st = m.state_ref().as_obj().clone();
     let ctx = m.ctx().clone();
@@ -1823,7 +1797,6 @@ pub fn with_consistent_ctx(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
 
 /// `CoreM.run x ctx s`: `withConsistentCtx x` under `ctx` on a fresh reference to `s`, its value
 /// and final state.
-#[lean_obj::lean_export("Lean.Core.CoreM.run", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn core_m_run(
     x: Obj,
     ctx: Context,
@@ -1835,16 +1808,6 @@ pub fn core_m_run(
     lean_obj::closure::decode_est_out(r)
         .map(|a| lean_types::Prod::new(a, lean_types::lean::core_m::State::from_obj(st.get())))
         .map_err(Exception::from_obj)
-}
-
-/// `CoreM.run' x ctx s`: [`core_m_run`]'s value.
-#[lean_obj::lean_export("Lean.Core.CoreM.run'", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
-pub fn core_m_run_prime(
-    x: Obj,
-    ctx: Context,
-    s: lean_types::lean::core_m::State,
-) -> CoreResult<Obj> {
-    core_m_run(x, ctx, s).map(|p| p.fst().clone())
 }
 
 // ----- `liftIOCore`, `Core.tryCatch`, `Core.tryCatchRuntimeEx` (Lean source: src/Lean/CoreM.lean) -----
@@ -1900,28 +1863,6 @@ pub fn with_options_unrestricted(m: &mut CoreM<'_>, f: Obj, x: Obj) -> CoreResul
 
 // ----- `mapErrorImp` and the cache updates (Lean source: src/Lean/CoreM.lean) -----
 
-/// `mapErrorImp x f` (private): `x`, an error's message replaced by `f` of it (its context added);
-/// other exceptions, and interrupts and runtime exceptions, rethrown as they are.
-#[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.mapErrorImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-pub fn map_error_imp(m: &mut CoreM<'_>, x: Obj, f: Obj) -> CoreResult<Obj> {
-    use lean_types::lean::exception::{ExceptionApi, ExceptionView};
-    lean_obj::except::try_catch(
-        m,
-        |m| run_core_action(m, &x, vec![]),
-        |m, ex| match ex.view() {
-            ExceptionView::Error { r#ref, msg } => {
-                let r = r#ref.clone();
-                let msg = lean_types::lean::message::MessageData::from_obj(
-                    lean_obj::closure::Closure::cast_ref(&f).apply1(msg.clone().into_obj()),
-                );
-                let msg = crate::core::rt::trace::TraceM::add_message_context(m, msg)?;
-                Err(Exception::error(r, msg))
-            }
-            _ => Err(ex),
-        },
-    )
-}
-
 /// `{ s with cache := f s.cache }`, in place (spec 016).
 fn update_cache(
     m: &mut CoreM<'_>,
@@ -1931,46 +1872,11 @@ fn update_cache(
 }
 
 /// `modifyCache f`.
-#[lean_obj::lean_export("Lean.Core.modifyCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     update_cache(m, |c| {
         lean_types::lean::core_m::Cache::from_obj(
             lean_obj::closure::Closure::cast_ref(&f).apply1(c.into_obj()),
         )
-    });
-    Ok(())
-}
-
-/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyRecordedDeps", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    let _ = (&m, &f);
-
-    modify_recorded_deps(m, |d| {
-        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
-    });
-
-    Ok(())
-}
-
-/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyInstLevelTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    update_cache(m, |c| {
-        c.update_inst_level_type(|c1| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj()))
-        })
-    });
-    Ok(())
-}
-
-/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyInstLevelValueCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    update_cache(m, |c| {
-        c.update_inst_level_value(|c2| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj()))
-        })
     });
     Ok(())
 }

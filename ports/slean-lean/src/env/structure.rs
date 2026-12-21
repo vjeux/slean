@@ -8,9 +8,7 @@ use crate::env::environment::{contains, find_q, get_module_entries, get_module_i
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstructorVal, ConstructorValApi, InductiveValApi,
-};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, InductiveValApi};
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
@@ -39,14 +37,8 @@ fn atom(s: &str) -> Name {
 }
 
 /// `StructureFieldInfo.lt i₁ i₂`: by `Name.quickLt` on the field names.
-#[lean_obj::lean_export("Lean.StructureFieldInfo.lt", boxed)]
 pub fn field_info_lt(a: &StructureFieldInfo, b: &StructureFieldInfo) -> bool {
     quick_cmp(a.field_name(), b.field_name()) == Ordering::Less
-}
-/// `StructureInfo.lt i₁ i₂`: by `Name.quickLt` on the structure names.
-#[lean_obj::lean_export("Lean.StructureInfo.lt", boxed)]
-pub fn structure_info_lt(a: &StructureInfo, b: &StructureInfo) -> bool {
-    quick_cmp(a.struct_name(), b.struct_name()) == Ordering::Less
 }
 /// `Array.binSearch` by `Name.quickLt` on `key`: Lean's index sequence.
 fn bin_search<'a, T: Value>(
@@ -200,7 +192,6 @@ fn field_info(env: &LeanEnvironment, s: &Name, f: &Name) -> Option<StructureFiel
     structure_info(env, s).and_then(|i| field_info_of(&i, f))
 }
 /// `getFieldInfo? env structName fieldName`.
-#[lean_obj::lean_export("Lean.getFieldInfo?")]
 pub fn get_field_info_q(env: LeanEnvironment, s: Name, f: Name) -> LOption<StructureFieldInfo> {
     LOption::from_option(field_info(&env, &s, &f))
 }
@@ -213,7 +204,6 @@ pub fn is_subobject_field_q(env: LeanEnvironment, s: Name, f: Name) -> LOption<N
     LOption::from_option(subobject_field(&env, &s, &f))
 }
 /// `getStructureParentInfo env structName`.
-#[lean_obj::lean_export("Lean.getStructureParentInfo")]
 pub fn get_structure_parent_info(env: LeanEnvironment, n: Name) -> LArray<StructureParentInfo> {
     info_or_panic(&env, &n).parent_info().clone()
 }
@@ -243,7 +233,6 @@ pub fn find_field_q(env: LeanEnvironment, s: Name, f: &Name) -> LOption<Name> {
     LOption::from_option(find_field(&env, &s, f))
 }
 /// `findParentProjStruct? env structName projName`.
-#[lean_obj::lean_export("Lean.findParentProjStruct?", boxed)]
 pub fn find_parent_proj_struct_q(env: LeanEnvironment, s: Name, proj: &Name) -> LOption<Name> {
     let s = &s;
     fn go(env: &LeanEnvironment, s: &Name, proj: &Name, seen: &mut HashSet<Name>) -> Option<Name> {
@@ -265,7 +254,6 @@ pub fn find_parent_proj_struct_q(env: LeanEnvironment, s: Name, proj: &Name) -> 
     LOption::from_option(go(&env, s, proj, &mut HashSet::default()))
 }
 /// `mkFlatCtorOfStructCtorName structCtorName`.
-#[lean_obj::lean_export("Lean.mkFlatCtorOfStructCtorName")]
 pub fn mk_flat_ctor_of_struct_ctor_name(n: Name) -> Name {
     slean_init::core_data::init::prelude::name_append(n, FLAT_CTOR.get().clone())
 }
@@ -307,17 +295,14 @@ pub fn get_proj_fn_for_field_q(env: LeanEnvironment, s: Name, f: Name) -> LOptio
     LOption::from_option(proj_fn_for_field(&env, &s, &f))
 }
 /// `mkDefaultFnOfProjFn projFn`.
-#[lean_obj::lean_export("Lean.mkDefaultFnOfProjFn")]
 pub fn mk_default_fn_of_proj_fn(p: Name) -> Name {
     slean_init::core_data::init::prelude::name_append(p, DEFAULT.get().clone())
 }
 /// `mkInheritedDefaultFnOfProjFn projFn`.
-#[lean_obj::lean_export("Lean.mkInheritedDefaultFnOfProjFn")]
 pub fn mk_inherited_default_fn_of_proj_fn(p: Name) -> Name {
     slean_init::core_data::init::prelude::name_append(p, INHERITED_DEFAULT.get().clone())
 }
 /// `mkAutoParamFnOfProjFn projFn`.
-#[lean_obj::lean_export("Lean.mkAutoParamFnOfProjFn")]
 pub fn mk_auto_param_fn_of_proj_fn(p: Name) -> Name {
     slean_init::core_data::init::prelude::name_append(p, AUTO_PARAM.get().clone())
 }
@@ -338,12 +323,10 @@ fn fn_for_field_using(
     contains(env.clone(), def_fn.clone(), true).then_some(def_fn)
 }
 /// `getDefaultFnForField? env structName fieldName`.
-#[lean_obj::lean_export("Lean.getDefaultFnForField?")]
 pub fn get_default_fn_for_field_q(env: LeanEnvironment, s: Name, f: Name) -> LOption<Name> {
     LOption::from_option(fn_for_field_using(mk_default_fn_of_proj_fn, &env, &s, &f))
 }
 /// `getEffectiveDefaultFnForField? env structName fieldName`.
-#[lean_obj::lean_export("Lean.getEffectiveDefaultFnForField?")]
 pub fn get_effective_default_fn_for_field_q(
     env: LeanEnvironment,
     s: Name,
@@ -356,7 +339,6 @@ pub fn get_effective_default_fn_for_field_q(
     )
 }
 /// `getAutoParamFnForField? env structName fieldName`.
-#[lean_obj::lean_export("Lean.getAutoParamFnForField?")]
 pub fn get_auto_param_fn_for_field_q(env: LeanEnvironment, s: Name, f: Name) -> LOption<Name> {
     LOption::from_option(fn_for_field_using(
         mk_auto_param_fn_of_proj_fn,
@@ -426,7 +408,6 @@ fn non_rec_ctor(env: &LeanEnvironment, n: &Name) -> Option<Name> {
     }
 }
 /// `isNonRecStructure env constName`.
-#[lean_obj::lean_export("Lean.isNonRecStructure", boxed)]
 pub fn is_non_rec_structure(env: LeanEnvironment, n: Name) -> bool {
     non_rec_ctor(&env, &n).is_some()
 }
@@ -447,34 +428,6 @@ pub fn get_non_rec_structure_ctor_q(env: LeanEnvironment, n: Name) -> LOption<Co
                 "ill-formed environment",
             ),
         },
-    }
-}
-/// `getNonRecStructureNumFields env constName`: 0 when not such a structure.
-#[lean_obj::lean_export("Lean.getNonRecStructureNumFields")]
-pub fn get_non_rec_structure_num_fields(env: LeanEnvironment, n: Name) -> Nat {
-    match non_rec_ctor(&env, &n) {
-        Some(c) => match find_q(env.clone(), c, false).get().map(|c| c.view()) {
-            Some(ConstantInfoView::CtorInfo { val }) => val.num_fields().clone(),
-            _ => Nat::from_u64(0),
-        },
-        None => Nat::from_u64(0),
-    }
-}
-
-/// `getProjFnInfoForField? env structName fieldName`: the field's projection and its info.
-#[lean_obj::lean_export("Lean.getProjFnInfoForField?")]
-pub fn get_proj_fn_info_for_field_q(
-    env: LeanEnvironment,
-    s: Name,
-    f: Name,
-) -> LOption<lean_types::Prod<Name, lean_types::lean::proj_fns::ProjectionFunctionInfo>> {
-    use lean_types::ProdApi;
-    let Some(proj) = get_proj_fn_for_field_q(env.clone(), s, f).get().cloned() else {
-        return LOption::none();
-    };
-    match crate::core::proj_fns::get_projection_fn_info_q(env, proj.clone()).get() {
-        Some(info) => LOption::some(lean_types::Prod::new(proj, info.clone())),
-        None => LOption::none(),
     }
 }
 
@@ -578,135 +531,7 @@ pub fn register_structure(
 }
 
 /// The compiled entries of the private helpers above (Lean/Structure.lean).
-pub mod exports {
-    use super::*;
-
-    /// `getStructureFieldsFlattenedAux env structName fullNames includeSubobjectFields`.
-    #[lean_obj::lean_export("_private.Lean.Structure.0.Lean.getStructureFieldsFlattenedAux", boxed)]
-    pub fn get_structure_fields_flattened_aux(
-        env: LeanEnvironment,
-        s: Name,
-        full_names: LArray<Name>,
-        include: bool,
-    ) -> LArray<Name> {
-        let mut v: Vec<Name> = full_names.iter().cloned().collect();
-        flattened(&env, &s, &mut v, include);
-        LArray::from_vec(v)
-    }
-
-    /// `getFnForFieldUsing? mkName env structName fieldName`, `mkName` a Lean function.
-    #[lean_obj::lean_export("_private.Lean.Structure.0.Lean.getFnForFieldUsing?")]
-    pub fn get_fn_for_field_using_q(
-        mk_name: Obj,
-        env: LeanEnvironment,
-        s: Name,
-        f: Name,
-    ) -> LOption<Name> {
-        let mk = lean_obj::closure::Closure::cast_ref(&mk_name);
-        let def_fn = match proj_fn_for_field(&env, &s, &f) {
-            Some(p) => Name::from_obj(mk.apply1(p.into_obj())),
-            None => Name::from_obj(
-                mk.apply1(slean_init::core_data::init::prelude::name_append(s, f).into_obj()),
-            ),
-        };
-        LOption::from_option(contains(env, def_fn.clone(), true).then_some(def_fn))
-    }
-
-    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
-
-    /// `findParentProjStruct?.go structName` at `StateM NameSet`: the result and the visited set.
-    #[lean_obj::lean_export("_private.Lean.Structure.0.Lean.findParentProjStruct?.go", boxed)]
-    pub fn find_parent_proj_struct_q_go(
-        env: LeanEnvironment,
-        proj: &Name,
-        s: Name,
-        visited: NameSet,
-    ) -> Obj {
-        use crate::data::data::name_map::basic::{name_set_contains, name_set_insert};
-        fn go(
-            env: &LeanEnvironment,
-            proj: &Name,
-            s: &Name,
-            visited: NameSet,
-        ) -> (Option<Name>, NameSet) {
-            if name_set_contains(&visited, s) {
-                return (None, visited);
-            }
-            let parents = get_structure_parent_info(env.clone(), s.clone());
-            if let Some(p) = parents
-                .iter()
-                .find(|p| crate::data::data::name::is_suffix_of(proj, p.proj_fn()))
-            {
-                return (Some(p.struct_name().clone()), visited);
-            }
-            let mut visited = name_set_insert(visited, s.clone());
-            for p in parents.iter() {
-                let (r, v) = go(env, proj, p.struct_name(), visited);
-                visited = v;
-                if r.is_some() {
-                    return (r, visited);
-                }
-            }
-            (None, visited)
-        }
-        let (r, v) = go(&env, proj, &s, visited);
-        Prod::<LOption<Name>, NameSet>::new(LOption::from_option(r), v).into_obj()
-    }
-
-    /// `getPathToBaseStructure?.go structName path` at `OptionT (StateM NameSet)`: the reversed
-    /// path and the visited set (a failed branch keeps its state).
-    #[lean_obj::lean_export("_private.Lean.Structure.0.Lean.getPathToBaseStructure?.go", boxed)]
-    pub fn get_path_to_base_structure_q_go(
-        env: LeanEnvironment,
-        base: &Name,
-        s: Name,
-        path: List<Name>,
-        visited: NameSet,
-    ) -> Obj {
-        use crate::data::data::name_map::basic::{name_set_contains, name_set_insert};
-        use lean_types::ListApi;
-        fn go(
-            env: &LeanEnvironment,
-            base: &Name,
-            s: &Name,
-            path: List<Name>,
-            visited: NameSet,
-        ) -> (Option<List<Name>>, NameSet) {
-            if base == s {
-                let v: Vec<Name> = path.iter().cloned().collect();
-                return (Some(List::from_vec(v.into_iter().rev().collect())), visited);
-            }
-            if name_set_contains(&visited, s) {
-                return (None, visited);
-            }
-            let mut visited = name_set_insert(visited, s.clone());
-            let Some(info) = structure_info(env, s) else {
-                return (None, visited);
-            };
-            for field in info.field_info().iter() {
-                if let Some(parent) = field.subobject_q().get() {
-                    let p = List::cons(field.proj_fn().clone(), path.clone());
-                    let (r, v) = go(env, base, parent, p, visited);
-                    visited = v;
-                    if r.is_some() {
-                        return (r, visited);
-                    }
-                }
-            }
-            for parent in info.parent_info().iter() {
-                let p = List::cons(parent.proj_fn().clone(), path.clone());
-                let (r, v) = go(env, base, parent.struct_name(), p, visited);
-                visited = v;
-                if r.is_some() {
-                    return (r, visited);
-                }
-            }
-            (None, visited)
-        }
-        let (r, v) = go(&env, base, &s, path, visited);
-        Prod::<LOption<List<Name>>, NameSet>::new(LOption::from_option(r), v).into_obj()
-    }
-}
+pub mod exports {}
 
 /// The monad-generic `getStructureResolutionOrder`, `getAllParentStructures` and
 /// `setStructureResolutionOrder` (Lean/Structure.lean), as the compiled code builds them.
@@ -969,7 +794,6 @@ pub mod set_parents {
     /// `registerStructure._lam_0 addEntryFn e s`: `{ s with state := addEntryFn s.state e }` on a
     /// `PersistentEnvExtensionState` (`PersistentEnvExtension.addEntry`'s modifier, which the
     /// compiler shares with `setStructureParents`).
-    #[lean_obj::lean_export("Lean.registerStructure._lam_0")]
     pub fn register_structure_lam_0(add_entry_fn: Obj, e: Obj, s: Obj) -> Obj {
         let c = s.ctor().expect("PersistentEnvExtensionState");
         let (imported, state) = (c.field(0).clone(), c.field(1).clone());
@@ -1137,7 +961,6 @@ pub mod resolution_order {
     /// `mergeStructureResolutionOrders structName parentNames relaxed`: the parents' orders (each
     /// through `computeStructureResolutionOrder _ true`, in order), then the C3 merge, which runs
     /// no action (`selectParent` only returns).
-    #[lean_obj::lean_export("Lean.mergeStructureResolutionOrders", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
     pub fn merge_structure_resolution_orders(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -1272,18 +1095,6 @@ pub mod resolution_order {
             }
         }
         (false, res_orders[0][0].clone())
-    }
-    /// `mergeStructureResolutionOrders.selectParent resOrders` (it only returns).
-    #[lean_obj::lean_export("_private.Lean.Structure.0.Lean.mergeStructureResolutionOrders.selectParent", erased = [0], red_arg(x1, x2))]
-    pub fn select_parent(inst_monad: Monad<Obj>, res_orders: LArray<LArray<Name>>) -> Obj {
-        let orders: Vec<Vec<Name>> = res_orders
-            .iter()
-            .map(|o| o.iter().cloned().collect())
-            .collect();
-        let (good, parent) = select_parent_pure(&orders);
-        let r = Prod::new(lean_types::Boxed::new(good), parent);
-        let p = inst_monad.to_applicative().to_pure().pure().clone();
-        Closure::cast_ref(&p).apply2(Obj::boxed(0), r.into_obj())
     }
 
     /// The exported lambdas.

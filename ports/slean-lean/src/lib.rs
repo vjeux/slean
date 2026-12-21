@@ -169,6 +169,7 @@ lean_obj::lean_ports! {
     module "Lean.Server.Completion.CompletionInfoSelection";
     module "Lean.Server.Completion.ImportCompletion";
     module "Lean.Server.Completion.SyntheticCompletion";
+    module "Lean.Elab.DocString.Builtin.Parsing";
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
     owns "Lean.Linter.CodeQuality.Basic";

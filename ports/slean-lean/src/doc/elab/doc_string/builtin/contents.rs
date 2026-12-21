@@ -90,20 +90,17 @@ static GIVEN_INSTANCE_REST: LeanLazy<Obj> = LeanLazy::new(|| {
 /// `givenContents`: `whitespace >> sepBy1Fn false (nodeFn nullKind (identFn >> optionalFn
 /// (symbolFn ":=" >> termParser.fn) >> optionalFn (symbolFn ":" >> termParser.fn))) (symbolFn
 /// ",")`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenContents")]
 pub fn given_contents(c: ParserContext, s: ParserState) -> ParserState {
     after_whitespace(GIVEN_REST.get(), c, s)
 }
 
 /// `givenInstanceContents`: `whitespace >> sepBy1Fn false (nodeFn nullKind (optionalFn (atomicFn
 /// (identFn >> symbolFn ":")) >> termParser.fn)) (symbolFn ",")`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenInstanceContents")]
 pub fn given_instance_contents(c: ParserContext, s: ParserState) -> ParserState {
     after_whitespace(GIVEN_INSTANCE_REST.get(), c, s)
 }
 
 /// `assertTermContents`: `whitespace >> termParser.fn`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents")]
 pub fn assert_term_contents(c: ParserContext, s: ParserState) -> ParserState {
     crate::parser::safe::basic::andthen_fn(paps::whitespace(), lean_obj::retype(term_fn()), c, s)
 }

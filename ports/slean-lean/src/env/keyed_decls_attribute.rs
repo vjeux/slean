@@ -58,7 +58,6 @@ fn entries(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) ->
     }
 }
 /// `KeyedDeclsAttribute.getEntries attr env key`: the key's entries, erased ones dropped.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.getEntries", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn get_entries(
     attr: &KeyedDeclsAttribute<Obj>,
     env: LeanEnvironment,
@@ -67,7 +66,6 @@ pub fn get_entries(
     entries(attr, env, key)
 }
 /// `KeyedDeclsAttribute.getValues attr env key`.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.getValues", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn get_values(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) -> List<Obj> {
     List::from_vec(
         entries(attr, env, key)
@@ -178,7 +176,6 @@ pub fn flush_all_pending() {
 
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
 /// (folded as `SMap.fold` does: the stage-1 hash map, then the stage-2 persistent map).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.mkStateOfTable", erased = [0], red_arg(x1))]
 pub fn mk_state_of_table(table: Obj) -> ExtensionState<Obj> {
     let table = Table::from_obj(table);
     use lean_types::lean::data::s_map::SMapApi;
@@ -401,7 +398,6 @@ static M_DOES_NOT_HAVE: LeanLazy<crate::env::attributes::Md> = LeanLazy::new(|| 
 
 /// `ExtensionState.erase s attrName declName`: the declaration erased (an error when it does not
 /// have the attribute).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.ExtensionState.erase", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn extension_state_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     s: ExtensionState<Obj>,

@@ -18,23 +18,7 @@ fn module_entries(ext: &Obj, env: &LeanEnvironment, idx: &Nat) -> LArray<Obj> {
         OLeanLevel::Exported,
     )
 }
-/// `getIndirectModUses env modIdx`.
-#[lean_obj::lean_export("Lean.getIndirectModUses", boxed)]
-pub fn get_indirect_mod_uses(
-    env: &LeanEnvironment,
-    mod_idx: &Nat,
-) -> LArray<lean_types::lean::extra_mod_uses::IndirectModUse> {
-    LArray::from_obj(
-        module_entries(
-            crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
-            env,
-            mod_idx,
-        )
-        .into_obj(),
-    )
-}
 /// `getExtraModUses env modIdx`.
-#[lean_obj::lean_export("Lean.getExtraModUses", boxed)]
 pub fn get_extra_mod_uses(
     env: &LeanEnvironment,
     mod_idx: &Nat,
@@ -49,7 +33,6 @@ pub fn get_extra_mod_uses(
     )
 }
 /// `isExtraRevModUse env modIdx`: the module recorded a reverse use of itself.
-#[lean_obj::lean_export("Lean.isExtraRevModUse", boxed)]
 pub fn is_extra_rev_mod_use(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
     !module_entries(
         crate::lean_globals::lean::extra_mod_uses::IS_EXTRA_REV_MOD_USE_EXT.get(),
@@ -385,7 +368,6 @@ use lean_obj::closure::Closure;
 use lean_types::init::prelude::{Monad, MonadRef};
 use lean_types::lean::data::options::MonadOptions;
 use lean_types::lean::environment::MonadEnv;
-use lean_types::lean::extra_mod_uses::IndirectModUse;
 use lean_types::lean::message::AddMessageContext;
 use lean_types::lean::util::trace::MonadTrace;
 
@@ -469,74 +451,6 @@ fn insts(
         inst_ref.into_obj(),
         inst_amc.into_obj(),
     ]
-}
-
-/// `recordIndirectModUse kind declName` (Lean/ExtraModUses.lean), in any monad with the
-/// module's instances: unless the current module recorded it already (`getEntries` in
-/// `.mainOnly` mode), the use is traced and added to `indirectModUseExt`.
-#[lean_obj::lean_export("Lean.recordIndirectModUse", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
-pub fn record_indirect_mod_use(
-    inst_monad: Monad<Obj>,
-    inst_env: MonadEnv<Obj>,
-    inst_trace: MonadTrace<Obj>,
-    inst_options: MonadOptions<Obj>,
-    inst_ref: MonadRef<Obj>,
-    inst_amc: AddMessageContext<Obj>,
-    kind: LString,
-    decl_name: Name,
-) -> Obj {
-    let mut c = insts(
-        inst_monad,
-        inst_env,
-        inst_trace,
-        inst_options,
-        inst_ref,
-        inst_amc,
-    );
-    let d = Dict::of(&c[I_MONAD]);
-    let get = get_env_m(&c);
-    c.push(kind.into_obj());
-    c.push(decl_name.into_obj());
-    d.bind_with(get, c, |c, env| {
-        let entry = IndirectModUse::mk(
-            LString::from_obj(c[N_INSTS].clone()),
-            Name::from_obj(c[N_INSTS + 1].clone()),
-        );
-        let ext = crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
-            .get()
-            .clone();
-        let entries = crate::env::env_extension::simple_get_entries(
-            lean_types::init::prelude::Inhabited::from_obj(EMPTY_MAP.get().clone()),
-            &ext,
-            LeanEnvironment::from_obj(env),
-            &AsyncMode::main_only(),
-        );
-        // `instBEqIndirectModUse` (derived): `kind` and `declName` equal
-        let recorded = entries.iter().any(|e| {
-            let e = IndirectModUse::cast_ref(e);
-            e.kind().as_str() == entry.kind().as_str()
-                && lean_types::derive::BEq::beq(e.decl_name(), entry.decl_name())
-        });
-        if recorded {
-            return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
-        }
-        let modify = modify_env_add_entry(c, ext, entry.into_obj());
-        trace_then(c, modify, |c| {
-            // m!"recording indirect mod use of `{declName}` ({kind})"
-            let parts = [
-                text("recording indirect mod use of `"),
-                crate::data::vocab::message::message_of_name(Name::from_obj(
-                    c[N_INSTS + 1].clone(),
-                )),
-                text("` ("),
-                text(LString::cast_ref(&c[N_INSTS]).as_str()),
-                text(")"),
-            ];
-            let mut it = parts.into_iter();
-            let first = it.next().expect("parts");
-            it.fold(first, MessageData::compose)
-        })
-    })
 }
 
 /// `recordExtraModUseCore mod isMeta hint` in any monad with the module's instances (captures
@@ -640,7 +554,6 @@ fn record_each_m(c: &[Obj], modules: LArray<Name>, i: usize, decl: Name) -> Obj 
 /// `recordExtraModUseFromDecl declName isMeta` (Lean/ExtraModUses.lean), in any monad with the
 /// module's instances: the module the declaration is imported from (a regular use when the
 /// declaration is itself `meta`), then every module recorded as an indirect use of it.
-#[lean_obj::lean_export("Lean.recordExtraModUseFromDecl", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn record_extra_mod_use_from_decl_m(
     inst_monad: Monad<Obj>,
     inst_env: MonadEnv<Obj>,
@@ -742,7 +655,6 @@ pub fn record_extra_mod_use_from_decl_m(
 
 /// `copyExtraModUses src dest` (Lean/ExtraModUses.lean): each `extraModUses` entry `src` recorded
 /// (`.local`), in order, added to `dest` unless `dest`'s state has it already.
-#[lean_obj::lean_export("Lean.copyExtraModUses")]
 pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanEnvironment {
     let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()

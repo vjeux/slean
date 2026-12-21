@@ -63,7 +63,6 @@ fn canonical_pos(stx: &Syntax) -> Option<PosRaw> {
 
 /// `mkVersoParseMessage ictx pos e`: the parse error as a message, its range located by the
 /// docstring parser.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.mkVersoParseMessage")]
 pub fn mk_verso_parse_message(
     ictx: InputContext,
     pos: PosRaw,
@@ -93,7 +92,6 @@ pub fn mk_verso_parse_message(
 }
 
 /// `VersoDocstringMarkup.stx m`: the syntax that covers the markup.
-#[lean_obj::lean_export("Lean.VersoDocstringMarkup.stx", boxed)]
 pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
     match m.view() {
         VersoDocstringMarkupView::Document { doc } => doc.raw().clone(),
@@ -103,7 +101,6 @@ pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
 }
 
 /// `VersoDocstringView.of docComment`: the comment's delimiters and markup.
-#[lean_obj::lean_export("Lean.VersoDocstringView.of", boxed)]
 pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
     let body = ds::arg(doc_comment.raw(), 1);
     let first = ds::arg(&body, 0);
@@ -119,7 +116,6 @@ pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
 }
 
 /// `noSourceLocation what`: the report for a part of a comment without a source position.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.noSourceLocation")]
 pub fn no_source_location(what: LString) -> MessageData {
     m!(
         "The ",
@@ -134,7 +130,6 @@ fn range3(a: PosRaw, b: PosRaw, c: PosRaw) -> Range3 {
 
 /// `docCommentRange view`: the opening delimiter's, the markup's and the closing delimiter's
 /// canonical positions.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.docCommentRange", boxed)]
 pub fn doc_comment_range(view: &VersoDocstringView) -> Except<MessageData, Range3> {
     let Some(open_pos) = canonical_pos(view.opener()) else {
         return Except::error(no_source_location(ls("opening delimiter")));
@@ -150,7 +145,6 @@ pub fn doc_comment_range(view: &VersoDocstringView) -> Except<MessageData, Range
 
 /// `docStringRange docComment`: the canonical positions of a comment's opening delimiter, content
 /// and closing delimiter.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.docStringRange", boxed)]
 pub fn doc_string_range(doc_comment: &TSyntax) -> Except<MessageData, Range3> {
     let parts = match doc_comment.raw().view() {
         SyntaxView::Node { args, .. } if args.len() == 2 => match args.get(1).map(|a| a.view()) {
@@ -221,7 +215,6 @@ fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
 /// `parseVersoDocStringAt openPos startPos endPos`: the Verso docstring of the current file whose
 /// comment opens at `openPos` and whose content spans `startPos` to `endPos`, parsed; each parse
 /// error is logged when it does not parse.
-#[lean_obj::lean_export("Lean.parseVersoDocStringAt", boxed)]
 pub fn parse_verso_doc_string_at(
     core: &mut CoreM<'_>,
     open_pos: &PosRaw,
@@ -293,7 +286,6 @@ pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<
 
 /// `reportVersoParseFailure view`: the parse errors of a docstring the parser recorded as a
 /// failure, logged at their positions.
-#[lean_obj::lean_export("Lean.reportVersoParseFailure", boxed)]
 pub fn report_verso_parse_failure(core: &mut CoreM<'_>, view: &VersoDocstringView) -> R<()> {
     use lean_types::init::prelude::ExceptView;
     let range = match doc_comment_range(view).view() {
@@ -370,18 +362,6 @@ pub fn exec_verso_blocks(
     ))
 }
 
-/// `execVersoBlocks`'s entry.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.execVersoBlocks", boxed)]
-pub fn exec_verso_blocks_entry(
-    t: &mut TermM<'_>,
-    decl_name: lean_types::init::prelude::Name,
-    binders: Syntax,
-    blocks: Obj,
-    file_map_q: LOption<lean_types::lean::data::position::FileMap>,
-) -> R<VersoDocResult> {
-    exec_verso_blocks(t, decl_name, &binders, blocks, file_map_q)
-}
-
 /// `versoDocStringOfText declName binders docComment`: the text parsed as a Verso document and
 /// elaborated for the declaration, its messages at the current reference.
 #[lean_obj::lean_export("Lean.versoDocStringOfText", boxed)]
@@ -442,7 +422,6 @@ fn default_document_fn() -> Obj {
 
 /// `versoDocString declName binders docComment`: the docstring elaborated as Verso, re-parsed from
 /// its source when it has positions and from its text otherwise.
-#[lean_obj::lean_export("Lean.versoDocString", boxed)]
 pub fn verso_doc_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -500,7 +479,6 @@ pub fn verso_doc_string(
 
 /// `versoModDocString range doc`: a module docstring elaborated as a snippet nested after the
 /// module's last one.
-#[lean_obj::lean_export("Lean.versoModDocString", boxed)]
 pub fn verso_mod_doc_string(
     t: &mut TermM<'_>,
     range: lean_types::lean::data::declaration_range::DeclarationRange,
@@ -552,7 +530,6 @@ fn check_not_imported(t: &mut TermM<'_>, decl_name: &lean_types::init::prelude::
 }
 
 /// `addVersoDocString declName binders docComment`.
-#[lean_obj::lean_export("Lean.addVersoDocString", boxed)]
 pub fn add_verso_doc_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -577,7 +554,6 @@ pub fn add_verso_doc_string(
 }
 
 /// `addVersoDocStringFromString declName docComment`.
-#[lean_obj::lean_export("Lean.addVersoDocStringFromString", boxed)]
 pub fn add_verso_doc_string_from_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -596,7 +572,6 @@ pub fn add_verso_doc_string_from_string(
 }
 
 /// `addDocStringOf isVerso declName binders docComment`.
-#[lean_obj::lean_export("Lean.addDocStringOf", boxed)]
 pub fn add_doc_string_of(
     t: &mut TermM<'_>,
     is_verso: bool,
@@ -623,22 +598,7 @@ pub fn add_doc_string(
     add_doc_string_of(t, is_verso, decl_name, binders, doc_comment)
 }
 
-/// `addDocString' declName binders docString?`.
-#[lean_obj::lean_export("Lean.addDocString'", boxed)]
-pub fn add_doc_string_prime(
-    t: &mut TermM<'_>,
-    decl_name: lean_types::init::prelude::Name,
-    binders: Syntax,
-    doc_string_q: LOption<TSyntax>,
-) -> R<()> {
-    match doc_string_q.get() {
-        Some(d) => add_doc_string(t, decl_name, binders, d.clone()),
-        None => Ok(()),
-    }
-}
-
 /// `addVersoModDocString range doc`.
-#[lean_obj::lean_export("Lean.addVersoModDocString", boxed)]
 pub fn add_verso_mod_doc_string(
     t: &mut TermM<'_>,
     range: lean_types::lean::data::declaration_range::DeclarationRange,
@@ -665,7 +625,6 @@ fn lift_io<T>(t: &mut TermM<'_>, r: Result<T, lean_types::init::system::io_error
 
 /// `makeDocStringVerso declName`: the declaration's Markdown docstring (its own or builtin)
 /// replaced by its elaboration as Verso.
-#[lean_obj::lean_export("Lean.makeDocStringVerso", boxed)]
 pub fn make_doc_string_verso(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
