@@ -5,6 +5,7 @@
 
 use crate::core::rt::CoreOps;
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use crate::elab::pre_definition::basic::DocCtx;
 use crate::elab::term::term_elab_m::with_meta_ctx;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -32,11 +33,6 @@ lean_obj::import! {
     fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> R<LOption<Expr>> = "l_Lean_Elab_WF_isNatLtWF"(wf_rel, m..4);
     /// `toString (n : Name)` (`Name.toString n (escape := true)`), as compiled code specializes it.
     fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
-}
-
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn msg_cat(parts: Vec<MessageData>) -> MessageData {

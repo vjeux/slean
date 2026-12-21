@@ -4,6 +4,7 @@
 
 use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
 use crate::elab::options::{get_bool_option, get_nat_option, name_of};
+use crate::elab::port_util::text;
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};
@@ -28,10 +29,6 @@ static RELAXED_AUTO_IMPLICIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["relax
 
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `throwError msg` in `LevelElabM` (no message context): at the context's reference.

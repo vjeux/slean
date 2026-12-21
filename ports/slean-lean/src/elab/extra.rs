@@ -5,6 +5,7 @@
 //! `default_or_ofNonempty%`, and the `for_in%`/`for_in'%` elaborators.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -18,10 +19,6 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 static ELAB_BINOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "binop"]));
 

@@ -1,8 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Quotation/Util.lean` (Copyright (c) 2020 Sebastian
 //! Ullrich, Apache 2.0): the pattern variables of syntax patterns.
 
+use crate::elab::port_util::text;
 use crate::elab::quot::{arg, is_of_kind, matches_null, name};
-use lean_obj::{LArray, LString, LeanLazy};
+use lean_obj::{LArray, LeanLazy};
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -13,10 +14,6 @@ static IDENT: LeanLazy<Name> = LeanLazy::new(|| name(&["ident"]));
 static NAMED_PATTERN: LeanLazy<Name> =
     LeanLazy::new(|| name(&["Lean", "Parser", "Term", "namedPattern"]));
 static CHOICE: LeanLazy<Name> = LeanLazy::new(|| name(&["choice"]));
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn fail<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<T, Exception> {
     crate::elab::log::term_throw_error_at(m, r, msg)

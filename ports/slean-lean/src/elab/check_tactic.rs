@@ -3,6 +3,7 @@
 //! the `#check_simp` macros.
 
 use crate::elab::macro_m::{MResult, MacroM};
+use crate::elab::port_util::text;
 use crate::elab::quot::{arg, is_of_kind, name};
 use lean_obj::LeanLazy;
 use lean_types::init::prelude::{
@@ -133,11 +134,6 @@ use lean_types::lean::message::MessageDataApi as _;
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 type MessageData = lean_types::lean::message::MessageData;
-
-/// `toMessageData "…"` (`stringToMessageData`).
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
 
 /// `m!"…"`: the interpolated pieces joined left to right.
 fn msg(parts: Vec<MessageData>) -> MessageData {

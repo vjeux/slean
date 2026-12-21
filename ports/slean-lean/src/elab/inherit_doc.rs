@@ -5,6 +5,7 @@
 
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::names::name;
+use crate::elab::port_util::text;
 use lean_obj::{LString, Obj, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::data::format::basic::FormatApi as _;
@@ -18,10 +19,6 @@ use lean_types::lean::message::MessageDataApi as _;
 use lean_types::monad::CoreM;
 
 type CoreResult<T> = Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 /// The `initFn`'s own name (the attribute's `ref`, the builtin docstring's declaration).
 fn init_fn_name() -> Name {

@@ -3,6 +3,7 @@
 //! Lean/Data/Html/Syntax.lean are monad-generic; they are plain Rust here.
 
 pub(crate) use crate::data::names::{name, name_fresh};
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::Sum;
@@ -21,9 +22,6 @@ type CoreResult<T> = Result<T, Exception>;
 
 pub(crate) fn html_kind(k: &str) -> Name {
     name_fresh(&["Lean", "Html", "Syntax", k])
-}
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     lean_types::externs::init::prelude::name_beq(

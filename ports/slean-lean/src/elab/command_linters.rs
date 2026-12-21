@@ -28,6 +28,7 @@ use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
 
 use crate::core::rt::log::LogM as _;
 use crate::core::rt::trace::TraceResultKind;
+use crate::elab::port_util::text;
 use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi, InfoTree};
 use lean_types::lean::environment::{
     EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
@@ -57,10 +58,6 @@ static TRACE_PROFILER_USE_HEARTBEATS: LeanLazy<Name> =
     LeanLazy::new(|| name(&["trace", "profiler", "useHeartbeats"]));
 static TRACE_PROFILER_THRESHOLD: LeanLazy<Name> =
     LeanLazy::new(|| name(&["trace", "profiler", "threshold"]));
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)

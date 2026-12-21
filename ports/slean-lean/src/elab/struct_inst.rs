@@ -5,6 +5,7 @@
 //! parent instances stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -22,10 +23,6 @@ use lean_types::{Option as LOption, OptionApi};
 type Result<T> = core::result::Result<T, Exception>;
 
 static ELAB_STRUCT_INST: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "structInst"]));
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
 
 /// `withRef ref x` in `StructInstM`.
 fn with_ref<R>(

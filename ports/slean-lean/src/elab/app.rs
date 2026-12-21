@@ -4,6 +4,7 @@
 //! hint-building errors and the `app`/`ident`/... elaborators stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -17,10 +18,6 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())

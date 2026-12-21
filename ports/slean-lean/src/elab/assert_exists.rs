@@ -2,6 +2,7 @@
 //! Apache 2.0): the import-path queries, the `assertExistsExt` entries and the `#import_path`,
 //! `assert_not_exists`, `assert_not_imported` and `#check_assertions` elaborators.
 
+use crate::elab::port_util::text;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::OptionApi;
 use lean_types::init::prelude::Name;
@@ -130,10 +131,6 @@ fn mk_const_with_level_params(
 fn env_of(m: &mut CommandM<'_>) -> LeanEnvironment {
     use lean_types::lean::elab::command::StateApi;
     m.with_state(|s| s.env().clone())
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `addAssertExistsEntry isDecl declName mod`: the assertion recorded in `assertExistsExt`.

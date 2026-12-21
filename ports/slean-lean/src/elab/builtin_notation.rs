@@ -4,6 +4,7 @@
 //! stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
@@ -31,10 +32,6 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     crate::elab::term::term_elab_m::throw_error_spec(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 static TERM_PAREN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "paren"]));

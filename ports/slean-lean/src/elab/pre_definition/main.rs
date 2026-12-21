@@ -4,6 +4,7 @@
 //! other phases stay compiled for now.
 
 use crate::core::rt::names::name as name_of;
+use crate::elab::port_util::text;
 use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
@@ -170,11 +171,6 @@ lean_obj::import! {
     fn mk_inhabitant_for(m: &mut MetaM<'_>, msg: MessageData, xs: LArray<Expr>, ty: Expr) -> MetaResult<Expr> = "l_Lean_Elab_mkInhabitantFor"(msg, xs, ty, m..4);
     /// `wfRecursion docCtx preDefs termMeasure?s`.
     fn wf_recursion(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_defs: LArray<PreDefinition>, term_measures: LArray<LOption<TerminationMeasure>>) -> MetaResult<Obj> = "l_Lean_Elab_wfRecursion"(doc_ctx, pre_defs, term_measures, m..6);
-}
-
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn msg_cat(parts: &[MessageData]) -> MessageData {

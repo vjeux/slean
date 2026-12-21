@@ -8,6 +8,7 @@
 //! monad-generic views stay compiled.
 
 use crate::data::names::{name, name_fresh};
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
@@ -208,10 +209,6 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResu
         .call(m, vec![])
         .map_err(Exception::from_obj)?;
     Err(Exception::error(r, MessageData::from_obj(msg)))
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `decodeCharacterReferenceAt.skipAlphanum s i` (private): past the ASCII alphanumerics at `i`.

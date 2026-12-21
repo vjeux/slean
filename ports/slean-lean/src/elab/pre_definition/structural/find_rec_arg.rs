@@ -4,7 +4,8 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use crate::elab::port_util::text;
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
@@ -16,10 +17,6 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod};
 
 type MetaResult<T> = Result<T, Exception>;
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn idx(n: &Nat) -> usize {
     n.to_u64()

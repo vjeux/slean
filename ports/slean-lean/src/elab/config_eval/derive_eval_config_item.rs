@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use super::basic::eval_term_or_expr_with_elab;
+use crate::elab::port_util::text;
 use lean_obj::Obj;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
@@ -330,10 +331,6 @@ fn const_msg(n: &Name, suffix: &str) -> MessageData {
         crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
     );
     MessageData::compose(m, text(suffix))
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `checkStruct structName` (`MetaM`): a structure without parameters, indices or universe

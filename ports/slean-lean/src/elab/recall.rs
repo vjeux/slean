@@ -1,6 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Recall.lean` (Copyright Mario Carneiro, Apache 2.0):
 //! the `recall` and `recall?` commands.
 
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::List;
@@ -24,10 +25,6 @@ lean_obj::import! {
 static K_RECALL_QUESTION: LeanLazy<Name> =
     LeanLazy::new(|| crate::elab::quot::name(&["Lean", "Parser", "Command", "recallQuestionCmd"]));
 static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::elab::quot::name(&["ident"]));
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
 
 fn env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::elab::command::StateApi as _;

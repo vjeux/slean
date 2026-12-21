@@ -3,6 +3,7 @@
 //! declarations), the `fun`/`let` elaborators and the quotation-built macros stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{
     elab_type, register_custom_error_if_mvar, register_level_mvar_error_expr_info,
 };
@@ -23,10 +24,6 @@ type TermResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {

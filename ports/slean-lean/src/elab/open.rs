@@ -13,6 +13,7 @@
 //! `x` throws or logs.
 
 use crate::elab::info_tree::main::InfoTreeM;
+use crate::elab::port_util::text;
 use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::data::open_decl::OpenDecl;
@@ -64,10 +65,6 @@ impl State {
             curr_namespace: m.get_curr_namespace(),
         }
     }
-}
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn compose(parts: Vec<MessageData>) -> MessageData {
