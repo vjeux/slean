@@ -30,6 +30,9 @@ pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader>
     lctx: Vec<LocalDecl>,
     /// The term of each free variable.
     fvars: Vec<ExprId>,
+    /// [`BlockTc::mk_binding`]'s position of each free variable it abstracts, by id
+    /// (`u32::MAX`: not one of them), kept from call to call.
+    binding_at: Vec<u32>,
     /// The evaluation-based kernel's locals for the first free variables, opened in session
     /// `opened_in`, and the environment holding them (the last innermost).
     locals: Vec<V>,
@@ -75,6 +78,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
             loading,
             lctx: Vec::new(),
             fvars: Vec::new(),
+            binding_at: Vec::new(),
             locals: Vec::new(),
             env: EnvId::EMPTY,
             opened_in,
@@ -141,7 +145,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         while self.locals.len() < self.lctx.len() {
             let i = self.locals.len();
             let d = self.lctx[i];
-            let ty = crate::expr::abstract_fvars(&mut self.vk.st, d.ty, &self.fvars[..i]);
+            let ty = self.abstract_own(d.ty, i);
             let ty = self.vk.eval(ty, self.env, Sub::ID)?;
             let x = self.vk.open_local(ty, V::NONE);
             self.locals.push(x);
@@ -150,9 +154,20 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         Ok(())
     }
 
+    /// `e` with the block's first `k` free variables abstracted (`abstract_fvars` of
+    /// `fvars[..k]`): the variable `FVarId(i)` is the `i`-th, found by its id (spec 014 FR75).
+    fn abstract_own(&mut self, e: ExprId, k: usize) -> ExprId {
+        crate::expr::abstract_fvars_with(&mut self.vk.st, e, k as u32, |st, m| {
+            match st.expr_view(m) {
+                ExprView::FVar(FVarId(i)) if (i as usize) < k => Some(i),
+                _ => None,
+            }
+        })
+    }
+
     /// The value of the term `e`, over the block's free variables (open).
     fn value(&mut self, e: ExprId) -> R<V> {
-        let e = crate::expr::abstract_fvars(&mut self.vk.st, e, &self.fvars);
+        let e = self.abstract_own(e, self.fvars.len());
         self.vk.eval(e, self.env, Sub::ID)
     }
 
@@ -398,7 +413,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
             return Ok(self.lctx[i].ty);
         }
         self.run(|s| {
-            let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
+            let ab = s.abstract_own(e, s.fvars.len());
             s.vk.safety = s.safety;
             let v = s.vk.eval(ab, s.env, Sub::ID)?;
             let t = s.vk.type_of(v)?;
@@ -411,7 +426,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     /// these checks on Mathlib's first types).
     pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<()> {
         self.run(|s| {
-            let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
+            let ab = s.abstract_own(e, s.fvars.len());
             s.begin(lparams);
             // spec 014 DEC-21: the term's value is checked.
             let v = s.vk.eval(ab, s.env, Sub::ID)?;
@@ -426,7 +441,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     /// constructor).
     pub(crate) fn rule_preserves_type(&mut self, lhs: ExprId) -> R<bool> {
         self.run(|s| {
-            let ab = crate::expr::abstract_fvars(&mut s.vk.st, lhs, &s.fvars);
+            let ab = s.abstract_own(lhs, s.fvars.len());
             s.vk.safety = s.safety;
             let v = s.vk.eval(ab, s.env, Sub::ID)?;
             let expected = s.vk.type_of(v)?;
@@ -564,23 +579,48 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and `let`s
     /// for `let` variables.
     pub(crate) fn mk_binding(&mut self, fvars: &[ExprId], b: ExprId, lambda: bool) -> ExprId {
-        let mut r = abstract_fvars(self.st(), b, fvars);
+        // spec 014 FR75: each of `fvars` is found by its id, where `abstract_fvars` scanned
+        // them for every occurrence (a recursor's type abstracts over all its premises' variables).
+        let mut at = std::mem::take(&mut self.binding_at);
+        at.clear();
+        at.resize(self.lctx.len(), u32::MAX);
+        let mut by_id = true;
+        for (j, &f) in fvars.iter().enumerate() {
+            match self.fvar_index(f) {
+                Some(i) if at[i] == u32::MAX => at[i] = j as u32,
+                // Not this checker's, or there twice: scanned, the last one taken.
+                _ => by_id = false,
+            }
+        }
+        let abstract_first = |st: &mut slean_term::Local<'a>, e: ExprId, k: usize| {
+            if !by_id {
+                return abstract_fvars(st, e, &fvars[..k]);
+            }
+            crate::expr::abstract_fvars_with(st, e, k as u32, |st, m| match st.expr_view(m) {
+                ExprView::FVar(FVarId(i)) => {
+                    at.get(i as usize).copied().filter(|&p| (p as usize) < k)
+                }
+                _ => None,
+            })
+        };
+        let mut r = abstract_first(self.st(), b, fvars.len());
         let mut i = fvars.len();
         while i > 0 {
             i -= 1;
             let decl = self
                 .local_decl(fvars[i])
                 .expect("a free variable of this checker");
-            let ty = abstract_fvars(self.st(), decl.ty, &fvars[..i]);
+            let ty = abstract_first(self.st(), decl.ty, i);
             r = match decl.value {
                 Some(v) => {
-                    let v = abstract_fvars(self.st(), v, &fvars[..i]);
+                    let v = abstract_first(self.st(), v, i);
                     self.st().mk_let(decl.name, ty, v, r, false)
                 }
                 None if lambda => self.st().mk_lam(decl.name, ty, r, decl.bi),
                 None => self.st().mk_pi(decl.name, ty, r, decl.bi),
             };
         }
+        self.binding_at = at;
         r
     }
 

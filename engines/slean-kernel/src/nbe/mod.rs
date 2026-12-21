@@ -196,6 +196,26 @@ const SESSION_VALUES: usize = 1 << 16;
 /// faster at 2^16: lp -j 1 22.6 against 23.1 s at 2^15).
 const SESSION_BUDGET: usize = 1 << 17;
 
+/// Appends `args` to the spine arena: a spine's few arguments one by one, where a call to
+/// `memcpy` cost more than the copy (1.3% of p11's instructions went to `memcpy`, a third of
+/// them from spines).
+#[inline(always)]
+fn push_spine(spine: &mut Vec<V>, args: &[V]) {
+    match *args {
+        [a] => spine.push(a),
+        [a, b] => {
+            spine.push(a);
+            spine.push(b);
+        }
+        [a, b, c] => {
+            spine.push(a);
+            spine.push(b);
+            spine.push(c);
+        }
+        _ => spine.extend_from_slice(args),
+    }
+}
+
 /// The slots of [`Vk::decl_cache`]: 64 KiB a worker.
 const DECL_CACHE: usize = 1 << 12;
 
@@ -2390,7 +2410,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             "the spine arena is full"
         );
         self.spine.extend_from_within(lo..lo + m);
-        self.spine.extend_from_slice(args);
+        push_spine(&mut self.spine, args);
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, len as u32, h32),
             h32,
@@ -2425,7 +2445,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             start.checked_add(args.len() as u32).is_some(),
             "the spine arena is full"
         );
-        self.spine.extend_from_slice(args);
+        push_spine(&mut self.spine, args);
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
             h32,
