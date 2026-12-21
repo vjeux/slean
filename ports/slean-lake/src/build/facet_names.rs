@@ -37,7 +37,9 @@ facets! {
     #[lean_obj::lean_export("Lake.Module.depHashFacet", module = "Lake.Build.Facets")] module_dep_hash_facet = ["module", "depHash"];
     #[lean_obj::lean_export("Lake.Module.depsFacet", module = "Lake.Build.Facets")] module_deps_facet = ["module", "deps"];
     #[lean_obj::lean_export("Lake.Module.importInfoFacet", module = "Lake.Build.Facets")] module_import_info_facet = ["module", "importInfo"];
+    #[lean_obj::lean_export("Lake.Module.elabImportInfoFacet", module = "Lake.Build.Facets")] module_elab_import_info_facet = ["module", "elabImportInfo"];
     #[lean_obj::lean_export("Lake.Module.exportInfoFacet", module = "Lake.Build.Facets")] module_export_info_facet = ["module", "exportInfo"];
+    #[lean_obj::lean_export("Lake.Module.irSigExportInfoFacet", module = "Lake.Build.Facets")] module_ir_sig_export_info_facet = ["module", "irSigExportInfo"];
     #[lean_obj::lean_export("Lake.Module.metaExportInfoFacet", module = "Lake.Build.Facets")] module_meta_export_info_facet = ["module", "metaExportInfo"];
     #[lean_obj::lean_export("Lake.Module.importArtsFacet", module = "Lake.Build.Facets")] module_import_arts_facet = ["module", "importArts"];
     #[lean_obj::lean_export("Lake.Module.importAllArtsFacet", module = "Lake.Build.Facets")] module_import_all_arts_facet = ["module", "importAllArts"];

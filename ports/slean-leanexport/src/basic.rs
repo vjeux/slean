@@ -550,6 +550,8 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                         Ok((Line::NatLit(val.clone()), s))
                     }
                     LiteralView::StrVal { val } => {
+                        let s = dump_const_dep("Char.ofNat", ctx, s)?;
+                        let s = dump_const_dep("String.ofList", ctx, s)?;
                         let s = dump_const_dep("String", ctx, s)?;
                         let s = dump_const_dep("ByteArray", ctx, s)?;
                         let s = dump_const_dep("UInt8.ofNat", ctx, s)?;
@@ -751,6 +753,9 @@ pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
 pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_const_dep("Char.ofNat", ctx, s)?;
     let s = dump_const_dep("String.ofList", ctx, s)?;
+    let s = dump_const_dep("String", ctx, s)?;
+    let s = dump_const_dep("ByteArray", ctx, s)?;
+    let s = dump_const_dep("UInt8.ofNat", ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 

@@ -167,7 +167,13 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
     let Some(declar) = find(ctx, c) else {
         return not_found(c, s, 257, 48);
     };
-    if (slean_lean::data::vocab::declaration::is_unsafe(&declar) && !s.export_unsafe())
+    let is_partial = matches!(
+        declar.view(),
+        ConstantInfoView::DefnInfo { val }
+            if val.safety() == lean_types::lean::declaration::DefinitionSafety::Partial
+    );
+    if ((slean_lean::data::vocab::declaration::is_unsafe(&declar) || is_partial)
+        && !s.export_unsafe())
         || s.visited_constants().contains(c)
     {
         return Ok(s);

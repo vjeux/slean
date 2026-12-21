@@ -29,8 +29,12 @@ lean_obj::global! {
     pub static FACET_PRECOMPILE_IMPORTS: Obj = "l_Lake_Module_precompileImportsFacet";
     /// `Lake.Module.importInfoFacet`.
     pub static FACET_IMPORT_INFO: Obj = "l_Lake_Module_importInfoFacet";
+    /// `Lake.Module.elabImportInfoFacet`.
+    pub static FACET_ELAB_IMPORT_INFO: Obj = "l_Lake_Module_elabImportInfoFacet";
     /// `Lake.Module.exportInfoFacet`.
     pub static FACET_EXPORT_INFO: Obj = "l_Lake_Module_exportInfoFacet";
+    /// `Lake.Module.irSigExportInfoFacet`.
+    pub static FACET_IR_SIG_EXPORT_INFO: Obj = "l_Lake_Module_irSigExportInfoFacet";
     /// `Lake.Module.metaExportInfoFacet`.
     pub static FACET_META_EXPORT_INFO: Obj = "l_Lake_Module_metaExportInfoFacet";
     /// `Lake.Module.importArtsFacet`.
@@ -214,7 +218,7 @@ configs! {
     #[lean_obj::lean_export("Lake.Module.importsFacetConfig", module = "Lake.Build.Module")] module_imports_facet_config / CONFIG_IMPORTS: "imports" = fetch_rec_parse_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
     #[lean_obj::lean_export("Lake.Module.transImportsFacetConfig", module = "Lake.Build.Module")] module_trans_imports_facet_config / CONFIG_TRANS_IMPORTS: "transImports" = fetch_rec_compute_trans_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
     #[lean_obj::lean_export("Lake.Module.precompileImportsFacetConfig", module = "Lake.Build.Module")] module_precompile_imports_facet_config / CONFIG_PRECOMPILE_IMPORTS: "precompileImports" = fetch_rec_compute_precompile_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
-    #[lean_obj::lean_export("Lake.Module.elabImportInfoFacetConfig", module = "Lake.Build.Module")] module_elab_import_info_facet_config / CONFIG_ELAB_IMPORT_INFO: "elabImportInfo" = fixed_fetch("elabImportInfo"), Obj::boxed(0), format_import_info_facet_config_lam_0().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.elabImportInfoFacetConfig", module = "Lake.Build.Module")] module_elab_import_info_facet_config / CONFIG_ELAB_IMPORT_INFO: "elabImportInfo" = fetch_elab_import_info(Obj::boxed(0)).into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_0().into_obj(), false, true;
     #[lean_obj::lean_export("Lake.Module.irSigExportInfoFacetConfig", module = "Lake.Build.Module")] module_ir_sig_export_info_facet_config / CONFIG_IR_SIG_EXPORT_INFO: "irSigExportInfo" = fetch_compute_export_info().into_obj(), Obj::boxed(0), format_export_info_facet_config_lam_0().into_obj(), false, true;
     #[lean_obj::lean_export("Lake.Module.exportInfoFacetConfig", module = "Lake.Build.Module")] module_export_info_facet_config / CONFIG_EXPORT_INFO: "exportInfo" = fetch_compute_export_info().into_obj(), Obj::boxed(0), format_export_info_facet_config_lam_0().into_obj(), false, true;
     #[lean_obj::lean_export("Lake.Module.metaExportInfoFacetConfig", module = "Lake.Build.Module")] module_meta_export_info_facet_config / CONFIG_META_EXPORT_INFO: "metaExportInfo" = fetch_compute_meta_export_info().into_obj(), Obj::boxed(0), format_meta_export_info_facet_config_lam_0().into_obj(), false, true;
@@ -261,15 +265,20 @@ static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         (&FACET_TRANS_IMPORTS, &CONFIG_TRANS_IMPORTS),
         (&FACET_PRECOMPILE_IMPORTS, &CONFIG_PRECOMPILE_IMPORTS),
         (&FACET_IMPORT_INFO, &CONFIG_IMPORT_INFO),
+        (&FACET_ELAB_IMPORT_INFO, &CONFIG_ELAB_IMPORT_INFO),
         (&FACET_PRESETUP, &CONFIG_PRESETUP),
         (&FACET_SETUP, &CONFIG_SETUP),
         (&FACET_DEP_TRACE, &CONFIG_DEP_TRACE),
         (&FACET_DEP_HASH, &CONFIG_DEP_HASH),
         (&FACET_DEPS, &CONFIG_DEPS),
         (&FACET_LEAN_ARTS, &CONFIG_LEAN_ARTS),
+        (&FACET_ELAB_ARTS, &CONFIG_ELAB_ARTS),
+        (&FACET_IR_ARTS, &CONFIG_IR_ARTS),
         (&FACET_IMPORT_ARTS, &CONFIG_IMPORT_ARTS),
         (&FACET_IMPORT_ALL_ARTS, &CONFIG_IMPORT_ALL_ARTS),
         (&FACET_EXPORT_INFO, &CONFIG_EXPORT_INFO),
+        (&FACET_IR_SIG_EXPORT_INFO, &CONFIG_IR_SIG_EXPORT_INFO),
+        (&FACET_META_EXPORT_INFO, &CONFIG_META_EXPORT_INFO),
         (&FACET_LTAR, &CONFIG_LTAR),
         (&FACET_OLEAN, &CONFIG_OLEAN),
         (&FACET_OLEAN_SERVER, &CONFIG_OLEAN_SERVER),
@@ -379,6 +388,7 @@ fn format_q_dynlib_facet_config() -> Closure {
 
 lean_obj::import! {
     pap fn fetch_import_info(kind: Obj) -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__2___boxed" / 9;
+    pap fn fetch_elab_import_info(kind: Obj) -> Closure = "l_Lake_Module_elabImportInfoFacetConfig___lam__2___boxed" / 9;
     pap fn format_import_info_facet_config_lam_0() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__0___boxed" / 2;
 }
 configs! {

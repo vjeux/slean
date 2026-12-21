@@ -1306,3 +1306,74 @@ pub fn module_import_info_fetch_lam_2(
         )
     })
 }
+
+/// `Lake.Module.elabImportInfoFacetConfig._lam_2` (v4.38 `Lake/Build/Module.lean:600`):
+/// fetches `header`, uses `fetchImportInfo` with `elabOnly := true` for modules, or delegates to
+/// `importInfoFacet`.
+#[lean_obj::lean_export("Lake.Module.elabImportInfoFacetConfig._lam_2", world, boxed)]
+pub fn module_elab_import_info_fetch_lam_2(
+    kind: Obj,
+    m: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    use crate::build::infos::{MODULE_HEADER, MODULE_IMPORT_INFO};
+    use lean_obj::Value;
+    crate::build::register::ensure_job_rs(kind, log, |log| {
+        let r = fetch_module_facet(
+            MODULE_HEADER.get(),
+            m.clone(),
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        );
+        let (tag, job, log) = state_parts(&r);
+        if tag != 0 {
+            return r;
+        }
+        let r = crate::build::job_monad::job_await(job, log);
+        let (tag, header, log) = state_parts(&r);
+        if tag != 0 {
+            return r;
+        }
+        let is_module = header.ctor().is_some_and(|c| c.u8(0) != 0);
+        if is_module {
+            let file = LString::from_obj(
+                crate::config::module::module_rel_lean_file(m.clone()).into_obj(),
+            );
+            let c = m.ctor().expect("a Module");
+            let name = lean_types::init::prelude::Name::cast_ref(c.field(1)).clone();
+            let p = c.field(0).ctor().expect("a LeanLib").field(0).clone();
+            let key =
+                lean_types::init::prelude::Name::cast_ref(p.ctor().expect("a Package").field(2))
+                    .clone();
+            let allow = crate::config::module::module_allow_non_modules(&m);
+            let header = lean_types::lean::setup::ModuleHeader::cast_ref(&header);
+            let (pkg, store) = (
+                LOpt::cast_ref(pkg),
+                crate::build::job_m::Store::cast_ref(store),
+            );
+            crate::build::module_imports::fetch_import_info(
+                file, &key, name, header, allow, true, true, fetch, pkg, stack, store, ctx, log,
+            )
+        } else {
+            fetch_module_facet(
+                MODULE_IMPORT_INFO.get(),
+                m,
+                fetch,
+                pkg,
+                stack,
+                store,
+                ctx,
+                log,
+            )
+        }
+    })
+}
