@@ -1101,3 +1101,332 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
         .join()
         .expect("the check thread");
 }
+
+/// spec 014 FR15: `BlockTc::whnf` preserves `MData` across ALL head reductions — `Proj`,
+/// `Quot.lift`, and delta chains deeper than 64 steps — so generated `RecursorVal` types match
+/// official Lean's kernel (`leanchecker`).
+#[test]
+fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
+    use slean_kernel::env::Env;
+    use slean_kernel::loader::{EnvLoader, Loading};
+    use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
+    use slean_kernel::nbe::{Buffers, Worker};
+    use slean_term::decl::{
+        AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
+        InductiveVal, QuotKind, QuotVal, ReducibilityHints,
+    };
+    use slean_term::{
+        BinderInfo, DataValue, ExprId, ExprView, KVMap, LevelId, LevelsId, Local, NameId, Store,
+        Terms as _, TermsMut as _,
+    };
+
+    struct MapLoader(std::collections::HashMap<NameId, ConstantInfo>);
+    impl EnvLoader for MapLoader {
+        fn load(
+            &self,
+            name: NameId,
+            _local: &mut Local<'_>,
+        ) -> Result<Option<ConstantInfo>, String> {
+            Ok(self.0.get(&name).cloned())
+        }
+    }
+
+    let store = Store::new();
+    let mut b = store.builder();
+    let l0 = LevelId::ZERO;
+    let l1 = b.mk_succ(l0);
+    let l2 = b.mk_succ(l1);
+    let prop = b.mk_sort(l0);
+    let type0 = b.mk_sort(l1);
+    let type1 = b.mk_sort(l2);
+    let type0_to_type0 = b.mk_pi(NameId::ANONYMOUS, type0, type0, BinderInfo::Default);
+
+    let n_nat = b.mk_name_str(NameId::ANONYMOUS, "Nat");
+    let n_unit = b.mk_name_str(NameId::ANONYMOUS, "Unit");
+    let n_unit_mk = b.mk_name_str(n_unit, "unit");
+    let n_pair = b.mk_name_str(NameId::ANONYMOUS, "Pair");
+    let n_pair_mk = b.mk_name_str(n_pair, "mk");
+    let n_quot = b.mk_name_str(NameId::ANONYMOUS, "Quot");
+    let n_quot_mk = b.mk_name_str(n_quot, "mk");
+    let n_quot_lift = b.mk_name_str(n_quot, "lift");
+    let n_p = b.mk_name_str(NameId::ANONYMOUS, "p");
+    let n_q = b.mk_name_str(NameId::ANONYMOUS, "q");
+
+    let e_nat = b.mk_const(n_nat, LevelsId::EMPTY);
+    let e_unit = b.mk_const(n_unit, LevelsId::EMPTY);
+    let e_unit_mk = b.mk_const(n_unit_mk, LevelsId::EMPTY);
+    let e_pair = b.mk_const(n_pair, LevelsId::EMPTY);
+    let e_pair_mk = b.mk_const(n_pair_mk, LevelsId::EMPTY);
+    let e_quot_mk = b.mk_const(n_quot_mk, LevelsId::EMPTY);
+    let e_quot_lift = b.mk_const(n_quot_lift, LevelsId::EMPTY);
+
+    let k_borrowed = b.mk_name_str(NameId::ANONYMOUS, "borrowed");
+    let m_borrowed = b.intern_mdata(KVMap(vec![(k_borrowed, DataValue::Bool(true))]));
+    let mdata_nat = b.mk_mdata(m_borrowed, e_nat);
+
+    let bvar0 = b.mk_bvar(0);
+    let fn_ty = b.mk_pi(NameId::ANONYMOUS, bvar0, prop, BinderInfo::Default);
+    let fn_val = b.mk_lam(NameId::ANONYMOUS, type0, fn_ty, BinderInfo::Default);
+
+    let p_val = b.mk_apps(e_pair_mk, &[fn_val, e_unit_mk]);
+    let pair_mk_ty = {
+        let t1 = b.mk_pi(NameId::ANONYMOUS, e_unit, e_pair, BinderInfo::Default);
+        b.mk_pi(NameId::ANONYMOUS, type0_to_type0, t1, BinderInfo::Default)
+    };
+
+    let r_inner = b.mk_lam(NameId::ANONYMOUS, e_unit, prop, BinderInfo::Default);
+    let r_const = b.mk_lam(NameId::ANONYMOUS, e_unit, r_inner, BinderInfo::Default);
+    let f_lift = b.mk_lam(NameId::ANONYMOUS, e_unit, fn_val, BinderInfo::Default);
+    let qmk_app = b.mk_apps(e_quot_mk, &[e_unit, r_const, e_unit_mk]);
+    let q_val = b.mk_apps(
+        e_quot_lift,
+        &[e_unit, r_const, type0_to_type0, f_lift, prop, qmk_app],
+    );
+
+    let mut map = std::collections::HashMap::new();
+    map.insert(
+        n_nat,
+        ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name: n_nat,
+                level_params: vec![],
+                ty: type0,
+            },
+            is_unsafe: false,
+        }),
+    );
+    map.insert(
+        n_unit,
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_unit,
+                level_params: vec![],
+                ty: type0,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_unit],
+            ctors: vec![n_unit_mk],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+    );
+    map.insert(
+        n_unit_mk,
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_unit_mk,
+                level_params: vec![],
+                ty: e_unit,
+            },
+            induct: n_unit,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 0,
+            is_unsafe: false,
+        }),
+    );
+    map.insert(
+        n_pair,
+        ConstantInfo::Induct(InductiveVal {
+            cval: ConstantVal {
+                name: n_pair,
+                level_params: vec![],
+                ty: type1,
+            },
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n_pair],
+            ctors: vec![n_pair_mk],
+            num_nested: 0,
+            is_rec: false,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+    );
+    map.insert(
+        n_pair_mk,
+        ConstantInfo::Ctor(ConstructorVal {
+            cval: ConstantVal {
+                name: n_pair_mk,
+                level_params: vec![],
+                ty: pair_mk_ty,
+            },
+            induct: n_pair,
+            cidx: 0,
+            num_params: 0,
+            num_fields: 2,
+            is_unsafe: false,
+        }),
+    );
+    map.insert(
+        n_quot_mk,
+        ConstantInfo::Quot(QuotVal {
+            cval: ConstantVal {
+                name: n_quot_mk,
+                level_params: vec![],
+                ty: type0,
+            },
+            kind: QuotKind::Ctor,
+        }),
+    );
+    map.insert(
+        n_quot_lift,
+        ConstantInfo::Quot(QuotVal {
+            cval: ConstantVal {
+                name: n_quot_lift,
+                level_params: vec![],
+                ty: type0,
+            },
+            kind: QuotKind::Lift,
+        }),
+    );
+    map.insert(
+        n_p,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_p,
+                level_params: vec![],
+                ty: e_pair,
+            },
+            value: p_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_p],
+        }),
+    );
+    map.insert(
+        n_q,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: n_q,
+                level_params: vec![],
+                ty: type0_to_type0,
+            },
+            value: q_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![n_q],
+        }),
+    );
+
+    let mut prev_name = b.mk_name_str(NameId::ANONYMOUS, "D0");
+    map.insert(
+        prev_name,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: ConstantVal {
+                name: prev_name,
+                level_params: vec![],
+                ty: type0_to_type0,
+            },
+            value: fn_val,
+            hints: ReducibilityHints::Regular(1),
+            safety: DefinitionSafety::Safe,
+            all: vec![prev_name],
+        }),
+    );
+    for k in 1..=70u32 {
+        let nm = b.mk_name_str(NameId::ANONYMOUS, &format!("D{k}"));
+        let prev_e = b.mk_const(prev_name, LevelsId::EMPTY);
+        map.insert(
+            nm,
+            ConstantInfo::Defn(DefinitionVal {
+                cval: ConstantVal {
+                    name: nm,
+                    level_params: vec![],
+                    ty: type0_to_type0,
+                },
+                value: prev_e,
+                hints: ReducibilityHints::Regular(k + 1),
+                safety: DefinitionSafety::Safe,
+                all: vec![nm],
+            }),
+        );
+        prev_name = nm;
+    }
+
+    let n_bar_proj = b.mk_name_str(NameId::ANONYMOUS, "BarProj");
+    let n_bar_proj_mk = b.mk_name_str(n_bar_proj, "mk");
+    let n_bar_quot = b.mk_name_str(NameId::ANONYMOUS, "BarQuot");
+    let n_bar_quot_mk = b.mk_name_str(n_bar_quot, "mk");
+    let n_bar_d70 = b.mk_name_str(NameId::ANONYMOUS, "BarDelta70");
+    let n_bar_d70_mk = b.mk_name_str(n_bar_d70, "mk");
+    let ep = b.mk_const(n_p, LevelsId::EMPTY);
+    let proj_e = b.mk_proj(n_pair, 0, ep);
+    let bar_proj_ty = b.mk_app(proj_e, mdata_nat);
+    let eq = b.mk_const(n_q, LevelsId::EMPTY);
+    let bar_quot_ty = b.mk_app(eq, mdata_nat);
+    let ed70 = b.mk_const(prev_name, LevelsId::EMPTY);
+    let bar_d70_ty = b.mk_app(ed70, mdata_nat);
+    let cases: Vec<(&str, NameId, NameId, ExprId)> = vec![
+        ("proj", n_bar_proj, n_bar_proj_mk, bar_proj_ty),
+        ("quot", n_bar_quot, n_bar_quot_mk, bar_quot_ty),
+        ("delta70", n_bar_d70, n_bar_d70_mk, bar_d70_ty),
+    ];
+
+    let has_mdata = |st: &Local<'_>, root: ExprId| -> bool {
+        let mut stack = vec![root];
+        let mut seen = std::collections::HashSet::new();
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match st.expr_view(e) {
+                ExprView::MData(..) => return true,
+                ExprView::App(f, a) | ExprView::Lam(_, f, a, _) | ExprView::Pi(_, f, a, _) => {
+                    stack.extend([f, a])
+                }
+                ExprView::Let(_, t, v, body, _) => stack.extend([t, v, body]),
+                ExprView::Proj(_, _, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        false
+    };
+
+    let built: Vec<(&str, IndDecl)> = cases
+        .into_iter()
+        .map(|(label, n_bar, n_mk, bar_ty)| {
+            let e_bar = b.mk_const(n_bar, LevelsId::EMPTY);
+            let bv0 = b.mk_bvar(0);
+            let bar_n = b.mk_app(e_bar, bv0);
+            let mk_ty = b.mk_pi(NameId::ANONYMOUS, e_nat, bar_n, BinderInfo::Default);
+            let decl = IndDecl {
+                lparams: vec![],
+                nparams: 0,
+                types: vec![IndType {
+                    name: n_bar,
+                    ty: bar_ty,
+                    ctors: vec![IndCtor {
+                        name: n_mk,
+                        ty: mk_ty,
+                    }],
+                }],
+                is_unsafe: false,
+            };
+            (label, decl)
+        })
+        .collect();
+    drop(b);
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(MapLoader(map));
+
+    for (label, decl) in built {
+        let mut w: Worker<'_, true, false, MapLoader> =
+            Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+        let res = w
+            .add_inductive_decoded(|_| decl)
+            .unwrap_or_else(|e| panic!("{label}: inductive rejected: {e:?}"));
+        let rec = res
+            .iter()
+            .find(|c| matches!(c, ConstantInfo::Rec(_)))
+            .expect("RecursorVal");
+        assert!(
+            has_mdata(w.block_terms(), rec.cval().ty),
+            "{label}: generated RecursorVal.ty lost MData annotation during BlockTc::whnf"
+        );
+    }
+}
