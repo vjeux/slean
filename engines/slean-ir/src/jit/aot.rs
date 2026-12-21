@@ -942,7 +942,10 @@ fn compile_module_with(
     }
     // Deliverable 3a (`opt::flat_layout::flatten_nested_structs`): inline flat non-recursive
     // scalar sub-structs directly into closed-world enclosing structs (standard IR, before RC opt).
-    if executable {
+    // Only sound in a closed-world executable root module (one defining `main`): dependency
+    // library `.c.o` objects export functions and global constants whose constructors cross
+    // module boundaries.
+    if executable && info.decls.contains(&Name::from_dotted("main")) {
         let mut const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
         if crate::opt::flat_layout::flatten_nested_structs(&mut mid_funcs, &mut const_decls) > 0 {
             for ((slot, _, _), updated) in consts.iter_mut().zip(const_decls.into_iter()) {

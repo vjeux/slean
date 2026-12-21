@@ -4089,14 +4089,16 @@ impl<'a> RcCleanCtx<'a> {
         callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
     ) -> Self {
         let mut facts = HashMap::new();
-        let mut non_persistent = HashSet::new();
+        let non_persistent = HashSet::new();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
                 if pf.is_useful() {
                     facts.insert(p.x, *pf);
-                    if pf.is_unique() {
-                        non_persistent.insert(p.x);
-                    }
+                    // NEVER insert function parameters into `non_persistent`: `pf.is_unique()`
+                    // (including `UniqFact::SCALAR` and `UniqFact::REC` on inductive types like
+                    // `List.nil`, `Tree.leaf`, or polymorphic `Error.entityDoesNotExist = 0x1`)
+                    // does NOT prove `p` is non-scalar; clearing `check` on `Inc`/`Dec` would
+                    // dereference a tagged scalar!
                 }
             }
         }
@@ -4587,10 +4589,14 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                         }
                     }
                     Expr::Reset(_, p) => {
-                        if ctx.facts.get(p).is_some_and(|f| f.is_unique())
-                            && ctx.non_persistent.contains(p)
+                        if ctx
+                            .facts
+                            .get(p)
+                            .is_some_and(|f| f.is_unique() && *f != UniqFact::SCALAR)
                         {
                             ann.branchless_resets.insert(x);
+                            ctx.facts.insert(x, UniqFact::SHALLOW);
+                            ctx.non_persistent.insert(x);
                         }
                         ctx.facts.remove(p);
                     }
@@ -4773,6 +4779,12 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                             proj_vars: HashMap::new(),
                             sproj_vars: HashMap::new(),
                         });
+                    } else if let Alt::Ctor(ci, _) = &a
+                        && is_obj
+                        && !ci.is_ref()
+                    {
+                        child.scalars.insert(x);
+                        child.non_persistent.remove(&x);
                     }
                     match a {
                         Alt::Ctor(c, ab) => Alt::Ctor(c, clean_rc_body(ab, &mut child, ann)),
@@ -7217,5 +7229,61 @@ mod tests {
                 && !dbg_str.contains("Dec {"),
             "must_shared + Jdecl cancellation must eliminate IsShared, Inc, and Dec: {dbg_str}"
         );
+    }
+
+    /// Regression (Cedar `prog-cedar-authorize` SIGSEGV in `findOrErr._slean_uniq`):
+    /// A function parameter with `UniqFact::SCALAR` or `UniqFact::REC` (e.g. polymorphic
+    /// `err = Error.entityDoesNotExist = 0x1` or `List.nil = 0x1`) MUST NOT be seeded into
+    /// `RcCleanCtx::non_persistent`, so `Inc`/`Dec` keep `check: true` (the bit-0 scalar test!).
+    #[test]
+    fn unique_param_keeps_scalar_check_on_inc_and_dec() {
+        let f = mk_fdecl(
+            "Test.dropUniqueParam",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::UInt8,
+            FnBody {
+                instrs: vec![
+                    Instr::Dec {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Vdecl(
+                        2,
+                        IrType::UInt8,
+                        Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+        );
+        let esc = EscapeSummary::default();
+        let ret_facts = HashMap::new();
+        for pf in [
+            UniqFact::SCALAR,
+            UniqFact::SHALLOW,
+            UniqFact::from_ctor(0, &[UniqFact::SCALAR]),
+        ] {
+            let (opt, _ann) = optimize_rc(&f, Some(&[pf]), &ret_facts, &esc, &|_| None);
+            let Decl::Fdecl { body, .. } = opt else {
+                panic!();
+            };
+            assert!(
+                body.instrs.iter().any(|i| matches!(
+                    i,
+                    Instr::Dec {
+                        x: 1,
+                        check: true,
+                        ..
+                    }
+                )),
+                "param with fact {pf:?} may be a tagged scalar and MUST keep `check: true` on Dec: {body:?}"
+            );
+        }
     }
 }

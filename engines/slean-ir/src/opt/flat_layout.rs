@@ -341,13 +341,74 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     // decls reachable from `main` so unused compiler-generated wrappers (`Particle.mk`,
     // `Particle.ctorElim`, `._boxed`) do not poison live structs!
     let reachable = reachable_decl_names(&all_decls);
+    let has_main = reachable.is_some();
     let is_live = |name: &Name| -> bool {
         !should_skip_fn(name) && reachable.as_ref().is_none_or(|r| r.contains(name))
     };
+    let live_names: HashSet<Name> = all_decls
+        .iter()
+        .map(|d| d.name().clone())
+        .filter(|n| is_live(n))
+        .collect();
+
+    // Collect every constructor name seen per inductive type across ALL decls in the module so
+    // multi-constructor inductives (`Value.prim`/`Value.set`, `Prim.bool`/`Prim.int`, ...) are
+    // never mistaken for single-constructor structures.
+    let mut all_ctors_by_type: HashMap<Name, HashSet<Name>> = HashMap::new();
+    fn record_nested_ctors(b: &FnBody, out: &mut HashMap<Name, HashSet<Name>>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Ctor(ci, _) | Expr::Reuse(_, ci, _, _)) => {
+                    if let Some(ty) = ctor_inductive_name(&ci.name) {
+                        out.entry(ty).or_default().insert(ci.name.clone());
+                    }
+                }
+                Instr::Jdecl(_, _, jb) => record_nested_ctors(jb, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                if let Alt::Ctor(ci, _) = a
+                    && let Some(ty) = ctor_inductive_name(&ci.name)
+                {
+                    out.entry(ty).or_default().insert(ci.name.clone());
+                }
+                record_nested_ctors(a.body(), out);
+            }
+        }
+    }
+    for d in &all_decls {
+        if let Decl::Fdecl { body, .. } = &**d {
+            record_nested_ctors(body, &mut all_ctors_by_type);
+        }
+    }
+    // Only single-constructor `.mk` structures (with no sibling constructors seen) may be
+    // treated as flat inner structs or flattened outer structs.
+    let is_single_mk_struct = |ctor_name: &Name| -> bool {
+        ctor_name.last_str() == Some("mk")
+            && ctor_inductive_name(ctor_name).is_some_and(|ty| {
+                all_ctors_by_type
+                    .get(&ty)
+                    .is_none_or(|cs| cs.len() == 1 && cs.contains(ctor_name))
+            })
+    };
+    let flat_shapes: HashMap<Name, FlatStructShape> = flat_shapes
+        .into_iter()
+        .filter(|(k, _)| is_single_mk_struct(k))
+        .collect();
+    let const_flat_shapes: HashMap<Name, FlatStructShape> = const_flat_shapes
+        .into_iter()
+        .filter(|(_, sh)| flat_shapes.contains_key(&sh.ctor.name))
+        .collect();
+    if flat_shapes.is_empty() {
+        return 0;
+    }
 
     // Step 1: Scan every `Ctor(outer, args)` with `cidx == 0, size > 0, usize == 0` across all
     // live decls, recording which object slots ALWAYS receive the exact same `FlatStructShape`.
-    // Also detect any multi-ctor type (`cidx != 0` or `Case` with `cidx != 0`), `Reset`/`Reuse`, or
+    // Also detect any multi-ctor type (`cidx != 0` or `Case` with `cidx != 0`), `Reset`/`Reuse`,
+    // wrapper/container storage (`Ctor`/`Reuse`/`Set`), closure capture (`Pap`/`Ap`), or
     // external escape of an `Outer` value.
     let mut outer_ctors: HashMap<Name, CtorInfo> = HashMap::new();
     let mut slot_shapes: HashMap<Name, Vec<Option<Option<Name>>>> = HashMap::new(); // None=unseen, Some(Some(inner))=unique, Some(None)=conflict
@@ -370,24 +431,48 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
         let mut var_flat: HashMap<VarId, Name> = HashMap::new();
         let mut var_outer: HashMap<VarId, Name> = HashMap::new();
 
+        #[allow(clippy::too_many_arguments)]
         fn scan_outer(
             b: &FnBody,
             fn_name: &Name,
+            has_main: bool,
             flat_shapes: &HashMap<Name, FlatStructShape>,
             const_flat_shapes: &HashMap<Name, FlatStructShape>,
-            local_names: &HashSet<Name>,
+            all_ctors_by_type: &HashMap<Name, HashSet<Name>>,
+            live_names: &HashSet<Name>,
             var_flat: &mut HashMap<VarId, Name>,
             var_outer: &mut HashMap<VarId, Name>,
             outer_ctors: &mut HashMap<Name, CtorInfo>,
             slot_shapes: &mut HashMap<Name, Vec<Option<Option<Name>>>>,
             disqualified: &mut HashSet<Name>,
         ) {
+            let disq_args = |args: &[Arg],
+                             var_outer: &HashMap<VarId, Name>,
+                             disqualified: &mut HashSet<Name>| {
+                for a in args {
+                    if let Arg::Var(v) = a
+                        && let Some(on) = var_outer.get(v)
+                    {
+                        disqualified.insert(on.clone());
+                    }
+                }
+            };
             for i in &b.instrs {
                 match i {
                     Instr::Vdecl(x, _, Expr::Ctor(ci, args)) => {
+                        // Storing an `Outer` inside ANY constructor (e.g. `Except.ok`, `List.cons`)
+                        // hides its layout behind a container and escapes the closed world!
+                        disq_args(args, var_outer, disqualified);
+                        let is_mk_single = ci.name.last_str() == Some("mk")
+                            && ctor_inductive_name(&ci.name).is_some_and(|ty| {
+                                all_ctors_by_type
+                                    .get(&ty)
+                                    .is_none_or(|cs| cs.len() == 1 && cs.contains(&ci.name))
+                            });
                         if is_flat_scalar_ctor(ci) && flat_shapes.contains_key(&ci.name) {
                             var_flat.insert(*x, ci.name.clone());
-                        } else if ci.cidx == 0
+                        } else if is_mk_single
+                            && ci.cidx == 0
                             && ci.size > 0
                             && ci.usize == 0
                             && ci.name.to_string() != "Prod.mk"
@@ -429,28 +514,38 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                             && let Some(sh) = const_flat_shapes.get(f)
                         {
                             var_flat.insert(*x, sh.ctor.name.clone());
-                        } else if !local_names.contains(f) && !is_array_op_name(f) {
-                            // External call: any `Outer` passed in escapes the closed world!
-                            for a in args {
-                                if let Arg::Var(v) = a
-                                    && let Some(on) = var_outer.get(v)
-                                {
-                                    disqualified.insert(on.clone());
-                                }
-                            }
+                        } else if !live_names.contains(f) && !is_array_op_name(f) {
+                            // External or non-live call: any `Outer` passed in escapes!
+                            disq_args(args, var_outer, disqualified);
                         }
                     }
                     Instr::Vdecl(_, _, Expr::Pap(_, args)) => {
-                        for a in args {
-                            if let Arg::Var(v) = a
-                                && let Some(on) = var_outer.get(v)
-                            {
-                                disqualified.insert(on.clone());
-                            }
+                        disq_args(args, var_outer, disqualified);
+                    }
+                    Instr::Vdecl(_, _, Expr::Ap(f, args)) => {
+                        if let Some(on) = var_outer.get(f) {
+                            disqualified.insert(on.clone());
+                        }
+                        disq_args(args, var_outer, disqualified);
+                    }
+                    Instr::Vdecl(_, _, Expr::Reset(_, p)) => {
+                        if let Some(on) = var_outer.get(p) {
+                            disqualified.insert(on.clone());
                         }
                     }
-                    Instr::Vdecl(_, _, Expr::Reset(_, p) | Expr::Reuse(p, ..)) => {
+                    Instr::Vdecl(_, _, Expr::Reuse(p, _, _, args)) => {
                         if let Some(on) = var_outer.get(p) {
+                            disqualified.insert(on.clone());
+                        }
+                        disq_args(args, var_outer, disqualified);
+                    }
+                    Instr::Set(x, _, a) => {
+                        if let Some(on) = var_outer.get(x) {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Arg::Var(v) = a
+                            && let Some(on) = var_outer.get(v)
+                        {
                             disqualified.insert(on.clone());
                         }
                     }
@@ -460,9 +555,11 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                         scan_outer(
                             jb,
                             fn_name,
+                            has_main,
                             flat_shapes,
                             const_flat_shapes,
-                            local_names,
+                            all_ctors_by_type,
+                            live_names,
                             &mut jf,
                             &mut jo,
                             outer_ctors,
@@ -476,7 +573,10 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
             match &b.term {
                 Terminal::Case { x, alts, .. } => {
                     if let Some(on) = var_outer.get(x)
-                        && alts.len() > 1
+                        && (alts.len() > 1
+                            || alts
+                                .iter()
+                                .any(|a| !matches!(a, Alt::Ctor(ci, _) if ci.cidx == 0 && ci.name == *on)))
                     {
                         disqualified.insert(on.clone());
                     }
@@ -486,9 +586,11 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                         scan_outer(
                             a.body(),
                             fn_name,
+                            has_main,
                             flat_shapes,
                             const_flat_shapes,
-                            local_names,
+                            all_ctors_by_type,
+                            live_names,
                             &mut af,
                             &mut ao,
                             outer_ctors,
@@ -497,7 +599,7 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                         );
                     }
                 }
-                Terminal::Ret(Arg::Var(rv)) if fn_name.last_str() == Some("main") => {
+                Terminal::Ret(Arg::Var(rv)) if !has_main || fn_name.last_str() == Some("main") => {
                     if let Some(on) = var_outer.get(rv) {
                         disqualified.insert(on.clone());
                     }
@@ -509,22 +611,26 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
         scan_outer(
             body,
             name,
+            has_main,
             &flat_shapes,
             &const_flat_shapes,
-            &local_names,
+            &all_ctors_by_type,
+            &live_names,
             &mut var_flat,
             &mut var_outer,
             &mut outer_ctors,
             &mut slot_shapes,
             &mut disqualified,
         );
-        if params.is_empty()
+        if has_main
+            && params.is_empty()
             && let Terminal::Ret(Arg::Var(rv)) = body.term
             && let Some(on) = var_outer.get(&rv)
         {
             const_returns_outer.insert(name.clone(), on.clone());
         }
     }
+    let _ = local_names;
 
     // Propagate `const_returns_outer` across nullary constant alias hops
     // (e.g. `instInhabitedParticle.default._closed_0` -> `instInhabitedParticle.default`).
@@ -624,10 +730,14 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
     let mut fn_outer_vars: HashMap<Name, HashMap<VarId, Name>> = HashMap::new();
     let mut fn_param_outer: HashMap<Name, Vec<Option<Name>>> = HashMap::new();
     let mut fn_ret_outer: HashMap<Name, Option<Name>> = HashMap::new();
+    let mut fn_param_arr_outer: HashMap<Name, Vec<Option<Name>>> = HashMap::new();
+    let mut fn_ret_arr_outer: HashMap<Name, Option<Name>> = HashMap::new();
     for d in &all_decls {
         if let Decl::Fdecl { name, params, .. } = &**d {
             fn_param_outer.insert(name.clone(), vec![None; params.len()]);
             fn_ret_outer.insert(name.clone(), None);
+            fn_param_arr_outer.insert(name.clone(), vec![None; params.len()]);
+            fn_ret_arr_outer.insert(name.clone(), None);
         }
     }
 
@@ -663,15 +773,30 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
                     }
                 }
             }
+            if let Some(paouts) = fn_param_arr_outer.get(name) {
+                for (p, po) in params.iter().zip(paouts) {
+                    if let Some(on) = po
+                        && array_elem_outer
+                            .insert((name.clone(), p.x), on.clone())
+                            .is_none()
+                    {
+                        changed = true;
+                    }
+                }
+            }
             propagate_outer_vars(
                 name,
                 body,
+                has_main,
+                &live_names,
                 &plans,
                 &const_returns_outer,
                 &mut vmap,
                 &mut array_elem_outer,
                 &mut fn_param_outer,
                 &mut fn_ret_outer,
+                &mut fn_param_arr_outer,
+                &mut fn_ret_arr_outer,
                 &mut disqualified,
                 &mut changed,
             );
@@ -680,6 +805,42 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
         if !changed {
             break;
         }
+    }
+
+    // Step 3b: Strict closed-world agreement & escape verification!
+    // Every call site to a local `fn_param_outer[f][idx] == Some(on)`, every `Jmp` to a `Jdecl`
+    // param in `vmap`, every `Ret` of `fn_ret_outer[f] == Some(on)`, every `Array.push`/`set` on
+    // `array_elem_outer`, and every escape into `Ctor`/`Reuse`/`Set`/`Pap`/`Ap`/external `Fap`/
+    // `Case` must agree 100%, or `on` is disqualified!
+    for d in &all_decls {
+        let Decl::Fdecl { name, body, .. } = &**d else {
+            continue;
+        };
+        if !is_live(name) {
+            // If any non-live (exported/boxed) decl references a nullary constant returning `on`,
+            // `on` escapes through that constant!
+            let mut cs = Vec::new();
+            body.callees(&mut cs);
+            for c in cs {
+                if let Some(on) = const_returns_outer.get(&c) {
+                    disqualified.insert(on.clone());
+                }
+            }
+            continue;
+        }
+        let empty = HashMap::new();
+        let vmap = fn_outer_vars.get(name).unwrap_or(&empty);
+        verify_outer_closed_world(
+            name,
+            body,
+            has_main,
+            &live_names,
+            vmap,
+            &array_elem_outer,
+            &fn_param_outer,
+            &fn_ret_outer,
+            &mut disqualified,
+        );
     }
 
     plans.retain(|k, _| !disqualified.contains(k));
@@ -762,12 +923,16 @@ pub fn flatten_nested_structs(funcs: &mut Vec<Arc<Decl>>, consts: &mut Vec<Arc<D
 fn propagate_outer_vars(
     fn_name: &Name,
     b: &FnBody,
+    has_main: bool,
+    live_names: &HashSet<Name>,
     plans: &HashMap<Name, FlattenedOuterPlan>,
     const_returns_outer: &HashMap<Name, Name>,
     vmap: &mut HashMap<VarId, Name>,
     array_elem_outer: &mut HashMap<(Name, VarId), Name>,
     fn_param_outer: &mut HashMap<Name, Vec<Option<Name>>>,
     fn_ret_outer: &mut HashMap<Name, Option<Name>>,
+    fn_param_arr_outer: &mut HashMap<Name, Vec<Option<Name>>>,
+    fn_ret_arr_outer: &mut HashMap<Name, Option<Name>>,
     disqualified: &mut HashSet<Name>,
     changed: &mut bool,
 ) {
@@ -779,18 +944,33 @@ fn propagate_outer_vars(
                 propagate_outer_vars(
                     fn_name,
                     jb,
+                    has_main,
+                    live_names,
                     plans,
                     const_returns_outer,
                     vmap,
                     array_elem_outer,
                     fn_param_outer,
                     fn_ret_outer,
+                    fn_param_arr_outer,
+                    fn_ret_arr_outer,
                     disqualified,
                     changed,
                 );
             }
-            Instr::Vdecl(x, _, Expr::Ctor(ci, _)) if plans.contains_key(&ci.name) => {
-                if vmap.insert(*x, ci.name.clone()).is_none() {
+            Instr::Vdecl(x, _, Expr::Ctor(ci, args)) => {
+                // Storing an `Outer` (or an array of `Outer`) inside ANY constructor escapes!
+                for a in args {
+                    if let Arg::Var(av) = a {
+                        if let Some(on) = vmap.get(av) {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)) {
+                            disqualified.insert(on.clone());
+                        }
+                    }
+                }
+                if plans.contains_key(&ci.name) && vmap.insert(*x, ci.name.clone()).is_none() {
                     *changed = true;
                 }
             }
@@ -815,8 +995,12 @@ fn propagate_outer_vars(
                         if vmap.insert(*x, on.clone()).is_none() {
                             *changed = true;
                         }
-                        if let Arg::Var(arr_v) = args[2] {
-                            array_elem_outer.insert((fn_name.clone(), arr_v), on);
+                        if let Arg::Var(arr_v) = args[2]
+                            && array_elem_outer
+                                .insert((fn_name.clone(), arr_v), on)
+                                .is_none()
+                        {
+                            *changed = true;
                         }
                     }
                 } else if matches!(fs.as_str(), "Array.uget" | "Array.fget") && args.len() >= 3 {
@@ -826,23 +1010,51 @@ fn propagate_outer_vars(
                     {
                         *changed = true;
                     }
-                } else if fs == "Array.push" && args.len() >= 3 {
+                } else if matches!(
+                    fs.as_str(),
+                    "Array.push" | "Array.set" | "Array.uset" | "Array.fset" | "Array.set!"
+                ) && args.len() >= 3
+                {
+                    let elem_idx = if fs == "Array.push" { 2 } else { 3 };
                     if let Arg::Var(arr_v) = args[1]
-                        && let Arg::Var(elem_v) = args[2]
-                        && let Some(on) = vmap.get(&elem_v).cloned()
+                        && let Some(Arg::Var(elem_v)) = args.get(elem_idx)
+                        && let Some(on) = vmap.get(elem_v).cloned()
                     {
-                        array_elem_outer.insert((fn_name.clone(), arr_v), on.clone());
-                        array_elem_outer.insert((fn_name.clone(), *x), on);
+                        if array_elem_outer
+                            .insert((fn_name.clone(), arr_v), on.clone())
+                            .is_none()
+                        {
+                            *changed = true;
+                        }
+                        if array_elem_outer.insert((fn_name.clone(), *x), on).is_none() {
+                            *changed = true;
+                        }
+                    } else if let Arg::Var(arr_v) = args[1]
+                        && let Some(on) = array_elem_outer.get(&(fn_name.clone(), arr_v)).cloned()
+                    {
+                        if array_elem_outer.insert((fn_name.clone(), *x), on).is_none() {
+                            *changed = true;
+                        }
                     }
-                } else if let Some(pouts) = fn_param_outer.get_mut(f) {
+                } else if live_names.contains(f)
+                    && let Some(pouts) = fn_param_outer.get_mut(f)
+                {
                     for (idx, a) in args.iter().enumerate() {
                         if let Arg::Var(av) = a
-                            && let Some(on) = vmap.get(&av)
+                            && let Some(on) = vmap.get(av)
                             && idx < pouts.len()
-                            && pouts[idx].is_none()
                         {
-                            pouts[idx] = Some(on.clone());
-                            *changed = true;
+                            match &pouts[idx] {
+                                None => {
+                                    pouts[idx] = Some(on.clone());
+                                    *changed = true;
+                                }
+                                Some(prev) if prev != on => {
+                                    disqualified.insert(prev.clone());
+                                    disqualified.insert(on.clone());
+                                }
+                                _ => {}
+                            }
                         }
                     }
                     if let Some(Some(ron)) = fn_ret_outer.get(f)
@@ -850,19 +1062,116 @@ fn propagate_outer_vars(
                     {
                         *changed = true;
                     }
+                    if let Some(paouts) = fn_param_arr_outer.get_mut(f) {
+                        for (idx, a) in args.iter().enumerate() {
+                            if let Arg::Var(av) = a
+                                && let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av))
+                                && idx < paouts.len()
+                            {
+                                match &paouts[idx] {
+                                    None => {
+                                        paouts[idx] = Some(on.clone());
+                                        *changed = true;
+                                    }
+                                    Some(prev) if prev != on => {
+                                        disqualified.insert(prev.clone());
+                                        disqualified.insert(on.clone());
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                    if let Some(Some(raon)) = fn_ret_arr_outer.get(f)
+                        && array_elem_outer
+                            .insert((fn_name.clone(), *x), raon.clone())
+                            .is_none()
+                    {
+                        *changed = true;
+                    }
                 } else if !is_array_op_name(f) {
                     for a in args {
-                        if let Arg::Var(av) = a
-                            && let Some(on) = vmap.get(&av)
-                        {
+                        if let Arg::Var(av) = a {
+                            if let Some(on) = vmap.get(av) {
+                                disqualified.insert(on.clone());
+                            }
+                            if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)) {
+                                disqualified.insert(on.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            Instr::Vdecl(_, _, Expr::Pap(_, args)) => {
+                for a in args {
+                    if let Arg::Var(av) = a {
+                        if let Some(on) = vmap.get(av) {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)) {
                             disqualified.insert(on.clone());
                         }
                     }
                 }
             }
-            Instr::Vdecl(_, _, Expr::Reset(_, p) | Expr::Reuse(p, ..)) => {
+            Instr::Vdecl(_, _, Expr::Ap(f, args)) => {
+                if let Some(on) = vmap.get(f) {
+                    disqualified.insert(on.clone());
+                }
+                if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *f)) {
+                    disqualified.insert(on.clone());
+                }
+                for a in args {
+                    if let Arg::Var(av) = a {
+                        if let Some(on) = vmap.get(av) {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)) {
+                            disqualified.insert(on.clone());
+                        }
+                    }
+                }
+            }
+            Instr::Vdecl(_, _, Expr::Reset(_, p)) => {
                 if let Some(on) = vmap.get(p) {
                     disqualified.insert(on.clone());
+                }
+                if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *p)) {
+                    disqualified.insert(on.clone());
+                }
+            }
+            Instr::Vdecl(_, _, Expr::Reuse(p, _, _, args)) => {
+                if let Some(on) = vmap.get(p) {
+                    disqualified.insert(on.clone());
+                }
+                if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *p)) {
+                    disqualified.insert(on.clone());
+                }
+                for a in args {
+                    if let Arg::Var(av) = a {
+                        if let Some(on) = vmap.get(av) {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)) {
+                            disqualified.insert(on.clone());
+                        }
+                    }
+                }
+            }
+            Instr::Set(x, _, a) => {
+                if let Some(on) = vmap.get(x) {
+                    disqualified.insert(on.clone());
+                }
+                if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *x)) {
+                    disqualified.insert(on.clone());
+                }
+                if let Arg::Var(av) = a {
+                    if let Some(on) = vmap.get(av) {
+                        disqualified.insert(on.clone());
+                    }
+                    if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)) {
+                        disqualified.insert(on.clone());
+                    }
                 }
             }
             _ => {}
@@ -870,39 +1179,236 @@ fn propagate_outer_vars(
     }
     match &b.term {
         Terminal::Ret(Arg::Var(rv)) => {
-            if let Some(on) = vmap.get(rv)
-                && let Some(slot) = fn_ret_outer.get_mut(fn_name)
-                && slot.is_none()
-            {
-                *slot = Some(on.clone());
-                *changed = true;
+            if !has_main || fn_name.last_str() == Some("main") {
+                if let Some(on) = vmap.get(rv) {
+                    disqualified.insert(on.clone());
+                }
+                if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *rv)) {
+                    disqualified.insert(on.clone());
+                }
+            } else {
+                if let Some(on) = vmap.get(rv)
+                    && let Some(slot) = fn_ret_outer.get_mut(fn_name)
+                {
+                    match slot {
+                        None => {
+                            *slot = Some(on.clone());
+                            *changed = true;
+                        }
+                        Some(prev) if prev != on => {
+                            disqualified.insert(prev.clone());
+                            disqualified.insert(on.clone());
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *rv))
+                    && let Some(slot) = fn_ret_arr_outer.get_mut(fn_name)
+                {
+                    match slot {
+                        None => {
+                            *slot = Some(on.clone());
+                            *changed = true;
+                        }
+                        Some(prev) if prev != on => {
+                            disqualified.insert(prev.clone());
+                            disqualified.insert(on.clone());
+                        }
+                        _ => {}
+                    }
+                }
             }
         }
         Terminal::Jmp(j, args) => {
             if let Some(ps) = jp_params.get(j) {
                 for (&px, a) in ps.iter().zip(args.iter()) {
-                    if let Arg::Var(av) = a
-                        && let Some(on) = vmap.get(&av).cloned()
-                        && vmap.insert(px, on).is_none()
-                    {
-                        *changed = true;
+                    if let Arg::Var(av) = a {
+                        if let Some(on) = vmap.get(av).cloned() {
+                            match vmap.get(&px) {
+                                None => {
+                                    vmap.insert(px, on);
+                                    *changed = true;
+                                }
+                                Some(prev) if *prev != on => {
+                                    disqualified.insert(prev.clone());
+                                    disqualified.insert(on);
+                                }
+                                _ => {}
+                            }
+                        }
+                        if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *av)).cloned()
+                            && array_elem_outer.insert((fn_name.clone(), px), on).is_none()
+                        {
+                            *changed = true;
+                        }
                     }
                 }
             }
         }
-        Terminal::Case { alts, .. } => {
+        Terminal::Case { x, alts, .. } => {
+            if let Some(on) = vmap.get(x)
+                && (alts.len() > 1
+                    || alts
+                        .iter()
+                        .any(|a| !matches!(a, Alt::Ctor(ci, _) if ci.cidx == 0 && ci.name == *on)))
+            {
+                disqualified.insert(on.clone());
+            }
+            if let Some(on) = array_elem_outer.get(&(fn_name.clone(), *x)) {
+                disqualified.insert(on.clone());
+            }
             for a in alts {
                 propagate_outer_vars(
                     fn_name,
                     a.body(),
+                    has_main,
+                    live_names,
                     plans,
                     const_returns_outer,
                     vmap,
                     array_elem_outer,
                     fn_param_outer,
                     fn_ret_outer,
+                    fn_param_arr_outer,
+                    fn_ret_arr_outer,
                     disqualified,
                     changed,
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn verify_outer_closed_world(
+    fn_name: &Name,
+    b: &FnBody,
+    has_main: bool,
+    live_names: &HashSet<Name>,
+    vmap: &HashMap<VarId, Name>,
+    array_elem_outer: &HashMap<(Name, VarId), Name>,
+    fn_param_outer: &HashMap<Name, Vec<Option<Name>>>,
+    fn_ret_outer: &HashMap<Name, Option<Name>>,
+    disqualified: &mut HashSet<Name>,
+) {
+    let mut jp_params: HashMap<JoinPointId, Vec<VarId>> = HashMap::new();
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                jp_params.insert(*j, ps.iter().map(|p| p.x).collect());
+                verify_outer_closed_world(
+                    fn_name,
+                    jb,
+                    has_main,
+                    live_names,
+                    vmap,
+                    array_elem_outer,
+                    fn_param_outer,
+                    fn_ret_outer,
+                    disqualified,
+                );
+            }
+            Instr::Vdecl(x, _, Expr::Fap(f, args)) => {
+                let fs = f.to_string();
+                if matches!(
+                    fs.as_str(),
+                    "Array.push" | "Array.set" | "Array.uset" | "Array.fset" | "Array.set!"
+                ) && args.len() >= 3
+                {
+                    let elem_idx = if fs == "Array.push" { 2 } else { 3 };
+                    if let Arg::Var(arr_v) = args[1]
+                        && let Some(on) = array_elem_outer.get(&(fn_name.clone(), arr_v))
+                    {
+                        let ok = args.get(elem_idx).and_then(|a| match a {
+                            Arg::Var(ev) => vmap.get(ev),
+                            Arg::Erased => None,
+                        }) == Some(on);
+                        if !ok {
+                            disqualified.insert(on.clone());
+                        }
+                    }
+                } else if matches!(fs.as_str(), "Array.uget" | "Array.fget") && args.len() >= 3 {
+                    if let Arg::Var(arr_v) = args[1]
+                        && let Some(on) = array_elem_outer.get(&(fn_name.clone(), arr_v))
+                        && vmap.get(x) != Some(on)
+                    {
+                        disqualified.insert(on.clone());
+                    }
+                } else if live_names.contains(f)
+                    && let Some(pouts) = fn_param_outer.get(f)
+                {
+                    for (idx, a) in args.iter().enumerate() {
+                        let expected = pouts.get(idx).and_then(|o| o.as_ref());
+                        let actual = match a {
+                            Arg::Var(av) => vmap.get(av),
+                            Arg::Erased => None,
+                        };
+                        if expected != actual {
+                            if let Some(on) = expected {
+                                disqualified.insert(on.clone());
+                            }
+                            if let Some(on) = actual {
+                                disqualified.insert(on.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    match &b.term {
+        Terminal::Ret(a) => {
+            let expected = fn_ret_outer.get(fn_name).and_then(|o| o.as_ref());
+            let actual = match a {
+                Arg::Var(rv) => vmap.get(rv),
+                Arg::Erased => None,
+            };
+            if (!has_main || fn_name.last_str() == Some("main"))
+                && let Some(on) = actual
+            {
+                disqualified.insert(on.clone());
+            } else if expected != actual {
+                if let Some(on) = expected {
+                    disqualified.insert(on.clone());
+                }
+                if let Some(on) = actual {
+                    disqualified.insert(on.clone());
+                }
+            }
+        }
+        Terminal::Jmp(j, args) => {
+            if let Some(ps) = jp_params.get(j) {
+                for (&px, a) in ps.iter().zip(args.iter()) {
+                    let expected = vmap.get(&px);
+                    let actual = match a {
+                        Arg::Var(av) => vmap.get(av),
+                        Arg::Erased => None,
+                    };
+                    if expected != actual {
+                        if let Some(on) = expected {
+                            disqualified.insert(on.clone());
+                        }
+                        if let Some(on) = actual {
+                            disqualified.insert(on.clone());
+                        }
+                    }
+                }
+            }
+        }
+        Terminal::Case { alts, .. } => {
+            for a in alts {
+                verify_outer_closed_world(
+                    fn_name,
+                    a.body(),
+                    has_main,
+                    live_names,
+                    vmap,
+                    array_elem_outer,
+                    fn_param_outer,
+                    fn_ret_outer,
+                    disqualified,
                 );
             }
         }
@@ -1597,7 +2103,8 @@ pub fn flatten_monomorphic_arrays(
     }
     let mut type_to_shape: HashMap<Name, FlatStructShape> = HashMap::new();
     for (ctor_name, shape) in &flat_shapes {
-        if let Some(ty_name) = ctor_inductive_name(ctor_name)
+        if ctor_name.last_str() == Some("mk")
+            && let Some(ty_name) = ctor_inductive_name(ctor_name)
             && all_ctors_by_type
                 .get(&ty_name)
                 .is_none_or(|cs| cs.len() == 1 && cs.contains(ctor_name))
@@ -1606,11 +2113,15 @@ pub fn flatten_monomorphic_arrays(
         }
     }
 
-    let func_map: HashMap<Name, &Decl> = funcs.iter().map(|d| (d.name().clone(), &**d)).collect();
     let reachable = reachable_decl_names(&all_decls);
     let is_live = |name: &Name| -> bool {
         !should_skip_fn(name) && reachable.as_ref().is_none_or(|r| r.contains(name))
     };
+    let func_map: HashMap<Name, &Decl> = funcs
+        .iter()
+        .filter(|d| is_live(d.name()))
+        .map(|d| (d.name().clone(), &**d))
+        .collect();
 
     // Step 1: Infer `elem_shape(fn_name, var)` structurally for every local flat-struct value.
     let mut provider = IrShapeProvider {
@@ -3978,6 +4489,178 @@ mod tests {
                     .annotations
                     .contains_key(&Name::from_dotted("Test.readBoxed._slean_flat")),
             "spec 047 FR8: `DeclFacts::param_elem(Nat)` must poison non-flat array class!"
+        );
+    }
+
+    /// Regression (Cedar `prog-cedar-authorize` SIGSEGV in `Cedar.Spec.decValue`):
+    /// `flatten_nested_structs` MUST NOT flatten:
+    /// 1. Multi-constructor inductives (`Value.prim (Prim.bool true)` — neither `.mk`),
+    /// 2. Any struct stored inside another constructor (`Except.ok (val)`),
+    /// 3. Any struct returned from a nullary constant in a non-`main` module,
+    /// 4. Any struct passed to a local function that is also called with a non-flattened value.
+    #[test]
+    fn cedar_value_prim_and_escaped_or_polymorphic_outer_must_not_flatten() {
+        let prim_bool = mk_ctor("Cedar.Spec.Prim.bool", 0, 0, 1);
+        let value_prim = mk_ctor("Cedar.Spec.Value.prim", 0, 1, 0);
+        let except_ok = mk_ctor("Except.ok", 1, 1, 0);
+
+        // Case 1: Exact Cedar `satisfied___closed__0 / _1 / _2` pattern (no `main`).
+        let c0 = mk_fdecl(
+            "Cedar.Spec.satisfied._closed_0",
+            vec![],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(1, IrType::Object, Expr::Ctor(prim_bool, vec![])),
+                    Instr::Vdecl(
+                        2,
+                        IrType::UInt8,
+                        Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(1)),
+                    ),
+                    Instr::SSet(1, 0, 0, 2, IrType::UInt8),
+                ],
+                term: Terminal::Ret(Arg::Var(1)),
+            },
+        );
+        let c1 = mk_fdecl(
+            "Cedar.Spec.satisfied._closed_1",
+            vec![],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        1,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("Cedar.Spec.satisfied._closed_0"), vec![]),
+                    ),
+                    Instr::Vdecl(2, IrType::Object, Expr::Ctor(value_prim, vec![Arg::Var(1)])),
+                ],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+        );
+        let c2 = mk_fdecl(
+            "Cedar.Spec.satisfied._closed_2",
+            vec![],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        1,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("Cedar.Spec.satisfied._closed_1"), vec![]),
+                    ),
+                    Instr::Vdecl(
+                        2,
+                        IrType::Object,
+                        Expr::Ctor(except_ok.clone(), vec![Arg::Var(1)]),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+        );
+        let mut funcs = vec![];
+        let mut consts = vec![c0, c1, c2];
+        assert_eq!(
+            flatten_nested_structs(&mut funcs, &mut consts),
+            0,
+            "Cedar Value.prim (Prim.bool true) wrapped in Except.ok must NEVER flatten"
+        );
+
+        // Case 2: `.mk` single-ctor struct wrapped in `Except.ok` even inside a `main` module!
+        let vec2 = mk_ctor("Vec2.mk", 0, 0, 16);
+        let part = mk_ctor("Particle.mk", 0, 1, 8);
+        let f64_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Float,
+        };
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        let main_escape = mk_fdecl(
+            "main",
+            vec![f64_p(1)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(2, IrType::Object, Expr::Ctor(vec2.clone(), vec![])),
+                    Instr::SSet(2, 0, 0, 1, IrType::Float),
+                    Instr::SSet(2, 0, 8, 1, IrType::Float),
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Ctor(part.clone(), vec![Arg::Var(2)]),
+                    ),
+                    Instr::SSet(3, 1, 0, 1, IrType::Float),
+                    Instr::Vdecl(4, IrType::Object, Expr::Ctor(except_ok, vec![Arg::Var(3)])),
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+        );
+        let mut funcs2 = vec![main_escape];
+        let mut consts2 = vec![];
+        assert_eq!(
+            flatten_nested_structs(&mut funcs2, &mut consts2),
+            0,
+            "Particle.mk stored inside Except.ok must NEVER flatten"
+        );
+
+        // Case 3: `.mk` single-ctor struct passed to a local helper that is ALSO called with an
+        // external/non-flattened object (all-callers agreement check!).
+        let helper = mk_fdecl(
+            "Test.readX",
+            vec![obj_p(1)],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(2, IrType::Object, Expr::Proj(0, 1)),
+                    Instr::Vdecl(3, IrType::Float, Expr::SProj(0, 0, 2)),
+                ],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+        let main_poly = mk_fdecl(
+            "main",
+            vec![f64_p(1), obj_p(2)],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, IrType::Object, Expr::Ctor(vec2, vec![])),
+                    Instr::SSet(3, 0, 0, 1, IrType::Float),
+                    Instr::SSet(3, 0, 8, 1, IrType::Float),
+                    Instr::Vdecl(4, IrType::Object, Expr::Ctor(part, vec![Arg::Var(3)])),
+                    Instr::SSet(4, 1, 0, 1, IrType::Float),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Float,
+                        Expr::Fap(Name::from_dotted("Test.readX"), vec![Arg::Var(4)]),
+                    ),
+                    // Second call passes external parameter `x_2` (unflattened)!
+                    Instr::Vdecl(
+                        6,
+                        IrType::Float,
+                        Expr::Fap(Name::from_dotted("Test.readX"), vec![Arg::Var(2)]),
+                    ),
+                    Instr::Vdecl(
+                        7,
+                        IrType::Float,
+                        Expr::Fap(
+                            Name::from_dotted("Float.add"),
+                            vec![Arg::Var(5), Arg::Var(6)],
+                        ),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(7)),
+            },
+        );
+        let mut funcs3 = vec![helper, main_poly];
+        let mut consts3 = vec![];
+        assert_eq!(
+            flatten_nested_structs(&mut funcs3, &mut consts3),
+            0,
+            "Particle.mk flowing into a callee that also receives an unflattened arg must NEVER flatten"
         );
     }
 }
