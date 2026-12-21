@@ -8,6 +8,7 @@
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
+use crate::build::module_hash::ModuleHash;
 use crate::build::register::ensure_job_rs;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -3001,12 +3002,13 @@ fn write_outputs(
     ))
 }
 
-/// spec 017 FR45 (DIFFERENCES.md: Lake's artifact cache holds `.slean` files): `cacheOutputArtifacts`
-/// for a module held natively. Its artifacts are computed as without the cache (its parts name its
-/// `.slean`); when that file is its own, it is saved in the cache's artifact directory under its
-/// `.olean` part's hash ([`crate::build::native_slean::cached_file`]), where stock Lake saves the
-/// `.olean`, and its `.ilean`, C, bitcode and archive files are saved as Lake saves them. A module
-/// held in a store (a CDN install's) is not saved.
+/// spec 017 FR45, spec 031 FR60 (DIFFERENCES.md: Lake's artifact cache holds `.slean` files):
+/// `cacheOutputArtifacts` for a module held natively. Its artifacts are computed as without the
+/// cache (its parts name its `.slean`); when that file is its own, its `.ilean`, C, bitcode and
+/// archive files are saved as Lake saves them, and the `.slean` in the cache's artifact directory
+/// under the hashes of all it holds, those the module's record lists
+/// ([`crate::build::native_slean::cached_file`]). A module held in a store (a CDN install's) is not
+/// saved.
 fn cache_native_artifacts_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -3019,29 +3021,6 @@ fn cache_native_artifacts_in(
         return Ok(arts);
     };
     let cache = jm.lake_cache();
-    let dir = std::path::PathBuf::from(
-        crate::config::cache::artifact_dir(cache.clone())
-            .to_string()
-            .as_str(),
-    );
-    let olean_hash = field(field(&arts, 0), 0)
-        .ctor()
-        .expect("an ArtifactDescr")
-        .u64(0);
-    let cached = crate::build::native_slean::cached_file(&dir, olean_hash);
-    if !crate::plan::obs::is_file(&cached) {
-        crate::plan::obs::mutate("write", &cached);
-        let tmp = cached.with_extension(format!("slean.tmp{}", std::process::id()));
-        let r = std::fs::create_dir_all(&dir)
-            .and_then(|()| std::fs::copy(&own, &tmp))
-            .and_then(|_| std::fs::rename(&tmp, &cached));
-        if let Err(e) = r {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(jm
-                .log
-                .error(&format!("failed to cache artifact {}: {e}", own.display())));
-        }
-    }
     let save = |jm: &mut crate::build::job_m::JobM<'_>,
                 file: lean_types::init::system::file_path::FilePath,
                 ext: &str| {
@@ -3079,12 +3058,47 @@ fn cache_native_artifacts_in(
             a.set(i, LOption::some(v).into_obj());
         }
     }
+    let dir = artifact_dir_of(cache);
+    let module = json_value(&descrs_json(&arts))
+        .and_then(|outputs| ModuleHash::of_outputs(&outputs))
+        .expect("a module's outputs name all its parts");
+    let cached = crate::build::native_slean::cached_file(&dir, &module);
+    if !crate::plan::obs::is_file(&cached) {
+        crate::plan::obs::mutate("write", &cached);
+        let tmp = cached.with_extension(format!("slean.tmp{}", std::process::id()));
+        let r = std::fs::create_dir_all(&dir)
+            .and_then(|()| std::fs::copy(&own, &tmp))
+            .and_then(|_| std::fs::rename(&tmp, &cached));
+        if let Err(e) = r {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(jm
+                .log
+                .error(&format!("failed to cache artifact {}: {e}", own.display())));
+        }
+    }
     Ok(arts)
+}
+
+/// The artifact directory of the Lake cache `cache`.
+fn artifact_dir_of(cache: Obj) -> std::path::PathBuf {
+    std::path::PathBuf::from(
+        crate::config::cache::artifact_dir(cache)
+            .to_string()
+            .as_str(),
+    )
+}
+
+/// Lean's `Json` object `j`, as serde's.
+fn json_value(j: &lean_types::lean::data::json::basic::Json) -> Option<serde_json::Value> {
+    let text = slean_lean::data::data::json::compress(j.clone());
+    serde_json::from_str::<serde_json::Value>(text.as_str())
+        .ok()
+        .filter(serde_json::Value::is_object)
 }
 
 /// spec 017 FR45: [`fetch_from_cache`] for a module whose cache entry holds its `.slean`
 /// ([`cache_native_artifacts_in`]): the outputs this input recorded (the saved trace's, else the
-/// cache's), whose `.olean` part names the cached `.slean`; the log replayed or the fetch trace
+/// cache's), whose parts' hashes name the cached `.slean`; the log replayed or the fetch trace
 /// written, as Lake restores; then the `.slean` and the other recorded files copied into the
 /// build directory (a native module is read where its library directory holds it, so restored in
 /// full) and the artifacts computed. `None` when the entry holds no `.slean` (stock Lake's `.olean`
@@ -3129,36 +3143,21 @@ fn restore_native_in(
             }
         }
     };
-    let text = slean_lean::data::data::json::compress(out.clone());
-    let Some(v) = serde_json::from_str::<serde_json::Value>(text.as_str())
-        .ok()
-        .filter(serde_json::Value::is_object)
-    else {
+    let Some(v) = json_value(&out) else {
         return Ok(None);
     };
-    let Some(olean_hash) = v
-        .get("o")
-        .and_then(|o| o.get(0))
-        .and_then(serde_json::Value::as_str)
-        .and_then(|o| o.strip_suffix(".olean"))
-        .and_then(|h| u64::from_str_radix(h, 16).ok())
-    else {
-        return Ok(None);
-    };
-    let dir = std::path::PathBuf::from(
-        crate::config::cache::artifact_dir(cache.clone())
-            .to_string()
-            .as_str(),
-    );
+    let dir = artifact_dir_of(cache);
     let fp = |f: lean_types::init::system::file_path::FilePath| {
         std::path::PathBuf::from(f.to_string().as_str())
     };
-    let cached = crate::build::native_slean::cached_file(&dir, olean_hash);
-    if !cached.is_file() {
+    let Some(cached) = ModuleHash::of_outputs(&v)
+        .map(|module| crate::build::native_slean::cached_file(&dir, &module))
+        .filter(|f| crate::plan::obs::is_file(f))
+    else {
         return Ok(None);
-    }
+    };
     let olean = md::olean_file(m.clone());
-    // The module's own `.slean`, cached under its `.olean`'s hash, which is not its own.
+    // The module's own `.slean`, cached under its parts' hashes, none of which is its own.
     let copies_pack = fp(crate::build::native_slean::output_file(&olean));
     let mut copies = vec![(cached, copies_pack.clone())];
     for (key, val) in v.as_object().into_iter().flatten() {
@@ -3235,7 +3234,7 @@ fn restore_native_in(
                                 .to_string(),
                         )
                     }),
-                    // No hash of its own (the module's `.slean`, cached under its `.olean`'s):
+                    // No hash of its own (the module's `.slean`, cached under its parts'):
                     // none is left beside it to be read (spec 031 FR117: nor in its pack,
                     // spec 017 FR60).
                     _ if slean_pack::lake_traces::clear(&hash_file) => Ok(()),
@@ -5603,7 +5602,8 @@ fn native_artifacts_in(
                 held.path().display()
             )));
         };
-        let descr = crate::config::artifact::artifact_with_ext(h, LString::new(&suffix[1..]));
+        let descr =
+            crate::config::artifact::artifact_with_ext(h.lake(), LString::new(&suffix[1..]));
         Ok(crate::build::common::artifact(
             descr,
             file.clone(),
