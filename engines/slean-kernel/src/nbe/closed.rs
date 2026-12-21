@@ -292,6 +292,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// to its normal form, and the arguments of what that leaves (a constructor, an axiom, an
     /// opaque constant, a theorem applied) likewise. Each is a reduct the kernel's own rules
     /// give. A function, a free variable or a reduction that is stuck is refused.
+    #[allow(clippy::indexing_slicing)] // the nodes and memo of the value this function walks
     fn to_data(
         &mut self,
         v: V,
@@ -364,6 +365,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Value `root` as a term: the nodes of the term it denotes, children first, sharing what
     /// the value shares; at most `budget` of them.
+    #[allow(clippy::indexing_slicing)] // children are indexed before their parents (the walk's order)
     fn read_back(&self, root: V, budget: usize) -> Result<Vec<Node>, Unkept> {
         let mut out: Vec<Node> = Vec::new();
         let mut index: FxHashMap<V, u32> = FxHashMap::default();
@@ -428,6 +430,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The term of kept nodes `nodes`, in the overlay.
+    #[allow(clippy::indexing_slicing)] // a kept term's nodes name only nodes before them (`read_back`'s order)
     fn rebuild(&mut self, nodes: &[Node]) -> ExprId {
         let mut ids: Vec<ExprId> = Vec::with_capacity(nodes.len());
         for n in nodes {

@@ -21,8 +21,6 @@
 //! An operation whose check fails or runs out is not native: its applications unfold as any
 //! definition's. A worker keeps the verdicts of an environment's constants across sessions.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use rustc_hash::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;

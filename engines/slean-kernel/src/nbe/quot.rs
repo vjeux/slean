@@ -3,8 +3,6 @@
 //!
 //! Ported from Lean 4's `src/kernel/quot.cpp` (v4.36.0).
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use slean_term::decl::*;
 use slean_term::*;
 

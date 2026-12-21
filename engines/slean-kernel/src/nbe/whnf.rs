@@ -3,8 +3,6 @@
 //!
 //! Follows Lean 4's `type_checker.cpp` and `inductive.h` (lean4 `src/kernel`, v4.36.0).
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use num_bigint::BigUint;
 use num_traits::{One, ToPrimitive, Zero};
 use slean_term::decl::*;

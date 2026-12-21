@@ -6,8 +6,6 @@
 //! `elim_nested_inductive_fn`, `check_uniform_ind_occs` and the restoration of nested
 //! occurrences.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap;

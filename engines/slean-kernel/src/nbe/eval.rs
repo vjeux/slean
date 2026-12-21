@@ -1,8 +1,6 @@
 //! Evaluation: terms in an environment of values become values (beta and zeta reduction,
 //! universe substitution), and values are applied to values.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use slean_term::decl::*;
 use slean_term::*;
 

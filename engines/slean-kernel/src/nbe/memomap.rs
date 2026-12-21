@@ -1,7 +1,5 @@
 //! The memo maps of a worker: results by key, for a session.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use super::value::mix2;
 
 /// A memo map key.

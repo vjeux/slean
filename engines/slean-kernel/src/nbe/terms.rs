@@ -6,8 +6,6 @@
 //! written); a neutral application as its head applied to its arguments; a stuck projection, a
 //! literal, a constant or a sort as itself; a local of the query's context as that local's term.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use super::value::{EnvId, Sub, Tag, V};
 use super::{R, Vk, reject};
 use rustc_hash::FxHashMap;

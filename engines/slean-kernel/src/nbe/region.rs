@@ -31,8 +31,6 @@
 //! after each rollback that no table, cache, memo or node names a value, environment or
 //! substitution past the arenas ([`Vk::verify_after_rollback`]).
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use super::*;
 
 /// The values a region must have made to be rolled back (`SLEAN_TUNE=nbe-region-min`, default 8):

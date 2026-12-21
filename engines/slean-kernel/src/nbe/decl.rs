@@ -4,8 +4,6 @@
 //! Inductive blocks and quotient constants go to each worker's block checker, an evaluation-based
 //! kernel of its own on the terms of the constants they generate ([`super::block::BlockTc`]).
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use slean_term::decl::*;
 use slean_term::*;
 

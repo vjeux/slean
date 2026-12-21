@@ -15,8 +15,6 @@
 //! reduced, never wrong. The exploration is hypothetical, so its errors only mean that `f`
 //! gets no rule.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use slean_term::decl::*;
 use slean_term::*;
 

@@ -1,8 +1,6 @@
 //! Type inference: the types of terms (in an environment of values) and of values, as
 //! values. Follows Lean 4's `infer_type_core` (lean4 `src/kernel/type_checker.cpp`, v4.36.0).
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use slean_term::decl::*;
 use slean_term::*;
 

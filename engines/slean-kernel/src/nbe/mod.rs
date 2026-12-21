@@ -15,6 +15,8 @@
 //! value representation, sessions and canonical free variables used here; no code is
 //! copied from them.
 
+#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index the kernel reads from its input is checked
+
 /// Counts an event in the worker's statistics, only in builds with the `nbe-stats`
 /// feature (the counters cost instructions on the hottest paths).
 macro_rules! stat {
@@ -3478,6 +3480,7 @@ impl std::ops::Deref for ExprRef<'_> {
 }
 
 #[cfg(test)]
+#[allow(clippy::indexing_slicing)] // tests index what they built
 mod buffers_tests {
     use super::*;
 

@@ -9,8 +9,6 @@
 //! sort, a free variable) is its own `whnf`, and a free variable's type is the one its declaration
 //! gives, so that the terms a block generates from them are Lean's.
 
-#![deny(clippy::indexing_slicing)] // spec 014 FR82: an index read from the input is checked
-
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
