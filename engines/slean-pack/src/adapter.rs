@@ -1019,6 +1019,53 @@ pub fn const_info(
     })
 }
 
+/// Checks that every `NameId` and `ExprId` carried by `ci` lies within `tt`'s tables.
+fn check_const_info(tt: &TermTables<'_>, ci: &ConstantInfo<NameId, ExprId>) -> Result<()> {
+    let check_cv = |cv: &ConstantVal<NameId, ExprId>| -> Result<()> {
+        tt.check_name(cv.name.0)?;
+        for p in &cv.level_params {
+            tt.check_name(p.0)?;
+        }
+        tt.check_expr(cv.ty.0)?;
+        Ok(())
+    };
+    let check_names = |ns: &[NameId]| -> Result<()> {
+        for n in ns {
+            tt.check_name(n.0)?;
+        }
+        Ok(())
+    };
+    match ci {
+        ConstantInfo::Axiom { cv, .. } | ConstantInfo::Quot { cv, .. } => check_cv(cv),
+        ConstantInfo::Defn { cv, value, all, .. }
+        | ConstantInfo::Thm { cv, value, all }
+        | ConstantInfo::Opaque { cv, value, all, .. } => {
+            check_cv(cv)?;
+            tt.check_expr(value.0)?;
+            check_names(all)
+        }
+        ConstantInfo::Induct { cv, all, ctors, .. } => {
+            check_cv(cv)?;
+            check_names(all)?;
+            check_names(ctors)
+        }
+        ConstantInfo::Ctor { cv, induct, .. } => {
+            check_cv(cv)?;
+            tt.check_name(induct.0)?;
+            Ok(())
+        }
+        ConstantInfo::Rec { cv, all, rules, .. } => {
+            check_cv(cv)?;
+            check_names(all)?;
+            for r in rules {
+                tt.check_name(r.ctor.0)?;
+                tt.check_expr(r.rhs.0)?;
+            }
+            Ok(())
+        }
+    }
+}
+
 /// The part files of every module of `pack`, in order (each module's data parts, then its IR
 /// parts), as Lean writes them.
 pub fn module_files(pack: &Pack) -> Result<Vec<(PartInfo, Vec<u8>)>> {
@@ -1052,6 +1099,7 @@ fn files_of(pack: &Pack, select: &dyn Fn(&PartInfo) -> bool) -> Result<Vec<(Part
             if typed.contains_key(&w) {
                 continue;
             }
+            tt.check_ref(r)?;
             let c = match r {
                 Ref::Name(n) => enc.name(NameId(n)),
                 Ref::Expr(e) => enc.expr(ExprId(e))?.0,
@@ -1074,13 +1122,16 @@ fn files_of(pack: &Pack, select: &dyn Fn(&PartInfo) -> bool) -> Result<Vec<(Part
         for id in p.consts.0..p.consts.1 {
             let row = consts.get(id)?;
             let ci = const_info(&row, &lists, &values)?;
+            check_const_info(&tt, &ci)?;
+            tt.check_name(row.name)?;
             cs.push(lift(enc.constant(&ci)?));
             ns.push(lift(enc.name(NameId(row.name))));
         }
-        let extra: Vec<Child<PId>> = lists
-            .get(p.extra)?
-            .map(|n| lift(enc.name(NameId(n))))
-            .collect();
+        let mut extra = Vec::new();
+        for n in lists.get(p.extra)? {
+            tt.check_name(n)?;
+            extra.push(lift(enc.name(NameId(n))));
+        }
         let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
             if v == NONE {
                 push(built, Node::Array(Vec::new()))
@@ -1574,5 +1625,71 @@ mod tests {
             part_infos(&pack_of((0, 1))).is_err(),
             "past a table of none"
         );
+    }
+
+    /// spec 017 FR51: out-of-bounds `NameId`, `ExprId`, `LevelId`, or `StrId` references inside a
+    /// pack's constant rows, value rows, or id lists must be refused with an error, never panicking
+    /// with an out-of-bounds store read.
+    #[test]
+    fn oob_term_ids_in_pack_rows_are_refused() {
+        let build_pack = |const_name: u32, const_ty: u32, val_name: u32, extra_name: u32| -> Pack {
+            let store = Store::new();
+            let (n_ax, prop) = {
+                let mut b = store.builder();
+                let n = b.mk_name_str(NameId::ANONYMOUS, "Ax");
+                let p = b.mk_sort(slean_term::LevelId::ZERO);
+                b.give_back();
+                (n, p)
+            };
+            let frozen = store.freeze();
+            let mut values = ValueTable::default();
+            let imports = values.intern(value_kind::ARRAY, 0, &[], &[]);
+            let entries = values.intern(value_kind::ARRAY, 0, &[Ref::Name(val_name)], &[]);
+            let mut lists = ListTable::new();
+            let empty_lp = lists.intern(&[]);
+            let extra = lists.intern(&[extra_name]);
+            let mut decls = DeclTables::default();
+            decls.consts.push(ConstRow {
+                name: const_name,
+                kind: const_kind::AXIOM,
+                flags: 0,
+                level: 0,
+                level_params: empty_lp,
+                ty: const_ty,
+                value: NONE,
+                extra: NONE,
+                module: 0,
+            });
+            let part = PartInfo {
+                level: 0,
+                version: 2,
+                flags: 0,
+                base_addr: 0x1000_0000,
+                lean_version: "4.36.0".into(),
+                githash: String::new(),
+                is_module: false,
+                imports,
+                entries,
+                extra,
+                consts: (0, 1),
+                module: 0,
+            };
+            let mut sections: Vec<Section> = crate::terms::sections(&frozen, frozen.counts());
+            sections.extend(write::value_sections(&values));
+            sections.push(write::list_section(&lists));
+            sections.extend(write::decl_sections(&decls));
+            sections.push(parts_section(&[part]));
+            let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
+            let _ = (n_ax, prop);
+            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+        };
+
+        // Valid baseline roundtrips cleanly.
+        module_files(&build_pack(1, 0, 1, 1)).expect("baseline valid pack");
+        // Out-of-bounds ConstRow.name, ConstRow.ty, ValueRefs Ref::Name, and extraConstNames list entry.
+        assert!(module_files(&build_pack(999_999, 0, 1, 1)).is_err());
+        assert!(module_files(&build_pack(1, 999_999, 1, 1)).is_err());
+        assert!(module_files(&build_pack(1, 0, 999_999, 1)).is_err());
+        assert!(module_files(&build_pack(1, 0, 1, 999_999)).is_err());
     }
 }
