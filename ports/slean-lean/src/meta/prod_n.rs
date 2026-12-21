@@ -553,7 +553,6 @@ pub mod exports {
         x.to_u64().unwrap_or(u64::MAX) as usize
     }
 
-    #[lean_obj::lean_export("Lean.Meta.mkProdN", boxed)]
     pub fn mk_prod_n(m: &mut MetaM<'_>, ts: LArray<Expr>, u: Level) -> R<Expr> {
         super::mk_prod_n(m, &v(&ts), &u)
     }

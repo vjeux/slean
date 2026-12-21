@@ -44,13 +44,3 @@ pub fn fvar_id_pp_as_binder(
     let decl = m.get_fvar_local_decl(&Expr::fvar(fvar_id.clone()))?;
     Ok(local_decl_pp_as_binder(&decl))
 }
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.LocalDecl.ppAsBinder")]
-    pub fn local_decl_pp_as_binder(decl: LocalDecl) -> lean_types::Option<MessageData> {
-        lean_types::Option::from_option(super::local_decl_pp_as_binder(&decl))
-    }
-}

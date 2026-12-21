@@ -213,11 +213,6 @@ pub mod exports {
 
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.occursOrInType", boxed)]
-    pub fn occurs_or_in_type(lctx: LocalContext, e: Expr, t: &Expr) -> bool {
-        super::occurs_or_in_type(&lctx, &e, t)
-    }
-
     fn nats(a: &LArray<Nat>) -> Vec<Nat> {
         a.iter().cloned().collect()
     }

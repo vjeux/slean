@@ -275,7 +275,6 @@ pub fn mk_forall_fvars_prime(m: &mut MetaM<'_>, xs: &[Expr], ty: &Expr) -> R<Exp
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.setMVarUserNamesAt", boxed)]
     pub fn set_mvar_user_names_at(
         m: &mut MetaM<'_>,
         e: Expr,

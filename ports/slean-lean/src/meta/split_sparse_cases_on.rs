@@ -306,19 +306,6 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.SplitSparseCasesOn.0.Lean.Meta.rewriteGoalUsingEq",
-        boxed
-    )]
-    pub fn rewrite_goal_using_eq(
-        m: &mut MetaM<'_>,
-        goal: MVarId,
-        eq: Expr,
-        symm: bool,
-    ) -> R<MVarId> {
-        super::rewrite_goal_using_eq(m, &goal, &eq, symm)
-    }
-
     pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::reduce_sparse_cases_on(
             m, &mvar_id,

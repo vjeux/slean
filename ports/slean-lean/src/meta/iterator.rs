@@ -121,7 +121,6 @@ pub fn first_m(m: &mut MetaM<'_>, l: Obj, f: Obj) -> R<Obj> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.Iterator.ofList", erased = [0], boxed, red_arg(x1, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn of_list(m: &mut MetaM<'_>, l: lean_types::List<Obj>) -> R<It> {
         Ok(It::from_obj(super::of_list(
             m,

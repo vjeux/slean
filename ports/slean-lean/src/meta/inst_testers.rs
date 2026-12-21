@@ -467,7 +467,6 @@ pub mod int_def_eq {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstOfNatNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_of_nat_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_of_nat_nat(m, &e)
     }
@@ -492,7 +491,6 @@ pub mod exports {
     pub fn nat_s_is_inst_dvd_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_dvd_nat(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstOfNatInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_of_nat_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::int_structural::is_inst_of_nat_int(m, &e)
     }
