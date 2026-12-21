@@ -586,12 +586,18 @@ impl<'a> Rebase<'a> {
         ))
     }
 
-    /// A command state's info trees and snapshot tasks moved.
+    /// A command state's info trees, snapshot tasks, messages and scopes moved.
     pub fn cmd_state(
         &mut self,
         s: &lean_types::lean::elab::command::State,
     ) -> Result<lean_types::lean::elab::command::State, String> {
         use lean_types::lean::elab::command::StateApi as _;
+        use lean_types::lean::util::trace::TraceStateApi as _;
+        use slean_rt::containers::persistent_array::PersistentArrayExt;
+        // Traces hold syntax too; a command leaves none (its traces became messages).
+        if PersistentArrayExt::size(s.trace_state().traces()) != 0 {
+            return Err("a later command's state holds traces".into());
+        }
         let info = self.info_state(s.info_state())?;
         let mut tasks = Vec::new();
         for t in s.snapshot_tasks().iter() {
@@ -603,8 +609,36 @@ impl<'a> Rebase<'a> {
         } else {
             s.clone()
         };
+        // The scopes' syntax (a `variable`'s binders, a section's attributes) holds positions, which
+        // the next version's commands elaborated after these take into their info trees and
+        // messages (a go-to-definition of a section variable).
+        let scopes: Vec<lean_types::lean::elab::command::scope::Scope> =
+            s.scopes().iter().map(|sc| self.scope(sc)).collect();
         Ok(s.with_info_state(info)
-            .with_snapshot_tasks(LArray::from_vec(tasks)))
+            .with_snapshot_tasks(LArray::from_vec(tasks))
+            .with_scopes(lean_types::List::from_vec(scopes)))
+    }
+
+    /// A scope with its `variable` binders and attributes moved.
+    fn scope(
+        &mut self,
+        sc: &lean_types::lean::elab::command::scope::Scope,
+    ) -> lean_types::lean::elab::command::scope::Scope {
+        use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        let var_decls: Vec<TSyntax> = sc
+            .var_decls()
+            .iter()
+            .map(|t| TSyntax::mk(self.syntax(t.raw())))
+            .collect();
+        let attrs: Vec<TSyntax> = sc
+            .attrs()
+            .iter()
+            .map(|t| TSyntax::mk(self.syntax(t.raw())))
+            .collect();
+        sc.clone()
+            .with_var_decls(LArray::from_vec(var_decls))
+            .with_attrs(lean_types::List::from_vec(attrs))
     }
 
     fn result(&mut self, r: &CommandResultSnapshot) -> Result<CommandResultSnapshot, String> {

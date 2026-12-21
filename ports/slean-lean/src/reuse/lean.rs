@@ -212,6 +212,43 @@ fn same_scopes(
     })
 }
 
+/// spec 043 FR12: whether two scope stacks the same up to positions ([`same_scopes`]) hold syntax
+/// at different positions: a `variable` binder or an attribute of the edited commands moved. The
+/// later commands' states, which a splice keeps, hold the earlier version's, and the next version's
+/// commands elaborated after them would take its positions.
+pub fn scope_syntax_moved(
+    a: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
+    b: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
+) -> bool {
+    use lean_types::ListApi as _;
+    use lean_types::init::prelude::TSyntaxApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    if a.as_obj().ptr_eq(b.as_obj()) {
+        return false;
+    }
+    let range = |t: &lean_types::init::prelude::TSyntax| {
+        let pos = |tail: bool| {
+            let p = if tail {
+                slean_init::core_data::init::prelude::syntax_get_tail_pos_q(t.raw(), false)
+            } else {
+                slean_init::core_data::init::prelude::syntax_get_pos_q(t.raw(), false)
+            };
+            p.get().and_then(|p| p.byte_idx().to_u64())
+        };
+        (pos(false), pos(true))
+    };
+    a.iter().zip(b.iter()).any(|(x, y)| {
+        x.var_decls()
+            .iter()
+            .zip(y.var_decls().iter())
+            .any(|(p, q)| range(p) != range(q))
+            || x.attrs()
+                .iter()
+                .zip(y.attrs().iter())
+                .any(|(p, q)| range(p) != range(q))
+    })
+}
+
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
 pub(crate) fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {

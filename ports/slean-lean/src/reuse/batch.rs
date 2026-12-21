@@ -742,6 +742,11 @@ fn splice(
         Some(&old_rec),
         Some(&new_rec),
     )?;
+    // The later commands' states hold the edited commands' `variable` binders and attributes as the
+    // earlier version elaborated them: moved ones would reach the next version's commands.
+    if rl::scope_syntax_moved(oc.state_before(j).scopes(), new_state.scopes()) {
+        return Err("a variable or attribute of the edited commands moved".into());
+    }
     let changed = &effects.changed;
     if effects.names_moved {
         return Err("a name generator moved (later auxiliary names would differ)".into());
