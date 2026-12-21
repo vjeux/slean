@@ -834,6 +834,13 @@ pub fn map_writable(file: &std::fs::File) -> std::io::Result<WritableMap> {
     // only after dropping the mapping, so nothing else writes or truncates it while it is mapped:
     // the bytes read through the mapping are the ones written through it.
     let map = unsafe { memmap2::MmapOptions::new().map_mut(file) }?;
+    // Its pages made writable at once, on this thread (Linux 5.14's MADV_POPULATE_WRITE; an older
+    // kernel declines, and each page then faults on its first write): a decode writing the mapping
+    // on many threads otherwise takes each page's first write as a fault of its own, all of them
+    // contending for the file's locks (spec 017 FR67: a 2.6 GB pack on 176 threads spent 236 s of
+    // system time in them, 1.7 s of wall time; 5 s and 0.2 s once populated).
+    #[cfg(target_os = "linux")]
+    let _ = map.advise(memmap2::Advice::PopulateWrite);
     Ok(WritableMap(map))
 }
 
