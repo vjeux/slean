@@ -266,6 +266,10 @@ pub(crate) fn record_quot(b: bool) {
 
 /// A speculative check that accepted its declaration.
 struct Spec {
+    /// Immutable imported-constants identity (`constants.map₁`) of the speculative environment.
+    imports_id: SharedObj,
+    /// Immutable header identity (`header`) of the speculative environment.
+    header_id: SharedObj,
     reads: Vec<Read>,
     quot: Option<bool>,
     /// The Lean objects the check allocated (its heartbeats).
@@ -901,6 +905,8 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
     drop(scopes);
     match (accepted, rec.poisoned) {
         (true, false) => Ok(Spec {
+            imports_id: share_mt(&env.imports_identity()),
+            header_id: share_mt(&env.header_identity()),
             reads: rec.reads,
             quot: rec.quot,
             allocs,
@@ -1048,9 +1054,18 @@ fn take_spec(slot: &Slot) -> Result<Spec, Why> {
     }
 }
 
-/// Whether `kenv` answers every lookup of `spec` as the speculative environment did.
+/// Whether `kenv` answers every lookup of `spec` as the speculative environment did, and shares
+/// the same imported-constants map (`imports_identity`) and header (`header_identity`).
 fn validate(kenv: &Environment, spec: &Spec) -> bool {
     if kenv.diagnostics_enabled() {
+        return false;
+    }
+    if !env_identities_match(
+        &kenv.imports_identity(),
+        &kenv.header_identity(),
+        spec.imports_id.get(),
+        spec.header_id.get(),
+    ) {
         return false;
     }
     if let Some(q) = spec.quot
@@ -1063,6 +1078,17 @@ fn validate(kenv: &Environment, spec: &Spec) -> bool {
         debug_assert_eq!(n.hash(), r.hash);
         kenv.find(&n).map(|info| info.obj().addr())
     })
+}
+
+/// Whether the real environment's `imports_identity` and `header_identity` match the speculative
+/// environment's by pointer identity (spec 014 FR41).
+fn env_identities_match(
+    real_imports: &Obj,
+    real_header: &Obj,
+    spec_imports: &Obj,
+    spec_header: &Obj,
+) -> bool {
+    real_imports.ptr_eq(spec_imports) && real_header.ptr_eq(spec_header)
 }
 
 /// Whether `lookup` (a read to the address of the constant info its name now finds) gives each
@@ -1174,6 +1200,8 @@ mod tests {
         let s = slot(State::Done(Err(Why::Poisoned)));
         assert!(take_spec(&s).is_err());
         let s = slot(State::Done(Ok(Spec {
+            imports_id: lean_obj::Shared::new(Obj::boxed(1)),
+            header_id: lean_obj::Shared::new(Obj::boxed(2)),
             reads: Vec::new(),
             quot: None,
             allocs: 3,
@@ -1182,6 +1210,21 @@ mod tests {
         })));
         assert!(take_spec(&s).is_ok_and(|sp| sp.allocs == 3 && sp.ticks == 5));
         assert!(take_spec(&s).is_err());
+    }
+
+    /// spec 014 FR41: a speculation stands in for the real check only when both `imports_identity`
+    /// and `header_identity` match by pointer identity; a speculation produced against a different
+    /// environment (e.g. after `setMainModule` or different imports) must be rejected.
+    #[test]
+    fn validate_rejects_different_imports_or_header_identity() {
+        let imp_a = Obj::boxed(10);
+        let imp_b = Obj::boxed(11);
+        let hdr_a = Obj::boxed(20);
+        let hdr_b = Obj::boxed(21);
+        assert!(env_identities_match(&imp_a, &hdr_a, &imp_a, &hdr_a));
+        assert!(!env_identities_match(&imp_b, &hdr_a, &imp_a, &hdr_a));
+        assert!(!env_identities_match(&imp_a, &hdr_b, &imp_a, &hdr_a));
+        assert!(!env_identities_match(&imp_b, &hdr_b, &imp_a, &hdr_a));
     }
 
     /// spec 014 FR41: speculation pays only with an idle core: the runnable thread count comes from

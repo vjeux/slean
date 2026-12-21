@@ -1,5 +1,5 @@
 //! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
-//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.37.0).
+//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
 
 use crate::exception::{KernelError, R, exception, other};
 use lean_obj::{Obj, Value as _};
@@ -66,17 +66,35 @@ impl Environment {
         self.get_diag().is_enabled()
     }
 
-    /// The environment's index of its imports' constants (`const2ModIdx`), made once by the
+    /// The environment's immutable imported-constants map (`constants.map₁`), made once by the
     /// `importModules` (or `mkEmptyEnvironment`) the environment comes from and shared by every
     /// environment made from it by adding declarations: an identity of its imported constants
-    /// (spec 014 FR15: the fast kernel keeps decoded imported constants only for one).
+    /// (spec 014 FR15, FR41).
     pub(crate) fn imports_identity(&self) -> Obj {
-        // spec 036 FR2: v4.37 removed `const2ModIdx` from `KernelEnvironment` (moved into
-        // `ConstMap.map₁`); `header` is equally immutable across `addDecl`s of one import closure.
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants()
+            .imported_obj()
+            .clone()
+    }
+
+    /// The environment's immutable header object (`header`), which distinguishes environments that
+    /// changed module metadata (e.g. `setMainModule`) even when sharing the same base imports.
+    pub(crate) fn header_identity(&self) -> Obj {
         KernelEnvironment::cast_ref(&self.0)
             .header()
             .as_obj()
             .clone()
+    }
+
+    /// Whether `ci` is literally the immutable imported constant for `n` in `constants.map₁`
+    /// (not a local `map₂` declaration, even if `Runtime.markPersistent` set `rc() == 0`).
+    pub(crate) fn is_imported_const(&self, n: &Name, ci: &ConstantInfo) -> bool {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants()
+            .imported_get(n)
+            .is_some_and(|imp| imp.obj().ptr_eq(ci.obj()))
     }
 
     /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
