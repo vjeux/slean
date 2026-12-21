@@ -144,6 +144,18 @@ impl Run {
     fn reused(&self) -> bool {
         self.plan.iter().any(|l| l.starts_with("reusing jobs"))
     }
+    /// spec 031 FR112, root keys: what the run that reused a plan's jobs answered of its root
+    /// modules: (root module keys answered, root modules, root modules run), from its log line
+    /// (`… K root module keys of N root modules, R to run; …`).
+    fn root_keys(&self) -> Option<(u64, u64, u64)> {
+        let l = self.plan.iter().find(|l| l.starts_with("reusing jobs"))?;
+        let num = |s: &str| s.trim().parse::<u64>().ok();
+        let (before, rest) = l.split_once(" root module keys of ")?;
+        let keys = num(before.rsplit(", ").next()?)?;
+        let (modules, rest) = rest.split_once(" root modules, ")?;
+        let run = num(rest.split_once(" to run")?.0)?;
+        Some((keys, num(modules)?, run))
+    }
 }
 
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
@@ -493,6 +505,18 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
         );
         if step.miss && s.taken() {
             fails.push(format!("{}: the plan was taken", step.name));
+        }
+        // spec 031 FR112, root keys: a reusing run answers the root modules the change does not
+        // reach.
+        if step.reuse == Some(true)
+            && let Some((keys, modules, run)) = s.root_keys()
+            && run < modules
+            && keys == 0
+        {
+            fails.push(format!(
+                "{}: the root modules the edit does not reach were run ({decision})",
+                step.name
+            ));
         }
         match step.reuse {
             Some(true) if jobs && !s.reused() => fails.push(format!(
@@ -885,6 +909,23 @@ fn traced(text: &str) -> (Vec<String>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR112, root keys: what a reusing run answered of its root modules is read from its
+    /// log line.
+    #[test]
+    fn a_reusing_runs_root_keys_are_read_from_its_log() {
+        let run = |line: &str| Run {
+            code: 0,
+            out: Vec::new(),
+            err: Vec::new(),
+            plan: vec![line.to_string()],
+        };
+        let r = run(
+            "reusing jobs (1 changed sources, 0 boundary jobs, 0 registered jobs, 20 root module keys of 5 root modules, 3 to run; 0 ms)",
+        );
+        assert_eq!(r.root_keys(), Some((20, 5, 3)));
+        assert_eq!(run("taken (read 0 ms, checked 0 ms)").root_keys(), None);
+    }
 
     /// spec 031 FR109: job numbers and build times are left out of the comparison with stock,
     /// and lines are compared in any order.

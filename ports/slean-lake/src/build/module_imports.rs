@@ -2206,6 +2206,7 @@ pub fn module_rec_fetch_setup(
 ) -> Obj {
     let caption = LString::new(&format!("{}:setup", mod_name_str(&m)));
     ensure_job_rs(Obj::boxed(0), log, |log| {
+        let _registering = crate::plan::jobs::registering(&m, &caption);
         crate::build::register::with_register_job_rs(
             Obj::boxed(0),
             caption,
@@ -4046,6 +4047,7 @@ pub fn module_rec_build_elab_arts(
 ) -> Obj {
     let mod_name = mod_name_str(&m);
     let caption = LString::new(&mod_name);
+    let _registering = crate::plan::jobs::registering(&m, &caption);
     crate::build::register::with_register_job_rs(Obj::boxed(0), caption, false, ctx, log, |log| {
         let (job, log) = match parts(build_info_fetch(
             infos::presetup(m.clone()),
@@ -4309,6 +4311,7 @@ pub fn module_rec_build_ltar(
     let name = mod_name_str(&m);
     let caption = LString::new(&format!("{name}:ltar"));
     let cur = LOption::some(field(field(&m, 0), 0).clone());
+    let _registering = crate::plan::jobs::registering(&m, &caption);
     crate::build::register::with_register_job_rs(
         DATA_KIND_FILE_PATH_MI.get().clone(),
         caption,
@@ -4463,6 +4466,7 @@ pub fn module_rec_build_ir_arts(
     log: Obj,
 ) -> Obj {
     let caption = LString::new(&format!("{}:irArts", mod_name_str(&m)));
+    let _registering = crate::plan::jobs::registering(&m, &caption);
     crate::build::register::with_register_job_rs(Obj::boxed(0), caption, false, ctx, log, |log| {
         let (job, log) = match parts(build_info_fetch(
             infos::module_elab_arts(m.clone()),
@@ -5001,6 +5005,7 @@ fn rec_build_c_to_o(
     let caption = LString::new(&format!("{}:c.o{suffix}", mod_name_str(&m)));
     let p = field(field(&m, 0), 0).clone();
     let cur = LOption::some(p.clone());
+    let _registering = crate::plan::jobs::registering(&m, &caption);
     crate::build::register::with_register_job_rs(
         DATA_KIND_FILE_PATH_MI.get().clone(),
         caption,
@@ -5120,6 +5125,7 @@ pub fn module_rec_build_lean_bc_to_o(
     use crate::config::module as md;
     let caption = LString::new(&format!("{}:bc.o", mod_name_str(&m)));
     let cur = LOption::some(field(field(&m, 0), 0).clone());
+    let _registering = crate::plan::jobs::registering(&m, &caption);
     crate::build::register::with_register_job_rs(
         DATA_KIND_FILE_PATH_MI.get().clone(),
         caption,
@@ -5425,6 +5431,7 @@ pub fn module_rec_build_dynlib(
     let caption = LString::new(&format!("{}:dynlib", mod_name_str(&m)));
     let p = field(field(&m, 0), 0).clone();
     let cur = LOption::some(p.clone());
+    let _registering = crate::plan::jobs::registering(&m, &caption);
     crate::build::register::with_register_job_rs(
         DATA_KIND_DYNLIB_M.get().clone(),
         caption,
