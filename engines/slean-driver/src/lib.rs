@@ -23,15 +23,15 @@ mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
 mod cadical_search;
-/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-#[cfg(feature = "slean-runtime")]
 mod deferred_init;
 mod export;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
+/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
