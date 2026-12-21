@@ -909,8 +909,14 @@ fn read_fast_with(
     let remap = hot.as_ref().map(|h| &h.remap);
     let store = Store::new();
     // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
-    // index's tables as they came cost 0.4 G instructions.
-    store.reserve_index((size / 1024) as usize, (size / 8192) as usize);
+    // index's tables as they came cost 0.4 G instructions. Without binder names, a name for every
+    // 7.6 KB is interned (spec 014 FR71): room for six times as many held 36 MB of table.
+    let names = if opts.skip_binder_names {
+        size / 4096
+    } else {
+        size / 1024
+    };
+    store.reserve_index(names as usize, (size / 8192) as usize);
     // The shortest expression line (`{"bvar":0,"ie":5}` and a newline) has 18 bytes:
     // an over-estimate of the expression count, for one contiguous block.
     let reserve = match remap {
