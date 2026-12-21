@@ -463,6 +463,10 @@ pub struct ElabState {
     /// Set while an operator tree's own operand (`binop%`/`unop%`, which `Op.toTree`'s `go`
     /// takes into the same tree) is elaborated: that operand's tree is its parent's.
     op_child: bool,
+    /// The instances the operator tree being elaborated left pending itself (`ElabState::pending`
+    /// places): its literal leaves' and its operator applications', which Lean's `toTree` does not
+    /// have pending yet ([`synthesize_pending_not_owned`]).
+    tree_owned: crate::FxHashSet<usize>,
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
@@ -500,6 +504,7 @@ impl ElabState {
             pending: Vec::new(),
             pending_done: crate::FxHashSet::default(),
             op_child: false,
+            tree_owned: crate::FxHashSet::default(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -521,6 +526,7 @@ impl ElabState {
             pending: Vec::new(),
             pending_done: crate::FxHashSet::default(),
             op_child: false,
+            tree_owned: crate::FxHashSet::default(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -618,6 +624,14 @@ impl ElabState {
     /// after).
     pub(crate) fn pending_count(&self) -> usize {
         self.pending.len()
+    }
+
+    /// The instances left pending from `from` on are the current operator tree's own
+    /// ([`ElabState::tree_owned`]).
+    fn own_pending_from(&mut self, from: usize) {
+        for k in from..self.pending.len() {
+            self.tree_owned.insert(k);
+        }
     }
 
     /// Whether `m` is an instance left pending for Lean ([`ElabState::pending`]) that no synthesis
@@ -1286,10 +1300,10 @@ fn elab_term_inner<C: ArenaCtx>(
             rhs,
             info_idx,
         } => {
-            // The tree's root, and the instances pending before the tree
-            // ([`synthesize_pending_before`]).
+            // The tree's root, which opens the tree's own pending instances
+            // ([`synthesize_pending_not_owned`]).
             let root = !std::mem::take(&mut es.op_child);
-            let tree_from = es.pending_count();
+            let outer_owned = root.then(|| std::mem::take(&mut es.tree_owned));
             // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
                 ElabTerm::FVar { id, .. } => *id,
@@ -1343,7 +1357,7 @@ fn elab_term_inner<C: ArenaCtx>(
                 }
             };
             if root {
-                synthesize_pending_before(chk, es, tree_from)?;
+                synthesize_pending_not_owned(chk, es)?;
             }
             // Match `Lean.Elab.Term.Op.elabOp` (`extra.rs`): when the two operands do not share a
             // common type (e.g. `dir / "idx"` with `FilePath` and `String`, where `Div FilePath`
@@ -1381,7 +1395,14 @@ fn elab_term_inner<C: ArenaCtx>(
                     return decline("binop: expected type Lean's analyze compares through hasCoe");
                 }
             }
-            elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty, *info_idx)
+            let app_from = es.pending_count();
+            let e =
+                elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty, *info_idx)?;
+            es.own_pending_from(app_from);
+            if let Some(outer) = outer_owned {
+                es.tree_owned = outer;
+            }
+            Ok(e)
         }
         ElabTerm::BinRel {
             f,
@@ -1401,11 +1422,12 @@ fn elab_term_inner<C: ArenaCtx>(
             // pending (literals' and applications') are synthesized at its end.
             let pending_from = es.pending_count();
             // `toTree lhs`, then `toTree rhs`, each ending with `synthesizeSyntheticMVars`
-            // ([`synthesize_pending_before`]).
-            let le = elab_term_go(chk, es, lhs, None)?;
-            synthesize_pending_before(chk, es, pending_from)?;
-            let re = elab_term_go(chk, es, rhs, None)?;
-            synthesize_pending_before(chk, es, pending_from)?;
+            // ([`synthesize_pending_not_owned`]): an operator side is in the relation's tree.
+            let outer_owned = std::mem::take(&mut es.tree_owned);
+            let le = elab_op_operand(chk, es, lhs, None, false)?;
+            synthesize_pending_not_owned(chk, es)?;
+            let re = elab_op_operand(chk, es, rhs, None, false)?;
+            synthesize_pending_not_owned(chk, es)?;
             let lt_raw = infer::infer_type(chk, le)?;
             let lt = inst(chk, lt_raw);
             let rt_raw = infer::infer_type(chk, re)?;
@@ -1420,6 +1442,7 @@ fn elab_term_inner<C: ArenaCtx>(
             }
             let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
             synthesize_pending_insts(chk, es, pending_from, true)?;
+            es.tree_owned = outer_owned;
             Ok(e)
         }
         ElabTerm::Expr { id } => Ok(*id),
@@ -1499,9 +1522,9 @@ fn elab_term_inner<C: ArenaCtx>(
             crate::elab_lval::elab_lvals(chk, es, f, lvals, args, expected_ty, *info_idx)
         }
         ElabTerm::UnOp { f, arg, info_idx } => {
-            // The tree's root, and the instances pending before it ([`synthesize_pending_before`]).
+            // The tree's root ([`synthesize_pending_not_owned`]).
             let root = !std::mem::take(&mut es.op_child);
-            let tree_from = es.pending_count();
+            let outer_owned = root.then(|| std::mem::take(&mut es.tree_owned));
             // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
             let f_expr = match &**f {
                 ElabTerm::FVar { id, .. } => *id,
@@ -1532,7 +1555,7 @@ fn elab_term_inner<C: ArenaCtx>(
                 elab_op_operand(chk, es, arg, None, false)?
             };
             if root {
-                synthesize_pending_before(chk, es, tree_from)?;
+                synthesize_pending_not_owned(chk, es)?;
             }
 
             let at_raw = infer::infer_type(chk, arg_e)?;
@@ -1546,7 +1569,13 @@ fn elab_term_inner<C: ArenaCtx>(
             {
                 return decline("unop: expected type differs from operand type");
             }
-            elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)
+            let app_from = es.pending_count();
+            let e = elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)?;
+            es.own_pending_from(app_from);
+            if let Some(outer) = outer_owned {
+                es.tree_owned = outer;
+            }
+            Ok(e)
         }
     }
 }
@@ -1699,12 +1728,18 @@ fn elab_op_operand<C: ArenaCtx>(
     typed: bool,
 ) -> R<ExprId> {
     es.op_child = is_op_tree_node(t);
+    let from = es.pending_count();
     let r = if typed {
         elab_binop_operand(chk, es, t, et)
     } else {
         elab_term_go(chk, es, t, None)
     };
     es.op_child = false;
+    // A literal leaf's instance is the tree's own (an operator operand's own are noted where they
+    // are made).
+    if typed && !is_op_tree_node(t) {
+        es.own_pending_from(from);
+    }
     r
 }
 
@@ -3172,34 +3207,37 @@ pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
     from: usize,
     all: bool,
 ) -> R<()> {
-    let until = es.pending.len();
-    synthesize_pending_range(chk, es, from, until, all)
+    let ks: Vec<usize> = (from..es.pending.len()).collect();
+    synthesize_pending_at(chk, es, &ks, all)
 }
 
-/// `Op.toTree`'s `synthesizeSyntheticMVars (postpone := .yes)` once its leaves are elaborated, over
-/// the instances left pending before the tree (`until`): the tree's own are not, Lean's leaves
-/// having no expected type there (a numeral's `OfNat ?α n` is stuck until `applyCoe`), where the
-/// native tree gave them the type `applyCoe` gives later. An earlier term's are, as Lean's
-/// synthesis takes them (`⟨n, n + 1, n + 2⟩`'s `1` is synthesized at `n + 2`'s tree).
-fn synthesize_pending_before<C: ArenaCtx>(
+/// `Op.toTree`'s `synthesizeSyntheticMVars (postpone := .yes)` once its leaves are elaborated: the
+/// instances left pending, but the tree's own ([`ElabState::tree_owned`]). Lean's leaves have no
+/// expected type there (a literal's `OfNat ?α n` is stuck until `applyCoe`), where the native tree
+/// gave them the type `applyCoe` gives later, and its operator applications are made after. An
+/// earlier term's are synthesized, and a separate tree's inside a leaf (`twoPow w (w - 1) - 1`'s
+/// inner `1`), as Lean's synthesis takes them (`⟨n, n + 1, n + 2⟩`'s `1` at `n + 2`'s tree).
+fn synthesize_pending_not_owned<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
-    until: usize,
 ) -> R<()> {
-    synthesize_pending_range(chk, es, 0, until, false)
+    let ks: Vec<usize> = (0..es.pending.len())
+        .filter(|k| !es.tree_owned.contains(k))
+        .collect();
+    synthesize_pending_at(chk, es, &ks, false)
 }
 
-/// [`synthesize_pending_insts`] over `es.pending[from..until]`.
-fn synthesize_pending_range<C: ArenaCtx>(
+/// [`synthesize_pending_insts`] over the pending instances at `ks` (places in `es.pending`, in
+/// order).
+fn synthesize_pending_at<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
-    from: usize,
-    until: usize,
+    ks: &[usize],
     all: bool,
 ) -> R<()> {
     loop {
         let mut progress = false;
-        for k in from..until {
+        for &k in ks {
             if pending_resolved(chk, es, k) {
                 continue;
             }
@@ -3228,7 +3266,7 @@ fn synthesize_pending_range<C: ArenaCtx>(
             break;
         }
     }
-    if all && (from..until).any(|k| !pending_resolved(chk, es, k)) {
+    if all && ks.iter().any(|&k| !pending_resolved(chk, es, k)) {
         return decline("synthesize_pending_insts: an instance left pending");
     }
     Ok(())
