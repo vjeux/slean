@@ -83,6 +83,43 @@ fn explicit_domain(e: &Expr, bvar_idx: &Nat, consider_range: bool) -> bool {
         _ => consider_range && slean_leanobj::loose_bvars::has_loose_bvar_at(e, bvar_idx),
     }
 }
+/// `Expr.explicitToImplicit e` (Lean v4.38.0-rc2): the explicit binders of the leading foralls
+/// and lambdas of `e` made implicit.
+#[lean_obj::lean_export("Lean.Expr.explicitToImplicit")]
+pub fn explicit_to_implicit(e: Expr) -> Expr {
+    let imp = |bi: BinderInfo| {
+        if bi == BinderInfo::Default {
+            BinderInfo::Implicit
+        } else {
+            bi
+        }
+    };
+    match e.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => Expr::forall_e(
+            binder_name.clone(),
+            binder_type.clone(),
+            explicit_to_implicit(body.clone()),
+            imp(binder_info),
+        ),
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => Expr::lam(
+            binder_name.clone(),
+            binder_type.clone(),
+            explicit_to_implicit(body.clone()),
+            imp(binder_info),
+        ),
+        _ => e,
+    }
+}
 /// `Expr.inferImplicit e numParams considerRange`.
 #[lean_obj::lean_export("Lean.Expr.inferImplicit", boxed)]
 pub fn infer_implicit(e: Expr, num_params: &Nat, consider_range: bool) -> Expr {
@@ -694,7 +731,7 @@ pub fn any_fvar(e: &Expr, p: &dyn Fn(&FVarId) -> bool) -> bool {
         _ => false,
     }
 }
-fn any_mvar(e: &Expr, p: &dyn Fn(&MVarId) -> bool) -> bool {
+pub(crate) fn any_mvar(e: &Expr, p: &dyn Fn(&MVarId) -> bool) -> bool {
     if !e.has_expr_mvar() {
         return false;
     }

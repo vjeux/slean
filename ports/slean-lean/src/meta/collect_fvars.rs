@@ -56,6 +56,61 @@ fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
     quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
 }
 
+/// `mkFreshRevertedMVarAt lctx linsts ty kind userName` (Lean v4.38.0-rc2): a metavariable of
+/// the local context `lctx` (a subprefix of the current one) reverting the free variables of
+/// `ty` (and their dependencies) that `lctx` lacks, applied to the reverted ones that are not
+/// let-variables: an application of type `ty`.
+pub fn mk_fresh_reverted_mvar_at(
+    m: &mut MetaM<'_>,
+    lctx: &LocalContext,
+    linsts: &LArray<LocalInstance>,
+    ty: Expr,
+    kind: u8,
+    user_name: Name,
+) -> R<Expr> {
+    use lean_types::lean::util::collect_f_vars::StateApi as _;
+    let ty = m.instantiate_mvars(ty);
+    let cur_lctx = m.lctx().clone();
+    let state = crate::data::util::collect_fvars::collect_fvars(
+        crate::data::util::collect_fvars::inst_empty_collection_state(),
+        ty.clone(),
+    );
+    let state = add_dependencies(m, state)?;
+    let to_revert: Vec<Expr> = crate::meta::basic_misc::sort_fvar_ids(m, state.fvar_ids())
+        .into_iter()
+        .filter(|f| !crate::data::vocab::local_context::contains(lctx, f))
+        .map(Expr::fvar)
+        .collect();
+    let ty2 = crate::meta::binding::mk_forall_fvars(
+        m,
+        &LArray::from_vec(to_revert.clone()),
+        ty,
+        false,
+        true,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit,
+    )?;
+    let revert_args: Vec<Expr> = to_revert
+        .into_iter()
+        .filter(|x| {
+            let id = crate::data::vocab::expr::fvar_id_bang(x);
+            !crate::meta::meta_basic::lctx_find(&cur_lctx, &id)
+                .is_some_and(|d| crate::data::vocab::local_context::is_let(d, false))
+        })
+        .collect();
+    let n = revert_args.len();
+    let mvar = crate::meta::meta_basic::mk_fresh_expr_mvar_at(
+        m,
+        lctx.clone(),
+        linsts.clone(),
+        ty2,
+        kind,
+        user_name,
+        lean_obj::Nat::small(n),
+    );
+    Ok(revert_args.into_iter().fold(mvar, Expr::app))
+}
+
 /// `removeUnused vars used`.
 pub fn remove_unused(
     m: &mut MetaM<'_>,
