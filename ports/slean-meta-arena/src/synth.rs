@@ -249,6 +249,24 @@ pub enum SynthTraceEvent {
     },
     /// Matching exit of [`SynthTraceEvent::ResumeEnter`].
     ResumeExit,
+    /// `trace[Meta.synthInstance.cache] "cached: {ty}"` or `"new: {ty}"` of a nested query.
+    Cache {
+        /// The query's type, preprocessed.
+        ty: ExprId,
+        /// Whether the cache holds its answer.
+        cached: bool,
+    },
+    /// `assignOutParams`' `trace[Meta.synthInstance]`: the answer's type is not the query's.
+    ResultMismatch {
+        /// The answer's type.
+        result_ty: ExprId,
+        /// The query's type.
+        ty: ExprId,
+    },
+    /// `trace[Meta.synthPending] "synthPending {mvar}"`.
+    SynthPending(ExprId),
+    /// `trace[Meta.synthPending] "too many nested synthPending invocations"`.
+    SynthPendingTooDeep,
 }
 
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
@@ -291,10 +309,26 @@ pub trait SynthHost: ArenaCtx {
         v: std::rc::Rc<[GlobalInstance]>,
     );
 
-    /// `getInstances type` on a type that is not a class: Lean throws `type class instance
-    /// expected` there, which the host throws as Lean's for the question's own goal (the search
-    /// then declines).
-    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId);
+    /// `getInstances` on a goal whose telescope's body `ty` is not a class: Lean's `type class
+    /// instance expected`, kept by the host, as [`crate::lean_exception`]'s error.
+    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId) -> Box<slean_kernel::KernelError>;
+
+    /// `withCurrHeartbeats` around a search: `maxHeartbeats` and `synthInstance.maxHeartbeats`
+    /// count from now. The count they had, for [`SynthHost::end_heartbeats`].
+    fn start_heartbeats(chk: &mut Checker<'_, Self>) -> u64;
+
+    /// The search [`SynthHost::start_heartbeats`] opened ended: its enclosing count again.
+    fn end_heartbeats(chk: &mut Checker<'_, Self>, outer: u64);
+
+    /// `SynthInstance.main`'s handler for the search of `goal`, which ended with `e`: at a limit (a
+    /// runtime exception), Lean's `failed to synthesize` error naming `goal`, no runtime exception
+    /// to what is around the search, kept by the host as [`crate::lean_exception`]'s error; else
+    /// `e`.
+    fn search_threw(
+        chk: &mut Checker<'_, Self>,
+        goal: ExprId,
+        e: Box<slean_kernel::KernelError>,
+    ) -> Box<slean_kernel::KernelError>;
 
     /// The question's local context (the decoded free variables in scope), the one new
     /// metavariables of the ambient context get.
@@ -323,6 +357,11 @@ pub trait SynthHost: ArenaCtx {
 
     /// Records a tried global instance declaration when `diagnostics` is enabled.
     fn record_instance(_chk: &mut Checker<'_, Self>, _name: NameId) {}
+
+    /// `recordSynthPendingFailure type` (with `diagnostics` on): `synthPending` met
+    /// `maxSynthPendingDepth` on a metavariable of class type `ty`. Lean's message keeps the
+    /// metavariable context of that moment, so the host records `ty` as it instantiates then.
+    fn record_synth_pending_failure(_chk: &mut Checker<'_, Self>, _ty: ExprId) {}
 
     /// Whether `trace.Meta.synthInstance*` event recording is enabled for this query (false on
     /// normal runs: single predicted branch, zero tracing allocations).
@@ -515,7 +554,7 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
             match r {
                 Ok(c) => Ok(c),
                 // `try … catch _ => return none`; a step outside the engine's subset declines.
-                Err(e) if is_decline(&e) => Err(e),
+                Err(e) if is_decline(&e) && !crate::caught(chk, &e) => Err(e),
                 Err(_) => Ok(None),
             }
         }
@@ -929,11 +968,9 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
     if let Some(class_name) = quick {
         return instances_of(chk, ty, class_name, locals);
     }
-    let asked = ty;
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
-            C::not_a_class(chk, asked);
-            return decline("getInstances: type class instance expected");
+            return Err(C::not_a_class(chk, ty));
         };
         instances_of(chk, ty, class_name, locals)
     })
@@ -1906,13 +1943,14 @@ impl Synth {
 
 /// `SynthInstance.main type maxResultSize`: the abstracted instance of `ty`, if the search finds
 /// one without metavariables. The caller is at the new metavariable context depth Lean's
-/// `synthInstance?` runs `main` at (`withNewMCtxDepth (allowLevelAssignments := true)`), and turns
-/// a runtime exception into Lean's "failed to synthesize" error.
+/// `synthInstance?` runs `main` at (`withNewMCtxDepth (allowLevelAssignments := true)`).
 pub fn main<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     max_result_size: usize,
 ) -> R<Option<AbstractResult>> {
+    // `withCurrHeartbeats`: each search, a nested one too, has a budget of its own.
+    let outer = C::start_heartbeats(chk);
     let scope = C::scope(chk);
     let mvar = mk_fresh_expr_mvar(chk, ty, scope);
     let key = mk_table_key(chk, ty);
@@ -1931,7 +1969,8 @@ pub fn main<C: SynthHost>(
         s.synth(chk)
     })();
     chk.ctx.mctx_mut().switch_to(&initial);
-    r
+    C::end_heartbeats(chk, outer);
+    r.map_err(|e| C::search_threw(chk, ty, e))
 }
 
 /// [`main`] for a question asked from outside, through the cache of the resolutions nested in
@@ -2167,7 +2206,12 @@ fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: Expr
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Default;
     cfg.assign_synthetic_opaque = true;
-    C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, ty, rt))
+    let eq = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, ty, rt))?;
+    if !eq && C::tracing(chk) {
+        let (result_ty, ty) = (inst(chk, rt), inst(chk, ty));
+        C::trace_push(chk, SynthTraceEvent::ResultMismatch { result_ty, ty });
+    }
+    Ok(eq)
 }
 
 /// `applyAbstractResult? type abstResult?`
@@ -2189,6 +2233,42 @@ fn apply_abstract_result<C: SynthHost>(
         return decline("synthInstance?: check of an answer with metavariables failed");
     }
     Ok(Some(r))
+}
+
+/// `applyCachedAbstractResult? type abstResult?`: an answer without metavariables or universe
+/// parameters is the instance itself, not checked again (`check` could assign the metavariables of
+/// its variables' types, which Lean's cache hit does not).
+fn apply_cached_abstract_result<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    a: Option<AbstractResult>,
+) -> R<Option<ExprId>> {
+    match a {
+        Some(a) if a.num_mvars == 0 && a.param_names.is_empty() => {
+            Ok(assign_out_params(chk, ty, a.expr)?.then_some(a.expr))
+        }
+        a => apply_abstract_result(chk, ty, a),
+    }
+}
+
+/// `cacheValue? kind abstResult? result?`: what the cache keeps for the search result `a`, whose
+/// application to the query gave `result`: a closed answer as applied (`None` where its type is
+/// not the query's).
+fn cache_value(
+    kind: PreprocessKind,
+    a: Option<AbstractResult>,
+    result: Option<ExprId>,
+) -> Option<AbstractResult> {
+    let a = a?;
+    if a.num_mvars != 0 || !a.param_names.is_empty() || kind == PreprocessKind::MVarsOutputParams {
+        return Some(a);
+    }
+    result.map(|expr| AbstractResult {
+        param_names: Vec::new(),
+        num_mvars: 0,
+        mvars: Vec::new(),
+        expr,
+    })
 }
 
 /// `synthInstance? type` for a nested resolution.
@@ -2257,30 +2337,30 @@ fn synth_instance_inner<C: SynthHost>(
     };
     // A kept answer brings the reads it rests on to the enclosing search (`findCachedResult?`
     // merges the entry's dependencies), and a new one records its own.
-    if cached && let Some((r, reads)) = C::nested_cache(chk, tier).get(&nkey).cloned() {
-        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
-        let out = apply_abstract_result(chk, ty, r)?;
-        if tracing {
-            C::trace_push(
-                chk,
-                SynthTraceEvent::NestedResult {
-                    val: out,
-                    cached: true,
-                },
-            );
-        }
-        return Ok(out);
-    }
+    let kept = cached
+        .then(|| C::nested_cache(chk, tier).get(&nkey).cloned())
+        .flatten();
     // Meta's cache, which keeps the answers of Lean's queries for the questions and the
     // declarations after: under every query's raw key, and a query without metavariables'
     // `SynthNorm` key in its persistent tier (which names variables by position: the search's own
     // variables too), for a query the kept answers above do not hold.
-    if let Some((r, reads)) = C::lean_cache_find(chk, key, kind)? {
-        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
-        if cached {
-            C::nested_insert(chk, tier, nkey, (r.clone(), reads));
+    let hit = match kept {
+        Some(hit) => Some(hit),
+        None => {
+            let hit = C::lean_cache_find(chk, key, kind)?;
+            if cached && let Some(hit) = &hit {
+                C::nested_insert(chk, tier, nkey.clone(), hit.clone());
+            }
+            hit
         }
-        let out = apply_abstract_result(chk, ty, r)?;
+    };
+    if tracing {
+        let cached = hit.is_some();
+        C::trace_push(chk, SynthTraceEvent::Cache { ty, cached });
+    }
+    if let Some((r, reads)) = hit {
+        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
+        let out = apply_cached_abstract_result(chk, ty, r)?;
         if tracing {
             C::trace_push(
                 chk,
@@ -2311,14 +2391,12 @@ fn synth_instance_inner<C: SynthHost>(
     // The state before moved back in (the search's dropped, its metavariables with it): no copy.
     mctx(chk).thaw(frozen);
     mctx(chk).depth = depth;
+    let r = r.and_then(|a| Ok((apply_abstract_result(chk, ty, a.clone())?, a)));
+    // `cacheResult`'s dependencies are read once the answer is applied, and an answer whose
+    // application throws is not kept: its reads are the enclosing query's either way (`finally`).
     let reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(outer_reads | reads);
-    let r = r?;
-    if cached {
-        C::nested_insert(chk, tier, nkey, (r.clone(), reads));
-    }
-    C::lean_cache_add(chk, key, &r, reads);
-    let out = apply_abstract_result(chk, ty, r)?;
+    let (out, a) = r?;
     if tracing {
         C::trace_push(
             chk,
@@ -2328,6 +2406,11 @@ fn synth_instance_inner<C: SynthHost>(
             },
         );
     }
+    let value = cache_value(kind, a, out);
+    if cached {
+        C::nested_insert(chk, tier, nkey, (value.clone(), reads));
+    }
+    C::lean_cache_add(chk, key, &value, reads);
     Ok(out)
 }
 
@@ -2446,8 +2529,19 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
         chk.ctx
             .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
         let outer = chk.ctx.config();
-        if outer.synth_pending_depth > outer.max_synth_pending_depth {
-            // `recordSynthPendingFailure`: only an error message's detail.
+        let too_deep = outer.synth_pending_depth > outer.max_synth_pending_depth;
+        if C::tracing(chk) {
+            C::trace_push(
+                chk,
+                if too_deep {
+                    SynthTraceEvent::SynthPendingTooDeep
+                } else {
+                    SynthTraceEvent::SynthPending(m)
+                },
+            );
+        }
+        if too_deep {
+            C::record_synth_pending_failure(chk, ty);
             return Ok(false);
         }
     }
@@ -2474,9 +2568,9 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
 
 /// `synthInstance? ty` under `synthInstanceConfig` (the whole configuration replaced) and
 /// `withInTypeClassResolution` (after `withIncSynthPending` when `inc_pending`): `Some(answer)`, or
-/// `None` for a stuck search (`.undef`, its effects undone). With `scope` (the local context of
-/// the metavariable whose type `ty` is: `mvarId.withContext`), the local instances are those of
-/// the context's whose variables it has (in order). With `lctx` (that metavariable's local
+/// `None` for a stuck search (`.undef`). With `scope` (the local context of the metavariable whose
+/// type `ty` is: `mvarId.withContext`), the local instances are those of the context's whose
+/// variables it has (in order). With `lctx` (that metavariable's local
 /// context), the search's metavariables are made in it, as `withContext` makes them.
 fn try_synth_instance<C: SynthHost>(
     chk: &mut Checker<'_, C>,
@@ -2499,7 +2593,6 @@ fn try_synth_instance<C: SynthHost>(
         *C::local_instances(chk) = own;
     }
     let outer_scope = lctx.map(|l| C::set_scope(chk, l));
-    let cp = chk.ctx.mctx().checkpoint();
     let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
     if let Some(l) = outer_scope {
         C::set_scope(chk, l);
@@ -2507,10 +2600,9 @@ fn try_synth_instance<C: SynthHost>(
     *C::local_instances(chk) = saved;
     match r {
         Ok(r) => Ok(Some(r)),
-        Err(e) if crate::is_stuck(&e) => {
-            chk.ctx.mctx_mut().rollback(cp);
-            Ok(None)
-        }
+        // `catchInternalId` puts nothing back: the search's context and each `isDefEq` that throws
+        // restore themselves.
+        Err(e) if crate::is_stuck(&e) => Ok(None),
         Err(e) => Err(e),
     }
 }

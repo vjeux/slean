@@ -990,11 +990,6 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).trace_names.push((m, n));
     }
 
-    fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
-        foreign::forget_thrown();
-        THROWN_RECORD.with(|r| r.borrow_mut().take());
-    }
-
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
@@ -1583,6 +1578,8 @@ struct Diag {
     unfolds: Vec<(Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
+    /// The `recordSynthPendingFailure`s of their `synthPending`s (spec 023 FR94).
+    synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
     /// The theorems the index would not have found (`index := false`).
     bad_keys: Vec<SimpTheorem>,
 }
@@ -1656,6 +1653,12 @@ fn run_op(
     }
 }
 
+/// Forgets the exception a closure of the run threw, and what the run it unwound had recorded.
+pub(super) fn forget_thrown() {
+    foreign::forget_thrown();
+    THROWN_RECORD.with(|r| drop(r.borrow_mut().take()));
+}
+
 /// [`promote`] for a `Simp.dsimpMain` call.
 pub(crate) fn promote_dsimp(
     sm: &mut crate::simp::runtime::SimpM<'_>,
@@ -1685,25 +1688,26 @@ fn promote_at(
         let heartbeats = slean_leanobj::abi::heartbeats();
         let ran = run(sm, e, before, &entry);
         // An interrupt Lean's code met inside the run passes on now, and so does an exception
-        // the engine threw or a closure threw, with what the run had recorded.
+        // the engine or a closure threw, after what the run had recorded (a type class search's
+        // is among the effects of `ran`).
         let record = THROWN_RECORD.with(|r| r.borrow_mut().take());
         if let Some(interrupt) = foreign::take_interrupt() {
             return Err(interrupt);
         }
-        if let Some(ex) = foreign::take_thrown() {
-            if let Some(t) = record {
-                let Thrown {
-                    used,
-                    diag,
-                    traces,
-                    num_steps,
-                } = *t;
-                if let Some(t) = traces {
-                    use crate::simp::runtime::SimpOps as _;
-                    replay_traces(sm.meta_m(), *t)?;
-                }
-                apply_records(sm, used, diag, num_steps)?;
+        if let Some(t) = record {
+            let Thrown {
+                used,
+                diag,
+                traces,
+                num_steps,
+            } = *t;
+            if let Some(t) = traces {
+                use crate::simp::runtime::SimpOps as _;
+                replay_traces(sm.meta_m(), *t)?;
             }
+            apply_records(sm, used, diag, num_steps)?;
+        }
+        if let Some(ex) = foreign::take_thrown() {
             return Err(ex);
         }
         match ran {
@@ -1874,6 +1878,11 @@ fn apply_records(
         }
         for n in d.instances {
             crate::meta::imports::record_instance(m, n)?;
+        }
+        for (ty, shown) in d.synth_pending_failures {
+            shown.within(m, |m, shown| {
+                crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
+            })?;
         }
     }
     for o in used {
@@ -2310,6 +2319,7 @@ fn run(
                     // An exception the engine or a closure threw, which the caller throws
                     // ([`foreign::take_thrown`]) with what the run had recorded.
                     Err(err) if slean_meta_arena::thrown(&err).is_some() => {
+                        stop = native_stop(chk);
                         if let Ok((used, diag, traces)) = records(chk, &mut s) {
                             let t = Thrown {
                                 used,
@@ -2414,12 +2424,13 @@ fn run(
 /// as Lean's exception: Meta's run of the call would have thrown it where the engine stopped.
 fn native_stop(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Box<NativeEffects>> {
     let defeq_stop = chk.ctx.defeq_stop.take();
+    let search_error = chk.ctx.search_error.take();
     let unknown_const = chk
         .ctx
         .unknown_const
         .take()
         .map(|c| chk.ctx.name_obj(&chk.st, c));
-    if defeq_stop.is_none() && unknown_const.is_none() {
+    if defeq_stop.is_none() && search_error.is_none() && unknown_const.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2429,9 +2440,11 @@ fn native_stop(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<B
         trace_lmvars: Vec::new(),
         diag_unfolds: Vec::new(),
         diag_instances: Vec::new(),
+        synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
         defeq_stop,
+        search_error,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
         unknown_const,
@@ -2655,6 +2668,9 @@ fn records(
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
+                synth_pending_failures: std::mem::take(
+                    &mut *chk.ctx.diag_synth_pending.borrow_mut(),
+                ),
             }))
         }
     };
