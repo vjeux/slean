@@ -271,12 +271,10 @@ fn reduce_nat_shift_left_zero_and_pow_bounds() {
             .expect("1 <<< (1 << 25) reduces");
         assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
 
-        // `1 <<< (2^32)` and `2 ^ (2^32)` leave unreduced cleanly without hanging/OOMing.
+        // `1 <<< (2^32)` refuses immediately with an error (preventing recursive unfolding hang
+        // when `maxRecDepth` is raised), while `2 ^ (2^32)` leaves unreduced cleanly.
         let e_shl_huge = chk.st.mk_apps(shl, &[one, big_exp]);
-        assert_eq!(
-            slean_meta_arena::offset::reduce_nat(chk, e_shl_huge).unwrap(),
-            None
-        );
+        assert!(slean_meta_arena::offset::reduce_nat(chk, e_shl_huge).is_err());
         let e_pow_huge = chk.st.mk_apps(pow, &[two, big_exp]);
         assert_eq!(
             slean_meta_arena::offset::reduce_nat(chk, e_pow_huge).unwrap(),
