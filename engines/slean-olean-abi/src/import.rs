@@ -717,22 +717,16 @@ pub unsafe fn build_maps(
         // The hashes of an array of names, stored in each name (reading it touches the name: page
         // faults on mapped regions), for each array in parallel: a module's constants (the
         // constants' count: `constNames` and `constants` agree), or its extra names.
+        // One item each (spec 010 FR58: the work says how much it has, the budget how many threads
+        // take it; parts cut by the budget's threads had every lent helper start for an import of
+        // a few hundred names).
         let all_hashes = |arrays: Vec<(usize, usize)>| -> Vec<Vec<u64>> {
-            let chunk = arrays.len().div_ceil(threads).max(1);
-            let chunks: Vec<&[(usize, usize)]> = arrays.chunks(chunk).collect();
-            slean_base::concurrency::par_map(chunks.len(), |c| {
-                chunks[c]
-                    .iter()
-                    .map(|&(ns, n)| {
-                        (0..n)
-                            .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
-                            .collect()
-                    })
-                    .collect::<Vec<Vec<u64>>>()
+            slean_base::concurrency::par_map(arrays.len(), |a| {
+                let (ns, n) = arrays[a];
+                (0..n)
+                    .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
+                    .collect()
             })
-            .into_iter()
-            .flatten()
-            .collect()
         };
         let module_names = |ds: &[usize]| -> Vec<(usize, usize)> {
             ds.iter()
