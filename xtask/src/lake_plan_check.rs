@@ -20,6 +20,7 @@ use std::process::Command;
 pub const USAGE: &str =
     "  lake-plan-check --toolchain DIR --stock DIR --workspace WS=FILE [--workspace ...]
              [--strace] [--keep]
+  lake-plan-check --toolchain DIR --stock DIR --fuzz N [--seed S] [--keep]
       spec 031 FR109: the plan cache of slean's `lake build` (toolchain DIR, holding bin/lake)
       held to stock Lake (--stock DIR) in each built workspace WS, FILE one of its modules (the
       one edited): copies of WS (slean's and stock's, under the system's temporary directory;
@@ -28,14 +29,59 @@ pub const USAGE: &str =
       dependency's tracked file), each step's output and exit code compared with stock's and
       the plan's decision with what it must be; --strace adds the completeness audit (strace
       on a recording run: everything the lake process read is observed, everything it printed
-      is replayed).
+      is replayed). --fuzz: N random changes of a workspace it writes (edits, imports, failing
+      and fixed modules, deleted, restored, added and reverted modules, touched files, deleted
+      outputs, a path dependency's and the lakefile's edits, same-second builds), seed S
+      (default 1), each build's output and exit code compared with stock's, and the modules'
+      values read back through `lake env lean` compared too.
 ";
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["toolchain", "stock", "workspace"])?;
-    args.check(&["toolchain", "stock", "workspace", "strace", "keep"])?;
+    let args = Args::parse(args, &["toolchain", "stock", "workspace", "fuzz", "seed"])?;
+    args.check(&[
+        "toolchain",
+        "stock",
+        "workspace",
+        "strace",
+        "keep",
+        "fuzz",
+        "seed",
+    ])?;
     let slean = PathBuf::from(args.value("toolchain").ok_or(USAGE)?);
     let stock = PathBuf::from(args.value("stock").ok_or(USAGE)?);
+    if let Some(n) = args.value("fuzz") {
+        let steps: usize = n.parse().map_err(|_| format!("--fuzz {n}: not a number"))?;
+        let seed: u64 = match args.value("seed") {
+            Some(v) => v.parse().map_err(|_| format!("--seed {v}: not a number"))?,
+            None => 1,
+        };
+        let scratch = std::env::temp_dir().join(format!(
+            "slean-lake-plan-fuzz-{}-{seed}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&scratch);
+        std::fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
+        println!(
+            "== fuzz: {steps} changes, seed {seed} ({})",
+            scratch.display()
+        );
+        let f = crate::lake_plan_fuzz::fuzz(&slean, &stock, steps, seed, &scratch);
+        if !args.has("keep") {
+            let _ = std::fs::remove_dir_all(&scratch);
+        }
+        for x in &f {
+            println!("  FAIL {x}");
+        }
+        return if f.is_empty() {
+            println!("lake-plan-check: ok");
+            Ok(())
+        } else {
+            Err(format!(
+                "lake-plan-check: {} failure(s) (seed {seed})",
+                f.len()
+            ))
+        };
+    }
     let workspaces: Vec<(PathBuf, String)> = args
         .flags
         .iter()
@@ -97,26 +143,26 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// One workspace's copies and tools.
-struct Ctx {
-    slean_lake: PathBuf,
-    stock_lake: PathBuf,
+pub(crate) struct Ctx {
+    pub(crate) slean_lake: PathBuf,
+    pub(crate) stock_lake: PathBuf,
     /// slean's copy and stock's.
-    s: PathBuf,
-    t: PathBuf,
+    pub(crate) s: PathBuf,
+    pub(crate) t: PathBuf,
     /// The module the matrix edits, relative to the workspace.
-    file: String,
+    pub(crate) file: String,
     /// `SLEAN_LOG`'s `lake-plan` log of slean's runs.
-    log: PathBuf,
+    pub(crate) log: PathBuf,
 }
 
 /// A `lake build`'s result: exit code, standard output and error, and the plan's decisions
 /// (`lake-plan`'s log lines: taken, not taken, saved, not saved).
 #[derive(Clone, Debug, PartialEq)]
-struct Run {
-    code: i32,
-    out: Vec<u8>,
-    err: Vec<u8>,
-    plan: Vec<String>,
+pub(crate) struct Run {
+    pub(crate) code: i32,
+    pub(crate) out: Vec<u8>,
+    pub(crate) err: Vec<u8>,
+    pub(crate) plan: Vec<String>,
 }
 
 impl Run {
@@ -172,7 +218,7 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
     }
 }
 
-fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
+pub(crate) fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
     let (bin, dir) = if slean {
         (&ctx.slean_lake, &ctx.s)
     } else {
@@ -218,12 +264,19 @@ fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
 }
 
 /// Output as compared with stock's: the copy's directory (`ws`) named `<ws>`, job numbers and
-/// build times (which vary run to run) left out, lines sorted (jobs finish in any order).
-fn normalized(bytes: &[u8], ws: &Path) -> Vec<String> {
+/// build times (which vary run to run) left out, lines sorted (jobs finish in any order). Also
+/// left out: metavariables' numbers (spec 001 FR1, DEC-9: generated IDs compare up to their
+/// numbering), and the command line of a failed module's `trace: .>` line (DIFFERENCES.md: slean's
+/// Lake writes `.slean` files, with its own `lean`).
+pub(crate) fn normalized(bytes: &[u8], ws: &Path) -> Vec<String> {
     let text = String::from_utf8_lossy(bytes).replace(&*ws.to_string_lossy(), "<ws>");
+    let text = slean_oracle::normalize::mvar_suffixes(&text);
     let mut lines: Vec<String> = text
         .lines()
         .map(|l| {
+            if l.starts_with("trace: .> ") {
+                return "trace: .> <command>".to_string();
+            }
             let mut l = l.to_string();
             // `[12/34]`
             if let Some(i) = l.find('[')
@@ -252,7 +305,7 @@ fn normalized(bytes: &[u8], ws: &Path) -> Vec<String> {
 }
 
 /// The two seconds a stamp must age before a plan trusts it (FR108), and a little more.
-fn settle() {
+pub(crate) fn settle() {
     std::thread::sleep(std::time::Duration::from_millis(2200));
 }
 
