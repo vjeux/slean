@@ -2079,17 +2079,18 @@ fn elab_nat_lit<C: ArenaCtx>(
     {
         return decline("elab_nat_lit: OfNat not yet declared");
     }
-    let ty = match expected_ty {
-        Some(et) => et,
-        None => mk_fresh_type_mvar(chk),
-    };
+    // `mkFreshTypeMVarFor expectedType?`: the literal's own synthetic type metavariable, unified
+    // with the expected type (`discard <| isDefEq expectedType typeMVar`, which assigns an expected
+    // `?α := ?t`).
+    let ty = mk_fresh_type_mvar_kind(chk, MVarKind::Synthetic);
+    if let Some(et) = expected_ty {
+        defeq::is_def_eq(chk, et, ty)?;
+    }
     let u = get_dec_level(chk, ty)?;
-    // Lean reads the level off a fresh type metavariable unified with the expected type
-    // (`mkFreshTypeMVarFor`, then `getDecLevel`), through level unification, which normalizes a
-    // `max` (`Level.normalize` sorts its arguments: parameters by name, metavariables by their
-    // numbers). Reading the expected type's own sort agrees with that except in a universe `max`
-    // (Mathlib's `GrpCat.FilteredColimits.colimit_one_eq`: `OfNat.ofNat.{max u v}` where Lean
-    // has `{max v u}`): such a literal stays on Lean's path.
+    // `getDecLevel` reads the level through level unification, which normalizes a `max`
+    // (`Level.normalize` sorts its arguments: parameters by name, metavariables by their numbers;
+    // Mathlib's `GrpCat.FilteredColimits.colimit_one_eq` has `OfNat.ofNat.{max v u}`): such a
+    // literal stays on Lean's path.
     if level::has_max(chk, u) {
         return decline("elab_nat_lit: a universe `max` Meta's unifier normalizes");
     }
@@ -2143,12 +2144,17 @@ fn elab_nat_lit<C: ArenaCtx>(
 
 /// Mints a fresh natural metavariable of type `Sort ?u` (`mkFreshTypeMVar`).
 fn mk_fresh_type_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> ExprId {
+    mk_fresh_type_mvar_kind(chk, MVarKind::Natural)
+}
+
+/// `mkFreshTypeMVar kind`: `?t : Sort ?u`, the level metavariable made first.
+fn mk_fresh_type_mvar_kind<C: ArenaCtx>(chk: &mut Checker<'_, C>, kind: MVarKind) -> ExprId {
     let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
     let sort_u = chk.st.mk_sort(u);
     let lctx = chk.ctx.mctx().current_lctx();
     chk.ctx
         .mctx_mut()
-        .mk_fresh_expr_mvar_in(&mut chk.st, sort_u, MVarKind::Natural, lctx, 0)
+        .mk_fresh_expr_mvar_in(&mut chk.st, sort_u, kind, lctx, 0)
 }
 
 /// `Meta.getDecLevel`: infers `ty : Sort (u + 1)` and returns `u`.
