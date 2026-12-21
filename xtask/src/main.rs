@@ -77,6 +77,7 @@ mod record_report;
 mod relay;
 mod release;
 mod release_cut;
+mod release_gate;
 mod release_src;
 mod repl_diff;
 mod repl_serve_mem;
@@ -126,6 +127,7 @@ fn usage() -> String {
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
+        release_gate::USAGE,
         cdn::USAGE,
         pack::USAGE,
         pack_package::USAGE,

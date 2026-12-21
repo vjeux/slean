@@ -219,6 +219,98 @@ fn internal_hits(diff: &str, messages: &str) -> Vec<String> {
     hits
 }
 
+/// Whole words (case-insensitive) that mark a commit as a bug fix requiring a `Sweep:` line
+/// naming the audited sibling sites (spec 006 FR14).
+const BUG_FIX_WORDS: &[&str] = &[
+    "fix",
+    "fixes",
+    "fixed",
+    "fixing",
+    "bug",
+    "bugs",
+    "regression",
+    "regressions",
+    "crash",
+    "crashes",
+    "crashed",
+    "crashing",
+    "leak",
+    "leaks",
+    "leaked",
+    "leaking",
+    "panic",
+    "panics",
+    "panicked",
+    "panicking",
+    "deadlock",
+    "deadlocks",
+    "deadlocked",
+    "deadlocking",
+];
+
+/// Whether commit message `msg` names a bug fix (spec 006 FR14): matches any word of
+/// [`BUG_FIX_WORDS`] as a whole ASCII-alphanumeric word (so `prefix`/`suffix`/`fixture` do not
+/// trigger `fix`).
+fn is_bug_fix_message(msg: &str) -> bool {
+    msg.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| !w.is_empty() && BUG_FIX_WORDS.contains(&w.to_ascii_lowercase().as_str()))
+}
+
+/// Whether commit message `msg` carries a non-empty `Sweep:` line (spec 006 FR14).
+fn has_sweep_line(msg: &str) -> bool {
+    msg.lines().any(|l| {
+        l.trim_start()
+            .strip_prefix("Sweep:")
+            .is_some_and(|rest| !rest.trim().is_empty())
+    })
+}
+
+/// Returns a formatted diagnostic for each non-documentation bug-fix commit in `commits`
+/// `(short_sha, message, is_doc_only)` that lacks a non-empty `Sweep:` line (spec 006 FR14).
+fn missing_sweep_commits(commits: &[(String, String, bool)]) -> Vec<String> {
+    commits
+        .iter()
+        .filter(|(_, msg, doc_only)| !doc_only && is_bug_fix_message(msg) && !has_sweep_line(msg))
+        .map(|(sha, msg, _)| {
+            let subject = msg.lines().next().unwrap_or("").trim();
+            format!("{sha}: {}", slean_oracle::slean::truncate(subject, 100))
+        })
+        .collect()
+}
+
+/// spec 035 FR35: the directories whose bug fixes say whether they fix soundness.
+const SOUNDNESS_DIRS: [&str; 2] = ["engines/slean-kernel/", "ports/slean-kernel-lean/"];
+
+/// Whether a commit changing `files` (one path per line) changes the kernel crates (spec 035
+/// FR35).
+fn touches_kernel(files: &str) -> bool {
+    files
+        .lines()
+        .any(|f| SOUNDNESS_DIRS.iter().any(|d| f.starts_with(d)))
+}
+
+/// Returns a diagnostic for each bug-fix commit of the kernel crates in `commits` `(short_sha,
+/// message)` whose message has no `Soundness-Fix:` line (spec 035 FR35: `Soundness-Fix: #N`, the
+/// issue it fixes, or `Soundness-Fix: none`), which the release gate reads to keep every soundness
+/// fix on every released version.
+fn missing_soundness_commits(commits: &[(String, String)]) -> Vec<String> {
+    commits
+        .iter()
+        .filter(|(_, msg)| {
+            is_bug_fix_message(msg)
+                && !msg.lines().any(|l| {
+                    l.trim_start()
+                        .strip_prefix(crate::release_gate::TRAILER)
+                        .is_some_and(|rest| !rest.trim().is_empty())
+                })
+        })
+        .map(|(sha, msg)| {
+            let subject = msg.lines().next().unwrap_or("").trim();
+            format!("{sha}: {}", slean_oracle::slean::truncate(subject, 100))
+        })
+        .collect()
+}
+
 /// spec 004 FR32: this machine's local deny rules, `~/.config/slean/deny-terms.txt`.
 pub fn deny_terms_path() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/slean/deny-terms.txt")
@@ -434,6 +526,47 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
         return Err(format!(
             "submit: refused, nothing pushed: the commits hold internal hostnames or paths (AGENTS.md):\n  {}",
             hits.join("\n  ")
+        ));
+    }
+    // spec 006 FR14: every non-documentation bug-fix commit must carry a `Sweep:` line naming
+    // the sibling sites audited.
+    let (_, raw_commits) = git(
+        dir,
+        &["log", "--no-merges", "--format=%h%x1f%B%x1e", &range],
+    )?;
+    let mut commits = Vec::new();
+    let mut kernel_commits = Vec::new();
+    for rec in raw_commits.split('\x1e') {
+        let rec = rec.trim_matches(['\n', '\r']);
+        if rec.is_empty() {
+            continue;
+        }
+        let Some((sha, msg)) = rec.split_once('\x1f') else {
+            continue;
+        };
+        let (_, files) = git(
+            dir,
+            &["diff-tree", "--no-commit-id", "--name-only", "-r", sha],
+        )?;
+        let doc_only = !files.trim().is_empty() && files.lines().all(is_doc_path);
+        if touches_kernel(&files) {
+            kernel_commits.push((sha.to_string(), msg.to_string()));
+        }
+        commits.push((sha.to_string(), msg.to_string(), doc_only));
+    }
+    let missing = missing_sweep_commits(&commits);
+    if !missing.is_empty() {
+        return Err(format!(
+            "submit: refused, nothing pushed: bug-fix commit(s) missing a `Sweep:` line (spec 006 FR14; amend the commit message with `Sweep: <sibling sites audited>`):\n  {}",
+            missing.join("\n  ")
+        ));
+    }
+    // spec 035 FR35: a bug fix of the kernel crates says whether it fixes soundness.
+    let missing = missing_soundness_commits(&kernel_commits);
+    if !missing.is_empty() {
+        return Err(format!(
+            "submit: refused, nothing pushed: kernel bug-fix commit(s) missing a `Soundness-Fix:` line (spec 035 FR35; amend the commit message with `Soundness-Fix: #<issue>` for a soundness fix, which every release must then carry, or `Soundness-Fix: none`):\n  {}",
+            missing.join("\n  ")
         ));
     }
     // spec 004 FR32: this machine's local deny rules, over the same commits and the branch names.
@@ -1863,6 +1996,100 @@ mod main_fault_tests {
         );
         assert!(super::deny_hits(&[], diff, names, &["land/x"], "secret_codename_xyz").is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 035 FR35: submit refuses a bug-fix commit of the kernel crates (engines/slean-kernel,
+    /// ports/slean-kernel-lean) without a `Soundness-Fix:` line naming the issue it fixes or
+    /// `none`; other commits need none.
+    #[test]
+    fn kernel_bug_fixes_say_whether_they_fix_soundness() {
+        assert!(super::touches_kernel(
+            "README.md\nengines/slean-kernel/src/tc.rs\n"
+        ));
+        assert!(super::touches_kernel("ports/slean-kernel-lean/src/lib.rs"));
+        assert!(!super::touches_kernel(
+            "engines/slean-kernel-x/src/lib.rs\nREADME.md"
+        ));
+        let c = |msg: &str| vec![("deadbeef".to_string(), msg.to_string())];
+        assert_eq!(
+            super::missing_soundness_commits(&c("slean-kernel: fix a binder\n\nSweep: x\n")).len(),
+            1
+        );
+        assert_eq!(
+            super::missing_soundness_commits(&c("slean-kernel: fix\n\nSoundness-Fix:  \n")).len(),
+            1
+        );
+        assert!(
+            super::missing_soundness_commits(&c("slean-kernel: fix\n\nSoundness-Fix: #30\n"))
+                .is_empty()
+        );
+        assert!(
+            super::missing_soundness_commits(&c("slean-kernel: fix\n\nSoundness-Fix: none\n"))
+                .is_empty()
+        );
+        assert!(super::missing_soundness_commits(&c("slean-kernel: faster binders")).is_empty());
+    }
+
+    /// spec 006 FR14: submit refuses non-doc bug-fix commits (`fix`/`bug`/`regression`/`crash`/
+    /// `leak`/`panic`/`deadlock` and inflections, matched as whole words) lacking a non-empty
+    /// `Sweep:` line, and accepts them once `Sweep:` is present as well as non-bug-fix commits
+    /// (including words containing `fix` as a substring like `prefix`/`fixture`) and doc-only
+    /// commits.
+    #[test]
+    fn bug_fix_submissions_require_a_sweep_line() {
+        for kw in [
+            "fix",
+            "fixes",
+            "fixed",
+            "bug",
+            "regression",
+            "crash",
+            "leak",
+            "panic",
+            "deadlock",
+        ] {
+            let commits = vec![(
+                "deadbeef".to_string(),
+                format!("slean-lean: {kw} in simp"),
+                false,
+            )];
+            let missing = super::missing_sweep_commits(&commits);
+            assert_eq!(missing.len(), 1, "keyword {kw} must require Sweep:");
+            let with_empty = vec![(
+                "deadbeef".to_string(),
+                format!("slean-lean: {kw} in simp\n\nSweep:   \n"),
+                false,
+            )];
+            assert_eq!(
+                super::missing_sweep_commits(&with_empty).len(),
+                1,
+                "empty Sweep: must still be refused for {kw}"
+            );
+            let with_sweep = vec![(
+                "deadbeef".to_string(),
+                format!("slean-lean: {kw} in simp\n\nSweep: audited all 9 sibling sites"),
+                false,
+            )];
+            assert!(
+                super::missing_sweep_commits(&with_sweep).is_empty(),
+                "non-empty Sweep: must satisfy {kw}"
+            );
+        }
+        // Whole-word matching: substring words (`prefix`, `suffix`, `fixture`) and doc-only commits
+        // do not require `Sweep:`.
+        let ok = vec![
+            (
+                "1111111".to_string(),
+                "slean-lake: add prefix and suffix fixture helper".to_string(),
+                false,
+            ),
+            (
+                "2222222".to_string(),
+                "perf/OPPORTUNITIES (docs only): note fix candidate".to_string(),
+                true,
+            ),
+        ];
+        assert!(super::missing_sweep_commits(&ok).is_empty());
     }
 
     /// spec 004 FR19: submit refuses internal hostnames and paths in added lines and commit
