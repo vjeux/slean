@@ -3421,17 +3421,19 @@ struct VState {
 }
 
 impl VState {
+    /// What `a` stands for, its aliases followed to the end: a name part of the way there may be
+    /// one the lowered code does not define. An alias is added already resolved, to a name defined
+    /// before it, so a chain has no cycle and is no longer than there are aliases.
     fn resolve_arg(&self, a: &Arg) -> Arg {
         let mut cur = a.clone();
-        for _ in 0..16 {
-            let Arg::Var(v) = cur else { break };
-            if let Some(next) = self.aliases.get(&v) {
-                cur = next.clone();
-            } else {
-                break;
+        for _ in 0..=self.aliases.len() {
+            let Arg::Var(v) = cur else { return cur };
+            match self.aliases.get(&v) {
+                Some(next) => cur = next.clone(),
+                None => return cur,
             }
         }
-        cur
+        unreachable!("a cycle in the aliases of {a:?}")
     }
 
     fn resolve_var(&self, v: VarId) -> VarId {
