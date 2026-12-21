@@ -1708,7 +1708,15 @@ fn promote_at(
         }
         match ran {
             Ok(Ran::Answer(p)) => return Ok(p),
-            Ok(Ran::Declined(why)) => return declined(sm, &why),
+            Ok(Ran::Declined(why, stop)) => {
+                // Lean's exception where the engine stopped (as a native `isDefEq` or `whnf`
+                // throws it), else the internal error.
+                if stop.is_some() {
+                    use crate::simp::runtime::SimpOps as _;
+                    flush_native_effects(sm.meta_m(), stop.map(|s| *s))?;
+                }
+                return declined(sm, &why);
+            }
             Ok(Ran::Realize(w)) => {
                 // The run's heartbeats go back: the realization and the next run count.
                 slean_leanobj::abi::set_heartbeats(heartbeats);
@@ -1745,7 +1753,7 @@ const REALIZE_TRIES: usize = 32;
 /// realize before the call runs again ([`foreign::want`]).
 enum Ran {
     Answer(Box<Promoted>),
-    Declined(String),
+    Declined(String, Option<Box<NativeEffects>>),
     Realize(foreign::Realize),
 }
 
@@ -2076,6 +2084,9 @@ fn run(
         Promoted(Box<Promoted>),
     }
     let mut too_big = false;
+    // What stopped the engine where it declined (a maximum recursion depth, the heartbeats, an
+    // interrupt, an unknown constant), which Meta's run would have thrown there.
+    let mut stop = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     // The reference cells the run writes (through the Lean closures it hands terms to: an
     // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
@@ -2311,7 +2322,10 @@ fn run(
                         Out::Declined(format!("thrown: {}", err.msg))
                     }
                     // not a Lean exception: the engine's own decline (`slean_kernel::R`)
-                    Err(err) => Out::Declined(err.msg.clone()),
+                    Err(err) => {
+                        stop = native_stop(chk);
+                        Out::Declined(err.msg.clone())
+                    }
                     Ok(res) => match promoted(chk, &mut s, res, cache_start) {
                         Ok(p) => Out::Promoted(p),
                         Err(why) => Out::Declined(why.to_string()),
@@ -2391,8 +2405,37 @@ fn run(
     }
     Ok(match out {
         Out::Promoted(p) => Ran::Answer(p),
-        Out::Declined(w) => Ran::Declined(w),
+        Out::Declined(w) => Ran::Declined(w, stop),
     })
+}
+
+/// The stop the engine recorded before its decline (`DefEqStop`: the maximum recursion depth, the
+/// heartbeats, an interrupt; an unknown constant), as the effects [`flush_native_effects`] throws
+/// as Lean's exception: Meta's run of the call would have thrown it where the engine stopped.
+fn native_stop(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Box<NativeEffects>> {
+    let defeq_stop = chk.ctx.defeq_stop.take();
+    let unknown_const = chk
+        .ctx
+        .unknown_const
+        .take()
+        .map(|c| chk.ctx.name_obj(&chk.st, c));
+    if defeq_stop.is_none() && unknown_const.is_none() {
+        return None;
+    }
+    Some(Box::new(NativeEffects {
+        trace: Vec::new(),
+        trace_mvars: Vec::new(),
+        trace_mvar_names: Vec::new(),
+        trace_lmvars: Vec::new(),
+        diag_unfolds: Vec::new(),
+        diag_instances: Vec::new(),
+        unfold_axioms: Vec::new(),
+        zeta_delta_fvars: Vec::new(),
+        defeq_stop,
+        exponent_warnings: Vec::new(),
+        custom_unfold_err: None,
+        unknown_const,
+    }))
 }
 
 /// A native answer's terms and effects as Lean's ([`Promoted`]): its result, the cache entries the
