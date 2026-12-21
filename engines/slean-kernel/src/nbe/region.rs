@@ -95,6 +95,7 @@ pub(super) enum Undo {
     EvalMemo(MemoKey),
     DeqMemo((u32, u32)),
     DeqFail((u32, u32)),
+    UnitLike(u32),
     /// A slot of a direct-mapped cache.
     EvalOpen(u32),
     EvalClosed(u32),
@@ -405,6 +406,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 .is_some_and(|&v| k.1 >= be || fresh(v)),
             Undo::DeqMemo(k) => (k.0 >= bv || k.1 >= bv) && self.deq_memo.contains_key(&k),
             Undo::DeqFail(k) => (k.0 >= bv || k.1 >= bv) && self.deq_fail.contains_key(&k),
+            Undo::UnitLike(k) => k >= bv && self.unit_like.contains_key(&k),
             Undo::EvalOpen(s) => {
                 let c = self.eval_open[s as usize];
                 c.0 != u32::MAX && (c.1 >= be || fresh(V::of_field(c.3)))
@@ -478,6 +480,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Undo::DeqFail(k) => {
                 if k.0 >= nv || k.1 >= nv {
                     self.deq_fail.remove(&k);
+                }
+            }
+            Undo::UnitLike(k) => {
+                if k >= nv {
+                    self.unit_like.remove(&k);
                 }
             }
             Undo::EvalOpen(s) => {

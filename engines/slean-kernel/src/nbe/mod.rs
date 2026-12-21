@@ -797,6 +797,9 @@ pub(crate) struct Vk<
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: MemoMap<(u32, u32), ()>,
+    /// Whether a type is unit-like, by type for the session ([`Vk::is_unit_like_type`]; Lean
+    /// 4.38's `m_unit_like`, spec 014 FR72).
+    unit_like: MemoMap<u32, bool>,
     /// Where theorem values left out of the store come from, and those loaded into the
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
@@ -1016,6 +1019,7 @@ struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
     deq: MemoMap<(u32, u32), bool>,
     deq_fail: MemoMap<(u32, u32), ()>,
+    unit_like: MemoMap<u32, bool>,
 }
 
 impl MemoMaps {
@@ -1024,6 +1028,7 @@ impl MemoMaps {
             eval: MemoMap::with_capacity(1 << 10),
             deq: MemoMap::with_capacity(1 << 10),
             deq_fail: MemoMap::with_capacity(1 << 8),
+            unit_like: MemoMap::with_capacity(1 << 6),
         }
     }
 }
@@ -1213,6 +1218,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: b.memos.deq_fail,
+            unit_like: b.memos.unit_like,
             theorem_values: None,
             loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
@@ -1374,6 +1380,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
         self.deq_fail.reset(self.keep / 4);
+        self.unit_like.reset(self.keep / 16);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
@@ -1542,6 +1549,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 eval: self.eval_memo,
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
+                unit_like: self.unit_like,
             },
             verified: self.verified,
         }
@@ -1584,6 +1592,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.eval_memo.bytes()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
+            + self.unit_like.bytes()
             + map(&self.sub_index)
             + map(&self.canon)
             + map(&self.support_memo)
@@ -1646,6 +1655,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("eval", self.eval_memo.bytes()),
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
+            ("unit-like", self.unit_like.bytes()),
             ("subst", map(&self.sub_index)),
             ("canon", map(&self.canon)),
             ("support", map(&self.support_memo)),
