@@ -145,10 +145,22 @@ pub fn trace<'a>(
     Ok(())
 }
 
-/// The default `ExceptToTraceResult` instance: any value is a success.
-pub fn default_trace_result<T>(r: &Result<T, Exception>) -> TraceResultKind {
+/// `res.toTraceResult` by the `ExceptToTraceResult` instance Lean's instance resolution picks for
+/// the value's type: `ExceptToTraceResult ε Expr` for a term (a failure when it has a synthetic
+/// `sorry`: `elabTermAux`'s `Elab.step` nodes), `ExceptToTraceResult ε Bool` for a `Bool` (a
+/// failure when `false`), else the low-priority default (any value is a success).
+pub fn default_trace_result<T: 'static>(r: &Result<T, Exception>) -> TraceResultKind {
     match r {
-        Ok(_) => TraceResultKind::Success,
+        Ok(v) => {
+            let v: &dyn std::any::Any = v;
+            match (v.downcast_ref::<Expr>(), v.downcast_ref::<bool>()) {
+                (Some(e), _) if crate::data::util::sorry::has_synthetic_sorry(e) => {
+                    TraceResultKind::Failure
+                }
+                (_, Some(false)) => TraceResultKind::Failure,
+                _ => TraceResultKind::Success,
+            }
+        }
         Err(_) => TraceResultKind::Error, // not a Lean exception: classifying, not catching
     }
 }
@@ -353,7 +365,7 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
 }
 
 /// `withTraceNode' cls k`: `k` returns its value and the node's message.
-pub fn with_trace_node_prime<'a, M: TraceM<'a>, T>(
+pub fn with_trace_node_prime<'a, M: TraceM<'a>, T: 'static>(
     m: &mut M,
     cls: &Name,
     k: impl FnOnce(&mut M) -> CoreResult<(T, MessageData)>,
