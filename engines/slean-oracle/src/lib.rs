@@ -33,6 +33,7 @@ pub mod olean_store;
 pub mod perf;
 pub mod pool;
 pub mod process;
+pub mod rebuilds;
 pub mod report;
 pub mod run;
 pub mod slean;

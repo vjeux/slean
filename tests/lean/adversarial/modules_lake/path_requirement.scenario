@@ -1,0 +1,81 @@
+A workspace whose lakefile requires a package beside it by path, which requires another: built three
+times in a row, then edited in the package two away, in the one beside, in the workspace, in the
+packages' lakefiles, with a package's own build between, and with the requirement removed and put
+back.
+
+--! root app
+--! file app/lakefile.toml
+name = "app"
+defaultTargets = ["Adv", "main"]
+
+[[require]]
+name = "dep"
+path = "../dep"
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file app/Adv/Uses.lean
+import Dep
+import Far.Basic
+def Adv.uses : Nat := Dep.value + Far.value
+def Adv.shown : String := s!"{Dep.show_ Adv.uses} {Dep.inl 5} {Far.table}"
+--! file app/Main.lean
+import Adv.Uses
+def main : IO Unit := IO.println s!"{Adv.uses} {Adv.shown} {Far.value} {Dep.value}"
+--! file dep/lakefile.toml
+name = "dep"
+defaultTargets = ["Dep"]
+
+[[require]]
+name = "far"
+path = "../far"
+
+[[lean_lib]]
+name = "Dep"
+--! file dep/Dep.lean
+import Dep.Basic
+--! file dep/Dep/Basic.lean
+import Far.Basic
+def Dep.value : Nat := Far.value * 2
+@[inline] def Dep.inl (n : Nat) : Nat := n + 10
+def Dep.show_ (n : Nat) : String := s!"<{n}>"
+--! file far/lakefile.toml
+name = "far"
+defaultTargets = ["Far"]
+
+[[lean_lib]]
+name = "Far"
+globs = ["Far.+"]
+--! file far/Far/Basic.lean
+def Far.value : Nat := 10
+def Far.table : Array Nat := #[10, 11]
+--! probe
+#eval (Adv.uses, Adv.shown, Dep.value, Far.value)
+example : Adv.uses = Dep.value + Far.value := by decide
+--! step the second build
+--! step the third build
+--! step the far package's value
+--! edit far/Far/Basic.lean: value : Nat := 10 ==> value : Nat := 20
+--! step the near package's inlined function
+--! edit dep/Dep/Basic.lean: n + 10 ==> n + 20
+--! step the far package back
+--! edit far/Far/Basic.lean: value : Nat := 20 ==> value : Nat := 10
+--! step a module added to the near package
+--! file dep/Dep/More.lean
+def Dep.more : Nat := 7
+--! edit dep/Dep.lean: import Dep.Basic ==> import Dep.Basic\nimport Dep.More
+--! edit app/Adv/Uses.lean: Dep.value + Far.value ==> Dep.value + Far.value + Dep.more
+--! step an option in the far package's lakefile
+--! edit far/lakefile.toml: defaultTargets = ["Far"] ==> defaultTargets = ["Far"]\n\n[leanOptions]\nautoImplicit = false
+--! step the requirement gone
+--! fails
+--! edit app/lakefile.toml: [[require]]\nname = "dep"\npath = "../dep"\n\n ==> \n
+--! step and back
+--! edit app/lakefile.toml: \n[[lean_lib]] ==> [[require]]\nname = "dep"\npath = "../dep"\n\n[[lean_lib]]
+--! step the far value again
+--! edit far/Far/Basic.lean: value : Nat := 10 ==> value : Nat := 20

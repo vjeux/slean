@@ -13,6 +13,7 @@
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Step, Task, Tool};
+use crate::rebuilds::{Form, RebuildTask};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -26,12 +27,17 @@ fn repo_root() -> PathBuf {
 }
 
 fn lean_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    files_named(dir, "lean", out)
+}
+
+/// The files under `dir` with the extension `ext`.
+fn files_named(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for e in entries.flatten() {
         let p = e.path();
         if p.is_dir() {
-            lean_files(&p, out)?;
-        } else if p.extension().is_some_and(|x| x == "lean") {
+            files_named(&p, ext, out)?;
+        } else if p.extension().is_some_and(|x| x == ext) {
             out.push(p);
         }
     }
@@ -148,6 +154,29 @@ impl Corpus for SleanTests {
                 cost: 10.0,
                 serial: false,
             });
+        }
+        let mut scenarios = vec![];
+        files_named(&root.join("tests").join("lean"), "scenario", &mut scenarios)?;
+        scenarios.sort();
+        for f in scenarios {
+            for form in [Form::Pack, Form::Olean] {
+                let id = format!(
+                    "{} ({})",
+                    f.strip_prefix(&root).unwrap_or(&f).display(),
+                    form.name()
+                );
+                if opts.selects(&id) {
+                    items.push(Item {
+                        id,
+                        task: Task::Rebuild(RebuildTask {
+                            file: f.clone(),
+                            form,
+                        }),
+                        cost: 40.0,
+                        serial: false,
+                    });
+                }
+            }
         }
         let notes = vec![format!(
             "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",

@@ -517,6 +517,23 @@ pub struct Usage {
     pub pss_anon_kb: Option<u64>,
 }
 
+impl Usage {
+    /// The usage of something only timed.
+    pub fn wall(t: Duration) -> Usage {
+        Usage {
+            wall_s: t.as_secs_f64(),
+            user_s: 0.0,
+            sys_s: 0.0,
+            max_rss_kb: 0,
+            major_faults: 0,
+            instructions: None,
+            cycles: None,
+            load1: None,
+            pss_anon_kb: None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Outcome {
     pub exit: Exit,
@@ -528,6 +545,8 @@ pub struct Spec {
     pub program: PathBuf,
     pub args: Vec<OsString>,
     pub cwd: PathBuf,
+    /// The file the program reads as its standard input (`None`: nothing to read).
+    pub stdin: Option<PathBuf>,
     /// Variables to set (`Some`) or remove (`None`), on top of the oracle's environment.
     pub env: Vec<(OsString, Option<OsString>)>,
     pub timeout: Duration,
@@ -555,6 +574,7 @@ impl Spec {
             program: program.into(),
             args: vec![],
             cwd: cwd.into(),
+            stdin: None,
             env: vec![],
             timeout: Duration::from_secs(3600),
             stack_limit: None,
@@ -604,6 +624,48 @@ impl Spec {
         }
         s
     }
+}
+
+/// Starts `spec` leading its own process group, its standard input and output piped (a language
+/// server's), its standard error discarded, for the caller to talk to and to end
+/// ([`end_piped`]); the oracle's own end by a signal ends it too.
+pub fn spawn_piped(spec: &Spec) -> Result<std::process::Child, String> {
+    let mut cmd = Command::new(&spec.program);
+    cmd.args(&spec.args)
+        .current_dir(&spec.cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    cmd.process_group(0);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0000_0200); // CREATE_NEW_PROCESS_GROUP
+    for (k, v) in &spec.env {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
+        };
+    }
+    let child = cmd
+        .spawn()
+        .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
+    RUNNING.lock().unwrap().push(child.id() as i32);
+    Ok(child)
+}
+
+/// Ends a [`spawn_piped`] child: waits up to `grace` for it to exit by itself, then kills its
+/// group.
+pub fn end_piped(child: &mut std::process::Child, grace: Duration) {
+    let pid = child.id() as i32;
+    let until = Instant::now() + grace;
+    while Instant::now() < until && !matches!(child.try_wait(), Ok(Some(_))) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if !matches!(child.try_wait(), Ok(Some(_))) {
+        kill_group(pid);
+        let _ = child.wait();
+    }
+    RUNNING.lock().unwrap().retain(|p| *p != pid);
 }
 
 /// Runs `spec` with stdin closed and stdout and stderr both written to `log` (like
@@ -704,8 +766,14 @@ fn run_with(
         c.args(args);
         c
     };
+    let input = match &spec.stdin {
+        Some(p) => File::open(p)
+            .map_err(|e| format!("{}: {e}", p.display()))?
+            .into(),
+        None => Stdio::null(),
+    };
     cmd.current_dir(&spec.cwd)
-        .stdin(Stdio::null())
+        .stdin(input)
         .stdout(out)
         .stderr(err);
     #[cfg(unix)]
