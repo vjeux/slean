@@ -483,6 +483,10 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `mkCongrSimpForConst? n` ([`CongrConst`]).
     fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> CongrConst;
 
+    /// `intro1`'s binder name in a tactic's context (`mkFreshBinderNameForTactic`): under
+    /// `tactic.hygienic`, `mkFreshUserName` takes Core's next macro scope.
+    fn simp_take_macro_scope(chk: &mut Checker<'_, Self>);
+
     /// The number of `Simprocs` in the context's array, none when the `simprocs` option is off.
     fn simproc_array_count(chk: &mut Checker<'_, Self>) -> usize;
 
