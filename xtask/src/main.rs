@@ -103,6 +103,7 @@ mod stock_lean;
 mod symbols;
 mod sync_engines;
 mod tactic_prof;
+mod tcb;
 mod unsafe_report;
 mod upstream_audit;
 mod util;

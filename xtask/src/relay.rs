@@ -234,7 +234,7 @@ fn scratch_only(dir: &Path, args: &[&str]) -> Option<Result<Outcome, String>> {
     let refused = |why: String| {
         Some(Err(format!(
             "git {}: refused in a test: {why} (spec 004 FR69: a test's remotes are in its own temporary directory)",
-            args.join(" ")
+            shown(args)
         )))
     };
     if matches!(sub, "remote" | "pull") {
@@ -303,12 +303,27 @@ fn local(dir: &Path, args: &[&str]) -> Result<Outcome, String> {
 fn outcome(cmd: &mut Command, args: &[&str]) -> Result<Outcome, String> {
     let o = cmd
         .output()
-        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        .map_err(|e| format!("git {}: {e}", shown(args)))?;
     Ok((
         o.status.success(),
         String::from_utf8_lossy(&o.stdout).to_string(),
         String::from_utf8_lossy(&o.stderr).to_string(),
     ))
+}
+
+/// `args` (a git command line) for a message: without its `-c` options, which carry the login header
+/// made from the GitHub token (`push::auth_options`; Dec 21: a failed push wrote it to a log).
+pub(crate) fn shown(args: &[&str]) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let mut rest = args.iter();
+    while let Some(a) = rest.next() {
+        if *a == "-c" {
+            rest.next();
+        } else {
+            out.push(a);
+        }
+    }
+    out.join(" ")
 }
 
 /// Arguments for the relay's shell, each in single quotes.
@@ -367,6 +382,43 @@ mod tests {
         assert_eq!(network_to_origin(&["fetch", "/tmp/repo", "main"]), None);
         assert_eq!(network_to_origin(&["log", "origin/main"]), None);
         assert_eq!(network_to_origin(&["-c", "a=b"]), None);
+    }
+
+    /// spec 004 FR51: a git error names the command without its `-c` options, so the login header
+    /// never reaches a message or a log: a failed command's, the test guard's refusal and the lock's
+    /// (`git_out`) alike; the rest of the command stays.
+    #[test]
+    fn a_git_error_never_shows_the_login_header() {
+        let secret = "http.extraHeader=Authorization: Basic c2VjcmV0";
+        let here = std::env::temp_dir();
+        let args = [
+            "-c",
+            "credential.helper=",
+            "-c",
+            secret,
+            "rev-parse",
+            "nope",
+        ];
+        assert_eq!(shown(&args), "rev-parse nope");
+        let failed = crate::push::git_out(&here, &args).unwrap_err();
+        let push = [
+            "-c",
+            secret,
+            "push",
+            "https://example.invalid/x.git",
+            "HEAD:main",
+        ];
+        let refused = intercept(&here, &push).unwrap().unwrap_err();
+        for e in [failed, refused] {
+            assert!(
+                !e.contains("c2VjcmV0") && !e.contains("Authorization"),
+                "{e}"
+            );
+            assert!(
+                e.contains("rev-parse nope") || e.contains("push https"),
+                "{e}"
+            );
+        }
     }
 
     /// A scratch directory of one test, removed at its end.

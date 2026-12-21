@@ -23,7 +23,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
         .args(&full)
         .current_dir(dir)
         .output()
-        .map_err(|e| format!("git {args:?}: {e}"))?;
+        .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
     let mut s = String::from_utf8_lossy(&o.stdout).to_string();
     s.push_str(&String::from_utf8_lossy(&o.stderr));
     Ok((o.status.success(), s))
@@ -1511,7 +1511,7 @@ pub fn wait_with_budget(
 
 /// Runs `c` in its own process group capturing its output, killing the group when it outlives
 /// `budget`: the output and whether it finished in time.
-fn run_with_budget(
+pub(crate) fn run_with_budget(
     c: &mut Command,
     budget: std::time::Duration,
 ) -> std::io::Result<(std::process::Output, bool)> {

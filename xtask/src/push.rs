@@ -56,7 +56,7 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
         .args(args)
         .current_dir(dir)
         .output()
-        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
     Ok((
         o.status.success(),
         String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr),
@@ -1750,7 +1750,7 @@ pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
     if let Some(r) = crate::relay::intercept(dir, args) {
         let (ok, out, err) = r?;
         if !ok {
-            return Err(format!("git {}: {}", args.join(" "), err.trim()));
+            return Err(format!("git {}: {}", crate::relay::shown(args), err.trim()));
         }
         return Ok(out.trim().to_string());
     }
@@ -1758,11 +1758,11 @@ pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
         .args(args)
         .current_dir(dir)
         .output()
-        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
     if !o.status.success() {
         return Err(format!(
             "git {}: {}",
-            args.join(" "),
+            crate::relay::shown(args),
             String::from_utf8_lossy(&o.stderr).trim()
         ));
     }

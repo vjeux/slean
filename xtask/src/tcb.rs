@@ -1,0 +1,300 @@
+//! The trusted kernel's own checks (spec 004 FR66, FR68): its tests against a `lean` built from the
+//! same sources, the adversarial soundness corpus, and stock Lean's exports of its own libraries.
+//! Pre-push runs them on a change of the kernel, post-merge on every cycle.
+//!
+//! Each fails when it did not do its work. Dec 21: 31 of the kernel's tests passed without a
+//! toolchain, four kernel landings ran them against an older one, and 06036c912's kernel never
+//! finished `Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` of Lean's core, which no test checked.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+/// The kernel's crates.
+pub(crate) const KERNEL_CRATES: &[&str] = &["slean-kernel", "slean-kernel-lean"];
+
+/// One export's time limit on one thread count: over ten times what `Std` takes on one (8 s, Dec
+/// 21).
+const EXPORT_LIMIT: Duration = Duration::from_secs(120);
+
+/// The toolchain built from `root`'s sources, with stock Lean and Lean's own sources beside it (the
+/// tests compare with the one and read the other's test files): built now when `target/` holds
+/// another one, and an error when it still is not theirs.
+pub(crate) fn toolchain(root: &Path) -> Result<PathBuf, String> {
+    let toolchain = root.join("target/slean-toolchain");
+    let from_these_sources = || {
+        crate::util::source_key(root)
+            .and_then(|key| crate::util::check_build_stamp(&toolchain, &key))
+    };
+    if let Err(why) = from_these_sources() {
+        eprintln!("building the toolchain the kernel's tests run: {why}");
+        cargo(root, &["xtask", "slean"])?;
+    }
+    from_these_sources()?;
+    crate::util::lean_sysroot()?;
+    lean_sources(root)?;
+    Ok(toolchain)
+}
+
+/// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
+fn lean_sources(root: &Path) -> Result<(), String> {
+    let at = root.join("target/lean4");
+    if at.join("tests/elab").is_dir() {
+        return Ok(());
+    }
+    let checkout = crate::oracle::work_dir(None).join("src").join("lean4");
+    if !checkout.join("tests/elab").is_dir() {
+        return Err(format!(
+            "no Lean sources at {} or {}: run the oracle once, or link a checkout of the pinned tag",
+            at.display(),
+            checkout.display()
+        ));
+    }
+    let _ = std::fs::remove_file(&at);
+    std::os::unix::fs::symlink(&checkout, &at)
+        .map_err(|e| format!("{} -> {}: {e}", at.display(), checkout.display()))
+}
+
+/// `cargo test` of `crates` in `limit` (after [`toolchain`]): how many tests passed, or why not: one
+/// that failed, one that skipped itself, or none run.
+pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<String, String> {
+    let mut args = vec!["test", "--no-fail-fast"];
+    for c in crates {
+        args.extend(["-p", c]);
+    }
+    args.extend(["--", "--nocapture"]);
+    eprintln!("cargo {}", args.join(" "));
+    let log = root.join("target/tcb-tests.log");
+    let open = |f: std::io::Result<std::fs::File>| f.map_err(|e| format!("{}: {e}", log.display()));
+    let out = open(std::fs::File::create(&log))?;
+    let err = open(out.try_clone())?;
+    let status = crate::lander::wait_with_budget(
+        cargo_command(root)
+            .args(&args)
+            .env("LEAN_SYSROOT", crate::util::lean_sysroot()?)
+            .stdout(out)
+            .stderr(err),
+        limit,
+    )
+    .map_err(|e| format!("the trusted crates' tests: {e}"))?;
+    let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    verdict(&String::from_utf8_lossy(&text), status.success())
+        .map_err(|e| format!("{e}\n  (the whole output: {})", log.display()))
+}
+
+/// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status).
+fn verdict(output: &str, succeeded: bool) -> Result<String, String> {
+    if !succeeded {
+        let mut failed: Vec<&str> = output
+            .lines()
+            .filter(|l| l.starts_with("test ") && l.ends_with("FAILED"))
+            .collect();
+        failed.sort_unstable();
+        return Err(if failed.is_empty() {
+            "the trusted crates' tests did not build or run".into()
+        } else {
+            format!(
+                "the trusted crates' tests failed:\n  {}",
+                failed.join("\n  ")
+            )
+        });
+    }
+    let mut skips: Vec<&str> = output
+        .lines()
+        .filter(|l| l.contains("skipped: no ") || l.trim_end().ends_with(": skipped"))
+        .collect();
+    if !skips.is_empty() {
+        let n = skips.len();
+        skips.sort_unstable();
+        skips.dedup();
+        return Err(format!(
+            "{n} of the trusted crates' tests skipped themselves, which cargo counts as passed:\n  {}",
+            skips.join("\n  ")
+        ));
+    }
+    let passed: u64 = output
+        .lines()
+        .filter_map(|l| l.strip_prefix("test result: ok. "))
+        .filter_map(|l| l.split_whitespace().next()?.parse::<u64>().ok())
+        .sum();
+    if passed == 0 {
+        return Err("no test of the trusted crates ran".into());
+    }
+    Ok(format!("{passed} tests passed, none skipped"))
+}
+
+/// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std`, on one thread and on
+/// every processor: a worker keeps what its earlier checks learnt, so a declaration can pass on one
+/// count and never finish on another.
+pub(crate) fn core_exports(root: &Path) -> Result<String, String> {
+    cargo(
+        root,
+        &[
+            "build",
+            "--release",
+            "-p",
+            "slean-kernel",
+            "--bin",
+            "slean-kcheck",
+        ],
+    )?;
+    let kcheck = root.join("target/release/slean-kcheck");
+    let many = std::thread::available_parallelism().map_or(16, |n| n.get());
+    let mut checked = Vec::new();
+    for library in ["Init", "Std"] {
+        let export = export(library)?;
+        let mut counts = Vec::new();
+        for threads in [1, many] {
+            let n = accepted(
+                Command::new(&kcheck)
+                    .arg(&export)
+                    .args(["-j", &threads.to_string()]),
+                EXPORT_LIMIT,
+            )
+            .map_err(|e| format!("stock Lean's {library} on {threads} thread(s): {e}"))?;
+            counts.push(n);
+        }
+        if counts[0] != counts[1] {
+            return Err(format!(
+                "stock Lean's {library}: {} declarations checked on one thread, {} on {many}",
+                counts[0], counts[1]
+            ));
+        }
+        checked.push(format!("{library} ({} declarations)", counts[0]));
+    }
+    Ok(checked.join(", "))
+}
+
+/// The declarations a run of `slean-kcheck` accepted; an error when it fails, when it checked none,
+/// or when it still runs at `limit` (killed then).
+fn accepted(c: &mut Command, limit: Duration) -> Result<u64, String> {
+    let (out, in_time) = crate::lander::run_with_budget(c, limit).map_err(|e| e.to_string())?;
+    if !in_time {
+        return Err(format!(
+            "the kernel did not finish in {} s and was killed",
+            limit.as_secs()
+        ));
+    }
+    let text = [
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    ]
+    .concat();
+    if !out.status.success() {
+        return Err(format!(
+            "the kernel does not accept it ({}): {}",
+            out.status,
+            text.trim()
+        ));
+    }
+    text.lines()
+        .find_map(|l| {
+            let n = l.strip_prefix("accepted ")?;
+            n.strip_suffix(" declarations")?.parse::<u64>().ok()
+        })
+        .filter(|&n| n > 0)
+        .ok_or_else(|| format!("the kernel checked no declaration: {}", text.trim()))
+}
+
+/// Stock Lean's export of its `library`, made once per machine and Lean version with its own
+/// `leanexport`.
+fn export(library: &str) -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let dir = PathBuf::from(home)
+        .join(".cache/slean/kernel-exports")
+        .join(crate::lean_src::DEFAULT_LEAN_VERSION);
+    let at = dir.join(format!("{library}.ndjson"));
+    if at.is_file() {
+        return Ok(at);
+    }
+    eprintln!("exporting stock Lean's {library} (once on this machine)");
+    let bin = crate::util::lean_sysroot()?.join("bin");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let part = dir.join(format!("{library}.{}.part", std::process::id()));
+    let file = std::fs::File::create(&part).map_err(|e| format!("{}: {e}", part.display()))?;
+    // `leanexport` runs the `lean` it finds in `PATH`.
+    let mut path = std::ffi::OsString::from(&bin);
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    let made = Command::new(bin.join("leanexport"))
+        .arg(library)
+        .env("PATH", path)
+        .env_remove("LEAN_PATH")
+        .stdout(file)
+        .status();
+    match made {
+        Ok(s) if s.success() => std::fs::rename(&part, &at)
+            .map(|()| at.clone())
+            .map_err(|e| format!("{}: {e}", at.display())),
+        other => {
+            let _ = std::fs::remove_file(&part);
+            Err(match other {
+                Ok(s) => format!("stock Lean's leanexport {library}: {s}"),
+                Err(e) => format!("stock Lean's leanexport {library}: {e}"),
+            })
+        }
+    }
+}
+
+fn cargo_command(root: &Path) -> Command {
+    let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    c.current_dir(root);
+    c
+}
+
+fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
+    let status = cargo_command(root)
+        .args(args)
+        .status()
+        .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("`cargo {}` failed", args.join(" ")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{accepted, verdict};
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    /// spec 004 FR66: a trusted crate's test stops the push when it fails, when it skipped itself
+    /// (cargo says it passed) and when none ran; a run where every test did its work passes, with
+    /// its count (positive control).
+    #[test]
+    fn a_skipped_kernel_test_stops_the_push() {
+        let ok = "running 2 tests\ntest a ... ok\ntest b ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored\ntest result: ok. 40 passed; 0 failed; 0 ignored\n";
+        assert_eq!(verdict(ok, true).unwrap(), "42 tests passed, none skipped");
+        for skip in [
+            "skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)",
+            "test b ... skipped: no /x/target/lean4/tests/elab/a.lean",
+            "LEAN_SYSROOT unset: skipped",
+        ] {
+            let e = verdict(&format!("{skip}\n{skip}\n{ok}"), true).unwrap_err();
+            assert!(e.starts_with("2 of") && e.contains(skip), "{e}");
+        }
+        let e = verdict("test a ... FAILED\ntest result: FAILED. 1 passed\n", false).unwrap_err();
+        assert!(e.contains("test a ... FAILED"), "{e}");
+        assert!(verdict("error: could not compile", false).is_err());
+        assert!(verdict("test result: ok. 0 passed; 0 failed\n", true).is_err());
+    }
+
+    /// spec 004 FR66: a kernel that does not finish an export stops the push at the limit instead of
+    /// hanging it, and so do one that rejects it and one that checks nothing; an accepted export's
+    /// count is read (positive control).
+    #[test]
+    fn a_kernel_that_does_not_finish_an_export_stops_the_push() {
+        let start = Instant::now();
+        let hung = accepted(Command::new("sleep").arg("60"), Duration::from_secs(1)).unwrap_err();
+        assert!(hung.contains("did not finish in 1 s"), "{hung}");
+        assert!(start.elapsed() < Duration::from_secs(20));
+        let long = Duration::from_secs(20);
+        let echo = |s: &str| accepted(Command::new("echo").arg(s), long);
+        assert_eq!(echo("accepted 58547 declarations").unwrap(), 58547);
+        assert!(echo("accepted 0 declarations").is_err());
+        assert!(echo("nothing").is_err());
+        assert!(accepted(&mut Command::new("false"), long).is_err());
+    }
+}

@@ -373,16 +373,24 @@ fn touches_tcb(files: &[&str]) -> bool {
         .any(|f| TCB_DIRS.iter().any(|d| f.starts_with(d)))
 }
 
-/// spec 004 FR66: the kernel's tests, its adversarial soundness suites among them (`builtins`,
+/// spec 004 FR66: the kernel's checks (`crate::tcb`): clippy on slean-kernel, whose denied lints (spec
+/// 014 FR82: an index read from the input is checked) fail the push; then, against a toolchain of
+/// the pushed sources, its tests, its adversarial soundness suites among them (`builtins`,
 /// `soundness`, `bad_prelude`, … and slean-kernel-lean's `spec` and `nbe_bridge`: a superset of
-/// fast-gate's `SOUNDNESS_SUITES`), seconds once built; first clippy on slean-kernel, whose
-/// denied lints (spec 014 FR82: an index read from the input is checked) fail the push.
-fn tcb_tests() -> Result<(), String> {
-    eprintln!(
-        "pre-push: the push touches the trusted kernel: cargo clippy -p slean-kernel; cargo test -p slean-kernel -p slean-kernel-lean (spec 004 FR66)"
-    );
+/// fast-gate's `SOUNDNESS_SUITES`), the adversarial corpus, and stock Lean's `Init` and `Std`.
+fn tcb_checks() -> Result<(), String> {
+    let root = repo_root();
+    eprintln!("pre-push: the push touches the trusted kernel (spec 004 FR66)");
     cargo(&["clippy", "-q", "-p", "slean-kernel", "--lib", "--tests"])?;
-    cargo(&["test", "-p", "slean-kernel", "-p", "slean-kernel-lean"])
+    let stopped = |e: String| format!("pre-push: the kernel's checks: {e}");
+    crate::tcb::toolchain(&root).map_err(stopped)?;
+    let budget =
+        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
+    let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, budget).map_err(stopped)?;
+    cargo(&["xtask", "oracle", "soundness-corpus"])?;
+    let exports = crate::tcb::core_exports(&root).map_err(stopped)?;
+    eprintln!("pre-push: the kernel's checks: {tests}; the soundness corpus; {exports}");
+    Ok(())
 }
 
 /// The seconds each pre-push phase took, written to `target/prepush-timings.txt` when the run
@@ -755,7 +763,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
         let files: Vec<&str> = changed.lines().collect();
         if touches_tcb(&files) {
-            tcb_tests()?;
+            tcb_checks()?;
         }
     }
     phases.start("tests");
