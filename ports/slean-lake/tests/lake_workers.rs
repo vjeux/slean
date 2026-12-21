@@ -32,6 +32,18 @@ fn a_worker_gets_what_the_builds_budget_leaves() {
     assert!(build_budget_mib() <= (total / 2).max(4096));
 }
 
+/// spec 044 FR35: the Lake process takes a session while it holds no more than its share of the
+/// build's budget with its workers, and none once the build holds its whole budget.
+#[test]
+fn the_lake_process_takes_sessions_as_one_of_its_workers() {
+    use lake_workers::takes_sessions;
+    // 72,000 MiB among the Lake process and its 8 workers: 8,000 each
+    assert!(takes_sessions(8_000, 72_000, 60_000, 8));
+    assert!(!takes_sessions(8_001, 72_000, 20_000, 8));
+    assert!(takes_sessions(4_000, 16_000, 8_000, 8), "at least 4 GiB");
+    assert!(!takes_sessions(1_000, 72_000, 72_001, 8), "the budget held");
+}
+
 /// spec 031 FR115: a module's priority is the length of the longest chain of the build's modules
 /// importing it, itself included, as their headers' imports are recorded.
 #[test]
