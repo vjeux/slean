@@ -143,6 +143,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR65 | slean-lean `a_module_s_private_part_is_built_only_when_read`, `a_module_s_own_pack_is_read_only_up_to_the_part_read`, `the_build_ahead_builds_the_parts_its_import_reads`, `the_build_ahead_extends_a_chain_kept_in_part` (unit env_pack_read.rs); `xtask slean-format-check`; `xtask slean --library-from-source` (the library's modules imported all) | unit, integration |
 | FR66 | slean-pack `a_pack_row_s_table_numbers_are_fixed` (src/row.rs) | unit |
 | FR48 | `xtask verify-batch` (its proof-term cache check: verify-batch elaborates its files as a batch run does, so a second batch over the same file is served the entry the first one stored, with the same verdict) | integration |
+| FR54 | `xtask incr-check` (snapshots over the core library's pack refer to its rows: every scenario's snapshot at most 128 MB, 27 MB importing nothing and 81 MB importing Lean, where copying the library made them 317 MB and more; a snapshot whose packs file names another content id is refused for its pack) | integration |
 
 ## Decision log
 

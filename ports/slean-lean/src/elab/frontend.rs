@@ -441,6 +441,81 @@ pub fn read_module_artifact_regions(
     Ok(LArray::from_vec(all))
 }
 
+/// spec 017 FR54: the packs a snapshot of an environment imported with `module_arts` may refer
+/// to the rows of: each module's first `.olean` part that is a pack, once, in order, with its
+/// content id (a pack without one is left out: its objects are copied).
+fn snapshot_pack_list(
+    module_arts: &LArray<lean_types::lean::setup::ModuleArtifacts>,
+) -> Vec<(std::path::PathBuf, [u8; 32])> {
+    let mut out: Vec<(std::path::PathBuf, [u8; 32])> = Vec::new();
+    for arts in module_arts.iter() {
+        let Some(first) = olean_parts(arts).into_iter().next() else {
+            continue;
+        };
+        let p = std::path::PathBuf::from(first.to_string().as_str());
+        if out.iter().any(|(q, _)| *q == p) {
+            continue;
+        }
+        if let Some(id) = crate::env::fs_view::pack_header(&p).and_then(|h| h.id) {
+            out.push((p, id));
+        }
+    }
+    out
+}
+
+/// The file naming a snapshot's packs: `<snapshot>.packs`.
+fn snapshot_packs_file(snapshot: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{snapshot}.packs"))
+}
+
+/// spec 017 FR54: writes the packs a snapshot refers to the rows of beside it, a line each: the
+/// pack's content id in hexadecimal, a space, its path.
+fn write_snapshot_packs(
+    snapshot: &FilePath,
+    packs: &[(std::path::PathBuf, [u8; 32])],
+) -> Result<(), IoError> {
+    let mut text = String::new();
+    for (p, id) in packs {
+        for b in id {
+            text.push_str(&format!("{b:02x}"));
+        }
+        text.push(' ');
+        text.push_str(&p.to_string_lossy());
+        text.push('\n');
+    }
+    let path = snapshot_packs_file(snapshot.to_string().as_str());
+    std::fs::write(&path, text)
+        .map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", path.display()))))
+}
+
+/// spec 017 FR54: the packs the snapshot at `snapshot` refers to the rows of, in its order, each
+/// checked to be the pack it was saved over (its content id): a pack changed since is no snapshot.
+/// A snapshot without the file refers to no pack.
+fn read_snapshot_packs(snapshot: &FilePath) -> Result<Vec<std::path::PathBuf>, IoError> {
+    let path = snapshot_packs_file(snapshot.to_string().as_str());
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(Vec::new());
+    };
+    let err = |m: String| IoError::user_error(LString::new(&m));
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some((hex, p)) = line.split_once(' ') else {
+            return Err(err(format!("{}: not a pack line: {line}", path.display())));
+        };
+        let p = std::path::PathBuf::from(p);
+        let now = crate::env::fs_view::pack_header(&p).and_then(|h| h.id);
+        let now: Option<String> = now.map(|id| id.iter().map(|b| format!("{b:02x}")).collect());
+        if now.as_deref() != Some(hex) {
+            return Err(err(format!(
+                "the pack {} changed since the snapshot was saved",
+                p.display()
+            )));
+        }
+        out.push(p);
+    }
+    Ok(out)
+}
+
 /// `loadIncrSnapshot fname` (private, unsafe in Lean): a snapshot saved by `--incr-save` (or
 /// `--incr-header-save`) mapped back in, after the dependency regions its `.deps` file names
 /// (read by striped worker tasks).
@@ -546,7 +621,11 @@ pub fn load_incr_snapshot(
             lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
         }
     }
-    // The snapshot region itself references every loaded dep region.
+    // The snapshot region itself references every loaded dep region, and the rows of the packs
+    // its `.packs` names (spec 017 FR54), each still the pack it was saved over.
+    let packs = read_snapshot_packs(&fname)?;
+    let _packs = crate::env::pack_read::snapshot_packs(&packs)
+        .map_err(|e| IoError::user_error(LString::new(&e)))?;
     let r = region_imports::compacted_region_read(&fname, &LArray::from_vec(dep_regions))?;
     // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
     Ok(Value::from_obj(crate::reuse::batch::unwrap_root(
@@ -871,6 +950,12 @@ pub fn run_frontend(
     // spec 017 FR48: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.
     crate::elab::proof_cache::set_writes_module(olean_file_name_q.get().is_some());
+    // spec 017 FR54: a run that saves a snapshot keeps the memos of the packs it imports from,
+    // before it imports, so that the snapshot refers to the rows its objects were built from
+    // instead of copying them.
+    if incr_save_file_name_q.get().is_some() || incr_header_save_file_name_q.get().is_some() {
+        crate::env::pack_read::keep_memos(true);
+    }
     // spec 023 FR8: enable safe non-LSP batch InfoTree elision (off when saving incremental
     // snapshots).
     let _batch_info_guard = crate::elab::info_tree::batch::enter_batch(
@@ -1117,9 +1202,18 @@ pub fn run_frontend(
         );
         // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
         let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
-        let compactor = run_frontend_unsafe_12(&env, incr_file, &root)?;
         let module_arts =
             regions_to_module_artifacts(crate::env::environment::header(&env).regions());
+        // spec 017 FR54: the objects built from the imports' packs are referred to by their rows,
+        // the packs named beside the snapshot with their content ids.
+        let packs = snapshot_pack_list(&module_arts);
+        let compactor = {
+            let paths: Vec<std::path::PathBuf> = packs.iter().map(|(p, _)| p.clone()).collect();
+            let _packs = crate::env::pack_read::snapshot_packs(&paths)
+                .map_err(|e| IoError::user_error(LString::new(&e)))?;
+            run_frontend_unsafe_12(&env, incr_file, &root)?
+        };
+        write_snapshot_packs(incr_file, &packs)?;
         let json = crate::data::data::json_from_to::array_to_json(
             ::lean_obj::retype(
                 crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS

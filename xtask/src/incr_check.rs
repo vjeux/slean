@@ -171,7 +171,9 @@ fn lean(bin: &Path, dir: &Path, args: &[String], log: bool) -> Result<(String, S
 
 /// spec 043 FR8, FR10: snapshots that cannot be read, made from `snap`: one whose `.deps` is gone
 /// (another build's trim removing the entry under a reader), one whose bytes changed after it was
-/// sealed. Each must be no snapshot: the run's messages, exit code and files a run's without one.
+/// sealed, and (spec 017 FR54) one saved over a pack that changed since (its `.packs` names
+/// another content id). Each must be no snapshot: the run's messages, exit code and files a run's
+/// without one.
 fn check_unreadable(
     bin: &Path,
     dir: &Path,
@@ -185,17 +187,31 @@ fn check_unreadable(
             .map_err(|e| e.to_string())
     };
     let with = |p: &Path, ext: &str| PathBuf::from(format!("{}{ext}", p.display()));
-    for tag in ["no-deps", "damaged"] {
+    // A snapshot of an environment imported from packs names them, each with its content id.
+    let packs = std::fs::read_to_string(with(snap, ".packs")).unwrap_or_default();
+    for tag in ["no-deps", "damaged", "changed-pack"] {
+        if tag == "changed-pack" && packs.is_empty() {
+            continue;
+        }
         let broken = dir.join(format!("{tag}.incr"));
         copy(snap, &broken)?;
         copy(&with(snap, ".seal"), &with(&broken, ".seal"))?;
-        if tag == "damaged" {
+        let _ = std::fs::remove_file(with(&broken, ".packs"));
+        if tag == "changed-pack" {
+            copy(&with(snap, ".deps"), &with(&broken, ".deps"))?;
+            // The first pack's content id with its first digit changed.
+            let mut changed = packs.clone().into_bytes();
+            changed[0] = if changed[0] == b'0' { b'1' } else { b'0' };
+            std::fs::write(with(&broken, ".packs"), changed).map_err(|e| e.to_string())?;
+        } else if tag == "damaged" {
+            copy(&with(snap, ".packs"), &with(&broken, ".packs")).ok();
             copy(&with(snap, ".deps"), &with(&broken, ".deps"))?;
             let mut bytes = std::fs::read(&broken).map_err(|e| e.to_string())?;
             let mid = bytes.len() / 2;
             bytes[mid] ^= 0x5a;
             std::fs::write(&broken, &bytes).map_err(|e| e.to_string())?;
         } else {
+            copy(&with(snap, ".packs"), &with(&broken, ".packs")).ok();
             let _ = std::fs::remove_file(with(&broken, ".deps"));
         }
         let mut args = vec![format!("--incr-load={}", broken.display())];
@@ -203,6 +219,9 @@ fn check_unreadable(
         let (msgs, log) = lean(bin, dir, &args, true)?;
         if !log.contains("the snapshot was not read") {
             return Err(format!("{tag} snapshot: read, or no reason given:\n{log}"));
+        }
+        if tag == "changed-pack" && !log.contains("changed since the snapshot was saved") {
+            return Err(format!("{tag} snapshot: not refused for its pack:\n{log}"));
         }
         if msgs != clean_msgs {
             return Err(format!(
@@ -219,6 +238,11 @@ fn check_unreadable(
     }
     Ok(())
 }
+
+/// The largest snapshot a scenario may save (spec 017 FR54): one over the core library's pack copied
+/// the library whole (333 MB for a file importing nothing, 1,394 MB for `import Lean`); referring to
+/// its rows, 27 MB and 81 MB (stock Lean's `import Lean` header snapshot: 67 MB).
+const SNAPSHOT_SIZE_BOUND: u64 = 128 << 20;
 
 /// Runs one scenario in `dir`; the number of versions checked.
 fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
@@ -237,6 +261,28 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
         Ok(())
     };
     save(&first)?;
+    // spec 043 FR2: the first version's header snapshot (`--incr-header-save`), which every later
+    // version loads too: its header reused, its commands elaborated again.
+    let header = dir.join("header.incr");
+    lean(
+        bin,
+        dir,
+        &[format!("--incr-header-save={}", header.display())],
+        false,
+    )?;
+    // spec 017 FR54: snapshots over the core library's pack refer to its rows: a
+    // scenario's are tens of MB, not the library copied (hundreds of MB to GB).
+    for p in [&snap, &header] {
+        let size = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+        if size > SNAPSHOT_SIZE_BOUND {
+            return Err(format!(
+                "{}: {} MB, more than {} MB: the imports were copied",
+                p.display(),
+                size >> 20,
+                SNAPSHOT_SIZE_BOUND >> 20
+            ));
+        }
+    }
     for (k, (t, expect)) in rest.iter().enumerate() {
         let v = k + 2;
         std::fs::write(&src, t).map_err(|e| e.to_string())?;
@@ -276,11 +322,21 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
                 "version {v}: messages differ\n--- with the snapshot\n{incr_msgs}--- without\n{clean_msgs}"
             ));
         }
-        for ext in [".olean", ".olean.server", ".olean.private", ".ilean"] {
-            let a = std::fs::read(dir.join(format!("incr{ext}"))).ok();
-            let b = std::fs::read(dir.join(format!("clean{ext}"))).ok();
-            if a != b {
-                return Err(format!("version {v}: {ext} differs"));
+        let mut header_args = vec![format!("--incr-load={}", header.display())];
+        header_args.extend(outs("header"));
+        let (header_msgs, _) = lean(bin, dir, &header_args, false)?;
+        if header_msgs != clean_msgs {
+            return Err(format!(
+                "version {v}: messages differ\n--- with the header snapshot\n{header_msgs}--- without\n{clean_msgs}"
+            ));
+        }
+        for tag in ["incr", "header"] {
+            for ext in [".olean", ".olean.server", ".olean.private", ".ilean"] {
+                let a = std::fs::read(dir.join(format!("{tag}{ext}"))).ok();
+                let b = std::fs::read(dir.join(format!("clean{ext}"))).ok();
+                if a != b {
+                    return Err(format!("version {v}: {ext} differs ({tag} snapshot)"));
+                }
             }
         }
         if k == 0 {
