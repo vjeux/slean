@@ -1013,6 +1013,13 @@ impl Buffers {
         self.closed.enabled = true;
     }
 
+    /// Enables or disables keeping newly computed closed-constant values in these buffers
+    /// (spec 014 FR23). Existing verified entries remain readable; speculative checks on unchecked
+    /// environments pass `false` so unvalidated reductions cannot enter the shared cache.
+    pub fn set_keep_closed_values(&mut self, keep: bool) {
+        self.closed.enabled = keep;
+    }
+
     /// The closed constants whose values are kept, and the unfoldings they answered.
     pub fn closed_values(&self) -> (usize, u64) {
         (self.closed.len(), self.closed.hits)
