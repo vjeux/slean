@@ -5,10 +5,11 @@
 //! attributes, core tactics and injected exceptions. The package is built module by module, a
 //! `lake` process each (one session per process), then [`ROUNDS`] times in one `lake build` each
 //! with `LEAN_NUM_THREADS` modules at once and the targets in another order each round: every
-//! module must build every time, and its outputs must be the same bytes in every build (its parts'
-//! hashes as its pack records them, and its `.c`). A session reading another session's state fails it: the version branches'
-//! sessions that lost spec 044 FR3's registry guards (v4.34.1-slean.1.7.0) left a later session's
-//! own simp set empty, and a module that passed alone failed ("`simp` made no progress").
+//! module must build every time, and its outputs must be the same bytes in every build (its parts,
+//! from the pack holding it or its part files, and its `.c`). A session reading another session's
+//! state fails it: the version branches' sessions that lost spec 044 FR3's registry guards
+//! (v4.34.1-slean.1.7.0) left a later session's own simp set empty, and a module that passed alone
+//! failed ("`simp` made no progress").
 
 use slean_oracle::process::{self, Exit, Spec};
 use std::collections::BTreeMap;
@@ -24,8 +25,8 @@ pub const USAGE: &str =
       builds the package module by module, a `lake` process each (unless --no-solo), then R times
       (default 3) in one `lake build` each with LEAN_NUM_THREADS=T (default 48) and the targets in
       another order each round, from a clean build and cache directory each time. Fails unless
-      every module builds every time and its outputs (its parts' hashes as its pack records them,
-      its .c) are identical across all builds. LAKE defaults to target/slean-toolchain/bin/lake
+      every module builds every time and its outputs (its parts' bytes, from the pack holding it or
+      its part files, and its .c) are identical across all builds. LAKE defaults to target/slean-toolchain/bin/lake
       (`cargo xtask slean`).
       --tsan: under ThreadSanitizer. Builds `slean` with `-Zsanitizer=thread` and `-Zbuild-std`
       (nightly-2026-12-21 with rust-src: `cargo +nightly-2026-12-21`, or the cargo and rustc of
@@ -483,6 +484,10 @@ fn lake_build(
         ("ELAN_TOOLCHAIN".into(), None),
         ("SLEAN_TUNE".into(), None),
         ("SLEAN_OFF".into(), None),
+        // A stock Lean's directory: one-module builds ran its `lean` and wrote `.olean` files
+        // (the post-merge cycle sets it for other checks), and the solo pass then tested stock
+        // Lean, not this toolchain.
+        ("LEAN_SYSROOT".into(), None),
     ];
     spec.env
         .extend(extra.iter().map(|(k, v)| (k.into(), Some(v.into()))));
@@ -547,41 +552,28 @@ fn last_lines(out: &str) -> String {
     lines[lines.len().saturating_sub(5)..].join(" | ")
 }
 
-/// Each module's outputs after a build: the hashes of its parts (`.olean`, `.olean.server`,
-/// `.olean.private`, `.ir.sig`, `.ir`) as the pack holding it records them (Lake's hashes of the
-/// parts' bytes: the package's `.package.slean`, or the module's own `.slean`), empty when no pack
-/// holds it, and its `.olean`, `.ilean` and `.c` files where the build wrote them.
+/// Each module's outputs after a build: the bytes of its parts (`.olean`, `.olean.server`,
+/// `.olean.private`, `.ir.sig`, `.ir`) wherever the build put them: made from the rows of the pack
+/// `lean` reads it from (`slean_pack::held::find`: its own `.slean`, or the package's
+/// `.package.slean`), else its part files. Empty when neither holds it. And its `.c`.
 fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    use slean_pack::held::Held;
     let build = pkg.join(".lake/build");
     let lib = build.join("lib/lean");
-    let package = std::fs::read_dir(&lib).ok().and_then(|d| {
-        d.flatten()
-            .map(|e| e.path())
-            .find(|p| p.to_string_lossy().ends_with(".package.slean"))
-    });
     let mut files = BTreeMap::new();
     for name in names {
+        let parts = module_parts(&lib, name)?;
+        let all: Vec<u8> = parts
+            .iter()
+            .flat_map(|(suffix, bytes)| {
+                let mut v = suffix.as_bytes().to_vec();
+                v.push(0);
+                v.extend((bytes.len() as u64).to_le_bytes());
+                v.extend_from_slice(bytes);
+                v
+            })
+            .collect();
+        files.insert(format!("{name}{PARTS}"), all);
         let rel = name.replace('.', "/");
-        let own = lib.join(format!("{rel}.slean"));
-        let held = if own.exists() {
-            Some(Held::Own(own))
-        } else {
-            package.clone().map(Held::Package)
-        };
-        let parts = held
-            .as_ref()
-            .and_then(|h| slean_pack::local_pack::part_hashes_of_held(h, name))
-            .map(|ps| format!("{ps:?}").into_bytes())
-            .unwrap_or_default();
-        files.insert(format!("{name}{PARTS}"), parts);
-        for ext in ["olean", "ilean"] {
-            let p = lib.join(format!("{rel}.{ext}"));
-            if p.exists() {
-                let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-                files.insert(format!("lib/lean/{rel}.{ext}"), bytes);
-            }
-        }
         let c = build.join("ir").join(format!("{rel}.c"));
         if c.exists() {
             let bytes = std::fs::read(&c).map_err(|e| format!("{}: {e}", c.display()))?;
@@ -591,7 +583,25 @@ fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, Vec<u8>>, St
     Ok(files)
 }
 
-/// The outputs that differ between the builds: each module's parts' hashes that a build lacks, and
+/// The parts of module `name` of the search-path directory `lib` (see [`outputs`]), by suffix in
+/// chain order.
+fn module_parts(lib: &Path, name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+    if let Some(held) = slean_pack::held::find(lib, name) {
+        return slean_pack::held::module_files(&held, name)
+            .map(|files| files.into_iter().map(|(s, b)| (s.to_string(), b)).collect());
+    }
+    let mut parts = Vec::new();
+    for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
+        let p = slean_base::modname::path(lib, name, ext);
+        if p.exists() {
+            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            parts.push((format!(".{ext}"), bytes));
+        }
+    }
+    Ok(parts)
+}
+
+/// The outputs that differ between the builds: each module's parts that a build lacks, and
 /// each file whose bytes are not the first build's, or that one build wrote and another did not.
 fn compare(builds: &[(String, BTreeMap<String, Vec<u8>>)]) -> Vec<String> {
     let mut diffs = Vec::new();
@@ -622,8 +632,8 @@ fn compare(builds: &[(String, BTreeMap<String, Vec<u8>>)]) -> Vec<String> {
     diffs
 }
 
-/// The suffix of a module's parts' hashes in [`outputs`].
-const PARTS: &str = ": its parts' hashes";
+/// The suffix of a module's parts' bytes in [`outputs`].
+const PARTS: &str = ": its parts";
 
 #[cfg(test)]
 mod tests {
@@ -677,6 +687,27 @@ mod tests {
             all.sort();
             assert_eq!(sorted, all, "a round builds every module");
         }
+    }
+
+    /// spec 044 FR31: a module's parts are read from its part files when no pack holds it (a build
+    /// that wrote `.olean` files), in chain order; none when nothing holds it.
+    #[test]
+    fn a_modules_parts_are_read_where_the_build_put_them() {
+        let lib = std::env::temp_dir().join(format!("session-stress-parts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        std::fs::create_dir_all(lib.join("Stress")).unwrap();
+        assert!(module_parts(&lib, "Stress.A0").unwrap().is_empty());
+        std::fs::write(lib.join("Stress/A0.ir"), b"ir").unwrap();
+        std::fs::write(lib.join("Stress/A0.olean"), b"olean").unwrap();
+        let parts = module_parts(&lib, "Stress.A0").unwrap();
+        assert_eq!(
+            parts,
+            vec![
+                (".olean".to_string(), b"olean".to_vec()),
+                (".ir".to_string(), b"ir".to_vec())
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     /// spec 044 FR31: each ThreadSanitizer report its runs wrote is a failure, by its summary
