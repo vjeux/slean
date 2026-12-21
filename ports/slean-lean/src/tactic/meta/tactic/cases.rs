@@ -556,6 +556,18 @@ pub fn unify_eqs_q(
     subst: FVarSubst,
     case_name: Option<&Name>,
 ) -> MetaResult<Option<(MVarId, FVarSubst)>> {
+    unify_eqs_q_with(m, num_eqs, mvar_id, subst, case_name, false)
+}
+
+/// `Cases.unifyEqs?` with Lean v4.38 `invertBijections` parameter.
+pub fn unify_eqs_q_with(
+    m: &mut MetaM<'_>,
+    num_eqs: usize,
+    mvar_id: &MVarId,
+    subst: FVarSubst,
+    case_name: Option<&Name>,
+    invert_bijections: bool,
+) -> MetaResult<Option<(MVarId, FVarSubst)>> {
     m.with_inc_rec_depth(|m| {
         if num_eqs == 0 {
             return Ok(Some((mvar_id.clone(), subst)));
@@ -564,12 +576,27 @@ pub fn unify_eqs_q(
         let mut acyclic = |m: &mut MetaM<'_>, g: &MVarId, h: Expr| {
             crate::tactic::meta::tactic::acyclic::exports::acyclic(m, g.clone(), h)
         };
-        let r = unify_eq_q(m, &g, &eq_fvar, subst, &mut acyclic, case_name)?;
+        let r = crate::meta::meta_tactic::unify_eq::unify_eq_q_with(
+            m,
+            &g,
+            &eq_fvar,
+            subst,
+            &mut acyclic,
+            case_name,
+            invert_bijections,
+        )?;
         match r {
             Some(r) => {
                 use lean_types::lean::meta::tactic::unify_eq::UnifyEqResultApi;
                 let n = num_eqs - 1 + small(r.num_new_eqs());
-                unify_eqs_q(m, n, r.mvar_id(), r.subst().clone(), case_name)
+                unify_eqs_q_with(
+                    m,
+                    n,
+                    r.mvar_id(),
+                    r.subst().clone(),
+                    case_name,
+                    invert_bijections,
+                )
             }
             None => Ok(None),
         }
@@ -585,12 +612,13 @@ fn unify_cases_eqs(
     let mut out = Vec::new();
     for s in subgoals {
         let (ind, ctor) = subgoal_parts(&s);
-        match unify_eqs_q(
+        match unify_eqs_q_with(
             m,
             num_eqs,
             ind.mvar_id(),
             ind.subst().clone(),
             ctor.as_ref(),
+            true,
         )? {
             None => {}
             Some((g, subst)) => {
@@ -986,10 +1014,17 @@ pub mod exports {
         mvar_id: MVarId,
         subst: FVarSubst,
         case_name: LOption<Name>,
-        _use_new_eq: bool,
+        invert_bijections: bool,
     ) -> MetaResult<LOption<Prod<MVarId, FVarSubst>>> {
         crate::tactic::init_ports();
-        let r = super::unify_eqs_q(m, small(&num_eqs), &mvar_id, subst, case_name.get())?;
+        let r = super::unify_eqs_q_with(
+            m,
+            small(&num_eqs),
+            &mvar_id,
+            subst,
+            case_name.get(),
+            invert_bijections,
+        )?;
         Ok(lopt(r.map(|(g, s)| Prod::new(g, s))))
     }
 

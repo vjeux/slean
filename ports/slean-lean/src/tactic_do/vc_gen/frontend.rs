@@ -300,7 +300,8 @@ pub fn elab_remaining_invariants(
             continue;
         }
         handled = handled.insert(n.clone());
-        crate::tactic_do::vc_gen::driver::elab_invariant(s, alts, &n, &inv)?;
+        // Legacy entry point kept for ABI compatibility (v4.38 elaborates invariants inline in Driver).
+        let _ = inv;
     }
     let entries: Vec<(lean_obj::Nat, lean_types::init::prelude::Syntax)> =
         alts.fold(Vec::new(), |mut acc, k, v| {
@@ -1414,6 +1415,14 @@ pub fn parse_args(
                     config.simp_max_discharge_depth().clone(),
                 )
             };
+            let term_ctx = {
+                use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+                m.ctx().clone().with_tac_snap_q(lean_types::Option::none())
+            };
+            let level_names = {
+                use lean_types::lean::elab::term::term_elab_m::TermStateApi;
+                m.state().level_names().clone()
+            };
             let ctx = ctx
                 .with_simp_methods(lean_types::Option::from_option(simp_methods))
                 .with_simp_config(simp_config)
@@ -1425,6 +1434,8 @@ pub fn parse_args(
                 .with_invariant_alts(invariant_alts_q.clone().unwrap_or_else(
                     lean_types::lean_std::data::hash_map::basic::HashMap::empty,
                 ))
+                .with_term_ctx(term_ctx)
+                .with_level_names(level_names)
                 .with_until_pat_q(lean_types::Option::from_option(until_pat_q));
             Ok(ParsedArgs::mk(
                 config,
@@ -1483,19 +1494,33 @@ fn eval_sym_vcgen_inner(
             args2.frame_db(),
         )
         .map_err(Value::into_obj)?;
-        if let Some(alts) = args2.invariant_alts_q().get() {
-            let invs: Vec<lean_types::lean::expr::MVarId> =
-                res.invariants().iter().cloned().collect();
-            let sym = g.inner_mut().inner_mut();
-            use slean_rt::containers::HashSetExt as _;
-            let empty_set = lean_types::lean_std::data::hash_set::basic::HashSet::empty();
-            elab_remaining_invariants(sym, alts, &invs, &empty_set).map_err(Value::into_obj)?;
-        }
         Ok(Value::into_obj(res))
     });
     let result: DriverResult = ::lean_obj::retype(
         crate::tactic_meta::grind_elab::basic::exports::lift_grind_m(t, Value::into_obj(k))?,
     );
+    // Lean v4.38 (`VCGen/Frontend.lean`): warn on `invariants` alternatives beyond emitted count.
+    if let Some(alts) = args.invariant_alts_q().get() {
+        use slean_rt::containers::hash_map::HashMapExt as _;
+        let num_invs = result.invariants().len();
+        let entries: Vec<(lean_obj::Nat, lean_types::init::prelude::Syntax)> =
+            alts.fold(Vec::new(), |mut acc, k, v| {
+                acc.push((k.clone(), v.clone()));
+                acc
+            });
+        for (n, alt) in entries {
+            if n.to_small().unwrap_or(usize::MAX) > num_invs {
+                crate::core::rt::log::log_warning_at(
+                    t.inner_mut().inner_mut(),
+                    &alt,
+                    crate::core::rt::message::of_text(&format!(
+                        "Invariant alternative `inv{}` does not match any invariant goal.",
+                        n
+                    )),
+                )?;
+            }
+        }
+    }
     if let Some(frame_stx) = result.unmatched_frames().iter().next() {
         return crate::tactic::calls::throw_error_at(
             t.inner_mut().inner_mut(),

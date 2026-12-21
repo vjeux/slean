@@ -113,8 +113,8 @@ pub fn handle_invariant_subgoals(
                 let invs = s.invariants().clone().push(sg.clone());
                 s.with_invariants(invs)
             });
-            let alts = v.ctx().invariant_alts().clone();
-            let handled = elab_invariant(sym_v(v), &alts, &lean_obj::Nat::small(n), sg)?;
+            let ctx = v.ctx().clone();
+            let handled = elab_invariant(sym_v(v), &ctx, &lean_obj::Nat::small(n), sg)?;
             if !handled {
                 calls::set_kind(meta_v(v), sg, MetavarKind::SyntheticOpaque);
             }
@@ -286,26 +286,24 @@ crate::tactic_do_name! {
     TACTIC_EXACT = "Lean.Parser.Tactic.exact",
 }
 
-/// `elabInvariant invariantAlts n mv`: the user's invariant alternative number `n` elaborated
-/// inline (`exact $rhs` for the bullet form, `(rename_i $args*; exact $rhs)` for the labelled
-/// form), discharging `mv` when it gets assigned; whether it did. Any failure is `false`.
+/// `elabInvariant ctx n mv` (Lean v4.38 `VCGen/Driver.lean`): elaborate the user's `invariants`
+/// alternative using `ctx.term_ctx` and `ctx.level_names`.
 pub fn elab_invariant(
     s: &mut lean_types::monad::SymM<'_>,
-    invariant_alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
-        lean_obj::Nat,
-        lean_types::init::prelude::Syntax,
-    >,
+    ctx: &lean_types::lean::elab::tactic::vc_gen::context::Context,
     n: &lean_obj::Nat,
     mv: &MVarId,
 ) -> MetaResult<bool> {
     use lean_types::init::prelude::Syntax;
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi as VContextApi;
+    use lean_types::lean::elab::term::term_elab_m::TermStateApi;
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use slean_rt::containers::hash_map::HashMapExt;
+    let Some(alt) = ctx.invariant_alts().get(n).cloned() else {
+        return Ok(false);
+    };
     let r = (|| -> MetaResult<bool> {
-        let Some(alt) = invariant_alts.get(n).cloned() else {
-            return Ok(false);
-        };
         let atom = |info: &lean_types::init::prelude::SourceInfo, v: &str| {
             Syntax::atom(info.clone(), lean_obj::LString::new(v))
         };
@@ -398,7 +396,6 @@ pub fn elab_invariant(
         } else {
             return Ok(false);
         };
-        // `withRef alt <| discard <| Meta.withDefault <| runTactic mv tac {} {}`
         let new_ref = slean_init::core_data::init::prelude::replace_ref(&alt, core_ctx.r#ref());
         let core_ctx2 = core_ctx.with_ref(new_ref);
         let mctx = s.inner().ctx().clone();
@@ -407,6 +404,8 @@ pub fn elab_invariant(
             mctx.keyed_config().clone(),
         );
         let mctx2 = mctx.with_keyed_config(cfg);
+        let term_state = crate::tactic_do::vc_gen::solve::term_state_default()
+            .with_level_names(ctx.level_names().clone());
         {
             let mut m2 = s.inner_mut().map_inner(|core| core.rebind(&core_ctx2));
             let mut m3 = m2.rebind(&mctx2);
@@ -414,8 +413,8 @@ pub fn elab_invariant(
                 &mut m3,
                 mv.clone(),
                 tac,
-                crate::elab::term::term_elab_m::default_term_context(),
-                crate::tactic_do::vc_gen::solve::term_state_default(),
+                ctx.term_ctx().clone(),
+                term_state,
             )?;
         }
         let m = s.inner_mut();
@@ -423,6 +422,7 @@ pub fn elab_invariant(
             return Ok(false);
         }
         if let Some(val) = crate::meta::basic::MetaOps::get_expr_mvar_assignment(m, mv) {
+            let val = crate::meta::basic::MetaOps::instantiate_mvars(m, val);
             let val = crate::sym::sym_m::entry_unfold_reducible(m, val)?;
             let val = crate::sym::sym_m::share_common(s, val)?;
             crate::tactic::calls::assign(s.inner_mut(), mv, val);
@@ -437,6 +437,7 @@ pub fn elab_invariant(
             {
                 Err(ex)
             } else {
+                crate::core::rt::log::log_exception(s.inner_mut(), &ex)?;
                 Ok(false)
             }
         }
@@ -454,9 +455,8 @@ pub mod exports {
         n: &lean_obj::Nat,
         mv: MVarId,
     ) -> MetaResult<bool> {
-        use lean_types::lean::elab::tactic::vc_gen::context::ContextApi as _;
         crate::tactic_do::util::init();
-        super::elab_invariant(s, ctx.invariant_alts(), n, &mv)
+        super::elab_invariant(s, &ctx, n, &mv)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.run", boxed)]

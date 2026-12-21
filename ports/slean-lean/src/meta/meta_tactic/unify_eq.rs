@@ -97,6 +97,106 @@ fn result(mvar_id: MVarId, subst: FVarSubst, num_new_eqs: usize) -> UnifyEqResul
     UnifyEqResult::mk(mvar_id, subst, Nat::small(num_new_eqs))
 }
 
+/// `unifyEqInvertingBijections? mvarId eqDecl subst α a b` (Lean v4.38 `UnifyEq.lean`):
+/// replace `b x = t` (or `t = b x`) where `b` is a chain of one-field structure constructors and
+/// projections with `x = b⁻¹ t` so the next `unifyEq?` step can substitute `x`.
+fn unify_eq_inverting_bijections_q(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    eq_fvar_id: &FVarId,
+    user_name: &Name,
+    subst: &FVarSubst,
+    alpha: &Expr,
+    a: &Expr,
+    b: &Expr,
+) -> MetaResult<Option<UnifyEqResult>> {
+    use lean_types::lean::local_context::LocalDeclView;
+    use lean_types::lean::meta::tactic::one_field_structure::{
+        BijectionApi as _, BijectionWrappedFVarApi as _,
+    };
+    let go =
+        |m: &mut MetaM<'_>, bx: &Expr, t: &Expr, symm: bool| -> MetaResult<Option<UnifyEqResult>> {
+            let Some(wrapped) = crate::meta::one_field_structure::bijection_wrapped_fvar_q(
+                m,
+                bx.clone(),
+                List::nil(),
+            )?
+            .get()
+            .cloned() else {
+                return Ok(None);
+            };
+            let x = wrapped.fvar_id().clone();
+            let x_decl = m.get_fvar_decl(&x)?;
+            let (is_let, is_impl) = match x_decl.view() {
+                LocalDeclView::Cdecl { kind, .. } => (
+                    false,
+                    kind == lean_types::lean::local_context::LocalDeclKind::ImplDetail,
+                ),
+                LocalDeclView::Ldecl { kind, .. } => (
+                    true,
+                    kind == lean_types::lean::local_context::LocalDeclKind::ImplDetail,
+                ),
+                _ => (false, false),
+            };
+            if is_let || is_impl {
+                return Ok(None);
+            }
+            let fwd = crate::meta::meta_tactic::calls::collect_forward_deps(
+                m,
+                &[Expr::fvar(x.clone())],
+                false,
+            )?;
+            let mut deps: Vec<FVarId> = vec![x.clone()];
+            for d in &fwd {
+                if let ExprView::Fvar { fvar_id } = d.view() {
+                    deps.push(fvar_id.clone());
+                }
+            }
+            let deps_contains = |id: &FVarId| deps.iter().any(|d| d.name() == id.name());
+            let bs: Vec<_> = wrapped.bijections_inside_out().iter().cloned().collect();
+            if crate::meta::depends_on::find_expr_depends_on(m, t, &deps_contains) {
+                return Ok(None);
+            }
+            for bij in &bs {
+                for p in bij.params().iter() {
+                    if crate::meta::depends_on::find_expr_depends_on(m, p, &deps_contains) {
+                        return Ok(None);
+                    }
+                }
+            }
+            let inv = |m: &mut MetaM<'_>, mut e: Expr| -> MetaResult<Expr> {
+                for bij in bs.iter().rev() {
+                    let bi = crate::meta::one_field_structure::bijection_inv(bij.clone());
+                    e = crate::meta::one_field_structure::bijection_mk_app_and_simplify(m, bi, e)?;
+                }
+                Ok(e)
+            };
+            let mut prf = Expr::fvar(eq_fvar_id.clone());
+            if symm {
+                prf = calls::mk_eq_symm(m, prf)?;
+            }
+            let fn_lam = m.with_local_decl(
+                crate::core::rt::names::name(&["z"]),
+                lean_types::lean::expr::BinderInfo::Default,
+                alpha.clone(),
+                |m, z| {
+                    let body = inv(m, z.clone())?;
+                    calls::mk_lambda_fvars(m, &[z], body)
+                },
+            )?;
+            let prf = crate::meta::app_builder::mk_congr_arg(m, fn_lam, prf)?;
+            let inv_t = inv(m, t.clone())?;
+            let new_ty = calls::mk_eq(m, Expr::fvar(x), inv_t)?;
+            let g = assert::assert(m, mvar_id, user_name.clone(), new_ty, prf)?;
+            let g = clear::clear(m, &g, eq_fvar_id)?;
+            Ok(Some(result(g, subst.clone(), 1)))
+        };
+    if let Some(r) = go(m, a, b, false)? {
+        return Ok(Some(r));
+    }
+    go(m, b, a, true)
+}
+
 /// `unifyEq? mvarId eqFVarId subst acyclic caseName?`: one step on the equation `eqFVarId`.
 /// `none` means the goal was closed (distinct constructors, or `acyclic`).
 pub fn unify_eq_q(
@@ -107,6 +207,19 @@ pub fn unify_eq_q(
     acyclic: &mut dyn FnMut(&mut MetaM<'_>, &MVarId, Expr) -> MetaResult<bool>,
     case_name: Option<&Name>,
 ) -> MetaResult<Option<UnifyEqResult>> {
+    unify_eq_q_with(m, mvar_id, eq_fvar_id, subst, acyclic, case_name, false)
+}
+
+/// `unifyEq?` with Lean v4.38 `invertBijections` parameter.
+pub fn unify_eq_q_with(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    eq_fvar_id: &FVarId,
+    subst: FVarSubst,
+    acyclic: &mut dyn FnMut(&mut MetaM<'_>, &MVarId, Expr) -> MetaResult<bool>,
+    case_name: Option<&Name>,
+    invert_bijections: bool,
+) -> MetaResult<Option<UnifyEqResult>> {
     m.with_mvar_context(mvar_id, |m| {
         let eq_decl = m.get_fvar_decl(eq_fvar_id)?;
         let (_, user_name, eq_type, _) = decl_parts(&eq_decl);
@@ -114,7 +227,7 @@ pub fn unify_eq_q(
             let g = heq_to_eq_prime(m, mvar_id, &eq_decl)?;
             return Ok(Some(result(g, subst, 1)));
         }
-        let Some((_, a, b)) = calls::expr_eq_q(&eq_type) else {
+        let Some((alpha, a, b)) = calls::expr_eq_q(&eq_type) else {
             let msg = m!("Expected an equality, but found", indent_expr(&eq_type));
             return throw_error(m, msg);
         };
@@ -189,6 +302,13 @@ pub fn unify_eq_q(
                 ))),
                 _ => unreachable!(),
             };
+        }
+        if invert_bijections
+            && let Some(r) = unify_eq_inverting_bijections_q(
+                m, mvar_id, eq_fvar_id, &user_name, &subst, &alpha, &a2, &b2,
+            )?
+        {
+            return Ok(Some(r));
         }
         let a3 = m.whnf(a2.clone())?;
         let b3 = m.whnf(b2.clone())?;
@@ -503,7 +623,7 @@ pub mod exports {
         subst: FVarSubst,
         acyclic: Obj,
         case_name: LOption<Name>,
-        _use_new_eq: bool,
+        invert_bijections: bool,
     ) -> MetaResult<LOption<UnifyEqResult>> {
         let acyclic = Closure::from_obj(acyclic);
         let mut ac = |m: &mut MetaM<'_>, g: &MVarId, h: Expr| -> MetaResult<bool> {
@@ -512,7 +632,15 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             Ok(r.unbox() == Some(1))
         };
-        let r = super::unify_eq_q(m, &mvar_id, &eq_fvar_id, subst, &mut ac, case_name.get())?;
+        let r = super::unify_eq_q_with(
+            m,
+            &mvar_id,
+            &eq_fvar_id,
+            subst,
+            &mut ac,
+            case_name.get(),
+            invert_bijections,
+        )?;
         Ok(match r {
             Some(v) => LOption::some(v),
             None => LOption::none(),

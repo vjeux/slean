@@ -2640,13 +2640,15 @@ fn eval_alts_go_with_incremental(
                     List::nil(),
                     false,
                 )?;
-                let Some((alt_mvar_id2, subst)) = crate::tactic::meta::tactic::cases::unify_eqs_q(
-                    meta(t),
-                    env.num_eqs,
-                    &alt_mvar_id,
-                    crate::tactic::meta::tactic::fvar_subst::empty(),
-                    None,
-                )?
+                let Some((alt_mvar_id2, subst)) =
+                    crate::tactic::meta::tactic::cases::unify_eqs_q_with(
+                        meta(t),
+                        env.num_eqs,
+                        &alt_mvar_id,
+                        crate::tactic::meta::tactic::fvar_subst::empty(),
+                        None,
+                        true,
+                    )?
                 else {
                     continue;
                 };
@@ -2775,12 +2777,13 @@ fn eval_alts_apply_alt_stx(
             }
             Ok(())
         };
-        let Some((alt_mvar_id2, subst)) = crate::tactic::meta::tactic::cases::unify_eqs_q(
+        let Some((alt_mvar_id2, subst)) = crate::tactic::meta::tactic::cases::unify_eqs_q_with(
             meta(t),
             env.num_eqs,
             &alt_mvar_id,
             crate::tactic::meta::tactic::fvar_subst::empty(),
             None,
+            true,
         )?
         else {
             return unused_alt(t);

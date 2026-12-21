@@ -2107,19 +2107,22 @@ pub fn return_to_term(val: Syntax, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MR
                 q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
             }
             TKind::NestedBC => return macro_unreachable(st),
-            TKind::NestedPR => {
-                q_pure_of(&q, "DoResultPR.«return»", "DoResultPR.return", vec![val, u])
-            }
+            TKind::NestedPR => q_pure_of(
+                &q,
+                "Legacy.DoResultPR.«return»",
+                "Legacy.DoResultPR.return",
+                vec![val, u],
+            ),
             TKind::NestedSBC => q_pure_of(
                 &q,
-                "DoResultSBC.«pureReturn»",
-                "DoResultSBC.pureReturn",
+                "Legacy.DoResultSBC.«pureReturn»",
+                "Legacy.DoResultSBC.pureReturn",
                 vec![val, u],
             ),
             TKind::NestedPRBC => q_pure_of(
                 &q,
-                "DoResultPRBC.«return»",
-                "DoResultPRBC.return",
+                "Legacy.DoResultPRBC.«return»",
+                "Legacy.DoResultPRBC.return",
                 vec![val, u],
             ),
         };
@@ -2145,19 +2148,22 @@ pub fn continue_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> 
                     vec![q_paren(&q, m)],
                 )
             }
-            TKind::NestedBC => {
-                q_pure_of(&q, "DoResultBC.«continue»", "DoResultBC.continue", vec![u])
-            }
+            TKind::NestedBC => q_pure_of(
+                &q,
+                "Legacy.DoResultBC.«continue»",
+                "Legacy.DoResultBC.continue",
+                vec![u],
+            ),
             TKind::NestedSBC => q_pure_of(
                 &q,
-                "DoResultSBC.«continue»",
-                "DoResultSBC.continue",
+                "Legacy.DoResultSBC.«continue»",
+                "Legacy.DoResultSBC.continue",
                 vec![u],
             ),
             TKind::NestedPRBC => q_pure_of(
                 &q,
-                "DoResultPRBC.«continue»",
-                "DoResultPRBC.continue",
+                "Legacy.DoResultPRBC.«continue»",
+                "Legacy.DoResultPRBC.continue",
                 vec![u],
             ),
         };
@@ -2178,11 +2184,24 @@ pub fn break_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
                 let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
                 q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
             }
-            TKind::NestedBC => q_pure_of(&q, "DoResultBC.«break»", "DoResultBC.break", vec![u]),
-            TKind::NestedSBC => q_pure_of(&q, "DoResultSBC.«break»", "DoResultSBC.break", vec![u]),
-            TKind::NestedPRBC => {
-                q_pure_of(&q, "DoResultPRBC.«break»", "DoResultPRBC.break", vec![u])
-            }
+            TKind::NestedBC => q_pure_of(
+                &q,
+                "Legacy.DoResultBC.«break»",
+                "Legacy.DoResultBC.break",
+                vec![u],
+            ),
+            TKind::NestedSBC => q_pure_of(
+                &q,
+                "Legacy.DoResultSBC.«break»",
+                "Legacy.DoResultSBC.break",
+                vec![u],
+            ),
+            TKind::NestedPRBC => q_pure_of(
+                &q,
+                "Legacy.DoResultPRBC.«break»",
+                "Legacy.DoResultPRBC.break",
+                vec![u],
+            ),
         };
         mres_ok(r, st)
     })
@@ -2279,9 +2298,14 @@ pub fn action_terminal_to_term(
                     )
                 }
                 TKind::NestedBC => return macro_unreachable(st),
-                TKind::NestedPR => bind_y("DoResultPR.«pure»", "DoResultPR.pure"),
-                TKind::NestedSBC => bind_y("DoResultSBC.«pureReturn»", "DoResultSBC.pureReturn"),
-                TKind::NestedPRBC => bind_y("DoResultPRBC.«pure»", "DoResultPRBC.pure"),
+                TKind::NestedPR => bind_y("Legacy.DoResultPR.«pure»", "Legacy.DoResultPR.pure"),
+                TKind::NestedSBC => bind_y(
+                    "Legacy.DoResultSBC.«pureReturn»",
+                    "Legacy.DoResultSBC.pureReturn",
+                ),
+                TKind::NestedPRBC => {
+                    bind_y("Legacy.DoResultPRBC.«pure»", "Legacy.DoResultPRBC.pure")
+                }
             };
             mres_ok(r, st)
         })
