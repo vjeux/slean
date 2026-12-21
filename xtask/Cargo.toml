@@ -33,6 +33,7 @@ lean-abi = { path = "../engines/lean-abi" }
 # `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar
 # crate elan itself unpacks them with, and their SHA-256 checksums.
 tar = { workspace = true }
+zstd = { workspace = true }
 sha2 = { workspace = true }
 memchr = { workspace = true }
 # `cargo xtask dead-code`: items located in their sources by the positions rustc reports.

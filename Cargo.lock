@@ -1827,6 +1827,7 @@ dependencies = [
  "syn",
  "tar",
  "wait4",
+ "zstd",
 ]
 
 [[package]]
