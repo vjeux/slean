@@ -706,8 +706,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
         };
+        // Only `induct`'s own recursor (`r.all == [induct]`) determines whether `induct` is
+        // large-eliminating; an auxiliary recursor of a nested inductive carries the outer
+        // inductive's universe parameters even when it eliminates only into `Prop`.
         let large = match self.decl(induct) {
-            Some(ConstantInfo::Induct(v)) => r.cval.level_params.len() > v.cval.level_params.len(),
+            Some(ConstantInfo::Induct(v)) => {
+                r.all.len() == 1
+                    && r.all[0] == induct
+                    && r.cval.level_params.len() > v.cval.level_params.len()
+            }
             _ => false,
         };
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
