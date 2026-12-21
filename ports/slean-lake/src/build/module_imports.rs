@@ -4006,6 +4006,11 @@ fn elab_run_compile_core(
             // path is saved for the package's other checkouts.
             if crate::build::common::artifact_cache_configured(jm, &p).is_none()
                 && crate::build::path_free::enabled()
+                && crate::build::path_free::cache_writable(std::path::Path::new(
+                    lean_types::init::system::file_path::FilePath::from_obj(jm.lake_cache())
+                        .to_string()
+                        .as_str(),
+                ))
                 && let Some(reads) = crate::build::path_free::shareable(jm, m, presetup, pos)
             {
                 let restore = crate::build::common::restore_all_artifacts(jm, &p);
