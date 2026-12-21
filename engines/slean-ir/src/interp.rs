@@ -2896,22 +2896,37 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
                     }
                     Some(e)
                 }
-                None => {
-                    // spec 044 FR33: the declaration is the closure's own number (`closure_decl`),
-                    // asked of each environment without a lookup that raises where it is missing:
-                    // `stub_code` raised `unknown declaration` at the first environment lacking it.
+                None if abi::lean_is_scalar(d) => {
+                    // spec 044 FR33: a declaration number (the default `closure_decl`), asked of
+                    // each environment without a lookup that raises where it is missing: `stub_code`
+                    // raised `unknown declaration` at the first environment lacking it.
                     let f = abi::lean_unbox(d) as FnId;
                     if !cur.is_null() && holds(&*(*cur).env, f) {
                         return run(&*cur);
                     }
                     holder_of(f).map(|e| e as Arc<dyn Env>)
                 }
+                None => {
+                    // A declaration object (`closure_decl` of an environment over Lean's objects),
+                    // which such an environment's `stub_code` decodes without a lookup: its number
+                    // is no unboxing of the object (a toolchain's library build panicked on one).
+                    if !cur.is_null() && holds(&*(*cur).env, (*cur).env.stub_code(d).id) {
+                        return run(&*cur);
+                    }
+                    session_env()
+                        .into_iter()
+                        .chain(recorded_session_envs())
+                        .find(|e| holds(&**e, e.stub_code(d).id))
+                        .map(|e| e as Arc<dyn Env>)
+                }
             };
             let Some(env) = env else {
-                log_no_holder(
-                    "a stub closure whose session ended",
-                    abi::lean_unbox(d) as FnId,
-                );
+                if abi::lean_is_scalar(d) {
+                    log_no_holder(
+                        "a stub closure whose session ended",
+                        abi::lean_unbox(d) as FnId,
+                    );
+                }
                 throw("(interpreter) a closure's environment ended with its session");
             };
             let decl = env.stub_code(d).id;
@@ -3065,12 +3080,15 @@ mod session_stub_tests {
 
     /// An environment whose environment and options objects are two objects of the test, holding
     /// references to them when `owning` (its shared copy); its declarations, every one or those
-    /// whose names begin with `only`, take one parameter and return it.
+    /// whose names begin with `only`, take one parameter and return it. With `decl_objects`, its
+    /// stub closures hold a declaration object (a constructor of the declaration's number), as an
+    /// environment over Lean's objects holds its `Decl`, rather than the boxed number.
     struct ObjEnv {
         env: usize,
         opts: usize,
         owning: bool,
         only: Option<&'static str>,
+        decl_objects: bool,
     }
 
     impl Drop for ObjEnv {
@@ -3145,6 +3163,32 @@ mod session_stub_tests {
             }
             (self.env as Obj, self.opts as Obj)
         }
+        fn closure_decl(&self, code: &Code) -> Obj {
+            if !self.decl_objects {
+                return abi::lean_box(code.id as usize);
+            }
+            // SAFETY: a fresh constructor of one field, the closure's reference.
+            unsafe {
+                let o = abi::lean_alloc_ctor(0, 1, 0);
+                abi::lean_ctor_set(o, 0, abi::lean_box(code.id as usize));
+                o
+            }
+        }
+        unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+            let n = if self.decl_objects {
+                // SAFETY: a declaration object `closure_decl` made, alive while the closure is.
+                unsafe { abi::lean_ctor_get(o, 0) }
+            } else {
+                o
+            };
+            let f = abi::lean_unbox(n) as FnId;
+            self.code(f).unwrap_or_else(|| {
+                throw(format!(
+                    "(interpreter) unknown declaration '{}'",
+                    name_of(f).display_cpp()
+                ))
+            })
+        }
         fn shared(&self) -> Option<Arc<SharedEnv>> {
             // SAFETY: the copy's own references.
             unsafe {
@@ -3156,6 +3200,7 @@ mod session_stub_tests {
                 opts: self.opts,
                 owning: true,
                 only: self.only,
+                decl_objects: self.decl_objects,
             }))
         }
     }
@@ -3178,6 +3223,7 @@ mod session_stub_tests {
                 opts: o as usize,
                 owning: false,
                 only: None,
+                decl_objects: false,
             });
             let i = Interp::new(env.clone());
             let f = intern(&Name::from_dotted("fr32SessionStub.unary"));
@@ -3233,12 +3279,14 @@ mod session_stub_tests {
                 opts: o as usize,
                 owning: false,
                 only: Some("fr33Holder."),
+                decl_objects: false,
             });
             let caller = Arc::new(ObjEnv {
                 env: e2 as usize,
                 opts: o2 as usize,
                 owning: false,
                 only: Some("fr33Nothing."),
+                decl_objects: false,
             });
             let i = Interp::new(holder.clone());
             let f = intern(&Name::from_dotted("fr33Holder.unary"));
@@ -3258,6 +3306,47 @@ mod session_stub_tests {
             for x in [e, o, e2, o2] {
                 abi::lean_dec(x);
             }
+        }
+    }
+
+    /// spec 044 FR33: a stub closure whose session ended, holding a declaration object (an
+    /// environment over Lean's objects: Lake's in-process builds), runs on the caller's
+    /// interpreter, which decodes the object: its number taken by unboxing the object was past
+    /// every declaration, and `name_of` panicked (a toolchain's build of Lean's library aborted).
+    #[test]
+    fn a_stub_closure_holding_a_declaration_object_runs_after_its_session() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        abi::set_session_hooks(abi::SessionHooks { id: session, hold });
+        // SAFETY: fresh objects standing for an environment and its options, and a stub closure
+        // of an interpreter over them, applied to an owned argument.
+        unsafe {
+            let (e, o) = (abi::lean_alloc_ctor(0, 0, 0), abi::lean_alloc_ctor(0, 0, 0));
+            let env = Arc::new(ObjEnv {
+                env: e as usize,
+                opts: o as usize,
+                owning: false,
+                only: Some("fr33Object."),
+                decl_objects: true,
+            });
+            let i = Interp::new(env.clone());
+            let f = intern(&Name::from_dotted("fr33Object.unary"));
+            let (code, _) = i.slot(f).unwrap();
+            SESSION.with(|s| s.set(11));
+            let c = i.stub_closure(code, &mut []);
+            assert!(
+                !abi::lean_is_scalar(abi::lean_closure_get(c, 2)),
+                "a declaration object"
+            );
+            forget_session(11);
+            SESSION.with(|s| s.set(0));
+            let r = catch(|| {
+                with_interpreter(env.clone(), None, |j| j.apply(c, &mut [abi::lean_box(5)]))
+            });
+            assert_eq!(r, Ok(abi::lean_box(5)), "the caller's interpreter ran it");
+            abi::lean_dec(c);
+            abi::lean_dec(e);
+            abi::lean_dec(o);
         }
     }
 }
