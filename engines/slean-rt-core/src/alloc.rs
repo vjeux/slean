@@ -2057,14 +2057,17 @@ pub struct HeapStats {
 /// spec 010 FR34: the live blocks of a mostly free heap (`SLEAN_LOG=heap-survivors`): what keeps
 /// its pages resident once most of their blocks are free, by object kind (a Lean object's tag,
 /// field count and reference count class: `st`, `mt` or persistent `p`; a Rust allocation this
-/// heap serves reads as some kind too) and block size, the most bytes first.
+/// heap serves reads as some kind too) and block size, with the free bytes each kind keeps
+/// resident in the sparse pages it is found in (pages under an eighth live: each of their free
+/// bytes shared among their live blocks), the most of those first.
 #[derive(Clone, Debug, Default)]
 pub struct Survivors {
     pub tid: usize,
     pub live: usize,
     pub resident: usize,
-    /// (kind, block size, blocks, bytes), at most [`SURVIVOR_KINDS`].
-    pub kinds: Vec<(String, u32, usize, usize)>,
+    /// (kind, block size, blocks, bytes, free bytes kept in sparse pages), at most
+    /// [`SURVIVOR_KINDS`].
+    pub kinds: Vec<(String, u32, usize, usize, usize)>,
     /// The first strings among them (at most 40 bytes each, at most [`SURVIVOR_STRINGS`]).
     pub strings: Vec<String>,
 }
@@ -2077,7 +2080,7 @@ const SURVIVOR_STRINGS: usize = 8;
 /// mix of before and after), each link checked to be a block of the page before it is followed,
 /// so a list changing under the walk can only miscount; segments are never unmapped (I1).
 fn survivors_of(segs: &[usize], s: &mut Survivors) {
-    let mut kinds: std::collections::HashMap<(String, u32), (usize, usize)> =
+    let mut kinds: std::collections::HashMap<(String, u32), (usize, usize, usize)> =
         std::collections::HashMap::new();
     let mut free: Vec<bool> = Vec::new();
     for &seg in segs {
@@ -2116,6 +2119,13 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                 mark((&raw const (*pg).free).read_volatile() as usize, n);
                 let w = (*pg).thread_free.load(Ordering::Relaxed);
                 mark(tf_head(pg, w) as usize, tf_count(w) as usize);
+                let live = free.iter().filter(|f| !**f).count();
+                // a sparse page's free bytes, shared among its live blocks
+                let kept = if live > 0 && live * 8 < n {
+                    (n - live) * bsize / live
+                } else {
+                    0
+                };
                 for (k, _) in free.iter().enumerate().filter(|(_, f)| !**f) {
                     let o = start + k * bsize;
                     let h = (o as *const u64).read_volatile();
@@ -2147,18 +2157,19 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                         let bytes = core::slice::from_raw_parts((o + 32) as *const u8, len);
                         s.strings.push(String::from_utf8_lossy(bytes).into_owned());
                     }
-                    let e = kinds.entry((kind, bsize as u32)).or_insert((0, 0));
+                    let e = kinds.entry((kind, bsize as u32)).or_insert((0, 0, 0));
                     e.0 += 1;
                     e.1 += bsize;
+                    e.2 += kept;
                 }
             }
         }
     }
     let mut kinds: Vec<_> = kinds
         .into_iter()
-        .map(|((k, z), (n, b))| (k, z, n, b))
+        .map(|((k, z), (n, b, kept))| (k, z, n, b, kept))
         .collect();
-    kinds.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(&b.0)));
+    kinds.sort_by(|a, b| (b.4, b.3).cmp(&(a.4, a.3)).then_with(|| a.0.cmp(&b.0)));
     kinds.truncate(SURVIVOR_KINDS);
     s.kinds = kinds;
 }
@@ -2196,11 +2207,12 @@ impl core::fmt::Display for HeapStats {
                 mib(s.live),
                 mib(s.resident)
             )?;
-            for (kind, size, n, bytes) in &s.kinds {
+            for (kind, size, n, bytes, kept) in &s.kinds {
                 writeln!(
                     f,
-                    "    {kind}, {size} B: {n} blocks, {:.1} MiB",
-                    mib(*bytes)
+                    "    {kind}, {size} B: {n} blocks, {:.1} MiB, keeping {:.1} MiB free in sparse pages",
+                    mib(*bytes),
+                    mib(*kept)
                 )?;
             }
             if !s.strings.is_empty() {
