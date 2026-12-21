@@ -2144,6 +2144,16 @@ pub trait ArenaCtx: ReduceCtx {
     /// The current configuration.
     fn config(&self) -> Config;
 
+    /// `f` in the context `realizeValue` runs its action in (Lean/Meta/Basic.lean): a fresh
+    /// `Meta.Context`, so Lean's default configuration and no custom `canUnfold` predicate.
+    fn with_realize_value_ctx<T>(
+        chk: &mut Checker<'_, Self>,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T {
+        let cfg = chk.ctx.config().with_meta_defaults();
+        Self::with_config(chk, cfg, f)
+    }
+
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
     /// were filled under: they are cleared when it changes).
     fn with_config<T>(

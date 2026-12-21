@@ -72,6 +72,37 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     f: ExprId,
     n: usize,
 ) -> R<std::rc::Rc<[ParamInfo]>> {
+    if realized(chk, f) {
+        if let Some(infos) = chk
+            .ctx
+            .mctx()
+            .fun_info_done
+            .get(&(Transparency::Default, f, n as u32))
+        {
+            return Ok(infos.clone());
+        }
+        return C::with_realize_value_ctx(chk, |chk| fun_info_here(chk, f, n));
+    }
+    fun_info_here(chk, f, n)
+}
+
+/// Whether `checkFunInfoCache` has `realizeValue` compute `f`'s information: a constant without
+/// universe metavariables whose realizations are enabled. `realizeValue` runs the computation in
+/// a fresh `Meta.Context` ([`ArenaCtx::with_realize_value_ctx`]), whatever the caller's
+/// transparency or `canUnfold` predicate (`withCanUnfoldPred`), and every caller reads its answer.
+fn realized<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> bool {
+    match chk.st.expr_view(f) {
+        ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
+        _ => false,
+    }
+}
+
+/// [`fun_info`] in the context its answer is worked out in.
+fn fun_info_here<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+) -> R<std::rc::Rc<[ParamInfo]>> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
         // Worked out without names: the engine's memo keeps it from question to question, and
         // the names a question takes must not depend on what the memo kept (spec 001 DEC-9).
@@ -80,12 +111,8 @@ pub(crate) fn fun_info<C: ArenaCtx>(
         chk.ctx.mctx_mut().silent -= 1;
         return r;
     }
-    let realized = match chk.st.expr_view(f) {
-        ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
-        _ => false,
-    };
     let lkey = (chk.ctx.lean_config_key(), f, n as u32);
-    if !realized
+    if !realized(chk, f)
         && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
         && !C::lean_fun_info_cached(chk, f, n)
     {
@@ -117,15 +144,31 @@ pub(crate) fn full_fun_info<C: ArenaCtx>(
     f: ExprId,
     n: usize,
 ) -> R<std::rc::Rc<FullFunInfo>> {
+    if realized(chk, f) {
+        if let Some(full) =
+            chk.ctx
+                .mctx()
+                .full_fun_info_done
+                .get(&(Transparency::Default, f, n as u32))
+        {
+            return Ok(full.clone());
+        }
+        return C::with_realize_value_ctx(chk, |chk| full_fun_info_here(chk, f, n));
+    }
+    full_fun_info_here(chk, f, n)
+}
+
+/// [`full_fun_info`] in the context its answer is worked out in.
+fn full_fun_info_here<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+) -> R<std::rc::Rc<FullFunInfo>> {
     let mut cfg = chk.ctx.config();
     let key = (cfg.transparency, f, n as u32);
     let names = chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && {
-        let realized = match chk.st.expr_view(f) {
-            ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
-            _ => false,
-        };
         let lkey = (chk.ctx.lean_config_key(), f, n as u32);
-        !realized
+        !realized(chk, f)
             && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
             && !C::lean_fun_info_cached(chk, f, n)
     };

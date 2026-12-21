@@ -2120,18 +2120,6 @@ fn run(
         methods.well_behaved_discharge()
     };
     let m = sm.meta_m();
-    // A call under a custom `canUnfold` predicate (`withCanUnfoldPred`) is left to the port of
-    // Lean's simp: answered natively, it numbers a declaration's auxiliary theorems otherwise than
-    // Lean does (Mathlib's Data.List.MinMax).
-    {
-        use lean_types::lean::meta::basic::ContextApi as _;
-        if m.context().custom_can_unfold_predicate_q().get().is_some() {
-            if slean_base::debug("simp-native-stats") {
-                skip("a custom canUnfold");
-            }
-            return Ok(Ran::Answer(None));
-        }
-    }
     let mut cfg = simp_config(ctx.config());
     // The call's context where its caller moved it ([`slean_meta_arena::simp::Simp::enter`]):
     // `discharge?'` reads the context's own `maxDischargeDepth`.
@@ -2523,6 +2511,16 @@ fn run(
                 };
                 if let Some(a) = after {
                     reentry.set_states(a);
+                }
+                // A custom `canUnfold` predicate (`withCanUnfoldPred`), which the engine's
+                // reductions ask as Meta's do, threw: Meta's run meets the same exception.
+                if chk
+                    .ctx
+                    .custom_can_unfold
+                    .as_ref()
+                    .is_some_and(|cu| cu.error.borrow_mut().take().is_some())
+                {
+                    return Out::Declined("a custom canUnfold threw".to_string());
                 }
                 let native_ns = t0.elapsed().as_nanos() as u64;
                 let (res, (r, rid, pid)) = match (res, meta) {

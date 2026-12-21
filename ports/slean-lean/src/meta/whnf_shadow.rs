@@ -641,6 +641,30 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         c
     }
 
+    fn with_realize_value_ctx<T>(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+    ) -> T {
+        // No custom predicate (`customCanUnfoldPredicate?`), nor `canUnfoldAtMatcher`
+        // (`canUnfoldPredicateConfig` is a field of the default configuration).
+        let custom = chk.ctx.custom_can_unfold.take();
+        let cfg = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx).with_meta_defaults();
+        let r = if chk.ctx.at_matcher {
+            let ko = cache_key(&chk.ctx);
+            chk.ctx.at_matcher = false;
+            let kc = cache_key(&chk.ctx);
+            switch_caches(chk, ko, kc);
+            let r = Self::with_config(chk, cfg, f);
+            chk.ctx.at_matcher = true;
+            switch_caches(chk, kc, ko);
+            r
+        } else {
+            Self::with_config(chk, cfg, f)
+        };
+        chk.ctx.custom_can_unfold = custom;
+        r
+    }
+
     fn with_config<T>(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         cfg: slean_meta_arena::Config,
