@@ -314,7 +314,8 @@ pub struct ElabInfoRecord {
     /// commit, as `elabAnonymousCtor` makes it.
     pub expansion: bool,
     /// A node Lean does not make (`binrel%` elaborated by `elabBinRelCore`'s default path, with
-    /// no operator tree node): its children belong to its parent.
+    /// no operator tree node): its children belong to its parent. With [`Self::head`], an
+    /// operator's head: only its completion leaf (`resolveId?`).
     pub transparent: bool,
 }
 
@@ -682,6 +683,26 @@ impl ElabState {
                 head: false,
                 expansion: false,
                 transparent: false,
+            });
+        }
+    }
+
+    /// An operator's head identifier (`binop% f …`), which `resolveId?` resolves: its
+    /// `CompletionInfo.id` only, first in the tree's node (a [`ElabInfoRecord::head`] that is
+    /// [`ElabInfoRecord::transparent`]).
+    pub(crate) fn record_op_head(&mut self, info_idx: u32, expr: ExprId) {
+        if self.record_info && info_idx != NO_INFO {
+            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
+            self.infos.push(ElabInfoRecord {
+                info_idx,
+                parent,
+                expr,
+                expected_ty: None,
+                scope: self.scope,
+                binder: false,
+                head: true,
+                expansion: false,
+                transparent: true,
             });
         }
     }
@@ -1338,14 +1359,7 @@ fn elab_term_inner<C: ArenaCtx>(
             // ([`synthesize_pending_not_owned`]).
             let root = !std::mem::take(&mut es.op_child);
             let outer_owned = root.then(|| std::mem::take(&mut es.tree_owned));
-            // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
-            let f_expr = match &**f {
-                ElabTerm::FVar { id, .. } => *id,
-                ElabTerm::Const { name, levels, .. } => {
-                    elab_const_head_elab(chk, *name, levels.as_deref())?
-                }
-                other => elab_term_go(chk, es, other, None)?,
-            };
+            let f_expr = elab_op_head(chk, es, f)?;
             // `analyze`'s `(← instantiateMVars expectedType).cleanupAnnotations`.
             let unwrap_concrete =
                 |chk: &mut Checker<'_, C>, es: &ElabState, ty: ExprId| -> Option<ExprId> {
@@ -1444,14 +1458,7 @@ fn elab_term_inner<C: ArenaCtx>(
             rhs,
             info_idx,
         } => {
-            // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
-            let f_expr = match &**f {
-                ElabTerm::FVar { id, .. } => *id,
-                ElabTerm::Const { name, levels, .. } => {
-                    elab_const_head_elab(chk, *name, levels.as_deref())?
-                }
-                other => elab_term_go(chk, es, other, None)?,
-            };
+            let f_expr = elab_op_head(chk, es, f)?;
             // `elabBinRelCore` runs under `withSynthesizeLight`: the instances its operands leave
             // pending (literals' and applications') are synthesized at its end.
             // `withSynthesizeLight`'s scope: the instances pending before it are set aside.
@@ -1562,14 +1569,7 @@ fn elab_term_inner<C: ArenaCtx>(
             // The tree's root ([`synthesize_pending_not_owned`]).
             let root = !std::mem::take(&mut es.op_child);
             let outer_owned = root.then(|| std::mem::take(&mut es.tree_owned));
-            // `Op.toTree`'s `resolveId?` records no `TermInfo` for the operator.
-            let f_expr = match &**f {
-                ElabTerm::FVar { id, .. } => *id,
-                ElabTerm::Const { name, levels, .. } => {
-                    elab_const_head_elab(chk, *name, levels.as_deref())?
-                }
-                other => elab_term_go(chk, es, other, None)?,
-            };
+            let f_expr = elab_op_head(chk, es, f)?;
             // `Op.elabOp` on `unop% f arg` (src/Lean/Elab/Extra.lean): the operand elaborated as a
             // leaf, without the expected type (`toTree`, the literals as `binop%`'s here, their
             // instances left pending: [`elab_binop_operand`]); `analyze` compares the expected type
@@ -1781,6 +1781,26 @@ fn elab_op_operand<C: ArenaCtx>(
 }
 
 /// Whether `Op.toTree`'s `go` takes `t` into the tree it is in (`binop%`, `unop%`, parenthesized).
+/// `Op.toTree`'s `resolveId? f`: the operator's head, with its `CompletionInfo.id` and no
+/// `TermInfo` ([`ElabState::record_op_head`]).
+fn elab_op_head<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    f: &ElabTerm,
+) -> R<ExprId> {
+    let e = match f {
+        ElabTerm::FVar { id, .. } => *id,
+        ElabTerm::Const { name, levels, .. } => {
+            elab_const_head_elab(chk, *name, levels.as_deref())?
+        }
+        other => elab_term_go(chk, es, other, None)?,
+    };
+    if let ElabTerm::FVar { info_idx, .. } | ElabTerm::Const { info_idx, .. } = f {
+        es.record_op_head(*info_idx, e);
+    }
+    Ok(e)
+}
+
 fn is_op_tree_node(t: &ElabTerm) -> bool {
     match t {
         ElabTerm::BinOp { .. } | ElabTerm::UnOp { .. } => true,

@@ -922,6 +922,26 @@ impl Lowered {
             let attr =
                 crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
             let completions = !crate::elab::info_tree::batch::elide_lsp_only_leaves();
+            let completion_id = |stx: &Syntax, scope: u32, expected: &Option<Expr>| {
+                use lean_types::lean::elab::info_tree::types::{
+                    CompletionInfo, CompletionInfoApi as _,
+                };
+                let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
+                let expected = match expected {
+                    Some(t) => LOption::some(t.clone()),
+                    None => LOption::none(),
+                };
+                InfoTree::node(
+                    Info::of_completion_info(CompletionInfo::id(
+                        stx.clone(),
+                        id,
+                        false,
+                        scope_lctx(scope).unwrap_or_else(|| local_ctx.clone()),
+                        expected,
+                    )),
+                    ::lean_obj::retype(crate::data::data::persistent_array::empty()),
+                )
+            };
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
@@ -934,6 +954,10 @@ impl Lowered {
                         &mut roots
                     };
                     siblings.extend(my_children);
+                    // An operator's head (`resolveId?`): its completion leaf only.
+                    let head_stx = lctx.info_stxs.get(info_idx as usize);
+                    let op_head = head_stx.filter(|_| info.head && completions);
+                    siblings.extend(op_head.map(|stx| completion_id(stx, info.scope, &None)));
                     continue;
                 }
                 my_children.reverse();
@@ -1050,26 +1074,7 @@ impl Lowered {
                     .then_some(node_stx.as_ref())
                     .flatten()
                     .filter(|stx| matches!(stx.view(), SyntaxView::Ident { .. }))
-                    .map(|stx| {
-                        use lean_types::lean::elab::info_tree::types::{
-                            CompletionInfo, CompletionInfoApi as _,
-                        };
-                        let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
-                        let expected = match &info.expected {
-                            Some(t) => LOption::some(t.clone()),
-                            None => LOption::none(),
-                        };
-                        InfoTree::node(
-                            Info::of_completion_info(CompletionInfo::id(
-                                stx.clone(),
-                                id,
-                                false,
-                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
-                                expected,
-                            )),
-                            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
-                        )
-                    });
+                    .map(|stx| completion_id(stx, info.scope, &info.expected));
                 if let Some(tree) = tree_opt {
                     let siblings = if parent != u32::MAX && (parent as usize) < i {
                         &mut children[parent as usize]
