@@ -278,6 +278,39 @@ fn missing_sweep_commits(commits: &[(String, String, bool)]) -> Vec<String> {
         .collect()
 }
 
+/// spec 035 FR35: the directories whose bug fixes say whether they fix soundness.
+const SOUNDNESS_DIRS: [&str; 2] = ["engines/slean-kernel/", "ports/slean-kernel-lean/"];
+
+/// Whether a commit changing `files` (one path per line) changes the kernel crates (spec 035
+/// FR35).
+fn touches_kernel(files: &str) -> bool {
+    files
+        .lines()
+        .any(|f| SOUNDNESS_DIRS.iter().any(|d| f.starts_with(d)))
+}
+
+/// Returns a diagnostic for each bug-fix commit of the kernel crates in `commits` `(short_sha,
+/// message)` whose message has no `Soundness-Fix:` line (spec 035 FR35: `Soundness-Fix: #N`, the
+/// issue it fixes, or `Soundness-Fix: none`), which the release gate reads to keep every soundness
+/// fix on every released version.
+fn missing_soundness_commits(commits: &[(String, String)]) -> Vec<String> {
+    commits
+        .iter()
+        .filter(|(_, msg)| {
+            is_bug_fix_message(msg)
+                && !msg.lines().any(|l| {
+                    l.trim_start()
+                        .strip_prefix(crate::release_gate::TRAILER)
+                        .is_some_and(|rest| !rest.trim().is_empty())
+                })
+        })
+        .map(|(sha, msg)| {
+            let subject = msg.lines().next().unwrap_or("").trim();
+            format!("{sha}: {}", slean_oracle::slean::truncate(subject, 100))
+        })
+        .collect()
+}
+
 /// spec 004 FR32: this machine's local deny rules, `~/.config/slean/deny-terms.txt`.
 pub fn deny_terms_path() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/slean/deny-terms.txt")
@@ -502,6 +535,7 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
         &["log", "--no-merges", "--format=%h%x1f%B%x1e", &range],
     )?;
     let mut commits = Vec::new();
+    let mut kernel_commits = Vec::new();
     for rec in raw_commits.split('\x1e') {
         let rec = rec.trim_matches(['\n', '\r']);
         if rec.is_empty() {
@@ -515,12 +549,23 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
             &["diff-tree", "--no-commit-id", "--name-only", "-r", sha],
         )?;
         let doc_only = !files.trim().is_empty() && files.lines().all(is_doc_path);
+        if touches_kernel(&files) {
+            kernel_commits.push((sha.to_string(), msg.to_string()));
+        }
         commits.push((sha.to_string(), msg.to_string(), doc_only));
     }
     let missing = missing_sweep_commits(&commits);
     if !missing.is_empty() {
         return Err(format!(
             "submit: refused, nothing pushed: bug-fix commit(s) missing a `Sweep:` line (spec 006 FR14; amend the commit message with `Sweep: <sibling sites audited>`):\n  {}",
+            missing.join("\n  ")
+        ));
+    }
+    // spec 035 FR35: a bug fix of the kernel crates says whether it fixes soundness.
+    let missing = missing_soundness_commits(&kernel_commits);
+    if !missing.is_empty() {
+        return Err(format!(
+            "submit: refused, nothing pushed: kernel bug-fix commit(s) missing a `Soundness-Fix:` line (spec 035 FR35; amend the commit message with `Soundness-Fix: #<issue>` for a soundness fix, which every release must then carry, or `Soundness-Fix: none`):\n  {}",
             missing.join("\n  ")
         ));
     }
@@ -1999,6 +2044,38 @@ mod main_fault_tests {
         );
         assert!(super::deny_hits(&[], diff, names, &["land/x"], "secret_codename_xyz").is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 035 FR35: submit refuses a bug-fix commit of the kernel crates (engines/slean-kernel,
+    /// ports/slean-kernel-lean) without a `Soundness-Fix:` line naming the issue it fixes or
+    /// `none`; other commits need none.
+    #[test]
+    fn kernel_bug_fixes_say_whether_they_fix_soundness() {
+        assert!(super::touches_kernel(
+            "README.md\nengines/slean-kernel/src/tc.rs\n"
+        ));
+        assert!(super::touches_kernel("ports/slean-kernel-lean/src/lib.rs"));
+        assert!(!super::touches_kernel(
+            "engines/slean-kernel-x/src/lib.rs\nREADME.md"
+        ));
+        let c = |msg: &str| vec![("deadbeef".to_string(), msg.to_string())];
+        assert_eq!(
+            super::missing_soundness_commits(&c("slean-kernel: fix a binder\n\nSweep: x\n")).len(),
+            1
+        );
+        assert_eq!(
+            super::missing_soundness_commits(&c("slean-kernel: fix\n\nSoundness-Fix:  \n")).len(),
+            1
+        );
+        assert!(
+            super::missing_soundness_commits(&c("slean-kernel: fix\n\nSoundness-Fix: #30\n"))
+                .is_empty()
+        );
+        assert!(
+            super::missing_soundness_commits(&c("slean-kernel: fix\n\nSoundness-Fix: none\n"))
+                .is_empty()
+        );
+        assert!(super::missing_soundness_commits(&c("slean-kernel: faster binders")).is_empty());
     }
 
     /// spec 006 FR14: submit refuses non-doc bug-fix commits (`fix`/`bug`/`regression`/`crash`/

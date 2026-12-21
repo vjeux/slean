@@ -29,7 +29,8 @@ on:
         required: false
         default: ""
 
-# Read-only: no job writes to the repository or its releases.
+# No job writes to the repository or its releases. The linux job starts the release gate
+# (release-gate.yml, spec 035 FR34) on its verified archive, which takes `actions: write`.
 permissions:
   contents: read
 
@@ -47,6 +48,9 @@ jobs:
     # GitHub's limit is 6 hours: slean's optimized build on a runner's few cores takes most of it,
     # and a Lean version other than 4.36.0 first builds Lean itself (cached per version/compiler).
     timeout-minutes: 355
+    permissions:
+      contents: read
+      actions: write
     env:
       CARGO_INCREMENTAL: 0
       TAG: ${{ inputs.tag }}
@@ -215,6 +219,12 @@ jobs:
           # The archive is zstd already.
           compression-level: 0
           retention-days: 30
+      # spec 035 FR34: the release gate checks this run's verified linux archive (uploaded above;
+      # an artifact is listed as soon as it is uploaded) at this commit.
+      - if: matrix.platform == 'linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-gate.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f tag="$TAG" -f lean_version="$LEAN" -f commit="$(git rev-parse HEAD)" -f run_id="$GITHUB_RUN_ID"
       # spec 035 FR29: the merged PGO profile this run's build made, which a later run's PGO builds
       # can take (`pgo_profile_url`) in place of making their own.
       - if: env.PROFILE == 'pgo' && inputs.pgo_profile_url == ''

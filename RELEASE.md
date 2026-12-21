@@ -96,14 +96,18 @@ If the pack format or core changed, build and publish each channel's packs in pa
 
 ## Stage 3 — Download, Final Verify & Publish (~15 min)
 
-Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`):
+Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`), and only from a gated commit (`spec 035 DEC-19`). `release publish --finalize` refuses a version unless, at its release commit:
+- **the release gate passed (`FR34`):** the linux job of its `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. That run's `slean-gate-<tag>` verdict must hold every check: `cargo test` of `slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-olean` and `slean-pack`; stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; and `oracle lean-tests --landing-gate --full-corpus` in four parts, every item passing or declined for a standing or documented reason. `cargo xtask release gate` runs any of them locally.
+- **every soundness fix of main is there (`FR35`):** each commit with a `Soundness-Fix: <id>` trailer, plus the fixes listed in `xtask/src/release_gate.rs`'s `SEEDED`, which landed before the trailer. Cherry-picks keep the trailer. A fix that does not apply to a version is marked on its branch by a commit with `Soundness-Fix-Inapplicable: <id> <why>`. `release cut` refuses the same way before any build starts.
+- **the notes claim only what the commit fixes (`FR36`):** see step 0.
+- **post-merge CI passed (`FR37`):** a green `ci.yml` run, which `release cut` starts on each version's branch.
 
 0. **Write the release notes (mandatory, `spec 035 FR31`), one file per Lean version.** Every release says what changed since the previous one, in Markdown. Write each version's notes from its own commits, not from `main`'s: a version branch does not carry every commit of `main`, and a release claims only the fixes its commit holds (1.9.0 first shipped `main`'s notes on all five versions and had to correct four of them). Before publishing, check every fix the notes name against that release's commit: its commit subject, or a line it adds.
    ```bash
    git log --oneline "v4.36.0-slean.${PREV}..<release commit>"            # main's version
    git log --oneline "v4.34.1-slean.${PREV}..<its release commit>"         # each other version, from its branch
    ```
-   Group the user-visible changes (speed, memory, fixes, new commands, compatibility) as bullets: these become the release's "What's new". `release ship --notes FILE` and `release publish --draft --notes FILE` put them in the draft, `release publish --tag TAG --notes FILE` replaces them on a draft or a published release, and `--finalize` refuses to publish a draft without them.
+   Group the user-visible changes (speed, memory, fixes, new commands, compatibility) as bullets: these become the release's "What's new". An issue the notes name (`#N`) must be fixed at the release's commit (`spec 035 FR36`): a soundness fix it holds (`FR35`), or an issue one of its commits names. Otherwise its line must say the issue is "not fixed in this release"; `release publish` refuses anything else. `release ship --notes FILE` and `release publish --draft --notes FILE` put them in the draft, `release publish --tag TAG --notes FILE` replaces them on a draft or a published release, and `--finalize` refuses to publish a draft without them.
 1. Download verified artifacts for each version's green `release.yml` run:
    ```bash
    gh run download <run-id> -R vjeux/slean -D "target/release-downloads/v${VER}-slean.${REL}"
