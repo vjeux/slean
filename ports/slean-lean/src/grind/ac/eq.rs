@@ -20,6 +20,7 @@ use crate::grind::handles::{Res, panic_m};
 use crate::m;
 use crate::name;
 use lean_obj::{Nat, Obj, Value};
+use lean_types::List;
 use lean_types::init::grind::ac::{Expr as AcExpr, Seq, SeqApi, SeqView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -33,7 +34,6 @@ use lean_types::lean::meta::tactic::grind::ac::types::{
 };
 use lean_types::monad::{ACM, GoalM};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
 use slean_init::tactics::init::grind::ac as lac;
 use slean_rt::containers::PersistentArrayExt;
 use std::cmp::Ordering;
@@ -992,9 +992,6 @@ pub fn check_struct(
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
-
-#[allow(dead_code)]
-fn _unused(_: LOption<Expr>) {}
 
 fn check_result_of(n: u8) -> lean_types::lean::meta::tactic::grind::check_result::CheckResult {
     use lean_types::lean::meta::tactic::grind::check_result::CheckResult;

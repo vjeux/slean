@@ -39,9 +39,7 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, LinearM, MetaM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-use slean_rt::containers::{
-    PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
-};
+use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 
 name! {
     COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing",
@@ -1442,9 +1440,4 @@ pub fn get_nat_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         s.with_nat_type_id_of(map.into_obj())
     });
     Ok(id)
-}
-
-#[allow(dead_code)]
-fn _unused(_: TreeSet<Nat>) -> bool {
-    TreeSetExt::is_empty(&TreeSet::<Nat>::empty())
 }

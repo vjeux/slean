@@ -22,10 +22,9 @@ use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::grind::e_match::{Choice, ChoiceApi, Context, ContextApi};
+use lean_types::lean::meta::tactic::grind::e_match::{Choice, ChoiceApi, ContextApi};
 use lean_types::lean::meta::tactic::grind::extension::{
-    CnstrRHS, CnstrRHSApi, EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraint,
-    EMatchTheoremConstraintView,
+    CnstrRHS, CnstrRHSApi, EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraintView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean::meta::tactic::grind::types::{TheoremGuard, TheoremGuardApi};
@@ -820,9 +819,6 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
-
-#[allow(dead_code)]
-fn _unused(_: Context, _: EMatchTheoremConstraint) {}
 
 /// `collectConstsWithLevelMVars e` (private): the constants of `e` with universe metavariables,
 /// as `Expr.forEach` meets them (pre-order, function before argument, binder type before body)

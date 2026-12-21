@@ -8,12 +8,13 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{Res, config, core, grind, meta, sym};
+use crate::grind::handles::{Res, config, core, meta, sym};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
 use crate::name;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::e_match::{ContextApi, SearchStateApi};
@@ -22,7 +23,6 @@ use lean_types::lean::meta::tactic::grind::types::{EMatchDiagNode, TheoremGuard}
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{EMatchM, GoalM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
 use slean_rt::containers::hash_map::HashMapExt;
 
 name! {
@@ -241,11 +241,6 @@ pub fn add_new_instance(
     } else {
         add_new_instance_go(m, &thm, proof, prop, generation, &guards, &sources_list)
     }
-}
-
-#[allow(dead_code)]
-fn _unused(_: LOption<Expr>, _: &dyn Fn(&mut MetaM<'_>)) {
-    let _ = grind;
 }
 
 /// `collectLevelMVars {} e |>.result` (`Lean/Util/CollectLevelMVars.lean`): the universe

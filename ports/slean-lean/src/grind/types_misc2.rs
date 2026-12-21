@@ -11,7 +11,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::head_index::{HeadIndex, HeadIndexView};
 use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
@@ -282,9 +282,6 @@ pub fn entry_goal_get_active_match_eq_theorems(
 ) -> Res<LArray<EMatchTheorem>> {
     goal_get_active_match_eq_theorems(m, &goal)
 }
-
-#[allow(dead_code)]
-fn _unused(_: &ExprView<'_>) {}
 
 /// `abstractNestedProofs e` (`Types.lean`): `Meta.abstractNestedProofs e` (cached).
 pub fn grind_abstract_nested_proofs(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {

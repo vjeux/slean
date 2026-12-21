@@ -20,6 +20,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
@@ -30,7 +31,6 @@ use lean_types::lean::meta::tactic::grind::types::{
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
 
 name! {
     EQ = "Eq",
@@ -433,9 +433,6 @@ pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -
     // `solvers_propagate_diseqs` dispatches to v4.37's port (`if_ge_4_37!`).
     solvers_propagate_diseqs(g, lhs, rhs)
 }
-
-#[allow(dead_code)]
-fn _unused(_: List<Expr>, _: ENode) {}
 
 lean_obj::import! {
     /// `Action.andAlso x y`.

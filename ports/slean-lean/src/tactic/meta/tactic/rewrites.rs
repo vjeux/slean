@@ -740,11 +740,6 @@ pub mod exports {
     }
 
     #[allow(dead_code)]
-    fn _unused(e: Exception) -> MetaResult<()> {
-        Err(e)
-    }
-
-    #[allow(dead_code)]
     fn _err(m: &mut MetaM<'_>) -> MetaResult<()> {
         throw_error(m, calls::string_to_message_data(""))
     }

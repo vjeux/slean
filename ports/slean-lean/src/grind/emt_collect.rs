@@ -40,7 +40,7 @@ use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::{List, Option as LOption};
 use slean_rt::containers::hash_set::HashSetExt;
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
@@ -971,9 +971,6 @@ pub fn mk_ematch_theorem_with_kind_q(
         })
     })
 }
-
-#[allow(dead_code)]
-fn _unused(_: Prod<Nat, Nat>, _: HeadIndex) {}
 
 /// `getPatternArgKinds f numArgs` (`NormalizePattern`, EMatchTheorem.lean): how each of the first
 /// `numArgs` arguments of `f` takes part in a pattern.

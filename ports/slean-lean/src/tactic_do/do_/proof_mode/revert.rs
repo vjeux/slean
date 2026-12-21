@@ -21,7 +21,7 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 };
 use crate::tactic_do::util::{
     app_c1, arg, consume_mdata, get_app_fn, is_of_kind, matches_null, meta, mk_app_n,
-    mk_synthetic_opaque, mvar_id_bang, nat, optional_arg,
+    mk_synthetic_opaque, mvar_id_bang, optional_arg,
 };
 use crate::tactic_do_name;
 use lean_obj::LArray;
@@ -29,7 +29,7 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoal, MGoalApi};
-use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
@@ -262,9 +262,4 @@ pub mod exports {
         crate::tactic_do::util::init();
         super::elab_m_revert(t, &stx)
     }
-}
-
-#[allow(dead_code)]
-fn _unused(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Bvar { .. }) && nat(0) == nat(0)
 }

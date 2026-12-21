@@ -890,9 +890,6 @@ pub fn mk_expr_eq_seq_proof(m: &mut ACProofM<'_>, e: &AcExpr, c: &EqCnstr) -> Re
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-#[allow(dead_code)]
-fn _unused(_: Context, _: State) {}
-
 macro_rules! prefix_entries {
     ($($(#[$entry_lean:meta])* $entry:ident => $f:ident;)*) => {$(
         /// A theorem-prefix builder's C entry signature.

@@ -8,7 +8,7 @@ use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{LArray, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::local_context::{LocalDeclKind, LocalDeclView};
@@ -257,11 +257,6 @@ pub mod exports {
     ) -> MetaResult<LArray<Expr>> {
         crate::tactic::init_ports();
         super::collect(m, &needle, &mvar_id).map(LArray::from_vec)
-    }
-
-    #[allow(dead_code)]
-    fn _unused(o: Obj) -> Obj {
-        o
     }
 }
 

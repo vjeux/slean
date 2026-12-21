@@ -16,7 +16,7 @@ use crate::grind::handles::Res;
 use crate::grind::internalize::HeadIndexOps;
 use crate::m;
 use crate::name;
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -400,9 +400,6 @@ pub fn main(
         Prod::new(List::from_vec(st.symbols), set),
     ))
 }
-
-#[allow(dead_code)]
-fn _unused(_: LArray<Expr>) {}
 
 /// `NormalizePattern.normalizePattern e` (private): `go e (inSupport := false) (root := true)`.
 pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Expr> {

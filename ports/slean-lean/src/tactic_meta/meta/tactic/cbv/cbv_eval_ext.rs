@@ -13,10 +13,9 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use lean_obj::LArray;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantValApi;
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::simp::theorems::{Theorem, TheoremApi, Theorems};
 use lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{
     CbvEvalEntry, CbvEvalEntryApi, CbvEvalState, CbvEvalStateApi,
@@ -220,16 +219,6 @@ pub fn get_cbv_eval_lemmas(c: &mut CoreM<'_>, target: &Name) -> CoreResult<Optio
     );
     let lemmas = NameMap::<Theorems>::from_obj(s.lemmas().clone());
     Ok(lemmas.get(|a, b| quick_cmp(a, b), target).cloned())
-}
-
-/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
-pub mod exports {
-    use super::*;
-
-    #[allow(dead_code)]
-    fn _unused(e: &Expr) -> bool {
-        matches!(e.view(), ExprView::Bvar { .. }) || e.has_expr_mvar()
-    }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

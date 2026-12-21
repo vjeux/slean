@@ -15,14 +15,6 @@ crate::name! {
     N_CONFIG = "config",
 }
 
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    #[allow(dead_code)]
-    fn _unused(_: Name) {}
-}
-
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 
 fn throw<T>(

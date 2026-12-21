@@ -7,7 +7,7 @@ use crate::meta::basic::MetaOps as _;
 use crate::tactic::runtime::{TacticOps as _, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Obj, Value};
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
 use lean_types::lean::expr::{Expr, FVarId};
@@ -406,7 +406,4 @@ pub mod exports {
     ) -> TacticResult<()> {
         super::log_unnecessary_rwa(t, &initial_state, &r#ref, &replacement)
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: LString) {}
 }

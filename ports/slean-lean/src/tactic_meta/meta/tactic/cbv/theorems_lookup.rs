@@ -5,7 +5,7 @@
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::sym::simp::theorems::mk_theorem_from_decl;
-use lean_obj::{Obj, Value as _};
+use lean_obj::Value as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::EnvExtension;
@@ -137,14 +137,4 @@ pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: &Name) -> MetaResult<
         cache.with_match_theorems(matches.into_obj())
     });
     Ok(thms)
-}
-
-/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
-pub mod exports {
-    use super::*;
-
-    #[allow(dead_code)]
-    fn _unused(o: Obj) -> Obj {
-        o
-    }
 }

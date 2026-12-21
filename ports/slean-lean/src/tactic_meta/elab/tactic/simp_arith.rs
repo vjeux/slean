@@ -4,7 +4,7 @@
 use crate::core::rt::core_m::CoreOps as _;
 use crate::tactic::syntax;
 use lean_obj::{LArray, LString};
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::try_this::{
     Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
@@ -202,7 +202,4 @@ pub mod exports {
     pub fn eval_simp_all_arith_bang(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_all_arith_bang(t, &stx)
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: SourceInfo) {}
 }

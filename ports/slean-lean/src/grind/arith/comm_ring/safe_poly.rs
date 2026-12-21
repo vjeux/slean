@@ -14,7 +14,7 @@ use crate::sym::arith::safe_poly as sym_poly;
 use crate::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
-    Mon, MonApi, MonView, Poly, PolyApi, PolyView, Power, PowerApi,
+    Mon, MonApi, MonView, Poly, PolyApi, PolyView, PowerApi,
 };
 use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
 use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
@@ -295,9 +295,6 @@ pub fn poly_simp_m_q(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<LOption<Sim
         check_coeff,
     )?))
 }
-
-#[allow(dead_code)]
-fn _unused(_: Power) {}
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 

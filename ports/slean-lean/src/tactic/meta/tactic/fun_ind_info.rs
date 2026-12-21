@@ -2,9 +2,7 @@
 //! induction and cases principles, and the information recorded about them.
 
 use crate::meta::imports::MetaResult;
-use crate::tactic::calls;
 use crate::tactic::names;
-use lean_obj::Obj;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo;
@@ -214,11 +212,5 @@ pub mod exports {
                 None => lean_types::Option::none(),
             },
         )
-    }
-
-    #[allow(dead_code)]
-    fn _unused(o: Obj) -> Obj {
-        let _ = calls::nat_to_usize;
-        o
     }
 }
