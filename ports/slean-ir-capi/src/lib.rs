@@ -1025,43 +1025,15 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {
-        // spec 047 FR1: from the type of `f`'s constant ([`LeanEnv::kernel_constant`]); FR10: its
-        // purity, from its code and its callees'.
+        // spec 047 FR1: from the type of `f`'s constant ([`LeanEnv::kernel_constant`]).
         let arity = slean_ir::jit::JitEnv::decl(self, f)?.params().len();
-        let kernel = (|| {
-            let ci = self.kernel_constant(f)?;
-            let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
-            let mut dec = Decoder::new();
-            slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
-                .ok()
-                .flatten()
-        })();
-        let pure = slean_ir::facts::is_pure(self, f, &mut Default::default());
-        let mut d = match (kernel, pure) {
-            (Some(d), _) => d,
-            (None, true) => slean_ir::facts::DeclFacts::none(arity),
-            (None, false) => return None,
-        };
-        d.pure = pure;
-        Some(Arc::new(d))
-    }
-}
-
-impl slean_ir::facts::Callees for LeanEnv<SharedObjs> {
-    fn ir(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
-        slean_ir::jit::JitEnv::decl(self, f)
-    }
-
-    fn safe_def(&self, f: &Name) -> bool {
-        self.kernel_constant(f)
-            .is_some_and(|ci| slean_ir::facts::is_safe_def(LiveObj(raw(&ci))).unwrap_or(false))
-    }
-
-    fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>> {
         let ci = self.kernel_constant(f)?;
         let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
         let mut dec = Decoder::new();
-        slean_ir::facts::type_binders(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity).ok()
+        slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
+            .ok()
+            .flatten()
+            .map(Arc::new)
     }
 }
 

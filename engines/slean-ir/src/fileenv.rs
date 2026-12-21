@@ -461,7 +461,7 @@ impl Module {
             Olean::Open(_) => None,
             // A module of the module system exports only some definitions' values in its
             // `.olean` (the others as opaque); its `.olean.private` part holds every constant
-            // as declared (spec 047 FR10 reads `DefinitionVal.safety`).
+            // as declared.
             Olean::Path(p) => Some(Image::open_module(p).map_err(err(p))?),
         };
         let o = match (&opened, &self.olean) {
@@ -497,30 +497,6 @@ impl Module {
             })
         })?;
         Ok(r.flatten())
-    }
-
-    /// spec 047 FR10: whether the module's constant `f` is a safe definition.
-    fn safe_def(&self, f: &Name) -> Result<bool, String> {
-        if let Olean::Pack(src, _) = &self.olean {
-            return src.safe_def(f);
-        }
-        Ok(self
-            .with_constant(f, |ci| crate::facts::is_safe_def(ci))?
-            .unwrap_or(false))
-    }
-
-    /// spec 047 FR10: which of the module's constant `f`'s first `arity` binders are types or
-    /// type formers.
-    fn type_binders(&self, f: &Name, arity: usize) -> Result<Option<Vec<bool>>, String> {
-        if let Olean::Pack(src, _) = &self.olean {
-            return src.type_binders(f, arity);
-        }
-        self.with_constant(f, |ci| {
-            let mut dec = Decoder::new();
-            crate::facts::constant_type(ci).and_then(|ty| {
-                crate::facts::type_binders(&mut crate::facts::Objs::new(&mut dec), ty, arity)
-            })
-        })
     }
 
     /// `k` of the `ConstantInfo` of the module's constant `f` in its `.olean`; `None` without one.
@@ -649,8 +625,6 @@ pub struct FileEnv {
     codes: RwLock<FxMap<FnId, Option<Arc<Code>>>>,
     /// spec 047 FR1: the declarations' kernel type facts, as asked for.
     facts: RwLock<FxMap<Name, Option<Arc<DeclFacts>>>>,
-    /// spec 047 FR10: the declarations known pure or not.
-    purity: std::sync::Mutex<FxMap<Name, bool>>,
     /// The declarations decoded so far: the compiler and the facts read each callee's many times.
     decoded: RwLock<FxMap<Name, Option<Arc<Decl>>>>,
     reg: OnceLock<usize>,
@@ -834,7 +808,6 @@ impl FileEnv {
             codes: RwLock::new(FxMap::default()),
             facts: RwLock::new(FxMap::default()),
             decoded: RwLock::new(FxMap::default()),
-            purity: std::sync::Mutex::new(FxMap::default()),
             reg: OnceLock::new(),
             me: OnceLock::new(),
             packs: FxMap::default(),
@@ -1289,33 +1262,14 @@ impl crate::jit::JitEnv for FileEnv {
                 .params()
                 .len();
             // An `.olean` that cannot be read gives no facts: they only ever speed code up.
-            let kernel = self.mods[m].kernel_facts(f, arity).ok().flatten();
-            let pure = crate::facts::is_pure(self, f, &mut self.purity.lock().unwrap());
-            let mut d = match (kernel, pure) {
-                (Some(d), _) => d,
-                (None, true) => DeclFacts::none(arity),
-                (None, false) => return None,
-            };
-            d.pure = pure;
-            Some(Arc::new(d))
+            self.mods[m]
+                .kernel_facts(f, arity)
+                .ok()
+                .flatten()
+                .map(Arc::new)
         });
         self.facts.write().unwrap().insert(f.clone(), x.clone());
         x
-    }
-}
-
-impl crate::facts::Callees for FileEnv {
-    fn ir(&self, f: &Name) -> Option<Arc<Decl>> {
-        crate::jit::JitEnv::decl(self, f)
-    }
-
-    fn safe_def(&self, f: &Name) -> bool {
-        self.module_of(f)
-            .is_some_and(|m| m.safe_def(f).unwrap_or(false))
-    }
-
-    fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>> {
-        self.module_of(f)?.type_binders(f, arity).ok().flatten()
     }
 }
 
@@ -1439,11 +1393,7 @@ mod tests {
         let path = d.join("Basic.slean");
         std::fs::write(&path, bytes).unwrap();
         let src = PackSrc::open(&path).unwrap();
-        let kernel = DeclFacts {
-            pure: false,
-            ..(*facts).clone()
-        };
-        assert_eq!(src.kernel_facts(&add, 3).unwrap(), Some(kernel));
+        assert_eq!(src.kernel_facts(&add, 3).unwrap(), Some((*facts).clone()));
         // Every declaration of the module: the same facts from the pack, instance binders
         // included.
         let mut insts = 0;
@@ -1451,50 +1401,13 @@ mod tests {
             let Some(d) = crate::jit::JitEnv::decl(&env, n) else {
                 continue;
             };
-            // The kernel type's facts (purity comes from the code, FR10).
-            let from_olean = env.facts(n).and_then(|f| {
-                let mut f = (*f).clone();
-                f.pure = false;
-                f.is_informative().then_some(f)
-            });
+            let from_olean = env.facts(n).map(|f| (*f).clone());
             let from_pack = src.kernel_facts(n, d.params().len()).unwrap();
             assert_eq!(from_olean, from_pack, "{n}");
             insts += from_pack.map_or(0, |f| f.insts.iter().filter(|i| **i).count());
         }
         assert!(insts > 0, "some declaration takes an instance");
         let _ = std::fs::remove_dir_all(&d);
-
-        // spec 047 FR10: `Fin.add` (`Nat.add`, `Nat.mod`) is pure; `List.head!`, which panics on
-        // an empty list, is not.
-        assert!(facts.pure, "Fin.add is pure");
-        let aux = Name::from_dotted("Init.Data.List.BasicAux");
-        let env =
-            FileEnv::open_modules(std::slice::from_ref(&aux), std::slice::from_ref(&lib)).unwrap();
-        assert!(env.facts(&add).is_some_and(|f| f.pure));
-        let head = Name::from_dotted("List.head!");
-        assert!(
-            !env.facts(&head).is_some_and(|f| f.pure),
-            "List.head! panics"
-        );
-        // `List.head l h` takes a proof that `l` is not empty: its code is a bare projection.
-        let basic = Name::from_dotted("Init.Data.List.Basic");
-        let sci = Name::from_dotted("Init.Data.OfScientific");
-        let env = FileEnv::open_modules(&[basic, sci], std::slice::from_ref(&lib)).unwrap();
-        let head = Name::from_dotted("List.head");
-        assert!(
-            crate::jit::JitEnv::decl(&env, &head).is_some(),
-            "List.head is compiled"
-        );
-        assert!(
-            !env.facts(&head).is_some_and(|f| f.pure),
-            "List.head takes a proof"
-        );
-        // `Float.ofScientific m s e` takes none; its code reads a table at an index it proved.
-        let of_sci = Name::from_dotted("Float.ofScientific");
-        assert!(
-            env.facts(&of_sci).is_some_and(|f| f.pure),
-            "Float.ofScientific is pure"
-        );
     }
 
     /// spec 035 FR10: environments of one process open at the same time share a module's image
