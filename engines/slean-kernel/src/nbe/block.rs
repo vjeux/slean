@@ -712,7 +712,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
             s.begin(lparams);
             // spec 014 DEC-21: the term's value is checked.
             let v = s.vk.eval(ab, s.env, Sub::ID)?;
-            s.vk.check_v(v).map(|_| ())
+            s.vk.with_every_local(|vk| vk.check_v(v).map(|_| ()))
         })
     }
 
@@ -781,6 +781,11 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
             .iter()
             .filter_map(|&f| self.fvar_index(f).map(|i| i as u32))
             .collect();
+    }
+
+    /// How many free variables the exceptions' local context holds.
+    pub(crate) fn ambient_len(&self) -> usize {
+        self.ambient.len()
     }
 
     pub(crate) fn push_ambient(&mut self, fvar: ExprId) {

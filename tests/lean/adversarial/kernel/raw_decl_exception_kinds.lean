@@ -2,13 +2,32 @@ import Lean
 /-!
 Adversarial kernel test (spec 006 FR16, spec 014 FR1): raw declarations sent straight to the
 kernel with `Environment.addDeclCore`, no elaborator in between, so every check below is the
-kernel's own. Each line prints the kernel's verdict, accepted or rejected (never its wording).
-The accepted controls are added to the environment, so they are written to this module's
-`.olean` and replayed by `leanchecker`.
+kernel's own. Each line prints the kernel's verdict and the constructor of its exception (never
+its wording). The accepted controls are added to the environment, so they are written to this
+module's `.olean` and replayed by `leanchecker`.
 -/
 open Lean
 
 namespace Adv.Raw
+
+def kind : Kernel.Exception → String
+  | .unknownConstant .. => "unknownConstant"
+  | .alreadyDeclared .. => "alreadyDeclared"
+  | .declTypeMismatch .. => "declTypeMismatch"
+  | .declHasMVars .. => "declHasMVars"
+  | .declHasFVars .. => "declHasFVars"
+  | .funExpected .. => "funExpected"
+  | .typeExpected .. => "typeExpected"
+  | .letTypeMismatch .. => "letTypeMismatch"
+  | .exprTypeMismatch .. => "exprTypeMismatch"
+  | .appTypeMismatch .. => "appTypeMismatch"
+  | .invalidProj .. => "invalidProj"
+  | .thmTypeIsNotProp .. => "thmTypeIsNotProp"
+  | .other _ => "other"
+  | .deterministicTimeout => "deterministicTimeout"
+  | .excessiveMemory => "excessiveMemory"
+  | .deepRecursion => "deepRecursion"
+  | .interrupted => "interrupted"
 
 /-- The kernel's verdict; an accepted declaration is kept when `keep` is set. -/
 def verdict (label : String) (d : Declaration) (keep := false) : CoreM Unit := do
@@ -16,7 +35,7 @@ def verdict (label : String) (d : Declaration) (keep := false) : CoreM Unit := d
   | .ok env =>
     if keep then setEnv env
     logInfo m!"{label}: accepted"
-  | .error _ => logInfo m!"{label}: rejected"
+  | .error e => logInfo m!"{label}: rejected ({kind e})"
 
 def nat : Expr := .const ``Nat []
 def bool : Expr := .const ``Bool []
@@ -46,39 +65,39 @@ open Adv.Raw
 /-! Values and types the kernel must refuse. -/
 
 /--
-info: value of another type: rejected
+info: value of another type: rejected (declTypeMismatch)
 ---
-info: theorem of a type: rejected
+info: theorem of a type: rejected (thmTypeIsNotProp)
 ---
-info: unknown constant: rejected
+info: unknown constant: rejected (unknownConstant)
 ---
-info: loose bound variable: rejected
+info: loose bound variable: rejected (other)
 ---
-info: free variable: rejected
+info: free variable: rejected (declHasFVars)
 ---
-info: metavariable: rejected
+info: metavariable: rejected (declHasMVars)
 ---
-info: level metavariable: rejected
+info: level metavariable: rejected (declHasMVars)
 ---
-info: argument of another type: rejected
+info: argument of another type: rejected (appTypeMismatch)
 ---
-info: literal applied: rejected
+info: literal applied: rejected (funExpected)
 ---
-info: binder domain not a type: rejected
+info: binder domain not a type: rejected (typeExpected)
 ---
-info: let value of another type: rejected
+info: let value of another type: rejected (letTypeMismatch)
 ---
-info: self reference: rejected
+info: self reference: rejected (unknownConstant)
 ---
-info: Type in Type: rejected
+info: Type in Type: rejected (declTypeMismatch)
 ---
-info: False from True.intro: rejected
+info: False from True.intro: rejected (declTypeMismatch)
 ---
-info: axiom of a non-type: rejected
+info: axiom of a non-type: rejected (typeExpected)
 ---
-info: opaque of another type: rejected
+info: opaque of another type: rejected (declTypeMismatch)
 ---
-info: redeclaring Nat.succ: rejected
+info: redeclaring Nat.succ: rejected (alreadyDeclared)
 -/
 #guard_msgs in
 run_meta do
@@ -105,15 +124,15 @@ run_meta do
 /-! Projections: out of range, of a non-structure, of another structure, and out of a proof. -/
 
 /--
-info: projection past the last field: rejected
+info: projection past the last field: rejected (invalidProj)
 ---
-info: projection of Nat: rejected
+info: projection of Nat: rejected (invalidProj)
 ---
-info: projection named after another structure: rejected
+info: projection named after another structure: rejected (invalidProj)
 ---
-info: witness out of an Exists proof: rejected
+info: witness out of an Exists proof: rejected (invalidProj)
 ---
-info: proof field after a witness: rejected
+info: proof field after a witness: rejected (invalidProj)
 ---
 info: first field of a pair: accepted
 ---
@@ -140,19 +159,19 @@ run_meta do
 /-! Universe parameters: duplicated, undeclared, and constants given the wrong number of levels. -/
 
 /--
-info: duplicate level parameter: rejected
+info: duplicate level parameter: rejected (other)
 ---
-info: undeclared level parameter: rejected
+info: undeclared level parameter: rejected (other)
 ---
-info: List without its level: rejected
+info: List without its level: rejected (other)
 ---
-info: Nat with a level: rejected
+info: Nat with a level: rejected (other)
 ---
 info: polymorphic identity: accepted
 ---
 info: max u v = max v u: accepted
 ---
-info: max u v = u: rejected
+info: max u v = u: rejected (appTypeMismatch)
 -/
 #guard_msgs in
 run_meta do
@@ -176,15 +195,15 @@ run_meta do
 /--
 info: unsafe axiom: accepted
 ---
-info: safe use of an unsafe axiom: rejected
+info: safe use of an unsafe axiom: rejected (other)
 ---
 info: partial definition: accepted
 ---
-info: safe use of a partial definition: rejected
+info: safe use of a partial definition: rejected (other)
 ---
 info: unsafe use of a partial definition: accepted
 ---
-info: safe mutual definitions: rejected
+info: safe mutual definitions: rejected (other)
 ---
 info: partial mutual definitions: accepted
 -/
@@ -208,25 +227,25 @@ def Adv.Raw.ind (n : Name) (type : Expr) (ctors : List (Name × Expr)) (nparams 
   .inductDecl lps nparams [{ name := n, type, ctors := ctors.map fun (c, t) => { name := c, type := t } }] isUnsafe
 
 /--
-info: non-positive occurrence: rejected
+info: non-positive occurrence: rejected (other)
 ---
 info: non-positive occurrence, unsafe: accepted
 ---
-info: field in a universe too big: rejected
+info: field in a universe too big: rejected (other)
 ---
-info: constructor of another type: rejected
+info: constructor of another type: rejected (other)
 ---
-info: constructor changing a parameter: rejected
+info: constructor changing a parameter: rejected (other)
 ---
-info: more parameters than binders: rejected
+info: more parameters than binders: rejected (other)
 ---
-info: inductive type not a sort: rejected
+info: inductive type not a sort: rejected (typeExpected)
 ---
-info: constructor named like its type: rejected
+info: constructor named like its type: rejected (alreadyDeclared)
 ---
-info: occurrence in an index of Eq: rejected
+info: occurrence in an index of Eq: rejected (other)
 ---
-info: occurrence in a domain of a field's domain: rejected
+info: occurrence in a domain of a field's domain: rejected (other)
 ---
 info: positive function field: accepted
 -/

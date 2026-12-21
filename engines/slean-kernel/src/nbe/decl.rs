@@ -61,10 +61,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         {
             match loading.loader().load(cv.name, &mut self.st) {
                 Ok(Some(_)) => {
-                    return reject(format!(
-                        "constant has already been declared '{}'",
-                        self.name_str(cv.name)
-                    ));
+                    return self.already_declared(cv.name);
                 }
                 Ok(None) => {}
                 Err(m) => {
@@ -76,10 +73,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
         }
         if self.decl(cv.name).is_some() {
-            return reject(format!(
-                "constant has already been declared '{}'",
-                self.name_str(cv.name)
-            ));
+            return self.already_declared(cv.name);
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
@@ -99,6 +93,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Ok(l) => Ok(l),
             Err(err) => self.type_expected_value(err, tv),
         }
+    }
+
+    /// Lean's `alreadyDeclared` for `n` (`check_name`; spec 014 FR31).
+    #[cold]
+    #[inline(never)]
+    fn already_declared<T>(&self, n: NameId) -> R<T> {
+        let msg = format!("constant has already been declared '{}'", self.name_str(n));
+        reject_as(msg, Detail::AlreadyDeclared(n), false)
     }
 
     fn check_closed(&self, n: NameId, e: ExprId) -> R<()> {
@@ -196,18 +198,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        let holed = std::mem::replace(&mut self.holed, false);
-        let mut r = self.check_constant_inner(c);
-        if self.holed && r.as_ref().is_err_and(|e| e.detail.is_some()) {
-            // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
-            // local context holds them all (one whose body does not read it still shadows another
-            // of its name: `x✝`). The check that built the exception is made again with a local
-            // for every binder ([`Vk::with_binder_var`]); a rejection is rare.
-            self.holes_off = true;
-            r = self.check_constant_inner(c);
-            self.holes_off = false;
-        }
-        self.holed |= holed;
+        let r = self.with_every_local(|k| k.check_constant_inner(c));
         if own_rb {
             self.query_rb = None;
         }
@@ -243,6 +234,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 eprintln!("  {k:>9}  {}", self.name_str(*n));
             }
         }
+        r
+    }
+
+    /// `check`, made again when it built an exception with a binder's local left out (spec 014
+    /// FR31): Lean's kernel opens a local for every binder, and its exception's local context holds
+    /// them all (one whose body does not read it still shadows another of its name: `x✝`). The
+    /// second time every binder has a local ([`Vk::with_binder_var`]); a rejection is rare.
+    pub(super) fn with_every_local(&mut self, mut check: impl FnMut(&mut Self) -> R<()>) -> R<()> {
+        let holed = std::mem::replace(&mut self.holed, false);
+        let mut r = check(self);
+        if self.holed && r.as_ref().is_err_and(|e| e.detail.is_some()) {
+            self.holes_off = true;
+            r = check(self);
+            self.holes_off = false;
+        }
+        self.holed |= holed;
         r
     }
 

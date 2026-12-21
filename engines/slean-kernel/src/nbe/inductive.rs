@@ -603,8 +603,10 @@ impl<'d> AddInductive<'d> {
     ) -> R<Vec<ConstantInfo>> {
         check_duplicated_univ_params(tc, &self.d.lparams)?;
         self.check_inductive_types(tc)?;
+        let at = tc.ambient_len();
         self.declare_inductive_types(tc)?;
-        self.check_constructors(tc)?;
+        self.check_constructors(tc)
+            .map_err(|e| self.with_reflexive_locals(tc, e, at))?;
         self.declare_constructors(tc)?;
         self.init_elim_level(tc)?;
         self.init_k_target(tc);
@@ -784,6 +786,40 @@ impl<'d> AddInductive<'d> {
             }
         }
         false
+    }
+
+    /// The exception `e` of [`AddInductive::check_constructors`] with the locals Lean's
+    /// `is_reflexive` leaves in the block's local context (spec 014 FR31), after its first `at`:
+    /// one for each binder of the constructors' types up to the first that makes the block
+    /// reflexive.
+    #[cold]
+    fn with_reflexive_locals<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        mut e: Box<crate::error::KernelError>,
+        at: usize,
+    ) -> Box<crate::error::KernelError> {
+        // `other` holds no local context.
+        let Some(rej) = e.detail.as_mut().filter(|r| r.lctx.len() >= at) else {
+            return e;
+        };
+        let mut locals = Vec::new();
+        'types: for c in self.d.types.iter().flat_map(|it| &it.ctors) {
+            let mut t = c.ty;
+            while let Some((d, b)) = Self::pi_parts(tc, t) {
+                if tc.st().expr(d).kind() == ExprKind::Pi && self.has_ind_occ(tc, d) {
+                    break 'types;
+                }
+                let fv = self.mk_local_decl_for(tc, t);
+                let ExprView::FVar(FVarId(i)) = tc.st().expr_view(fv) else {
+                    unreachable!("a local")
+                };
+                locals.push((i, tc.local_decl(fv).expect("made just above")));
+                t = instantiate1(tc.st(), b, fv);
+            }
+        }
+        rej.lctx.splice(at..at, locals);
+        e
     }
 
     #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists

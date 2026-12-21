@@ -58,9 +58,9 @@ pub(crate) enum Verdict {
     Accept,
     /// Rejected by the kernel's check, with its message.
     Reject(String),
-    /// Rejected by the bridge's own checks of the declaration before the kernel's (its names, a
-    /// mutual block's own checks), with Lean's kernel's message.
-    Refused(String),
+    /// Rejected by the bridge's own checks of the declaration before the kernel's (its name, a
+    /// mutual block's own checks), with Lean's kernel's exception.
+    Refused(Refusal),
     /// A resource limit or a value left out: no verdict.
     Decline(String),
     /// A declaration the bridge does not hand to the fast kernel.
@@ -72,10 +72,56 @@ impl Verdict {
         match self {
             Verdict::Accept => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
-            Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
+            Verdict::Refused(r) => format!("refuse ({})", one_line(&r.words())),
             Verdict::Decline(m) => format!("decline ({})", one_line(m)),
             Verdict::Unsupported(w) => format!("unsupported ({w})"),
         }
+    }
+}
+
+/// What the bridge refuses a declaration for: Lean's kernel's exception but its environment.
+#[derive(Clone)]
+pub(crate) enum Refusal {
+    Other(String),
+    UnknownConstant(SharedObj),
+    AlreadyDeclared(SharedObj),
+}
+
+impl Refusal {
+    fn unknown_constant(n: &Name) -> Refusal {
+        Refusal::UnknownConstant(lean_obj::Shared::new(n.obj().clone()))
+    }
+
+    fn already_declared(n: &Name) -> Refusal {
+        Refusal::AlreadyDeclared(lean_obj::Shared::new(n.obj().clone()))
+    }
+
+    /// Lean's exception, in the environment `env`.
+    fn exception(&self, env: &Environment) -> Box<crate::exception::KernelError> {
+        use crate::exception::KernelError as K;
+        match self {
+            Refusal::Other(m) => crate::exception::other(env, m),
+            Refusal::UnknownConstant(n) => K::unknown_constant(env, n.get()),
+            Refusal::AlreadyDeclared(n) => K::already_declared(env, n.get()),
+        }
+    }
+
+    /// Lean's message, for the logs.
+    fn words(&self) -> String {
+        let named = |n: &SharedObj| crate::name::name_to_string(Name::cast_ref(n.get()));
+        match self {
+            Refusal::Other(m) => m.clone(),
+            Refusal::UnknownConstant(n) => format!("unknown constant '{}'", named(n)),
+            Refusal::AlreadyDeclared(n) => {
+                format!("constant has already been declared '{}'", named(n))
+            }
+        }
+    }
+}
+
+impl std::fmt::Debug for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.words())
     }
 }
 
@@ -359,13 +405,12 @@ fn decide_cached(
         Verdict::Reject(m) => (
             Err(rejection(
                 env,
-                d,
                 &m,
                 REJECTION.with(|r| r.borrow_mut().take()),
             )),
             Decided::Rejected,
         ),
-        Verdict::Refused(m) => (Err(crate::exception::other(env, &m)), Decided::Rejected),
+        Verdict::Refused(r) => (Err(r.exception(env)), Decided::Rejected),
         // Lean's kernel's limits, where the evaluation-based kernel reaches its own (spec 001
         // DEC-6); otherwise out of its reach, which no declaration of Lean's tests or library
         // meets (spec 014 FR15): no second checker takes it.
@@ -579,18 +624,24 @@ fn with_unfolds(env: &Environment, counts: &[(Name, u64)]) -> crate::environment
     diag
 }
 
-/// spec 014 FR31: the fast kernel's rejection of `d`, with message `m`, as Lean's kernel exception:
-/// `lean`, the exception the check gave with its kind and terms (which already carries any
-/// `sorryAx` term that actually appeared in the rejected mismatch, so `Lean/Log.lean` suppresses
-/// genuine sorry cascades without swallowing unrelated rejections such as unsafe-declaration uses),
-/// else `other` with the message.
+/// spec 014 FR31: the fast kernel's rejection with message `m` as Lean's kernel exception: `lean`,
+/// the exception the check gave with its kind and terms (which already carries any `sorryAx` term
+/// that actually appeared in the rejected mismatch, so `Lean/Log.lean` suppresses genuine sorry
+/// cascades without swallowing unrelated rejections such as unsafe-declaration uses), else `other`
+/// with the message.
 fn rejection(
     env: &Environment,
-    _d: &LDecl,
     m: &str,
     lean: Option<Box<crate::exception::KernelError>>,
 ) -> Box<crate::exception::KernelError> {
-    lean.unwrap_or_else(|| crate::exception::other(env, m))
+    lean.unwrap_or_else(|| check_other(env, m))
+}
+
+/// `other` with the fast kernel's message `m`, the names it quotes written as Lean writes them: the
+/// anonymous name, and one whose encoding added a NUL ([`encode_root_str`], spec 014 FR20).
+fn check_other(env: &Environment, m: &str) -> Box<crate::exception::KernelError> {
+    let m = m.replace("'\0'", "'[anonymous]'").replace("'\0\0", "'\0");
+    crate::exception::other(env, &m)
 }
 
 /// The name `parts` (`name{"A", "B"}`).
@@ -2697,58 +2748,44 @@ const ANON_CONST_MARKER: &str = "\0";
 /// every member's type before any member is visible, where slean-kernel checks the members one
 /// after another, the ones before visible (its `check_decl`, spec 014 FR20). The rest of a header,
 /// and the values, are the fast kernel's.
-fn mutual_rejection(env: &Environment, defns: &List<LDefn>) -> Option<String> {
+fn mutual_rejection(env: &Environment, defns: &List<LDefn>) -> Option<Refusal> {
+    let other = |m: &str| Some(Refusal::Other(m.into()));
     let members: Vec<&LDefn> = defns.iter().collect();
     let Some(first) = members.first() else {
-        return Some("invalid empty mutual definition".into());
+        return other("invalid empty mutual definition");
     };
     let safety = first.safety();
     if safety == LSafety::Safe {
-        return Some(
-            "invalid mutual definition, declaration is not tagged as unsafe/partial".into(),
-        );
+        return other("invalid mutual definition, declaration is not tagged as unsafe/partial");
     }
     let names: Vec<&Name> = members.iter().map(|v| v.to_constant_val().name()).collect();
     for (j, v) in members.iter().enumerate() {
         let c = v.to_constant_val();
         if v.safety() != safety {
-            return Some(
-                "invalid mutual definition, declarations must have the same safety annotation"
-                    .into(),
+            return other(
+                "invalid mutual definition, declarations must have the same safety annotation",
             );
         }
         if !crate::environment::names_eq(c.level_params(), first.to_constant_val().level_params()) {
-            return Some(
-                "invalid mutual definition, declarations must have the same universe level parameters"
-                    .into(),
+            return other(
+                "invalid mutual definition, declarations must have the same universe level parameters",
             );
         }
         let n = c.name();
         if names[..j].iter().any(|m| *m == n) {
-            return Some(format!(
+            return other(&format!(
                 "invalid mutual definition, duplicate declaration name '{}'",
                 crate::name::name_to_string(n)
             ));
         }
         if env.find(n).is_some() {
-            return Some(already_declared(n));
+            return Some(Refusal::already_declared(n));
         }
         if let Some(m) = named_member(c.r#type(), &names) {
-            return Some(format!(
-                "unknown constant '{}'",
-                crate::name::name_to_string(m)
-            ));
+            return Some(Refusal::unknown_constant(m));
         }
     }
     None
-}
-
-/// Lean's kernel's message for a declaration of a name the environment has (`alreadyDeclared`).
-fn already_declared(n: &Name) -> String {
-    format!(
-        "constant has already been declared '{}'",
-        crate::name::name_to_string(n)
-    )
 }
 
 /// The first of `names` `e` holds a constant of (each node visited once).
@@ -2809,22 +2846,21 @@ fn decode_with<B: TermsMut>(
     let own_names = own_names(d);
     // spec 014 FR31: a mutual block's own checks, in Lean's order and with its messages.
     if let LDeclView::MutualDefnDecl { defns } = d.view()
-        && let Some(m) = mutual_rejection(env, defns)
+        && let Some(r) = mutual_rejection(env, defns)
     {
-        return Err(Verdict::Refused(m));
+        return Err(Verdict::Refused(r));
     }
-    // A name the environment already has: Lean's kernel rejects the declaration.
+    // A name the environment already has: Lean's kernel rejects the declaration. An inductive
+    // block's and the quotient package's names are checked by slean-kernel's block checker, in
+    // Lean's order among its other checks (`check_name`), on the environment's own constants.
+    let block = matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot);
+    let mut skip: FxHashSet<NameId> = FxHashSet::default();
     for n in &own_names {
-        if env.find(n).is_some() {
-            return Err(Verdict::Refused(already_declared(n)));
+        if env.find(n).is_none() {
+            skip.insert(dec.const_name(n));
+        } else if !block {
+            return Err(Verdict::Refused(Refusal::already_declared(n)));
         }
-    }
-    let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
-    // A block that declares a name twice: Lean's kernel rejects it.
-    if skip.len() < own_names.len() {
-        return Err(Verdict::Refused(
-            "a duplicate declaration name in the block".into(),
-        ));
     }
     // A constant decoded for an earlier declaration under one of these names (one the elaborator
     // added then took back) is out of reach.
@@ -3508,9 +3544,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
         let skip = match decoded {
             Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
             Ok(_) => return IndOutcome::Declined("not an inductive block".into()),
-            Err(Verdict::Refused(m)) => {
-                return IndOutcome::Rejected(crate::exception::other(env, &m));
-            }
+            Err(Verdict::Refused(r)) => return IndOutcome::Rejected(r.exception(env)),
             Err(v) => return IndOutcome::Declined(format!("decoding: {}", v.label())),
         };
         let (buffers, buf_handle) = <P as cache_access::CachePolicy>::checkout(known);
@@ -3600,8 +3634,12 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                     let mut all = true;
                     for c in &generated {
                         match enc.constant(c) {
-                            Some(ci) => out.add_core(&ci),
-                            None => {
+                            // The block checker checked each name (`check_name`): adding a taken one
+                            // would replace its constant.
+                            Some(ci) if out.find(&enc.name(c.name())).is_none() => {
+                                out.add_core(&ci);
+                            }
+                            _ => {
                                 all = false;
                                 break;
                             }
@@ -3626,9 +3664,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                         let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
                         encode_rejection(env, Some(d), st, &e.msg, rej, parts, None, &fvars)
                     });
-                    IndOutcome::Rejected(
-                        lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
-                    )
+                    IndOutcome::Rejected(rejection(env, &e.msg, lean))
                 }
                 // spec 014 FR31: past one of the checkers' limits, Lean's kernel's exception.
                 Err(e) => match stopped_at_limit(&e) {
@@ -3829,7 +3865,7 @@ pub(crate) fn kernel_query(
                                 .map(Err)
                                 .ok_or_else(|| "a term not given back".into())
                         }
-                        None => Ok(Err(crate::exception::other(env, &e.msg))),
+                        None => Ok(Err(check_other(env, &e.msg))),
                     },
                     Err(e) => match stopped_at_limit(&e) {
                         Some(ex) => Ok(Err(ex)),
@@ -3994,6 +4030,10 @@ fn own_term_with_mvar(d: &LDecl) -> Option<Expr> {
                     .iter()
                     .find_map(|v| Some(v.value()).filter(|e| has(e)).cloned())
             }),
+        // `add_inductive`: each type, then its constructors.
+        LDeclView::InductDecl { types, .. } => types.iter().find_map(|t| {
+            pick(t.r#type(), None).or_else(|| t.ctors().iter().find_map(|c| pick(c.r#type(), None)))
+        }),
         _ => None,
     }
 }
@@ -4125,7 +4165,7 @@ fn encode_rejection<T: Terms>(
         D::ThmTypeIsNotProp(n, ty) => {
             K::theorem_type_is_not_prop(&ex_env, enc.name(n).obj(), &o(enc.expr(ty)?))
         }
-        D::Other => crate::exception::other(&ex_env, msg),
+        D::Other => check_other(&ex_env, msg),
     })
 }
 
@@ -4332,10 +4372,8 @@ mod tests {
     #[test]
     fn rejection_does_not_overwrite_kernel_error_with_synthetic_sorry() {
         let env = Environment::from_obj(Obj::boxed(0));
-        let decl = LDecl::from_obj(Obj::boxed(0));
         let ex = rejection(
             &env,
-            &decl,
             "invalid declaration, it uses unsafe declaration 'ax'",
             None,
         );
