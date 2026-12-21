@@ -572,20 +572,24 @@ fn conv_local_decl(t: &mut TacticM<'_>, conv: &Syntax, h_user_name: &Name) -> Ta
     })
 }
 
-/// `evalConv`: `conv (at h)? (in (occs)? p)? => code`. With `in`, it rewrites itself to
-/// `conv (at h)? => pattern (occs)? p; (code)`; otherwise it runs `code` on the hypothesis or
-/// the target, under the ref `[conv, =>]` (the conv goal shown between them).
+/// `evalConv`: `conv%$tk $[at $loc?]? in $(occs)? $p =>%$arr $code`, which rewrites itself to
+/// `conv (at h)? => pattern (occs)? p; (code)`, or `conv%$tk $[at $loc?]? =>%$arr $code`, which
+/// runs `code` on the hypothesis or the target, under the ref `[conv, =>]` (the conv goal shown
+/// between them).
 pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_of_kind(stx, K_CONV.get()) {
-        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-    }
-    let tk = syntax::arg(stx, 0);
-    let at_clause = syntax::arg(stx, 1);
     let in_clause = syntax::arg(stx, 2);
+    let is_in = syntax::matches_null(&in_clause, 3);
+    let (true, Some(loc)) = (
+        syntax::is_of_kind(stx, K_CONV.get()) && (is_in || syntax::matches_null(&in_clause, 0)),
+        syntax::match_optional(&syntax::arg(stx, 1), 2),
+    ) else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 3);
     let code = syntax::arg(stx, 4);
-    let loc = (syntax::num_args(&at_clause) == 2).then(|| syntax::arg(&at_clause, 1));
-    if syntax::num_args(&in_clause) == 3 {
+    let loc = loc.map(|g| syntax::arg(&g, 1));
+    if is_in {
         let occs = syntax::arg(&in_clause, 1);
         let p = syntax::arg(&in_clause, 2);
         let q = quote(t);
@@ -615,9 +619,6 @@ pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             ],
         );
         return eval_tactic(t, new);
-    }
-    if syntax::num_args(&in_clause) != 0 {
-        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let r = crate::tactic::syntax::mk_null_node(vec![tk, arr]);
     crate::tactic::elab::tactic::basic::with_ref(t, &r, move |t| match &loc {

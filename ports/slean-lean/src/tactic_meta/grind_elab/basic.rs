@@ -229,14 +229,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
     let curr = ctx.curr_rec_depth().clone();
     // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
     if !ctx.to_cold().max_rec_depth().is_zero() && curr == *ctx.to_cold().max_rec_depth() {
-        // `throwMaxRecDepthAt ref`
-        use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
-            slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
-                .get()
-                .clone(),
-        ));
-        return Err(Exception::error(r, msg));
+        return Err(crate::core::rt::core_m::max_rec_depth_error(r));
     }
     let ctx = ctx.with_curr_rec_depth(curr.add(&lean_obj::Nat::small(1)));
     let st = core(t).with_state(|s| s.clone());

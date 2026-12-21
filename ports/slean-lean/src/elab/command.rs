@@ -1490,19 +1490,11 @@ fn with_inc_rec_depth_cmd<T>(
     m: &mut CommandM<'_>,
     k: impl FnOnce(&mut CommandM<'_>) -> CommandResult<T>,
 ) -> CommandResult<T> {
-    use lean_types::lean::exception::ExceptionApi as _;
     let curr = m.ctx().curr_rec_depth().clone();
     let max = m.with_state(|s| s.max_rec_depth().clone());
     // a maximum of `0` is no limit
     if !max.is_zero() && curr == max {
-        // `throwMaxRecDepthAt (← getRef)`
-        let r = get_ref(m)?;
-        let msg = crate::data::vocab::message::message_of_format(
-            <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
-                slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().clone(),
-            ),
-        );
-        return Err(Exception::error(r, msg));
+        return Err(crate::core::rt::core_m::max_rec_depth_error(get_ref(m)?));
     }
     let ctx = m
         .ctx()
