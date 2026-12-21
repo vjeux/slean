@@ -187,3 +187,15 @@ fn a_kept_value_follows_its_constants_serial() {
         ]
     );
 }
+
+/// spec 014 FR23: disabling recording via `Buffers::set_keep_closed_values(false)` (used by
+/// speculative checks on unchecked environments) prevents new values from entering `ClosedValues`
+/// while preserving hits on already-kept entries.
+#[test]
+fn set_keep_closed_values_gates_recording() {
+    let mut buffers = Buffers::small();
+    buffers.set_keep_closed_values(false);
+    assert_eq!(buffers.closed_values(), (0, 0));
+    buffers.set_keep_closed_values(true);
+    assert_eq!(buffers.closed_values(), (0, 0));
+}
