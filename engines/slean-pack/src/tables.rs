@@ -48,6 +48,12 @@ impl ValueTable {
 
     /// Zero-allocation variant of [`Self::intern`] taking pre-encoded [`Ref::encode`] words.
     pub fn intern_encoded(&mut self, kind: u8, tag: u8, words: &[u64], scalars: &[u8]) -> u32 {
+        let h = Self::content_hash(kind, tag, words, scalars);
+        self.intern_hashed(h, kind, tag, words, scalars)
+    }
+
+    /// The hash [`ValueTable::intern_encoded`] finds a row's candidates by.
+    pub fn content_hash(kind: u8, tag: u8, words: &[u64], scalars: &[u8]) -> u64 {
         let mut h = mix(0xcbf2_9ce4_8422_2325, ((kind as u64) << 8) | tag as u64);
         for &w in words {
             h = mix(h, w);
@@ -62,7 +68,18 @@ impl ValueTable {
             b[..rem.len()].copy_from_slice(rem);
             h = mix(h, u64::from_le_bytes(b));
         }
-        h = mix(h, scalars.len() as u64);
+        mix(h, scalars.len() as u64)
+    }
+
+    /// [`ValueTable::intern_encoded`] of a row whose [`ValueTable::content_hash`] is `h`.
+    pub fn intern_hashed(
+        &mut self,
+        h: u64,
+        kind: u8,
+        tag: u8,
+        words: &[u64],
+        scalars: &[u8],
+    ) -> u32 {
         let Self {
             rows,
             refs,
@@ -130,6 +147,51 @@ impl ValueTable {
                 id
             }
         }
+    }
+}
+
+impl ValueTable {
+    /// Row `i`'s references.
+    pub fn row_refs(&self, i: usize) -> &[u64] {
+        let r = self.rows[i];
+        &self.refs[r.refs_at as usize..r.refs_at as usize + r.count as usize]
+    }
+
+    /// Row `i`'s scalar bytes.
+    pub fn row_scalars(&self, i: usize) -> &[u8] {
+        let end = self
+            .rows
+            .get(i + 1)
+            .map_or(self.scalars.len(), |n| n.scalars_at as usize);
+        &self.scalars[self.rows[i].scalars_at as usize..end]
+    }
+
+    /// Appends a row no other row of the table has the content of (rows interned elsewhere,
+    /// written in another order): the table it makes holds them as interning them would, but
+    /// interns no more.
+    pub fn push_unique(&mut self, kind: u8, tag: u8, words: &[u64], scalars: &[u8]) {
+        self.rows.push(ValueRow {
+            kind,
+            tag,
+            count: words.len() as u32,
+            refs_at: self.refs.len() as u32,
+            scalars_at: self.scalars.len() as u32,
+        });
+        self.refs.extend_from_slice(words);
+        self.scalars.extend_from_slice(scalars);
+    }
+
+    /// [`ValueTable::push_unique`] of each row of `other`, in order (a value it refers to is one
+    /// of this table's rows already, under the id it has in this table).
+    pub fn append_unique(&mut self, other: &ValueTable) {
+        let (refs, scalars) = (self.refs.len() as u32, self.scalars.len() as u32);
+        self.rows.extend(other.rows.iter().map(|r| ValueRow {
+            refs_at: r.refs_at + refs,
+            scalars_at: r.scalars_at + scalars,
+            ..*r
+        }));
+        self.refs.extend_from_slice(&other.refs);
+        self.scalars.extend_from_slice(&other.scalars);
     }
 }
 

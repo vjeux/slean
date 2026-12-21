@@ -11,7 +11,8 @@ use crate::format::*;
 use crate::index::Last;
 use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, ValueTable};
-use crate::terms::{TermMap, TermTables};
+use crate::terms::{O_EXPR, O_LEVEL, O_LIST, O_MDATA, O_NAME, O_NAT, O_STR, O_SYNTAX};
+use crate::terms::{ORDER_KINDS, RowOrder, TermMap, TermTables};
 use crate::write;
 use slean_term::{NameId, NameView, Store, Terms};
 
@@ -100,11 +101,13 @@ impl Default for MergeOptions<'static> {
     }
 }
 
-/// Thaws `p`'s terms, values, and lists into `b`, `values`, and `lists`, reusing caller scratch
-/// buffers (`words`, `list_buf`) so merging hundreds of modules does zero per-row heap allocation.
+/// Thaws `p`'s values and lists into `values` and `lists` (its terms got the ids `terms`), reusing
+/// caller scratch buffers (`words`, `list_buf`) so merging hundreds of modules does zero per-row
+/// heap allocation.
+#[allow(clippy::too_many_arguments)]
 fn thaw_pack_tables(
     p: &Pack,
-    b: &mut impl slean_term::TermsMut,
+    terms: TermMap,
     values: &mut ValueTable,
     lists: &mut ListTable,
     consts_start: u32,
@@ -112,60 +115,276 @@ fn thaw_pack_tables(
     words: &mut Vec<u64>,
     list_buf: &mut Vec<u32>,
 ) -> Result<Map> {
-    let terms = TermTables::of(p)?.thaw_into(b)?;
-    let mut m = Map {
-        terms,
-        values: Vec::new(),
-        lists: Vec::new(),
-        consts: consts_start,
-        modules: modules_start,
-    };
     let vs = p.values()?;
-    m.values.reserve(vs.len() as usize);
+    let mut ids = Vec::with_capacity(vs.len() as usize);
     for v in 0..vs.len() {
         let row = vs.get(v)?;
-        words.clear();
-        for r in row.fields() {
-            let t = &m.terms;
-            let mapped = match r? {
-                Ref::Scalar(x) => Ref::Scalar(x),
-                Ref::Value(x) => Ref::Value(at(&m.values, SectionKind::Value, x)?),
-                Ref::Nat(x) => Ref::Nat(at(&m.values, SectionKind::Value, x)?),
-                Ref::Name(x) => Ref::Name(
-                    t.names
-                        .get(x as usize)
-                        .map(|n| n.0)
-                        .ok_or_else(|| bad(SectionKind::Name, x, t.names.len()))?,
-                ),
-                Ref::Level(x) => Ref::Level(
-                    t.levels
-                        .get(x as usize)
-                        .map(|l| l.0)
-                        .ok_or_else(|| bad(SectionKind::Level, x, t.levels.len()))?,
-                ),
-                Ref::Expr(x) => Ref::Expr(m.expr(x)?),
-                Ref::Str(x) => Ref::Str(
-                    t.strs
-                        .get(x as usize)
-                        .map(|s| s.0)
-                        .ok_or_else(|| bad(SectionKind::Str, x, t.strs.len()))?,
-                ),
-            };
-            words.push(mapped.encode());
-        }
-        let id = values.intern_encoded(row.kind, row.tag, words, row.scalars);
-        m.values.push(id);
+        value_words(&row, &terms, &ids, words)?;
+        ids.push(values.intern_encoded(row.kind, row.tag, words, row.scalars));
     }
+    let lists = thaw_lists(p, &terms, lists, list_buf)?;
+    Ok(Map {
+        terms,
+        values: ids,
+        lists,
+        consts: consts_start,
+        modules: modules_start,
+    })
+}
+
+/// The references of value row `row` of a pack, as `words`: its terms' ids `terms`, the values it
+/// holds (earlier rows of the pack) `values`.
+fn value_words(
+    row: &crate::raw::ValueView<'_>,
+    terms: &TermMap,
+    values: &[u32],
+    words: &mut Vec<u64>,
+) -> Result<()> {
+    words.clear();
+    let get = |v: &[u32], table, x: u32| -> Result<u32> {
+        v.get(x as usize)
+            .copied()
+            .ok_or_else(|| bad(table, x, v.len()))
+    };
+    let names = |x: u32| get_id(&terms.names, SectionKind::Name, x, |n| n.0);
+    for r in row.fields() {
+        let mapped = match r? {
+            Ref::Scalar(x) => Ref::Scalar(x),
+            Ref::Value(x) => Ref::Value(get(values, SectionKind::Value, x)?),
+            Ref::Nat(x) => Ref::Nat(get(values, SectionKind::Value, x)?),
+            Ref::Name(x) => Ref::Name(names(x)?),
+            Ref::Level(x) => Ref::Level(get_id(&terms.levels, SectionKind::Level, x, |l| l.0)?),
+            Ref::Expr(x) => Ref::Expr(get_id(&terms.exprs, SectionKind::Expr, x, |e| e.0)?),
+            Ref::Str(x) => Ref::Str(get_id(&terms.strs, SectionKind::Str, x, |s| s.0)?),
+        };
+        words.push(mapped.encode());
+    }
+    Ok(())
+}
+
+/// Id `x` of a pack's table `table` in the ids `v` its rows got.
+fn get_id<T: Copy>(v: &[T], table: SectionKind, x: u32, id: impl Fn(T) -> u32) -> Result<u32> {
+    v.get(x as usize)
+        .map(|&t| id(t))
+        .ok_or_else(|| bad(table, x, v.len()))
+}
+
+/// Thaws `p`'s name lists into `lists` (its names got the ids `terms.names`): the ids its lists
+/// got.
+fn thaw_lists(
+    p: &Pack,
+    terms: &TermMap,
+    lists: &mut ListTable,
+    list_buf: &mut Vec<u32>,
+) -> Result<Vec<u32>> {
     let ls = p.lists()?;
-    m.lists.reserve(ls.len() as usize);
+    let mut ids = Vec::with_capacity(ls.len() as usize);
     for l in 0..ls.len() {
         list_buf.clear();
         for n in ls.get(l)? {
-            list_buf.push(m.name(n)?);
+            list_buf.push(get_id(&terms.names, SectionKind::Name, n, |n| n.0)?);
         }
-        m.lists.push(lists.intern(list_buf));
+        ids.push(lists.intern(list_buf));
     }
-    Ok(m)
+    Ok(ids)
+}
+
+/// spec 017 DEC-13: the value rows of `packs` (their terms' ids `terms`) interned on threads into
+/// tables sharded by content, then numbered as one table interning the packs in order would have
+/// ([`first_occurrence`]): that table, and each pack's value ids in it.
+fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Vec<u32>>)> {
+    use slean_base::concurrency::par_map;
+    use std::sync::Mutex;
+    // A row's provisional id: its shard's index above `LOCAL`, its row there below.
+    const SHARD_BITS: u32 = 8;
+    const LOCAL: u32 = 32 - SHARD_BITS;
+    let shards: Vec<Mutex<ValueTable>> = (0..1 << SHARD_BITS).map(|_| Mutex::default()).collect();
+    let ids = par_map(packs.len(), |j| -> Result<Vec<u32>> {
+        let vs = packs[j].values()?;
+        let (mut ids, mut words) = (Vec::with_capacity(vs.len() as usize), Vec::new());
+        for v in 0..vs.len() {
+            let row = vs.get(v)?;
+            value_words(&row, &terms[j], &ids, &mut words)?;
+            let h = ValueTable::content_hash(row.kind, row.tag, &words, row.scalars);
+            let s = (h >> (64 - SHARD_BITS)) as u32;
+            let mut t = shards[s as usize].lock().unwrap_or_else(|e| e.into_inner());
+            let i = t.intern_hashed(h, row.kind, row.tag, &words, row.scalars);
+            ids.push((s << LOCAL) | i);
+        }
+        Ok(ids)
+    });
+    let ids = ids.into_iter().collect::<Result<Vec<_>>>()?;
+    let shards: Vec<ValueTable> = shards
+        .into_iter()
+        .map(|t| t.into_inner().unwrap_or_else(|e| e.into_inner()))
+        .collect();
+    // Provisional ids made dense: the shards' rows one after the other.
+    let mut base = Vec::with_capacity(shards.len());
+    let mut n = 0;
+    for t in &shards {
+        base.push(n);
+        n += t.len() as u32;
+    }
+    let dense = |p: u32| base[(p >> LOCAL) as usize] + (p & ((1 << LOCAL) - 1));
+    let ids: Vec<Vec<u32>> = par_map(ids.len(), |j| ids[j].iter().map(|&p| dense(p)).collect());
+    let (new, order) = first_occurrence(&ids, n, 0);
+    // The rows in their new order, renumbered: built in chunks on threads, then joined.
+    const CHUNK: usize = 1 << 16;
+    let chunks = par_map(order.len().div_ceil(CHUNK), |c| {
+        let mut part = ValueTable::default();
+        let mut words = Vec::new();
+        for &d in &order[c * CHUNK..((c + 1) * CHUNK).min(order.len())] {
+            let s = base.partition_point(|&b| b <= d) - 1;
+            let (t, i) = (&shards[s], (d - base[s]) as usize);
+            let renumber = |w: u64| match Ref::decode(w) {
+                Some(Ref::Value(x)) => Ref::Value(new[dense(x) as usize]).encode(),
+                Some(Ref::Nat(x)) => Ref::Nat(new[dense(x) as usize]).encode(),
+                _ => w,
+            };
+            words.clear();
+            words.extend(t.row_refs(i).iter().map(|&w| renumber(w)));
+            part.push_unique(t.rows[i].kind, t.rows[i].tag, &words, t.row_scalars(i));
+        }
+        part
+    });
+    let mut table = ValueTable::default();
+    for part in &chunks {
+        table.append_unique(part);
+    }
+    let ids = par_map(ids.len(), |j| {
+        ids[j].iter().map(|&d| new[d as usize]).collect()
+    });
+    Ok((table, ids))
+}
+
+/// spec 017 DEC-13: the term tables of `packs` interned into one store on threads (each its own
+/// builder), then each table's rows numbered in the order one thread interning the packs in order
+/// would have given them (each row where it first occurs: by pack, then by its row there), so the
+/// same packs give the same ids whatever the threads did. The store, that order, and each pack's
+/// row ids in it.
+fn thaw_terms(packs: &[&Pack]) -> Result<(slean_term::Frozen, RowOrder, Vec<TermMap>)> {
+    use slean_base::concurrency::{par_map, par_map_init_with_mem};
+    use slean_term::*;
+    let store = Store::new();
+    // Room for every row the packs hold, so that no index table grows as they are interned.
+    let mut rows = (0, 0, 0);
+    for p in packs {
+        let (n, s, e) = TermTables::of(p)?.rows();
+        rows = (
+            rows.0 + n as usize,
+            rows.1 + s as usize,
+            rows.2 + e as usize,
+        );
+    }
+    store.reserve_index(rows.0, rows.1, rows.2);
+    let maps = par_map_init_with_mem(
+        packs.len(),
+        0,
+        || store.builder(),
+        |b, i| TermTables::of(packs[i]).and_then(|t| t.thaw_into(b)),
+    );
+    let maps = maps
+        .into_iter()
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let frozen = store.freeze();
+    let counts = frozen.counts();
+    // The store's own rows (`Name.anonymous`, the empty string, `Level.zero`, the empty level
+    // list) keep id 0, as they do in a store one thread fills.
+    type Ids = fn(&TermMap) -> Vec<u32>;
+    let kinds: [(u32, u32, Ids); ORDER_KINDS] = [
+        (counts.strs, 1, |m| m.strs.iter().map(|x| x.0).collect()),
+        (counts.names, 1, |m| m.names.iter().map(|x| x.0).collect()),
+        (counts.levels, 1, |m| m.levels.iter().map(|x| x.0).collect()),
+        (counts.level_lists, 1, |m| {
+            m.lists.iter().map(|x| x.0).collect()
+        }),
+        (counts.nats, 0, |m| m.nats.iter().map(|x| x.0).collect()),
+        (counts.syntaxes, 0, |m| {
+            m.syntaxes.iter().map(|x| x.0).collect()
+        }),
+        (counts.mdatas, 0, |m| m.mdatas.iter().map(|x| x.0).collect()),
+        (counts.exprs, 0, |m| m.exprs.iter().map(|x| x.0).collect()),
+    ];
+    let mut order = RowOrder {
+        store: Default::default(),
+        new: Default::default(),
+    };
+    for (k, (n, preset, ids)) in kinds.into_iter().enumerate() {
+        let ids: Vec<Vec<u32>> = par_map(maps.len(), |j| ids(&maps[j]));
+        (order.new[k], order.store[k]) = first_occurrence(&ids, n, preset);
+    }
+    let renumbered: Vec<TermMap> = par_map(maps.len(), |j| {
+        let m = &maps[j];
+        let at = |k: usize, x: u32| order.new[k][x as usize];
+        TermMap {
+            strs: m.strs.iter().map(|x| StrId(at(O_STR, x.0))).collect(),
+            names: m.names.iter().map(|x| NameId(at(O_NAME, x.0))).collect(),
+            levels: m.levels.iter().map(|x| LevelId(at(O_LEVEL, x.0))).collect(),
+            lists: m.lists.iter().map(|x| LevelsId(at(O_LIST, x.0))).collect(),
+            nats: m.nats.iter().map(|x| NatId(at(O_NAT, x.0))).collect(),
+            syntaxes: m
+                .syntaxes
+                .iter()
+                .map(|x| SyntaxId(at(O_SYNTAX, x.0)))
+                .collect(),
+            mdatas: m.mdatas.iter().map(|x| MDataId(at(O_MDATA, x.0))).collect(),
+            exprs: m.exprs.iter().map(|x| ExprId(at(O_EXPR, x.0))).collect(),
+        }
+    });
+    Ok((frozen, order, renumbered))
+}
+
+/// The rows `0..n` of one kind of a store numbered by where each first occurs in `ids` (pack `j`'s
+/// row `r` holds the store's row `ids[j][r]`; a pack's rows come before the next pack's, in their
+/// order), the store's own rows below `preset` keeping their ids: each row's new id (`u32::MAX`
+/// for a row no pack holds), and each new id's row.
+fn first_occurrence(ids: &[Vec<u32>], n: u32, preset: u32) -> (Vec<u32>, Vec<u32>) {
+    use slean_base::concurrency::{par_for, par_map};
+    use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
+    let key = |j: usize, r: usize| ((j as u64) << 32) | r as u64;
+    let first: Vec<AtomicU64> = (0..n).map(|_| AtomicU64::new(u64::MAX)).collect();
+    par_for(ids.len(), |j| {
+        for (r, &x) in ids[j].iter().enumerate() {
+            if x >= preset {
+                first[x as usize].fetch_min(key(j, r), Relaxed);
+            }
+        }
+    });
+    let is_first =
+        |j: usize, r: usize, x: u32| x >= preset && first[x as usize].load(Relaxed) == key(j, r);
+    let counts: Vec<u32> = par_map(ids.len(), |j| {
+        let firsts = ids[j]
+            .iter()
+            .enumerate()
+            .filter(|&(r, &x)| is_first(j, r, x));
+        firsts.count() as u32
+    });
+    let mut base = Vec::with_capacity(ids.len());
+    let mut next = preset;
+    for c in &counts {
+        base.push(next);
+        next += c;
+    }
+    let new: Vec<AtomicU32> = (0..n)
+        .map(|x| AtomicU32::new(if x < preset { x } else { u32::MAX }))
+        .collect();
+    par_for(ids.len(), |j| {
+        let mut at = base[j];
+        for (r, &x) in ids[j].iter().enumerate() {
+            if is_first(j, r, x) {
+                new[x as usize].store(at, Relaxed);
+                at += 1;
+            }
+        }
+    });
+    let new: Vec<u32> = new.into_iter().map(AtomicU32::into_inner).collect();
+    let mut store = vec![0; next as usize];
+    for (x, &y) in new.iter().enumerate() {
+        if y != u32::MAX {
+            store[y as usize] = x as u32;
+        }
+    }
+    (new, store)
 }
 
 /// spec 017 DEC-13: merges `sources` (each a `Module` or `Package` pack, ordered oldest-to-newest)
@@ -198,9 +417,15 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
         keep_by_src[src_idx].push(mod_row);
     }
 
-    let store = Store::new();
-    let mut b = store.builder();
-    let mut values = ValueTable::default();
+    // The kept packs' terms, interned on threads and numbered as one thread interning them in
+    // order would have (spec 017 DEC-13).
+    let kept: Vec<&Pack> = (0..sources.len())
+        .filter(|&i| !keep_by_src[i].is_empty())
+        .map(|i| sources[i].borrow())
+        .collect();
+    let (frozen, order, maps) = thaw_terms(&kept)?;
+    let (values, value_ids) = thaw_values(&kept, &maps)?;
+    let (mut maps, mut value_ids) = (maps.into_iter(), value_ids.into_iter());
     let mut lists = ListTable::new();
     let mut decls = DeclTables::default();
     let mut parts: Vec<PartInfo> = Vec::new();
@@ -210,7 +435,6 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     let mut merged_ileans: std::collections::BTreeMap<String, Vec<u8>> =
         std::collections::BTreeMap::new();
 
-    let mut words: Vec<u64> = Vec::new();
     let mut list_buf: Vec<u32> = Vec::new();
 
     for (src_idx, src) in sources.iter().enumerate() {
@@ -219,16 +443,14 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
         if keep.is_empty() {
             continue;
         }
-        let m = thaw_pack_tables(
-            p,
-            &mut b,
-            &mut values,
-            &mut lists,
-            decls.consts.len() as u32,
-            decls.modules.len() as u32,
-            &mut words,
-            &mut list_buf,
-        )?;
+        let terms = maps.next().expect("a kept pack's term ids");
+        let m = Map {
+            lists: thaw_lists(p, &terms, &mut lists, &mut list_buf)?,
+            terms,
+            values: value_ids.next().expect("a kept pack's value ids"),
+            consts: decls.consts.len() as u32,
+            modules: decls.modules.len() as u32,
+        };
 
         let cs = p.consts()?;
         let ms = p.modules()?;
@@ -364,9 +586,6 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
         }
     }
 
-    b.give_back();
-    drop(b);
-    let frozen = store.freeze();
     let ir = crate::index::ir_index_bytes(
         parts
             .iter()
@@ -390,18 +609,22 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
                 .collect()
         },
         &|n| {
+            // A name's id here is its new one ([`RowOrder`]), and so are its prefix's.
             let last = |n: u32| -> std::result::Result<Last<'_>, PackError> {
-                Ok(match frozen.name(NameId(n)).view() {
+                let name = frozen.name(NameId(order.store[O_NAME][n as usize]));
+                Ok(match name.view() {
                     NameView::Anonymous => Last::Anonymous,
-                    NameView::Str(p, s) => Last::Str(p.0, frozen.str(s)),
-                    NameView::Num(p, _) => Last::Num(p.0),
+                    NameView::Str(p, s) => {
+                        Last::Str(order.new[O_NAME][p.0 as usize], frozen.str(s))
+                    }
+                    NameView::Num(p, _) => Last::Num(order.new[O_NAME][p.0 as usize]),
                 })
             };
             crate::index::is_name(n, &crate::index::DECL_MAP_EXT, &last).unwrap_or(false)
         },
-        &|n| Ok(frozen.name(NameId(n)).hash()),
+        &|n| Ok(frozen.name(NameId(order.store[O_NAME][n as usize])).hash()),
     )?;
-    let mut sections = crate::terms::sections(&frozen, frozen.counts());
+    let mut sections = crate::terms::sections_renumbered(&frozen, &order);
     drop(frozen);
     sections.extend(write::value_sections(&values));
     drop(values);
@@ -478,9 +701,10 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
     let mut list_buf: Vec<u32> = Vec::new();
     for p in modules {
         let p: &Pack = p.borrow();
+        let terms = TermTables::of(p)?.thaw_into(&mut b)?;
         let m = thaw_pack_tables(
             p,
-            &mut b,
+            terms,
             &mut values,
             &mut lists,
             decls.consts.len() as u32,

@@ -257,6 +257,269 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
     ]
 }
 
+/// The order a store's rows are written in, by kind: `store[k]` the store's id of each row written
+/// (new id → store id), `new[k]` the new id of each of the store's rows (`u32::MAX` for a row
+/// written nowhere: an unused slot).
+pub struct RowOrder {
+    pub store: [Vec<u32>; ORDER_KINDS],
+    pub new: [Vec<u32>; ORDER_KINDS],
+}
+
+/// [`RowOrder`]'s kinds, in [`TermMap`]'s order.
+pub const ORDER_KINDS: usize = 8;
+pub const O_STR: usize = 0;
+pub const O_NAME: usize = 1;
+pub const O_LEVEL: usize = 2;
+pub const O_LIST: usize = 3;
+pub const O_NAT: usize = 4;
+pub const O_SYNTAX: usize = 5;
+pub const O_MDATA: usize = 6;
+pub const O_EXPR: usize = 7;
+
+impl RowOrder {
+    /// The new ids of the store's rows ([`slean_term::Renumber`]).
+    pub fn renumbering(&self) -> slean_term::Renumbering<'_> {
+        slean_term::Renumbering {
+            strs: &self.new[O_STR],
+            names: &self.new[O_NAME],
+            levels: &self.new[O_LEVEL],
+            lists: &self.new[O_LIST],
+            nats: &self.new[O_NAT],
+            mdatas: &self.new[O_MDATA],
+            exprs: &self.new[O_EXPR],
+        }
+    }
+
+    /// The new id of the store's row `x` of kind `k`.
+    fn of(&self, k: usize, x: u32) -> u32 {
+        self.new[k][x as usize]
+    }
+}
+
+/// spec 017 DEC-13: [`sections`] of the store `t` with its rows in the order `o` (each written
+/// under its new id, the ids it holds renumbered): the sections of the store that holds the same
+/// rows under the new ids.
+pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section> {
+    use slean_base::concurrency::par_map;
+    use slean_term::{Cold, ExprKind};
+    use std::convert::Infallible as Never;
+    const CHUNK: usize = 1 << 16;
+    let r = o.renumbering();
+    // `f` of each row of `order`, in chunks on threads, joined in order.
+    fn chunked<R: Send>(order: &[u32], f: impl Fn(&[u32]) -> R + Sync) -> Vec<R> {
+        par_map(order.len().div_ceil(CHUNK), |c| {
+            f(&order[c * CHUNK..((c + 1) * CHUNK).min(order.len())])
+        })
+    }
+    let rows = |order: &[u32], f: &(dyn Fn(u32) -> [u8; 24] + Sync)| {
+        chunked(order, |xs| {
+            xs.iter().flat_map(|&x| f(x)).collect::<Vec<u8>>()
+        })
+        .concat()
+    };
+    let items = |order: &[u32], f: &(dyn Fn(u32) -> Vec<u8> + Sync)| {
+        let parts = chunked(order, |xs| xs.iter().map(|&x| f(x)).collect::<Vec<_>>());
+        parts.into_iter().flatten()
+    };
+    let ids = IdMaps::<Never> {
+        str: &|x| Ok(StrId(o.of(O_STR, x.0))),
+        name: &|x| Ok(NameId(o.of(O_NAME, x.0))),
+        nat: &|x| Ok(NatId(o.of(O_NAT, x.0))),
+        syntax: &|x| Ok(SyntaxId(o.of(O_SYNTAX, x.0))),
+    };
+    fn never<T>(e: std::convert::Infallible) -> T {
+        match e {}
+    }
+    let [strs, names, levels, lists, nats, syntaxes, mdatas, exprs] = &o.store;
+    // spec 017 DEC-11: the expression rows, then the cold table of those that have cold fields.
+    let parts = chunked(exprs, |xs| {
+        let mut b = Vec::with_capacity(xs.len() * slean_term::rows::ROW);
+        let mut cold = Vec::new();
+        for (i, &x) in xs.iter().enumerate() {
+            let node = t.expr(ExprId(x));
+            b.extend_from_slice(&node.renumbered(&r).to_le_bytes());
+            if matches!(
+                node.kind(),
+                ExprKind::Lam | ExprKind::Pi | ExprKind::Let | ExprKind::Proj
+            ) {
+                cold.push((i as u32, t.cold(ExprId(x)).renumbered(node.kind(), &r)));
+            }
+        }
+        (b, cold)
+    });
+    let mut expr_bytes = Vec::with_capacity(exprs.len() * slean_term::rows::ROW);
+    let mut cold: Vec<(u32, Cold)> = Vec::new();
+    for (c, (b, cs)) in parts.into_iter().enumerate() {
+        let start = (c * CHUNK) as u32;
+        cold.extend(cs.into_iter().map(|(i, k)| (start + i, k)));
+        expr_bytes.extend_from_slice(&b);
+    }
+    slean_term::rows::push_cold_table(&mut expr_bytes, exprs.len() as u32, &cold);
+    vec![
+        Section {
+            kind: SectionKind::Name,
+            level: 0,
+            rows: names.len() as u64,
+            bytes: rows(names, &|x| t.name(NameId(x)).renumbered(&r).to_le_bytes()),
+        },
+        Section {
+            kind: SectionKind::Level,
+            level: 0,
+            rows: levels.len() as u64,
+            bytes: rows(levels, &|x| {
+                t.level(LevelId(x)).renumbered(&r).to_le_bytes()
+            }),
+        },
+        Section {
+            kind: SectionKind::Expr,
+            level: 0,
+            rows: exprs.len() as u64,
+            bytes: expr_bytes,
+        },
+        offsets_section(
+            SectionKind::Str,
+            items(strs, &|x| t.str(StrId(x)).as_bytes().to_vec()),
+        ),
+        offsets_section(
+            SectionKind::Levels,
+            items(lists, &|x| {
+                t.levels(LevelsId(x))
+                    .iter()
+                    .flat_map(|l| o.of(O_LEVEL, l.0).to_le_bytes())
+                    .collect()
+            }),
+        ),
+        offsets_section(
+            SectionKind::Nat,
+            items(nats, &|x| t.nat(NatId(x)).to_bytes_le()),
+        ),
+        offsets_section(
+            SectionKind::MData,
+            items(mdatas, &|x| {
+                encode_mdata(&ids.kvmap(t.mdata(MDataId(x)).clone()).unwrap_or_else(never))
+            }),
+        ),
+        offsets_section(
+            SectionKind::Syntax,
+            items(syntaxes, &|x| {
+                encode_syntax(
+                    &ids.syntax(t.syntax(SyntaxId(x)).clone())
+                        .unwrap_or_else(never),
+                )
+            }),
+        ),
+    ]
+}
+
+/// The ids a metadata map or a syntax tree holds, mapped by kind: a pack's own ids to a store's
+/// ([`TermTables::thaw_into`]), or a store's to the order its pack writes them
+/// ([`sections_renumbered`]).
+struct IdMaps<'a, E> {
+    str: &'a (dyn Fn(StrId) -> Result<StrId, E> + Sync),
+    name: &'a (dyn Fn(NameId) -> Result<NameId, E> + Sync),
+    nat: &'a (dyn Fn(NatId) -> Result<NatId, E> + Sync),
+    syntax: &'a (dyn Fn(SyntaxId) -> Result<SyntaxId, E> + Sync),
+}
+
+impl<E> IdMaps<'_, E> {
+    fn nat_value(&self, v: NatValue) -> Result<NatValue, E> {
+        Ok(match v {
+            NatValue::Small(k) => NatValue::Small(k),
+            NatValue::Big(x) => NatValue::Big((self.nat)(x)?),
+        })
+    }
+
+    fn substring(&self, x: Substring) -> Result<Substring, E> {
+        Ok(Substring {
+            str: (self.str)(x.str)?,
+            ..x
+        })
+    }
+
+    fn info(&self, x: SourceInfo) -> Result<SourceInfo, E> {
+        Ok(match x {
+            SourceInfo::Original {
+                leading,
+                pos,
+                trailing,
+                end_pos,
+            } => SourceInfo::Original {
+                leading: self.substring(leading)?,
+                pos,
+                trailing: self.substring(trailing)?,
+                end_pos,
+            },
+            other => other,
+        })
+    }
+
+    fn syntax(&self, v: SyntaxNode) -> Result<SyntaxNode, E> {
+        Ok(match v {
+            SyntaxNode::Missing => SyntaxNode::Missing,
+            SyntaxNode::Node { info, kind, args } => SyntaxNode::Node {
+                info: self.info(info)?,
+                kind: (self.name)(kind)?,
+                args: args
+                    .into_iter()
+                    .map(|a| (self.syntax)(a))
+                    .collect::<Result<_, _>>()?,
+            },
+            SyntaxNode::Atom { info, val } => SyntaxNode::Atom {
+                info: self.info(info)?,
+                val: (self.str)(val)?,
+            },
+            SyntaxNode::Ident {
+                info,
+                raw_val,
+                val,
+                preresolved,
+            } => SyntaxNode::Ident {
+                info: self.info(info)?,
+                raw_val: self.substring(raw_val)?,
+                val: (self.name)(val)?,
+                preresolved: preresolved
+                    .into_iter()
+                    .map(|p| {
+                        Ok(match p {
+                            Preresolved::Namespace(x) => Preresolved::Namespace((self.name)(x)?),
+                            Preresolved::Decl(x, fields) => Preresolved::Decl(
+                                (self.name)(x)?,
+                                fields
+                                    .into_iter()
+                                    .map(|f| (self.str)(f))
+                                    .collect::<Result<_, _>>()?,
+                            ),
+                        })
+                    })
+                    .collect::<Result<_, E>>()?,
+            },
+        })
+    }
+
+    fn kvmap(&self, KVMap(kvs): KVMap) -> Result<KVMap, E> {
+        Ok(KVMap(
+            kvs.into_iter()
+                .map(|(k, v)| {
+                    Ok((
+                        (self.name)(k)?,
+                        match v {
+                            DataValue::String(x) => DataValue::String((self.str)(x)?),
+                            DataValue::Bool(x) => DataValue::Bool(x),
+                            DataValue::Name(x) => DataValue::Name((self.name)(x)?),
+                            DataValue::Nat(x) => DataValue::Nat(self.nat_value(x)?),
+                            DataValue::Int { neg, mag } => DataValue::Int {
+                                neg,
+                                mag: self.nat_value(mag)?,
+                            },
+                            DataValue::Syntax(x) => DataValue::Syntax((self.syntax)(x)?),
+                        },
+                    ))
+                })
+                .collect::<Result<_, E>>()?,
+        ))
+    }
+}
+
 /// A table of `len + 1` u32 offsets followed by its data.
 #[derive(Clone, Copy)]
 struct Offsets<'a> {
@@ -602,6 +865,11 @@ impl<'a> TermTables<'a> {
         Ok(v)
     }
 
+    /// How many names, strings and expressions the pack holds.
+    pub fn rows(&self) -> (u32, u32, u32) {
+        (self.n_names, self.strs.len, self.n_exprs)
+    }
+
     /// String `id`, UTF-8 checked.
     pub fn str(&self, id: u32) -> Result<&'a str, Error> {
         let b = self.strs.get(id)?;
@@ -893,106 +1161,26 @@ impl<'a> TermTables<'a> {
         for i in 0..self.nats.len {
             m.nats.push(b.intern_big_nat(self.nat(i)?));
         }
-        let nat = |m: &TermMap, v: NatValue| -> Result<NatValue, Error> {
-            Ok(match v {
-                NatValue::Small(k) => NatValue::Small(k),
-                NatValue::Big(x) => NatValue::Big(at(&m.nats, SectionKind::Nat, x.0)?),
-            })
-        };
-        let sub = |m: &TermMap, x: Substring| -> Result<Substring, Error> {
-            Ok(Substring {
-                str: s(m, x.str)?.expect("a string"),
-                ..x
-            })
-        };
-        let info = |m: &TermMap, x: SourceInfo| -> Result<SourceInfo, Error> {
-            Ok(match x {
-                SourceInfo::Original {
-                    leading,
-                    pos,
-                    trailing,
-                    end_pos,
-                } => SourceInfo::Original {
-                    leading: sub(m, leading)?,
-                    pos,
-                    trailing: sub(m, trailing)?,
-                    end_pos,
-                },
-                other => other,
-            })
-        };
-        for i in 0..self.syntaxes.len {
-            let v = match self.syntax(i)? {
-                SyntaxNode::Missing => SyntaxNode::Missing,
-                SyntaxNode::Node {
-                    info: x,
-                    kind,
-                    args,
-                } => SyntaxNode::Node {
-                    info: info(&m, x)?,
-                    kind: n(&m, kind)?,
-                    args: args
-                        .into_iter()
-                        .map(|a| at(&m.syntaxes, SectionKind::Syntax, a.0))
-                        .collect::<Result<_, _>>()?,
-                },
-                SyntaxNode::Atom { info: x, val } => SyntaxNode::Atom {
-                    info: info(&m, x)?,
-                    val: s(&m, val)?.expect("a string"),
-                },
-                SyntaxNode::Ident {
-                    info: x,
-                    raw_val,
-                    val,
-                    preresolved,
-                } => SyntaxNode::Ident {
-                    info: info(&m, x)?,
-                    raw_val: sub(&m, raw_val)?,
-                    val: n(&m, val)?,
-                    preresolved: preresolved
-                        .into_iter()
-                        .map(|p| {
-                            Ok(match p {
-                                Preresolved::Namespace(x) => Preresolved::Namespace(n(&m, x)?),
-                                Preresolved::Decl(x, fields) => Preresolved::Decl(
-                                    n(&m, x)?,
-                                    fields
-                                        .into_iter()
-                                        .map(|f| at(&m.strs, SectionKind::Str, f.0))
-                                        .collect::<Result<_, _>>()?,
-                                ),
-                            })
-                        })
-                        .collect::<Result<_, Error>>()?,
-                },
+        // The ids a syntax tree or a metadata map holds, mapped through `m` (made for each row:
+        // the maps grow as rows are interned).
+        macro_rules! ids {
+            () => {
+                IdMaps {
+                    str: &|x| at(&m.strs, SectionKind::Str, x.0),
+                    name: &|x| n(&m, x),
+                    nat: &|x| at(&m.nats, SectionKind::Nat, x.0),
+                    syntax: &|x| at(&m.syntaxes, SectionKind::Syntax, x.0),
+                }
             };
+        }
+        for i in 0..self.syntaxes.len {
+            let v = ids!().syntax(self.syntax(i)?)?;
             let id = b.intern_syntax(v);
             m.syntaxes.push(id);
         }
         for i in 0..self.mdatas.len {
-            let KVMap(kvs) = self.mdata(i)?;
-            let kvs = kvs
-                .into_iter()
-                .map(|(k, v)| {
-                    Ok((
-                        n(&m, k)?,
-                        match v {
-                            DataValue::String(x) => DataValue::String(s(&m, x)?.expect("a string")),
-                            DataValue::Bool(x) => DataValue::Bool(x),
-                            DataValue::Name(x) => DataValue::Name(n(&m, x)?),
-                            DataValue::Nat(x) => DataValue::Nat(nat(&m, x)?),
-                            DataValue::Int { neg, mag } => DataValue::Int {
-                                neg,
-                                mag: nat(&m, mag)?,
-                            },
-                            DataValue::Syntax(x) => {
-                                DataValue::Syntax(at(&m.syntaxes, SectionKind::Syntax, x.0)?)
-                            }
-                        },
-                    ))
-                })
-                .collect::<Result<Vec<_>, Error>>()?;
-            let id = b.intern_mdata(KVMap(kvs));
+            let kv = ids!().kvmap(self.mdata(i)?)?;
+            let id = b.intern_mdata(kv);
             m.mdatas.push(id);
         }
         for i in 0..if exprs { self.n_exprs } else { 0 } {
