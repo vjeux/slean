@@ -1391,6 +1391,56 @@ fn a_constructors_header_takes_two_stores() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The code of the function `sym` in the object `exe` (an executable's module object).
+fn function_code(exe: &std::path::Path, sym: &str) -> Vec<u8> {
+    use object::{Object, ObjectSection, ObjectSymbol};
+    let bytes = std::fs::read(exe).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let f = file
+        .symbols()
+        .find(|s| s.name() == Ok(sym))
+        .unwrap_or_else(|| panic!("{sym}"));
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let data = section.data().unwrap();
+    let start = (f.address() - section.address()) as usize;
+    data[start..start + f.size() as usize].to_vec()
+}
+
+/// Whether x86-64 `code` holds an unsigned widening multiply: `mul r/m64` (REX.W, `F7 /4`) or
+/// BMI2's `mulx` (a three-byte VEX prefix, map 0F38, prefix F2, opcode `F6`).
+fn has_widening_multiply(code: &[u8]) -> bool {
+    code.windows(3)
+        .any(|w| w[0] & 0xf8 == 0x48 && w[1] == 0xf7 && (w[2] >> 3) & 7 == 4)
+        || code
+            .windows(4)
+            .any(|w| w[0] == 0xc4 && w[1] & 0x1f == 2 && w[2] & 3 == 3 && w[3] == 0xf6)
+}
+
+/// spec 047 FR13: a natural number multiplied by a literal (3) is tested against `MAX_SMALL / 3`,
+/// with no widening multiply for the product's high half, and still gives big numbers past it.
+#[test]
+fn a_multiplication_by_a_literal_has_no_high_half() {
+    let src = "@[noinline] def Tpkg.mul3 (x : Nat) : Nat := x * 3\n";
+    let (dir, exe) = module_object_of("mul3", src);
+    let code = function_code(&exe, "lp_tpkg_Tpkg_mul3");
+    assert!(!has_widening_multiply(&code), "no high half of the product");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 047 FR14: an addition of natural numbers branches on the carry of its `add`, the flag
+/// itself: no `setb` (`0F 92`) materializing it to combine it with the tag test.
+#[test]
+fn an_addition_branches_on_its_carry() {
+    let src = "@[noinline] def Tpkg.add (a b : Nat) : Nat := a + b\n";
+    let (dir, exe) = module_object_of("addc", src);
+    let code = function_code(&exe, "lp_tpkg_Tpkg_add");
+    assert!(
+        !code.windows(2).any(|w| w == [0x0f, 0x92]),
+        "no setb: the carry branched on"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.

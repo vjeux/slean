@@ -649,23 +649,22 @@ impl Translator<'_, '_> {
             let s = self.b.ins().iadd_imm_s(s, -1);
             return self.b.ins().bor_imm_u(s, 1);
         }
+        // spec 047 FR14: the tag test, then the carry branched on as the `add` sets it (a carry
+        // combined with the tag test into one condition is materialized: `setb`, `movzx`, `cmp`).
         let both = self.b.ins().band(a, b);
         let scalar = self.b.ins().band_imm_u(both, 1);
-        let a1 = self.b.ins().iadd_imm_s(a, -1);
-        let (sum, carry) = self.b.ins().uadd_overflow(a1, b);
-        let carry = self.b.ins().uextend(types::I64, carry);
-        let ok = self.b.ins().icmp(IntCC::UnsignedGreaterThan, scalar, carry);
-        let slow = self.b.create_block();
+        let add = self.b.create_block();
         let small = self.b.create_block();
         let big = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
-        self.b.set_cold_block(slow);
         self.b.set_cold_block(small);
         self.b.set_cold_block(big);
-        self.b.ins().brif(ok, join, &[sum.into()], slow, &[]);
-        self.b.switch_to_block(slow);
-        self.b.ins().brif(scalar, small, &[], big, &[]);
+        self.b.ins().brif(scalar, add, &[], big, &[]);
+        self.b.switch_to_block(add);
+        let a1 = self.b.ins().iadd_imm_s(a, -1);
+        let (sum, carry) = self.b.ins().uadd_overflow(a1, b);
+        self.b.ins().brif(carry, small, &[], join, &[sum.into()]);
         self.b.switch_to_block(small);
         let x = self.unbox_small(a);
         let y = self.unbox_small(b);
@@ -718,6 +717,50 @@ impl Translator<'_, '_> {
             let y = self.unbox_small(b);
             let r = self.b.ins().imul(x, y);
             return self.box_usize_small(r);
+        }
+        // spec 047 FR13: by a literal k of at least 2 the product is small exactly when the other
+        // factor is at most `MAX_SMALL / k`: one compare, no high half of the product.
+        let lit = |k: &Known| k.literal.filter(|&n| (2..=u32::MAX as u128).contains(&n));
+        let by_literal = match (lit(&kb), lit(&ka)) {
+            (Some(k), _) => Some((a, b, ka, k)),
+            (None, Some(k)) => Some((b, a, kb, k)),
+            _ => None,
+        };
+        if let Some((x, lit_box, kx, k)) = by_literal {
+            return self.nat_binop_known(
+                x,
+                lit_box,
+                kx.scalar(),
+                types::I64,
+                "lean_nat_big_mul",
+                |t, x, _| {
+                    let xu = t.unbox_small(x);
+                    let over =
+                        t.b.ins()
+                            .icmp_imm(IntCC::UnsignedGreaterThan, xu, (MAX_SMALL / k) as i64);
+                    let ok_blk = t.b.create_block();
+                    let over_blk = t.b.create_block();
+                    let join = t.b.create_block();
+                    let res = t.b.append_block_param(join, types::I64);
+                    t.b.set_cold_block(over_blk);
+                    t.b.ins().brif(over, over_blk, &[], ok_blk, &[]);
+                    t.b.switch_to_block(ok_blk);
+                    let r = t.b.ins().imul_imm(xu, k as i64);
+                    let v = t.box_usize_small(r);
+                    t.b.ins().jump(join, &[v.into()]);
+                    t.b.switch_to_block(over_blk);
+                    let kv = t.b.ins().iconst(types::I64, k as i64);
+                    let v = t.call_c(
+                        "lean_nat_overflow_mul",
+                        &[xu, kv],
+                        &[types::I64, types::I64],
+                        types::I64,
+                    );
+                    t.b.ins().jump(join, &[v.into()]);
+                    t.b.switch_to_block(join);
+                    res
+                },
+            );
         }
         self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_mul", |t, a, b| {
             let x = t.unbox_small(a);

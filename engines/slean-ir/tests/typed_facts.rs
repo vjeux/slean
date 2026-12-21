@@ -162,15 +162,17 @@ fn lit(x: u32, n: u64) -> Instr {
 }
 
 /// The declarations of the tests: `Test.add x y := x + y`, `Test.div x y := x / y`,
-/// `Test.mod x _ := x % 256`, and the externs they call.
+/// `Test.mod x _ := x % 256`, `Test.mul3 x _ := x * 3`, and the externs they call.
 fn decls() -> HashMap<Name, Arc<Decl>> {
     HashMap::from([
         nat_extern("add"),
         nat_extern("div"),
         nat_extern("mod"),
+        nat_extern("mul"),
         function("Test.add", vec![op(3, "Nat.add", 1, 2)], 3),
         function("Test.div", vec![op(3, "Nat.div", 1, 2)], 3),
         function("Test.mod", vec![lit(3, 256), op(4, "Nat.mod", 1, 3)], 4),
+        function("Test.mul3", vec![lit(3, 3), op(4, "Nat.mul", 1, 3)], 4),
     ])
 }
 
@@ -291,6 +293,36 @@ fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
         abi::lean_unbox(div(abi::lean_box(999), abi::lean_box(0))),
         0
     );
+}
+
+/// spec 047 FR13, FR14: `x * 3` (by a literal, tested against `MAX_SMALL / 3`) and `x + y` (its
+/// carry branched on) are exact at the bound of the small numbers: `MAX_SMALL / 3` times 3 is a
+/// scalar and one more times 3 the big number; a big number times 3 the big product;
+/// `MAX_SMALL + 1` the big number `2^63`.
+#[test]
+fn multiplication_by_a_literal_and_addition_are_exact_at_the_bound() {
+    setup();
+    let env = Arc::new(Decls {
+        decls: decls(),
+        facts: HashMap::new(),
+    });
+    let max: u128 = (1 << 63) - 1;
+    let lim = (max / 3) as usize;
+    let (_jit, mul3) = compile(&env, "Test.mul3");
+    let r = mul3(abi::lean_box(lim), abi::lean_box(0));
+    assert!(abi::lean_is_scalar(r), "small up to the bound");
+    assert_eq!(abi::lean_unbox(r), lim * 3);
+    let r = mul3(abi::lean_box(lim + 1), abi::lean_box(0));
+    assert!(!abi::lean_is_scalar(r), "big past it");
+    assert_eq!(decimal(r), ((lim as u128 + 1) * 3).to_string());
+    assert_eq!(
+        decimal(mul3(big(), abi::lean_box(0))),
+        "3541774862152233910272"
+    );
+    let (_jit2, add) = compile(&env, "Test.add");
+    assert_eq!(abi::lean_unbox(add(abi::lean_box(2), abi::lean_box(3))), 5);
+    let r = add(abi::lean_box(max as usize), abi::lean_box(1));
+    assert_eq!(decimal(r), (max + 1).to_string());
 }
 
 /// spec 047 FR3: `x % 256` with `x` typed `Fin 65536` is a mask, with neither the tag test nor
