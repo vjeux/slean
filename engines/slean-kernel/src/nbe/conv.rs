@@ -327,6 +327,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return Ok(true);
             }
         }
+        // spec 036 FR3: Lean v4.37+/v4.38 (`src/kernel/type_checker.cpp`, `is_def_eq_core`) checks
+        // proof irrelevance on the original `t, s` right after `Bool.true` reflection and before
+        // `whnf_core`, so a proof whose `whnf_core` would hit a resource limit still holds.
+        if let Some(r) = self.proof_irrel(t, s)? {
+            return Ok(r);
+        }
         // Two applications of the same definition: their arguments first, within a budget
         // (nano-lean's early argument probe), before reducing either side.
         if let (Some((a, la, ka)), Some((b, lb, kb))) = (self.const_head(t), self.const_head(s))
@@ -368,9 +374,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if (t_n != t || s_n != s)
             && let Some(r) = self.quick(t_n, s_n)?
         {
-            return Ok(r);
-        }
-        if let Some(r) = self.proof_irrel(t_n, s_n)? {
             return Ok(r);
         }
         if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n)? {
