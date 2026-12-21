@@ -188,6 +188,23 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
     }
 }
 
+/// spec 035 FR34: whether an unpacked archive's manifest (`slean-release.json`) says it is `tag`'s,
+/// built at `commit`, the commit the gate's verdict names.
+pub fn archive_is(manifest: &str, tag: &str, commit: &str) -> Result<(), String> {
+    let m: serde_json::Value =
+        serde_json::from_str(manifest).map_err(|e| format!("slean-release.json: {e}"))?;
+    let (t, c) = (m["tag"].as_str(), m["commit"].as_str());
+    if t != Some(tag) || c != Some(commit) {
+        return Err(format!(
+            "the archive is {} built at {}, not {tag} at {commit}: the gate checks the archive of \
+             the commit it checks out",
+            t.unwrap_or("an archive of no tag"),
+            c.unwrap_or("no commit")
+        ));
+    }
+    Ok(())
+}
+
 /// `lean-tests 2/4` → `(2, 4)`.
 fn parse_shard(name: &str) -> Option<(u32, u32)> {
     let (i, n) = name.strip_prefix("lean-tests ")?.split_once('/')?;
@@ -871,6 +888,13 @@ pub fn gate(args: &Args) -> Result<(), String> {
         if !st.success() {
             return Err(format!("zstd -d: {st}"));
         }
+        let manifest = dest.join(crate::release::MANIFEST);
+        archive_is(
+            &std::fs::read_to_string(&manifest)
+                .map_err(|e| format!("{}: {e}", manifest.display()))?,
+            &tag.name(),
+            &commit,
+        )?;
         let stock = stock_lean(args, &tag.lean)?;
         let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
         let lean = dest.join("bin/lean");
@@ -1066,6 +1090,11 @@ mod tests {
         other[0].commit = "c".repeat(40);
         assert!(verdict_holds(&merge(tag, &sha, &other), tag, &sha, &REQUIRED_CHECKS).is_err());
         assert_eq!(parse_shard("lean-tests 3/2"), None);
+        // The archive the gate checks is the commit's own.
+        let manifest = format!("{{\"tag\": \"{tag}\", \"commit\": \"{sha}\"}}");
+        assert_eq!(archive_is(&manifest, tag, &sha), Ok(()));
+        assert!(archive_is(&manifest, tag, &"b".repeat(40)).is_err());
+        assert!(archive_is(&manifest, "v4.35.0-slean.1.10.0", &sha).is_err());
         assert_eq!(run_name(tag, &sha), format!("gate {tag} at {sha}"));
     }
 
