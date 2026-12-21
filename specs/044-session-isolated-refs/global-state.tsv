@@ -1059,6 +1059,7 @@ slean-lean	env::lazy_import	EXPORT_LOCAL	atomic	immutable	which extension indice
 slean-lean	env::lazy_import	LAZY	atomic	immutable	which extension indices import lazily, a property of the extensions computed once
 slean-lean	env::lazy_import	LAZY_SCOPED	atomic	immutable	which extension indices are pure scoped extensions, a property of the extensions computed once
 slean-lean	env::lazy_import::lazy_descrs	D	lock	immutable	the extension descriptors importing lazily, by name: a property of the extensions
+slean-lean	env::lazy_import::lazy_thunks	S	lock	immutable	spec 017 FR54: the lazy imported states made while snapshots may be saved, by address (persistent): written unevaluated whatever ran before
 slean-lean	env::lazy_import::mode	M	once	immutable	a mode read once from the process environment or configuration, before any session
 slean-lean	env::module_data::ir_decl_hashes	CACHE	lock	immutable	IR declarations' hashes by the array's address and its file's identity (another file mapped there misses): the same hashes whatever ran before
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the first pass's unplaced entries while finalize_import runs, restored by its guard)
@@ -1070,6 +1071,11 @@ slean-lean	env::pack_read	WALKED	thread-local	immutable	spec 003 FR22: the modul
 slean-lean	env::pack_read::built_table	T	lock	immutable	deferred entries built, by their marker's address (persistent): the same entries whatever ran before
 slean-lean	env::pack_read::deferred_ext_names	NAMES	once	immutable	the deferred extensions' names, made once
 slean-lean	env::pack_read::deferred_table	T	lock	immutable	deferred entries by their marker's address, each with its pack's path, content id and row: the same entries whatever ran before
+slean-lean	env::pack_read::kept_memos	M	lock	immutable	spec 017 FR54: packs' memos kept by content id while snapshots may be saved (immutable files' rows, each object built once): the same rows whatever ran before
+slean-lean	env::pack_read::made_markers	M	lock	immutable	spec 017 FR54: the deferred markers snapshot loads made, by pack content id and entries row (persistent): the same entries whatever ran before
+slean-lean	env::pack_read::pack_paths	M	lock	immutable	spec 017 FR54: the path each pack content id was first opened at (immutable contents): the same pack whatever ran before
+slean-lean	env::pack_read	KEEP_MEMOS	atomic	process	spec 017 FR54: whether the process keeps packs' memos (a session server from its start, a saving run): the process's machinery, right for every session
+slean-lean	env::pack_read	SNAPSHOT	thread-local	thread	spec 017 FR54: the packs of the snapshot this thread saves or loads (and the save's references), set by its guard around the one save or read and restored when it drops: nothing past the call
 slean-lean	env::pack_read::preloaded	P	lock	immutable	parts preloaded from packs, by the pack's content id and module row: the same parts whatever ran before
 slean-lean	env::parallel_import::mode	M	once	immutable	a mode read once from the process environment or configuration, before any session
 slean-lean	env::parallel_import::pure_exts	P	lock	immutable	the extension indices whose import is pure, a property of the extensions
@@ -2543,6 +2549,10 @@ slean-olean-abi	externs	OLEAN_READ_HOOK	once	immutable	registered once at start-
 slean-olean-abi	externs	REGION_LIBRARY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-olean-abi	live	EMPTY_ARRAY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-olean-abi	live	LAZY_THUNK_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
+slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
+slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
+slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	IDENTITY	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log

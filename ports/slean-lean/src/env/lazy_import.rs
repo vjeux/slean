@@ -255,7 +255,35 @@ pub fn lazy_state(idx: usize, add_imported_fn: Obj, entries: Obj) -> Option<Obj>
     let f = Closure::from_fn_with(vec![add_imported_fn, entries], 1, |caps, _unit| {
         compute(&caps[0], &caps[1])
     });
-    Some(thunk_mk_boxed(Obj::boxed(0), f.into_obj()))
+    let t = thunk_mk_boxed(Obj::boxed(0), f.into_obj());
+    // spec 017 FR54: a snapshot saved later writes it unevaluated ([`keeps_lazy`]).
+    if crate::env::pack_read::keeping_memos() {
+        slean_olean_abi::live::set_lazy_thunk_hook(keeps_lazy);
+        lazy_thunks()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(t.addr());
+    }
+    Some(t)
+}
+
+/// spec 017 FR54: the lazy states made while a snapshot may be saved, by address: a compactor
+/// writes them unevaluated, their closures (over the extension's `addImportedFn` and its imported
+/// entries) with them.
+fn lazy_thunks() -> &'static std::sync::Mutex<rustc_hash::FxHashSet<usize>> {
+    static S: OnceLock<std::sync::Mutex<rustc_hash::FxHashSet<usize>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Whether the thunk at `addr` is a lazy state [`lazy_state`] made ([`lazy_thunks`]), written by
+/// a snapshot naming its packs (`pack_read::snapshot_packs`: its entries are references; any other
+/// compaction forces it, as before).
+fn keeps_lazy(addr: usize) -> bool {
+    crate::env::pack_read::saving_snapshot()
+        && lazy_thunks()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&addr)
 }
 
 /// `SLEAN_DEBUG=lazy-import-check`: `lazy` forced at once, compared with `eager` (the loop's state for

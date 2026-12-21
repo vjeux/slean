@@ -25,6 +25,8 @@ pub struct SaveState {
     pub libs: Vec<LibInfo>,
     /// The replacements written for external objects, held as long as the compactor.
     pub replacements: crate::live::Replacements,
+    /// spec 017 FR54: how many references to pack-built objects its parts wrote.
+    pub pack_refs: std::cell::Cell<u64>,
 }
 
 unsafe extern "C-unwind" fn finalize_state(p: *mut c_void) {
@@ -141,23 +143,33 @@ pub unsafe fn save_part_as(
     };
     // The part's layout: slean-olean's, as its own parts'.
     let p = c.begin_part(version);
-    let header = Header {
-        version,
-        flags: FLAGS,
-        lean_version: LEAN_SHORT_VERSION.to_owned(),
-        githash: githash(),
-        base_addr: c.part_base(&p),
-    };
     let root = if lean_is_scalar(data) {
         Child::Scalar(data as usize as u64)
     } else {
         Child::Obj(data as usize)
     };
+    let before = st.pack_refs.get();
     let graph = LiveGraph {
         deps: &st.deps,
         replacements: &st.replacements,
+        pack_refs: &st.pack_refs,
     };
     c.compact_root(&graph, root).map_err(|e| e.to_string())?;
+    // spec 017 FR54: a part referring to pack-built objects says so: only a reader given the
+    // packs reads it, and never at its base address untouched.
+    let refs = st.pack_refs.get() > before;
+    let header = Header {
+        version,
+        flags: FLAGS
+            | if refs {
+                slean_olean::header::FLAG_PACK_REFS
+            } else {
+                0
+            },
+        lean_version: LEAN_SHORT_VERSION.to_owned(),
+        githash: githash(),
+        base_addr: c.part_base(&p),
+    };
     if version == 2 {
         return Ok(c.end_part(p, &header, &[]));
     }
@@ -207,6 +219,7 @@ pub unsafe fn new_state(
         deps,
         libs: loaded_libs(),
         replacements: Default::default(),
+        pack_refs: Default::default(),
     }
 }
 
