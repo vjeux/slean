@@ -132,6 +132,7 @@ fn real_paths_resolve_and_missing_ones_are_errors() {
     let dir = std::env::temp_dir().join(format!("slean-io-frame-rp-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir(&dir).unwrap();
+    #[cfg(unix)]
     let real = std::fs::canonicalize(&dir).unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(&dir, dir.with_extension("link")).unwrap();

@@ -4,10 +4,12 @@
 
 #[cfg(unix)]
 use core::ffi::c_char;
+#[cfg(any(unix, feature = "lean-lib"))]
 use core::ffi::{CStr, c_int};
 
 /// The `lean` executable's options (`g_long_options`, with `LEAN_MULTI_THREAD` and without
 /// `LEAN_DEBUG`, as Lean's release builds).
+#[cfg(any(unix, feature = "lean-lib"))]
 pub(crate) const LONG_OPTIONS: &[(&CStr, c_int, u8)] = {
     const NO: c_int = 0;
     const REQ: c_int = 1;
@@ -53,6 +55,7 @@ pub(crate) const LONG_OPTIONS: &[(&CStr, c_int, u8)] = {
 };
 
 /// `g_opt_str` (with `LEAN_MULTI_THREAD`).
+#[cfg(any(unix, feature = "lean-lib"))]
 pub(crate) const OPT_STR: &CStr = c"PdD:o:i:b:c:C:qgvVht:012j:012rR:M:012T:012ap:eE:Y:Z:H:s:012";
 
 /// What the parse does after an option.
