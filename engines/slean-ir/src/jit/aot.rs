@@ -1116,13 +1116,10 @@ fn compile_module_with(
     let mut colds: Vec<(Name, DataId, Once, IrType, ir::Signature)> = Vec::new();
     // spec 015 FR56: the constants whose bodies build them from literals alone, laid out as static
     // data, each once the constants it reads are (a pass over the others until none is added);
-    // never one an initializer sets. Not in an executable, whose layout passes (`opt::flat_layout`)
-    // compile constants from bodies they rewrite after this: a static object laid out from the
-    // original body was read with another layout (perf-jit's Cedar crashed at startup in a closed
-    // term's initializer, Dec 20).
+    // never one an initializer sets.
     let inits: std::collections::HashSet<&Name> = info.inits.iter().map(|(d, _, _)| d).collect();
     let mut grounds: HashMap<FnId, Ground> = HashMap::new();
-    while !executable {
+    loop {
         let mut added = false;
         for n in &info.decls {
             if inits.contains(n) || grounds.contains_key(&intern(n)) {
@@ -1165,7 +1162,9 @@ fn compile_module_with(
                 match g {
                     Ground::Scalar(b) => desc.define(b.to_le_bytes().to_vec().into_boxed_slice()),
                     Ground::Object(o) => {
-                        desc.define_zeroinit(8);
+                        // Bytes, not zero-fill: zero-filled data goes to `.bss`, which holds no
+                        // relocation, and the address was dropped (the variable read null).
+                        desc.define(vec![0u8; 8].into_boxed_slice());
                         let gv = jit.m().declare_data_in_data(o, &mut desc);
                         desc.write_data_addr(0, gv, 0);
                     }

@@ -913,11 +913,38 @@ fn symbol_names(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// spec 015 FR56: a constant built from literals alone is static data in a library's object, read
-/// as its address: the object lays out `Tpkg.small`'s tree (`_slean_ground_…`) and has no once cell
-/// for it, where a constant a function call computes (`Tpkg.computed`) keeps its own. Not in an
-/// executable's object, whose layout passes rewrite constants' bodies after the constants are laid
-/// out (perf-jit's Cedar crashed at startup reading one): there `Tpkg.small` keeps its once cell.
+/// Whether the object file at `path` initializes the variable `sym` with the address of a data
+/// object whose name starts with `prefix`: a relocation at the variable, in a section with
+/// contents (zero-filled `.bss` holds no relocation).
+fn holds_address_of(path: &Path, sym: &str, prefix: &str) -> bool {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget, SectionKind};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let Some(s) = file.symbols().find(|s| s.name() == Ok(sym)) else {
+        return false;
+    };
+    let Some(index) = s.section_index() else {
+        return false;
+    };
+    let section = file.section_by_index(index).unwrap();
+    if section.kind() == SectionKind::UninitializedData {
+        return false;
+    }
+    section.relocations().any(|(off, r)| {
+        off == s.address()
+            && matches!(r.target(), RelocationTarget::Symbol(i)
+                if file.symbol_by_index(i).ok().and_then(|t| t.name().ok())
+                    .is_some_and(|n| n.starts_with(prefix)))
+    })
+}
+
+/// spec 015 FR56: a constant built from literals alone is static data, read as its address, in a
+/// library's object and in an executable's: the object lays out `Tpkg.small`'s tree
+/// (`_slean_ground_…`), its variable, which other modules read, holds the tree's address from the
+/// start, and it has no cold function, where a constant a call computes (`Tpkg.computed`) keeps
+/// its own. Its variable was zero-filled, which dropped the address' relocation: another module
+/// read null (perf-jit's Cedar, cb-select and cb-sigma-iterator crashed at startup, Std reading
+/// Init's `stdRange`).
 #[test]
 fn a_ground_constant_is_static_data() {
     let src = "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T)\n\n\
@@ -930,32 +957,33 @@ fn a_ground_constant_is_static_data() {
             .iter()
             .any(|n| n.starts_with(prefix) && n.contains(of))
     };
-    let (dir, library) = library_object_of("ground", src);
-    let names = symbol_names(&library);
-    assert!(
-        has(&names, "_slean_ground_", "Tpkg_small"),
-        "Tpkg.small's tree is static data"
-    );
-    assert!(
-        !has(&names, "_slean_cold_", "Tpkg_small"),
-        "no once cell for Tpkg.small"
-    );
-    assert!(
-        has(&names, "_slean_cold_", "Tpkg_computed"),
-        "Tpkg.computed keeps its once cell"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
-    let (dir, exe) = module_object_of("ground", src);
-    let names = symbol_names(&exe);
-    assert!(
-        !has(&names, "_slean_ground_", ""),
-        "an executable's object lays out no constant"
-    );
-    assert!(
-        has(&names, "_slean_cold_", "Tpkg_small"),
-        "Tpkg.small keeps its once cell there"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+    for (kind, (dir, object)) in [
+        ("library", library_object_of("ground", src)),
+        ("executable", module_object_of("ground", src)),
+    ] {
+        let names = symbol_names(&object);
+        assert!(
+            has(&names, "_slean_ground_", "Tpkg_small"),
+            "{kind}: Tpkg.small's tree is static data"
+        );
+        assert!(
+            holds_address_of(
+                &object,
+                "lp_tpkg_Tpkg_small",
+                "_slean_ground_lp_tpkg_Tpkg_small"
+            ),
+            "{kind}: Tpkg.small's variable holds its tree's address"
+        );
+        assert!(
+            !has(&names, "_slean_cold_", "Tpkg_small"),
+            "{kind}: no cold function for Tpkg.small"
+        );
+        assert!(
+            has(&names, "_slean_cold_", "Tpkg_computed"),
+            "{kind}: Tpkg.computed keeps its cold function"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// spec 015 FR57: a function refers to each symbol once, and to one per constant it reads: compile_bench
