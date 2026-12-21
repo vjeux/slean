@@ -409,7 +409,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let f = match kept {
                     Some(f) => f,
                     None => {
-                        let sub = self.mk_sub(c, &d.cval().level_params, ls);
+                        let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
                         self.eval(value, EnvId::EMPTY, sub)?
                     }
                 };
@@ -604,7 +604,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let rhs = match self.rules.get(&(r.cval.name, ri as u32, ls)) {
             Some(&f) => f,
             None => {
-                let sub = self.mk_sub(r.cval.name, &r.cval.level_params, ls);
+                let sub = self.mk_sub(r.cval.name, &r.cval.level_params, ls)?;
                 let f = self.eval(rule.rhs, EnvId::EMPTY, sub)?;
                 self.rules.insert((r.cval.name, ri as u32, ls), f);
                 self.log(super::region::Undo::Rule(r.cval.name, ri as u32, ls));

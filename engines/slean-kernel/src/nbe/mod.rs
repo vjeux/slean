@@ -3052,9 +3052,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // -------------------------------------------------------------------------------------
 
     /// The substitution of constant `c`'s universe parameters `params` by `values`.
-    fn mk_sub(&mut self, c: NameId, params: &[NameId], values: LevelsId) -> Sub {
+    /// Validates `values.len() == params.len()` before constructing `Sub` so `subst_level`
+    /// can never index `vs[i]` out of bounds on a malformed export or term (spec 014 FR20).
+    fn mk_sub(&mut self, c: NameId, params: &[NameId], values: LevelsId) -> R<Sub> {
+        let nls = self.st.levels(values).len();
+        if params.len() != nls {
+            return reject(format!(
+                "incorrect number of universe levels parameters for '{}', #{} expected, #{nls} provided",
+                self.name_str(c),
+                params.len(),
+            ));
+        }
         if params.is_empty() {
-            return Sub::ID;
+            return Ok(Sub::ID);
         }
         let ps = match self.lparams.get(&c) {
             Some(&ps) => ps,
@@ -3067,17 +3077,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         };
         if ps == values {
-            return Sub::ID;
+            return Ok(Sub::ID);
         }
         let e = SubEntry { params: ps, values };
         if let Some(&s) = self.sub_index.get(&e) {
-            return Sub(s);
+            return Ok(Sub(s));
         }
         let s = self.sub_args.len() as u32;
         let vs = SmallVec::from_slice(self.st.levels(values));
         self.sub_args.push((SmallVec::from_slice(params), vs));
         self.sub_index.insert(e, s);
-        Sub(s)
+        Ok(Sub(s))
     }
 
     fn subst_level(&mut self, sub: Sub, l: LevelId) -> LevelId {
@@ -3087,7 +3097,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // A parameter (the common case): its value, without a memo.
         if let LevelView::Param(p) = self.st.level_view(l) {
             let (ps, vs) = &self.sub_args[sub.0 as usize];
-            return ps.iter().position(|&q| q == p).map_or(l, |i| vs[i]);
+            debug_assert_eq!(ps.len(), vs.len());
+            return ps
+                .iter()
+                .position(|&q| q == p)
+                .and_then(|i| vs.get(i).copied())
+                .unwrap_or(l);
         }
         if let Some(&r) = self.sub_level.get(&(sub.0, l)) {
             return r;
