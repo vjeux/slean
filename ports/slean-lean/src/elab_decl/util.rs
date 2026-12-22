@@ -290,14 +290,7 @@ pub(crate) fn set_reducibility_status(
 /// (`mkPanicMessageWithDecl`): reported as Lean reports it (`panicCore`), then the monad's default
 /// action, which throws the default exception (as slean-meta's `panic_meta`).
 pub(crate) fn panic_meta_msg<T>(msg: LString) -> R<T> {
-    let _: Nat = lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-        msg,
-    );
-    Err(Exception::error(
-        Syntax::missing(),
-        crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
-    ))
+    crate::core::rt::monad_env::panic_throw_default(msg)
 }
 
 /// `MetaM.run' x` from `CoreM`, on the Meta context and state `{}` (the derived `Inhabited`
