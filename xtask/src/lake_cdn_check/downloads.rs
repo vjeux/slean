@@ -3,6 +3,8 @@
 //! only. The build must be what stock Lake's is, the damage must not stay in the cache, and where a second
 //! try can get the right file, the dependency must come from the channel after all.
 
+pub(super) mod another_slean;
+
 use super::{command_in, comparable, copy_tree, git, run_in, write};
 use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};

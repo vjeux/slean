@@ -9,7 +9,7 @@ use crate::adapter;
 use crate::format::Profile;
 use crate::lake_traces::Records;
 use crate::merge::{self, MergeOptions};
-use crate::raw::{self, Pack};
+use crate::raw::Pack;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -87,7 +87,7 @@ pub struct CompactStats {
     pub bytes_written: usize,
 }
 
-/// Returns `true` iff `path` is a readable `Profile::Module` `.slean` pack (never a
+/// Returns `true` iff `path` is a readable `Profile::Module` `.slean` pack of this slean's number (never a
 /// `Profile::Package` pack like `*.package.slean` / `core.slean`, and never a `.tmp` file).
 pub fn is_loose_module_pack(path: &Path) -> bool {
     if path.extension().is_none_or(|e| e != "slean") {
@@ -99,11 +99,11 @@ pub fn is_loose_module_pack(path: &Path) -> bool {
     if name.ends_with(".package.slean") || name == crate::install::CORE {
         return false;
     }
-    let mut head = [0u8; 16];
+    let mut head = [0u8; crate::format::HEADER_LEN];
     std::fs::File::open(path)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
         .is_ok()
-        && raw::is_pack(&head)
+        && crate::held::Is::of(&head) == crate::held::Is::Pack
         && head[12] == Profile::Module as u8
 }
 
@@ -294,7 +294,8 @@ pub fn compact_package(
     let _lock = lock_package(&dst)?;
     remove_stale_temps(&dst);
     let overlays = list_loose_overlays(lib_dir);
-    let base_pack = if dst.is_file() {
+    // (one of another number holds nothing that is still read: spec 017 FR73)
+    let base_pack = if dst.is_file() && crate::held::is(&dst) != crate::held::Is::Other {
         let raw_base =
             crate::install::raw_path(&dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         Some(

@@ -954,6 +954,35 @@ fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
     crate::env::module_data::user_error(&format!("failed to read '{}': {e}", path.display()))
 }
 
+/// [`fail`] of a pack that does not open: one of another number (spec 017 FR73) in the words stock Lean has
+/// for an `.olean` that another version wrote.
+fn not_open(path: &Path, e: &Error) -> IoError {
+    match e {
+        Error::Made => made_by_another(path),
+        e => fail(path, e),
+    }
+}
+
+/// Stock Lean's error for a module file that another version wrote.
+fn made_by_another(path: &Path) -> IoError {
+    let e = Error::Made;
+    crate::env::module_data::user_error(&format!("failed to read file '{}', {e}", path.display()))
+}
+
+/// spec 017 FR73: the error for a module of the search-path directory `dir` that no file this slean reads
+/// holds, when a package pack there has another number: the module may be in it.
+pub fn in_another_s(dir: &Path) -> Option<IoError> {
+    let files = std::fs::read_dir(dir).ok()?;
+    let mut others: Vec<PathBuf> = files
+        .flatten()
+        .map(|f| f.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .filter(|p| crate::env::fs_view::pack_header(p).is_some_and(|h| h.package && !h.ours))
+        .collect();
+    others.sort();
+    others.first().map(|p| made_by_another(p))
+}
+
 fn bad(m: String) -> Error {
     Error::Directory(m)
 }
@@ -1009,9 +1038,9 @@ impl PackMat {
         let pack = match Pack::open(mapping(path)?) {
             Ok(p) => p,
             Err(slean_pack::raw::Error::Truncated(_)) => {
-                Pack::open(mapping_fresh(path)?).map_err(|e| fail(path, &e))?
+                Pack::open(mapping_fresh(path)?).map_err(|e| not_open(path, &e))?
             }
-            Err(e) => return Err(fail(path, &e)),
+            Err(e) => return Err(not_open(path, &e)),
         };
         Self::of(path, Arc::new(pack), true)
     }
@@ -1261,7 +1290,12 @@ pub fn is_package_pack(path: &Path) -> bool {
 /// What the files of the module whose `.olean` path is `olean` say of the packs that may hold it
 /// (spec 017 DEC-12, every reader's order), as the import sees the file system.
 pub fn own_files(olean: &Path) -> slean_pack::held::Own {
-    slean_pack::held::own_by(olean, crate::env::fs_view::exists, is_pack_file)
+    let is = |own: &Path| match crate::env::fs_view::pack_header(own) {
+        Some(h) if h.ours => slean_pack::held::Is::Pack,
+        Some(_) => slean_pack::held::Is::Other,
+        None => slean_pack::held::Is::None,
+    };
+    slean_pack::held::own_by(olean, crate::env::fs_view::exists, is)
 }
 
 /// spec 017 FR54: the package pack that holds the module whose `.olean` path (as `findOLean` gives
@@ -2721,7 +2755,10 @@ fn locate(m: &Name, olean: &Path) -> Option<(PathBuf, u32)> {
     let s = olean.to_string_lossy();
     let dir = s.get(..s.len().checked_sub(name.len() + ".olean".len() + 1)?)?;
     match own_files(olean) {
-        slean_pack::held::Own::Pack(own) => return Some((own, 0)),
+        // (one of another number: its reading says so)
+        slean_pack::held::Own::Pack(own) | slean_pack::held::Own::Other(own) => {
+            return Some((own, 0));
+        }
         slean_pack::held::Own::Apart => return None,
         slean_pack::held::Own::Unsaid => {}
     }

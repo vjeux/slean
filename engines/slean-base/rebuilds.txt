@@ -1,0 +1,5 @@
+# What slean's builds write carries a number, the hash of these lines (spec 017 FR73): a slean with another
+# number builds it again. After a repair that makes what was written before wrong, a line with its date is
+# added, unless one stands below the last release already. No line is ever changed or taken out.
+release 1.9.0
+2026-12-22

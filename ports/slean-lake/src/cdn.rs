@@ -133,9 +133,11 @@ pub fn compiling(package: &lean_types::init::prelude::Name) {
 }
 
 /// Whether nothing was ever built in the package's build directory `build`: it is not there, or empty,
-/// as a build killed while it downloaded leaves it (spec 035 FR39).
+/// as a build killed while it downloaded leaves it (spec 035 FR39), or what is there is of another number,
+/// so that it is built again (spec 017 FR73).
 fn never_built(build: &Path) -> bool {
     crate::plan::obs::read_dir_names(build).map_or(true, |names| names.is_empty())
+        || slean_pack::cdn::install::outdated(build)
 }
 
 /// spec 035 FR21: what the build's prefetch decided, once it has (it reads the channel's index
@@ -221,10 +223,11 @@ fn now_secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// The toolchain a check of the channel was for: its Lean and the pack revision it reads (FR22),
-/// so that another toolchain checks again.
+/// The toolchain a check of the channel was for: its Lean, and the pack revision (FR22) and the number (spec
+/// 017 FR73) it reads, so that another toolchain checks again.
 fn toolchain_key(toolchain: &Toolchain) -> String {
-    format!("{} pk{}", toolchain.githash, slean_pack::cdn::PACK)
+    let number = slean_base::made::hex();
+    format!("{} pk{} {number}", toolchain.githash, slean_pack::cdn::PACK)
 }
 
 /// Whether the channel was checked already for the revisions the workspace's manifest pins and
