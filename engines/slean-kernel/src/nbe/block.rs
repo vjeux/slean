@@ -660,7 +660,10 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         let ExprView::Const(i, ls) = self.vk.st.expr_view(th) else {
             return Ok(e);
         };
-        if i != induct || (!large && self.is_prop_expr(e_type)?) {
+        if i != induct
+            || !self.vk.eliminates_into_every_universe(r)?
+            || (!large && self.is_prop_expr(e_type)?)
+        {
             return Ok(e);
         }
         let c = self.vk.st.mk_const(ctor, ls);

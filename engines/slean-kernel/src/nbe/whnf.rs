@@ -758,9 +758,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         true
     }
 
+    /// Whether recursor `r` eliminates into every universe, as Lean v4.37.0's `to_cnstr_when_structure`
+    /// tells (`src/kernel/inductive.h:84`): it has not as many universe parameters as the first type of
+    /// its block. (Of a nested type's auxiliary recursor, the major premise's type is of another block.)
+    pub(super) fn eliminates_into_every_universe(&mut self, r: &RecursorVal) -> R<bool> {
+        let Some(&first) = r.all.first() else {
+            return Ok(false);
+        };
+        self.ensure_const(first)?;
+        Ok(match self.decl(first) {
+            Some(ConstantInfo::Induct(v)) => v.cval.level_params.len() != r.cval.level_params.len(),
+            _ => false,
+        })
+    }
+
     /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type, matching stock
-    /// Lean v4.37.0 (`src/kernel/inductive.h:to_cnstr_when_structure`, spec 036 FR3): propositions
-    /// are expanded only when the recursor eliminates into all universes (`recursor_large_elim`).
+    /// Lean v4.37.0 (`src/kernel/inductive.h:to_cnstr_when_structure`, spec 036 FR3): only for a
+    /// recursor that eliminates into every universe, whatever the major's type (GitHub #33). A
+    /// proposition's own recursor must say so in its type too (`recursor_large_elim`), as every one
+    /// the kernel makes does: one made by hand could take data out of a proof.
     fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
@@ -780,7 +796,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if i != induct {
             return Ok(e);
         }
-        if !large && self.is_prop(e_type)? {
+        if !self.eliminates_into_every_universe(r)? || !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         let targs = self.args(e_type);
