@@ -3032,11 +3032,16 @@ fn finalize_loop(
         })
         .flatten();
         let sequential = || {
-            lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
-                s.imported_entries().clone().into_obj(),
-                ctx.clone().into_obj(),
-                Obj::boxed(0),
-            ))
+            let whose = || format!("{}'s addImportedFn", name_string(descr.name()));
+            crate::env::session_base::extension_function(whose, || {
+                lean_obj::closure::decode_est_out(
+                    Closure::cast_ref(descr.add_imported_fn()).apply3(
+                        s.imported_entries().clone().into_obj(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ),
+                )
+            })
         };
         let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
         let slot = match (continued, lazy_state) {

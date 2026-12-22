@@ -196,6 +196,7 @@ fn setup() {
         abi::set_session_hooks(abi::SessionHooks {
             id: bound_session,
             hold,
+            hold_init: hold,
         });
     });
 }

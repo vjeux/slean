@@ -419,6 +419,29 @@ pub fn offer_repeated_imports(n: usize) {
     keep_bases(n);
 }
 
+thread_local! {
+    /// Whether [`extension_function`] saw one do what each file's import does itself, in the import this thread
+    /// makes ([`begin_import`]).
+    static ACTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// This thread begins an import.
+pub(crate) fn begin_import() {
+    ACTED.set(false);
+}
+
+/// FR17: `f`, a function of an extension that an import calls (`mkInitial`, `addImportedFn`). A session that takes a
+/// base doesn't call it, so an import for which one reached outside Lean (it printed, say) or made a task
+/// is no base ([`offer`]). `whose` names it for the log.
+pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce() -> R) -> R {
+    let before = lean_obj::session::acts();
+    let r = f();
+    if lean_obj::session::acts() != before && !ACTED.replace(true) {
+        slean_base::logln!("env-loader", "no base: {} acts in each file", whose());
+    }
+    r
+}
+
 /// Whether the import `key` the bound session made is to be offered as a base under
 /// [`offer_repeated_imports`]: another session made it before.
 fn repeated(key: u64) -> bool {
@@ -758,8 +781,9 @@ fn mutable_in<'a>(
 }
 
 /// FR17: offers `env`, the import `key` the bound session just made, as a base for the later
-/// sessions, unless it has fewer than [`min_modules`] modules or a base holds nine tenths of it
-/// already (extending that one again costs less than a base). The environment is made
+/// sessions, unless it has fewer than [`min_modules`] modules, or a base holds nine tenths of it
+/// already (extending that one again costs less than a base), or a function of an extension did for it
+/// what each file's import does ([`extension_function`]). The environment is made
 /// multi-threaded (`Runtime.markMultiThreaded`, a few milliseconds) and kept, the least recently
 /// used base going past [`max_bases`]; its states are walked ([`facts`], under a second for 2,800
 /// modules) before the session goes on with it.
@@ -773,6 +797,9 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
     let stubbed =
         pinned && PIN.with(|p| p.stub.lock().unwrap_or_else(|e| e.into_inner()).is_some());
     if !pinned && (modules < min_modules() || max_bases() == 0 || !repeated(key)) {
+        return env;
+    }
+    if ACTED.get() {
         return env;
     }
     let inherited: HashSet<usize> = {

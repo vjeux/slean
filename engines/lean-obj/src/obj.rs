@@ -173,6 +173,13 @@ impl Obj {
         }
     }
 
+    /// spec 044 FR5: waits for the tasks in the object's graph, as [`Obj::mark_persistent`] does, and leaves
+    /// every object as it is.
+    pub fn wait_for_tasks(&self) {
+        // SAFETY: a live object `self` holds a reference to, or a scalar.
+        unsafe { slean_rt::object::wait_for_tasks_in(self.ptr) }
+    }
+
     /// A new constructor object of `tag` with the owned `fields` and the scalar area `scalars`
     /// (its exact bytes, padding included): an object read back from storage whole, its shape
     /// known only when it is read (spec 017 DEC-9: a pack's value rows).

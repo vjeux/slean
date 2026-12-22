@@ -129,8 +129,8 @@ runtime_fns! {
 }
 
 /// spec 044: how the interpreter learns the session bound to the calling thread and hands a session
-/// a reference to release when it ends (slean-rt-core's `session::bound_session_id` and
-/// `session::hold`), set by a process that runs sessions.
+/// a reference to release when it ends (slean-rt-core's `session::bound_session_id`,
+/// `session::hold` and `session::hold_init`), set by a process that runs sessions.
 /// The binding that changes `id`'s answer calls `slean_base::session_cache::follow` with it, as
 /// slean-rt-core's does, so that the interpreter's session caches start over (spec 003 FR22).
 #[derive(Clone, Copy)]
@@ -139,6 +139,9 @@ pub struct SessionHooks {
     pub id: fn() -> u64,
     /// The bound session takes an owned reference to an object (its address).
     pub hold: unsafe fn(usize),
+    /// The same for the value of an `[init]` declaration: the session's threads share it, and its tasks
+    /// are waited for.
+    pub hold_init: unsafe fn(usize),
 }
 
 static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();

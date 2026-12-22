@@ -2841,6 +2841,14 @@ pub(crate) fn registered_extensions() -> Vec<EnvExtension<Obj>> {
         .collect()
 }
 
+/// The initial state of the extension `ext`, at `idx` (its `mkInitial`).
+fn made_initial_state(idx: usize, ext: &EnvExtension<Obj>) -> Result<Obj, ExtIoError> {
+    crate::env::session_base::extension_function(
+        || format!("the extension at {idx}'s mkInitial"),
+        || run_io_closure(ext.mk_initial()),
+    )
+}
+
 /// `EnvExtension.ensureExtensionsArraySize exts`: the initial states of the extensions registered
 /// since `exts` was made, appended.
 pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<Obj>, ExtIoError> {
@@ -2851,7 +2859,7 @@ pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<
         let env_extensions = registered_extensions();
         match env_extensions.get(i) {
             Some(ext) => {
-                let s = run_io_closure(ext.mk_initial())?;
+                let s = made_initial_state(i, ext)?;
                 exts = exts.push(s);
                 i += 1;
             }
@@ -2864,7 +2872,7 @@ pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<
 pub fn env_ext_mk_initial_ext_states() -> Result<LArray<Obj>, ExtIoError> {
     let mut out = Vec::new();
     for ext in registered_extensions() {
-        out.push(run_io_closure(ext.mk_initial())?);
+        out.push(made_initial_state(out.len(), &ext)?);
     }
     Ok(LArray::from_vec(out))
 }
