@@ -2086,6 +2086,25 @@ mod toolchain_dir_tests {
     }
 }
 
+/// Runs the test `name` in a process of its own, and whether this is that process: what the test asks is
+/// asked of every library the process has open, and the tests beside it open some.
+#[cfg(test)]
+fn in_its_own_process(name: &str) -> bool {
+    const CHILD: &str = "SLEAN_INTERNAL_NATIVE_OBJECT_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        return true;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    let said = [out.stdout, out.stderr].concat();
+    let said = String::from_utf8_lossy(&said);
+    assert!(out.status.success() && said.contains("1 passed"), "{said}");
+    false
+}
+
 #[cfg(test)]
 mod native_shortcut_tests {
     /// spec 015 FR34: the lookup that skips the dynamic linker does so only for a name the
@@ -2093,6 +2112,11 @@ mod native_shortcut_tests {
     /// registered at run time or a C math function.
     #[test]
     fn skipping_the_dynamic_linker_hides_no_accepted_definition() {
+        if !super::in_its_own_process(
+            "abi::native_shortcut_tests::skipping_the_dynamic_linker_hides_no_accepted_definition",
+        ) {
+            return;
+        }
         let lacks = || true;
         super::register_symbol("fr34_registered_symbol", 0x1234);
         assert!(!super::surely_not_native_given(
@@ -2126,22 +2150,9 @@ mod native_object_shortcut_tests {
             eprintln!("skipped: no /lib64/libm.so.6");
             return;
         }
-        // In a process of its own: the names are asked of every native object opened, those of the
-        // tests beside this one too.
-        const CHILD: &str = "SLEAN_INTERNAL_NATIVE_OBJECT_CHILD";
-        if std::env::var_os(CHILD).is_none() {
-            let out = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "abi::native_object_shortcut_tests::an_opened_object_s_symbols_are_still_found",
-                    "--nocapture",
-                ])
-                .env(CHILD, "1")
-                .output()
-                .unwrap();
-            let said = [out.stdout, out.stderr].concat();
-            let said = String::from_utf8_lossy(&said);
-            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+        if !super::in_its_own_process(
+            "abi::native_object_shortcut_tests::an_opened_object_s_symbols_are_still_found",
+        ) {
             return;
         }
         super::set_native_symbols_lack(|o, name| {
