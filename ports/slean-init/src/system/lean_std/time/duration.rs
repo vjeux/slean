@@ -1,24 +1,34 @@
 //! `Std.Time.Duration` (src/Std/Time/Duration.lean): a duration is its seconds (a `Second.Offset`)
 //! and its nanoseconds (a `Nanosecond.Span`, of the seconds' sign), both `Int`s at run time.
 
-use lean_obj::{Int, Value as _};
+use super::exact::Exact;
+use lean_obj::{Int, Obj, Value as _};
 use lean_types::lean_std::time::duration::{Duration, DurationApi as _};
 use lean_types::lean_std::time::internal::unit_val::UnitVal;
 
-/// `ofNanoseconds` of an `Int`: `n.tdiv 1000000000` seconds and `n.tmod 1000000000` nanoseconds
+/// Nanoseconds in a second.
+pub(crate) const BILLION: i64 = 1_000_000_000;
+
+/// `ofNanoseconds`: `n.tdiv 1000000000` seconds and `n.tmod 1000000000` nanoseconds
 /// (`Bounded.LE.byMod`), both of `n`'s sign.
-pub(crate) fn of_nanoseconds_int(n: Int) -> Duration {
-    let billion = Int::from_i64(1_000_000_000);
+pub(crate) fn of_nanos(n: &Exact) -> Duration {
     Duration::mk(
-        UnitVal::from_obj(n.div(&billion).into_obj()),
-        n.modulo(&billion).into_obj(),
+        UnitVal::from_obj(n.tdiv(BILLION).into_obj()),
+        Int::from_i64(n.tmod(BILLION)).into_obj(),
     )
+}
+
+/// `Duration.toNanoseconds d`: `second * 1000000000 + nano` (`d`: a duration, or the timestamp or
+/// wall time that is one).
+pub(crate) fn to_nanos(d: &Obj) -> Exact {
+    let c = d.ctor().expect("a Duration");
+    Exact::of(c.field(0)) * BILLION + Exact::of(c.field(1))
 }
 
 /// `Std.Time.Duration.ofNanoseconds s`.
 #[lean_obj::lean_export("Std.Time.Duration.ofNanoseconds", boxed)]
 pub fn of_nanoseconds(s: &UnitVal) -> Duration {
-    of_nanoseconds_int(Int::cast_ref(s.as_obj()).clone())
+    of_nanos(&Exact::of(s.as_obj()))
 }
 
 #[cfg(test)]
