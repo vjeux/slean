@@ -14,7 +14,7 @@ use lean_types::lean::meta::basic::ExprConfigCacheKey;
 use slean_rt::containers::PersistentHashMapExt;
 
 // `whnfImp`'s (held on v4.37).
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 
 use crate::core::rt::views::*;
 
@@ -717,7 +717,6 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                 with_trace_node(
                     m,
                     C_WHNF.get(),
-                    default_trace_result,
                     |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
                     run,
                     true,

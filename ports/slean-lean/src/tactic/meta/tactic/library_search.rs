@@ -5,7 +5,7 @@
 //! Not ported (the compiled originals run): the discrimination tree initialization (`addImport`,
 //! `libSearchFindDecls`, `getStarLemmas`).
 
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -389,7 +389,6 @@ fn library_search_lemma(
     with_trace_node(
         m,
         TRACE_LIBRARY_SEARCH.get(),
-        default_trace_result,
         move |_, _| Ok(msg),
         |m| {
             m.set_mctx(mctx);
@@ -463,7 +462,6 @@ pub fn library_search(
     with_trace_node(
         m,
         TRACE_LIBRARY_SEARCH.get(),
-        crate::core::rt::trace::option_trace_result,
         move |m, _| {
             let ty = crate::tactic::meta::tactic::util::get_type(m, &goal2)?;
             Ok(m!(ty))

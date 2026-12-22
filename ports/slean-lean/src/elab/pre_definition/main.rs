@@ -1011,7 +1011,6 @@ pub fn add_pre_definitions(
                 crate::core::rt::trace::with_trace_node(
                     m,
                     &name_of(&["Elab", "def", "processPreDef"]),
-                    crate::core::rt::trace::default_trace_result,
                     |_, _| Ok(text("process pre-definitions")),
                     move |m| add_pre_definitions_core(m, doc_ctx, pre_defs).map(|()| Obj::boxed(0)),
                     true,

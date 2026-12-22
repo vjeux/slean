@@ -1597,7 +1597,6 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
     with_trace_node_cmd(
         m,
         ELAB_COMMAND.get(),
-        crate::core::rt::trace::default_trace_result::<()>,
         move |_, _| Ok(crate::data::vocab::message_format::of_syntax(st)),
         |m| elab_command_go_node(m, stx, &k),
         true,
@@ -2285,11 +2284,10 @@ pub fn wrap_async_as_snapshot_red_arg(
 /// `withTraceNode cls msg k (collapsed) (tag)` at `CommandElabM` (src/Lean/Util/Trace.lean): `k`;
 /// when the scope's options trace `cls` (or the profiler is on and `k` took long enough), the
 /// traces `k` adds become the children of a node whose message `msg` builds from `k`'s outcome
-/// (`result`: `ExceptToTraceResult`), at the context's reference.
-pub fn with_trace_node_cmd<T>(
+/// (marked by [`crate::core::rt::trace::TraceValue`]), at the context's reference.
+pub fn with_trace_node_cmd<T: crate::core::rt::trace::TraceValue>(
     m: &mut CommandM<'_>,
     cls: &Name,
-    result: impl FnOnce(&CommandResult<T>) -> crate::core::rt::trace::TraceResultKind,
     msg: impl FnOnce(
         &mut CommandM<'_>,
         &CommandResult<T>,
@@ -2349,7 +2347,13 @@ pub fn with_trace_node_cmd<T>(
         ),
     };
     let times = if profiler { (start, stop) } else { (0.0, 0.0) };
-    let data = crate::core::rt::trace::trace_data(cls, collapsed, tag, Some(result(&res)), times);
+    let data = crate::core::rt::trace::trace_data(
+        cls,
+        collapsed,
+        tag,
+        Some(crate::core::rt::trace::trace_result(&res)),
+        times,
+    );
     // `addTraceNode oldTraces data ref msg`
     let children = crate::data::data::persistent_array::to_array(&traces(m));
     let mut msgs = lean_obj::LArray::new();
@@ -2408,8 +2412,7 @@ pub fn wrap_async_as_snapshot_wrapped(
         let r = with_trace_node_cmd(
             m,
             ELAB_ASYNC.get(),
-            crate::core::rt::trace::default_trace_result::<Obj>,
-            |m, res| {
+            |m, res: &CommandResult<Obj>| {
                 use lean_types::init::prelude::{Except, ExceptApi as _};
                 let ex: Except<Exception, Obj> = match res {
                     Ok(v) => Except::ok(v.clone()),

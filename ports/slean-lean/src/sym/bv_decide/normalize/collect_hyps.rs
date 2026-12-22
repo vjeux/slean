@@ -476,7 +476,6 @@ pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::with_trace_node(
         m,
         META_TACTIC_BV.get(),
-        crate::core::rt::trace::default_trace_result,
         |_, _| Ok(of_str("Collected initial hypotheses")),
         move |m| {
             for hyp in &hs {

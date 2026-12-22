@@ -149,7 +149,6 @@ pub fn plan_derivation(
     crate::core::rt::trace::with_trace_node(
         m,
         &trace_cls(),
-        crate::core::rt::trace::default_trace_result,
         move |_, r: &Result<Vec<Expr>, Exception>| {
             let head = m!(
                 "derivation plan `",

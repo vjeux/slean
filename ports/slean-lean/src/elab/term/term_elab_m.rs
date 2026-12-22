@@ -4543,7 +4543,6 @@ pub fn mk_coe(
     crate::core::rt::trace::with_trace_node(
         m,
         &crate::elab::options::name_of(&["Elab", "coe"]),
-        crate::core::rt::trace::default_trace_result,
         msg,
         body,
         true,
@@ -4685,7 +4684,6 @@ fn apply_attribute(
     crate::core::rt::trace::with_trace_node(
         m,
         &crate::elab::options::name_of(&["Elab", "attribute"]),
-        crate::core::rt::trace::default_trace_result,
         msg,
         body,
         true,
@@ -5177,15 +5175,7 @@ pub fn elab_term_aux(
                         crate::data::vocab::message_format::of_syntax(stx_msg),
                     ))
                 };
-                crate::core::rt::trace::with_trace_node(
-                    m,
-                    cls,
-                    crate::core::rt::trace::default_trace_result,
-                    msg,
-                    body,
-                    true,
-                    tag.as_str(),
-                )
+                crate::core::rt::trace::with_trace_node(m, cls, msg, body, true, tag.as_str())
             })
         })
     }

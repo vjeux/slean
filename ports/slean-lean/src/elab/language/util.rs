@@ -3,7 +3,7 @@
 //! waiting synchronously on every child. Module handed to meta-match by frontend (Dec 11).
 
 use crate::core::rt::message::{format_text, of_format, of_text_string};
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{trace, with_trace_node};
 use lean_obj::{LString, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::lean::core_m::{ColdApi, ContextApi};
@@ -84,7 +84,6 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
     with_trace_node(
         m,
         ELAB_SNAPSHOT_TREE.get(),
-        default_trace_result,
         |_, _| Ok(of_format(desc)),
         |m| {
             for c in children.iter() {

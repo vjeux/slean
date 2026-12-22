@@ -365,7 +365,6 @@ impl Using {
             crate::core::rt::trace::with_trace_node(
                 t,
                 N_TRACE.get(),
-                crate::core::rt::trace::default_trace_result,
                 |_, _| Ok(m!("using structure instance elaborator")),
                 move |t| {
                     let q = mkq(t);
@@ -389,7 +388,6 @@ impl Using {
             crate::core::rt::trace::with_trace_node(
                 t,
                 N_TRACE.get(),
-                crate::core::rt::trace::default_trace_result,
                 |_, _| {
                     Ok(m!(
                         "using constructor `",
@@ -717,7 +715,6 @@ pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
             crate::core::rt::trace::with_trace_node(
                 t,
                 N_TRACE.get(),
-                crate::core::rt::trace::default_trace_result,
                 move |_, _| {
                     Ok(m!(
                         "synthesizing Inhabited instance for",

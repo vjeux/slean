@@ -669,7 +669,6 @@ pub fn init_fn_eqns_reserved_name_action()
         crate::core::rt::trace::with_trace_node(
             c,
             &cls,
-            crate::core::rt::trace::bool_trace_result,
             move |_, _| {
                 Ok(crate::m!(
                     "Lean.Meta.Eqns reserved name action for ",

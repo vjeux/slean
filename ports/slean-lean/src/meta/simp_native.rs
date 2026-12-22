@@ -2685,7 +2685,7 @@ fn replay_nodes(
     ctx: &std::cell::RefCell<ReplayCtx>,
     nodes: Vec<TraceNode>,
 ) -> crate::meta::imports::MetaResult<()> {
-    use crate::core::rt::trace::{TraceM as _, add_trace, default_trace_result, with_trace_node};
+    use crate::core::rt::trace::{TraceM as _, add_trace, with_trace_node};
     for n in nodes {
         match n {
             TraceNode::Msg(cls, msg, at) => {
@@ -2697,7 +2697,6 @@ fn replay_nodes(
                 with_trace_node(
                     m,
                     TR_SIMP_DISCHARGE.get(),
-                    default_trace_result,
                     |m, _: &Result<(), _>| {
                         let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
                         m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| m.add_message_context(msg)))

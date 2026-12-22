@@ -2894,8 +2894,8 @@ pub(super) fn replay_arena_trace(
 ) -> crate::meta::imports::MetaResult<()> {
     use crate::core::rt::message::{self, indent_expr};
     use crate::core::rt::trace::{
-        TraceM as _, add_trace, bool_trace_result, default_trace_result, is_tracing_enabled_for,
-        option_trace_result, with_trace_node, with_trace_node_before, with_trace_node_prime,
+        TraceM as _, add_trace, is_tracing_enabled_for, with_trace_node, with_trace_node_before,
+        with_trace_node_prime,
     };
     use crate::core::rt::views::Format;
     use crate::m;
@@ -2944,7 +2944,6 @@ pub(super) fn replay_arena_trace(
                 let _: crate::meta::imports::MetaResult<Option<()>> = with_trace_node(
                     m,
                     TR_APPLY.get(),
-                    option_trace_result,
                     |_, _| Ok(m!("apply ", inst.clone(), " to ", ty.clone())),
                     |m| {
                         replay_arena_trace(m, evs, idx)?;
@@ -2979,7 +2978,6 @@ pub(super) fn replay_arena_trace(
                         let _: crate::meta::imports::MetaResult<Option<()>> = with_trace_node(
                             m,
                             TR_TRY_RESOLVE.get(),
-                            option_trace_result,
                             |_, _| Ok(m!(mvar_ty.clone(), " ≟ ", inst_ty.clone())),
                             |m| {
                                 replay_arena_trace(m, evs, idx)?;
@@ -3059,7 +3057,6 @@ pub(super) fn replay_arena_trace(
                 with_trace_node(
                     m,
                     TR_ANSWER.get(),
-                    default_trace_result,
                     |_, _| Ok(m!(ty.clone())),
                     |m| {
                         replay_arena_trace(m, evs, idx)?;
@@ -3110,7 +3107,6 @@ pub(super) fn replay_arena_trace(
                 with_trace_node(
                     m,
                     TR_RESUME.get(),
-                    default_trace_result,
                     |_, _| {
                         Ok(m!(
                             "propagating ",
@@ -3145,7 +3141,6 @@ pub(super) fn replay_arena_trace(
                 let _: crate::meta::imports::MetaResult<Option<()>> = with_trace_node(
                     m,
                     TR_SYNTH.get(),
-                    crate::core::rt::trace::option_trace_result,
                     |_, _| Ok(m!(ty.clone())),
                     |m| {
                         replay_arena_trace(m, evs, idx)?;
@@ -3241,12 +3236,12 @@ pub(super) fn replay_arena_trace(
                 // What the body threw is the question's to throw.
                 let _ = if let Some(msg) = msg {
                     let msg = |_: &mut MetaM<'_>| Ok(msg.clone());
-                    with_trace_node_before(m, cls, bool_trace_result, msg, body, true, "")
+                    with_trace_node_before(m, cls, msg, body, true, "")
                 } else {
                     let msg = |_: &mut MetaM<'_>, _: &_| {
                         Ok(after.borrow().clone().unwrap_or_else(|| m!("")))
                     };
-                    with_trace_node(m, cls, bool_trace_result, msg, body, true, "")
+                    with_trace_node(m, cls, msg, body, true, "")
                 };
             }
             EncodedArenaTrace::Check { e, transparency } => {
@@ -3268,7 +3263,7 @@ pub(super) fn replay_arena_trace(
                     let msg = |_: &mut MetaM<'_>, _: &_| Ok(m!(e.clone()));
                     let body = |m: &mut MetaM<'_>| replay_node(m, evs, idx).map(drop);
                     let cls = class_name(Class::Check);
-                    with_trace_node(m, cls, default_trace_result, msg, body, true, "")?;
+                    with_trace_node(m, cls, msg, body, true, "")?;
                 } else {
                     // The engine's check has no error to print: Meta's own says why.
                     *idx = end + 1;
@@ -3303,7 +3298,6 @@ pub(super) fn replay_arena_trace(
                 let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
                     m,
                     class_name(Class::Level),
-                    bool_trace_result,
                     |m| {
                         let msg = m!(lhs.clone(), " =?= ", rhs.clone());
                         crate::meta::synth_instance::with_options_unrestricted_meta(

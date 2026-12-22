@@ -6,7 +6,7 @@
 //! (`rewrite?`, `tryTheorem?`, `preDefault`, `dischargeDefault?`, ...) are the native engine's
 //! (spec 027 FR27).
 
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::core::rt::views::*;
 use crate::m;
 use crate::simp::main::with_simp_meta_config;
@@ -176,7 +176,6 @@ pub fn simp_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     let r = with_trace_node(
         &mut t,
         C_GROUND.get(),
-        default_trace_result,
         |_, r: &R<SimpResult>| {
             Ok(match r {
                 Ok(r) => m!("seval: ", e2.clone(), " => ", r.expr().clone()),

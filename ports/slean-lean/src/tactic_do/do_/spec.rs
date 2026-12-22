@@ -137,7 +137,6 @@ pub fn find_spec(
                 crate::core::rt::trace::with_trace_node(
                     m,
                     TRACE_SPEC.get(),
-                    crate::core::rt::trace::default_trace_result,
                     |_, _| Ok(m!("Defeq check for ", ty.clone(), " failed.")),
                     |m| calls::is_def_eq_guarded(m, wp.clone(), wp2.clone()).map(|_| ()),
                     true,

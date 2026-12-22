@@ -6,9 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::message::MessageData;
-use crate::core::rt::trace::{
-    add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
-};
+use crate::core::rt::trace::{add_trace, is_tracing_enabled_for, with_trace_node};
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
@@ -130,7 +128,6 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
     with_trace_node(
         m,
         C_MATCH_EQS.get(),
-        default_trace_result,
         |_, _| Ok(m!("splitSparseCasesOn")),
         |m| {
             let arity = usize_of(info.arity());
@@ -207,7 +204,6 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
     with_trace_node(
         m,
         C_MATCH_EQS.get(),
-        default_trace_result,
         |_, _| Ok(m!("splitSparseCasesOn")),
         |m| {
             let r = (|| -> R<LArray<MVarId>> {

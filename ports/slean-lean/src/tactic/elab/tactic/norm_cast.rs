@@ -177,7 +177,6 @@ fn prove_eq_using_down(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Opti
     with_trace_node(
         m,
         TRACE_NORM_CAST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |m, _r: &MetaResult<Option<SimpResult>>| {
             let eq = crate::meta::app_builder::mk_eq(m, a2, b2)?;
             Ok(m!("proving: ", eq))
@@ -234,7 +233,6 @@ pub fn splitting_procedure(m: &mut MetaM<'_>, expr: &Expr) -> MetaResult<SimpRes
     with_trace_node(
         m,
         TRACE_NORM_CAST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, r: &MetaResult<SimpResult>| {
             Ok(match r {
                 Ok(r) if !calls::expr_eqv(r.expr(), &expr2) => {
@@ -393,7 +391,6 @@ fn prove(sm: &mut SimpM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     with_trace_node(
         m,
         TRACE_NORM_CAST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _r: &MetaResult<Option<Expr>>| Ok(m!("discharging: ", e2)),
         |m| {
             Ok(
@@ -471,7 +468,6 @@ fn with_phase(
     with_trace_node(
         m,
         TRACE_NORM_CAST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, r: &MetaResult<SimpResult>| {
             Ok(match r {
                 Ok(r) => m!(r.expr().clone(), " (after ", phase, ")"),
@@ -515,7 +511,6 @@ pub fn derive(
     with_trace_node(
         m,
         TRACE_NORM_CAST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _r: &MetaResult<SimpResult>| Ok(m!(e0)),
         |m| {
             let e = m.instantiate_mvars(e.clone());

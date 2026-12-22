@@ -1328,7 +1328,6 @@ fn elab_fun_value_body(
         crate::core::rt::trace::with_trace_node(
             m,
             ELAB_DEFINITION_VALUE.get(),
-            crate::core::rt::trace::default_trace_result,
             move |_m, _r| Ok(crate::data::vocab::message::message_of_name(dn.clone())),
             move |m| {
                 let attrs = view.modifiers().attrs().clone();
@@ -2029,7 +2028,6 @@ fn elab_headers_core(
         let r = crate::core::rt::trace::with_trace_node(
             m,
             ELAB_DEFINITION_HEADER.get(),
-            crate::core::rt::trace::default_trace_result,
             move |_m, _r| Ok(crate::data::vocab::message::message_of_name(dn.clone())),
             move |m| {
                 let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));

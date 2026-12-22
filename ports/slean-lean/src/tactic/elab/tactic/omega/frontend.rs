@@ -2093,7 +2093,6 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
             crate::core::rt::trace::with_trace_node(
                 m,
                 N_TRACE_OMEGA.get(),
-                crate::core::rt::trace::option_trace_result,
                 |m, _| assuming_fact(m, &ty1),
                 |m| {
                     let m1 = p
@@ -2126,7 +2125,6 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
             crate::core::rt::trace::with_trace_node(
                 m,
                 N_TRACE_OMEGA.get(),
-                crate::core::rt::trace::default_trace_result,
                 |m, _| assuming_fact(m, &ty2),
                 |m| {
                     let m2 = p

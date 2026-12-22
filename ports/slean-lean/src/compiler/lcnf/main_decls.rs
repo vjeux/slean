@@ -473,7 +473,6 @@ fn main_core(
     crate::core::rt::trace::with_trace_node(
         m,
         &cls,
-        crate::core::rt::trace::default_trace_result,
         move |_, _| {
             use crate::core::rt::message::ToMessageData as _;
             let msgs: Vec<_> = names.iter().map(|n| n.to_message_data()).collect();
@@ -667,7 +666,6 @@ fn run_pass_manager_part(
             let ds = crate::core::rt::trace::with_trace_node(
                 &mut crate::compiler::lcnf::compiler_m::CompilerTrace(m),
                 &cls,
-                crate::core::rt::trace::default_trace_result,
                 move |_, _| {
                     Ok(crate::m!(
                         "compiler phase: ",
@@ -1004,7 +1002,6 @@ fn run_body(
     let sccs = crate::core::rt::trace::with_trace_node(
         &mut CompilerTrace(m),
         &split,
-        crate::core::rt::trace::default_trace_result,
         |_, _| Ok(crate::m!("Splitting up SCC")),
         |t| {
             let ds: Vec<Decl> = decls.iter().cloned().collect();

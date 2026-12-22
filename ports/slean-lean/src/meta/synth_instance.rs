@@ -11,7 +11,7 @@ use crate::meta::imports::{self as lean, MetaResult};
 use lean_obj::except::catch_internal_id;
 
 use crate::core::rt::message;
-use crate::core::rt::trace::{option_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::meta::basic::{LocalDeclExt, expr_array};
 use crate::meta::imports::{AbstractMVarsResult, PreprocessKind};
 #[allow(unused_imports)]
@@ -372,7 +372,6 @@ fn synth_instance_core_body(
             with_trace_node(
                 m,
                 C_SYNTH.get(),
-                option_trace_result,
                 |m, _| Ok(m!(m.instantiate_mvars(ty.clone()))),
                 |m| {
                     let keyed = lean::config_to_config_with_key(query_config(m));

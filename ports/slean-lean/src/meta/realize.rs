@@ -325,7 +325,6 @@ pub fn realize_const(
     crate::core::rt::trace::with_trace_node(
         m,
         C_REALIZE_CONST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| Ok(crate::core::rt::message::of_name(&cn)),
         |m| {
             use lean_types::lean::meta::basic::RealizeConstantResultApi as _;

@@ -1135,15 +1135,6 @@ pub fn elab_app_args_main(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 
 static ELAB_APP_FINALIZE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "app", "finalize"]));
 
-fn loption_trace_result(r: &Result<LOption<Expr>>) -> crate::core::rt::trace::TraceResultKind {
-    use crate::core::rt::trace::TraceResultKind;
-    match r {
-        Ok(o) if o.get().is_some() => TraceResultKind::Success,
-        Ok(_) => TraceResultKind::Failure,
-        Err(_) => TraceResultKind::Error, // classifying, not catching
-    }
-}
-
 fn defeq_msg(a: &Expr, b: &Expr) -> MessageData {
     MessageData::compose(
         MessageData::compose(
@@ -1164,7 +1155,6 @@ pub fn get_resulting_type_q(m: &mut ElabAppArgsM<'_>) -> Result<LOption<Expr>> {
     crate::core::rt::trace::with_trace_node(
         m,
         PROPAGATE_EXPECTED_TYPE.get(),
-        loption_trace_result,
         |m, r| match r {
             Ok(t) => Ok(MessageData::compose(
                 text("resulting type: "),
@@ -1245,7 +1235,6 @@ pub fn propagate_expected_type(m: &mut ElabAppArgsM<'_>, arg: Arg) -> Result<()>
     crate::core::rt::trace::with_trace_node_before(
         m,
         PROPAGATE_EXPECTED_TYPE.get(),
-        crate::core::rt::trace::bool_trace_result,
         move |_| Ok(defeq_msg(&e1, &b1)),
         move |m| {
             if crate::meta::meta_basic::exports::is_expr_def_eq(
@@ -1281,7 +1270,6 @@ pub fn elab_app_args_finalize(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_APP_FINALIZE.get(),
-        crate::core::rt::trace::default_trace_result,
         |m, r| match r {
             Ok(e) => {
                 let ty = crate::meta::infer_type::exports::infer_type_imp(
@@ -1398,7 +1386,6 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
         crate::core::rt::trace::with_trace_node_before(
             m,
             ELAB_APP_FINALIZE.get(),
-            crate::core::rt::trace::bool_trace_result,
             move |_| {
                 Ok(MessageData::compose(
                     text("propagating expected type: "),
@@ -2125,7 +2112,6 @@ pub fn elab_app_args(
     crate::core::rt::trace::with_trace_node_before(
         m,
         ELAB_APP_ARGS.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_| {
             let mut msgs = Vec::new();
             if explicit {

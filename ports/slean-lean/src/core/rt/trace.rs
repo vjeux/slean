@@ -150,40 +150,74 @@ pub fn trace<'a>(
     Ok(())
 }
 
-/// `res.toTraceResult` by the `ExceptToTraceResult` instance Lean's instance resolution picks for
-/// the value's type: `ExceptToTraceResult ε Expr` for a term (a failure when it has a synthetic
-/// `sorry`: `elabTermAux`'s `Elab.step` nodes), `ExceptToTraceResult ε Bool` for a `Bool` (a
-/// failure when `false`), else the low-priority default (any value is a success).
-pub fn default_trace_result<T: 'static>(r: &Result<T, Exception>) -> TraceResultKind {
-    match r {
-        Ok(v) => {
-            let v: &dyn std::any::Any = v;
-            match (v.downcast_ref::<Expr>(), v.downcast_ref::<bool>()) {
-                (Some(e), _) if crate::data::util::sorry::has_synthetic_sorry(e) => {
-                    TraceResultKind::Failure
-                }
-                (_, Some(false)) => TraceResultKind::Failure,
-                _ => TraceResultKind::Success,
-            }
-        }
-        Err(_) => TraceResultKind::Error, // not a Lean exception: classifying, not catching
+/// `ExceptToTraceResult ε α` (src/Lean/Util/Trace.lean): the instance Lean's instance resolution picks
+/// for the type of a traced action's value, which decides the mark on its trace node.
+pub trait TraceValue {
+    /// Whether the value counts as a failure. None does for a type that has only the low-priority
+    /// instance.
+    fn is_failure(&self) -> bool {
+        false
     }
 }
 
-/// `ExceptToTraceResult ε Bool`.
-pub fn bool_trace_result(r: &Result<bool, Exception>) -> TraceResultKind {
-    match r {
-        Ok(true) => TraceResultKind::Success,
-        Ok(false) => TraceResultKind::Failure,
-        Err(_) => TraceResultKind::Error, // not a Lean exception: classifying, not catching
+impl TraceValue for bool {
+    fn is_failure(&self) -> bool {
+        !self
     }
 }
 
-/// `ExceptToTraceResult ε (Option α)`.
-pub fn option_trace_result<T>(r: &Result<Option<T>, Exception>) -> TraceResultKind {
+impl<T> TraceValue for Option<T> {
+    fn is_failure(&self) -> bool {
+        self.is_none()
+    }
+}
+
+impl<T: lean_obj::Value> TraceValue for lean_types::Option<T> {
+    fn is_failure(&self) -> bool {
+        lean_types::OptionApi::get(self).is_none()
+    }
+}
+
+impl TraceValue for Expr {
+    fn is_failure(&self) -> bool {
+        crate::data::util::sorry::has_synthetic_sorry(self)
+    }
+}
+
+/// Types without an instance of their own, each after its parameters.
+macro_rules! trace_values {
+    ($(<$($g:ident),*> $ty:ty),* $(,)?) => {
+        $(impl<$($g),*> TraceValue for $ty {})*
+    };
+}
+
+trace_values! {
+    <> (),
+    <> Obj,
+    <> lean_obj::LString,
+    <T> Vec<T>,
+    <T> lean_obj::LArray<T>,
+    <T> lean_types::List<T>,
+    <T, U> (T, U),
+    <T, U> lean_types::Prod<T, U>,
+    <E, T> lean_types::init::prelude::Except<E, T>,
+    <K, V> lean_types::lean_std::data::tree_map::basic::TreeMap<K, V>,
+    <> lean_types::lean::cadical::basic::Status,
+    <> lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie,
+    <> lean_types::lean::meta::sym::simp::simp_m::Result,
+    <> lean_types::lean::meta::tactic::bv_decide::external::SolverResult,
+    <> lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult,
+    <> lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::ProcessHypResult,
+    <> lean_types::lean::meta::tactic::simp::types::Result,
+    <T> lean_types::lean_std::sat::aig::cnf::State<T>,
+    <> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::Return,
+}
+
+/// `res.toTraceResult`.
+pub fn trace_result<T: TraceValue>(r: &Result<T, Exception>) -> TraceResultKind {
     match r {
-        Ok(Some(_)) => TraceResultKind::Success,
-        Ok(None) => TraceResultKind::Failure,
+        Ok(v) if v.is_failure() => TraceResultKind::Failure,
+        Ok(_) => TraceResultKind::Success,
         Err(_) => TraceResultKind::Error, // not a Lean exception: classifying, not catching
     }
 }
@@ -288,11 +322,10 @@ fn trace_node_add(
 
 /// `withTraceNode cls msg k (collapsed) (tag)`: runs `k`; when `cls` is enabled (or the
 /// profiler is on and `k` took long enough), the traces `k` adds become the children of a node
-/// whose message `msg` builds from `k`'s outcome (`result`: Lean's `ExceptToTraceResult`).
-pub fn with_trace_node<'a, M: TraceM<'a>, T>(
+/// whose message `msg` builds from `k`'s outcome, marked by [`TraceValue`].
+pub fn with_trace_node<'a, M: TraceM<'a>, T: TraceValue>(
     m: &mut M,
     cls: &Name,
-    result: impl FnOnce(&Result<T, Exception>) -> TraceResultKind,
     msg: impl FnOnce(&mut M, &Result<T, Exception>) -> CoreResult<MessageData>,
     k: impl FnOnce(&mut M) -> CoreResult<T>,
     collapsed: bool,
@@ -321,7 +354,7 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
             ))
         },
     )?;
-    let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
+    let data = trace_data(cls, collapsed, tag, Some(trace_result(&res)), times);
     // `addTraceNode oldTraces data ref msg`, under `withRef ref`.
     let msgs = trace_node_children(m.trace_core());
     let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
@@ -331,10 +364,9 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
 
 /// `withTraceNodeBefore cls msg k collapsed tag`: as [`with_trace_node`], but the message is built
 /// (with its message context) before `k` runs, and an exception building it propagates.
-pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
+pub fn with_trace_node_before<'a, M: TraceM<'a>, T: TraceValue>(
     m: &mut M,
     cls: &Name,
-    result: impl FnOnce(&Result<T, Exception>) -> TraceResultKind,
     msg: impl FnOnce(&mut M) -> CoreResult<MessageData>,
     k: impl FnOnce(&mut M) -> CoreResult<T>,
     collapsed: bool,
@@ -354,7 +386,7 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
     let Some((old, times)) = trace_node_stop(m.trace_core_mut(), start) else {
         return res;
     };
-    let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
+    let data = trace_data(cls, collapsed, tag, Some(trace_result(&res)), times);
     let msgs = trace_node_children(m.trace_core());
     let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
     trace_node_add(m.trace_core_mut(), old, &r, node);
@@ -372,7 +404,6 @@ pub fn with_trace_node_prime<'a, M: TraceM<'a>, T: 'static>(
     with_trace_node(
         m,
         cls,
-        default_trace_result,
         |_, r: &Result<(T, MessageData), Exception>| match r {
             Ok((_, msg)) => Ok(msg.clone()),
             Err(e) => Ok(lean::exception_to_message_data(e.clone())), // not a Lean exception: rendering

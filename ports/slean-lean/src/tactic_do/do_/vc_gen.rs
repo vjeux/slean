@@ -272,7 +272,6 @@ pub fn on_wp_app(v: &mut DoVCGenM<'_>, goal: &MGoal, name: &Name) -> MetaResult<
     crate::core::rt::trace::with_trace_node(
         v,
         TRACE_VCGEN.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| Ok(m!("Program: ", e2)),
         |v| on_wp_app_body(v, &goal, name, &wp, &mo, &alpha, &e),
         true,

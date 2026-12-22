@@ -463,7 +463,7 @@ fn fmt_cat(parts: Vec<Format>) -> Format {
 /// `format (o : Option Nat)`.
 fn fmt_opt_nat(o: &lean_types::Option<Nat>) -> Format {
     match o.get() {
-        Some(n) => fmt_cat(vec![fmt("some "), fmt(&n.to_string())]),
+        Some(n) => fmt(&format!("some ({n})")),
         None => fmt("none"),
     }
 }

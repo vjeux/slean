@@ -1520,7 +1520,6 @@ impl EInterp<'_> {
                     crate::core::rt::trace::with_trace_node(
                         &mut CompilerTrace(m),
                         &cls(),
-                        crate::core::rt::trace::default_trace_result,
                         |_, _| Ok(crate::m!("Analyzing ", name)),
                         |t| self.interp_code(t.0, idx, root),
                         true,
@@ -1857,7 +1856,6 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
     crate::core::rt::trace::with_trace_node(
         &mut CompilerTrace(m),
         &cls(),
-        crate::core::rt::trace::default_trace_result,
         |_, _| {
             let list = crate::data::vocab::message::message_of_list(List::from_vec(names));
             Ok(crate::m!("Analyzing block: ", list))

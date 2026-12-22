@@ -737,7 +737,6 @@ pub fn trace_block(
     crate::core::rt::trace::with_trace_node(
         m,
         TRACE_BLOCK_ELAB_BLOCK.get(),
-        crate::core::rt::trace::default_trace_result::<Obj>,
         |_, _| Ok(crate::data::vocab::message_format::string_to_message_data_port(tag.clone())),
         |m| {
             let opts = checked_options(m.ctx());
@@ -1077,8 +1076,7 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
     let r = crate::core::rt::trace::with_trace_node(
         m,
         WANS_ELAB_ASYNC.get(),
-        crate::core::rt::trace::default_trace_result::<Obj>,
-        |m, res| {
+        |m, res: &Result<Obj, Exception>| {
             use lean_types::init::prelude::{Except, ExceptApi as _};
             let ex: Except<Exception, Obj> = match res {
                 Ok(v) => Except::ok(v.clone()),

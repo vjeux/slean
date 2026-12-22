@@ -4,9 +4,7 @@
 //! a constant's implicit and instance arguments. `mkNoConfusion` and `mkProjection` stay compiled.
 
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_list, of_name};
-use crate::core::rt::trace::{
-    add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
-};
+use crate::core::rt::trace::{add_trace, is_tracing_enabled_for, with_trace_node};
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
@@ -788,7 +786,6 @@ fn with_app_builder_trace(
     with_trace_node(
         m,
         C_APP_BUILDER.get(),
-        default_trace_result,
         |_, _| Ok(m!("f: ", f, ", xs: ", xs)),
         |m| match k(m) {
             Ok(res) => {

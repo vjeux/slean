@@ -284,7 +284,6 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
             crate::core::rt::trace::with_trace_node(
                 t,
                 N_ELAB_STEP.get(),
-                crate::core::rt::trace::default_trace_result,
                 move |_, _| Ok(crate::data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
                     let env = meta(t).env();

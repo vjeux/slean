@@ -1309,7 +1309,6 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_DEFINITION_EQNS.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| {
             Ok(c(
                 of_str("proving:"),
@@ -1356,7 +1355,6 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_DEFINITION_EQNS.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| {
             Ok(c(
                 of_str("step:\n"),

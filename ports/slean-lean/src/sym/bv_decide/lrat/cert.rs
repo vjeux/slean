@@ -8,7 +8,7 @@
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str, of_text};
-use crate::core::rt::trace::{TraceM, default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{TraceM, trace, with_trace_node};
 use crate::sym::bv_decide::lrat::trim::{IntAction, trim};
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::ExceptView;
@@ -64,7 +64,6 @@ fn load_input(
     let proof = with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Parsing LRAT file")),
         |m| match slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof(
             proof_input,
@@ -92,7 +91,6 @@ fn load_input(
         with_trace_node(
             m,
             META_TACTIC_SAT.get(),
-            default_trace_result,
             |_, _| Ok(of_text("Trimming LRAT proof")),
             |m| match trim(&proof) {
                 Ok(v) => Ok(LArray::from_vec(v)),
@@ -132,7 +130,6 @@ pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Re
         with_trace_node(
             m,
             META_TACTIC_SAT.get(),
-            default_trace_result,
             |_, _| Ok(of_text("Parsing LRAT file")),
             done,
             true,
@@ -143,7 +140,6 @@ pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Re
             with_trace_node(
                 m,
                 META_TACTIC_SAT.get(),
-                default_trace_result,
                 |_, _| Ok(of_text("Trimming LRAT proof")),
                 done,
                 true,
@@ -441,17 +437,18 @@ fn run_external_with(
     use lean_types::lean::meta::tactic::bv_decide::external::SolverResultView;
     let in_process = crate::sym::bv_decide::external_in_process::enabled()
         && crate::sym::bv_decide::external_in_process::is_bundled(solver.to_string().as_str());
-    let dimacs = with_trace_node(
+    let mut dimacs = None;
+    with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Serializing SAT problem to DIMACS file")),
         |m| {
             let cnf = match cnf {
                 CnfInput::Lean(cnf) => cnf,
                 CnfInput::Dimacs(bytes) => {
                     if in_process {
-                        return Ok(Some(bytes));
+                        dimacs = Some(bytes);
+                        return Ok(());
                     }
                     let s = LString::new(std::str::from_utf8(&bytes).expect("ASCII"));
                     lift_io(
@@ -459,12 +456,13 @@ fn run_external_with(
                         lean_types::externs::init::system::io::put_str(handle, &s),
                     )?;
                     lift_io(m, lean_types::externs::init::system::io::flush(handle))?;
-                    return Ok(None);
+                    return Ok(());
                 }
             };
             let bytes = dimacs_bytes(cnf);
             if in_process {
-                return Ok(Some(bytes));
+                dimacs = Some(bytes);
+                return Ok(());
             }
             // ASCII: the writer's digits, signs, spaces and newlines.
             let s = LString::new(std::str::from_utf8(&bytes).expect("ASCII"));
@@ -473,7 +471,7 @@ fn run_external_with(
                 lean_types::externs::init::system::io::put_str(handle, &s),
             )?;
             lift_io(m, lean_types::externs::init::system::io::flush(handle))?;
-            Ok(None)
+            Ok(())
         },
         true,
         "",
@@ -481,7 +479,6 @@ fn run_external_with(
     let res = with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Running SAT solver")),
         |m| {
             crate::sym::bv_decide::external::sat_query_dimacs(
@@ -504,7 +501,6 @@ fn run_external_with(
     let lrat_proof = with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Obtaining LRAT certificate")),
         |m| of_file(m, lrat_path, trim_proofs),
         true,

@@ -12,7 +12,7 @@
 use std::rc::Rc;
 
 use crate::core::rt::message::indent_expr;
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{trace, with_trace_node};
 use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaOps};
@@ -465,7 +465,6 @@ pub fn fold_and_collect(
         with_trace_node(
             m,
             TRACE_FUN_IND.get(),
-            default_trace_result,
             |_, _| {
                 Ok(m!(
                     "foldAndCollect (",
@@ -990,7 +989,6 @@ pub fn build_induction_case(
     with_trace_node(
         m,
         TRACE_FUN_IND.get(),
-        default_trace_result,
         |_, _| Ok(m!("buildInductionCase:", indent_expr(&e0))),
         |m| {
             let _e2 = fold_and_collect(m, &mut st.ihs, old_ih, new_ih, is_rec_call, e)?;
@@ -1264,7 +1262,6 @@ pub fn build_induction_body(
     with_trace_node(
         m,
         TRACE_FUN_IND.get(),
-        default_trace_result,
         |_, _| {
             use lean_types::lean::expr::FVarIdApi;
             Ok(m!(

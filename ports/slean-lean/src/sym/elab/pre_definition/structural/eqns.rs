@@ -5,7 +5,7 @@
 //! with `.brecOn.eq` and splitting the `match`es.
 
 use crate::core::rt::message::{indent_expr, of_str};
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{trace, with_trace_node};
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{get_app, mk_app_n, mk_lambda_fvars};
 use crate::sym::elab::pre_definition::util::{Res, c, prepend_error, throw};
@@ -153,7 +153,6 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
     with_trace_node(
         m,
         cls(),
-        default_trace_result,
         move |_, _| Ok(c(of_str("proving:"), indent_expr(&ty2))),
         |m| {
             let r = m.with_new_mctx_depth(false, |m| -> Res<Expr> {
@@ -198,7 +197,6 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
     with_trace_node(
         m,
         cls(),
-        default_trace_result,
         move |_, _| Ok(c(of_str("goUnfold:\n"), of_goal(&g))),
         |m| {
             let mvar_id2 = with_context(m, mvar_id, |m| {
@@ -320,7 +318,6 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
     with_trace_node(
         m,
         cls(),
-        default_trace_result,
         move |_, _| Ok(c(of_str("step:\n"), of_goal(&g))),
         |m| {
             let step = |m: &mut MetaM<'_>, msg: &'static str| trace(m, cls(), || of_str(msg));

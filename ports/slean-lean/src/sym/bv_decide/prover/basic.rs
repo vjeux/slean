@@ -162,7 +162,6 @@ pub fn close_with_bv_reflection(
                 let rr = crate::core::rt::trace::with_trace_node(
                     l,
                     META_TACTIC_BV.get(),
-                    crate::core::rt::trace::default_trace_result,
                     |_, _| Ok(of_str("Reflecting goal into BVLogicalExpr")),
                     |l| reflect_bv(l.inner_mut(), g),
                     true,

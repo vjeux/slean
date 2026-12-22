@@ -4,7 +4,7 @@
 use super::*;
 use crate::core::rt::message::of_name;
 use crate::core::rt::options::get_bool;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::meta::basic::LocalDeclExt;
 use lean_obj::{LArray, LString};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoApi};
@@ -984,7 +984,6 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     with_trace_node(
         m,
         MK_NO_CONFUSION.get(),
-        default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
             if is_enum_type(m, decl_name)? {

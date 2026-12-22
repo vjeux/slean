@@ -454,7 +454,6 @@ pub fn pass_run(
         m,
         META_TACTIC_BV.get(),
         // `withTraceNode` over a `Bool`: ✅️ when the pass closed the goal, ❌️ otherwise.
-        crate::core::rt::trace::bool_trace_result,
         |_, _| {
             Ok(MessageData::compose(
                 of_str("Running pass: "),

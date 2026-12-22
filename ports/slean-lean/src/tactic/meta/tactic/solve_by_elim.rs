@@ -5,7 +5,7 @@
 //! `mkAssumptionSet` is the tactic-meta track's (the module moved from tactics): its thunks are Rust
 //! `TermElabM` closures.
 
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -319,7 +319,6 @@ pub fn apply_tactics(
         let r: MetaResult<List<MVarId>> = with_trace_node(
             m,
             TRACE_SOLVE_BY_ELIM.get(),
-            default_trace_result,
             {
                 let e = e.clone();
                 move |_, _| Ok(m!("trying to apply: ", e))
@@ -545,7 +544,6 @@ pub fn solve_by_elim(
                 with_trace_node(
                     m,
                     TRACE_SOLVE_BY_ELIM.get(),
-                    default_trace_result,
                     |_, _| {
                         Ok(calls::string_to_message_data(
                             "⏮️ starting over using `exfalso`",

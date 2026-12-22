@@ -456,7 +456,6 @@ pub fn cbv_simproc_dispatch(
         let result = crate::core::rt::trace::with_trace_node(
             d,
             TRACE_SIMPROCS.get(),
-            crate::core::rt::trace::default_trace_result,
             |_, r| Ok(dispatch_trace_msg(&simproc_name, &e2, r)),
             |d| {
                 if num_extra == 0 {

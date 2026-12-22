@@ -352,7 +352,6 @@ pub fn process_postponed(
     crate::core::rt::trace::with_trace_node(
         m,
         C_POSTPONED.get(),
-        crate::core::rt::trace::default_trace_result,
         |_, _| {
             Ok(m!(
                 "processing #",

@@ -1028,7 +1028,6 @@ pub fn fix_level_params(
             crate::core::rt::trace::with_trace_node(
                 m,
                 &name_of(&["Elab", "def", "fixLevelParams"]),
-                crate::core::rt::trace::default_trace_result,
                 |_, _| Ok(text("fix level params")),
                 move |m| {
                     let level_params = get_level_params_pre_decls(m, &pre_defs, &scope, all)?;
@@ -1097,7 +1096,6 @@ pub fn share_common_pre_defs(
             crate::core::rt::trace::with_trace_node(
                 m,
                 &name_of(&["Elab", "def", "maxSharing"]),
-                crate::core::rt::trace::default_trace_result,
                 |_, _| Ok(text("share common exprs")),
                 move |_m| {
                     let mut es: Vec<Expr> = Vec::with_capacity(2 * pre_defs.len());

@@ -204,7 +204,6 @@ pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     crate::core::rt::trace::with_trace_node(
         d,
         &bv,
-        crate::core::rt::trace::default_trace_result,
         |_, _| {
             Ok(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
@@ -242,7 +241,6 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     let ret = crate::core::rt::trace::with_trace_node(
         d,
         &bv,
-        crate::core::rt::trace::default_trace_result,
         |_, _| {
             Ok(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
@@ -301,7 +299,6 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     let cnf_cache = crate::core::rt::trace::with_trace_node(
         d,
         &sat,
-        crate::core::rt::trace::default_trace_result,
         |_, _| {
             Ok(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
@@ -347,7 +344,6 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     let status = crate::core::rt::trace::with_trace_node(
         d,
         &sat,
-        crate::core::rt::trace::default_trace_result,
         |_, _| {
             Ok(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(

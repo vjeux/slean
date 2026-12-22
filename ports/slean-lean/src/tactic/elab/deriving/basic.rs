@@ -301,7 +301,6 @@ pub fn apply_deriving_handlers(
             crate::elab::command_linters::with_trace_node(
                 m,
                 &super::dotted(&["Elab", "Deriving"]),
-                crate::core::rt::trace::default_trace_result,
                 |_, _| {
                     Ok(crate::m!(
                         "running deriving handlers for `",
@@ -756,6 +755,8 @@ mod delta {
         pub inst_val: Expr,
     }
 
+    impl crate::core::rt::trace::TraceValue for MkInstResult {}
+
     /// The fixed inputs of `mkInst.go`.
     struct Go<'g> {
         class_expr: &'g Expr,
@@ -1011,7 +1012,6 @@ mod delta {
                     crate::core::rt::trace::with_trace_node(
                         m,
                         &deriving_cls(),
-                        crate::core::rt::trace::default_trace_result,
                         move |_, _| Ok(m!("Unfolded value to ", v2)),
                         |m| go(m, g, val2),
                         true,
@@ -1781,7 +1781,6 @@ mod def_deriving {
                             crate::core::rt::trace::with_trace_node(
                                 m,
                                 &super::deriving_cls_name(),
-                                crate::core::rt::trace::default_trace_result,
                                 move |_, _| {
                                     Ok(m!(
                                         "running delta deriving handler for `",

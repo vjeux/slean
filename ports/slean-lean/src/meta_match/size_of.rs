@@ -3,7 +3,7 @@
 
 use crate::core::rt::message::{indent_expr, of_name};
 use crate::core::rt::options::get_bool;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta_match::constructions::{
@@ -1136,7 +1136,6 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
             with_trace_node(
                 m,
                 TR.get(),
-                default_trace_result,
                 move |_, _| Ok(m!(of_name(&msg_name))),
                 |m| {
                     if ind_info.is_unsafe() {

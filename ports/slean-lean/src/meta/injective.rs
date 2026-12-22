@@ -7,9 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::message::MessageData;
-use crate::core::rt::trace::{
-    add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
-};
+use crate::core::rt::trace::{add_trace, is_tracing_enabled_for, with_trace_node};
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
@@ -421,20 +419,12 @@ fn add_decl(m: &mut MetaM<'_>, d: Declaration) -> R<()> {
 }
 
 /// `withTraceNode `Meta.injective (fun _ => return msg) k`.
-fn trace_node<T: 'static>(
+fn trace_node<T: crate::core::rt::trace::TraceValue>(
     m: &mut MetaM<'_>,
     msg: MessageData,
     k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    with_trace_node(
-        m,
-        C_META_INJECTIVE.get(),
-        default_trace_result,
-        move |_, _| Ok(msg),
-        k,
-        true,
-        "",
-    )
+    with_trace_node(m, C_META_INJECTIVE.get(), move |_, _| Ok(msg), k, true, "")
 }
 
 fn trace_type(m: &mut MetaM<'_>, ty: &Expr) -> R<()> {

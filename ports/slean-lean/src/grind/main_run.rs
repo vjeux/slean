@@ -269,7 +269,6 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     crate::core::rt::trace::with_trace_node(
         grind_meta(m),
         CLS_COMPACT.get(),
-        crate::core::rt::trace::default_trace_result,
         |_, _| Ok(crate::core::rt::message::of_str("instances")),
         |mm| {
             for info in &infos {

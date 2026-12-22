@@ -9,7 +9,7 @@
 //! `bvAcNormalizePass` stay compiled.
 
 use crate::core::rt::message::{MessageData, indent_expr, of_expr, of_str};
-use crate::core::rt::trace::{MetaStack, default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{MetaStack, trace, with_trace_node};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -278,7 +278,6 @@ pub fn canonicalize_with_sharing(d: &mut SimpM<'_>, p: &Expr, lhs: &Expr, rhs: &
     with_trace_node(
         d,
         META_TACTIC_BV.get(),
-        default_trace_result,
         |_, _| Ok(of_str("canonicalizeWithSharing")),
         move |d| canonicalize_body(d, &p, &lhs, &rhs),
         false,

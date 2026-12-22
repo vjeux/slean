@@ -8,7 +8,7 @@
 //! (by its `#[lean_export]` attributes).
 
 use crate::core::rt::message::{MessageData, indent_expr, of_str, of_text};
-use crate::core::rt::trace::{MetaStack, default_trace_result, with_trace_node};
+use crate::core::rt::trace::{MetaStack, with_trace_node};
 use lean_obj::LString;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -111,7 +111,6 @@ pub fn to_reflection_proof(
     with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Compiling expr term")),
         |m| {
             mk_aux_decl(
@@ -127,7 +126,6 @@ pub fn to_reflection_proof(
     with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Compiling proof certificate term")),
         |m| {
             mk_aux_decl(
@@ -149,7 +147,6 @@ pub fn to_reflection_proof(
     with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Compiling and evaluating reflection proof term")),
         |m| {
             use crate::core::rt::core_m::CoreOps;
@@ -202,7 +199,6 @@ pub fn lrat_checker(
     with_trace_node(
         m,
         META_TACTIC_SAT.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Preparing LRAT reflection term")),
         |m| {
             let trim = ctx.config().view().trim_proofs;
@@ -302,6 +298,9 @@ enum Cnf {
     Lean(lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>),
     Dimacs(Vec<u8>),
 }
+
+impl crate::core::rt::trace::TraceValue for Blasted {}
+impl crate::core::rt::trace::TraceValue for Cnf {}
 
 /// `AIG.toCNF entry` by Std's code: slean-init's port on v4.36, the compiled original where
 /// slean-init's ports-compat holds it (spec 036 FR4).
@@ -410,7 +409,6 @@ pub fn lrat_bitblaster(
     with_trace_node(
         m,
         META_TACTIC_BV.get(),
-        default_trace_result,
         |_, _| Ok(of_text("Preparing LRAT reflection term")),
         |m| {
             let bv_expr = rr.sat_expr().bv_expr().clone();
@@ -418,7 +416,6 @@ pub fn lrat_bitblaster(
             let blasted = with_trace_node(
                 m,
                 META_TACTIC_BV.get(),
-                default_trace_result,
                 |_, _| Ok(of_text("Bitblasting BVLogicalExpr to AIG")),
                 |_m| Ok(blast(&bv_expr, config.graphviz)),
                 true,
@@ -443,7 +440,6 @@ pub fn lrat_bitblaster(
             let cnf = with_trace_node(
                 m,
                 META_TACTIC_SAT.get(),
-                default_trace_result,
                 |_, _| Ok(of_text("Converting AIG to CNF")),
                 |_m| Ok(blasted.cnf()),
                 true,
@@ -452,7 +448,6 @@ pub fn lrat_bitblaster(
             let res = with_trace_node(
                 m,
                 META_TACTIC_SAT.get(),
-                default_trace_result,
                 |_, _| Ok(of_text("Obtaining external proof certificate")),
                 |m| {
                     // The buffer moves into the call: no copy of the DIMACS text.

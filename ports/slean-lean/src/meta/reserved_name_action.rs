@@ -47,7 +47,6 @@ pub fn execute_reserved_name_action(core: &mut CoreM<'_>, name: Name) -> CoreRes
     crate::core::rt::trace::with_trace_node(
         core,
         RESERVED_NAME_ACTION.get(),
-        crate::core::rt::trace::bool_trace_result,
         move |_, _| {
             Ok(crate::m!(
                 of_str("executeReservedNameAction for "),

@@ -201,7 +201,6 @@ pub fn check(m: &mut MetaM<'_>, e: &Expr, transparency: TransparencyMode) -> Met
     crate::core::rt::trace::with_trace_node(
         m,
         &cls,
-        crate::core::rt::trace::default_trace_result,
         move |_, _| Ok(m!(e2.clone())),
         |m| {
             let r = m.with_transparency(transparency, |m| {

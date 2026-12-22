@@ -435,7 +435,6 @@ pub fn add_decl_core(
     crate::core::rt::trace::with_trace_node(
         m,
         N_ADD_DECL.get(),
-        crate::core::rt::trace::default_trace_result::<Obj>,
         |_, _| Ok(ad_names_msg("adding declarations ", names.clone())),
         |m| add_decl_core_body(m, decl, force_expose),
         true,
@@ -774,7 +773,6 @@ fn add_decl_core_do_add_traced(m: &mut CoreM<'_>, decl: Declaration) -> Result<O
     crate::core::rt::trace::with_trace_node(
         m,
         N_KERNEL.get(),
-        crate::core::rt::trace::default_trace_result::<Obj>,
         |_, _| Ok(ad_names_msg("typechecking declarations ", names.clone())),
         |m| add_decl_core_do_add_body(m, decl),
         true,

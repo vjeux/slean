@@ -263,7 +263,6 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
         crate::core::rt::trace::with_trace_node(
             m,
             META_TACTIC_BV.get(),
-            crate::core::rt::trace::default_trace_result,
             |_, _| Ok(of_str("rewriteRules simproc statistics:")),
             move |m| {
                 for (rule, hits) in &statistics {

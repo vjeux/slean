@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::core::rt::message::of_name;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use lean_obj::{LArray, LString};
 use lean_types::lean::declaration::{
     ConstantValApi, InductiveValApi, RecursorValApi, TheoremVal, TheoremValApi,
@@ -193,7 +193,6 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     with_trace_node(
         m,
         MK_BELOW.get(),
-        default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
             use super::ConstantInfoOwnedExt;
@@ -549,7 +548,6 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     with_trace_node(
         m,
         MK_BREC_ON.get(),
-        default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
             use super::ConstantInfoOwnedExt;

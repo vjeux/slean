@@ -27,7 +27,6 @@ use lean_types::lean::elab::command::{
 use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
 
 use crate::core::rt::log::LogM as _;
-use crate::core::rt::trace::TraceResultKind;
 use crate::elab::port_util::text;
 use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi, InfoTree};
 use lean_types::lean::environment::{
@@ -130,10 +129,9 @@ fn add_message_context(m: &mut CommandM<'_>, msg: MessageData) -> R<MessageData>
 /// `withTraceNode cls msg k collapsed tag` at `CommandElabM`: runs `k`; when `cls` is traced (or
 /// the profiler is on and `k` took long enough), the traces `k` adds become the children of a node
 /// whose message `msg` builds from `k`'s outcome.
-pub fn with_trace_node<T>(
+pub fn with_trace_node<T: crate::core::rt::trace::TraceValue>(
     m: &mut CommandM<'_>,
     cls: &Name,
-    result: impl FnOnce(&R<T>) -> TraceResultKind,
     msg: impl FnOnce(&mut CommandM<'_>, &R<T>) -> R<MessageData>,
     k: impl FnOnce(&mut CommandM<'_>) -> R<T>,
     collapsed: bool,
@@ -171,7 +169,7 @@ pub fn with_trace_node<T>(
     let (start, stop) = if profiler { (start, stop) } else { (0.0, 0.0) };
     let data = TraceData::mk(
         cls.clone(),
-        lean_types::Option::some(Boxed::new(result(&res))),
+        lean_types::Option::some(Boxed::new(crate::core::rt::trace::trace_result(&res))),
         start,
         stop,
         collapsed,
@@ -385,7 +383,6 @@ pub fn run_linters(
         with_trace_node(
             m,
             ELAB_LINT.get(),
-            crate::core::rt::trace::default_trace_result,
             |_, _| Ok(text("running linters")),
             |m| {
                 let env = env_of(m);
@@ -422,7 +419,6 @@ pub fn run_linters(
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
-                        crate::core::rt::trace::default_trace_result,
                         |_, _| {
                             Ok(compose(
                                 text("running linter: "),
@@ -486,7 +482,6 @@ pub fn run_module_linters(
         with_trace_node(
             m,
             ELAB_LINT.get(),
-            crate::core::rt::trace::default_trace_result,
             |_, _| Ok(text("running module linters")),
             |m| {
                 let env = env_of(m);
@@ -504,7 +499,6 @@ pub fn run_module_linters(
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
-                        crate::core::rt::trace::default_trace_result,
                         |_, _| {
                             Ok(compose(
                                 text("running module linter: "),
@@ -576,7 +570,6 @@ pub fn run_stateful_linters(
         with_trace_node(
             m,
             ELAB_LINT.get(),
-            crate::core::rt::trace::default_trace_result,
             |_, _| Ok(text("running stateful linters")),
             |m| {
                 // The environment's stateful linters, at their registry indices (their states'
@@ -599,7 +592,6 @@ pub fn run_stateful_linters(
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
-                        crate::core::rt::trace::default_trace_result,
                         |_, _| Ok(text(&format!("running {what}"))),
                         |m| {
                             let saved = m.get_state();

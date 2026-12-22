@@ -109,7 +109,6 @@ pub fn copy_private_unfold_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Op
     crate::core::rt::trace::with_trace_node(
         m,
         RESERVED_NAME_ACTION.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| {
             Ok(crate::m!(
                 "copyPrivateUnfoldTheorem running for ",

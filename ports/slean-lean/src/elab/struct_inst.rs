@@ -240,7 +240,6 @@ pub fn elab_struct_field(
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_STRUCT_INST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| {
             Ok(MessageData::compose(
                 MessageData::compose(
@@ -281,7 +280,6 @@ pub fn finalize(m: &mut StructInstM<'_>) -> Result<Expr> {
         crate::core::rt::trace::with_trace_node(
             m,
             ELAB_STRUCT_INST.get(),
-            crate::core::rt::trace::default_trace_result,
             |_, res: &Result<Expr>| {
                 Ok(match res {
                     Ok(e) => MessageData::compose(
@@ -602,7 +600,6 @@ pub fn elab_struct_inst_default(
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_STRUCT_INST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, res: &Result<Expr>| {
             let head = MessageData::compose(
                 MessageData::compose(
@@ -3127,7 +3124,6 @@ pub fn synth_opt_param_fields(m: &mut StructInstM<'_>) -> Result<()> {
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_STRUCT_INST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, _| {
             let msgs: Vec<MessageData> = fields_for_msg
                 .iter()
@@ -4114,7 +4110,6 @@ pub fn elab_struct_inst(
     crate::core::rt::trace::with_trace_node(
         m,
         ELAB_STRUCT_INST.get(),
-        crate::core::rt::trace::default_trace_result,
         move |_, res: &Result<Expr>| {
             let head = MessageData::compose(
                 text("structure instance elaboration for `"),

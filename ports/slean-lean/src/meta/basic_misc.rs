@@ -430,7 +430,6 @@ pub fn instantiate_mvars_profiling(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Exp
             let r = crate::core::rt::trace::with_trace_node(
                 m,
                 C_INSTANTIATE_MVARS.get(),
-                crate::core::rt::trace::default_trace_result,
                 move |_, _| Ok(crate::m!(e2.clone())),
                 move |m| Ok(m.instantiate_mvars(e3)),
                 true,

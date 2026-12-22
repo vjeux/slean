@@ -4,7 +4,7 @@
 //! Corporation, Apache 2.0).
 
 use crate::core::rt::trace::{
-    TraceM as _, add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
+    TraceM as _, add_trace, is_tracing_enabled_for, with_trace_node_before,
 };
 use crate::core::rt::views::*;
 use crate::m;
@@ -134,7 +134,6 @@ fn replay_trace(
                 let _: MetaResult<bool> = with_trace_node_before(
                     m,
                     C_LEVEL.get(),
-                    bool_trace_result,
                     |m| {
                         let msg = m!(lhs_l.clone(), " =?= ", rhs_l.clone());
                         crate::meta::synth_instance::with_options_unrestricted_meta(

@@ -28,6 +28,8 @@ struct Res {
     ty: Option<Expr>,
 }
 
+impl crate::core::rt::trace::TraceValue for Res {}
+
 fn res(expr: Expr, ty: Option<Expr>) -> Res {
     Res { expr, ty }
 }
@@ -744,7 +746,6 @@ impl L {
         crate::core::rt::trace::with_trace_node(
             m,
             &cls,
-            crate::core::rt::trace::default_trace_result,
             move |_, _| {
                 Ok(m!(
                     "visit (check := ",
@@ -823,7 +824,6 @@ fn main(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
     let r = crate::core::rt::trace::with_trace_node(
         m,
         &cls,
-        crate::core::rt::trace::default_trace_result,
         |_, r: &Result<(Expr, MessageData), lean_types::lean::exception::Exception>| match r {
             Ok((_, msg)) => Ok(msg.clone()),
             Err(ex) => Ok(crate::core::rt::imports::exception_to_message_data(

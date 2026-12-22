@@ -2,7 +2,7 @@
 //! the kernel's `mkCasesOnImp` or, for structure-like propositions, from projections.
 
 use super::*;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use lean_types::lean::declaration::{
     ConstantValApi, ConstructorValApi, InductiveValApi, RecursorValApi,
 };
@@ -117,7 +117,6 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     with_trace_node(
         m,
         MK_CASES_ON.get(),
-        default_trace_result,
         move |_, _| Ok(m!(msg_name)),
         |m| {
             let name = crate::core::aux_recursor::mk_cases_on_name(decl_name.clone());

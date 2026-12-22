@@ -460,7 +460,6 @@ pub fn check_uf(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
     crate::core::rt::trace::with_trace_node(
         d,
         &cls,
-        crate::core::rt::trace::bool_trace_result,
         |_, _| {
             Ok(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(

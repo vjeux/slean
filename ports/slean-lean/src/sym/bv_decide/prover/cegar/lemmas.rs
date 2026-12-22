@@ -37,7 +37,6 @@ pub fn process_new_hyps(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     crate::core::rt::trace::with_trace_node(
         d,
         META_TACTIC_BV.get(),
-        crate::core::rt::trace::default_trace_result,
         |_, _| Ok(of_str("Processing new lemmas")),
         process_new_hyps_body,
         true,

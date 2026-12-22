@@ -1288,7 +1288,6 @@ pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<Annotations> {
     let r = crate::core::rt::trace::with_trace_node(
         m,
         &cls,
-        crate::core::rt::trace::default_trace_result,
         move |_, _| Ok(crate::data::vocab::message_format::of_expr_port(e_msg)),
         |m| {
             // `withConfig Elab.Term.setElabConfig` (Lean/Elab/Config.lean)

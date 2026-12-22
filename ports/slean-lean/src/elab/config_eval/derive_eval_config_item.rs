@@ -508,7 +508,6 @@ fn visit_struct(
     crate::core::rt::trace::with_trace_node(
         m,
         &cls,
-        |r| crate::core::rt::trace::default_trace_result(r),
         move |_, _| {
             let mm = MessageData::compose(
                 text("adding handlers for fields of `"),

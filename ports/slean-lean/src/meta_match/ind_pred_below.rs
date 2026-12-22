@@ -2,7 +2,7 @@
 //! `brecOn` theorems of inductive predicates, for structural recursion over them.
 
 use crate::core::rt::message::of_name;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta_match::constructions::{add_decl, get_const_info_induct, get_const_info_rec};
@@ -417,7 +417,6 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     with_trace_node(
         m,
         IND_PRED_BELOW.get(),
-        default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
             if !crate::meta::basic_misc::exports::is_inductive_predicate(m, ind_name.clone())? {
@@ -624,7 +623,6 @@ fn convert_to_below(
             with_trace_node(
                 m,
                 IND_PRED_BELOW_MATCH.get(),
-                default_trace_result,
                 move |m, _| {
                     let e = pattern_to_expr(m, &op, false)?;
                     Ok(m!("pattern ", e, " to ", bn))
@@ -893,7 +891,6 @@ pub fn mk_below_matcher(
     with_trace_node(
         m,
         IND_PRED_BELOW_MATCH.get(),
-        default_trace_result,
         move |_, _| {
             Ok(m!(
                 crate::meta_match::match_::matcher_app::basic::to_expr(&msg_ma),

@@ -4,7 +4,7 @@
 //! The configuration's hooks (`proc`, `suspend`, `discharge`) and the `next` iterator are Lean
 //! closures, called as such; the callback handed to `next`'s iterator is a Rust closure.
 
-use crate::core::rt::trace::{TraceM, default_trace_result, with_trace_node};
+use crate::core::rt::trace::{TraceM, with_trace_node};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -54,22 +54,14 @@ fn goal(g: &MVarId) -> MessageData {
     MessageData::of_goal(g.clone())
 }
 
-/// `withTraceNode trace (fun _ => return msg) k`.
-fn node<T: 'static>(
+/// `withTraceNode trace (fun _ => msg) k`: `msg` runs after `k`.
+fn node<T: crate::core::rt::trace::TraceValue>(
     m: &mut MetaM<'_>,
     s: &Search,
-    msg: MessageData,
+    msg: impl FnOnce(&mut MetaM<'_>) -> MetaResult<MessageData>,
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> MetaResult<T> {
-    with_trace_node(
-        m,
-        &s.trace,
-        default_trace_result,
-        move |_, _| Ok(msg),
-        k,
-        true,
-        "",
-    )
+    with_trace_node(m, &s.trace, |m, _| msg(m), k, true, "")
 }
 
 /// `Backtrack.run goals n curr acc`.
@@ -101,10 +93,8 @@ fn run(
             return Err(e);
         }
         Err(e) => {
-            let msg = calls::message_append(
-                calls::string_to_message_data("BacktrackConfig.proc failed: "),
-                crate::env::exception::to_message_data(e.clone()),
-            );
+            let failed = crate::env::exception::to_message_data(e.clone());
+            let msg = |_: &mut MetaM<'_>| Ok(m!("BacktrackConfig.proc failed: ", failed));
             return node(m, s, msg, move |_| Err(e));
         }
     };
@@ -116,22 +106,26 @@ fn run(
         .split_first()
         .map(|(g, gs)| (g.clone(), List::from_vec(gs.to_vec())))
     else {
-        return node(m, s, calls::string_to_message_data("success!"), |_| {
-            let mut v: Vec<MVarId> = acc.iter().cloned().collect();
-            v.reverse();
-            Ok(List::from_vec(v))
-        });
+        return node(
+            m,
+            s,
+            |_| Ok(m!("success!")),
+            |_| {
+                let mut v: Vec<MVarId> = acc.iter().cloned().collect();
+                v.reverse();
+                Ok(List::from_vec(v))
+            },
+        );
     };
     if crate::tactic::meta::tactic::util::is_assigned(m, &g) {
-        let msg = m!("discarding already assigned goal ", goal(&g));
+        let msg = |_: &mut MetaM<'_>| Ok(m!("discarding already assigned goal ", goal(&g)));
         return node(m, s, msg, |m| run(m, s, goals, n + 1, gs, acc));
     }
-    let working = m.add_message_context(m!("working on: ", goal(&g)))?;
+    let working = |m: &mut MetaM<'_>| Ok(m!("working on: ", m.add_message_context(goal(&g))?));
     node(m, s, working, |m| {
         let suspend = call_meta(m, s.cfg.suspend(), vec![g.clone().into_obj()])?;
         if suspend.unbox() == Some(1) {
-            let msg =
-                calls::string_to_message_data("⏸️ suspending search and returning as subgoal");
+            let msg = |_: &mut MetaM<'_>| Ok(m!("⏸️ suspending search and returning as subgoal"));
             return node(m, s, msg, |m| {
                 run(m, s, goals, n + 1, gs, List::cons(g.clone(), acc))
             });
@@ -175,14 +169,13 @@ fn run(
         let discharged = call_meta(m, s.cfg.discharge(), vec![g.clone().into_obj()])?;
         match opt_list(discharged) {
             None => {
-                let msg =
-                    calls::string_to_message_data("⏭️ deemed acceptable, returning as subgoal");
+                let msg = |_: &mut MetaM<'_>| Ok(m!("⏭️ deemed acceptable, returning as subgoal"));
                 node(m, s, msg, |m| {
                     run(m, s, goals, n + 1, gs, List::cons(g.clone(), acc))
                 })
             }
             Some(l) => {
-                let msg = calls::string_to_message_data("⏬ discharger generated new subgoals");
+                let msg = |_: &mut MetaM<'_>| Ok(m!("⏬ discharger generated new subgoals"));
                 node(m, s, msg, |m| run(m, s, goals, n, append(&l, &gs), acc))
             }
         }
@@ -239,10 +232,14 @@ fn process_independent_goals(
         return run(m, s, orig, max_depth, remaining.clone(), List::nil());
     }
     let (igs, ogs) = (List::from_vec(igs), List::from_vec(ogs));
-    let msg = calls::message_append(
-        m!("independent goals ", pp_mvar_ids(m, &igs)?, ","),
-        m!(" working on them before ", pp_mvar_ids(m, &ogs)?),
-    );
+    let msg = |m: &mut MetaM<'_>| {
+        let igs = pp_mvar_ids(m, &igs)?;
+        let ogs = pp_mvar_ids(m, &ogs)?;
+        Ok(calls::message_append(
+            m!("independent goals ", igs, ","),
+            m!(" working on them before ", ogs),
+        ))
+    };
     node(m, s, msg, |m| {
         // `tryAllM igs fun g => run cfg trace next orig cfg.maxDepth [g] []`.
         let mut failed = Vec::new();
@@ -269,12 +266,15 @@ fn process_independent_goals(
             }
         }
         let (failed, new_subgoals) = (List::from_vec(failed), List::from_vec(new_subgoals));
-        let msg = m!(
-            "failed: ",
-            pp_mvar_ids(m, &failed)?,
-            ", new: ",
-            pp_mvar_ids(m, &new_subgoals)?
-        );
+        let msg = |m: &mut MetaM<'_>| {
+            let failed = pp_mvar_ids(m, &failed)?;
+            Ok(m!(
+                "failed: ",
+                failed,
+                ", new: ",
+                pp_mvar_ids(m, &new_subgoals)?
+            ))
+        };
         node(m, s, msg, |m| {
             let mut unassigned = Vec::new();
             for g in goals.iter() {

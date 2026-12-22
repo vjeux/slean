@@ -10,7 +10,7 @@ use lean_types::prelude::*;
 // Read by the v4.36 rwMatcher body only (v4.37 forwards it).
 
 use crate::core::rt::message::{indent_d, indent_expr, of_list};
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::m;
 use crate::meta::basic::MetaOps;
 
@@ -182,7 +182,6 @@ fn rw_matcher_core(
     with_trace_node(
         m,
         MATCH_DEBUG.get(),
-        default_trace_result,
         move |_, _| {
             Ok(m!(
                 "rewriting with ",

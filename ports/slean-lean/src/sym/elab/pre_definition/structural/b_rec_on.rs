@@ -6,7 +6,7 @@
 
 use super::rec_arg_info::{get_bang, pick_indices_major};
 use crate::core::rt::message::{MessageData, indent_expr, of_expr, of_str};
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{trace, with_trace_node};
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -400,7 +400,6 @@ pub fn to_below(
     with_trace_node(
         m,
         cls(),
-        default_trace_result,
         move |m, _| {
             let t = m.infer_type(below2.clone())?;
             Ok(c(

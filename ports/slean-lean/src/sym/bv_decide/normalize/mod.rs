@@ -104,7 +104,6 @@ pub fn bv_normalize(m: &mut PreProcessM<'_>, hyps: Option<lean_obj::LArray<Hyp>>
     crate::core::rt::trace::with_trace_node(
         m,
         META_TACTIC_BV.get(),
-        crate::core::rt::trace::bool_trace_result,
         |_, _| Ok(crate::core::rt::message::of_str("Preprocessing goal")),
         move |m| {
             match hyps {

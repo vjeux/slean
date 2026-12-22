@@ -6,7 +6,7 @@
 
 use crate::core::rt::message::{indent_d, indent_expr, of_name, of_str};
 use crate::core::rt::options::{get_bool, nat_of};
-use crate::core::rt::trace::{bool_trace_result, default_trace_result, with_trace_node};
+use crate::core::rt::trace::with_trace_node;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
 use crate::meta_match::match_::basic::*;
@@ -795,7 +795,6 @@ fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
         with_trace_node(
             m,
             MATCH_MATCH.get(),
-            bool_trace_result,
             |_, _| Ok(m!("Match.contradiction")),
             |m| {
                 trace(m, MATCH_MATCH.get(), || {
@@ -1775,7 +1774,6 @@ fn traced_for_m(m: &mut MetaM<'_>, xs: Vec<Problem>, st: &mut State) -> R<()> {
             with_trace_node(
                 m,
                 MATCH_MATCH.get(),
-                default_trace_result,
                 |_, _| Ok(m!("subgoal ", i + 1, "/", n)),
                 |m| process(m, x, st),
                 true,
@@ -3407,7 +3405,6 @@ pub mod private_entries {
                 with_trace_node(
                     m,
                     MATCH_MATCH.get(),
-                    default_trace_result,
                     |_, _| Ok(m!("subgoal ", i + 1, "/", n)),
                     |m| run(m, x),
                     true,

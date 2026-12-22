@@ -5,7 +5,7 @@
 //! The options `cbv.warning` and `cbv.maxSteps` are registered by the compiled initializer.
 
 use crate::core::rt::message::indent_expr;
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{trace, with_trace_node};
 use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -446,7 +446,6 @@ pub fn handle_proj(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     with_trace_node(
         d,
         TRACE_REDUCE.get(),
-        default_trace_result,
         |_, r| Ok(proj_msg(&tn, &ix, &e1, r)),
         |d| {
             let res = simp(d, strct.clone())?;
@@ -764,7 +763,6 @@ pub fn cbv_entry(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SResult> {
     with_trace_node(
         m,
         TRACE_CBV.get(),
-        default_trace_result,
         |_, r| {
             Ok(entry_msg(
                 |e2| m!("cbv:", indent_expr(&e0), "\n==>", indent_expr(e2)),
@@ -821,7 +819,6 @@ pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> 
             let result = with_trace_node(
                 s,
                 TRACE_CBV.get(),
-                default_trace_result,
                 |_, r| {
                     Ok(entry_msg(
                         |t2| m!("target:", indent_expr(&t0), "\n==>", indent_expr(t2)),
@@ -883,7 +880,6 @@ pub fn cbv_hyp(
         let result = with_trace_node(
             m,
             TRACE_CBV.get(),
-            default_trace_result,
             |_, r| {
                 Ok(entry_msg(
                     |t2| {
@@ -956,7 +952,6 @@ pub fn cbv_decide_goal(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
     with_trace_node(
         m,
         TRACE_CBV.get(),
-        default_trace_result,
         |_, r: &Result<(), Exception>| {
             Ok(match r {
                 Ok(()) => m!("decide_cbv: closed goal"),

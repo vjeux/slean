@@ -7,9 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::message::MessageData;
-use crate::core::rt::trace::{
-    add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
-};
+use crate::core::rt::trace::{add_trace, is_tracing_enabled_for, with_trace_node};
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
@@ -329,7 +327,6 @@ fn go(
     with_trace_node(
         m,
         C_WRAP.get(),
-        default_trace_result,
         move |_, _| Ok(msg),
         |m| go_core(m, flags, inst, expected_type, is_eta),
         true,
