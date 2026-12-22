@@ -796,7 +796,7 @@ struct MetaCtx<'a> {
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
     /// flushed through `check_exponent` to emit Lean's warning.
-    exponent_warnings: RefCell<Vec<Vec<u64>>>,
+    exponent_warnings: RefCell<Vec<slean_term::BigUint>>,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
     rec_depth: (u32, u32),
@@ -1350,17 +1350,37 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         r
     }
 
-    fn exponent_threshold(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {
+    fn check_exponent(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: &slean_term::BigUint,
+        warn: bool,
+    ) -> bool {
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
-        chk.ctx.opts.read().exponent_threshold
+        let limit = chk.ctx.opts.read().exponent_threshold;
+        let within = match u64::try_from(n) {
+            Ok(n) => n <= limit,
+            // (`limit` is `u64::MAX` for a threshold past it)
+            Err(_) => {
+                limit == u64::MAX
+                    && *n <= big_uint(&exponent_threshold(Options::cast_ref(&chk.ctx.options)))
+            }
+        };
+        if !within && warn {
+            let mut ws = chk.ctx.exponent_warnings.borrow_mut();
+            if !ws.contains(n) {
+                ws.push(n.clone());
+            }
+        }
+        within
     }
 
-    fn warn_exponent(chk: &mut slean_meta_arena::Checker<'_, Self>, exp_limbs: &[u64]) {
-        let mut ws = chk.ctx.exponent_warnings.borrow_mut();
-        if !ws.iter().any(|prev| prev.as_slice() == exp_limbs) {
-            ws.push(exp_limbs.to_vec());
-        }
+    fn nat_pow(b: &slean_term::BigUint, e: &slean_term::BigUint) -> slean_term::BigUint {
+        big_uint(&slean_rt::nat::pow(&nat_of(b), &nat_of(e)))
+    }
+
+    fn nat_shift_left(n: &slean_term::BigUint, s: &slean_term::BigUint) -> slean_term::BigUint {
+        big_uint(&slean_rt::nat::shiftl(&nat_of(n), &nat_of(s)))
     }
 
     fn log_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> usize {
@@ -1368,7 +1388,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn log_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
-        if !chk.ctx.defeq_stop.get().is_some_and(|s| s.passes_catch()) {
+        if chk.ctx.defeq_stop.get().is_none() {
             chk.ctx.exponent_warnings.borrow_mut().truncate(mark);
         }
     }
@@ -5535,7 +5555,7 @@ struct NativeEffects {
     unfold_axioms: Vec<Name>,
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
-    exponent_warnings: Vec<Vec<u64>>,
+    exponent_warnings: Vec<slean_term::BigUint>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     thrown: Option<Thrown<Name>>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
@@ -5565,12 +5585,6 @@ fn throw_stop(
             throw_max_heartbeat_at(m.inner_mut(), "typeclass", opt.name(), &max)
         }
         S::Interrupted => m.inner_mut().check_interrupted(),
-        S::NatShiftLeftTooBig => {
-            let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(
-                "Nat.shiftLeft exponent is too big",
-            ));
-            crate::meta::imports::throw_error_meta(m, msg)
-        }
     }
 }
 
@@ -5582,9 +5596,8 @@ fn flush_native_effects(
     let Some(eff) = eff else {
         return Ok(());
     };
-    for limbs in eff.exponent_warnings {
-        let nat = lean_obj::Nat::from_limbs(&limbs);
-        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat, true)?;
+    for n in eff.exponent_warnings {
+        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat_of(&n), true)?;
     }
     if !eff.trace.is_empty() {
         synth_shadow::replay_arena_trace_with_mvars(
@@ -6404,7 +6417,7 @@ struct OptionValues {
     flags: slean_meta_arena::Flags,
     /// `smartUnfolding`
     smart_unfolding: bool,
-    /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
+    /// `exponentiation.threshold`, or the largest `u64` for one past it.
     exponent_threshold: u64,
 }
 
@@ -6438,6 +6451,19 @@ fn big_uint(n: &lean_obj::Nat) -> slean_term::BigUint {
             slean_term::BigUint::new(halves.collect())
         }
     }
+}
+
+/// The engine's number `n` as Lean's.
+fn nat_of(n: &slean_term::BigUint) -> lean_obj::Nat {
+    lean_obj::Nat::from_limbs(&n.to_u64_digits())
+}
+
+/// `exponentiation.threshold.get opts`.
+fn exponent_threshold(opts: &Options) -> lean_obj::Nat {
+    crate::core::rt::options::nat_of(
+        opts,
+        crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD.get(),
+    )
 }
 
 /// A priority as the engine holds it.
@@ -6483,12 +6509,7 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
                 throw_on_stuck_after_app: b & 0x100 != 0,
             },
             smart_unfolding: b & 0x080 != 0,
-            exponent_threshold: crate::core::rt::options::nat_of(
-                opts,
-                crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD.get(),
-            )
-            .to_u64()
-            .unwrap_or(u64::MAX),
+            exponent_threshold: exponent_threshold(opts).to_u64().unwrap_or(u64::MAX),
         };
         *l.borrow_mut() = Some((opts.as_obj().clone(), v));
         v
