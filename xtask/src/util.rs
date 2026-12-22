@@ -73,6 +73,17 @@ pub fn own_process_group(cmd: &mut std::process::Command) -> &mut std::process::
     cmd
 }
 
+/// Ends the child of [`own_process_group`], and on Unix what it started.
+pub fn kill_process_group(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        // fits: a process's id
+        let group = nix::unistd::Pid::from_raw(child.id() as i32);
+        let _ = nix::sys::signal::killpg(group, nix::sys::signal::Signal::SIGKILL);
+    }
+    let _ = child.kill();
+}
+
 /// Whether a REPL/daemon socket file at `sock` is accepting connections (Unix domain socket on
 /// Unix, loopback TCP address file on Windows).
 pub fn socket_ready(sock: &Path) -> bool {

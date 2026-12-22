@@ -552,6 +552,14 @@ pub fn run_in_process(
         slean_base::logln!("lake-worker", "in-process decline {file} --no-proof-cache");
         return None;
     }
+    // spec 044 FR43: Lake's own code (a lakefile's) loaded a library, which a module here would see
+    let Some(_place) = slean_rt::session::share_process() else {
+        slean_base::logln!(
+            "lake-worker",
+            "in-process decline {file}: Lake has a library"
+        );
+        return None;
+    };
     let capture = |name: &str| {
         nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
             .map(std::fs::File::from)

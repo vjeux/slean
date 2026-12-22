@@ -1,4 +1,4 @@
-//! What a process has one of, for a run that shares its process with others (spec 044 FR48).
+//! What a process has one of, for a run that shares its process with others (spec 044 FR43, FR48).
 //! Each test is a child process, whose sessions are its own.
 #![cfg(all(feature = "abi", target_os = "linux"))]
 
@@ -156,4 +156,85 @@ fn a_run_leaves_while_it_has_changed_nothing() {
             let _ = std::fs::remove_dir_all(&dir);
         }
     });
+}
+
+/// A closure that runs `f` once (its argument the unit value), for a task.
+fn closure(f: fn()) -> *mut lean_object {
+    unsafe extern "C-unwind" fn run(f: *mut lean_object, _: *mut lean_object) -> *mut lean_object {
+        // SAFETY: the address of a `fn()`, boxed below.
+        let f: fn() = unsafe { std::mem::transmute(lean_unbox(f)) };
+        f();
+        lean_box(0)
+    }
+    // SAFETY: a closure of arity 2 with its first argument, a scalar.
+    unsafe {
+        let c = lean_alloc_closure(run as *mut std::ffi::c_void, 2, 1);
+        lean_closure_set(c, 0, lean_box(f as usize));
+        c
+    }
+}
+
+/// Runs `f` as a task of the bound session, on the one worker there is, and waits for it.
+fn on_the_worker(f: fn()) {
+    // SAFETY: an owned closure; the task's value is read once it is there, and the task released.
+    unsafe {
+        let t = slean_rt_core::task::lean_task_spawn_core(closure(f), 0, false);
+        slean_rt_core::task::lean_task_get(t);
+        lean_dec(t);
+    }
+}
+
+/// spec 044 FR43: code of the process's own that loads a native library waits until the runs that share
+/// the process are over, whose tasks go on meanwhile: it waits on the only worker, whose place another
+/// waiting task was given already. None starts there from then on.
+#[test]
+fn a_library_of_the_process_waits_for_the_runs_that_share_it() {
+    in_a_child(
+        "a_library_of_the_process_waits_for_the_runs_that_share_it",
+        || {
+            static WAITS: AtomicBool = AtomicBool::new(false);
+            static RAN: AtomicBool = AtomicBool::new(false);
+            static LOADED: AtomicBool = AtomicBool::new(false);
+            let place = session::share_process().expect("nothing is loaded yet");
+            let loads = || {
+                WAITS.store(true, Ordering::SeqCst);
+                session::alone(|| {
+                    assert!(RAN.load(Ordering::SeqCst));
+                    LOADED.store(true, Ordering::SeqCst);
+                });
+            };
+            let waits = || {
+                slean_rt_core::task::blocking(|| {
+                    assert!(wait(|| LOADED.load(Ordering::SeqCst)));
+                });
+            };
+            // SAFETY: owned closures; the tasks are kept until they ended.
+            let [waiter, loader] = unsafe {
+                [waits, loads]
+                    .map(|f: fn()| slean_rt_core::task::lean_task_spawn_core(closure(f), 0, false))
+            };
+            assert!(wait(|| WAITS.load(Ordering::SeqCst)));
+            assert!(wait(|| session::share_process().is_none()));
+            let run = run_apart(&sharing(false), || {
+                on_the_worker(|| {
+                    std::thread::sleep(Duration::from_millis(50));
+                    RAN.store(true, Ordering::SeqCst);
+                })
+            });
+            run.unwrap().unwrap();
+            assert!(
+                !LOADED.load(Ordering::SeqCst),
+                "the run has its place still"
+            );
+            drop(place);
+            // SAFETY: the owned tasks' values are read once they are there, and the tasks released.
+            unsafe {
+                for task in [loader, waiter] {
+                    slean_rt_core::task::lean_task_get(task);
+                    lean_dec(task);
+                }
+            }
+            assert!(LOADED.load(Ordering::SeqCst) && session::share_process().is_none());
+        },
+    );
 }

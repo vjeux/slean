@@ -118,6 +118,27 @@ fn own_library_package(file: &str) -> Option<String> {
     (!package.is_empty()).then(|| package.to_string())
 }
 
+/// spec 044 FR43: the error of a run that is about to load the library `name` in a process it shares with
+/// others, which would find its functions: the run leaves, to start over in a process of its own; or
+/// it can't any more, and its next one will have such a process.
+fn not_here(name: &str) -> String {
+    if slean_rt::session::leave("a native library") {
+        return "the run of this file is over".into();
+    }
+    let why = match slean_rt::runs::note_needs_own_process() {
+        true => {
+            "a module that loads one runs in a process of its own, and this one has already \
+             written a file or started a program. Run `lake build` again: it then runs in one from \
+             the start"
+        }
+        false => {
+            "this code runs in one process with others', and a library is its process's. `lean` \
+             loads it when it runs the file by itself"
+        }
+    };
+    format!("error loading library, {name}: {why}")
+}
+
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
 /// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
 /// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;
@@ -132,6 +153,9 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     let h = unsafe {
         let file = lean_string_cstr(path) as *const c_char;
         let name = CStr::from_ptr(file).to_string_lossy().into_owned();
+        if slean_rt::session::shares_process() {
+            return io_error(&not_here(&name));
+        }
         if slean_ir::abi::is_slean_library(std::path::Path::new(&name)) {
             // The package the name stands for (`libLake_shared` for Lake) is this process's:
             // its code, which the tool may hide, is found again (spec 035 FR10).
@@ -148,12 +172,14 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             slean_rt::runs::effect();
             // spec 043 FR20: before the library's own initializers run
             slean_base::natives::note_foreign_code();
-            prepare(CStr::from_ptr(file));
-            #[cfg(unix)]
-            let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
-            #[cfg(windows)]
-            let handle = LoadLibraryA(file);
-            handle
+            slean_rt::session::alone(|| {
+                prepare(CStr::from_ptr(file));
+                #[cfg(unix)]
+                let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
+                #[cfg(windows)]
+                let handle = LoadLibraryA(file);
+                handle
+            })
         }
     };
     if h.is_null() {
