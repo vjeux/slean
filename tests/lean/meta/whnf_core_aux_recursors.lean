@@ -1,11 +1,10 @@
 import Lean
 
 /-!
-spec 027 FR14: `whnfCore` unfolds a definition at an application's head only when it is an
-auxiliary recursor (`isAuxDef`), and the answer for an imported constant may come from a
-per-thread memo. Imported auxiliary recursors (`Nat.casesOn`, `Nat.recOn`, `Eq.ndrec`), one of the
-current module (`T.casesOn`), and imported definitions that are not (`id`, `Nat.add`), each
-reduced again and again, give reference Lean's results.
+spec 027 FR20: `whnfCore` unfolds a definition at an application's head only when it is an auxiliary
+recursor (`isAuxDef`). Imported ones (`Nat.casesOn`, `Nat.recOn`, `Eq.ndrec`), one of the current
+module (`T.casesOn`), and imported definitions that are not (`id`, `Nat.add`), each reduced again and
+again, give reference Lean's results.
 -/
 
 inductive T where
