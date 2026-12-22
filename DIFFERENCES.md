@@ -94,7 +94,7 @@ Under `set_option diagnostics true`, Meta's counters of what reductions unfold (
 
 ## Errors in interpreted code called from compiled code
 
-Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.
+Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it and the file goes on. One case differs: when slean's own Rust code called the function that fails, as forcing a thunk does (`(Thunk.mk f).get`), stock Lean's C++ exception unwinds through it to the handler, while a release build of slean reports the error and ends the file (`lean` with status 134; in a `lake build`, that module alone fails). Without any handler, both end the process.
 
 ## Runtime
 
