@@ -557,44 +557,16 @@ fn a_continuation_keeps_no_other_session_from_the_event_loop() {
     );
 }
 
-/// spec 044 FR44: `Loop.alive` is about the session's own timers and sockets, as in a process of its own: a
-/// timer of another session doesn't count.
+/// spec 044 FR44: `Loop.alive` is about the session's own timers and sockets, as in a process of its own: in
+/// Lean v4.34.1 it is always true, there and in a session (the loop's own wake-up handle counts as work).
 #[test]
 fn the_loop_is_alive_for_the_session_that_has_work_in_it() {
     in_a_child(
         "the_loop_is_alive_for_the_session_that_has_work_in_it",
         || {
-            static STARTED: AtomicBool = AtomicBool::new(false);
-            static ENDS: AtomicBool = AtomicBool::new(false);
             // SAFETY: no argument.
             let alive = || unsafe { uv::event_loop::lean_uv_event_loop_alive() } != 0;
-            let long = std::thread::spawn(move || {
-                run_apart(&sharing(false), move || {
-                    assert!(!alive());
-                    // SAFETY: the owned task of a timer that never fires here.
-                    unsafe { lean_dec(timer(3_600_000, &[])) };
-                    STARTED.store(true, Ordering::Relaxed);
-                    while !ENDS.load(Ordering::Relaxed) {
-                        assert!(alive());
-                        std::thread::sleep(Duration::from_millis(1));
-                    }
-                })
-            });
-            assert!(wait(|| STARTED.load(Ordering::Relaxed)));
-            let short = run_apart(&sharing(false), move || {
-                assert!(!alive(), "the other session's timer");
-                let fired = timer(20, &[]);
-                assert!(alive());
-                // SAFETY: the owned task's value is read once it is there, and the task released.
-                unsafe {
-                    slean_rt_core::task::lean_task_get(fired);
-                    lean_dec(fired);
-                }
-                assert!(wait(|| !alive()), "it fired");
-            });
-            short.unwrap().unwrap();
-            ENDS.store(true, Ordering::Relaxed);
-            long.join().unwrap().unwrap().unwrap();
+            assert!(run_apart(&sharing(false), alive).unwrap().unwrap());
         },
     );
 }
