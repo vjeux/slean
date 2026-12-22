@@ -6163,6 +6163,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
     );
+    // 94. A build's program is its source's, whatever the artifact cache holds (spec 031 FR127): see
+    // [`programs_of_their_sources`].
+    let own_wrong = programs_of_their_sources(&scratch.join("sources"), &lake, native_env[0])?;
+    step(
+        94,
+        "a build's program is its source's, whatever the artifact cache holds (FR127)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
@@ -6300,6 +6309,195 @@ fn restored_versions(
     }
     Ok(wrong)
 }
+
+/// Step 94 (spec 031 FR127): the program a build leaves is its source's, never one an earlier build
+/// or another project left in Lake's artifact cache: a program of one file edited, and one of two
+/// modules, with the cache on; and two unrelated projects whose packages have one name, one built
+/// with the cache on, then the other with neither setting (which reads the cache), and edited, in
+/// both orders. And a precompiled library with C code, edited after a proof ran it: `native_decide`
+/// runs the library's code of now. Each build's program and messages against the source and stock
+/// Lake's. What is wrong.
+///
+/// Red first, on Lean 4.33.1 and 4.34.1, whose native objects come from C: every module's C was
+/// recorded with one hash, so every object had one input. The edited program kept its old code, two
+/// modules linked one object twice, the second project got the first's program, and `native_decide`
+/// proved `False`.
+fn programs_of_their_sources(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let lake_cache = base.join("lake-cache").to_string_lossy().into_owned();
+        let run = |dir: &Path, cache: bool| -> Result<Outcome, String> {
+            let mut env = vec![
+                sysroot,
+                ("LAKE_CACHE_DIR", lake_cache.as_str()),
+                ("SLEAN_LAKE_SHARE", "1"),
+            ];
+            if cache {
+                env.push(("LAKE_ARTIFACT_CACHE", "true"));
+            }
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            run_in(dir, lake, &["build"], &env)
+        };
+        // One build of `project` with these files (its program says `says`).
+        let mut build = |what: &str,
+                         project: &str,
+                         files: &[(&str, String)],
+                         cache: bool,
+                         says: &str| {
+            let d = base.join(project);
+            for (file, text) in files {
+                write(&d.join(file), text)?;
+            }
+            let o = run(&d, cache)?;
+            let program = d
+                .join(".lake/build/bin")
+                .join(format!("app{}", std::env::consts::EXE_SUFFIX));
+            let said = Command::new(&program).output().map_or_else(
+                |e| format!("{}: {e}", program.display()),
+                |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+            );
+            if o.code != 0 || said != format!("{says}\n") {
+                wrong.push(format!(
+                    "{what}: {side}'s build exits {}, its program says {said:?}, its source {says:?}\n{}",
+                    o.code, o.err
+                ));
+            }
+            Ok::<(), String>(())
+        };
+        let exe = "[[lean_exe]]\nname = \"app\"\nroot = \"Main\"\n";
+        let config = |rest: &str| {
+            (
+                "lakefile.toml",
+                format!("name = \"app\"\ndefaultTargets = [\"app\"]\n\n{rest}{exe}"),
+            )
+        };
+        let main = |says: &str| {
+            (
+                "Main.lean",
+                format!("def main : IO Unit := IO.println \"{says}\"\n"),
+            )
+        };
+        let _ = std::fs::remove_dir_all(&base);
+        for v in ["version 1", "version 2", "version 3", "version 1"] {
+            build("one file", "one", &[config(""), main(v)], true, v)?;
+        }
+        for v in [1, 2] {
+            let files = [
+                config("[[lean_lib]]\nname = \"Lib\"\n\n"),
+                (
+                    "Lib.lean",
+                    format!("@[noinline] def lib (n : Nat) : Nat := n + {v}\n"),
+                ),
+                (
+                    "Main.lean",
+                    "import Lib\n\ndef main : IO Unit := IO.println s!\"two modules {lib 0}\"\n"
+                        .to_string(),
+                ),
+            ];
+            build(
+                "two modules",
+                "two",
+                &files,
+                true,
+                &format!("two modules {v}"),
+            )?;
+        }
+        for (first, second) in [("p", "q"), ("q", "p")] {
+            let _ = std::fs::remove_dir_all(&base);
+            let what = format!("{first}, then {second}, whose package has its name");
+            let says = |project: &str| format!("I am {project}");
+            build(
+                &what,
+                first,
+                &[config(""), main(&says(first))],
+                true,
+                &says(first),
+            )?;
+            for says in [says(second), format!("{}, edited", says(second))] {
+                build(&what, second, &[config(""), main(&says)], false, &says)?;
+            }
+        }
+    }
+    // The library's proofs: each build's exit code and messages, slean's and stock Lake's.
+    let proofs = |side: &str| -> Result<Vec<(i32, Vec<String>)>, String> {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let lake_cache = base.join("lake-cache").to_string_lossy().into_owned();
+        let mut env = vec![
+            sysroot,
+            ("LAKE_CACHE_DIR", lake_cache.as_str()),
+            ("LAKE_ARTIFACT_CACHE", "true"),
+        ];
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        let d = base.join("p");
+        write(&d.join("lakefile.lean"), PRECOMPILED_WITH_C)?;
+        write(
+            &d.join("c/ffi.c"),
+            "#include <lean/lean.h>\nuint32_t my_add(uint32_t a, uint32_t b) { return a + b; }\n",
+        )?;
+        let mut out = Vec::new();
+        for v in [10, 20] {
+            write(
+                &d.join("P.lean"),
+                &format!(
+                    "@[extern \"my_add\"] opaque myAdd : UInt32 → UInt32 → UInt32\n@[noinline] def limit : Nat := {v}\n"
+                ),
+            )?;
+            write(
+                &d.join("Use.lean"),
+                &format!(
+                    "import P\n\ntheorem native : limit = 10 := by native_decide\ntheorem real : limit = {v} := rfl\n#eval (limit, myAdd 1 2)\n"
+                ),
+            )?;
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let text = format!("{}{}", o.out, o.err);
+            let messages = text.lines().filter(|l| l.contains("Use.lean:"));
+            out.push((o.code, messages.map(String::from).collect()));
+        }
+        Ok(out)
+    };
+    let (slean, stock) = (proofs("slean")?, proofs("stock")?);
+    if slean != stock || slean[0].0 != 0 || slean[1].0 == 0 {
+        wrong.push(format!(
+            "native_decide through a precompiled library, edited: slean's builds {slean:#?}, stock Lake's {stock:#?}"
+        ));
+    }
+    Ok(wrong)
+}
+
+/// The configuration of a package with a precompiled library `P` that links C code, and a library
+/// `Use` that is not precompiled.
+const PRECOMPILED_WITH_C: &str = r#"import Lake
+open System Lake DSL
+
+package p where
+  precompileModules := true
+
+target ffi.o pkg : FilePath := do
+  let oFile := pkg.buildDir / "c" / "ffi.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ffi.c"
+  buildO oFile srcJob #["-I", (← getLeanIncludeDir).toString] #["-fPIC"] "cc" getLeanTrace
+
+extern_lib libleanffi pkg := do
+  let ffiO ← ffi.o.fetch
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "leanffi") #[ffiO]
+
+@[default_target]
+lean_lib P
+
+@[default_target]
+lean_lib Use where
+  precompileModules := false
+"#;
 
 /// What `lean --lake-worker` answered one request (spec 031 FR66's protocol).
 enum WorkerAnswer {
