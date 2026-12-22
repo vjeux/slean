@@ -4554,3 +4554,38 @@ fn pushing_more_than_memory_holds_is_out_of_memory() {
         assert!(stderr.contains("out of memory"), "2^{e}: {stderr}");
     }
 }
+
+/// spec 002 FR36: `Array.groupByKey` counts a group as Lean does, by whether its bucket still has the
+/// key once the group is updated, for a `BEq` that is no equality (`<` here; the size and the groups
+/// are stock Lean v4.36.0's).
+#[test]
+fn groups_are_counted_by_the_keys_their_buckets_have() {
+    use lean_obj::closure::Closure;
+    use slean_init::core_data::lean_std::data::hash_map::basic::array_group_by_key;
+    let n = |o: &lean_obj::Obj| o.unbox().unwrap();
+    let less = Closure::from_fn(2, |a| {
+        lean_obj::Obj::boxed((a[0].unbox() < a[1].unbox()) as usize)
+    });
+    let same_hash = Closure::from_fn(1, |_| lean_types::Boxed::<u64>::new(0).into_obj());
+    let by_three = Closure::from_fn(1, |a| lean_obj::Obj::boxed(a[0].unbox().unwrap() % 3));
+    let m = array_group_by_key(
+        lean_types::init::prelude::BEq::from_obj(less.into_obj()),
+        lean_types::init::prelude::Hashable::from_obj(same_hash.into_obj()),
+        by_three.into_obj(),
+        LArray::from_vec([0, 1, 2, 3, 4, 5, 7].map(lean_obj::Obj::boxed).to_vec()),
+    );
+    let m = m.into_obj();
+    let c = m.ctor().unwrap();
+    let mut groups = Vec::new();
+    let mut l = LArray::<lean_obj::Obj>::cast_ref(c.field(1)).as_slice()[0].clone();
+    while let Some(cell) = l.clone().ctor() {
+        let xs = LArray::<lean_obj::Obj>::cast_ref(cell.field(1));
+        groups.push((n(cell.field(0)), xs.iter().map(n).collect::<Vec<_>>()));
+        l = cell.field(2).clone();
+    }
+    assert_eq!(n(c.field(0)), 1);
+    assert_eq!(
+        groups,
+        [(1, vec![7]), (2, vec![3, 4, 5]), (2, vec![0, 1, 2])]
+    );
+}

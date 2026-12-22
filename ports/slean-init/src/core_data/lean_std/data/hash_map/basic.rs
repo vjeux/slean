@@ -136,24 +136,13 @@ fn al_filter(l: &Al, mut keep: impl FnMut(&Obj, &Obj) -> bool) -> (Al, usize) {
     (acc, n)
 }
 
-/// `Nat.nextPowerOfTwo n`: the least power of two at least `n` (1 for 0).
-fn next_power_of_two(n: usize) -> usize {
-    let mut p = 1usize;
-    while p < n {
-        p = p.saturating_mul(2);
-    }
-    p
-}
-
-fn size_of(m: &R) -> usize {
-    m.size().to_small().unwrap_or(usize::MAX)
-}
-
-/// `Raw₀.emptyWithCapacity capacity`.
+/// `Raw₀.emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo` buckets, more than memory
+/// holds ending the process out of memory, as in Lean.
 pub(crate) fn empty_with_capacity(capacity: &Nat) -> R {
-    let cap = capacity.to_small().unwrap_or(usize::MAX / 4);
-    let nb = next_power_of_two(cap.saturating_mul(4) / 3);
-    R::mk(Nat::small(0), LArray::from_vec(vec![Al::nil(); nb]))
+    let n = capacity.mul(&Nat::small(4)).div(&Nat::small(3));
+    let n = crate::arith::init::data::nat::power2::basic::next_power_of_two(&n);
+    let buckets = slean_rt::array::mk_array(&n, Al::nil().into_obj());
+    R::mk(Nat::small(0), LArray::from_obj(buckets.into_obj()))
 }
 
 /// The map's instances as slean-rt's [`slean_rt::containers::key::Instances`].
@@ -167,8 +156,8 @@ fn ops<'a>(inst: &'a Inst<'_>) -> slean_rt::containers::key::Instances<'a> {
 /// `m`'s size and buckets, taken out of it (Lean's `let ⟨⟨size, buckets⟩, _⟩ := m`, whose
 /// compiled code reuses an exclusive map's buckets): `m` is released before its buckets are
 /// updated, so they are exclusive when `m` was and a `set` on them copies nothing.
-fn take_parts(m: R) -> (usize, LArray<Al>) {
-    let size = size_of(&m);
+fn take_parts(m: R) -> (Nat, LArray<Al>) {
+    let size = m.size().clone();
     let buckets = m.buckets().clone();
     drop(m);
     (size, buckets)
@@ -254,12 +243,18 @@ fn alter(inst: &Inst, m: R, a: Obj, f: impl FnOnce(Option<Obj>) -> Option<Obj>) 
         .position(|(k, _)| inst.eq(k, &a))
         .expect("the bucket has the key");
     let (_, old) = es.remove(j);
-    let replaced = f(Some(old));
-    let size = if replaced.is_none() { size - 1 } else { size };
-    if let Some(v) = replaced {
-        es.insert(j, (a, v));
+    if let Some(v) = f(Some(old)) {
+        es.insert(j, (a.clone(), v));
     }
-    R::mk(Nat::small(size), buckets.set(i, of_entries(es.into_iter())))
+    let bkt = of_entries(es.into_iter());
+    // `if bkt'.contains a then size else size - 1`: an equality is any function, and a map's bucket
+    // may hold two entries of one key (spec 002 FR36).
+    let size = if al_contains(inst.beq, &a, &bkt) {
+        size
+    } else {
+        size.sub(&Nat::small(1))
+    };
+    R::mk(size, buckets.set(i, bkt))
 }
 
 fn raw(m: HashMap<Obj, Obj>) -> R {

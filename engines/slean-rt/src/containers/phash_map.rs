@@ -5,10 +5,11 @@
 //! keys and values; the size proof is erased). An entry is `entry k v` (constructor 0), `ref node`
 //! (constructor 1) or `null` (the scalar 2). A key's slot at depth `d` (from 1) is bits
 //! `5(d-1) .. 5d` of its hash; collision nodes hold keys whose hashes agree on every bit used,
-//! and below depth 7 they are never split.
+//! and below depth 7 they are never split. (A map made by hand may hold any keys anywhere, in nodes
+//! of any length: a slot that is not there is Lean's `es[j]!` and `es.modify j`, spec 002 FR36.)
 
 use crate::containers::key::{Key, KeyOps, Static};
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 
 const SHIFT: u32 = 5;
@@ -113,6 +114,23 @@ fn slot(h: u64) -> usize {
     (h & MASK) as usize
 }
 
+/// `es[j]!` for a slot `j` the node does not have: Lean's panic, and `Entry.null`.
+#[cold]
+fn no_slot() {
+    lean_obj::lean_h::panic_fn_borrowed(&null(), LString::new("Error: index out of bounds"));
+}
+
+/// `div2Shift (hash k) (shift * (depth - 1))`, in `USize`s.
+fn hash_at(ops: &impl KeyOps, k: &Obj, depth: usize) -> u64 {
+    let by = (SHIFT as usize).wrapping_mul(depth.wrapping_sub(1));
+    ops.hash(k).wrapping_shr(by as u32)
+}
+
+/// Whether the entries node `n` has the slot of `h`.
+fn has_slot(n: &Obj, h: u64) -> bool {
+    matches!(node(n), NodeRef::Entries(es) if slot(h) < es.len())
+}
+
 /// `findEntryAux`: the stored key and value of `k` under node `n`.
 fn find_entry_aux<'a>(
     ops: &impl KeyOps,
@@ -123,7 +141,10 @@ fn find_entry_aux<'a>(
     loop {
         match node(n) {
             NodeRef::Entries(es) => {
-                let e = es.get(slot(h)).expect("an entries node has 32 slots");
+                let Some(e) = es.get(slot(h)) else {
+                    no_slot();
+                    return None;
+                };
                 match entry_ref_of(e) {
                     EntryRef::Null => return None,
                     EntryRef::Ref(child) => {
@@ -188,10 +209,13 @@ fn insert_aux(ops: &impl KeyOps, mut n: Obj, h: u64, depth: usize, k: Obj, v: Ob
         drop(n);
         let mut entries = empty_entries();
         for (k, v) in pairs {
-            let h = ops.hash(&k) >> (SHIFT as usize * (depth - 1));
+            let h = hash_at(ops, &k, depth);
             entries = insert_aux(ops, entries, h, depth, k, v);
         }
         return entries;
+    }
+    if !has_slot(&n, h) {
+        return n;
     }
     {
         let mut c = n.make_mut().expect("an entries node");
@@ -218,7 +242,10 @@ fn insert_aux(ops: &impl KeyOps, mut n: Obj, h: u64, depth: usize, k: Obj, v: Ob
                     {
                         let mut r = e.make_mut().expect("a ref entry");
                         let child = r.take(0);
-                        r.set(0, insert_aux(ops, child, h >> SHIFT, depth + 1, k, v));
+                        r.set(
+                            0,
+                            insert_aux(ops, child, h >> SHIFT, depth.wrapping_add(1), k, v),
+                        );
                     }
                     e
                 }
@@ -285,6 +312,9 @@ fn alter_aux(
         }
         return n;
     }
+    if !has_slot(&n, h) {
+        return n;
+    }
     {
         let mut c = n.make_mut().expect("an entries node");
         let mut es = LArray::<Obj>::from_obj(c.take(0));
@@ -339,7 +369,7 @@ fn alter_aux(
                 },
                 Kind::Ref => {
                     let child = e.make_mut().expect("a ref entry").take(0);
-                    let child = alter_aux(ops, child, h >> SHIFT, depth + 1, k, f);
+                    let child = alter_aux(ops, child, h >> SHIFT, depth.wrapping_add(1), k, f);
                     let unary = is_unary(&child).map(|(k, v)| (k.clone(), v.clone()));
                     match unary {
                         Some((k, v)) => entry(k, v),
@@ -423,7 +453,11 @@ fn erase_aux(ops: &impl KeyOps, mut n: Obj, h: u64, k: &Obj) -> Obj {
         }
         NodeRef::Entries(es) => {
             let j = slot(h);
-            match entry_ref_of(es.get(j).expect("an entries node has 32 slots")) {
+            let e = es.get(j).map(entry_ref_of).unwrap_or_else(|| {
+                no_slot();
+                EntryRef::Null
+            });
+            match e {
                 EntryRef::Null => Step::Keep,
                 EntryRef::Entry(k2, _) => {
                     if ops.eq(k, k2) {

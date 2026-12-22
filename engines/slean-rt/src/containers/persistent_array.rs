@@ -3,7 +3,7 @@
 //! the `USize` field `shift`; `PersistentArrayNode.node cs` is constructor 0 and `leaf vs`
 //! constructor 1, one field each.
 
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
 
 const INIT_SHIFT: usize = 5;
@@ -28,14 +28,9 @@ fn node_ref(n: &Obj) -> (bool, &LArray<Obj>) {
     (c.tag() == 1, LArray::cast_ref(c.field(0)))
 }
 
-fn nat(n: &Obj) -> usize {
-    Nat::cast_ref(n)
-        .to_small()
-        .expect("a persistent array's size fits a scalar")
-}
-
-/// The fields of an array, borrowed: root, tail, size, tailOff, shift.
-fn fields(t: &Obj) -> (&Obj, &LArray<Obj>, usize, usize, usize) {
+/// The fields of an array, borrowed: root, tail, size, tailOff, shift. The sizes of one made by hand
+/// are any numbers (spec 002 FR36).
+fn fields(t: &Obj) -> (&Obj, &LArray<Obj>, &Nat, &Nat, usize) {
     let c = t
         .ctor()
         .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
@@ -43,21 +38,16 @@ fn fields(t: &Obj) -> (&Obj, &LArray<Obj>, usize, usize, usize) {
     (
         c.field(0),
         LArray::cast_ref(c.field(1)),
-        nat(c.field(2)),
-        nat(c.field(3)),
+        Nat::cast_ref(c.field(2)),
+        Nat::cast_ref(c.field(3)),
         c.usize(0),
     )
 }
 
-fn mk(root: Obj, tail: LArray<Obj>, size: usize, tail_off: usize, shift: usize) -> Obj {
+fn mk(root: Obj, tail: LArray<Obj>, size: Nat, tail_off: Nat, shift: usize) -> Obj {
     Obj::new_ctor(
         0,
-        [
-            root,
-            tail.into_obj(),
-            Nat::small(size).into_obj(),
-            Nat::small(tail_off).into_obj(),
-        ],
+        [root, tail.into_obj(), size.into_obj(), tail_off.into_obj()],
         8,
     )
     .usize(0, shift)
@@ -69,8 +59,15 @@ fn mk_new_path(shift: usize, a: LArray<Obj>) -> Obj {
     if shift == 0 {
         leaf(a)
     } else {
-        node(LArray::new().push(mk_new_path(shift - INIT_SHIFT, a)))
+        node(LArray::new().push(mk_new_path(shift.wrapping_sub(INIT_SHIFT), a)))
     }
+}
+
+/// The child on the way to index `i` and the index in it: `div2Shift i shift` and
+/// `mod2Shift i shift`, whose `USize` shifts take `shift` modulo 64.
+fn child_of(i: usize, shift: usize) -> (usize, usize) {
+    let mask = 1usize.wrapping_shl(shift as u32).wrapping_sub(1);
+    (i.wrapping_shr(shift as u32), i & mask)
 }
 
 /// `insertNewLeaf n i shift a`.
@@ -84,9 +81,8 @@ fn insert_new_leaf(mut n: Obj, i: usize, shift: usize, a: LArray<Obj>) -> Obj {
         if i < BRANCHING {
             cs = cs.push(leaf(a));
         } else {
-            let j = i >> shift;
-            let i = i & ((1 << shift) - 1);
-            let shift = shift - INIT_SHIFT;
+            let (j, i) = child_of(i, shift);
+            let shift = shift.wrapping_sub(INIT_SHIFT);
             if j < cs.len() {
                 let mut m = cs.make_mut();
                 let child = m.take(j);
@@ -103,24 +99,27 @@ fn insert_new_leaf(mut n: Obj, i: usize, shift: usize, a: LArray<Obj>) -> Obj {
 /// `t.push a`.
 fn push_obj(t: Obj, a: Obj) -> Obj {
     let (_, _, size, tail_off, shift) = fields(&t);
+    let (size, tail_off) = (size.clone(), tail_off.clone());
     let (root, tail) = {
         let mut t = t;
         let mut c = t.make_mut().expect("a persistent array");
         (c.take(0), LArray::<Obj>::from_obj(c.take(1)))
     };
     let tail = tail.push(a);
-    let new_size = size + 1;
-    if tail.len() < BRANCHING || size >= TOO_BIG {
-        return mk(root, tail, new_size, tail_off, shift);
-    }
+    let new_size = size.add(&Nat::small(1));
+    let index = match size.to_small() {
+        Some(n) if n < TOO_BIG && tail.len() >= BRANCHING => n,
+        _ => return mk(root, tail, new_size, tail_off, shift),
+    };
     // `mkNewTail`.
-    if new_size <= 1 << (shift + INIT_SHIFT) {
-        let root = insert_new_leaf(root, new_size - 1, shift, tail);
-        mk(root, LArray::new(), new_size, new_size, shift)
+    let height = shift.wrapping_add(INIT_SHIFT);
+    let (root, shift) = if index < 1usize.wrapping_shl(height as u32) {
+        (insert_new_leaf(root, index, shift, tail), shift)
     } else {
-        let root = node(LArray::new().push(root).push(mk_new_path(shift, tail)));
-        mk(root, LArray::new(), new_size, new_size, shift + INIT_SHIFT)
-    }
+        let path = mk_new_path(shift, tail);
+        (node(LArray::new().push(root).push(path)), height)
+    };
+    mk(root, LArray::new(), new_size.clone(), new_size, shift)
 }
 
 /// `getAux n i shift`.
@@ -130,10 +129,21 @@ fn get_aux(mut n: &Obj, mut i: usize, mut shift: usize) -> Option<&Obj> {
         if is_leaf {
             return a.get(i);
         }
-        n = a.get(i >> shift)?;
-        i &= (1 << shift) - 1;
+        let (j, rest) = child_of(i, shift);
+        n = a.get(j)?;
+        i = rest;
         shift = shift.wrapping_sub(INIT_SHIFT);
     }
+}
+
+/// `cs.set! i a`: Lean's panic, and `cs`, for an index it does not have.
+fn set_bang(cs: LArray<Obj>, i: usize, a: Obj) -> LArray<Obj> {
+    if i < cs.len() {
+        return cs.set(i, a);
+    }
+    let msg = LString::new("Error: index out of bounds");
+    lean_obj::lean_h::panic_fn_borrowed(&Obj::boxed(0), msg);
+    cs
 }
 
 /// `setAux n i shift a`: the leaf's slot replaced (`cs.set! i a`), each node on the path updated
@@ -144,21 +154,13 @@ fn set_aux(mut n: Obj, i: usize, shift: usize, a: Obj) -> Obj {
         let mut c = n.make_mut().expect("a node");
         let mut cs = LArray::<Obj>::from_obj(c.take(0));
         if is_leaf {
-            cs = cs.set(i, a);
+            cs = set_bang(cs, i, a);
         } else {
-            let j = i >> shift;
+            let (j, i) = child_of(i, shift);
             if j < cs.len() {
                 let mut m = cs.make_mut();
                 let child = m.take(j);
-                m.set(
-                    j,
-                    set_aux(
-                        child,
-                        i & ((1 << shift) - 1),
-                        shift.wrapping_sub(INIT_SHIFT),
-                        a,
-                    ),
-                );
+                m.set(j, set_aux(child, i, shift.wrapping_sub(INIT_SHIFT), a));
             }
         }
         c.set(0, cs.into_obj());
@@ -169,15 +171,15 @@ fn set_aux(mut n: Obj, i: usize, shift: usize, a: Obj) -> Obj {
 /// `t.set i a`: in the tail from `tailOff` on, else in the trie.
 fn set_obj(t: Obj, i: usize, a: Obj) -> Obj {
     let (_, _, size, tail_off, shift) = fields(&t);
+    let (size, tail_off) = (size.clone(), tail_off.clone());
     let (root, tail) = {
         let mut t = t;
         let mut c = t.make_mut().expect("a persistent array");
         (c.take(0), LArray::<Obj>::from_obj(c.take(1)))
     };
-    if i >= tail_off {
-        mk(root, tail.set(i - tail_off, a), size, tail_off, shift)
-    } else {
-        mk(set_aux(root, i, shift, a), tail, size, tail_off, shift)
+    match tail_off.to_small() {
+        Some(off) if i >= off => mk(root, set_bang(tail, i - off, a), size, tail_off, shift),
+        _ => mk(set_aux(root, i, shift, a), tail, size, tail_off, shift),
     }
 }
 
@@ -216,6 +218,8 @@ fn pop_leaf(n: Obj) -> (Option<LArray<Obj>>, LArray<Obj>) {
 fn pop_obj(t: Obj) -> Obj {
     let (root, tail, size, tail_off, shift) = fields(&t);
     let (tail_empty, root) = (tail.is_empty(), root.clone());
+    // `size - 1`, 0 for a size of 0
+    let (new_size, tail_off) = (size.sub(&Nat::small(1)), tail_off.clone());
     if !tail_empty {
         drop(root);
         let (root, mut tail) = {
@@ -224,15 +228,14 @@ fn pop_obj(t: Obj) -> Obj {
             (c.take(0), LArray::<Obj>::from_obj(c.take(1)))
         };
         tail.make_mut().pop();
-        return mk(root, tail, size - 1, tail_off, shift);
+        return mk(root, tail, new_size, tail_off, shift);
     }
     match pop_leaf(root) {
         (None, _) => t,
         (Some(mut last), new_roots) => {
             drop(t);
             last.make_mut().pop();
-            let new_size = size - 1;
-            let new_tail_off = new_size - last.len();
+            let new_tail_off = new_size.sub(&Nat::small(last.len()));
             match new_roots.get(0) {
                 Some(r) if new_roots.len() == 1 && !node_ref(r).0 => {
                     let r = r.clone();
@@ -282,20 +285,27 @@ pub trait PersistentArrayExt<V: Value>: Sized {
 
 impl<V: Value> PersistentArrayExt<V> for PersistentArray<V> {
     fn empty() -> Self {
-        Self::from_obj(mk(node(LArray::new()), LArray::new(), 0, 0, INIT_SHIFT))
+        let (size, tail_off) = (Nat::small(0), Nat::small(0));
+        Self::from_obj(mk(
+            node(LArray::new()),
+            LArray::new(),
+            size,
+            tail_off,
+            INIT_SHIFT,
+        ))
     }
     fn size(&self) -> usize {
-        fields(self.obj()).2
+        let size = fields(self.obj()).2.to_small();
+        size.expect("a persistent array's size fits a scalar")
     }
     fn push(self, a: V) -> Self {
         Self::from_obj(push_obj(self.into_obj(), a.into_obj()))
     }
     fn get(&self, i: usize) -> Option<&V> {
         let (root, tail, _, tail_off, shift) = fields(self.obj());
-        let v = if i >= tail_off {
-            tail.get(i - tail_off)
-        } else {
-            get_aux(root, i, shift)
+        let v = match tail_off.to_small() {
+            Some(off) if i >= off => tail.get(i - off),
+            _ => get_aux(root, i, shift),
         };
         v.map(V::cast_ref)
     }

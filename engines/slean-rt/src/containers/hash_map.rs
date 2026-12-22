@@ -62,14 +62,29 @@ fn mk_idx(hash: u64, buckets: usize) -> usize {
     (h as usize) & buckets.wrapping_sub(1)
 }
 
-/// The map's size and buckets, borrowed.
+/// The map's size field and buckets, borrowed. The size of a `Std.HashMap.Raw` made by hand is any
+/// number (spec 002 FR36).
 #[inline]
-pub(crate) fn raw(m: &Obj) -> (usize, &LArray<Obj>) {
+pub(crate) fn raw(m: &Obj) -> (&Nat, &LArray<Obj>) {
     let (size, buckets) = map_fields(m);
-    let size = Nat::cast_ref(size)
+    (Nat::cast_ref(size), LArray::cast_ref(buckets))
+}
+
+/// The number of a well-formed map's entries.
+pub(crate) fn size_obj(m: &Obj) -> usize {
+    raw(m)
+        .0
         .to_small()
-        .expect("a hash map's size fits a scalar");
-    (size, LArray::cast_ref(buckets))
+        .expect("a hash map's size fits a scalar")
+}
+
+/// `numBucketsForCapacity size ≤ buckets` (`size * 4 / 3`; no array has `usize::MAX / 4` buckets).
+#[inline]
+fn fits(size: &Nat, buckets: usize) -> bool {
+    match size.to_small() {
+        Some(n) if n <= usize::MAX / 4 => n * 4 / 3 <= buckets,
+        _ => false,
+    }
 }
 
 /// The map's buckets alone, for the lookups and folds, which never read the size.
@@ -205,6 +220,7 @@ pub(crate) fn insert_with(
     if present && !replace_existing {
         return m;
     }
+    let size = size.clone();
     {
         let mut c = m.make_mut().expect("a map");
         let mut buckets = LArray::<Obj>::from_obj(c.take(1));
@@ -213,12 +229,12 @@ pub(crate) fn insert_with(
             buckets.make_mut().set(i, replace(ops, bkt, k, v));
         } else {
             buckets.make_mut().set(i, cons(k, v, bkt));
-            let size = size + 1;
-            c.set(0, Nat::small(size).into_obj());
-            // `expandIfNecessary`: `numBucketsForCapacity size ≤ buckets.size`.
-            if size * 4 / 3 > buckets.len() {
+            let size = size.add(&Nat::small(1));
+            // `expandIfNecessary`
+            if !fits(&size, buckets.len()) {
                 buckets = expand(ops, buckets);
             }
+            c.set(0, size.into_obj());
         }
         c.set(1, buckets.into_obj());
     }
@@ -235,12 +251,14 @@ pub(crate) fn erase_with(ops: &impl KeyOps, mut m: Obj, k: &Obj) -> Obj {
     if find_in(ops, buckets.get(i).expect("in bounds"), k).is_none() {
         return m;
     }
+    let size = size.clone();
     {
         let mut c = m.make_mut().expect("a map");
         let mut buckets = LArray::<Obj>::from_obj(c.take(1));
         let bkt = buckets.make_mut().take(i);
         buckets.make_mut().set(i, erase_in(ops, bkt, k));
-        c.set(0, Nat::small(size - 1).into_obj());
+        // `size - 1`, 0 for a size of 0 (a map made by hand)
+        c.set(0, size.sub(&Nat::small(1)).into_obj());
         c.set(1, buckets.into_obj());
     }
     m
@@ -312,7 +330,7 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
         Self::from_obj(empty_obj(capacity))
     }
     fn size(&self) -> usize {
-        raw(self.obj()).0
+        size_obj(self.obj())
     }
     fn get(&self, k: &K) -> Option<&V> {
         find_entry_obj(self.obj(), k).map(|(_, v)| V::cast_ref(v))
@@ -340,7 +358,7 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
 pub(crate) mod raw_ops {
     //! The operations on the map object, for `Std.HashSet`.
     pub(crate) use super::{
-        empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, raw, shared_empty,
+        empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, shared_empty, size_obj,
     };
 }
 
@@ -369,13 +387,13 @@ pub mod raw {
     pub fn empty(capacity: usize) -> Obj {
         empty_obj(capacity)
     }
-    /// The number of entries.
+    /// The number of a well-formed map's entries.
     pub fn size(m: &Obj) -> usize {
-        super::raw(m).0
+        size_obj(m)
     }
     /// The number of buckets (`Std.HashMap.Internal.numBuckets`).
     pub fn num_buckets(m: &Obj) -> usize {
-        super::raw(m).1.len()
+        buckets_of(m).len()
     }
 }
 
