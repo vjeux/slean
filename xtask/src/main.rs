@@ -30,6 +30,7 @@ mod elab_shadow;
 mod elab_smoke;
 mod env_check;
 mod export_diff;
+mod export_fuzz;
 mod externs;
 mod fast_gate;
 mod global_state;
