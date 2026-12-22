@@ -43,7 +43,10 @@ fn run(args: Vec<CString>) -> i32 {
             crate::lake_worker::init_in_process_lean,
             crate::lake_worker::freeze_in_process_sessions,
         );
-        slean_lake::build::lake_workers::set_in_process_runner(crate::lake_worker::run_in_process);
+        slean_lake::build::lake_workers::set_in_process_runner(
+            crate::lake_worker::run_in_process,
+            slean_rt::session::free_an_ended_session,
+        );
     }
     slean_lake::lake_main::run(args)
 }

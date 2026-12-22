@@ -73,7 +73,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
-    slean_rt::session::on_session_end(forget_freed_session);
+    slean_rt::session::on_session_end(slean_ir::interp::forget_session);
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
     // each session's constants
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
@@ -209,6 +209,8 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
                 && anon_rss_mib().is_some_and(|m| m > rss_budget_mib())
                 && !retiring.swap(true, Ordering::AcqRel);
             answer(&out, &id, ran, retire);
+            // spec 044 FR47 (a worker that retires frees everything as it ends)
+            while !retiring.load(Ordering::Acquire) && slean_rt::session::free_an_ended_session() {}
             let (n, cv) = &*running;
             *n.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
             cv.notify_all();
@@ -434,27 +436,6 @@ fn status_kib(field: &str) -> Option<u64> {
         .ok()
 }
 
-/// spec 044 OQ2: forgets what the IR interpreter keeps for the freed session `id` (its values and
-/// recorded environment, `slean_ir::interp::forget_session`) on a thread of its own: a session is
-/// freed where its last task ends, inside the task manager's lock, which freeing a module's whole
-/// environment there would hold up for every task of the process.
-fn forget_freed_session(id: u64) {
-    static FORGET: slean_base::sync::OnceLock<std::sync::mpsc::Sender<u64>> =
-        slean_base::sync::OnceLock::new();
-    let tx = FORGET.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::channel::<u64>();
-        let _ = std::thread::Builder::new()
-            .name("session-forget".into())
-            .spawn(move || {
-                for id in rx {
-                    slean_ir::interp::forget_session(id);
-                }
-            });
-        tx
-    });
-    let _ = tx.send(id);
-}
-
 /// spec 044 FR17: the bases Lake's in-process modules keep, each an import two of them made
 /// (`session_base::offer_repeated_imports`).
 const LAKE_BASES: usize = 8;
@@ -468,7 +449,7 @@ pub fn prepare_in_process_sessions() {
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases
     slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
-    slean_rt::session::on_session_end(forget_freed_session);
+    slean_rt::session::on_session_end(slean_ir::interp::forget_session);
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
