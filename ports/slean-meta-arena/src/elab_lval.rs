@@ -87,6 +87,9 @@ pub enum LValLookup {
     Found(LValTarget),
     /// `resolveLValAux` throws: the caller unfolds the type and retries (`resolveLValLoop`).
     NotFound,
+    /// It throws an error with a hint, whose code action stays in the info tree, whatever the
+    /// retry gives (`MessageData.hint`'s `pushInfoLeaf`).
+    NotFoundHint,
     /// Valid Lean outside the native subset.
     Decline,
 }
@@ -115,6 +118,10 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
                 levels, info_idx, ..
             } => (levels.as_deref(), *info_idx),
         };
+        if let LValSel::Field { ref_idx, .. } = lval {
+            // `addDotCompletionInfo`.
+            es.record_dot_completion(*ref_idx, f, expected_ty);
+        }
         let (e, target) = resolve_lval(chk, es, f, lval, has_args, ref_slot)?;
         let rest = if last { args } else { &[] };
         let mut args: Vec<Arg<'_>> = rest.iter().map(Arg::Stx).collect();
@@ -193,13 +200,18 @@ fn resolve_lval<C: ArenaCtx>(
         match C::lval_target(chk, s, key) {
             LValLookup::Found(target) => return Ok((e1, target)),
             LValLookup::Decline => return decline("dot notation: outside the native subset"),
-            LValLookup::NotFound => match crate::defeq::unfold_definition(chk, t1)? {
-                Some(t2) => {
-                    e = e1;
-                    ty = t2;
+            LValLookup::NotFoundHint if es.record_info => {
+                return decline("dot notation: a hint in the info tree");
+            }
+            LValLookup::NotFound | LValLookup::NotFoundHint => {
+                match crate::defeq::unfold_definition(chk, t1)? {
+                    Some(t2) => {
+                        e = e1;
+                        ty = t2;
+                    }
+                    None => return decline("dot notation: the access does not resolve"),
                 }
-                None => return decline("dot notation: the access does not resolve"),
-            },
+            }
         }
     }
 }

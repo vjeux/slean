@@ -1606,34 +1606,26 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         type_name: NameId,
         field: NameId,
-    ) -> Option<NameId> {
-        let (opts, open_decls, _) = chk.ctx.lval_scope.clone()?;
-        let t_obj = chk.ctx.name_obj(&chk.st, type_name);
-        if crate::core::private_name::is_private_name(&t_obj) {
-            return None;
+    ) -> slean_kernel::R<Option<NameId>> {
+        use crate::elab::arena_elab::lval::{NameLookup, resolve_in_namespace};
+        let Some((opts, open_decls, scope)) = chk.ctx.lval_scope.clone() else {
+            return slean_meta_arena::decline("resolveDottedIdentFn: no scope");
+        };
+        let t = chk.ctx.name_obj(&chk.st, type_name);
+        if crate::core::private_name::is_private_name(&t) {
+            // `isInaccessiblePrivateName` tells whether its namespace is looked into.
+            return slean_meta_arena::decline("resolveDottedIdentFn: a private type");
         }
-        let f_obj = chk.ctx.name_obj(&chk.st, field);
-        let full_name = slean_init::core_data::init::prelude::name_append(t_obj, f_obj);
-        let candidates = crate::env::resolve_name::resolve_global_name(
-            chk.ctx.env.clone(),
-            &opts,
-            <Name as lean_types::init::prelude::NameApi>::anonymous(),
-            open_decls,
-            full_name,
-        );
-        let mut single: Option<Name> = None;
-        for p in candidates.iter() {
-            if p.snd().iter().next().is_some() {
-                continue;
+        let f = chk.ctx.name_obj(&chk.st, field);
+        let full = slean_init::core_data::init::prelude::name_append(t, f);
+        let aux = &scope.aux_full_names;
+        match resolve_in_namespace(&chk.ctx.env, &opts, &open_decls, aux, full) {
+            NameLookup::Found(c) => Ok(Some(chk.ctx.name_id(&mut chk.st, &c))),
+            NameLookup::NotFound => Ok(None),
+            NameLookup::Ambiguous | NameLookup::Decline => {
+                slean_meta_arena::decline("resolveDottedIdentFn: a name Lean resolves")
             }
-            if single.is_some() {
-                return None;
-            }
-            single = Some(p.fst().clone());
         }
-        let c = single?;
-        crate::env::environment::find(&chk.ctx.env, &c, false)?;
-        Some(chk.ctx.name_id(&mut chk.st, &c))
     }
 
     fn other_pending_mvars(&self) -> bool {
@@ -1684,6 +1676,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
                 })
             }
             ObjLookup::NotFound => LValLookup::NotFound,
+            ObjLookup::NotFoundHint => LValLookup::NotFoundHint,
             ObjLookup::Decline => LValLookup::Decline,
         }
     }
@@ -5193,10 +5186,7 @@ fn encode_infos(
             expr: ex,
             expected: et,
             scope: rec.scope,
-            binder: rec.binder,
-            head: rec.head,
-            expansion: rec.expansion,
-            transparent: rec.transparent,
+            kind: rec.kind,
         });
     }
     Some(out)

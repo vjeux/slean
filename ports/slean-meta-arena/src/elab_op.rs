@@ -161,7 +161,7 @@ fn to_tree_go<C: ArenaCtx>(
 }
 
 /// `resolveId? f`: the operator, with its `CompletionInfo.id` and no `TermInfo`
-/// ([`ElabState::record_op_head`]).
+/// ([`ElabState::record_operator`]).
 fn resolve_id<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -179,7 +179,7 @@ fn resolve_id<C: ArenaCtx>(
         ),
         _ => return decline("op: an operator that is neither a constant nor a variable"),
     };
-    es.record_op_head(slot, e);
+    es.record_operator(slot, e);
     Ok(e)
 }
 
