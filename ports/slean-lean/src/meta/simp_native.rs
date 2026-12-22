@@ -1008,10 +1008,6 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).trace_names.push((m, n));
     }
 
-    fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
-        foreign::forget_thrown();
-    }
-
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
@@ -1582,6 +1578,8 @@ struct Diag {
     unfolds: Vec<(Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
+    /// The `recordSynthPendingFailure`s of their `synthPending`s (spec 023 FR105).
+    synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
     /// The theorems the index would not have found (`index := false`).
     bad_keys: Vec<SimpTheorem>,
 }
@@ -1653,6 +1651,11 @@ fn run_op(
             engine::rewrite_extra(chk, s, id, *rfl_only).map(Answer::OptResult)
         }
     }
+}
+
+/// Forgets the exception a closure of the run threw.
+pub(super) fn forget_thrown() {
+    foreign::forget_thrown();
 }
 
 /// [`promote`] for a `Simp.dsimpMain` call.
@@ -1852,6 +1855,11 @@ fn apply_records(
         }
         for n in d.instances {
             crate::meta::imports::record_instance(m, n)?;
+        }
+        for (ty, shown) in d.synth_pending_failures {
+            shown.within(m, |m, shown| {
+                crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
+            })?;
         }
     }
     for o in used {
@@ -2357,8 +2365,9 @@ fn native_stop(
     infer_throw: Option<super::InferFailed>,
 ) -> Option<Box<NativeEffects>> {
     let defeq_stop = chk.ctx.defeq_stop.take();
+    let search_error = chk.ctx.search_error.take();
     let thrown = super::take_thrown(chk);
-    if defeq_stop.is_none() && thrown.is_none() && infer_throw.is_none() {
+    if defeq_stop.is_none() && search_error.is_none() && thrown.is_none() && infer_throw.is_none() {
         return None;
     }
     Some(Box::new(NativeEffects {
@@ -2368,9 +2377,11 @@ fn native_stop(
         trace_lmvars: Vec::new(),
         diag_unfolds: Vec::new(),
         diag_instances: Vec::new(),
+        synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
         defeq_stop,
+        search_error,
         exponent_warnings: Vec::new(),
         custom_unfold_err: None,
         thrown,
@@ -2584,6 +2595,9 @@ fn records(
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
+                synth_pending_failures: std::mem::take(
+                    &mut *chk.ctx.diag_synth_pending.borrow_mut(),
+                ),
             }))
         }
     };
