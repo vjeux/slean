@@ -21,6 +21,8 @@ enum By {
     /// A slean from before there was a number: the command that Lake logs in the trace sets a variable of its
     /// own.
     Older,
+    /// One of the first, whose command has the toolchain's directory alone to tell.
+    First,
     Stock,
 }
 
@@ -42,6 +44,8 @@ impl Side<'_> {
             .env("XDG_CACHE_HOME", self.ws.join("cache"))
             .env_remove("SLEAN_PACK")
             .env_remove("LAKE_ARTIFACT_CACHE")
+            // (Lake's cache is where the line above puts it, whatever the caller has set)
+            .env_remove("LAKE_CACHE_DIR")
             .envs(self.sysroot);
         if !self.pack {
             c.env("SLEAN_PACK", "0");
@@ -137,6 +141,15 @@ fn as_another_s(file: &Path) -> Result<(), String> {
     std::fs::write(file, b).map_err(failed(file))
 }
 
+/// `text`, a trace's, whose logged command ran the `lean` or `leanir` of elan's toolchain `name`.
+fn ran_by(text: &str, name: &str) -> Option<String> {
+    let programs = ["/bin/lean ", "/bin/leanir "];
+    let at = programs.iter().find_map(|p| text.find(p))?;
+    let start = text[..at].rfind(' ')? + 1;
+    let (before, after) = (&text[..start], &text[at..]);
+    Some(format!("{before}/h/.elan/toolchains/{name}{after}"))
+}
+
 /// Has the trace at `file`, of a module or a configuration that slean wrote, say who did.
 fn trace_says(file: &Path, by: By) -> Result<(), String> {
     let text = std::fs::read_to_string(file).map_err(failed(file))?;
@@ -144,17 +157,25 @@ fn trace_says(file: &Path, by: By) -> Result<(), String> {
     let rest = text
         .strip_prefix(ours)
         .ok_or_else(|| format!("{}: without slean's number: {text}", file.display()))?;
+    let unnumbered = format!("{{{rest}");
+    let (stock, slean) = (
+        "leanprover--lean4---v4.36.0",
+        "vjeux--slean---v4.36.0-slean.1.5.0",
+    );
     let text = match by {
         By::Us => return Ok(()),
-        By::Another => format!("{}{rest}", ours.replace(&slean_base::made::hex(), "0123")),
-        By::Older => {
-            format!("{{{rest}").replacen(" LEAN_PATH=", " SLEAN_INTERNAL_X=1 LEAN_PATH=", 1)
-        }
-        By::Stock => format!("{{{rest}"),
+        By::Another => Some(format!(
+            "{}{rest}",
+            ours.replace(&slean_base::made::hex(), "0123")
+        )),
+        By::Older => ran_by(&unnumbered, stock)
+            .filter(|t| t.contains(" LEAN_PATH="))
+            .map(|t| t.replacen(" LEAN_PATH=", " SLEAN_INTERNAL_X=1 LEAN_PATH=", 1)),
+        By::First => ran_by(&unnumbered, slean),
+        // (a configuration's logs no command)
+        By::Stock => ran_by(&unnumbered, stock).or_else(|| Some(unnumbered.clone())),
     };
-    if by == By::Older && !text.contains("SLEAN_INTERNAL_X") {
-        return Err(format!("{}: no command: {text}", file.display()));
-    }
+    let text = text.ok_or_else(|| format!("{}: no command: {unnumbered}", file.display()))?;
     std::fs::write(file, text).map_err(failed(file))
 }
 
@@ -220,7 +241,9 @@ fn modules(
         (By::Another, &["W.A"]),
     ];
     if !pack {
-        cases.extend([(By::Older, &[][..]), (By::Older, &["--old"])]);
+        for by in [By::Older, By::First] {
+            cases.extend([(by, &[][..]), (by, &["--old"])]);
+        }
     }
     for (by, args) in cases {
         // The right one's records again.
@@ -247,6 +270,13 @@ fn modules(
         put_module(&side, &kept, By::Stock)?;
         must("stock Lean's", built(&[])?, "");
     }
+    // This slean's module, whose trace has what those of the first sleans had: it prints it.
+    write(
+        &side.ws.join("W/A.lean"),
+        "def u : Nat := 3\n#eval \"\\n SLEAN_INTERNAL_X=1 /slean/bin/lean \"\n",
+    )?;
+    built(&[])?;
+    must("one that prints a command, again", built(&[])?, "");
     Ok(wrong)
 }
 
@@ -383,13 +413,14 @@ fn code_apart(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<
             copy(f, &kept.join(i.to_string()))?;
         }
         let right = build(3)?;
-        for by in [By::Us, By::Another] {
+        for by in [By::Us, By::Another, By::Older, By::First] {
             for (i, f) in files.iter().enumerate() {
                 copy(&kept.join(i.to_string()), f)?;
             }
             // (a `.slean` holds the trace of its module's code too)
             match (pack, by) {
                 (true, By::Another) => as_another_s(&side.module("A"))?,
+                (true, By::Older | By::First) => continue,
                 (true, _) => {}
                 (false, _) => trace_says(&lib.join("A.ir.trace"), by)?,
             }
