@@ -4,6 +4,7 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::Checker;
+use crate::trace::{self, Class, msg};
 use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
@@ -970,9 +971,21 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     may_postpone: bool,
 ) -> R<bool> {
-    if chk.ctx.mctx().num_postponed() == 0 {
+    let n = chk.ctx.mctx().num_postponed();
+    if n == 0 {
         return Ok(true);
     }
+    let what = format!("processing #{n} postponed is-def-eq level constraints");
+    trace::node(
+        chk,
+        Class::LevelPostponed,
+        |_| msg![what],
+        |chk| process_postponed_loop(chk, may_postpone),
+    )
+}
+
+/// `processPostponed.loop`
+fn process_postponed_loop<C: ArenaCtx>(chk: &mut Checker<'_, C>, may_postpone: bool) -> R<bool> {
     loop {
         let ps = chk.ctx.mctx_mut().take_postponed();
         let n = ps.len();
@@ -995,8 +1008,11 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
         if !may_postpone && chk.ctx.config().config_univ_approx && !chk.ctx.config().univ_approx {
             let mut cfg = chk.ctx.config();
             cfg.univ_approx = true;
-            return C::with_config(chk, cfg, |chk| process_postponed(chk, may_postpone));
+            return C::with_config(chk, cfg, |chk| process_postponed_loop(chk, may_postpone));
         }
+        trace::message(chk, Class::LevelPostponed, || {
+            msg!["no progress solving pending is-def-eq level constraints"]
+        });
         return Ok(may_postpone);
     }
 }

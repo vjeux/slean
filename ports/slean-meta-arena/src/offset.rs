@@ -4,6 +4,7 @@
 
 use crate::Checker;
 use crate::defeq::{LB, is_expr_def_eq_aux};
+use crate::trace::{Class, message, msg};
 use crate::{ArenaCtx, Transparency, consume_mdata, inst};
 use num_bigint::BigUint;
 use slean_kernel::R;
@@ -569,6 +570,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         let ls = chk.st.intern_levels(&[]);
         chk.st.mk_const(n, ls)
     };
+    // The predicates print nothing, a power its own message.
+    if !matches!(op, "Nat.pow" | "Nat.beq" | "Nat.ble") {
+        message(chk, Class::ReduceBinOp, || msg![format!("{a} op {b}")]);
+    }
     let small = |b: &BigUint| -> Option<usize> {
         u64::try_from(b).ok().and_then(|v| usize::try_from(v).ok())
     };
@@ -612,6 +617,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             {
                 return Ok(None);
             }
+            message(chk, Class::ReduceBinOp, || msg![format!("{a} ^ {b}")]);
             a.pow(k)
         }
         "Nat.gcd" => gcd(a, b),

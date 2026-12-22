@@ -23,11 +23,13 @@ pub fn check<C: ArenaCtx>(
 ) -> R<bool> {
     let mut cfg = chk.ctx.config();
     cfg.transparency = transparency;
-    C::with_config(chk, cfg, |chk| {
-        let mut st = CheckState {
-            cache: FxHashSet::default(),
-        };
-        st.visit(chk, e)
+    crate::trace::check_node(chk, e, transparency, |chk| {
+        C::with_config(chk, cfg, |chk| {
+            let mut st = CheckState {
+                cache: FxHashSet::default(),
+            };
+            st.visit(chk, e)
+        })
     })
 }
 

@@ -107,6 +107,20 @@ pub enum Transparency {
     All,
 }
 
+impl Transparency {
+    /// `toString`
+    pub fn to_str(self) -> &'static str {
+        match self {
+            Transparency::None => "none",
+            Transparency::Reducible => "reducible",
+            Transparency::Instances => "instances",
+            Transparency::Implicit => "implicit",
+            Transparency::Default => "default",
+            Transparency::All => "all",
+        }
+    }
+}
+
 /// Meta's `ProjReductionKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProjMode {

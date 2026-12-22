@@ -16,6 +16,7 @@ use crate::assign::{
 use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
+use crate::trace::{Class, Part, message, msg, node, node_after};
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
 use slean_kernel::R;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
@@ -123,13 +124,11 @@ pub(crate) fn check_point<C: ArenaCtx>(
 
 pub(crate) fn implicit_config_traced<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Config {
     let cfg = chk.ctx.config();
-    if C::defeq_tracing(chk) && cfg.transparency < Transparency::Implicit {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::TransparencyBump {
-                from: cfg.transparency,
-            },
-        );
+    if cfg.transparency < Transparency::Implicit {
+        let from = cfg.transparency.to_str();
+        message(chk, Class::Transparency, || {
+            msg![format!("raising transparency {from} → implicit")]
+        });
     }
     implicit_config(cfg)
 }
@@ -277,28 +276,10 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         });
         return r;
     }
-    if C::defeq_tracing(chk) {
-        let tr = chk.ctx.config().transparency;
-        let ti = inst(chk, t);
-        let si = inst(chk, s);
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::Enter {
-                t: ti,
-                s: si,
-                transparency: tr,
-            },
-        );
-        let r = is_expr_def_eq_aux_go(chk, t, s);
-        let outcome = match &r {
-            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
-        };
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Exit { outcome });
-        return r;
-    }
-    is_expr_def_eq_aux_go(chk, t, s)
+    let what = |chk: &mut Checker<'_, C>| msg![chk.ctx.config().transparency, t, " =?= ", s];
+    node(chk, Class::IsDefEq, what, |chk| {
+        is_expr_def_eq_aux_go(chk, t, s)
+    })
 }
 
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
@@ -334,8 +315,12 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     } else {
         chk.ctx.mctx().def_eq_trans.get(&k).copied()
     };
+    let trace = |chk: &mut Checker<'_, C>, what: String| {
+        message(chk, Class::Cache, || msg![what, " for ", t, " =?= ", s]);
+    };
     if let Some(r) = cached {
         crate::trace(|| format!("  cache {r}"));
+        trace(chk, format!("cache hit '{r}'"));
         return Ok(r);
     }
     let num_postponed = chk.ctx.mctx().num_postponed();
@@ -344,6 +329,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     // (`Lean.Meta.ExprDefEq`: `if numPostponed == (← getNumPostponed)`). A transient key is
     // made again from the terms instantiated now.
     if chk.ctx.mctx().num_postponed() == num_postponed {
+        trace(chk, format!("cache {r}"));
         if permanent {
             chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
         } else {
@@ -670,17 +656,16 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     }
     let t_ok = tmv && crate::is_assignable(chk, tf);
     let s_ok = smv && crate::is_assignable(chk, sf);
-    if C::defeq_tracing(chk) {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::MVarPair {
-                t,
-                t_assign: t_ok,
-                s,
-                s_assign: s_ok,
-            },
-        );
-    }
+    message(chk, Class::IsDefEq, || {
+        let kind = |ok| {
+            if ok {
+                " [assignable]"
+            } else {
+                " [nonassignable]"
+            }
+        };
+        msg![t, kind(t_ok), " =?= ", s, kind(s_ok)]
+    });
     match (t_ok, s_ok) {
         (true, false) => Ok(LB::of(process_assignment_prime(chk, t, s)?)),
         (false, true) => Ok(LB::of(process_assignment_prime(chk, s, t)?)),
@@ -689,9 +674,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
             LB::False => Ok(LB::False),
             LB::Undef => {
                 if chk.ctx.config().is_def_eq_stuck_ex {
-                    if C::defeq_tracing(chk) {
-                        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Stuck { t, s });
-                    }
+                    message(chk, Class::Stuck, || msg![t, " =?= ", s]);
                     return crate::throw_stuck();
                 }
                 Ok(LB::False)
@@ -899,9 +882,13 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
         return Ok(false);
     }
     if (cv.num_params + cv.num_fields) as usize != bargs.len() {
+        let what = "failed, insufficient number of arguments at";
+        message(chk, Class::EtaStruct, || msg![what, Part::Indented(b)]);
         return Ok(false);
     }
     if !chk.is_non_rec_structure(cv.induct) {
+        let what = "failed, type is not a non-recursive structure";
+        message(chk, Class::EtaStruct, || msg![what, Part::Indented(b)]);
         return Ok(false);
     }
     let at = crate::infer::infer_type(chk, a)?;
@@ -919,7 +906,16 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i]) {
                 continue;
             }
-            if !is_def_eq(chk, proj, bargs[i])? {
+            let arg = bargs[i];
+            message(chk, Class::EtaStruct, || {
+                msg![a, " =?= ", b, format!(" @ [{j}], "), proj, " =?= ", arg]
+            });
+            if !is_def_eq(chk, proj, arg)? {
+                message(chk, Class::EtaStruct, || {
+                    let what = format!("failed, unexpected arg #{i}, projection");
+                    let (proj, arg) = (Part::Indented(proj), Part::Indented(arg));
+                    msg![what, proj, "\nis not defeq to", arg]
+                });
                 return Ok(false);
             }
         }
@@ -1291,6 +1287,12 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
 fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     if let Some(m) = get_stuck_mvar(chk, e)? {
         crate::trace(|| format!("stuck on {}", chk.pp(m)));
+        if C::defeq_tracing(chk) {
+            let ty = crate::infer::infer_type(chk, m)?;
+            message(chk, Class::StuckMVar, || {
+                msg!["found stuck MVar ", m, " : ", ty]
+            });
+        }
         let done = C::synth_pending(chk, m)?;
         crate::trace(|| format!("stuck on {}: synthPending {done}", chk.pp(m)));
         if done {
@@ -1313,44 +1315,31 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
 
 /// `isDefEqOnFailure t s`
 fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    let tracing = C::defeq_tracing(chk);
-    if tracing {
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::OnFailureEnter { t, s });
-    }
-    let res = (|| -> R<bool> {
-        // `unstuckMVar t (fun t => isExprDefEqAux t s) <| unstuckMVar s (fun s => isExprDefEqAux t s)`.
-        if let Some(t2) = unstuck_mvar(chk, t)? {
-            return is_expr_def_eq_aux(chk, t2, s);
-        }
-        if let Some(s2) = unstuck_mvar(chk, s)? {
-            return is_expr_def_eq_aux(chk, t, s2);
-        }
-        // `tryUnificationHints t s <||> tryUnificationHints s t`
-        if try_unification_hints(chk, t, s)? {
-            return Ok(true);
-        }
-        try_unification_hints(chk, s, t)
-    })();
-    if tracing {
-        let outcome = match &res {
-            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
-        };
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::OnFailureExit { outcome },
-        );
-    }
-    res
+    node(
+        chk,
+        Class::OnFailure,
+        |_| msg![t, " =?= ", s],
+        |chk| {
+            // `unstuckMVar t (fun t => isExprDefEqAux t s) <| unstuckMVar s (fun s => isExprDefEqAux t s)`.
+            if let Some(t2) = unstuck_mvar(chk, t)? {
+                return is_expr_def_eq_aux(chk, t2, s);
+            }
+            if let Some(s2) = unstuck_mvar(chk, s)? {
+                return is_expr_def_eq_aux(chk, t, s2);
+            }
+            // `tryUnificationHints t s <||> tryUnificationHints s t`
+            if try_unification_hints(chk, t, s)? {
+                return Ok(true);
+            }
+            try_unification_hints(chk, s, t)
+        },
+    )
 }
 
 /// `tryUnificationHints t s`: a hint whose pattern matches `t =?= s` at reducible
 /// transparency, its constraints then solved.
 fn try_unification_hints<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    if C::defeq_tracing(chk) {
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::HintQuery { t, s });
-    }
+    message(chk, Class::Hint, || msg![t, " =?= ", s]);
     if !chk.ctx.config().unification_hints || is_mvar(chk, t) {
         return Ok(false);
     }
@@ -1380,123 +1369,101 @@ fn try_hint_candidate<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
-    let tracing = C::defeq_tracing(chk);
-    if tracing {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::HintCandEnter { name: c, t, s },
-        );
+    let what = || msg!["hint ", c, " at ", t, " =?= ", s];
+    node_after(chk, Class::Hint, what, |chk| {
+        check_point(chk, |chk| hint_applies(chk, c, t, s))
+    })
+}
+
+/// `tryCandidate`'s body.
+fn hint_applies<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId, t: ExprId, s: ExprId) -> R<bool> {
+    let Some(ci) = chk.find_or_load_const(c) else {
+        // `getConstInfo candidate`
+        let unknown = crate::InferFailure::UnknownConstant(c);
+        return crate::infer::fail(chk, unknown, "tryUnificationHints: an unknown constant");
+    };
+    let lparams: Vec<NameId> = ci.cval().level_params.clone();
+    let mut us: Vec<LevelId> = Vec::with_capacity(lparams.len());
+    for _ in 0..lparams.len() {
+        let l = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+        us.push(l);
     }
-    let res = check_point(chk, |chk| {
-        let Some(ci) = chk.find_or_load_const(c) else {
-            // `getConstInfo candidate`
-            let unknown = crate::InferFailure::UnknownConstant(c);
-            return crate::infer::fail(chk, unknown, "tryUnificationHints: an unknown constant");
+    let Some(value) = chk.constant_value(c) else {
+        return decline("tryUnificationHints: a hint without a value");
+    };
+    let val = crate::level::instantiate_level_params(chk, value, &lparams, &us);
+    // `lambdaMetaTelescope val`
+    let mut xs: Vec<ExprId> = Vec::new();
+    let mut bis: Vec<BinderInfo> = Vec::new();
+    let mut body = val;
+    while let ExprView::Lam(_, d, b, bi) = chk.st.expr_view(body) {
+        let d = instantiate_rev(chk, d, &xs);
+        let lctx = chk.ctx.mctx().current_lctx();
+        let m =
+            chk.ctx
+                .mctx_mut()
+                .mk_fresh_expr_mvar_in(&mut chk.st, d, MVarKind::Natural, lctx, 0);
+        xs.push(m);
+        bis.push(bi);
+        body = b;
+    }
+    let body = instantiate_rev(chk, body, &xs);
+    // The pattern, without hints, at reducible transparency (`isDefEqPattern`).
+    let mut cfg = chk.ctx.config();
+    cfg.unification_hints = false;
+    let hint = C::with_config(chk, cfg, |chk| -> R<Option<Vec<(ExprId, ExprId)>>> {
+        let Some((pattern, constraints)) = decode_unification_hint(chk, body) else {
+            return Ok(None);
         };
-        let lparams: Vec<NameId> = ci.cval().level_params.clone();
-        let mut us: Vec<LevelId> = Vec::with_capacity(lparams.len());
-        for _ in 0..lparams.len() {
-            let l = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
-            us.push(l);
-        }
-        let Some(value) = chk.constant_value(c) else {
-            return decline("tryUnificationHints: a hint without a value");
-        };
-        let val = crate::level::instantiate_level_params(chk, value, &lparams, &us);
-        // `lambdaMetaTelescope val`
-        let mut xs: Vec<ExprId> = Vec::new();
-        let mut bis: Vec<BinderInfo> = Vec::new();
-        let mut body = val;
-        while let ExprView::Lam(_, d, b, bi) = chk.st.expr_view(body) {
-            let d = instantiate_rev(chk, d, &xs);
-            let lctx = chk.ctx.mctx().current_lctx();
-            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                &mut chk.st,
-                d,
-                MVarKind::Natural,
-                lctx,
-                0,
-            );
-            xs.push(m);
-            bis.push(bi);
-            body = b;
-        }
-        let body = instantiate_rev(chk, body, &xs);
-        // The pattern, without hints, at reducible transparency (`isDefEqPattern`).
-        let mut cfg = chk.ctx.config();
-        cfg.unification_hints = false;
-        let hint = C::with_config(chk, cfg, |chk| -> R<Option<Vec<(ExprId, ExprId)>>> {
-            let Some((pattern, constraints)) = decode_unification_hint(chk, body) else {
-                return Ok(None);
-            };
-            let mut rcfg = chk.ctx.config();
-            rcfg.transparency = Transparency::Reducible;
-            let ok =
-                C::with_config(chk, rcfg, |chk| -> R<bool> {
-                    Ok(is_expr_def_eq_aux(chk, pattern.0, t)?
-                        && is_expr_def_eq_aux(chk, pattern.1, s)?)
-                })?;
-            Ok(ok.then_some(constraints))
+        let mut rcfg = chk.ctx.config();
+        rcfg.transparency = Transparency::Reducible;
+        let ok = C::with_config(chk, rcfg, |chk| -> R<bool> {
+            Ok(is_expr_def_eq_aux(chk, pattern.0, t)? && is_expr_def_eq_aux(chk, pattern.1, s)?)
         })?;
-        let Some(constraints) = hint else {
+        Ok(ok.then_some(constraints))
+    })?;
+    let Some(constraints) = hint else {
+        return Ok(false);
+    };
+    message(chk, Class::Hint, || {
+        msg![c, " succeeded, applying constraints"]
+    });
+    for (l, r) in constraints {
+        if !is_expr_def_eq_aux(chk, l, r)? {
             return Ok(false);
-        };
-        if C::defeq_tracing(chk) {
-            C::defeq_trace_push(
-                chk,
-                crate::trace::DefEqTraceEvent::HintSucceeded { name: c },
-            );
         }
-        for (l, r) in constraints {
-            if !is_expr_def_eq_aux(chk, l, r)? {
-                return Ok(false);
-            }
-        }
-        // `trySynthInstance (← inferType x)`, then `isDefEq x val`: at the current
-        // `synthPendingDepth`, as the elaborator synthesizes ([`ArenaCtx::synth_inst_mvar`]).
-        for (&x, &bi) in xs.iter().zip(bis.iter()) {
-            if bi == BinderInfo::InstImplicit {
-                crate::ensure_mvar(chk, x);
-                if chk.ctx.mctx().value(x).is_none() {
-                    let ok = C::synth_inst_mvar(chk, x)?;
-                    if !ok || chk.ctx.mctx().value(x).is_none() {
-                        return Ok(false);
-                    }
-                } else {
-                    let ty = crate::infer::infer_type(chk, x)?;
-                    let lctx = chk.ctx.mctx().current_lctx();
-                    let tmp = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                        &mut chk.st,
-                        ty,
-                        MVarKind::Natural,
-                        lctx,
-                        0,
-                    );
-                    let ok = C::synth_inst_mvar(chk, tmp)?;
-                    if !ok || chk.ctx.mctx().value(tmp).is_none() {
-                        return Ok(false);
-                    }
-                    if !is_expr_def_eq_aux(chk, x, tmp)? {
-                        return Ok(false);
-                    }
+    }
+    // `trySynthInstance (← inferType x)`, then `isDefEq x val`: at the current
+    // `synthPendingDepth`, as the elaborator synthesizes ([`ArenaCtx::synth_inst_mvar`]).
+    for (&x, &bi) in xs.iter().zip(bis.iter()) {
+        if bi == BinderInfo::InstImplicit {
+            crate::ensure_mvar(chk, x);
+            if chk.ctx.mctx().value(x).is_none() {
+                let ok = C::synth_inst_mvar(chk, x)?;
+                if !ok || chk.ctx.mctx().value(x).is_none() {
+                    return Ok(false);
+                }
+            } else {
+                let ty = crate::infer::infer_type(chk, x)?;
+                let lctx = chk.ctx.mctx().current_lctx();
+                let tmp = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                    &mut chk.st,
+                    ty,
+                    MVarKind::Natural,
+                    lctx,
+                    0,
+                );
+                let ok = C::synth_inst_mvar(chk, tmp)?;
+                if !ok || chk.ctx.mctx().value(tmp).is_none() {
+                    return Ok(false);
+                }
+                if !is_expr_def_eq_aux(chk, x, tmp)? {
+                    return Ok(false);
                 }
             }
         }
-        Ok(true)
-    });
-    if tracing {
-        let ta = inst(chk, t);
-        let sa = inst(chk, s);
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::HintCandExit {
-                ok: matches!(res, Ok(true)),
-                t: ta,
-                s: sa,
-            },
-        );
     }
-    res
+    Ok(true)
 }
 
 /// `decodeUnificationHint e`: `∀ (_ : l₁ = r₁) … , l = r`, the pattern `l = r` and the
@@ -1559,6 +1526,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     for (i, p) in infos.iter().enumerate() {
         let (x, y, p) = (a1[i], a2[i], p.info);
         if p.dep_ho_out || p.ho_out {
+            message(chk, Class::IsDefEq, || msg!["found messy ", x, " =?= ", y]);
             postponed_ho.push(i);
         } else if p.bi == BinderInfo::Default {
             if p.is_prop
@@ -1953,66 +1921,57 @@ fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
         return Ok(false);
     }
     let (tl, sl) = (chk.st.levels(tl).to_vec(), chk.st.levels(sl).to_vec());
-    let tracing = C::defeq_tracing(chk);
-    if tracing {
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::DeltaEnter { t, s });
-    }
-    let res = check_point(chk, |chk| {
-        Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &tl, &sl)?)
-    });
-    if tracing {
-        let outcome = match &res {
-            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
-        };
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::DeltaExit { outcome });
-    }
-    res
+    node(
+        chk,
+        Class::Delta,
+        |_| msg![t, " =?= ", s],
+        |chk| {
+            check_point(chk, |chk| {
+                Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &tl, &sl)?)
+            })
+        },
+    )
 }
 
-/// `isDefEqDelta t s` and the strategies it picks between (`unfoldBothDefEq`,
-/// `unfoldNonProjFnDefEq`, `unfoldReducibleDefEq`, `unfoldDefEq`, `unfoldComparingHeadsDefEq`).
+/// A constant `isDeltaCandidate?` gives: its name and its hints.
+type Cand = (NameId, ReducibilityHints);
+
+/// `isDefEqLeft fn t s`, `isDefEqRight fn t s` and `isDefEqLeftRight fn t s`, by the trace class of
+/// the side that was unfolded.
+fn is_def_eq_unfolded<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    side: Class,
+    name: NameId,
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
+    message(chk, side, || msg![name]);
+    Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?))
+}
+
+/// `isDefEqDelta t s`
 fn is_def_eq_delta<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
     let ti = delta_candidate(chk, t)?;
     let si = delta_candidate(chk, s)?;
     match (ti, si) {
         (None, None) => Ok(LB::Undef),
-        (Some((tn, _)), None) => match unfold_definition(chk, t)? {
-            None => Ok(LB::Undef),
-            Some(t) => {
-                if C::defeq_tracing(chk) {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::Left,
-                            name: tn,
-                        },
-                    );
-                }
-                Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?))
-            }
-        },
-        (None, Some((sn, _))) => match unfold_definition(chk, s)? {
-            None => Ok(LB::Undef),
-            Some(s) => {
-                if C::defeq_tracing(chk) {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::Right,
-                            name: sn,
-                        },
-                    );
-                }
-                Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?))
-            }
-        },
-        (Some((tn, th)), Some((sn, sh))) => {
-            if tn == sn {
-                unfold_both_def_eq(chk, tn, t, s)
+        (Some(ti), None) => unfold_then(
+            chk,
+            t,
+            |_| Ok(LB::Undef),
+            |chk, t| is_def_eq_unfolded(chk, Class::UnfoldLeft, ti.0, t, s),
+        ),
+        (None, Some(si)) => unfold_then(
+            chk,
+            s,
+            |_| Ok(LB::Undef),
+            |chk, s| is_def_eq_unfolded(chk, Class::UnfoldRight, si.0, t, s),
+        ),
+        (Some(ti), Some(si)) => {
+            if ti.0 == si.0 {
+                unfold_both_def_eq(chk, ti.0, t, s)
             } else {
-                unfold_non_proj_fn_def_eq(chk, (tn, th), (sn, sh), t, s)
+                unfold_non_proj_fn_def_eq(chk, ti, si, t, s)
             }
         }
     }
@@ -2045,15 +2004,6 @@ fn unfold_both_def_eq<C: ArenaCtx>(
             if is_list_level_def_eq(chk, &l1, &l2)? {
                 return Ok(LB::True);
             }
-            if C::defeq_tracing(chk) {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::DeltaUnfold {
-                        kind: crate::trace::DeltaUnfoldKind::LeftRight,
-                        name,
-                    },
-                );
-            }
             unfold_then(
                 chk,
                 t,
@@ -2063,7 +2013,7 @@ fn unfold_both_def_eq<C: ArenaCtx>(
                         chk,
                         s,
                         |_| Ok(LB::Undef),
-                        |chk, s| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                        |chk, s| is_def_eq_unfolded(chk, Class::UnfoldLeftRight, name, t, s),
                     )
                 },
             )
@@ -2071,15 +2021,6 @@ fn unfold_both_def_eq<C: ArenaCtx>(
         (ExprView::App(..), ExprView::App(..)) => {
             if try_heuristic(chk, t, s)? {
                 return Ok(LB::True);
-            }
-            if C::defeq_tracing(chk) {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::DeltaUnfold {
-                        kind: crate::trace::DeltaUnfoldKind::LeftRight,
-                        name,
-                    },
-                );
             }
             unfold_then(
                 chk,
@@ -2089,15 +2030,15 @@ fn unfold_both_def_eq<C: ArenaCtx>(
                         chk,
                         s,
                         |_| Ok(LB::Undef),
-                        |chk, s| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                        |chk, s| is_def_eq_unfolded(chk, Class::UnfoldRight, name, t, s),
                     )
                 },
                 |chk, t| {
                     unfold_then(
                         chk,
                         s,
-                        |chk| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
-                        |chk, s| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                        |chk| is_def_eq_unfolded(chk, Class::UnfoldLeft, name, t, s),
+                        |chk, s| is_def_eq_unfolded(chk, Class::UnfoldLeftRight, name, t, s),
                     )
                 },
             )
@@ -2114,89 +2055,103 @@ fn same_head_symbol<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> 
 }
 
 /// `unfoldComparingHeadsDefEq tInfo sInfo t s`
-fn unfold_comparing_heads<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
-    match unfold_definition(chk, t)? {
-        None => match unfold_definition(chk, s)? {
-            None => Ok(LB::Undef),
-            Some(s2) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+fn unfold_comparing_heads<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    (tn, _): Cand,
+    (sn, _): Cand,
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
+    unfold_then(
+        chk,
+        t,
+        |chk| {
+            unfold_then(
+                chk,
+                s,
+                |_| Ok(LB::Undef),
+                |chk, s| is_def_eq_unfolded(chk, Class::UnfoldRight, sn, t, s),
+            )
         },
-        Some(t2) => {
-            if same_head_symbol(chk, t2, s) {
-                return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
+        |chk, t_new| {
+            if same_head_symbol(chk, t_new, s) {
+                return is_def_eq_unfolded(chk, Class::UnfoldLeft, tn, t_new, s);
             }
-            match unfold_definition(chk, s)? {
-                None => Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
-                Some(s2) => {
-                    if same_head_symbol(chk, t, s2) {
-                        Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?))
+            unfold_then(
+                chk,
+                s,
+                |chk| is_def_eq_unfolded(chk, Class::UnfoldLeft, tn, t_new, s),
+                |chk, s_new| {
+                    if same_head_symbol(chk, t, s_new) {
+                        is_def_eq_unfolded(chk, Class::UnfoldRight, sn, t, s_new)
                     } else {
-                        Ok(LB::of(is_expr_def_eq_aux(chk, t2, s2)?))
+                        is_def_eq_unfolded(chk, Class::UnfoldLeftRight, tn, t_new, s_new)
                     }
-                }
-            }
-        }
-    }
+                },
+            )
+        },
+    )
 }
 
 /// `unfoldDefEq tInfo sInfo t s`
 fn unfold_def_eq<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    th: ReducibilityHints,
-    sh: ReducibilityHints,
+    ti: Cand,
+    si: Cand,
     t: ExprId,
     s: ExprId,
 ) -> R<LB> {
     if !has_expr_mvar(chk, t) && !has_expr_mvar(chk, s) {
-        if hints_lt(th, sh) {
+        if hints_lt(ti.1, si.1) {
             return unfold_then(
                 chk,
                 t,
-                |chk| unfold_comparing_heads(chk, t, s),
-                |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+                |chk| unfold_comparing_heads(chk, ti, si, t, s),
+                |chk, t| is_def_eq_unfolded(chk, Class::UnfoldLeft, ti.0, t, s),
             );
         }
-        if hints_lt(sh, th) {
+        if hints_lt(si.1, ti.1) {
             return unfold_then(
                 chk,
                 s,
-                |chk| unfold_comparing_heads(chk, t, s),
-                |chk, s2| Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+                |chk| unfold_comparing_heads(chk, ti, si, t, s),
+                |chk, s| is_def_eq_unfolded(chk, Class::UnfoldRight, si.0, t, s),
             );
         }
     }
-    unfold_comparing_heads(chk, t, s)
+    unfold_comparing_heads(chk, ti, si, t, s)
 }
 
 /// `unfoldReducibleDefEq tInfo sInfo t s`
 fn unfold_reducible_def_eq<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    (tn, th): (NameId, ReducibilityHints),
-    (sn, sh): (NameId, ReducibilityHints),
+    ti: Cand,
+    si: Cand,
     t: ExprId,
     s: ExprId,
 ) -> R<LB> {
     if chk.ctx.config().transparency == Transparency::Reducible {
-        return unfold_def_eq(chk, th, sh, t, s);
+        return unfold_def_eq(chk, ti, si, t, s);
     }
-    let tr = C::is_reducible(chk, tn);
-    let sr = C::is_reducible(chk, sn);
+    let tr = C::is_reducible(chk, ti.0);
+    let sr = C::is_reducible(chk, si.0);
     if tr && !sr {
         return unfold_then(
             chk,
             t,
-            |chk| unfold_def_eq(chk, th, sh, t, s),
-            |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+            |chk| unfold_def_eq(chk, ti, si, t, s),
+            |chk, t| is_def_eq_unfolded(chk, Class::UnfoldLeft, ti.0, t, s),
         );
     }
     if !tr && sr {
         return unfold_then(
             chk,
             s,
-            |chk| unfold_def_eq(chk, th, sh, t, s),
-            |chk, s2| Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+            |chk| unfold_def_eq(chk, ti, si, t, s),
+            |chk, s| is_def_eq_unfolded(chk, Class::UnfoldRight, si.0, t, s),
         );
     }
-    unfold_def_eq(chk, th, sh, t, s)
+    unfold_def_eq(chk, ti, si, t, s)
 }
 
 /// `unfoldNonProjFnDefEq.packedInstanceOf? projInfo? e declName`
@@ -2229,31 +2184,31 @@ fn packed_instance_of<C: ArenaCtx>(
 /// `unfoldNonProjFnDefEq tInfo sInfo t s`
 fn unfold_non_proj_fn_def_eq<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    ti: (NameId, ReducibilityHints),
-    si: (NameId, ReducibilityHints),
+    ti: Cand,
+    si: Cand,
     t: ExprId,
     s: ExprId,
 ) -> R<LB> {
     let tp = C::projection_info(chk, ti.0);
     let sp = C::projection_info(chk, si.0);
-    if let Some(t2) = packed_instance_of(chk, tp, t, si.0)? {
-        return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
+    if let Some(t_new) = packed_instance_of(chk, tp, t, si.0)? {
+        return is_def_eq_unfolded(chk, Class::UnfoldLeft, ti.0, t_new, s);
     }
-    if let Some(s2) = packed_instance_of(chk, sp, s, ti.0)? {
-        return Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?));
+    if let Some(s_new) = packed_instance_of(chk, sp, s, ti.0)? {
+        return is_def_eq_unfolded(chk, Class::UnfoldRight, si.0, t, s_new);
     }
     match (tp, sp) {
         (Some(_), None) => unfold_then(
             chk,
             s,
-            |chk| unfold_def_eq(chk, ti.1, si.1, t, s),
-            |chk, s2| Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+            |chk| unfold_def_eq(chk, ti, si, t, s),
+            |chk, s| is_def_eq_unfolded(chk, Class::UnfoldRight, si.0, t, s),
         ),
         (None, Some(_)) => unfold_then(
             chk,
             t,
-            |chk| unfold_def_eq(chk, ti.1, si.1, t, s),
-            |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+            |chk| unfold_def_eq(chk, ti, si, t, s),
+            |chk, t| is_def_eq_unfolded(chk, Class::UnfoldLeft, ti.0, t, s),
         ),
         _ => unfold_reducible_def_eq(chk, ti, si, t, s),
     }

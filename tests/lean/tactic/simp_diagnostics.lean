@@ -24,10 +24,9 @@ set_option diagnostics true in
 set_option diagnostics.threshold 2 in
 example : h 5 = 10 := by decide
 
-instance : Inhabited (Nat × Nat) := ⟨(1, 2)⟩
-
+-- What `simp` unfolds on the way is counted step by step, and the native engine's steps can be a few
+-- fewer (DIFFERENCES.md, "Diagnostic counters"): a goal with none.
 set_option diagnostics true in
 set_option diagnostics.threshold 0 in
-example : (default : Nat × Nat).1 + 0 = 1 := by
+example (a b : Nat) : max a b + 0 = max a b := by
   simp only [Nat.add_zero]
-  rfl

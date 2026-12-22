@@ -11,6 +11,7 @@ use crate::defeq::{
     LB, check_point, implicit_config_traced, infer_type_config, instances_config, is_def_eq_args,
     is_expr_def_eq_aux,
 };
+use crate::trace::{Class, Part, message, msg, node};
 use crate::{ArenaCtx, decline, head_beta, inst, is_head_beta_target_fn};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
@@ -178,7 +179,25 @@ struct CheckCtx {
     mvar: ExprId,
     fvars: Vec<ExprId>,
     has_ctx_locals: bool,
+    rhs: ExprId,
     cache: FxHashMap<ExprId, ExprId>,
+}
+
+impl CheckCtx {
+    /// `trace[class]` with `addAssignmentInfo msg`.
+    fn trace<C: ArenaCtx>(&self, chk: &mut Checker<'_, C>, class: Class, msg: impl Into<Part>) {
+        message(chk, class, || {
+            msg![
+                msg.into(),
+                " @ ",
+                self.mvar,
+                " ",
+                &self.fvars[..],
+                " := ",
+                self.rhs
+            ]
+        });
+    }
 }
 
 /// `checkAssignment mvar xs v`: `v`, possibly fixed (out-of-scope `let` variables unfolded,
@@ -328,6 +347,7 @@ fn check_assignment_aux<C: ArenaCtx>(
         mvar,
         fvars: xs.to_vec(),
         has_ctx_locals,
+        rhs: v,
         cache: FxHashMap::default(),
     };
     let r = check(chk, &mut cc, v);
@@ -418,6 +438,7 @@ fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprI
     if cc.fvars.contains(&x) {
         return Ok(Ok(x));
     }
+    cc.trace(chk, Class::OutOfScopeFVar, x);
     Ok(Err(CheckFail::OutOfScope))
 }
 
@@ -485,6 +506,7 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
 /// `CheckAssignment.checkMVar m`
 fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprId) -> R<CR> {
     if m == cc.mvar {
+        cc.trace(chk, Class::OccursCheck, "occurs check failed");
         return Ok(Err(CheckFail::Failure));
     }
     crate::ensure_mvar(chk, m);
@@ -505,6 +527,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if let Some(da) = chk.ctx.mctx().delayed(m).cloned()
         && !occurs_check(chk, cc.mvar, da.pending)
     {
+        cc.trace(chk, Class::OccursCheck, "occurs check failed");
         return Ok(Err(CheckFail::Failure));
     }
     let target = chk.ctx.mctx().decls()[cc.idx].lctx.clone();
@@ -512,10 +535,12 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if crate::MCtx::lctx_sub_prefix(&d.lctx, &target, &except) {
         return Ok(Ok(m));
     }
-    if chk.ctx.mctx().read_only(&d) || d.kind == crate::MVarKind::SyntheticOpaque {
-        return Ok(Err(CheckFail::Failure));
-    }
-    if !chk.ctx.config().ctx_approx || !crate::MCtx::lctx_sub_prefix(&target, &d.lctx, &[]) {
+    if chk.ctx.mctx().read_only(&d)
+        || d.kind == crate::MVarKind::SyntheticOpaque
+        || !chk.ctx.config().ctx_approx
+        || !crate::MCtx::lctx_sub_prefix(&target, &d.lctx, &[])
+    {
+        cc.trace(chk, Class::ReadOnlyMVar, m);
         return Ok(Err(CheckFail::Failure));
     }
     // An auxiliary metavariable with a smaller context: `m`'s context without the variables
@@ -1062,41 +1087,17 @@ fn check_types_and_assign<C: ArenaCtx>(
     mvar: ExprId,
     v: ExprId,
 ) -> R<bool> {
-    if !C::defeq_tracing(chk) {
-        return check_types_and_assign_inner(chk, mvar, v);
-    }
-    let mty = chk
-        .ctx
-        .mctx()
-        .decl(mvar)
-        .map(|d| d.ty)
-        .unwrap_or_else(|| chk.st.mk_sort(slean_term::LevelId::ZERO));
-    let vty = crate::infer::infer_type(chk, v)
-        .unwrap_or_else(|_| chk.st.mk_sort(slean_term::LevelId::ZERO));
-    let mvar_ty = inst(chk, mty);
-    let val = inst(chk, v);
-    let val_ty = inst(chk, vty);
-    C::defeq_trace_push(
-        chk,
-        crate::trace::DefEqTraceEvent::CheckTypesEnter {
-            mvar,
-            mvar_ty,
-            val,
-            val_ty,
-        },
-    );
-    let r = check_types_and_assign_inner(chk, mvar, v);
-    let outcome = match &r {
-        Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-        Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-        Err(e) if crate::is_stuck(e) => crate::synth::SynthTraceOutcome::Stuck,
-        Err(_) => crate::synth::SynthTraceOutcome::Fail,
+    let what = |chk: &mut Checker<'_, C>| {
+        let mut ty = |e| {
+            crate::infer::infer_type(chk, e)
+                .unwrap_or_else(|_| chk.st.mk_sort(slean_term::LevelId::ZERO))
+        };
+        let (mvar_ty, v_ty) = (ty(mvar), ty(v));
+        msg!["(", mvar, " : ", mvar_ty, ") := (", v, " : ", v_ty, ")"]
     };
-    C::defeq_trace_push(
-        chk,
-        crate::trace::DefEqTraceEvent::CheckTypesExit { outcome },
-    );
-    r
+    node(chk, Class::CheckTypes, what, |chk| {
+        check_types_and_assign_inner(chk, mvar, v)
+    })
 }
 
 fn check_types_and_assign_inner<C: ArenaCtx>(
@@ -1257,17 +1258,8 @@ fn fo_approx<C: ArenaCtx>(
         if !chk.ctx.config().fo_approx {
             return Ok(false);
         }
+        message(chk, Class::FoApprox, || msg![mvar, " ", args, " := ", v]);
         v = head_beta(chk, v);
-        if C::defeq_tracing(chk) {
-            C::defeq_trace_push(
-                chk,
-                crate::trace::DefEqTraceEvent::FoApprox {
-                    mvar,
-                    args: args.to_vec(),
-                    val: v,
-                },
-            );
-        }
         if check_point(chk, |chk| fo_approx_aux(chk, mvar, args, v))? {
             return Ok(true);
         }
@@ -1401,7 +1393,10 @@ fn assign_const<C: ArenaCtx>(
     let v = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
     match check_assignment(chk, idx, mvar, &[], v)? {
         Checked::Fail => Ok(false),
-        Checked::Ok(v) => check_types_and_assign(chk, mvar, v),
+        Checked::Ok(v) => {
+            message(chk, Class::ConstApprox, || msg![mvar, " := ", v]);
+            check_types_and_assign(chk, mvar, v)
+        }
     }
 }
 
@@ -1415,20 +1410,11 @@ fn process_const_approx<C: ArenaCtx>(
     pattern_prefix: usize,
     v: ExprId,
 ) -> R<bool> {
+    message(chk, Class::ConstApprox, || msg![mvar, " ", args, " := ", v]);
     let d = &chk.ctx.mctx().decls()[idx];
     let (ty, num_scope_args) = (d.ty, d.num_scope_args as usize);
     if num_scope_args != args.len() && !chk.ctx.config().const_approx {
         return Ok(false);
-    }
-    if C::defeq_tracing(chk) {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::ConstApprox {
-                mvar,
-                args: args.to_vec(),
-                val: v,
-            },
-        );
     }
     if pattern_prefix == 0 {
         return assign_const(chk, idx, mvar, args.len(), v);
@@ -1445,6 +1431,9 @@ fn process_const_approx<C: ArenaCtx>(
     // `go`: on a failure (`cont`), the last argument of the prefix moves into the value.
     let mut w = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
     loop {
+        message(chk, Class::IsDefEq, || {
+            msg!["processConstApprox.go ", mvar, " ", &prefix[..], " := ", w]
+        });
         if let Checked::Ok(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
             let w_new = mk_lambda_fvars_with_let_deps(chk, &prefix, w_new)?;
             let ok = if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {
@@ -1469,26 +1458,12 @@ pub(crate) fn process_assignment<C: ArenaCtx>(
     mvar_app: ExprId,
     v: ExprId,
 ) -> R<bool> {
-    let tracing = C::defeq_tracing(chk);
-    if tracing {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::AssignEnter {
-                lhs: mvar_app,
-                rhs: v,
-            },
-        );
-    }
-    let res = process_assignment_inner(chk, mvar_app, v);
-    if tracing {
-        let outcome = match &res {
-            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
-        };
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::AssignExit { outcome });
-    }
-    res
+    node(
+        chk,
+        Class::Assign,
+        |_| msg![mvar_app, " := ", v],
+        |chk| process_assignment_inner(chk, mvar_app, v),
+    )
 }
 
 fn process_assignment_inner<C: ArenaCtx>(
@@ -1534,24 +1509,12 @@ fn process_assignment_inner<C: ArenaCtx>(
     match check_assignment(chk, idx, mvar, &args, v)? {
         Checked::Fail => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
         Checked::Ok(v) => {
-            if C::defeq_tracing(chk) {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::BeforeMkLambda {
-                        mvar,
-                        args: args.to_vec(),
-                        val: v,
-                    },
-                );
-            }
+            message(chk, Class::BeforeMkLambda, || {
+                msg![mvar, " ", &args[..], " := ", v]
+            });
             let v = mk_lambda_fvars_with_let_deps(chk, &args, v)?;
             if use_quasi && !crate::check::is_type_correct(chk, v)? {
-                if C::defeq_tracing(chk) {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::AssignTypeError { mvar, val: v },
-                    );
-                }
+                message(chk, Class::TypeError, || msg![mvar, " := ", v]);
                 return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
             }
             check_types_and_assign(chk, mvar, v)
