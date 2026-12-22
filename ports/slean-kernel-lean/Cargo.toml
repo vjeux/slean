@@ -27,6 +27,7 @@ num-bigint = { workspace = true }
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 
 [dev-dependencies]
+slean-test-env = { path = "../../engines/slean-test-env" }
 libc = { workspace = true }
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }

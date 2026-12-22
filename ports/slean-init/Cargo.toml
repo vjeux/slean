@@ -24,6 +24,7 @@ slean-sat-lean = { path = "../slean-sat-lean" }
 slean-leanobj = { path = "../slean-leanobj" }
 
 [dev-dependencies]
+slean-test-env = { path = "../../engines/slean-test-env" }
 # The runtime's C ABI, so the unit-test binary links without Lean's libraries (as slean-compiler's
 # does).
 slean-rt-core = { path = "../../engines/slean-rt-core", features = ["abi"] }

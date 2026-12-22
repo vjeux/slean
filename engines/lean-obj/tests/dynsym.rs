@@ -63,8 +63,9 @@ fn an_opened_object_s_table_agrees_with_dlsym() {
     unsafe extern "C" {
         fn dlopen(file: *const std::ffi::c_char, mode: std::ffi::c_int) -> *mut std::ffi::c_void;
     }
-    let Ok(libm) = std::fs::canonicalize("/lib64/libm.so.6") else {
-        eprintln!("skipped: no /lib64/libm.so.6");
+    let libm = "/lib64/libm.so.6";
+    let found = std::fs::canonicalize(libm).map_err(|e| format!("{libm}: {e}"));
+    let Some(libm) = slean_test_env::need("glibc's libm", found) else {
         return;
     };
     // RTLD_NOW | RTLD_GLOBAL: its symbols are the process's, as an ahead-of-time library's are

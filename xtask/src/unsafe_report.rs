@@ -292,6 +292,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-rt-static",
     // perf-sat: the adversarial suites of the untrusted-input readers (spec 003 FR18).
     "slean-fuzz",
+    // oracle: what tests need beside the tree (spec 004 FR71): paths and processes only.
+    "slean-test-env",
     // Lean's frontend, its tools and the C++ functions ported (Dec 19, vjeux through the
     // coordinator): the shell's C entry is slean-rt's `startup::lean_main_args`.
     "slean-frontend",

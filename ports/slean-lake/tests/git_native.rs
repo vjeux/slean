@@ -154,9 +154,7 @@ fn head_is_what_git_prints() {
     let r = std::env::temp_dir().join(format!("slean-git-native-real-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&r);
     std::fs::create_dir_all(&r).unwrap();
-    if git(&r, &["init", "-q"]).is_none() {
-        return;
-    }
+    git(&r, &["init", "-q"]).expect("git init");
     let rev = |r: &Path| git(r, &["rev-parse", "--verify", "--end-of-options", "HEAD"]);
     write(&r.join("a.txt"), "a\n");
     git(&r, &["add", "a.txt"]).unwrap();
@@ -215,9 +213,7 @@ fn remote_url_is_what_git_prints() {
     let _ = std::fs::remove_dir_all(&root);
     let repo = root.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
-    if git(&repo, &["init", "-q"]).is_none() {
-        return;
-    }
+    git(&repo, &["init", "-q"]).expect("git init");
     let base_config = std::fs::read_to_string(repo.join(".git/config")).unwrap();
     let (system, global) = (root.join("system.cfg"), root.join("conf/global.cfg"));
     let files = git_native::ConfigFiles {

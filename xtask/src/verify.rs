@@ -564,6 +564,8 @@ fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
         // spec 004 FR69: the suites never see the relay to the real repository.
         .env_remove("SLEAN_GIT_RELAY")
         .env_remove("SLEAN_GIT_RELAY_REPO")
+        // spec 004 FR71: a suite whose tests may skip proves nothing.
+        .env_remove(slean_test_env::MAY_SKIP)
         .status()
         .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
     if st.success() {

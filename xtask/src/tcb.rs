@@ -57,7 +57,7 @@ fn lean_sources(root: &Path) -> Result<(), String> {
 }
 
 /// `cargo test` of `crates` in `limit` (after [`toolchain`]): how many tests passed, or why not: one
-/// that failed, one that skipped itself, or none run.
+/// that failed (one that does not find what it needs does, spec 004 FR71), or none run.
 pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<String, String> {
     let mut args = vec!["test", "--no-fail-fast"];
     for c in crates {
@@ -73,6 +73,9 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<Str
         cargo_command(root)
             .args(&args)
             .env("LEAN_SYSROOT", crate::util::lean_sysroot()?)
+            // A test that does not find what it needs fails (spec 004 FR71), whatever the caller
+            // exported.
+            .env_remove(slean_test_env::MAY_SKIP)
             .stdout(out)
             .stderr(err),
         limit,
@@ -100,19 +103,6 @@ fn verdict(output: &str, succeeded: bool) -> Result<String, String> {
             )
         });
     }
-    let mut skips: Vec<&str> = output
-        .lines()
-        .filter(|l| l.contains("skipped: no ") || l.trim_end().ends_with(": skipped"))
-        .collect();
-    if !skips.is_empty() {
-        let n = skips.len();
-        skips.sort_unstable();
-        skips.dedup();
-        return Err(format!(
-            "{n} of the trusted crates' tests skipped themselves, which cargo counts as passed:\n  {}",
-            skips.join("\n  ")
-        ));
-    }
     let passed: u64 = output
         .lines()
         .filter_map(|l| l.strip_prefix("test result: ok. "))
@@ -121,7 +111,7 @@ fn verdict(output: &str, succeeded: bool) -> Result<String, String> {
     if passed == 0 {
         return Err("no test of the trusted crates ran".into());
     }
-    Ok(format!("{passed} tests passed, none skipped"))
+    Ok(format!("{passed} tests passed"))
 }
 
 /// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std` (of Mathlib too with
@@ -312,25 +302,62 @@ mod tests {
     use std::process::Command;
     use std::time::{Duration, Instant};
 
-    /// spec 004 FR66: a trusted crate's test stops the push when it fails, when it skipped itself
-    /// (cargo says it passed) and when none ran; a run where every test did its work passes, with
-    /// its count (positive control).
+    /// spec 004 FR66: a trusted crate's failed test stops the push, and so does a run of none; a run
+    /// where every test did its work passes, with its count (positive control).
     #[test]
-    fn a_skipped_kernel_test_stops_the_push() {
+    fn a_failed_kernel_test_stops_the_push() {
         let ok = "running 2 tests\ntest a ... ok\ntest b ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored\ntest result: ok. 40 passed; 0 failed; 0 ignored\n";
-        assert_eq!(verdict(ok, true).unwrap(), "42 tests passed, none skipped");
-        for skip in [
-            "skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)",
-            "test b ... skipped: no /x/target/lean4/tests/elab/a.lean",
-            "LEAN_SYSROOT unset: skipped",
-        ] {
-            let e = verdict(&format!("{skip}\n{skip}\n{ok}"), true).unwrap_err();
-            assert!(e.starts_with("2 of") && e.contains(skip), "{e}");
-        }
+        assert_eq!(verdict(ok, true).unwrap(), "42 tests passed");
         let e = verdict("test a ... FAILED\ntest result: FAILED. 1 passed\n", false).unwrap_err();
         assert!(e.contains("test a ... FAILED"), "{e}");
         assert!(verdict("error: could not compile", false).is_err());
         assert!(verdict("test result: ok. 0 passed; 0 failed\n", true).is_err());
+    }
+
+    /// spec 004 FR71: no test skips itself: in every crate's sources, one that lacks what it needs
+    /// asks slean-test-env, which fails it (positive control: the ways tests did it are found).
+    #[test]
+    fn no_test_skips_itself() {
+        let skips = |text: &str| -> Vec<usize> {
+            text.lines()
+                .enumerate()
+                .filter(|(_, l)| {
+                    let l = l.trim_start();
+                    !l.starts_with("//")
+                        && l.contains("println!(")
+                        && ["\"skipped", ": skipped\"", "\"skipping test"]
+                            .iter()
+                            .any(|s| l.contains(s))
+                })
+                .map(|(i, _)| i + 1)
+                .collect()
+        };
+        let ways = "eprintln!(\"skipped: no Lean\");\n// eprintln!(\"skipped\");\n    eprintln!(\"LEAN_SYSROOT unset: skipped\");\nprintln!(\"ok\");";
+        assert_eq!(skips(ways), [1, 3]);
+        let root = crate::util::repo_root();
+        let mut files = Vec::new();
+        crate::util::walk_crates(&root, &mut files);
+        crate::util::walk(&root.join("xtask"), &mut files);
+        let mut found = Vec::new();
+        let mut read = 0;
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+        {
+            let rel = f.strip_prefix(&root).unwrap();
+            if rel.starts_with("engines/slean-test-env") || rel.ends_with("xtask/src/tcb.rs") {
+                continue;
+            }
+            read += 1;
+            for line in skips(&std::fs::read_to_string(f).unwrap()) {
+                found.push(format!("{}:{line}", rel.display()));
+            }
+        }
+        assert!(read > 500, "{read} files read");
+        assert!(
+            found.is_empty(),
+            "these skip themselves (spec 004 FR71): {found:?}"
+        );
     }
 
     /// spec 004 FR66: a kernel that does not finish an export stops the push at the limit instead of

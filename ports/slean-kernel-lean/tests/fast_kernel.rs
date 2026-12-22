@@ -1,12 +1,11 @@
 //! The fast kernel on `addDecl` (spec 014 FR15), through the toolchain's `lean`
-//! (`cargo xtask slean`); skipped, with a note, when the toolchain is not built.
+//! (`cargo xtask slean`, spec 004 FR71).
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn lean() -> Option<PathBuf> {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/slean-toolchain/bin/lean");
-    p.exists().then_some(p)
+    slean_test_env::slean_toolchain().map(|t| t.join("bin/lean"))
 }
 
 const ADD_DECL: &str = "fast_kernel_add_decl.lean";
@@ -43,10 +42,7 @@ const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 /// an hour for the 33 M bits of Mathlib's `norm_num` on `2 ^ 2 ^ 25 % (2 ^ 25 - 1)`).
 #[test]
 fn a_big_numeral_is_decoded_in_linear_time() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log =
         std::env::temp_dir().join(format!("slean-fast-kernel-big-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
@@ -89,10 +85,7 @@ fn a_big_numeral_is_decoded_in_linear_time() {
 /// naming the declaration, and so `boom` is not proved.
 #[test]
 fn a_negative_natural_number_literal_is_refused() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let out = run(&lean, NEGATIVE_LITERAL, &[]);
     assert!(!out.contains("disagreement"), "{out}");
     assert!(out.contains("slean-kernel cannot check 'badNat'"), "{out}");
@@ -115,10 +108,7 @@ fn the_references_output(file: &str) -> Option<String> {
 /// to `False`): a declaration of such a name is refused, with an error naming it.
 #[test]
 fn a_name_number_past_a_machine_word_is_refused() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let out = run(&lean, BIG_NAME_NUMBER, &[]);
     assert!(
         out.contains("slean-kernel cannot check 'foo.18446744073709551616'"),
@@ -132,9 +122,7 @@ fn a_name_number_past_a_machine_word_is_refused() {
 /// decides: every constructor's number decodes back to it, and a wrong number is refused.
 #[test]
 fn a_recursion_on_a_type_of_many_constructors_is_the_references() {
-    if the_references_output(WIDE_RECURSOR).is_none() {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-    }
+    the_references_output(WIDE_RECURSOR);
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a mutual block whose member's type names
@@ -145,7 +133,6 @@ fn a_recursion_on_a_type_of_many_constructors_is_the_references() {
 #[test]
 fn a_mutual_block_and_a_partial_definition_are_the_references() {
     let Some(out) = the_references_output(MUTUAL_BLOCK) else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
     assert!(out.contains("block rejected"), "{out}");
@@ -157,10 +144,7 @@ fn a_mutual_block_and_a_partial_definition_are_the_references() {
 /// tests some 8,300), with the reference's outcome.
 #[test]
 fn unsafe_and_partial_declarations_are_the_fast_kernels() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-unsafe-{}.log",
         std::process::id()
@@ -189,10 +173,7 @@ fn unsafe_and_partial_declarations_are_the_fast_kernels() {
 /// (none left to the reference: Lean's library adds some 2,300), with the reference's outcome.
 #[test]
 fn unchecked_inductive_blocks_are_the_fast_kernels() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-unchecked-{}.log",
         std::process::id()
@@ -225,10 +206,7 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
 /// the context included; none it cannot answer (the census).
 #[test]
 fn kernel_queries_are_the_fast_kernels() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let tmp = |what: &str| {
         std::env::temp_dir().join(format!(
             "slean-fast-kernel-{what}-{}.log",
@@ -265,10 +243,7 @@ fn kernel_queries_are_the_fast_kernels() {
 /// the exception's kind (Lean v4.37's tests/elab/12520_1).
 #[test]
 fn rejections_are_reported_by_the_check_that_decides() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let tmp = |what: &str| {
         std::env::temp_dir().join(format!(
             "slean-fast-kernel-{what}-{}.log",
@@ -333,7 +308,6 @@ fn verdicts(out: &str) -> String {
 #[test]
 fn an_environment_of_other_imports_starts_afresh() {
     let Some(out) = the_references_output(OTHER_IMPORTS) else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
     assert!(out.contains("rejected"), "{out}");
@@ -347,10 +321,7 @@ fn an_environment_of_other_imports_starts_afresh() {
 /// `Bool.true.{0}` for `Bool.true.{1}`, which proves `False`; leanchecker's kernel refuses it.
 #[test]
 fn a_bool_true_with_levels_is_not_bool_true() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let checker = lean.with_file_name("leanchecker");
     let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
     let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
@@ -376,10 +347,7 @@ fn a_bool_true_with_levels_is_not_bool_true() {
 /// LeanExport reader's Lean objects: 1,795 s for the arena's 244 tests against 38 s now.
 #[test]
 fn leanchecker_checks_an_export_on_the_fast_kernel() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let checker = lean.with_file_name("leanchecker");
     // Axioms `T : Prop` and `t : T`, and a theorem `th : T` whose value is `t` (accepted) or `T`
     // (of type `Prop`: rejected).
@@ -443,10 +411,7 @@ fn leanchecker_checks_an_export_on_the_fast_kernel() {
 /// (DIFFERENCES.md, terms slean's kernel cannot hold).
 #[test]
 fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-anonymous-{}.log",
         std::process::id()
@@ -478,7 +443,6 @@ fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
 #[test]
 fn literals_below_two_to_the_sixty_four_are_small() {
     let Some(out) = the_references_output(WORD_LITERALS) else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
     assert!(!out.contains("error"), "{out}");
@@ -490,10 +454,7 @@ fn literals_below_two_to_the_sixty_four_are_small() {
 /// accept both.
 #[test]
 fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-values-{}.log",
         std::process::id()
@@ -535,10 +496,7 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
 /// (it held each theorem's list too, for the rest of the process).
 #[test]
 fn a_checks_own_terms_go_with_it() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log =
         std::env::temp_dir().join(format!("slean-fast-kernel-own-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
@@ -695,19 +653,14 @@ fn run_path_with(
 /// spec 014 FR15: a mutual block that declares a name twice is the reference kernel's to reject
 /// (`add_mutual`'s duplicate check, with its message): with the fast kernel deciding, Lean's test
 /// gives the reference's output (it was accepted, and Lean's `AsyncConsts.add` panicked on the
-/// duplicate). Skipped when Lean's sources are not in `target/lean4`.
+/// duplicate).
 #[test]
 fn a_block_that_declares_a_name_twice_is_the_references() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+    let Some(lean) = lean() else { return };
+    let Some(sources) = slean_test_env::lean_sources() else {
         return;
     };
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/lean4/tests/elab/kernelMutualDupName.lean");
-    if !path.exists() {
-        eprintln!("skipped: no {}", path.display());
-        return;
-    }
+    let path = sources.join("tests/elab/kernelMutualDupName.lean");
     let reference = lean_test_expected(&path);
     // Every `#guard_msgs` of the test passes: nothing is printed.
     assert!(reference.trim().is_empty(), "{reference}");
@@ -722,20 +675,16 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
 /// an unknown `RingHom.toFun`). Skipped when Lean's sources are not in `target/lean4`.
 #[test]
 fn structures_over_the_files_own_constants_are_not_rejected() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+    let Some(lean) = lean() else { return };
+    let Some(sources) = slean_test_env::lean_sources() else {
         return;
     };
-    let tests = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/lean4/tests/elab");
+    let tests = sources.join("tests/elab");
     for file in [
         "6123_cat_adjunction.lean",
         "projWithNestedIrrelevantFields.lean",
     ] {
         let path = tests.join(file);
-        if !path.exists() {
-            eprintln!("skipped: no {}", path.display());
-            continue;
-        }
         let reference = lean_test_expected(&path);
         for par in ["1", "0"] {
             let log = std::env::temp_dir().join(format!(
@@ -792,10 +741,7 @@ fn kernel_errors(out: &str) -> Vec<String> {
 /// Lean's.
 #[test]
 fn the_fast_kernel_checks_add_decl() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!("slean-fast-kernel-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
     let out = run(
@@ -839,10 +785,7 @@ fn the_fast_kernel_checks_add_decl() {
 /// `Nat.gcd`'s value, transitively, reaches well-founded recursion and `Nat.mod`'s.
 #[test]
 fn a_check_loads_only_the_constants_it_needs() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log =
         std::env::temp_dir().join(format!("slean-fast-kernel-lazy-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
@@ -885,10 +828,7 @@ fn a_check_loads_only_the_constants_it_needs() {
 /// accepted.
 #[test]
 fn the_fast_kernel_declares_the_quotient_package() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log =
         std::env::temp_dir().join(format!("slean-fast-kernel-quot-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
@@ -922,15 +862,8 @@ fn the_fast_kernel_declares_the_quotient_package() {
 /// in the cache's drop (a release read an object in an unmapped region).
 #[test]
 fn the_fast_kernel_forgets_freed_regions() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let checker = lean.with_file_name("leanchecker");
-    if !checker.exists() {
-        eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
-        return;
-    }
     // Lean v4.36.0's leanchecker finds its library by running `lean --print-prefix`
     // (`findSysroot`): the toolchain's `lean` goes first on PATH.
     let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
@@ -960,10 +893,7 @@ fn the_fast_kernel_forgets_freed_regions() {
 /// (`fib_small`). The two kernels count other steps (FR39); these are far on either side.
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-heartbeats-{}.log",
         std::process::id()
@@ -989,10 +919,7 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
 /// undecided.
 #[test]
 fn diagnostics_count_the_kernel_s_unfoldings() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-diagnostics-{}.log",
         std::process::id()
@@ -1031,10 +958,7 @@ fn diagnostics_count_the_kernel_s_unfoldings() {
 /// hold).
 #[test]
 fn projection_indices_past_32_bits_are_invalid_projections() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-big-projections-{}.log",
         std::process::id()
@@ -1076,10 +1000,7 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
 /// exception, its terms included: the reference's diagnostics.
 #[test]
 fn an_inductive_blocks_rejection_is_the_deciding_checks() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-exception-env-{}.log",
         std::process::id()
@@ -1104,10 +1025,7 @@ fn an_inductive_blocks_rejection_is_the_deciding_checks() {
 /// word is given back: the reference's output, and no query left to it.
 #[test]
 fn numerals_are_bounded_as_lean_bounds_them() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-nat-size-{}.log",
         std::process::id()
@@ -1145,10 +1063,7 @@ fn numerals_are_bounded_as_lean_bounds_them() {
 /// leaves the default, a negative number wraps around. Stock Lean v4.36.0's output under each value.
 #[test]
 fn small_numerals_are_bounded_as_lean_bounds_them() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let refused = expected(NAT_TINY);
     assert_eq!(refused.lines().count(), 5, "{refused}");
     for (value, out) in [
@@ -1170,10 +1085,7 @@ fn small_numerals_are_bounded_as_lean_bounds_them() {
 /// tests/elab/kernelMaxRecDepth), from the evaluation-based kernel's check: none left to another.
 #[test]
 fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-depth-{}.log",
         std::process::id()
@@ -1209,10 +1121,7 @@ fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
 /// under one of the other kind, going on to the end took 90 s and 12 GB, Lean's kernel 14 s.
 #[test]
 fn deep_recursion_is_counted_as_lean_counts_it() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     assert_eq!(
         run_within(&lean, DEPTH_COUNT, 120, 10),
         expected(DEPTH_COUNT)
@@ -1226,10 +1135,7 @@ fn deep_recursion_is_counted_as_lean_counts_it() {
 /// term) is reported beside an earlier error's `sorry`, as Lean reports it (`refusedBesideSorry`).
 #[test]
 fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let log = std::env::temp_dir().join(format!(
         "slean-fast-kernel-sorry-{}.log",
         std::process::id()
@@ -1264,10 +1170,7 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
 /// printed only the header line (`(kernel) application type mismatch`).
 #[test]
 fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let expected = expected(INNER_EXCEPTIONS);
     assert_eq!(run(&lean, INNER_EXCEPTIONS, &[]), expected);
     assert_eq!(
@@ -1305,10 +1208,7 @@ fn conversion_verdict(lean: &PathBuf, name: &str, label: &str) -> String {
 /// verdicts are stock Lean's, what it accepts and what it rejects alike.
 #[test]
 fn conversion_verdicts_are_lean_s() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let mut differs = String::new();
     let mut seen = 0;
     for name in CONVERSIONS {
@@ -1335,10 +1235,7 @@ fn conversion_verdicts_are_lean_s() {
 
 /// `lean`'s verdicts on `conversion_<name>.lean` are Lean's.
 fn verdicts_are_lean_s(name: &str) {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let file = format!("conversion_{name}.lean");
     assert_eq!(run(&lean, &file, &[]), expected(&file), "{file}");
 }
@@ -1422,10 +1319,7 @@ fn a_definition_means_the_same_however_often_it_unfolds() {
 /// made under `eagerReduce`, is rejected.
 #[test]
 fn a_pair_found_equal_answers_under_eager_reduce() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let verdict = |label| conversion_verdict(&lean, "projections", label);
     assert_eq!(verdict("plain_then_eager"), "accept");
     assert_eq!(verdict("eager_then_plain"), "reject");
@@ -1437,10 +1331,7 @@ fn a_pair_found_equal_answers_under_eager_reduce() {
 /// arguments), where the same definition of regular hints is equal by them.
 #[test]
 fn the_arguments_of_a_head_of_opaque_hints_are_not_compared_first() {
-    let Some(lean) = lean() else {
-        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
-        return;
-    };
+    let Some(lean) = lean() else { return };
     let verdict = |label| conversion_verdict(&lean, "recursors", label);
     assert_eq!(verdict("same_opaque_hints"), "reject");
     assert_eq!(verdict("same_regular_def"), "accept");

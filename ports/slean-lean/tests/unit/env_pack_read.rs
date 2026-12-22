@@ -39,20 +39,18 @@ fn prelude_pack(dir: &Path, with: (&str, &str)) -> Option<PathBuf> {
 
 /// [`core_pack`] of the core modules `modules` (dotted name, path).
 fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
-    let lib = std::env::var_os("LEAN_SYSROOT")
-        .map(|p| PathBuf::from(p).join("lib/lean"))
-        .filter(|l| l.join("Init/Prelude.olean").is_file())?;
+    let lib = slean_test_env::stock_lean()?.join("lib/lean");
     let mut packs = Vec::new();
     for &(m, rel) in modules {
         let olean = lib.join(format!("{rel}.olean"));
-        let img = slean_olean::image::Image::open_module(&olean).ok()?;
+        let img = slean_olean::image::Image::open_module(&olean).unwrap();
         let sig = olean.with_extension("ir.sig");
         let ir = sig.is_file().then(|| {
             slean_olean::image::Image::open_chain(&[sig.clone(), olean.with_extension("ir")])
                 .expect("its IR parts")
         });
-        let p = slean_pack::adapter::module_pack(m, &img, ir.as_ref(), Vec::new()).ok()?;
-        packs.push(slean_pack::raw::Pack::open(Arc::new(p)).ok()?);
+        let p = slean_pack::adapter::module_pack(m, &img, ir.as_ref(), Vec::new()).unwrap();
+        packs.push(slean_pack::raw::Pack::open(Arc::new(p)).unwrap());
     }
     let refs: Vec<&slean_pack::raw::Pack> = packs.iter().collect();
     let raw = slean_pack::merge::package(&refs).ok()?;
@@ -64,17 +62,15 @@ fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
 /// Module `m`'s own pack (`rel.slean` in `dir`), from stock Lean's core files (`LEAN_SYSROOT`'s):
 /// an edited module of the package pack [`core_pack`] writes; `None` without a stock Lean.
 fn own_pack(dir: &Path, m: &str, rel: &str) -> Option<PathBuf> {
-    let lib = std::env::var_os("LEAN_SYSROOT")
-        .map(|p| PathBuf::from(p).join("lib/lean"))
-        .filter(|l| l.join("Init/Prelude.olean").is_file())?;
+    let lib = slean_test_env::stock_lean()?.join("lib/lean");
     let olean = lib.join(format!("{rel}.olean"));
-    let img = slean_olean::image::Image::open_module(&olean).ok()?;
-    let bytes = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).ok()?;
+    let img = slean_olean::image::Image::open_module(&olean).unwrap();
+    let bytes = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).unwrap();
     let path = dir.join(format!("{rel}.slean"));
-    std::fs::create_dir_all(path.parent()?).ok()?;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes).ok()?;
-    std::fs::rename(&tmp, &path).ok()?;
+    std::fs::write(&tmp, bytes).unwrap();
+    std::fs::rename(&tmp, &path).unwrap();
     Some(path)
 }
 
@@ -89,7 +85,6 @@ fn an_own_pack_overrides_the_package_pack() {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let Some(core) = core_pack(&dir) else {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
             return;
         };
         let (coe, prelude) = (dir.join("Init/Coe.olean"), dir.join("Init/Prelude.olean"));
@@ -170,7 +165,6 @@ fn a_module_pack_compacted_away_mid_import_is_read_from_its_package_pack() {
         // (a module pack no other test builds: none of its parts is kept in memory already, which
         // the read would take without opening the file)
         let Some(own) = own_pack(&dir, "Init.Prelude", "Init/Prelude") else {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
             return;
         };
         let prelude = fp(&dir.join("Init/Prelude.olean"));
@@ -217,7 +211,6 @@ fn a_setup_named_module_pack_compacted_away_is_read_from_its_package_pack() {
         std::fs::create_dir_all(dir.join("next")).unwrap();
         // (a module pack whose parts no test keeps: [`a_module_pack_compacted_away_mid_import_is_read_from_its_package_pack`])
         let Some(own) = own_pack(&dir, "Init.Prelude", "Init/Prelude") else {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
             return;
         };
         slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
@@ -247,7 +240,6 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let Some(core) = core_pack(&dir) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     assert!(is_package_pack(&core));
@@ -303,7 +295,6 @@ fn a_by_itself_import_lets_go_of_its_packs() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     if core_pack(&dir).is_none() {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     }
     let parts = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), false, 3)
@@ -328,7 +319,6 @@ fn a_package_pack_is_opened_once_per_file() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("other")).unwrap();
     let Some(core) = core_pack(&dir) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     slean_lean::env::pack_read::release_open();
@@ -363,7 +353,6 @@ fn a_package_pack_s_parts_are_found_through_any_link() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("other")).unwrap();
     let Some(core) = core_pack(&dir) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     std::fs::hard_link(&core, dir.join("other").join(slean_pack::install::CORE)).unwrap();
@@ -398,7 +387,6 @@ fn a_module_s_own_pack_is_read_only_up_to_the_part_read() {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         if own_pack(&dir, "Init.Coe", "Init/Coe").is_none() {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
             return;
         }
         let coe = fp(&dir.join("Init/Coe.olean"));
@@ -437,7 +425,6 @@ fn a_module_s_private_part_is_built_only_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     if core_pack(&dir).is_none() {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     }
     let read = |n: usize| {
@@ -488,7 +475,6 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
             ("Init.Notation", "Init/Notation"),
         ],
     ) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     let coe = name("Init.Coe");
@@ -552,16 +538,12 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     if prelude_pack(&dir, ("Init.SizeOf", "Init/SizeOf")).is_none() {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     }
     let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
         .expect("the pack holds it")
         .expect("its IR parts");
-    let Some(last) = ir.iter().last() else {
-        eprintln!("skipped: no IR parts in the stock toolchain");
-        return;
-    };
+    let last = ir.iter().last().expect("stock Lean's IR parts");
     let markers: Vec<_> = last
         .fst()
         .entries()
@@ -588,7 +570,6 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let Some(own) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     let olean = fp(&dir.join("Init/Coe.olean"));
@@ -655,7 +636,6 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
         Some(Vec::from_iter(numbers))
     };
     let Some(a) = numbers("a", &two) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     assert_eq!(a.len(), 1, "one pack: {a:?}");
@@ -685,16 +665,12 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     if prelude_pack(&dir, ("Init.Tactics", "Init/Tactics")).is_none() {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     }
     let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
         .expect("the pack holds it")
         .expect("its IR parts");
-    let Some(last) = ir.iter().last() else {
-        eprintln!("skipped: no IR parts in the stock toolchain");
-        return;
-    };
+    let last = ir.iter().last().expect("stock Lean's IR parts");
     let marker = last
         .fst()
         .entries()
@@ -776,16 +752,12 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let Some(pack) = prelude_pack(&dir, ("Init.Core", "Init/Core")) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
         .expect("the pack holds it")
         .expect("its IR parts");
-    let Some(last) = ir.iter().last() else {
-        eprintln!("skipped: no IR parts in the stock toolchain");
-        return;
-    };
+    let last = ir.iter().last().expect("stock Lean's IR parts");
     let marker = last
         .fst()
         .entries()
@@ -942,7 +914,6 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let Some(pack) = core_pack(&root) else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
     // The pack twice, each under a content id of its own (the header's bytes 48..80): a process
@@ -973,13 +944,10 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
 fn a_pickle_is_a_module_pack_read_back() {
     use lean_types::ProdApi as _;
     use lean_types::lean::environment::ModuleDataApi as _;
-    let Some(lib) = std::env::var_os("LEAN_SYSROOT")
-        .map(|p| PathBuf::from(p).join("lib/lean"))
-        .filter(|l| l.join("Init/Coe.olean").is_file())
-    else {
-        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+    let Some(stock) = slean_test_env::stock_lean() else {
         return;
     };
+    let lib = stock.join("lib/lean");
     let dir = std::env::temp_dir().join(format!("slean-pickle-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

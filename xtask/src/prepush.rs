@@ -45,7 +45,11 @@ fn cargo(args: &[&str]) -> Result<(), String> {
     let budget =
         std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
     let status = crate::lander::wait_with_budget(
-        Command::new(&cargo).args(args).current_dir(repo_root()),
+        Command::new(&cargo)
+            .args(args)
+            .current_dir(repo_root())
+            // spec 004 FR71: a test that lacks what it needs fails.
+            .env_remove(slean_test_env::MAY_SKIP),
         budget,
     )
     .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;

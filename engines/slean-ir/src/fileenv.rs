@@ -1369,7 +1369,7 @@ mod tests {
     fn kernel_types_give_facts_from_oleans_and_packs() {
         use crate::facts::ValFact;
         use crate::jit::JitEnv as _;
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let lib = sysroot.join("lib").join("lean");
@@ -1472,7 +1472,7 @@ mod tests {
     /// ahead-of-time libraries kept the code from before the edit, Dec 21.)
     #[test]
     fn a_module_built_since_its_package_s_pack_is_its_own() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let lib = sysroot.join("lib").join("lean");
@@ -1505,13 +1505,10 @@ mod tests {
     /// again.
     #[test]
     fn open_environments_share_their_modules_images() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let lib = sysroot.join("lib").join("lean");
-        if !lib.join("Init").join("Prelude.ir").is_file() {
-            return;
-        }
         let d = std::env::temp_dir().join(format!("slean-shared-image-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("Init")).unwrap();

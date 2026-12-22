@@ -2178,8 +2178,8 @@ mod native_object_shortcut_tests {
     #[test]
     fn an_opened_object_s_symbols_are_still_found() {
         let libm = std::path::Path::new("/lib64/libm.so.6");
-        if !libm.exists() {
-            eprintln!("skipped: no /lib64/libm.so.6");
+        let found = std::fs::metadata(libm).map_err(|e| format!("{}: {e}", libm.display()));
+        if slean_test_env::need("glibc's libm", found).is_none() {
             return;
         }
         if !super::in_its_own_process(

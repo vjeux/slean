@@ -767,7 +767,7 @@ mod tests {
     /// its `@[export]` ones.
     #[test]
     fn only_modules_with_initializers_are_compiled_whole() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let search = vec![sysroot.join("lib").join("lean")];

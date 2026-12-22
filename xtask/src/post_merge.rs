@@ -3104,7 +3104,7 @@ mod tests {
         let mut parts = [
             (
                 "the trusted crates' tests",
-                Ok("900 tests passed, none skipped".to_string()),
+                Ok("900 tests passed".to_string()),
             ),
             ("soundness-corpus", Ok("OK".to_string())),
             ("soundness-fuzz", Ok("OK".to_string())),

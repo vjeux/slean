@@ -1742,12 +1742,10 @@ mod seen_versions_tests {
     /// reading adds to, and adds to the third.
     #[test]
     fn versions_are_asked_for_beside_an_import() {
-        let lib =
-            std::env::var_os("LEAN_SYSROOT").map(|r| std::path::Path::new(&r).join("lib/lean"));
-        let Some(lib) = lib.filter(|l| l.join("Init/Prelude.olean").is_file()) else {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        let Some(stock) = slean_test_env::stock_lean() else {
             return;
         };
+        let lib = stock.join("lib/lean");
         let dir = std::env::temp_dir().join(format!("slean-seen-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let names = pack(&lib, &dir);

@@ -126,9 +126,15 @@ jobs:
       - run: cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS
         env:
           RUST_MIN_STACK: 16777216
+          SLEAN_TESTS_MAY_SKIP: "1"
       - run: cargo test $FRONTEND --no-fail-fast -- --exact $STOCK_LEAN_TESTS
+        env:
+          SLEAN_TESTS_MAY_SKIP: "1"
       # slean-rt with its C ABI defined (the allocator, bignum and string entry points).
       - run: cargo test -p slean-rt --features abi
+      # The tests that need stock Lean, Lean's sources or a slean toolchain, which this machine does
+      # not have (spec 004 FR71): their names and what each lacked.
+      - run: touch target/skipped-tests.txt && cat target/skipped-tests.txt && echo "$(wc -l < target/skipped-tests.txt) test(s) skipped"
       # specs/README.md "The check" (spec 004 FR10).
       - run: cargo xtask spec-check
       # Every SLEAN_* variable the crates name is one slean-config lists (spec 007 FR8).
@@ -195,8 +201,14 @@ jobs:
       - run: cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS $MACOS_TESTS
         env:
           RUST_MIN_STACK: 16777216
+          SLEAN_TESTS_MAY_SKIP: "1"
       - run: cargo test $FRONTEND --no-fail-fast -- --exact $STOCK_LEAN_TESTS $MACOS_TESTS
+        env:
+          SLEAN_TESTS_MAY_SKIP: "1"
       - run: cargo test -p slean-rt --features abi
+      # The tests that need stock Lean, Lean's sources or a slean toolchain, which this machine does
+      # not have (spec 004 FR71): their names and what each lacked.
+      - run: touch target/skipped-tests.txt && cat target/skipped-tests.txt && echo "$(wc -l < target/skipped-tests.txt) test(s) skipped"
       - if: always()
         run: df -h /
 

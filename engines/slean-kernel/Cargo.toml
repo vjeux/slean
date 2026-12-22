@@ -38,5 +38,6 @@ name = "slean-kcheck"
 path = "src/kcheck/main.rs"
 
 [dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }
 # slean-kcheck
 zstd = { workspace = true }

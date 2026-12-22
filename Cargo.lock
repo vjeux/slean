@@ -717,6 +717,7 @@ dependencies = [
  "slean-base",
  "slean-rt",
  "slean-rt-core",
+ "slean-test-env",
  "xxhash-rust",
 ]
 
@@ -1074,6 +1075,7 @@ dependencies = [
  "sha2",
  "slean-base",
  "slean-rt-core",
+ "slean-test-env",
  "windows-sys 0.61.2",
 ]
 
@@ -1138,6 +1140,7 @@ dependencies = [
  "slean-rt",
  "slean-sat-lean",
  "slean-term",
+ "slean-test-env",
 ]
 
 [[package]]
@@ -1153,6 +1156,7 @@ dependencies = [
  "slean-pack",
  "slean-rt",
  "slean-term",
+ "slean-test-env",
 ]
 
 [[package]]
@@ -1167,6 +1171,7 @@ dependencies = [
  "slean-rt-core",
  "slean-sat",
  "slean-sat-lean",
+ "slean-test-env",
 ]
 
 [[package]]
@@ -1197,6 +1202,7 @@ dependencies = [
  "slean-olean",
  "slean-pack",
  "slean-term",
+ "slean-test-env",
  "toml",
  "windows-sys 0.61.2",
 ]
@@ -1215,6 +1221,7 @@ dependencies = [
  "slean-olean",
  "slean-pack",
  "slean-rt",
+ "slean-test-env",
 ]
 
 [[package]]
@@ -1232,6 +1239,7 @@ dependencies = [
  "slean-pack",
  "slean-rt-core",
  "slean-term",
+ "slean-test-env",
  "smallvec",
  "zstd",
 ]
@@ -1253,6 +1261,7 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
+ "slean-test-env",
  "smallvec",
 ]
 
@@ -1315,6 +1324,7 @@ dependencies = [
  "slean-sat",
  "slean-sat-lean",
  "slean-term",
+ "slean-test-env",
  "smallvec",
 ]
 
@@ -1492,6 +1502,9 @@ dependencies = [
 [[package]]
 name = "slean-sat"
 version = "0.0.0"
+dependencies = [
+ "slean-test-env",
+]
 
 [[package]]
 name = "slean-sat-lean"
@@ -1519,6 +1532,14 @@ dependencies = [
  "hashbrown 0.17.2",
  "libc",
  "num-bigint",
+ "slean-base",
+]
+
+[[package]]
+name = "slean-test-env"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
  "slean-base",
 ]
 
@@ -1820,6 +1841,7 @@ dependencies = [
  "slean-pack",
  "slean-snapshot",
  "slean-term",
+ "slean-test-env",
  "syn",
  "tar",
  "wait4",
