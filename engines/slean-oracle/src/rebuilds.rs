@@ -847,7 +847,11 @@ impl Side<'_> {
             if exit == Exit::Code(0) {
                 passed.push(module);
             }
-            seen.see(&format!("leanchecker {of}"), Some(exit), out);
+            seen.see(
+                &format!("leanchecker {of}"),
+                Some(exit),
+                without_local_changes(&out),
+            );
             if let Some(paths) = &paths {
                 let spec = stock.spec(at, stock.bin.join("leanchecker"), &[module]);
                 let spec = spec.env("LEAN_PATH", paths);
@@ -869,10 +873,11 @@ impl Side<'_> {
             true => self.run(&format!("{n}-leanchecker"), &self.spec(at, lake, &passed))?,
             false => (Exit::Code(0), String::new()),
         };
+        // (stock Lean's own runs aren't Lake's, which says so of a package the scenario edits)
         seen.see(
             "leanchecker of those together",
             Some(together.0),
-            together.1,
+            without_local_changes(&together.1),
         );
         Ok(())
     }

@@ -782,7 +782,8 @@ fn root_on(sp: &List<FilePath>, m: &Name) -> Result<FilePath, IoError> {
 /// directories, each directory walked in turn (`walkDir`, entering every subdirectory). spec 017
 /// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
 /// to, the modules a directory holds natively: in its package packs and in their own `.slean`
-/// files (an `.olean` file of the same module listed once).
+/// files (an `.olean` file of the same module listed once), but for one that has no outputs, whose own
+/// `.slean` holds nothing (spec 017 DEC-12).
 #[lean_obj::lean_export("Lean.SearchPath.findAllWithExt", io, boxed)]
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
@@ -797,6 +798,7 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
     let native = ext.as_str() == "olean";
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
+    let mut without_outputs = std::collections::HashSet::new();
     for p in sp.iter() {
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
@@ -826,7 +828,11 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
                 if !(top && crate::env::pack_read::is_package_pack(file))
                     && let Some(stem) = s.strip_suffix(".slean")
                 {
-                    held.push(format!("{stem}.olean"));
+                    let olean = format!("{stem}.olean");
+                    match crate::env::pack_read::own_files(std::path::Path::new(&olean)) {
+                        slean_pack::held::Own::Apart => drop(without_outputs.insert(olean)),
+                        _ => held.push(olean),
+                    }
                 }
             }
         }
@@ -838,7 +844,7 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
             .collect();
         let mut seen = std::collections::HashSet::new();
         for h in held {
-            if !listed.contains(&h) && seen.insert(h.clone()) {
+            if !listed.contains(&h) && !without_outputs.contains(&h) && seen.insert(h.clone()) {
                 paths.push(fp(&h));
             }
         }

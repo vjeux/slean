@@ -263,7 +263,8 @@ fn a_setup_named_module_pack_compacted_away_is_read_from_its_package_pack() {
 /// spec 017 FR54: a directory's package pack holds its modules for every reader that asks for
 /// them by their `.olean` paths: they are listed as that directory's modules (the pack itself is
 /// none), found as the pack's (a module it lacks is not), and `lean --deps` names the pack, the
-/// file a `make` rule built from the list can see (spec 017 FR44).
+/// file a `make` rule built from the list can see (spec 017 FR44). One whose build failed is not listed
+/// (spec 017 DEC-12).
 #[test]
 fn a_package_pack_s_modules_are_its_directory_s() {
     let dir = std::env::temp_dir().join(format!("slean-pack-read-{}", std::process::id()));
@@ -298,20 +299,23 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     assert_eq!(named.to_string().as_str(), core.to_string_lossy());
     // `findAllWithExt sp "olean"`: the pack's modules at their `.olean` paths, the pack none.
     let sp = List::from_vec(vec![fp(&dir)]);
-    let found =
-        slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean")).unwrap();
-    let found: Vec<String> = found
-        .iter()
-        .map(|f| f.to_string().as_str().to_owned())
-        .collect();
-    assert!(
-        found.contains(&prelude.to_string_lossy().into_owned()),
-        "{found:?}"
-    );
-    assert!(
-        found.iter().all(|f| !f.ends_with("/core.olean")),
-        "{found:?}"
-    );
+    let listed = || -> Vec<String> {
+        let found =
+            slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean")).unwrap();
+        let mut found: Vec<String> = found
+            .iter()
+            .map(|f| f.to_string().as_str().to_owned())
+            .collect();
+        found.sort();
+        found
+    };
+    let at = |m: &str| dir.join(m).to_string_lossy().into_owned();
+    assert_eq!(listed(), [at("Init/Coe.olean"), at("Init/Prelude.olean")]);
+    // A module whose outputs Lake removed before a build that failed.
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    slean_pack::held::hide(&dir, "Init.Prelude").unwrap();
+    assert!(dir.join("Init/Prelude.slean").is_file());
+    assert_eq!(listed(), [at("Init/Coe.olean")]);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
