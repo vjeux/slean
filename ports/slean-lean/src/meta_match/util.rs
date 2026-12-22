@@ -46,7 +46,8 @@ pub fn nat(n: usize) -> Nat {
     Nat::small(n)
 }
 
-/// A `Nat` that is an index or a size (Lean's `Nat`s here are always small).
+/// A `Nat` as a count of arguments or a position among them: one that fits no machine word is past
+/// them all.
 pub fn small(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
