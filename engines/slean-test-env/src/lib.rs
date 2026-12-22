@@ -80,6 +80,9 @@ pub fn slean_toolchain() -> Option<PathBuf> {
     need("slean's toolchain of these sources", found.clone())
 }
 
+/// The variable that says where stock Lean's toolchain is.
+pub const STOCK_AT: &str = "LEAN_SYSROOT";
+
 /// Stock Lean's toolchain, of the version slean targets ([`stock_toolchain`]).
 pub fn stock_lean() -> Option<PathBuf> {
     need(&format!("stock Lean v{LEAN_VERSION}"), stock_toolchain())
@@ -90,7 +93,7 @@ pub fn stock_lean() -> Option<PathBuf> {
 pub fn stock_toolchain() -> Result<PathBuf, String> {
     static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     let found = FOUND.get_or_init(|| {
-        let dir = match std::env::var_os("LEAN_SYSROOT") {
+        let dir = match std::env::var_os(STOCK_AT) {
             Some(dir) => PathBuf::from(dir),
             None => elans(TOOLCHAIN)?,
         };

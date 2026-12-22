@@ -213,6 +213,14 @@ pub(crate) const TABLE: Table = &[
     ("upstream-audit", Tool),
 ];
 
+/// Whether `task` may compare slean with stock Lean: every one in [`TABLE`] that is no tool.
+pub(crate) fn compares(task: &str) -> bool {
+    let of = |row: &str| row.split(' ').next() == Some(task);
+    TABLE
+        .iter()
+        .any(|(row, runs)| of(row) && *runs != Tool && task != "slean")
+}
+
 /// What a cycle last found of a check [`run_due`] ran.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Ran {

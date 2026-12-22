@@ -293,6 +293,38 @@ fn before(task: &str, args: &[String], usage: &str) -> Option<Result<String, Str
     )))
 }
 
+/// spec 004 FR71: an error where `task` compares slean with stock Lean and one of the ways to say where that
+/// is, `LEAN_SYSROOT`, `--reference` or `--stock`, names slean's toolchain or another version's: asked before
+/// the task does anything, so that none can forget it, or find it out after an hour. (Each task still asks for
+/// itself where it looks for stock Lean, `slean_test_env::stock_toolchain`.)
+fn wrong_stock(task: &str, args: &[String], sysroot: Option<std::path::PathBuf>) -> Option<String> {
+    if !checks::compares(task) || args.iter().any(|a| a == "--allow-other-reference") {
+        return None;
+    }
+    let mut given: Vec<std::path::PathBuf> = sysroot.into_iter().collect();
+    let mut args = args.iter();
+    while let Some(a) = args.next() {
+        let (flag, value) = a
+            .split_once('=')
+            .map_or((a.as_str(), None), |(f, v)| (f, Some(v)));
+        if matches!(flag, "--reference" | "--stock" | "--reference-toolchain") {
+            let value = value.map(str::to_string).or_else(|| args.next().cloned());
+            given.extend(value.map(std::path::PathBuf::from));
+        }
+    }
+    // (a toolchain, or a program in its `bin`)
+    let toolchain = |p: std::path::PathBuf| match p.is_dir() {
+        true => p,
+        false => p
+            .parent()
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or(p),
+    };
+    let wrong = |p: std::path::PathBuf| slean_test_env::is_stock(&toolchain(p)).err();
+    given.into_iter().find_map(wrong)
+}
+
 /// `task`'s part of [`usage`]: the line that starts with its name and the deeper ones after it.
 fn section(usage: &str, task: &str) -> Option<String> {
     let heads = |l: &str| l.starts_with("  ") && !l[2..].starts_with(' ');
@@ -329,6 +361,11 @@ fn main() {
             }
         }
         return;
+    }
+    let sysroot = std::env::var_os(slean_test_env::STOCK_AT).map(std::path::PathBuf::from);
+    if let Some(e) = task.as_deref().and_then(|t| wrong_stock(t, &rest, sysroot)) {
+        eprintln!("error: {e}; nothing was run");
+        std::process::exit(2);
     }
     let args = rest.into_iter();
     let result = match task.as_deref() {
@@ -495,6 +532,71 @@ mod tests {
         let whole = before("env-check", &args(&["--help"]), &usage);
         assert!(whole.unwrap().unwrap().starts_with("usage: cargo xtask"));
         assert_eq!(before("oracle", &args(&["--help"]), &usage), None);
+    }
+
+    /// spec 004 FR71: every task that compares slean with stock Lean is refused another version's toolchain and
+    /// slean's, whichever way it is named, before it does anything; a tool and `spec-check`-like tasks with none
+    /// named go on (positive control: the stock toolchain is taken).
+    #[test]
+    #[cfg(unix)]
+    fn a_wrong_stock_lean_stops_every_check() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("slean-wrong-stock-{}", std::process::id()));
+        let toolchain = |name: &str, version: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let text =
+                format!("#!/bin/sh\n[ $1 = --version ] && echo \"Lean (version {version}, x)\"\n");
+            std::fs::write(bin.join("lean"), text).unwrap();
+            let mode = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(bin.join("lean"), mode).unwrap();
+            dir.join(name)
+        };
+        let (own, other) = (
+            toolchain("own", slean_base::lean_release::VERSION),
+            toolchain("other", "4.1.0"),
+        );
+        let program = |d: &std::path::Path| d.join("bin/lean").display().to_string();
+        let ways = |d: &std::path::Path| {
+            let of = |flag: &str, value: String| (vec![flag.to_string(), value], None);
+            [
+                (vec![], Some(d.to_path_buf())),
+                of("--reference", program(d)),
+                of("--stock", d.display().to_string()),
+                (vec![format!("--reference={}", program(d))], None),
+            ]
+        };
+        let mut asked = 0;
+        for (row, runs) in super::checks::TABLE {
+            let task = row.split(' ').next().unwrap();
+            if !super::checks::compares(task) {
+                assert!(
+                    matches!(runs, super::checks::Runs::Tool) || task == "slean",
+                    "{row}"
+                );
+                continue;
+            }
+            asked += 1;
+            for (args, sysroot) in ways(&other) {
+                let e = super::wrong_stock(task, &args, sysroot).unwrap_or_default();
+                assert!(e.contains("4.1.0"), "{task} {args:?}: {e}");
+            }
+            for (args, sysroot) in ways(&own) {
+                assert_eq!(
+                    super::wrong_stock(task, &args, sysroot),
+                    None,
+                    "{task} {args:?}"
+                );
+            }
+        }
+        assert!(asked > 60, "{asked} rows");
+        let any = ["--allow-other-reference".to_string()];
+        assert_eq!(
+            super::wrong_stock("oracle", &any, Some(other.clone())),
+            None
+        );
+        assert_eq!(super::wrong_stock("lander", &[], Some(other)), None);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 004 FR73: each task that pushes or runs suites has a usage saying what it does.
