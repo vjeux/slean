@@ -1083,66 +1083,6 @@ pub mod exports {
             super::get_char_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
     }
-<<<<<<< branch
-    pub fn get_string_value_q(e: &Expr) -> lean_types::Option<LString> {
-        opt(super::get_string_value_q(e))
-    }
-    /// `getInt8Value? e` (`Int8` is represented by its `UInt8` bits).
-    #[lean_obj::lean_export("Lean.Meta.getInt8Value?", boxed)]
-    pub fn get_int8_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u8>>> {
-        Ok(opt(
-            super::get_int8_value_q(m, &e)?.map(|v| lean_types::Boxed::new(v as u8))
-        ))
-    }
-    /// `getInt16Value? e` (`Int16` is represented by its `UInt16` bits).
-    #[lean_obj::lean_export("Lean.Meta.getInt16Value?", boxed)]
-    pub fn get_int16_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u16>>> {
-        Ok(opt(
-            super::get_int16_value_q(m, &e)?.map(|v| lean_types::Boxed::new(v as u16))
-        ))
-    }
-    /// `getInt32Value? e` (`Int32` is represented by its `UInt32` bits).
-    #[lean_obj::lean_export("Lean.Meta.getInt32Value?", boxed)]
-    pub fn get_int32_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
-        Ok(opt(
-            super::get_int32_value_q(m, &e)?.map(|v| lean_types::Boxed::new(v as u32))
-        ))
-    }
-    /// `getInt64Value? e` (`Int64` is represented by its `UInt64` bits).
-    #[lean_obj::lean_export("Lean.Meta.getInt64Value?", boxed)]
-    pub fn get_int64_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u64>>> {
-        Ok(opt(
-            super::get_int64_value_q(m, &e)?.map(|v| lean_types::Boxed::new(v as u64))
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Meta.floatLitValuesEq?", boxed)]
-    pub fn float_lit_values_eq_q(
-        m: &mut MetaM<'_>,
-        a: Expr,
-        b: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<bool>>> {
-        Ok(opt(
-            super::float_lit_values_eq_q(m, &a, &b)?.map(lean_types::Boxed::new)
-        ))
-    }
-||||||| base
-    pub fn get_string_value_q(e: &Expr) -> lean_types::Option<LString> {
-        opt(super::get_string_value_q(e))
-    }
-=======
->>>>>>> main
     #[lean_obj::lean_export("Lean.Meta.getUInt8Value?", boxed)]
     pub fn get_uint8_value_q(
         m: &mut MetaM<'_>,

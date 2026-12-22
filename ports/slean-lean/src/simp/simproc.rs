@@ -815,39 +815,9 @@ pub fn get_simproc_from_decl_impl(
     ))
 }
 
-<<<<<<< branch
-/// The export of `getSimprocFromDeclImpl` (its `ImportM` context).
-#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocFromDeclImpl", io, boxed)]
-pub fn entry_get_simproc_from_decl_impl(
-    decl_name: Name,
-    ctx: &lean_types::lean::environment::Context,
-) -> IoRes<Proc> {
-    use lean_types::lean::environment::ContextApi;
-    get_simproc_from_decl_impl(ctx.env(), ctx.opts(), &decl_name)
-}
-
 /// `Simprocs.add s declName post`: the procedure from the builtin table, else from the
 /// declaration, under the declaration's keys. A builtin simproc is missing from environments that
 /// do not import its module, so the table takes precedence.
-#[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.add", boxed)]
-||||||| base
-/// The export of `getSimprocFromDeclImpl` (its `ImportM` context).
-#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocFromDeclImpl", io, boxed)]
-pub fn entry_get_simproc_from_decl_impl(
-    decl_name: Name,
-    ctx: &lean_types::lean::environment::Context,
-) -> IoRes<Proc> {
-    use lean_types::lean::environment::ContextApi;
-    get_simproc_from_decl_impl(ctx.env(), ctx.opts(), &decl_name)
-}
-
-/// `Simprocs.add s declName post`: the procedure from the declaration (a builtin's registered one
-/// when that fails), under the declaration's keys.
-#[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.add", boxed)]
-=======
-/// `Simprocs.add s declName post`: the procedure from the declaration (a builtin's registered one
-/// when that fails), under the declaration's keys.
->>>>>>> main
 pub fn simprocs_add(
     c: &mut lean_types::monad::CoreM<'_>,
     s: Simprocs,

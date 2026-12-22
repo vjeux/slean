@@ -711,7 +711,7 @@ fn engine_cache<C: ArenaCtx>(
 use crate::defeq::LB;
 
 /// `isAlwaysZero u`
-fn is_always_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
+pub(crate) fn is_always_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
     use slean_term::LevelView as L;
     match chk.st.level_view(u) {
         L::Zero => true,

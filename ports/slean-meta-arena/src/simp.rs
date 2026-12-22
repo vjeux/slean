@@ -667,7 +667,7 @@ pub struct Res {
 }
 
 impl Res {
-    fn of(e: ExprId) -> Res {
+    pub(crate) fn of(e: ExprId) -> Res {
         Res {
             expr: e,
             proof: None,
@@ -928,7 +928,10 @@ fn is_app_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, c: &'static str) 
 }
 
 /// `e.eq?`: `@Eq α a b`'s `(α, a, b)`.
-fn eq_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, ExprId, ExprId)> {
+pub(crate) fn eq_q<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+) -> Option<(ExprId, ExprId, ExprId)> {
     if !is_app_of_arity(chk, e, "Eq", 3) {
         return None;
     }
@@ -1153,13 +1156,8 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         return Ok(Res::of(dsimp(chk, s, e)?));
     }
     if crate::infer::is_prop(chk, d)? {
-        let mut rd = simp(chk, s, d)?;
-        // Lean v4.37.0 (`Simp/Main.lean:377`): drop a proof of `d = d` so `h₁.substr a` does not
-        // survive inside proof arguments and loop `visitPostContinue`.
-        if rd.expr == d {
-            rd.proof = None;
-        }
-        if let Some(h1) = rd.proof {
+        let rd = simp(chk, s, d)?;
+        if let Some(h1) = crate::rules::domain_proof(chk, d, &rd) {
             return simp_forall_prop_domain(chk, s, e, h1, rd.expr);
         }
     }
@@ -1774,7 +1772,7 @@ pub fn dsimp_main<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId
 
 /// `dsimp e` (`dsimpImpl`, Lean/Meta/Tactic/Simp/Main.lean): `transformWithCache` over the
 /// state's `dsimpCache` with `dsimp`'s `pre` and `post`, in `dsimp` mode (`withInDSimp`).
-fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+pub(crate) fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
     if !s.cfg.dsimp {
         return Ok(e);
     }
@@ -2254,19 +2252,23 @@ fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bo
     false
 }
 
-/// `simpProj e`: `reduceProj?`; else, when the projection's type is free of the structure
-/// (`withLocalDeclD `s`, `dependsOn`), the structure simplified with the proof through
-/// `Eq.ndrec` at the motive `fun s => e = s.i` (`mkEqNDRec`); else `dsimp e`. The motive is
-/// type correct there (`isTypeCorrect`): both sides have the field's type, which mentions no
-/// structure.
+/// `simpProj e`: `reduceProj?`, else the projection's structure simplified
+/// ([`crate::rules::simp_proj_struct`]).
 fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
-    let ExprView::Proj(sn, i, st) = chk.st.expr_view(e) else {
-        unreachable!("a projection")
-    };
     let meta_cfg = s.meta_cfg;
     if let Some(r) = with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, e))? {
         return Ok(Res::of(r));
     }
+    crate::rules::simp_proj_struct(chk, s, e)
+}
+
+/// `simpProj`'s motive `fun s => e = s.i`, where the projection's type is free of the structure
+/// (`withLocalDeclD `s`, `dependsOn`), else none. It is type correct there (`isTypeCorrect`): both
+/// sides have the field's type, which mentions no structure.
+pub(crate) fn proj_motive<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    let ExprView::Proj(sn, i, st) = chk.st.expr_view(e) else {
+        unreachable!("a projection")
+    };
     let sty = crate::infer::infer_type(chk, st)?;
     let open = chk.ctx.mctx().open_locals.len();
     let insts = C::local_instances(chk).len();
@@ -2284,19 +2286,36 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
     })();
     C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
-    let Some(motive) = motive? else {
-        return Ok(Res::of(dsimp(chk, s, e)?));
+    motive
+}
+
+/// `simp s` for the structure `s` of the projection `e`: `e` at the new structure
+/// (`e.updateProj! r.expr`), and the proof `r.proof?` that it equals the old one.
+pub(crate) fn simp_proj_arg<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<(ExprId, Option<ExprId>)> {
+    let ExprView::Proj(sn, i, st) = chk.st.expr_view(e) else {
+        unreachable!("a projection")
     };
     let r = simp(chk, s, st)?;
-    // `e.updateProj! r.expr`
     let e_new = if r.expr == st {
         e
     } else {
         chk.st.mk_proj(sn, i, r.expr)
     };
-    let Some(h) = r.proof else {
-        return Ok(Res::of(e_new));
-    };
+    Ok((e_new, r.proof))
+}
+
+/// `e = e_new` by `Eq.ndrec` at the motive of [`proj_motive`], from `h` ([`simp_proj_arg`]).
+pub(crate) fn proj_by_motive<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    e_new: ExprId,
+    motive: ExprId,
+    h: ExprId,
+) -> R<Res> {
     let h1 = mk_eq_refl(chk, e)?;
     let proof = congr_core::mk_eq_ndrec(chk, motive, h1, h)?;
     Ok(Res {
@@ -3520,17 +3539,22 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
 }
 
 /// `simpMatchCore matcherName e`: each equation theorem of the matcher `c` by `withReducible <|
-/// tryTheorem? e thm` (extra arguments retried), the first that applies.
+/// tryTheorem? e thm` (extra arguments retried), the first that applies, those [`crate::rules`]
+/// rules out passed over.
 pub fn simp_match_core<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
     c: NameId,
 ) -> R<Option<Res>> {
+    let discrs = crate::rules::MatchDiscrs::of(chk, c, e)?;
     let eqns = C::simp_match_eqns(chk, c)?;
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     for thm in eqns {
+        if discrs.rule_out(chk, &thm)? {
+            continue;
+        }
         if let Some(r) = with_cfg(chk, cfg, |chk| try_theorem(chk, s, e, &thm))? {
             return Ok(Some(r));
         }

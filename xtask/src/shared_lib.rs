@@ -555,14 +555,8 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     if default_version && !lib.join(RT_STATIC).is_file() {
         bad.push(format!("no lib/lean/{RT_STATIC}"));
     }
-<<<<<<< branch
-    // A Windows toolchain: the six DLLs in `bin`, each slean's, and their import libraries.
-||||||| base
-    // A Windows toolchain: the five DLLs in `bin`, each slean's, and their import libraries.
-=======
     bad.extend(crate::c_math::problems(root)?);
-    // A Windows toolchain: the five DLLs in `bin`, each slean's, and their import libraries.
->>>>>>> main
+    // A Windows toolchain: the six DLLs in `bin`, each slean's, and their import libraries.
     if root.join("bin").join(crate::win_dll::MAIN_DLL).exists() {
         for dll in WINDOWS_DLLS {
             let p = root.join("bin").join(dll);

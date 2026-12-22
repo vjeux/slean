@@ -1,19 +1,7 @@
-<<<<<<< branch
-//! Port of Lean v4.37.0's `src/Lean/Meta/UnificationHint.lean` (Copyright Microsoft
-//! Corporation, Apache 2.0) on SAFETY.md's safe API: `tryUnificationHints` (every failed
-//! `isDefEq` step tries it both ways) and `decodeUnificationHint`. The `unification_hint`
-//! attribute (`addUnificationHint`) stays compiled.
-||||||| base
-//! Port of Lean v4.36.0's `src/Lean/Meta/UnificationHint.lean` (Copyright Microsoft
-//! Corporation, Apache 2.0) on SAFETY.md's safe API: `tryUnificationHints` (every failed
-//! `isDefEq` step tries it both ways) and `decodeUnificationHint`. The `unification_hint`
-//! attribute (`addUnificationHint`) stays compiled.
-=======
 //! Port of Lean v4.36.0's `src/Lean/Meta/UnificationHint.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: the `unification_hint` attribute
 //! (`addUnificationHint`) and the hints' tree, which the native `isDefEq` reads
 //! (`tryUnificationHints`: slean-meta-arena's defeq.rs).
->>>>>>> main
 
 #![forbid(unsafe_code)]
 

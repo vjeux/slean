@@ -31,13 +31,6 @@ fn env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.inner().inner().with_state(|s| s.env().clone())
 }
 
-<<<<<<< branch
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
-}
-
 /// `checkDeprecatedInNamespace ref pfx n` (private): `n` reported if it is deprecated; when the
 /// replacement is in the same namespace, the hint replaces `ref` by `pfx` followed by the
 /// replacement's last component.
@@ -52,15 +45,6 @@ pub fn check_deprecated_in_namespace(m: &mut TermM<'_>, r: &Syntax, pfx: &str, n
     )
 }
 
-||||||| base
-fn info_enabled(m: &TermM<'_>) -> bool {
-    use crate::elab::info_tree::main::InfoTreeM as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    m.get_info_state().enabled()
-}
-
-=======
->>>>>>> main
 /// `resolveAtomicNameForConstNamespace c id` (private): `s` when `id` resolves to `c.s`.
 pub fn resolve_atomic_name_for_const_namespace(
     m: &mut TermM<'_>,

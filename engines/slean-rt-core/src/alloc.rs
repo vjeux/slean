@@ -1450,7 +1450,7 @@ pub fn trim_system_heap() {
 /// keep glibc's defaults: only slean's driver calls this.
 ///
 /// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`], or
-/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's session server (spec 042 FR8),
+/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's file workers (spec 042 FR8),
 /// or 0 for the kernel checker's runs (`leanchecker --from-export`, `slean-kcheck`): glibc's growing thresholds
 /// kept (setting either the mmap or the trim threshold fixes both), the arenas still two. Its
 /// workers free and grow their session tables as their declarations come; with glibc's per-thread
@@ -1514,11 +1514,11 @@ pub const MMAP_THRESHOLD_KIB: u32 = 32 << 10;
 /// ([`tune_system_heap`]).
 pub const CHECKER_MMAP_THRESHOLD_KIB: u32 = 0;
 
-/// spec 042 FR8: the mmap threshold of the language server's session server, in KiB: each block of
+/// spec 042 FR8: the mmap threshold of the language server's file workers, in KiB: each block of
 /// 256 KiB or more is mapped apart and goes back to the system when it is freed. With the 32 MiB
-/// threshold, the blocks the sessions' elaboration frees from version to version (the kernel's
-/// stores and tables, Rust's grown vectors and hash tables) stayed in glibc's arenas, fragmented,
-/// and the server grew with every edit; the language server edits one file at a time, where the
+/// threshold, the blocks the elaboration frees from version to version (the kernel's stores and
+/// tables, Rust's grown vectors and hash tables) stayed in glibc's arenas, fragmented, and the
+/// process grew with every edit; the language server edits one file at a time, where the
 /// unmappings' cost the 32 MiB threshold avoids (a many-threaded batch's kernel buffers freed and
 /// grown for each declaration) did not show in the edits' times.
 pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;

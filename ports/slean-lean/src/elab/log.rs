@@ -1,23 +1,7 @@
-<<<<<<< branch
-//! Port of Lean v4.37.0's error and environment helpers at the elaboration monads: `throwError`
-//! and `throwErrorAt` (`src/Lean/Exception.lean`), `addMessageContextPartial`
-//! (`src/Lean/Message.lean`), `addMacroStack` (`src/Lean/Elab/Util.lean`), `CommandElabM`'s
-//! `AddMessageContext` and `AddErrorMessageContext` instances (`src/Lean/Elab/Command.lean`) and
-//! the others below; Copyright Microsoft Corporation, Apache 2.0. `logAt` and its forms are
-//! slean-core's (`crate::core::rt::log`, re-exported here).
-||||||| base
-//! Port of Lean v4.36.0's error and environment helpers at the elaboration monads: `throwError`
-//! and `throwErrorAt` (`src/Lean/Exception.lean`), `addMessageContextPartial`
-//! (`src/Lean/Message.lean`), `addMacroStack` (`src/Lean/Elab/Util.lean`), `CommandElabM`'s
-//! `AddMessageContext` and `AddErrorMessageContext` instances (`src/Lean/Elab/Command.lean`) and
-//! the others below; Copyright Microsoft Corporation, Apache 2.0. `logAt` and its forms are
-//! slean-core's (`crate::core::rt::log`, re-exported here).
-=======
 //! Port of Lean v4.36.0's environment helpers at the elaboration monads (`src/Lean/MonadEnv.lean`,
 //! `src/Lean/Environment.lean`, `src/Lean/ResolveName.lean` and the others below; Copyright
 //! Microsoft Corporation, Apache 2.0). `throwError` and `getConstInfo` at every monad are
 //! `crate::core::rt::monad_env`'s, `logAt` and its forms `crate::core::rt::log`'s: re-exported here.
->>>>>>> main
 //! The command and term ports call these in place of the compiled call-site specializations.
 //!
 //! Safe code over lean-types handles (SAFETY.md tier 3).
@@ -36,17 +20,9 @@ use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
 use lean_types::lean::elab::command::ContextApi as _;
-<<<<<<< branch
 use lean_types::lean::environment::WriteLogApi as _;
-use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::message::{MessageData, MessageDataContext, MessageDataContextApi};
-||||||| base
-use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::message::{MessageData, MessageDataContext, MessageDataContextApi};
-=======
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
->>>>>>> main
 use lean_types::monad::{CommandM, CoreM};
 use lean_types::prelude::*;
 

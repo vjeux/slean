@@ -1,14 +1,5 @@
-<<<<<<< branch
-//! Mathlib v4.37.0 (https://github.com/leanprover-community/mathlib4, tag `v4.37.0`, the branch's Lean
-//! release), with the
-//! oleans of Mathlib's cache (built by the reference toolchain):
-||||||| base
-//! Mathlib v4.36.0 (https://github.com/leanprover-community/mathlib4, tag `v4.36.0`), with the
-//! oleans of Mathlib's cache (built by the reference toolchain):
-=======
 //! Mathlib at the branch's release (https://github.com/leanprover-community/mathlib4, tag
 //! `slean_base::lean_release::TAG`), with the oleans of Mathlib's cache (built by the reference toolchain):
->>>>>>> main
 //! - kernel mode: `lake env leanexport Mathlib`, every constant of Mathlib and its dependencies
 //!   (the arena's `mathlib` test), for `leanchecker --from-export`;
 //! - decls mode: slean's `leanexport Mathlib` from the same `.olean` files, compared declaration by
@@ -24,24 +15,10 @@ use std::time::Duration;
 
 pub const URL: &str = "https://github.com/leanprover-community/mathlib4";
 pub use slean_base::lean_release::MATHLIB as REV;
-<<<<<<< branch
-/// Tag `v4.37.0` (its `lean-toolchain`: `leanprover/lean4:v4.37.0`).
-pub const REV: &str = "b19a33db3379b26e9dd8e640ee93c4f0548fca0a";
-||||||| base
-/// Tag `v4.36.0`.
-pub const REV: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
-=======
->>>>>>> main
 
 pub struct Mathlib;
 
-<<<<<<< branch
-/// Makes `<work>/src/mathlib4` a checkout of Mathlib v4.37.0 with every `.olean` from Mathlib's
-||||||| base
-/// Makes `<work>/src/mathlib4` a checkout of Mathlib v4.36.0 with every `.olean` from Mathlib's
-=======
 /// Makes `<work>/src/mathlib4` a checkout of Mathlib at [`REV`] with every `.olean` from Mathlib's
->>>>>>> main
 /// cache, and returns its directory and `LEAN_PATH`.
 pub fn prepare_mathlib(ctx: &Ctx) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let dir = ctx.work.join("src").join("mathlib4");

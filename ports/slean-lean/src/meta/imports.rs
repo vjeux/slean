@@ -226,30 +226,6 @@ pub fn expr_is_true(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_true(e.clone())
 }
 
-<<<<<<< branch
-/// `Lean.privatePrefix? n` (direct Rust call).
-pub fn private_prefix_q(n: &Name) -> lean_types::Option<Name> {
-    crate::core::private_name::private_prefix_q(n)
-}
-
-/// `Lean.isHasNotBit? e` (direct Rust call).
-pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
-    crate::meta::small_utils::exports::is_has_not_bit_q(e)
-}
-
-||||||| base
-/// `Lean.privatePrefix? n` (direct Rust call).
-pub fn private_prefix_q(n: &Name) -> lean_types::Option<Name> {
-    crate::core::private_name::private_prefix_q(n)
-}
-
-/// `Lean.isHasNotBit? e` (direct Rust call).
-pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
-    crate::meta::small_utils::exports::is_has_not_bit_q(e.clone())
-}
-
-=======
->>>>>>> main
 /// `Lean.Expr.isFalse e` (direct Rust call).
 pub fn expr_is_false(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_false(e.clone())
@@ -888,16 +864,6 @@ pub const CACHE_FUN_INFO: usize = 1;
 pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
-<<<<<<< branch
-pub const CACHE_DEF_EQ_PERM: usize = 5;
-/// `Meta.Cache.unfold`. The replay memos (spec 027 FR12) do not log its writes: an entry is a pure
-/// function of its key and the environment (`deltaBetaCached`), so a replay that skips one changes
-/// no result.
-pub const CACHE_UNFOLD: usize = 6;
-||||||| base
-pub const CACHE_DEF_EQ_PERM: usize = 5;
-=======
->>>>>>> main
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

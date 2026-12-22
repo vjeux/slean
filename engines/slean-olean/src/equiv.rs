@@ -88,7 +88,9 @@ pub struct Equivalence {
     /// the caller compares) whose entries are the reference's only up to a consistent renaming of
     /// their `_uniq.<N>` names.
     pub uniq_renamed: Vec<String>,
-<<<<<<< branch
+    /// spec 001 DEC-9: the extensions ([`UNORDERED`]) whose entries are the reference's in another
+    /// order.
+    pub reordered: Vec<String>,
     /// spec 028 DEC-9: the `bv_decide` LRAT certificates (`<theorem>._cert_def_<n>`, a definition
     /// of a `String` literal) whose literal differs, all else the reference's: CaDiCaL breaks its
     /// ties as the C++ standard library it is built with does (DIFFERENCES.md, "`bv_decide`
@@ -172,12 +174,6 @@ fn certificate_literals(
             _ => None,
         },
     )
-||||||| base
-=======
-    /// spec 001 DEC-9: the extensions ([`UNORDERED`]) whose entries are the reference's in another
-    /// order.
-    pub reordered: Vec<String>,
->>>>>>> main
 }
 
 /// Whether the first image (the reference's module) and the second (slean's) hold the same
@@ -320,7 +316,6 @@ pub fn equivalent_with(
             }
             out.proofs_differ.push(name);
         } else if !cmp.same(x, y)? {
-<<<<<<< branch
             match is_certificate(&name)
                 .then(|| certificate_literals(&mut cmp, cx, cy))
                 .transpose()?
@@ -330,16 +325,13 @@ pub fn equivalent_with(
                     certificates.push(literals);
                     out.certificates_differ.push(name);
                 }
-                None => return Err(differ(format!("declaration {name}"))),
+                None => {
+                    return Err(differ(format!(
+                        "declaration {name}{}",
+                        declaration_part(&mut cmp, cx.tag(), cy.tag(), x, y)
+                    )));
+                }
             }
-||||||| base
-            return Err(differ(format!("declaration {name}")));
-=======
-            return Err(differ(format!(
-                "declaration {name}{}",
-                declaration_part(&mut cmp, cx.tag(), cy.tag(), x, y)
-            )));
->>>>>>> main
         }
     }
     cmp.certificates = Certificates::new(certificates);
@@ -375,14 +367,9 @@ pub fn equivalent_with(
             _ => None,
         };
         if let Some(how) = renamed {
-<<<<<<< branch
-            if !same_up_to_uniq(reference, slean, ex, ey, how, &cmp.certificates)? {
-                return Err(differ(format!("the entries of {ext}")));
-||||||| base
-            if !same_up_to_uniq(reference, slean, ex, ey, how)? {
-                return Err(differ(format!("the entries of {ext}")));
-=======
-            if let Some((i, why)) = uniq_mismatch(reference, slean, ex, ey, how)? {
+            if let Some((i, why)) =
+                uniq_mismatch(reference, slean, ex, ey, how, &cmp.certificates)?
+            {
                 let why = if why.is_empty() {
                     why
                 } else {
@@ -392,7 +379,6 @@ pub fn equivalent_with(
                     "the entries of {ext}{}{why}",
                     entry_at(reference, slean, ex, ey, i)
                 )));
->>>>>>> main
             }
             out.uniq_renamed.push(ext);
             continue;
@@ -415,19 +401,11 @@ pub fn equivalent_with(
             fewer_axioms(&mut cmp, ex, ey, &mut out)?;
             continue;
         }
-<<<<<<< branch
         if !same_up_to_renaming(reference, slean, ex, ey, &cmp.certificates)? {
-            return Err(differ(format!("the entries of {ext}")));
-||||||| base
-        if !same_up_to_renaming(reference, slean, ex, ey)? {
-            return Err(differ(format!("the entries of {ext}")));
-=======
-        if !same_up_to_renaming(reference, slean, ex, ey)? {
             return Err(differ(format!(
                 "the entries of {ext}{}",
-                first_unequal(reference, slean, ex, ey)
+                first_unequal(reference, slean, ex, ey, &cmp.certificates)
             )));
->>>>>>> main
         }
         out.uniq_renamed.push(ext);
     }
@@ -503,7 +481,13 @@ fn constant_val_part(
 /// Where two extensions' entries part, for a difference's message: the first entry not the same
 /// byte for byte (its position and the first name found in it, which names a compiled declaration
 /// or a rule), or both counts when they differ.
-fn first_unequal(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> String {
+fn first_unequal(
+    a: &Image,
+    b: &Image,
+    ex: Ptr,
+    ey: Ptr,
+    certificates: &Certificates,
+) -> String {
     let (Ok(xs), Ok(ys)) = (a.array(ex), b.array(ey)) else {
         return String::new();
     };
@@ -516,6 +500,7 @@ fn first_unequal(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> String {
         b,
         equal: FxHashSet::default(),
         uniq: None,
+        certificates: certificates.clone(),
     };
     for (i, (&x, &y)) in xs.iter().zip(&ys).enumerate() {
         if !cmp.same(x, y).unwrap_or(false) {
@@ -670,6 +655,7 @@ fn same_as_multisets(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
         b,
         equal: FxHashSet::default(),
         uniq: None,
+        certificates: Certificates::default(),
     };
     'x: for x in xs {
         for slot in ys.iter_mut() {
@@ -746,6 +732,7 @@ fn multisets_apart(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> String {
         b,
         equal: FxHashSet::default(),
         uniq: None,
+        certificates: Certificates::default(),
     };
     let mut only_x = Vec::new();
     'x: for x in xs {
@@ -813,20 +800,6 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
 
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s and [`MCTX_RENAMED`]'s entries, the reference's and slean's,
 /// compared one by one, each up to its own consistent renaming of `_uniq.<N>` names (a renaming
-<<<<<<< branch
-/// merging two names or splitting one is no renaming: the entries differ).
-fn same_up_to_uniq(
-    a: &Image,
-    b: &Image,
-    ex: Ptr,
-    ey: Ptr,
-    how: Renamed,
-    certificates: &Certificates,
-) -> Result<bool> {
-||||||| base
-/// merging two names or splitting one is no renaming: the entries differ).
-fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result<bool> {
-=======
 /// merging two names or splitting one is no renaming: the entries differ): the first entry that
 /// differs (the shorter count when the counts differ) with where a compiled declaration parts, `None`
 /// when every entry is the same.
@@ -836,8 +809,8 @@ fn uniq_mismatch(
     ex: Ptr,
     ey: Ptr,
     how: Renamed,
+    certificates: &Certificates,
 ) -> Result<Option<(usize, String)>> {
->>>>>>> main
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
@@ -2585,8 +2558,7 @@ mod tests {
     fn metavariable_contexts_compare_up_to_renaming() {
         let reference = mctx_entries(100, false, Change::Nothing);
         let same = |img: &Image, how: Renamed| {
-<<<<<<< branch
-            same_up_to_uniq(
+            uniq_mismatch(
                 &reference,
                 img,
                 reference.root(),
@@ -2595,13 +2567,7 @@ mod tests {
                 &Certificates::default(),
             )
             .unwrap()
-||||||| base
-            same_up_to_uniq(&reference, img, reference.root(), img.root(), how).unwrap()
-=======
-            uniq_mismatch(&reference, img, reference.root(), img.root(), how)
-                .unwrap()
-                .is_none()
->>>>>>> main
+            .is_none()
         };
         assert!(same(
             &mctx_entries(40, true, Change::Nothing),
@@ -2681,8 +2647,7 @@ mod tests {
         let base = jp_decl(&ps, &[20, 21, 22, 23]);
         let same = |params: [usize; 4], args: [u64; 4]| {
             let img = jp_decl(&params.map(|i| ps[i]), &args);
-<<<<<<< branch
-            same_up_to_uniq(
+            uniq_mismatch(
                 &base,
                 &img,
                 base.root(),
@@ -2691,13 +2656,7 @@ mod tests {
                 &Certificates::default(),
             )
             .unwrap()
-||||||| base
-            same_up_to_uniq(&base, &img, base.root(), img.root(), Renamed::Lcnf).unwrap()
-=======
-            uniq_mismatch(&base, &img, base.root(), img.root(), Renamed::Lcnf)
-                .unwrap()
-                .is_none()
->>>>>>> main
+            .is_none()
         };
         assert!(same([0, 1, 2, 3], [20, 21, 22, 23]));
         assert!(same([3, 2, 1, 0], [23, 22, 21, 20]));
@@ -2728,7 +2687,14 @@ mod tests {
         );
         let same = |params: &[(u64, &str, String)], args: &[u64]| {
             let img = jp_decl_named(params, args);
-            uniq_mismatch(&base, &img, base.root(), img.root(), Renamed::Lcnf)
+            uniq_mismatch(
+                &base,
+                &img,
+                base.root(),
+                img.root(),
+                Renamed::Lcnf,
+                &Certificates::default(),
+            )
                 .unwrap()
                 .is_none()
         };
@@ -2777,14 +2743,14 @@ mod tests {
     #[test]
     fn hash_maps_compare_as_maps() {
         let base = hash_set(2, &[5, 11]);
-        let same = |img: Image| same_up_to_renaming(&base, &img, base.root(), img.root()).unwrap();
+        let equal = |a: &Image, b: &Image| {
+            same_up_to_renaming(a, b, a.root(), b.root(), &Certificates::default()).unwrap()
+        };
+        let same = |img: Image| equal(&base, &img);
         assert!(same(hash_set(2, &[11, 5])));
         assert!(!same(hash_set(2, &[12, 5])), "another key");
         let (odd, odd2) = (hash_set(3, &[5, 11]), hash_set(3, &[11, 5]));
-        assert!(
-            !same_up_to_renaming(&odd, &odd2, odd.root(), odd2.root()).unwrap(),
-            "no hash map"
-        );
+        assert!(!equal(&odd, &odd2), "no hash map");
     }
 
     /// Entries like an Aesop rule set's (Mathlib's `Measurable`): each rule named by a fresh

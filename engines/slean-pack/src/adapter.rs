@@ -1130,162 +1130,6 @@ fn files_of(
         .collect();
     let consts = pack.consts()?;
     let lists = pack.lists()?;
-<<<<<<< branch
-    let values = pack.values()?;
-    let mut enc = Encoder::new(&b);
-    // Every typed reference the value rows hold, encoded ahead: the graph is read-only.
-    let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
-    for v in 0..values.len() {
-        for r in values.get(v)?.fields() {
-            let r = r?;
-            let w = r.encode();
-            if typed.contains_key(&w) {
-                continue;
-            }
-            let c = match r {
-                Ref::Name(n) => enc.name(NameId(n)),
-                Ref::Expr(e) => enc.expr(ExprId(e))?.0,
-                Ref::Level(l) => enc.level(slean_term::LevelId(l))?.0,
-                Ref::Str(s) => enc.str_id(slean_term::StrId(s)),
-                _ => continue,
-            };
-            typed.insert(w, c);
-        }
-    }
-    // Each part's `ModuleData`: its constants and names through the encoder, the rest rows.
-    let mut built: Vec<Node<'static, PId>> = Vec::new();
-    let mut roots = Vec::with_capacity(parts.len());
-    let push = |built: &mut Vec<Node<'static, PId>>, n: Node<'static, PId>| {
-        built.push(n);
-        Child::Obj(PId::Built(built.len() as u32 - 1))
-    };
-    for p in &parts {
-        let (mut cs, mut ns) = (Vec::new(), Vec::new());
-        for id in p.consts.0..p.consts.1 {
-            let row = consts.get(id)?;
-            let ci = const_info(&row, &lists, &values)?;
-            cs.push(lift(enc.constant(&ci)?));
-            ns.push(lift(enc.name(NameId(row.name))));
-        }
-        let extra: Vec<Child<PId>> = lists
-            .get(p.extra)?
-            .map(|n| lift(enc.name(NameId(n))))
-            .collect();
-        let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
-            if v == NONE {
-                push(built, Node::Array(Vec::new()))
-            } else {
-                Child::Obj(PId::Val(v))
-            }
-        };
-        let imports = row_or_empty(&mut built, p.imports);
-        let entries = row_or_empty(&mut built, p.entries);
-        let names = push(&mut built, Node::Array(ns));
-        let constants = push(&mut built, Node::Array(cs));
-        let extra = push(&mut built, Node::Array(extra));
-        let scalars: &'static [u8] = if p.is_module {
-            &[1, 0, 0, 0, 0, 0, 0, 0]
-        } else {
-            &[0; 8]
-        };
-        let mut fields = vec![imports, names, constants, extra, entries];
-        if p.lean_version.starts_with("4.37") {
-            // Lean v4.37 ModuleData adds `constTrie? : Option ConstTrie` & `extraConstTrie? : Option ConstTrie` (both `none` = Scalar(1)).
-            fields.push(Child::Scalar(1));
-            fields.push(Child::Scalar(1));
-        }
-        roots.push(push(
-            &mut built,
-            Node::Ctor {
-                tag: 0,
-                fields,
-                scalars,
-            },
-        ));
-    }
-    let graph = PackGraph {
-        enc: &enc,
-        values,
-        typed,
-        built,
-    };
-    let mut out = Vec::with_capacity(parts.len());
-||||||| base
-    let values = pack.values()?;
-    let mut enc = Encoder::new(&b);
-    // Every typed reference the value rows hold, encoded ahead: the graph is read-only.
-    let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
-    for v in 0..values.len() {
-        for r in values.get(v)?.fields() {
-            let r = r?;
-            let w = r.encode();
-            if typed.contains_key(&w) {
-                continue;
-            }
-            let c = match r {
-                Ref::Name(n) => enc.name(NameId(n)),
-                Ref::Expr(e) => enc.expr(ExprId(e))?.0,
-                Ref::Level(l) => enc.level(slean_term::LevelId(l))?.0,
-                Ref::Str(s) => enc.str_id(slean_term::StrId(s)),
-                _ => continue,
-            };
-            typed.insert(w, c);
-        }
-    }
-    // Each part's `ModuleData`: its constants and names through the encoder, the rest rows.
-    let mut built: Vec<Node<'static, PId>> = Vec::new();
-    let mut roots = Vec::with_capacity(parts.len());
-    let push = |built: &mut Vec<Node<'static, PId>>, n: Node<'static, PId>| {
-        built.push(n);
-        Child::Obj(PId::Built(built.len() as u32 - 1))
-    };
-    for p in &parts {
-        let (mut cs, mut ns) = (Vec::new(), Vec::new());
-        for id in p.consts.0..p.consts.1 {
-            let row = consts.get(id)?;
-            let ci = const_info(&row, &lists, &values)?;
-            cs.push(lift(enc.constant(&ci)?));
-            ns.push(lift(enc.name(NameId(row.name))));
-        }
-        let extra: Vec<Child<PId>> = lists
-            .get(p.extra)?
-            .map(|n| lift(enc.name(NameId(n))))
-            .collect();
-        let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
-            if v == NONE {
-                push(built, Node::Array(Vec::new()))
-            } else {
-                Child::Obj(PId::Val(v))
-            }
-        };
-        let imports = row_or_empty(&mut built, p.imports);
-        let entries = row_or_empty(&mut built, p.entries);
-        let names = push(&mut built, Node::Array(ns));
-        let constants = push(&mut built, Node::Array(cs));
-        let extra = push(&mut built, Node::Array(extra));
-        let scalars: &'static [u8] = if p.is_module {
-            &[1, 0, 0, 0, 0, 0, 0, 0]
-        } else {
-            &[0; 8]
-        };
-        roots.push(push(
-            &mut built,
-            Node::Ctor {
-                tag: 0,
-                fields: vec![imports, names, constants, extra, entries],
-                scalars,
-            },
-        ));
-    }
-    let graph = PackGraph {
-        enc: &enc,
-        values,
-        typed,
-        built,
-    };
-    let mut out = Vec::with_capacity(parts.len());
-=======
->>>>>>> main
     // Each module's data parts are one chain of files and its IR parts another; a package pack
     // holds its modules' parts in order, so a part at the first level of its kind starts a chain.
     let mut chains: Vec<Vec<&PartInfo>> = Vec::new();
@@ -1369,11 +1213,16 @@ fn files_of(
             } else {
                 &[0; 8]
             };
+            let mut fields = vec![imports, names, constants, extra, entries];
+            if p.lean_version.starts_with("4.37") {
+                // Lean v4.37's `ModuleData` ends in `constTrie?` and `extraConstTrie?`, both `none`.
+                fields.extend([Child::Scalar(1), Child::Scalar(1)]);
+            }
             roots.push(push(
                 &mut built,
                 Node::Ctor {
                     tag: 0,
-                    fields: vec![imports, names, constants, extra, entries],
+                    fields,
                     scalars,
                 },
             ));

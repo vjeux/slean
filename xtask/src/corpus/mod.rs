@@ -824,13 +824,7 @@ fn run_package(
         res.notes.push(format!(
             "the workspace pins Mathlib {}; both sides build with the release's Mathlib ({}) and its cache",
             &r[..12.min(r.len())],
-<<<<<<< branch
-            &prepare::MATHLIB_RELEASE[..12]
-||||||| base
-            &prepare::MATHLIB_V436[..12]
-=======
             &prepare::MATHLIB_REV[..12]
->>>>>>> main
         ));
     }
     if a.prepare_only {

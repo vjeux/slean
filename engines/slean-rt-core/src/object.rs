@@ -678,7 +678,6 @@ unsafe fn push_children(
                 }
             }
             LeanRef => {
-                crate::states::leave(o);
                 let v = (*lean_to_ref(o)).m_value;
                 if !v.is_null() {
                     push(v);
@@ -1082,6 +1081,14 @@ unsafe fn force_thunk(
             lean_inc(c);
             PutBack { th, c }
         };
+        // object.cpp (Lean v4.37, #15890): which thread first forces a shared thunk depends on
+        // scheduling, so its evaluation counts toward no thread's heartbeats.
+        let shared = !is_unshared(t);
+        let heartbeats = if shared {
+            crate::alloc::get_num_heartbeats()
+        } else {
+            0
+        };
         let r = lean_apply_1(c, lean_box(0));
         #[cfg(panic = "unwind")]
         {
@@ -1097,8 +1104,13 @@ unsafe fn force_thunk(
             // multi-threaded, so that the threads reading it touch no count (marked, each of
             // their references costs an atomic operation)
             freeze_persistent(r);
-        } else {
+        } else if !is_unshared(t) {
+            // v4.37: a value is marked multi-threaded now only when its thunk is shared by the time it
+            // is stored; marking the thunk later marks its value too
             lean_mark_mt(r);
+        }
+        if shared {
+            crate::alloc::set_heartbeats(heartbeats);
         }
         (*th).m_value.store(r, Ordering::SeqCst);
         r
@@ -1585,7 +1597,7 @@ impl Owned {
         unsafe {
             Owned::from_raw({
                 if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
-                    internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
+                    nonlinear_panic(b"array marked by `Array.markLinear` was used non-linearly");
                 }
                 lean_copy_expand_array(a, expand)
             })
@@ -1698,7 +1710,7 @@ impl Owned {
         unsafe {
             Owned::from_raw({
                 if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
-                    internal_panic(b"scalar array marked by `markLinear` was used non-linearly");
+                    nonlinear_panic(b"scalar array marked by `markLinear` was used non-linearly");
                 }
                 lean_copy_sarray(a, cap)
             })
@@ -2033,8 +2045,8 @@ pub fn lean_st_mk_ref(a: Owned) -> Owned {
 pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        crate::cell_reads::settle(r.obj());
         crate::cell_reads::read(r.obj());
-        crate::states::leave(r.obj());
     }
     r.st_ref_get()
 }
@@ -2081,25 +2093,24 @@ pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
 #[abi(frame)]
 pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::states::leave(r.obj()) };
+    unsafe { crate::cell_reads::settle(r.obj()) };
     r.st_ref_take()
 }
 
 #[abi(frame)]
 pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::settle(r.obj()) };
     let u = r.st_ref_put(a);
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe {
-        crate::states::written(r.obj());
-        crate::cell_reads::written(r.obj(), false);
-    }
+    unsafe { crate::cell_reads::written(r.obj(), false) };
     u
 }
 
 #[abi(frame)]
 pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::states::leave(r.obj()) };
+    unsafe { crate::cell_reads::settle(r.obj()) };
     let old = r.st_ref_swap(a);
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe { crate::cell_reads::written(r.obj(), false) };

@@ -1,14 +1,17 @@
 //! Typed runtime values: [`LArray`], [`LString`], [`Nat`].
 
+use crate::Persistent;
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
     lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
     lean_array_push, lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc,
-    lean_is_exclusive, lean_is_marked_linear_core, lean_mark_linear_core, lean_string_capacity,
-    lean_string_cstr, lean_string_is_marked_linear, lean_string_len, lean_string_mark_linear_core,
-    lean_string_size, lean_string_wcstr, lean_to_string,
+    lean_is_exclusive, lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core,
+    lean_object, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
+    lean_string_len, lean_string_mark_linear_core, lean_string_size, lean_string_wcstr,
+    lean_to_array, lean_to_string,
 };
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Whether `o` carries Lean's linear mark (`lean_is_marked_linear_core`: its header's linear bit),
 /// for [`LString`] and [`LArray`] alike.
@@ -35,17 +38,6 @@ pub struct LArray<T> {
 
 impl<T: Value> sealed::Sealed for LArray<T> {}
 impl<T: Value> Value for LArray<T> {
-    const CARRIES: bool = T::CARRIES;
-    fn for_lean(mut self) -> Self {
-        if T::CARRIES && !self.is_empty() {
-            let mut m = self.make_mut();
-            for i in 0..m.len() {
-                let v = m.take(i);
-                m.set(i, v.for_lean());
-            }
-        }
-        self
-    }
     fn from_obj(o: Obj) -> Self {
         LArray {
             obj: o,
@@ -221,6 +213,60 @@ impl LArray<Obj> {
     pub fn assume_elems<U: Value>(self) -> LArray<U> {
         LArray::from_obj(self.obj)
     }
+
+    /// spec 017 FR59: a persistent array of `n` elements that are given later, in place, by
+    /// [`LArray::fill`]: until then it is empty.
+    pub fn to_fill(n: usize) -> Self {
+        let a = Self::with_capacity(n);
+        a.obj.mark_persistent();
+        a
+    }
+
+    /// Gives an array of [`LArray::to_fill`] its elements, as many as it was made for, once (an array
+    /// with elements is left as it is): whoever holds the array has them from then on. Another
+    /// thread that reads it meanwhile asks [`LArray::filled`] first.
+    pub fn fill(&self, elems: &[Persistent<Obj>]) {
+        self.check();
+        static ONE_AT_A_TIME: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        if self.filled() {
+            return;
+        }
+        let o = self.obj.as_raw();
+        // SAFETY: an array object (checked), whose header and capacity are readable.
+        let (persistent, room) = unsafe { (lean_is_persistent(o), lean_array_capacity(o)) };
+        assert!(persistent && room == elems.len(), "not an array to fill");
+        // SAFETY: the array has a slot for each element (its capacity), none of which anyone reads
+        // before the size says it is there. A persistent array is changed by nothing else (every
+        // writer copies it), and by one `fill` alone (the lock, and the size, 0 until its end). The
+        // elements are persistent: no reference is counted. The size is written last, for the threads
+        // that read it with `filled`.
+        unsafe {
+            let slots = lean_array_cptr(o);
+            for (i, x) in elems.iter().enumerate() {
+                *slots.add(i) = x.get().as_raw();
+            }
+            size_word(o).store(elems.len(), Ordering::Release);
+        }
+    }
+
+    /// Whether the array has elements, on a thread that may see [`LArray::fill`] at work on another:
+    /// if it has, all of them are there.
+    pub fn filled(&self) -> bool {
+        self.check();
+        // SAFETY: an array object (checked), whose size word is readable.
+        unsafe { size_word(self.obj.as_raw()).load(Ordering::Acquire) != 0 }
+    }
+}
+
+/// The word that holds the size of the array `o`.
+///
+/// # Safety
+/// `o` is a live array object, and the word is read and written atomically alone while another thread
+/// may write it.
+unsafe fn size_word<'a>(o: *mut lean_object) -> &'a AtomicUsize {
+    // SAFETY: the caller's contract; an aligned `usize` of the object.
+    unsafe { AtomicUsize::from_ptr(std::ptr::addr_of_mut!((*lean_to_array(o)).m_size)) }
 }
 
 /// An exclusive array being updated in place ([`LArray::make_mut`]).
@@ -496,8 +542,8 @@ impl LString {
     /// `LEAN_ABORT_ON_NONLINEAR` asks for that.
     fn check_nonlinear_copy(&self) {
         if self.is_marked_linear() && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some() {
-            // Lean's `lean_internal_panic`: "INTERNAL PANIC: ..." and exit code 1.
-            slean_rt::object::internal_panic(
+            // Lean's `lean_internal_panic` after a backtrace: "INTERNAL PANIC: ..." and exit code 1.
+            slean_rt::object::nonlinear_panic(
                 b"string marked by `String.markLinear` was used non-linearly",
             );
         }

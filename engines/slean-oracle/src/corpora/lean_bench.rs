@@ -327,25 +327,10 @@ fn prepare_mathlib(ctx: &Ctx, root: &Path) -> Result<Vec<PathBuf>, String> {
     if !std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == key) {
         eprintln!("oracle: preparing lean-bench's Mathlib project (downloads Mathlib's oleans)");
         fetch::remove_tree(&proj)?;
-<<<<<<< branch
-        let src = root.join(mathlib_dir());
-        if !src.join("lakefile.lean").is_file() && !src.join("lakefile.toml").is_file() {
-            return Err(format!(
-                "lean-bench at {} has no Mathlib project for Lean {} ({} is missing)",
-                &REV[..7],
-                slean_base::lean_release::TAG,
-                src.display()
-            ));
-        }
-        fetch::copy_tree(&src, &proj, &[".lake"])?;
-||||||| base
-        fetch::copy_tree(&root.join(MATHLIB_DIR), &proj, &[".lake"])?;
-=======
         // The Lake project of the `mathlib/…` programs for the branch's Lean.
         let theirs = root.join(format!("mathlib-{}", crate::toolchain::TAG));
         ctx.reference.check_project(&theirs)?;
         fetch::copy_tree(&theirs, &proj, &[".lake"])?;
->>>>>>> main
         let long = Duration::from_secs(4 * 3600);
         process::run_checked(
             &ctx.reference

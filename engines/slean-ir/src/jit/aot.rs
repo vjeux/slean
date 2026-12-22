@@ -282,15 +282,6 @@ fn emit_ground(
 const LEAN_STRING_TAG: u8 = 249;
 
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
-<<<<<<< branch
-/// its module and computed on first use.
-pub(crate) fn is_closed_term(f: &Name) -> bool {
-    f.last_str().is_some_and(|s| s.starts_with("_closed"))
-||||||| base
-/// its module and computed on first use.
-fn is_closed_term(f: &Name) -> bool {
-    f.last_str().is_some_and(|s| s.starts_with("_closed"))
-=======
 /// its module and computed on first use. That of a name with macro scopes, an `initialize`'s, has
 /// them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for one has them
 /// before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
@@ -300,7 +291,6 @@ pub(crate) fn is_closed_term(f: &Name) -> bool {
     let comps = f.comps();
     let scopes = (comps.iter()).rposition(|c| matches!(c, Comp::Str(s) if &**s == "_@"));
     closed(comps.last()) || scopes.is_some_and(|at| closed(comps[..at].last()))
->>>>>>> main
 }
 
 /// The bytes of a value of type `t` in a variable.

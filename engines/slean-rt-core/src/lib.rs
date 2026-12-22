@@ -66,6 +66,8 @@ pub(crate) mod os;
 pub use os::{lookup_process_symbol, process_exited};
 pub mod heap_sites;
 #[cfg(feature = "runtime")]
+pub mod own_pid;
+#[cfg(feature = "runtime")]
 pub mod process;
 #[cfg(feature = "runtime")]
 pub(crate) mod rc_census;
@@ -86,8 +88,6 @@ pub(crate) mod shell_args;
 pub mod stack_overflow;
 #[cfg(feature = "lean-lib")]
 pub mod startup;
-#[cfg(feature = "runtime")]
-pub mod states;
 #[cfg(feature = "runtime")]
 pub mod stop;
 #[cfg(feature = "runtime")]

@@ -224,20 +224,9 @@ pub mod exports {
     pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: Expr, ns: &LArray<Nat>) -> R<Expr> {
         super::mk_has_not_bit_proof(m, &e, &nats(ns))
     }
-<<<<<<< branch
-    #[lean_obj::lean_export("Lean.isHasNotBit?", boxed)]
-    pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
-        lean_types::Option::from_option(super::is_has_not_bit_q(e))
-||||||| base
-    /// `e` is borrowed in v4.37's compiled signature and owned before.
-    #[lean_obj::lean_export("Lean.isHasNotBit?", types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn is_has_not_bit_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
-        lean_types::Option::from_option(super::is_has_not_bit_q(e.borrow()))
-=======
     /// `e` is borrowed in v4.37's compiled signature and owned before.
     pub fn is_has_not_bit_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_has_not_bit_q(e.borrow()))
->>>>>>> main
     }
     #[lean_obj::lean_export("Lean.refutableHasNotBit?", boxed)]
     pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {

@@ -3,16 +3,8 @@
 //! swapped) and accepts or refuses each, never panicking: `.olean` regions as Lean's reader
 //! validates them and as slean-olean decodes them, `.slean-regions` archives, JSON texts, REPL
 //! sessions and language server input. The seeds are
-<<<<<<< branch
 //! written by slean's own writers from two modules compiled by `$LEAN_SYSROOT`'s Lean v4.37.0
-//! (the binary-format suites are skipped without it); each case's input is the same on every run
-||||||| base
-//! written by slean's own writers from two modules compiled by `$LEAN_SYSROOT`'s Lean v4.36.0
-//! (the binary-format suites are skipped without it); each case's input is the same on every run
-=======
-//! written by slean's own writers from two modules compiled by `$LEAN_SYSROOT`'s Lean v4.36.0
 //! (spec 004 FR71); each case's input is the same on every run
->>>>>>> main
 //! (`slean_fuzz::run::input` gives a failing case's back). `SLEAN_FUZZ_CASES=N` runs N mutations
 //! per suite instead of the defaults, which keep the whole file to a few seconds.
 
@@ -44,48 +36,12 @@ struct Fixture {
     oleans: Vec<Vec<u8>>,
 }
 
-<<<<<<< branch
-/// The compiled modules and `.olean` seeds; `None`, the suite skipped, without a Lean v4.37.0 in
-/// `LEAN_SYSROOT`.
-||||||| base
-/// The compiled modules and `.olean` seeds; `None`, the suite skipped, without a Lean v4.36.0 in
-/// `LEAN_SYSROOT`.
-=======
 /// The compiled modules and `.olean` seeds; `None` when the run may skip it without stock
 /// Lean.
->>>>>>> main
 fn fixture() -> Option<&'static Fixture> {
     static F: OnceLock<Option<Fixture>> = OnceLock::new();
     F.get_or_init(|| {
-<<<<<<< branch
-        let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-            eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
-            return None;
-        };
-        let out = std::process::Command::new(root.join("bin/lean"))
-            .arg("--version")
-            .output()
-            .ok()?;
-        if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-            eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
-            return None;
-        }
-||||||| base
-        let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-            eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
-            return None;
-        };
-        let out = std::process::Command::new(root.join("bin/lean"))
-            .arg("--version")
-            .output()
-            .ok()?;
-        if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-            eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
-            return None;
-        }
-=======
         let root = slean_test_env::stock_lean()?;
->>>>>>> main
         let modules = seeds::compile(&root, &scratch("modules")).unwrap();
         let lib = root.join("lib/lean");
         let oleans = seeds::oleans(&modules, &lib).unwrap();

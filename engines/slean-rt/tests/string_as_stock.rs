@@ -1,9 +1,6 @@
-//! slean-rt-std's string functions against their recorded results (tests/golden/strings.txt), on
-//! ASCII, multi-byte and empty strings, at every position, inside characters, past the end and
-//! at positions too big for a `usize`, and on every slice between character boundaries. The
-//! results were recorded when these functions matched slean-rt's C entries, the code they
-//! replaced (a parity test held that comparison until the entries moved here).
-//! `SLEAN_BLESS=1` rewrites the file from the current functions.
+//! slean-rt's string functions against stock Lean's (tests/stock/strings.lean, which prints the same
+//! lines), on ASCII, multi-byte and empty strings, at every position, inside characters, past the end
+//! and at positions too big for a `usize`, and on every slice between character boundaries.
 
 // This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::{LByteArray, LString, Nat};
@@ -142,20 +139,10 @@ fn render() -> String {
     out
 }
 
-/// spec 010 FR11: the safe string functions give the recorded results (Lean's, through slean-rt's
-/// C entries when recorded) at every position.
+/// spec 010 FR11: the safe string functions give what stock Lean's give, at every position.
 #[test]
-fn strings_match_the_recorded_results() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/strings.txt");
-    let got = render();
-    if std::env::var_os("SLEAN_BLESS").is_some() {
-        std::fs::write(path, &got).unwrap();
-    }
-    let want = std::fs::read_to_string(path).unwrap();
-    for (n, (g, w)) in got.lines().zip(want.lines()).enumerate() {
-        assert_eq!(g, w, "line {}", n + 1);
-    }
-    assert_eq!(got.lines().count(), want.lines().count(), "line count");
+fn strings_are_as_in_stock_lean() {
+    slean_test_env::as_in_stock("engines/slean-rt/tests/stock/strings.lean", &render());
 }
 
 /// The slices of `l` between character boundaries, with their byte ranges.

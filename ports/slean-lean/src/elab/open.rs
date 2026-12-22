@@ -673,28 +673,16 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
     crate::elab::quot::args(stx)
 }
 
-<<<<<<< branch
 /// `OpenDecl.elabOpenDecl stx reportDeprecated`: the open declarations after `stx` (`open A B`,
 /// `open scoped A`, `open A (x y)`, `open A hiding x`, `open A renaming x → y`), its scoped
 /// extensions activated and its constants recorded in the info tree. `report_deprecated` gets each
 /// identifier resolved relative to an opened namespace, with the declaration it names (see
 /// `checkDeprecatedOpenedName`).
-pub fn elab_open_decl<M: OpenDeclM>(
+pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(
     m: &mut M,
     stx: &Syntax,
     report_deprecated: &mut dyn FnMut(&mut M, &Syntax, &Name) -> Res<()>,
 ) -> Res<List<OpenDecl>> {
-||||||| base
-/// `OpenDecl.elabOpenDecl stx`: the open declarations after `stx` (`open A B`, `open scoped A`,
-/// `open A (x y)`, `open A hiding x`, `open A renaming x → y`), its scoped extensions activated
-/// and its constants recorded in the info tree.
-pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDecl>> {
-=======
-/// `OpenDecl.elabOpenDecl stx`: the open declarations after `stx` (`open A B`, `open scoped A`,
-/// `open A (x y)`, `open A hiding x`, `open A renaming x → y`), its scoped extensions activated
-/// and its constants recorded in the info tree.
-pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax) -> Res<List<OpenDecl>> {
->>>>>>> main
     let mut st = State::of(m);
     let is =
         |k: &str| slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind(k));

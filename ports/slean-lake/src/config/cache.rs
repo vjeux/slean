@@ -1631,15 +1631,9 @@ pub fn cache_map_write_file(
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-<<<<<<< branch
-        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
+        log.io(crate::util::lock::lock(&h, true))?;
         log.io(lean_types::externs::init::system::io::rewind(&h))?;
         log.io(lean_types::externs::init::system::io::truncate(&h))?;
-||||||| base
-        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
-=======
-        log.io(crate::util::lock::lock(&h, true))?;
->>>>>>> main
         let version = crate::util::date::to_json(cache_map_schema_version());
         let line = slean_lean::data::data::json::compress(version);
         log.io(slean_init::system::init::system::io::handle_put_str_ln(
@@ -1914,15 +1908,9 @@ pub fn download_artifact(
     let hash = descr_hash(descr);
     let url = artifact_url(hash, service.clone(), scope.clone());
     let p = cached_artifact_path(&cache, descr);
-<<<<<<< branch
     if force {
         lio_ret(lg.io(crate::util::io::remove_file_if_exists(&p)))?;
-    } else if slean_init::system::init::system::io::path_exists(&p) {
-||||||| base
-    if slean_init::system::init::system::io::path_exists(&p) && !force {
-=======
-    if crate::util::io::on_disk(&p) && !force {
->>>>>>> main
+    } else if crate::util::io::on_disk(&p) {
         return Ok(Obj::boxed(0));
     }
     lg.info(&format!(

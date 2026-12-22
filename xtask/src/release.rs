@@ -21,16 +21,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
-<<<<<<< branch
     "  release build --tag v4.37.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--out DIR] [--jobs N]
-||||||| base
-    "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--out DIR] [--jobs N]
-=======
-    "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
->>>>>>> main
+                 [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean

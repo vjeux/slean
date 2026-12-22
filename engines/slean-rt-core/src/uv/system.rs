@@ -3,13 +3,7 @@
 //! is safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use super::sys;
-<<<<<<< branch
-use super::{UV_E2BIG, UV_ENOENT};
-||||||| base
-use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT};
-=======
 use super::{UV_E2BIG, UV_EINVAL, UV_ENOBUFS, UV_ENOENT};
->>>>>>> main
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 
@@ -75,14 +69,19 @@ pub fn lean_uv_uptime() -> Owned {
 #[abi(frame)]
 pub fn lean_uv_os_getpid() -> Owned {
     crate::observe::outside();
-    ok_u64(u64::from(std::process::id()))
+    ok_u64(u64::from(crate::own_pid::id()))
 }
 
 /// `Std.Internal.UV.System.osGetPpid : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_os_getppid() -> Owned {
     crate::observe::outside();
-    ok_u64(sys::getppid())
+    // spec 044 FR49: a run that shares a process is one that process would have started
+    let shared = crate::session::shares_process();
+    ok_u64(match shared {
+        true => u64::from(std::process::id()),
+        false => sys::getppid(),
+    })
 }
 
 /// `Std.Internal.UV.System.cpuInfo : IO (Array CPUInfo)`
@@ -213,17 +212,9 @@ pub fn get_group_of_nat(gid: Borrowed<'_>) -> Owned {
 
 /// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (v4.37): [`get_group_of_nat`].
 #[abi(frame)]
-<<<<<<< branch
 pub fn lean_uv_os_get_group(gid: Borrowed<'_>) -> Owned {
-    get_group_of_nat(gid)
-||||||| base
-pub fn lean_uv_os_get_group(gid: u64) -> Owned {
-    get_group(gid as sys::Gid)
-=======
-pub fn lean_uv_os_get_group(gid: u64) -> Owned {
     crate::observe::outside();
-    get_group(gid as sys::Gid)
->>>>>>> main
+    get_group_of_nat(gid)
 }
 
 /// `Std.Internal.UV.System.osEnviron : IO (Array (String × String))`
@@ -257,30 +248,10 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
     let Some(n) = name.c_str() else {
         return Owned::io_ok(Owned::none());
     };
-<<<<<<< branch
     // uv/system.cpp: a name that cannot be a variable's has none
     if !crate::io::is_env_var_name(n) {
         return Owned::io_ok(Owned::none());
     }
-    if let Ok(s) = n.to_str()
-        && let Some(ov) = crate::session::env_var(s)
-    {
-        return match ov {
-            Some(v) => Owned::io_ok(Owned::some(Owned::string(v.as_bytes()))),
-            None => Owned::io_ok(Owned::none()),
-        };
-    }
-||||||| base
-    if let Ok(s) = n.to_str()
-        && let Some(ov) = crate::session::env_var(s)
-    {
-        return match ov {
-            Some(v) => Owned::io_ok(Owned::some(Owned::string(v.as_bytes()))),
-            None => Owned::io_ok(Owned::none()),
-        };
-    }
-=======
->>>>>>> main
     match sys::getenv(n) {
         Ok(v) => Owned::io_ok(Owned::some(Owned::string(&v))),
         Err(e) if e == UV_ENOENT => Owned::io_ok(Owned::none()),
@@ -339,17 +310,11 @@ fn pid_range_error(pid: u64) -> Option<Owned> {
 /// `Std.Internal.UV.System.osGetPriority : UInt64 → IO Int64`
 #[abi(frame)]
 pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
-<<<<<<< branch
+    crate::observe::outside();
     if let Some(e) = pid_range_error(pid) {
         return e;
     }
-    match sys::getpriority(pid as i32) {
-||||||| base
-    match sys::getpriority(pid as i32) {
-=======
-    crate::observe::outside();
     match priority_of(pid) {
->>>>>>> main
         Ok(p) => ok_u64(p as i64 as u64),
         Err(e) => Owned::io_uv_error(e, None),
     }
@@ -358,19 +323,12 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
 /// `Std.Internal.UV.System.osSetPriority : UInt64 → Int64 → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
-<<<<<<< branch
+    crate::observe::outside();
     if let Some(e) = pid_range_error(pid) {
         return e;
     }
-    if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
-        return Owned::io_invalid_argument("priority out of range");
-||||||| base
-    if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
-        return Owned::io_uv_error(UV_EINVAL, None);
-=======
-    crate::observe::outside();
     let Ok(priority) = i32::try_from(priority) else {
-        return Owned::io_uv_error(UV_EINVAL, None);
+        return Owned::io_invalid_argument("priority out of range");
     };
     if let Some(e) = crate::io::refused() {
         return e;
@@ -381,12 +339,11 @@ pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
 /// What `pid` names of this process, if anything: the process, by its id, and with 0 the calling thread on
 /// Linux (where a priority is a thread's, and the process's its main thread's), elsewhere the process too.
 fn of_this_process(pid: u64) -> Option<u64> {
-    let process = u64::from(std::process::id());
+    let process = u64::from(crate::own_pid::told());
     match pid {
         0 if cfg!(target_os = "linux") => Some(crate::io::thread_id()),
         0 => Some(process),
         _ => (pid == process).then_some(process),
->>>>>>> main
     }
 }
 

@@ -166,6 +166,9 @@ pub struct Config {
     /// `canUnfoldPredicateConfig`: whether `canUnfoldAtMatcher` says what unfolds (`whnfMatcher`
     /// reduces a `match`'s scrutinee), not `canUnfoldDefault`.
     pub can_unfold_at_matcher: bool,
+    /// `stringLitToCtor`: whether a reduction step may take a `String` literal as its constructor
+    /// applied, or throws ([`throw_string_lit_to_ctor`]).
+    pub string_lit_to_ctor: bool,
     /// The context's `inTypeClassResolution`.
     pub in_type_class_resolution: bool,
     /// The context's `univApprox`.
@@ -211,6 +214,7 @@ impl Config {
             | b(self.zeta_have) << 21
             | b(self.zeta_unused) << 22
             | b(self.can_unfold_at_matcher) << 23
+            | b(self.string_lit_to_ctor) << 24
     }
 
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
@@ -238,15 +242,16 @@ impl Config {
             offset_cnstrs: true,
             config_univ_approx: true,
             can_unfold_at_matcher: false,
+            string_lit_to_ctor: true,
             ..self
         }
     }
 
     /// What the checker's reduction and definitional equality caches depend on, packed: all of
-    /// Meta's `Config` ([`Config::lean_key`], 24 bits: a reduction asks `isDefEq`, which assigns a
+    /// Meta's `Config` ([`Config::lean_key`], 25 bits: a reduction asks `isDefEq`, which assigns a
     /// unification hint's metavariables by the approximations) and `inTypeClassResolution`.
     pub fn reduction_key(&self) -> u32 {
-        self.lean_key() as u32 | (self.in_type_class_resolution as u32) << 24
+        self.lean_key() as u32 | (self.in_type_class_resolution as u32) << 25
     }
 
     /// The context's `univApprox`.
@@ -495,11 +500,30 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
+/// The message of Meta's `stringLitToCtor` exception ([`throw_string_lit_to_ctor`]).
+const STRING_LIT_TO_CTOR: &str = "stringLitToCtor";
+
+/// The internal exception a reduction step throws that needs the constructor of a `String` literal
+/// where [`Config::string_lit_to_ctor`] is off (`Expr.toCtorIfLit`, `src/Lean/Meta/WHNF.lean`).
+pub fn throw_string_lit_to_ctor<T>() -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: STRING_LIT_TO_CTOR.to_string(),
+        detail: None,
+    }))
+}
+
+/// Whether `e` is Meta's `stringLitToCtor` exception ([`throw_string_lit_to_ctor`]).
+pub fn is_string_lit_to_ctor(e: &KernelError) -> bool {
+    e.failure == Failure::Decline && e.msg == STRING_LIT_TO_CTOR
+}
+
 /// Whether `e` stands for an exception of Meta's own that a `try … catch` of Meta's catches: an
-/// inference that failed (its record dropped), or a stuck `isDefEq`.
+/// inference that failed (its record dropped), a stuck `isDefEq`, or a `String` literal's constructor
+/// refused.
 pub(crate) fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
     let failure = &mut chk.ctx.mctx_mut().infer_failure;
-    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
+    failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e) || is_string_lit_to_ctor(e)
 }
 
 /// The marker of a Lean exception that code of Lean's the engine ran (a closure) threw: its host
@@ -2203,6 +2227,8 @@ pub enum RecordedRead {
     ExponentiationThreshold = 8,
     /// The unification hints' generation (`getRecordedHints`).
     UnificationHints = 16,
+    /// `shiftLeft.threshold`.
+    ShiftLeftThreshold = 32,
 }
 
 /// Why a question stopped, where Lean throws.
@@ -2484,10 +2510,17 @@ pub trait ArenaCtx: ReduceCtx {
         Vec::new()
     }
 
-    /// `checkExponent n (warning := warn)`: whether `n` is within `exponentiation.threshold`; the host
-    /// records the option's read as Meta does, and logs Lean's warning for one past it.
+    /// `checkExponent n (warning := warn)`: whether `2 ^ n` is safe to evaluate, by `exponentiation.threshold`
+    /// and [`rules::fits_the_runtime`]; the host records the option's read as Meta does, and logs Lean's warning
+    /// for one that is not.
     fn check_exponent(_chk: &mut Checker<'_, Self>, n: &BigUint, _warn: bool) -> bool {
         *n <= BigUint::from(256u32)
+    }
+
+    /// `checkShiftLeft a n`: whether `a <<< n` is safe to evaluate, by `shiftLeft.threshold`, as
+    /// [`ArenaCtx::check_exponent`].
+    fn check_shift_left(_chk: &mut Checker<'_, Self>, a: &BigUint, n: &BigUint) -> bool {
+        *a == BigUint::ZERO || *n <= BigUint::from(65536u32)
     }
 
     /// `b ^ e` as Lean's runtime computes it (`lean_nat_pow`), which ends the process for an exponent past

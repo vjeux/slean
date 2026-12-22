@@ -70,7 +70,7 @@ impl CheckState {
                 if !self.visit(chk, inner)? {
                     return Ok(false);
                 }
-                self.check_proj(chk, e, inner)
+                check_proj(chk, e, inner)
             }
             ExprView::BVar(_)
             | ExprView::FVar(_)
@@ -103,28 +103,6 @@ impl CheckState {
         };
         let at = infer_type(chk, a)?;
         is_def_eq(chk, dom, at)
-    }
-
-    fn check_proj<C: ArenaCtx>(
-        &mut self,
-        chk: &mut Checker<'_, C>,
-        proj: ExprId,
-        inner: ExprId,
-    ) -> R<bool> {
-        let st = infer_type(chk, inner)?;
-        let st = chk.whnf(st)?;
-        let pt = match infer_type(chk, proj) {
-            Ok(t) => t,
-            Err(e) if e.msg.ends_with("inferType: invalid projection") => return Ok(false),
-            Err(e) => return Err(e),
-        };
-        // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions
-        // before the condition.
-        let (sp, pp) = (is_prop_type(chk, st)?, is_prop_type(chk, pt)?);
-        if sp && !pp {
-            return Ok(false);
-        }
-        Ok(true)
     }
 
     fn check_forall<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
@@ -221,4 +199,23 @@ impl CheckState {
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r
     }
+}
+
+/// `checkProj`: the projection `proj` of `inner` takes no data out of a proof.
+pub(crate) fn check_proj<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    proj: ExprId,
+    inner: ExprId,
+) -> R<bool> {
+    let st = infer_type(chk, inner)?;
+    let st = chk.whnf(st)?;
+    let pt = match infer_type(chk, proj) {
+        Ok(t) => t,
+        Err(e) if e.msg.ends_with("inferType: invalid projection") => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions
+    // before the condition.
+    let (sp, pp) = (is_prop_type(chk, st)?, is_prop_type(chk, pt)?);
+    Ok(!sp || pp)
 }

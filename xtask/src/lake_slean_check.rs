@@ -5844,36 +5844,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         &own.join("lakefile.toml"),
         "name = \"bg\"\ndefaultTargets = [\"Bg\"]\n[[lean_lib]]\nname = \"Bg\"\nglobs = [\"Bg.+\"]\n",
     )?;
-<<<<<<< branch
-    self::write(&ss.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
-    self::write(&ss.join("A.lean"), "def a : Nat := 1\n")?;
-    self::write(&ss.join("B.lean"), "import A\n\n#eval a + 1\n")?;
-
-    let runtime_s = runtime.to_string_lossy().into_owned();
-    let on = [
-        ("XDG_RUNTIME_DIR", runtime_s.as_str()),
-        olean_env[0],
-        olean_env[1],
-    ];
-    let off = [
-        ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1"),
-        olean_env[0],
-        olean_env[1],
-||||||| base
-    self::write(&ss.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-    self::write(&ss.join("A.lean"), "def a : Nat := 1\n")?;
-    self::write(&ss.join("B.lean"), "import A\n\n#eval a + 1\n")?;
-    let runtime_s = runtime.to_string_lossy().into_owned();
-    let on = [
-        ("XDG_RUNTIME_DIR", runtime_s.as_str()),
-        olean_env[0],
-        olean_env[1],
-    ];
-    let off = [
-        ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1"),
-        olean_env[0],
-        olean_env[1],
-=======
     self::write(&own.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
     for k in 1..=70 {
         self::write(
@@ -5895,7 +5865,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("LEAN_SYSROOT", sysroot.as_str()),
         ("XDG_RUNTIME_DIR", runtime_s.as_ref()),
         ("XDG_CACHE_HOME", cache_s.as_ref()),
->>>>>>> main
     ];
     let c = |args: &[&str]| run_in(&own, &lake, &[&["env", "lean"], args].concat(), &env);
     let built = run_in(&own, &lake, &["build"], &env)?;

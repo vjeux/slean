@@ -612,7 +612,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         "Nat.land" => a & b,
         "Nat.lor" => a | b,
         "Nat.xor" => a ^ b,
-        "Nat.shiftLeft" => C::nat_shift_left(&a, &b),
+        "Nat.shiftLeft" => match crate::rules::shift_left(chk, &a, &b) {
+            Some(n) => n,
+            None => return Ok(None),
+        },
         "Nat.shiftRight" => match small(&b) {
             Some(k) => a >> k,
             None => zero,

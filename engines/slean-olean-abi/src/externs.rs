@@ -258,18 +258,12 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
-<<<<<<< branch
-        let result = save_part(st, data)
-||||||| base
-        let result = save_part(st, data, allow)
-=======
         seen.is(|| slean_base::observe::Event::Mutate {
             what: "write",
             path: path.as_bytes(),
             changed: true,
         });
-        let result = save_part(st, data, allow)
->>>>>>> main
+        let result = save_part(st, data)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
                 // spec 017: kept in memory by a `.slean` writer ([`capture_saves`]).

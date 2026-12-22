@@ -43,6 +43,9 @@ unsafe impl Send for EventLoop {}
 
 static GLOBAL: OnceLock<Box<EventLoop>> = OnceLock::new();
 
+/// No session's number: the waker's ([`EventLoop::waker`]).
+const NOBODY: u64 = u64::MAX;
+
 #[inline]
 unsafe fn mutex_lock(m: *mut RawRecMutex) {
     #[cfg(unix)]
@@ -145,13 +148,14 @@ fn global() -> &'static EventLoop {
         }
         let ev_ptr = Box::into_raw(ev);
         (*ev_ptr).async_fd = (*(*ev_ptr).lp.get()).async_fd();
+        (*(*ev_ptr).waker.get()).handle.of = NOBODY;
         (*(*ev_ptr).lp.get()).async_init((*ev_ptr).waker.get(), None);
         let ev = Box::from_raw(ev_ptr);
         let p = &*ev as *const EventLoop as usize;
-        crate::init::spawn_lean_thread(
-            Some("lean-uv-loop"),
-            move || run(&*(p as *const EventLoop)),
-        )
+        // (no session's: the first to use the loop would be kept as long as the process)
+        crate::init::spawn_lean_thread_unbound(Some("lean-uv-loop"), move || {
+            run(&*(p as *const EventLoop))
+        })
         .expect("failed to start the event loop thread");
         ev
     })
@@ -213,9 +217,39 @@ impl Drop for Guard {
     }
 }
 
+thread_local! {
+    /// Whether this is the loop's thread, or one that stands for it.
+    static HERE: core::cell::Cell<Here> = const { core::cell::Cell::new(Here::No) };
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Here {
+    No,
+    Loop,
+    /// Runs what a session's code has the loop's thread do (spec 044 FR44).
+    Beside,
+}
+
+/// Whether the calling thread is the loop's, which every session shares.
+pub(crate) fn here() -> bool {
+    HERE.with(core::cell::Cell::get) == Here::Loop
+}
+
+/// The calling thread runs, for one session, what the loop's thread would.
+pub(crate) fn stands_for_the_loop() {
+    HERE.with(|h| h.set(Here::Beside));
+}
+
+/// Whether the calling thread is the event loop's to the code that runs on it (uv/event_loop.h's
+/// `on_loop_thread`): what waits there for the loop never ends.
+pub(crate) fn on_loop_thread() -> bool {
+    HERE.with(core::cell::Cell::get) != Here::No
+}
+
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
+    HERE.with(|h| h.set(Here::Loop));
     // a session's code that stops this thread stops every session's timers, sockets and signals
     let _held = slean_base::sync::unseen();
     loop {
@@ -227,7 +261,6 @@ fn run(ev: &EventLoop) {
                 cond_wait(ev.cond.get(), ev.mutex.get());
             }
             let lp = &mut *ev.lp.get();
-            // checked with the lock held, since `alive` unreferences the waker under it
             if !lp.alive() {
                 mutex_unlock(ev.mutex.get());
                 break;
@@ -256,19 +289,11 @@ pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
     Owned::io_unit()
 }
 
-/// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work other than the waker.
+/// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work, other than the waker, of
+/// the session that asks (spec 044 FR44).
 #[abi(frame)]
 pub fn lean_uv_event_loop_alive() -> u8 {
     crate::observe::outside();
-    let g = Guard::new();
-    let waker = global().waker.get() as *mut super::ev::Handle;
-    let lp = g.lp();
-    // SAFETY: the guard holds the loop's lock; the waker is the loop's own handle, live for the
-    // process, unreferenced for the question and referenced again.
-    unsafe {
-        lp.handle_unref(waker);
-        let alive = lp.alive();
-        lp.handle_ref(waker);
-        alive as u8
-    }
+    let of = crate::session::bound_session_id();
+    Guard::new().lp().alive_for(of) as u8
 }

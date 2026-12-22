@@ -199,6 +199,13 @@ pub trait ReduceCtx: Sized {
         true
     }
 
+    /// Meta's `stringLitToCtor`: whether a reduction step may take a `String` literal for its
+    /// constructor applied, or throws ([`crate::throw_string_lit_to_ctor`]).
+    #[inline(always)]
+    fn string_lit_to_ctor(&self) -> bool {
+        true
+    }
+
     /// Meta's `zetaDelta`: whether a `let` variable of the local context reduces to its value.
     #[inline(always)]
     fn zeta_delta(&self) -> bool {

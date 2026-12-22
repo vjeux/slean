@@ -1,20 +1,8 @@
-<<<<<<< branch
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/Types.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: `Simp.Result` and `Step` combinators, the theorem usage
-//! records, the congruence steps (`congrArgs`, `simpAppUsingCongr`, `tryAutoCongrTheorem?`) and
-//! the proofs they build.
-||||||| base
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Types.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: `Simp.Result` and `Step` combinators, the theorem usage
-//! records, the congruence steps (`congrArgs`, `simpAppUsingCongr`, `tryAutoCongrTheorem?`) and
-//! the proofs they build.
-=======
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Types.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `Simp.Result` and `Step` combinators and the proofs they
 //! build, the theorem usage records, `mkCongrSimp?`, and `SimpM`'s context and run. The congruence
 //! steps (`congrArgs`, `simpAppUsingCongr`, `tryAutoCongrTheorem?`) are the native engine's (spec
 //! 027 FR27).
->>>>>>> main
 
 use crate::core::rt::trace::add_trace;
 use crate::core::rt::views::*;

@@ -801,7 +801,12 @@ fn mk_no_confusion_ctors<C: SimpHost>(
 /// `constructorApp?` (`litToCtor`), else `constructorApp?` of `whnf e` (a failure: none).
 fn constructor_app_name<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<NameId>> {
     if let Some((_, k)) = crate::offset::is_offset(chk, e)? {
-        return Ok((k != BigUint::ZERO).then(|| name(chk, "Nat.succ")));
+        if k != BigUint::ZERO {
+            return Ok(Some(name(chk, "Nat.succ")));
+        }
+        if crate::rules::ZERO_OFFSET_IS_NO_CTOR {
+            return Ok(None);
+        }
     }
     if let Some(c) = constructor_app(chk, e)? {
         return Ok(Some(c));
@@ -1335,8 +1340,9 @@ fn reduce_nat_eq_expr<C: SimpHost>(
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
             if xn == yn {
-                lemma_app(chk, "Nat.Simproc.add_eq_add_cancel", &[xb, yb, xo])
-                    .map(|h| EqResult::Eq(xb, yb, h))
+                let names = ("Nat.Simproc.add_eq_add_cancel", "Nat.Simproc.add_eq_add_le");
+                let (lemma, args) = crate::rules::same_offsets(chk, names, &[xb, yb], (xo, yo))?;
+                lemma_app(chk, lemma, &args).map(|h| EqResult::Eq(xb, yb, h))
             } else if xn < yn {
                 let k = nat_lit(chk, &(&yn - &xn));
                 let zb = nat_add(chk, yb, k);
@@ -1478,8 +1484,10 @@ fn reduce_le_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
             if xn == yn {
+                let names = ("Nat.Simproc.add_le_add_cancel", "Nat.Simproc.add_le_add_le");
+                let (lemma, args) = crate::rules::same_offsets(chk, names, &[xb, yb], (xo, yo))?;
                 let fin = nat_le(chk, xb, yb);
-                simproc_const(chk, fin, "Nat.Simproc.add_le_add_cancel", &[xb, yb, xo])
+                simproc_const(chk, fin, lemma, &args)
             } else if xn < yn {
                 let k = nat_lit(chk, &(&yn - &xn));
                 let rhs = nat_add(chk, yb, k);
@@ -1523,7 +1531,9 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
         }
         (NatOffset::Offset(pb, po, pn), NatOffset::Const(n)) => {
             if pn == n {
-                simproc_const(chk, pb, "Nat.Simproc.add_sub_cancel", &[pb, po])
+                let names = ("Nat.Simproc.add_sub_cancel", "Nat.Simproc.add_sub_le");
+                let (lemma, args) = crate::rules::same_offsets(chk, names, &[pb], (po, q))?;
+                simproc_const(chk, pb, lemma, &args)
             } else if pn < n {
                 let k = nat_lit(chk, &(&n - &pn));
                 let fin = nat_sub(chk, pb, k);
@@ -1545,8 +1555,13 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
         }
         (NatOffset::Offset(pb, po, pn), NatOffset::Offset(nb, no, nn)) => {
             if pn == nn {
+                let names = (
+                    "Nat.Simproc.add_sub_add_cancel",
+                    "Nat.Simproc.add_sub_add_le",
+                );
+                let (lemma, args) = crate::rules::same_offsets(chk, names, &[pb, nb], (po, no))?;
                 let fin = nat_sub(chk, pb, nb);
-                simproc_const(chk, fin, "Nat.Simproc.add_sub_add_cancel", &[pb, nb, po])
+                simproc_const(chk, fin, lemma, &args)
             } else if pn < nn {
                 let k = nat_lit(chk, &(&nn - &pn));
                 let r = nat_add(chk, nb, k);

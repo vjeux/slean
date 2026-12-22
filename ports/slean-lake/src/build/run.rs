@@ -936,22 +936,9 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
         Obj::new_ctor(c.tag(), [c.field(0).clone(), st], 0).finish()
     })
     .into_obj();
-<<<<<<< branch
     // v4.37: a fresh `BuildStoreRef` (`RecBuildT.run'`'s `BuildStoreRef.new {}`); the store read
     // back after starting the job is discarded.
     let store = crate::build::store::build_store_ref_new(crate::build::store::build_store_empty());
-    // spec 031 FR112: the plan keeps the build's jobs; a reused plan's are registered first.
-    crate::plan::jobs::saw_build(lean_obj::Value::as_obj(&store), bctx);
-    crate::plan::jobs::preregister(bctx);
-
-||||||| base
-    let store = st_mk_ref_c(Obj::boxed(1));
-    // spec 031 FR112: the plan keeps the build's jobs; a reused plan's are registered first.
-    crate::plan::jobs::saw_build(&store, bctx);
-    crate::plan::jobs::preregister(bctx);
-=======
-    let store = st_mk_ref_c(Obj::boxed(1));
->>>>>>> main
     crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,

@@ -286,6 +286,17 @@ fn env_var_names() {
     assert!(slean_rt_core::io::is_env_var_name(c"PATH"));
     assert!(!slean_rt_core::io::is_env_var_name(c""));
     assert!(!slean_rt_core::io::is_env_var_name(c"A=B"));
+    // `getEnv "A=B"` with `A` set to `B=c`: the C library's `getenv` alone answers `c`
+    // SAFETY: a variable of this test's own; the results are scalars (`none`).
+    unsafe {
+        std::env::set_var("SLEAN_V437_A", "B=c");
+        for name in ["SLEAN_V437_A=B", ""] {
+            let n = slean_rt_core::string::mk_string(name);
+            let r = slean_rt_core::io::lean_io_getenv(n);
+            assert_eq!(r, slean_rt_core::lean::lean_box(0), "{name:?}");
+            slean_rt_core::lean::lean_dec(n);
+        }
+    }
 }
 
 /// `IO.Process.SpawnArgs` with the standard streams inherited: `cmd args`, in `cwd` if given.
@@ -426,6 +437,14 @@ fn forcing_a_shared_thunk_costs_no_heartbeats() {
         lean_mark_mt(shared);
         let hb = force(shared);
         assert_eq!(hb, 0, "a shared thunk's does not");
+        lean_dec(shared);
+        // the value of a thunk no other thread can reach stays single-threaded
+        let own = mk();
+        assert!((*lean_thunk_get(own)).m_rc > 0, "an unshared thunk's value");
+        lean_dec(own);
+        let shared = mk();
+        lean_mark_mt(shared);
+        assert!((*lean_thunk_get(shared)).m_rc < 0, "a shared thunk's value");
         lean_dec(shared);
     }
 }

@@ -172,6 +172,7 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
             offset_cnstrs: true,
             config_univ_approx: true,
             can_unfold_at_matcher: false,
+            string_lit_to_ctor: true,
             in_type_class_resolution: false,
             univ_approx: true,
             synth_pending_depth: 0,

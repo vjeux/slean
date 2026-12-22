@@ -1022,41 +1022,8 @@ pub mod exports {
         Ok(meta_m_run(core, x, ctx, s)?.fst().clone())
     }
 
-<<<<<<< branch
-    /// `instantiateLambdaWithParamInfos e args cleanupAnnotations`.
-    #[lean_obj::lean_export("Lean.Meta.instantiateLambdaWithParamInfos", boxed)]
-    pub fn instantiate_lambda_with_param_infos(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        args: &lean_obj::LArray<Expr>,
-        cleanup_annotations: bool,
-    ) -> MetaResult<
-        lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, Expr>,
-    > {
-        let (res, e) = super::instantiate_lambda_with_param_infos(m, e, args, cleanup_annotations)?;
-        Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
-    }
-    /// `Meta.orElse x y`: [`super::or_else`] over the two Lean actions.
-||||||| base
-    /// `instantiateLambdaWithParamInfos e args cleanupAnnotations`.
-    #[lean_obj::lean_export("Lean.Meta.instantiateLambdaWithParamInfos", boxed)]
-    pub fn instantiate_lambda_with_param_infos(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        args: &lean_obj::LArray<Expr>,
-        cleanup_annotations: bool,
-    ) -> MetaResult<
-        lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, Expr>,
-    > {
-        let (res, e) = super::instantiate_lambda_with_param_infos(m, e, args, cleanup_annotations)?;
-        Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
-    }
     /// `Meta.orElse x y`: `x`, or after any exception `Core.tryCatch` hands over, the saved state
     /// restored and `y ()` (both Lean actions).
-=======
-    /// `Meta.orElse x y`: `x`, or after any exception `Core.tryCatch` hands over, the saved state
-    /// restored and `y ()` (both Lean actions).
->>>>>>> main
     #[lean_obj::lean_export("Lean.Meta.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn or_else(
         m: &mut MetaM<'_>,

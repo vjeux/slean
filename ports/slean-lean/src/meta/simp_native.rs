@@ -514,7 +514,9 @@ fn decode_proof_node(
             r#struct,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let i = chk.ctx.dec.proj_idx(idx);
+            let Some(i) = chk.ctx.dec.proj_idx(idx) else {
+                return slean_meta_arena::decline("simp: a theorem's proof term");
+            };
             let b = decode_proof(chk, r#struct, memo)?;
             chk.st.mk_proj(n, i, b)
         }
@@ -723,9 +725,13 @@ impl SimpHost for MetaCtx<'_> {
         // Metavariables, universe metavariables or metadata: the question's single decoder decodes
         // the proof as it decoded the input (its metavariables and `_sleanKV` metadata registered
         // directly in `chk.ctx.dec`).
-        let p = chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj());
-        seed(chk).thm_proofs.insert(t.0, p);
-        Ok(p)
+        match chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj()) {
+            Some(p) => {
+                seed(chk).thm_proofs.insert(t.0, p);
+                Ok(p)
+            }
+            None => slean_meta_arena::decline("simp: a theorem's proof term"),
+        }
     }
 
     fn with_ignore_transparency<T>(
@@ -1158,7 +1164,7 @@ impl SimpHost for MetaCtx<'_> {
         }
         let ty = super::encode(chk, ty, &mut FxHashMap::default())?;
         let inst = crate::sym::synth_instance::get_builtin_instance_q(&ty);
-        Some(chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj()))
+        chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj())
     }
 
     fn simp_skip_assigned_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -1491,9 +1497,9 @@ pub(crate) struct Promoted {
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
-    /// The exponents past `exponentiation.threshold` the call met where `checkExponent` warns (a
+    /// The exponents and shifts the call met where `checkExponent` and `checkShiftLeft` warn (a
     /// reduction's, a `reducePow` simproc's under `warnExponents`).
-    exponents: Vec<slean_term::BigUint>,
+    refused: Vec<super::Refused>,
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
@@ -1759,7 +1765,7 @@ fn apply_answer(
         num_steps,
         reads,
         zeta_delta,
-        exponents,
+        refused,
     } = *p;
     {
         let m = sm.meta_m();
@@ -1774,10 +1780,10 @@ fn apply_answer(
         for fv in zeta_delta {
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
         }
-        // `checkExponent`'s warning, logged once (`logMessageKind`) as Meta's run logs it.
-        for n in exponents {
-            let n = super::nat_of(&n);
-            crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
+        // `checkExponent`'s and `checkShiftLeft`'s warnings, each logged once (`logMessageKind`) as
+        // Meta's run logs it.
+        for n in refused {
+            n.warn(m)?;
         }
     }
     apply_records(sm, used, diag, num_steps)?;
@@ -2039,14 +2045,27 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             let mut ran = false;
             let out = (|| {
                 chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
-                let id = chk.ctx.dec.expr(&mut chk.st, e.as_obj());
-                let parent = parent.as_ref();
-                let parent = parent.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
+                // A variable no local context of the question declares (one a `let` value of the
+                // context names after the context lost it) is decoded without a declaration, as
+                // in the native questions: the engine fails where it needs one, as Meta throws.
+                chk.ctx.dec.allow_foreign_fvars = true;
+                let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
+                    return Ran::Declined("decoding the term".to_string());
+                };
+                let parent = match &parent {
+                    None => None,
+                    Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
+                        Some(p) => Some(p),
+                        None => return Ran::Declined("decoding the context's parent".to_string()),
+                    },
+                };
                 // The local context's variables, decoded.
                 let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
                     rustc_hash::FxHashSet::default();
                 for x in &lctx_fvars {
-                    scope_fvars.insert(chk.ctx.dec.expr(&mut chk.st, x.as_obj()));
+                    if let Some(f) = chk.ctx.dec.expr(&mut chk.st, x.as_obj()) {
+                        scope_fvars.insert(f);
+                    }
                 }
                 // The cache the call starts with, decoded (its entries answer as in Lean).
                 let mut cache = Vec::with_capacity(before.cache.len());
@@ -2070,16 +2089,25 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     // A key the question cannot decode, or with a variable not in this local
                     // context (an earlier call's binder: its id is never made again), matches no
                     // term of this call.
-                    let dk = chk.ctx.dec.expr(&mut chk.st, k.as_obj());
+                    let Some(dk) = chk.ctx.dec.expr(&mut chk.st, k.as_obj()) else {
+                        continue;
+                    };
                     if !in_scope(chk, dk) {
                         continue;
                     }
                     // A result with a variable out of this local context (an earlier call's
                     // hypothesis, where calls share their state) answers a hit as it is, as in
                     // Lean.
-                    let dv = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj());
-                    let dp = v.proof_q().get();
-                    let dp = dp.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
+                    let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
+                        return Ran::Declined("decoding the cache".to_string());
+                    };
+                    let dp = match v.proof_q().get() {
+                        Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
+                            Some(p) => Some(p),
+                            None => return Ran::Declined("decoding the cache".to_string()),
+                        },
+                        None => None,
+                    };
                     cache.push((dk, dv, dp, v.cache()));
                 }
                 let mut roots = vec![id];
@@ -2097,7 +2125,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     }
                 }
                 roots.extend(scope_fvars.iter().copied());
-                chk.ctx.dec.collect(&mut chk.st, &roots);
+                if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
+                    return Ran::Declined("collecting the context".to_string());
+                }
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));
@@ -2327,7 +2357,7 @@ fn native_stop(
         unfold_axioms: Vec::new(),
         zeta_delta_fvars: Vec::new(),
         defeq_stop,
-        exponent_warnings: Vec::new(),
+        refused: Vec::new(),
         custom_unfold_err: None,
         thrown,
         infer_throw,
@@ -2498,7 +2528,7 @@ fn promoted(
             chk.ctx.recorded_reads()
         },
         zeta_delta: super::take_zeta_delta_fvars(chk),
-        exponents: std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut()),
+        refused: std::mem::take(&mut *chk.ctx.refused.borrow_mut()),
     }))
 }
 

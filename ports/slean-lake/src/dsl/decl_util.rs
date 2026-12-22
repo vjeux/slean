@@ -372,7 +372,6 @@ pub(crate) fn elab_config_s(
     ty: Syntax,
     config: Syntax,
 ) -> R<Obj> {
-<<<<<<< branch
     let cmd = mk_config_def_s(m, ty_name, info, id, ty, config.clone())?;
     let elab = elab_command_pap(cmd.clone());
     slean_lean::elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
@@ -405,14 +404,7 @@ pub(crate) fn mk_config_def_s(
     config: Syntax,
 ) -> R<Syntax> {
     let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Syntax> {
-        throw_error_at_cmd(m, config, msg("ill-formed configuration syntax"))
-||||||| base
-    let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Obj> {
-        throw_error_at_cmd(m, config, msg("ill-formed configuration syntax"))
-=======
-    let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Obj> {
         throw_error_at(m, config, msg("ill-formed configuration syntax"))
->>>>>>> main
     };
     if !quote::is_of_kind(&config, &name("Lake.DSL.optConfig")) {
         return bad(m, &config);

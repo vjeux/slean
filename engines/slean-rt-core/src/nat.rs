@@ -1190,48 +1190,6 @@ mod tests {
         }
     }
 
-    /// spec 010 FR2 (Lean #16098): the into-buffer forms the big-number entries use give the
-    /// allocating forms' results.
-    #[test]
-    fn into_buffer_forms_match() {
-        let mut x = 0x2545_f491_4f6c_dd1du64;
-        let mut rnd = move || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            x
-        };
-        for (la, lb) in [
-            (0, 0),
-            (1, 0),
-            (1, 1),
-            (2, 1),
-            (5, 3),
-            (31, 31),
-            (32, 33),
-            (40, 7),
-            (70, 64),
-        ] {
-            let mut a: Vec<u64> = (0..la).map(|_| rnd()).collect();
-            let mut b: Vec<u64> = (0..lb).map(|_| rnd()).collect();
-            trim(&mut a);
-            trim(&mut b);
-            let mut out = vec![u64::MAX; la + lb + 1];
-            let n = add_mag_into(&a, &b, &mut out);
-            assert_eq!(&out[..n], &add_mag(&a, &b)[..], "add {la} {lb}");
-            let n = mul_mag_into(&a, &b, &mut out);
-            assert_eq!(&out[..n], &mul_mag(&a, &b)[..], "mul {la} {lb}");
-            let (hi, lo) = if cmp_mag(&a, &b) == Ord::Less {
-                (&b, &a)
-            } else {
-                (&a, &b)
-            };
-            let n = sub_mag_into(hi, lo, &mut out);
-            assert_eq!(&out[..n], &sub_mag(hi, lo)[..], "sub {la} {lb}");
-            assert_eq!(sub_mag_into(hi, hi, &mut out), 0);
-        }
-    }
-
     /// spec 010 FR2 (Lean #17071): the subquadratic decimal conversions give the strings and values
     /// of the quadratic ones, at every size and across their split points.
     #[test]

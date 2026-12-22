@@ -676,16 +676,9 @@ pub trait Kind: 'static {
     fn view(o: &Obj) -> Self::View<'_>;
     /// Whether `o` has the shape of one of the type's constructors.
     fn matches(o: &Obj) -> bool;
-    /// The number of object fields of a structure's constructor; 0 for any other type.
-    const STRUCTURE_FIELDS: u8 = 0;
-    /// Which kind of state slean keeps in a form of its own the type is ([`Value::STATE`]).
-    const STATE: u8 = 0;
-    /// Whether a value of the type can hold such a state ([`Value::CARRIES`]).
-    const CARRIES: bool = false;
-    /// `o`, a value of a type that can, with each such state in its fields filled for Lean's code.
-    fn for_lean(o: Obj) -> Obj {
-        o
-    }
+    /// How many object fields the constructor of a structure has, and how many bytes its other fields
+    /// take; none for any other type.
+    const STRUCTURE: (u8, usize) = (0, 0);
 }
 
 /// An owned value of Lean type `K` (`&Lean<K>` is borrowed).
@@ -738,16 +731,6 @@ impl<K: Kind> std::fmt::Debug for Lean<K> {
 /// The values a field, container element or call argument can hold: every handle type of this
 /// crate (sealed: all are `repr(transparent)` over [`Obj`], which makes the borrowed casts sound).
 pub trait Value: Sized + Clone + 'static + sealed::Sealed {
-    /// spec 003 FR27: the kind (`slean_rt::states`) of a monad's state whose Lean fields slean fills
-    /// only when Lean's code reads the state's cell; 0 for every other type.
-    const STATE: u8 = 0;
-    /// Whether a value of the type can hold such a state (a list of goals): slean's functions then fill
-    /// it in what they give Lean's code ([`crate::states`]).
-    const CARRIES: bool = Self::STATE != 0;
-    /// The value with each such state in it filled for Lean's code.
-    fn for_lean(self) -> Self {
-        self
-    }
     fn from_obj(o: Obj) -> Self;
     fn as_obj(&self) -> &Obj;
     fn into_obj(self) -> Obj;
@@ -800,17 +783,6 @@ impl Value for Obj {
 
 impl<K: Kind> sealed::Sealed for Lean<K> {}
 impl<K: Kind> Value for Lean<K> {
-    const STATE: u8 = K::STATE;
-    const CARRIES: bool = K::STATE != 0 || K::CARRIES;
-    fn for_lean(self) -> Self {
-        if K::STATE != 0 {
-            crate::states::fill_state(self)
-        } else if K::CARRIES {
-            Lean::from_obj(K::for_lean(self.obj))
-        } else {
-            self
-        }
-    }
     fn from_obj(o: Obj) -> Self {
         Lean::from_obj(o)
     }

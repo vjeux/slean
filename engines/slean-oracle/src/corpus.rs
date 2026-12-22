@@ -1634,12 +1634,9 @@ fn script_key(
     for (addr, name) in &t.hosts {
         k.str(addr).str(name);
     }
-<<<<<<< branch
     for (var, value) in &t.env {
         k.str("env").str(var).str(value);
     }
-||||||| base
-=======
     // What a test says of its machine, addresses and users, is of no use on another. (A container's
     // `machine-id` is empty.)
     for file in ["/etc/machine-id", "/proc/sys/kernel/hostname"] {
@@ -1647,7 +1644,6 @@ fn script_key(
     }
     #[cfg(unix)]
     k.u64(nix::unistd::getuid().as_raw().into());
->>>>>>> main
     // The supplied tools are part of the environment.
     if side.shim_bin.is_some() {
         k.str("diff-shim").u64(crate::diff_shim::VERSION);

@@ -74,7 +74,6 @@ pub mod obj;
 pub mod ptrmap;
 pub mod sarray;
 pub mod slot;
-pub mod states;
 pub mod statics;
 pub mod threads;
 

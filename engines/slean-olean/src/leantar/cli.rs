@@ -42,18 +42,14 @@ fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T 
     }
 }
 
-/// The thread pool `archives` archives unpack on, with `--jobs`' threads (all the CPUs' when it is
-/// missing or 0) but no more than there are archives, each with [`STACK_SIZE`] of stack. leangz
-/// builds rayon's global pool so; in the multi-call binary another part may have built that pool
-/// already, so the archives unpack on a pool of their own.
-fn unpack_pool(jobs: Option<usize>, archives: usize) -> rayon::ThreadPool {
-    // No more threads than files, so as not to reserve stacks for nothing
-    let jobs = jobs
-        .filter(|&jobs| jobs != 0)
-        .or_else(|| std::thread::available_parallelism().ok().map(Into::into))
-        .unwrap_or(1);
+/// The thread pool `archives` archives unpack on, with `threads` threads (the process's budget: `--jobs`,
+/// else all the CPUs', spec 010 FR58) but no more than there are archives, each with [`STACK_SIZE`] of
+/// stack. leangz builds rayon's global pool so; in the multi-call binary another part may have built
+/// that pool already, so the archives unpack on a pool of their own.
+fn unpack_pool(threads: usize, archives: usize) -> rayon::ThreadPool {
     ThreadPoolBuilder::new()
-        .num_threads(jobs.min(archives).max(1))
+        // No more threads than files, so as not to reserve stacks for nothing
+        .num_threads(threads.min(archives).max(1))
         .stack_size(STACK_SIZE)
         .build()
         .unwrap()
@@ -117,7 +113,6 @@ fn run(args: impl Iterator<Item = String>) {
     let mut delete_corrupted = false;
     let mut include_hash = true;
     let mut basedirs = vec![];
-    let mut jobs = None;
     let mut args = args.peekable();
     while let Some(arg) = args.peek() {
         match &**arg {
@@ -147,32 +142,15 @@ fn run(args: impl Iterator<Item = String>) {
             }
             "--jobs" => {
                 args.next();
-<<<<<<< branch
-                jobs = Some(
-                    args.next()
-                        .unwrap_or_else(|| help_err("--jobs missing argument"))
-                        .parse::<usize>()
-                        .unwrap(),
-                );
-||||||| base
                 let jobs = args
                     .next()
                     .unwrap_or_else(|| help_err("--jobs missing argument"))
                     .parse::<usize>()
                     .unwrap();
-                ThreadPoolBuilder::new()
-                    .num_threads(jobs)
-                    .build_global()
-                    .unwrap();
-=======
-                let jobs = args
-                    .next()
-                    .unwrap_or_else(|| help_err("--jobs missing argument"))
-                    .parse::<usize>()
-                    .unwrap();
-                // spec 010 FR58: the process's thread budget, which its pool takes.
-                slean_base::concurrency::set_budget(jobs);
->>>>>>> main
+                // spec 010 FR58: the process's thread budget, which the pool takes (0: the default).
+                if jobs != 0 {
+                    slean_base::concurrency::set_budget(jobs);
+                }
             }
             "-d" | "-x" => {
                 do_decompress = true;
@@ -292,63 +270,15 @@ fn run(args: impl Iterator<Item = String>) {
             }
         }
 
-        let pool = unpack_pool(jobs, args_vec.len());
+        let pool = unpack_pool(slean_base::concurrency::budget(), args_vec.len());
         let mut error = AtomicBool::new(false);
         let fail = || error.store(true, std::sync::atomic::Ordering::Relaxed);
-<<<<<<< branch
         pool.install(|| {
             args_vec
                 .into_par_iter()
                 .for_each(|Arg { base, file, hash }| {
                     if verbose {
                         println!("unpacking {file}");
-||||||| base
-        args_vec
-            .into_par_iter()
-            .for_each(|Arg { base, file, hash }| {
-                if verbose {
-                    println!("unpacking {file}");
-                }
-                let mut basedirs = Cow::Borrowed(&basedirs);
-                for (i, basedir2) in base.iter().enumerate() {
-                    if let Some(basedir2) = basedir2 {
-                        let basedirs = basedirs.to_mut();
-                        if let Some(b) = basedirs.get_mut(i) {
-                            b.clone_from(basedir2)
-                        } else {
-                            assert_eq!(
-                                i,
-                                basedirs.len(),
-                                "{file}: missing basedir {}",
-                                basedirs.len()
-                            );
-                            basedirs.push(basedir2.clone())
-                        }
-=======
-        // spec 010 FR58: on the process's pool, of its thread budget (`--jobs`).
-        slean_base::concurrency::start_pool();
-        args_vec
-            .into_par_iter()
-            .for_each(|Arg { base, file, hash }| {
-                if verbose {
-                    println!("unpacking {file}");
-                }
-                let mut basedirs = Cow::Borrowed(&basedirs);
-                for (i, basedir2) in base.iter().enumerate() {
-                    if let Some(basedir2) = basedir2 {
-                        let basedirs = basedirs.to_mut();
-                        if let Some(b) = basedirs.get_mut(i) {
-                            b.clone_from(basedir2)
-                        } else {
-                            assert_eq!(
-                                i,
-                                basedirs.len(),
-                                "{file}: missing basedir {}",
-                                basedirs.len()
-                            );
-                            basedirs.push(basedir2.clone())
-                        }
->>>>>>> main
                     }
                     let mut basedirs = Cow::Borrowed(&basedirs);
                     for (i, basedir2) in base.iter().enumerate() {
@@ -461,20 +391,17 @@ mod tests {
                 packed
             }
         });
-        let (buf, ranges) = unpack_pool(Some(4), 1)
+        let (buf, ranges) = unpack_pool(4, 1)
             .install(|| crate::leantar::lgz::decompress(std::io::Cursor::new(&packed), 1));
         assert!(buf[ranges[0].clone()] == olean[..]);
     }
 
-    /// spec 004 FR26 (leangz 5431526): the unpacking pool has `--jobs` threads (all the CPUs' when
-    /// it is missing or 0), but no more than there are archives, and at least one.
+    /// spec 004 FR26 (leangz 5431526): the unpacking pool has the threads it is given, but no more than
+    /// there are archives, and at least one.
     #[test]
     fn the_unpacking_pool_has_no_more_threads_than_archives() {
-        assert_eq!(unpack_pool(Some(8), 3).current_num_threads(), 3);
-        assert_eq!(unpack_pool(Some(2), 5).current_num_threads(), 2);
-        assert_eq!(unpack_pool(Some(4), 0).current_num_threads(), 1);
-        let cpus: usize = std::thread::available_parallelism().map_or(1, Into::into);
-        assert_eq!(unpack_pool(None, 2).current_num_threads(), cpus.min(2));
-        assert_eq!(unpack_pool(Some(0), 2).current_num_threads(), cpus.min(2));
+        assert_eq!(unpack_pool(8, 3).current_num_threads(), 3);
+        assert_eq!(unpack_pool(2, 5).current_num_threads(), 2);
+        assert_eq!(unpack_pool(4, 0).current_num_threads(), 1);
     }
 }

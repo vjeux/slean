@@ -409,23 +409,11 @@ fn main() {
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
-<<<<<<< branch
         Some("panic-positions") => panic_positions::run(args),
         Some("builtin-attrs") => builtin_attr_check::run(args),
         Some("port-drift") => port_drift::run(args),
         Some("const-check") => const_check::run(args),
         Some("stock-exports") => stock_exports::run(args),
-        Some("core-selftest") => core_selftest::run(args),
-        Some("abi-selftest") => core_selftest::run_abi(args),
-        Some("tactic-selftest") => core_selftest::run_tactic(args),
-        Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
-||||||| base
-        Some("core-selftest") => core_selftest::run(args),
-        Some("abi-selftest") => core_selftest::run_abi(args),
-        Some("tactic-selftest") => core_selftest::run_tactic(args),
-        Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
-=======
->>>>>>> main
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),

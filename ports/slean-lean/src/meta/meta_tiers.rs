@@ -1,6 +1,6 @@
 //! Meta's own caches as a promoted question finds them, and what the question adds to them (spec
-//! 027 FR17, FR43): `Meta.Cache.inferType` (`checkInferTypeCache`, Lean v4.36.0
-//! `src/Lean/Meta/InferType.lean`), `Meta.Cache.funInfo` (`checkFunInfoCache`,
+//! 027 FR17, FR43): `Meta.Cache.inferType` (`checkInferTypeCache`, Lean v4.37.0
+//! `src/Lean/Meta/InferType.lean`; a `BudgetedCache`), `Meta.Cache.funInfo` (`checkFunInfoCache`,
 //! `src/Lean/Meta/FunInfo.lean`) and `Meta.Cache.whnf` (`cached?` and `cache`, `whnfImp` in
 //! `src/Lean/Meta/WHNF.lean`). The engine goes by them where its own answer could be another:
 //! - a telescope takes the generator's names (`mkFreshFVarId`) when Meta computes it, on a miss of
@@ -11,6 +11,8 @@
 //! - under `diagnostics`, an unfolding is counted once, on a miss.
 
 use super::*;
+use crate::data::data::budgeted_cache::{self as budgeted, BudgetedBEq, Found};
+use lean_types::lean::data::budgeted_cache::BudgetedCache;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
 use slean_leanobj::abi::{heartbeats, set_heartbeats};
@@ -18,21 +20,73 @@ use slean_rt::containers::key::{Key, KeyOps, Static};
 use slean_rt::containers::phash_map::raw;
 use std::rc::Rc;
 
+/// One of Meta's caches.
+trait MetaCache<K, V>: Value {
+    /// The entry for `k`, and whether the lookup took one out (`BudgetedCache.find?`'s `onEvict`).
+    fn find(&mut self, k: &K) -> (Option<V>, bool);
+    /// `insert k v`, its comparisons counted by `filing`.
+    fn insert(self, filing: &Filing<'_, K>, k: K, v: V) -> Self;
+}
+
+impl<K: Key, V: Value + Clone> MetaCache<K, V> for PersistentHashMap<K, V> {
+    fn find(&mut self, k: &K) -> (Option<V>, bool) {
+        (PersistentHashMapExt::find(self, k).cloned(), false)
+    }
+
+    fn insert(self, filing: &Filing<'_, K>, k: K, v: V) -> Self {
+        let h = filing.hash(k.as_obj());
+        let c = raw::insert_aux(filing, self.into_obj(), h, 1, k.into_obj(), v.into_obj());
+        PersistentHashMap::from_obj(c)
+    }
+}
+
+impl<K: Key + BudgetedBEq, V: Value + Clone> MetaCache<K, V> for BudgetedCache<K, V> {
+    fn find(&mut self, k: &K) -> (Option<V>, bool) {
+        match budgeted::find(self, k, budgeted::DEFAULT_BUDGET) {
+            Found::Hit(v) => (Some(v), false),
+            Found::Miss => (None, false),
+            Found::Evicted(c) => {
+                *self = c;
+                (None, true)
+            }
+        }
+    }
+
+    /// The keys are compared by their hashes alone.
+    fn insert(self, _filing: &Filing<'_, K>, k: K, v: V) -> Self {
+        budgeted::insert(self, k, v)
+    }
+}
+
 /// One of Meta's caches as the question found it, and the entries the question adds, in order. The
 /// engine finds both by its own key `E`, as its own answer `R`.
-struct Tier<K, V, E, R> {
-    meta: PersistentHashMap<K, V>,
+struct Tier<C, K, V, E, R> {
+    meta: C,
+    /// The keys whose lookup took an entry out of `meta`.
+    evicting: Vec<K>,
     filed: Vec<(K, V, E)>,
     known: FxHashMap<E, R>,
 }
 
-impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R> {
-    fn of(meta: PersistentHashMap<K, V>) -> Self {
+impl<C: MetaCache<K, V>, K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone>
+    Tier<C, K, V, E, R>
+{
+    fn of(meta: C) -> Self {
         Tier {
             meta,
+            evicting: Vec::new(),
             filed: Vec::new(),
             known: FxHashMap::default(),
         }
+    }
+
+    /// Meta's entry for `k`.
+    fn find(&mut self, k: K) -> Option<V> {
+        let (v, evicts) = self.meta.find(&k);
+        if evicts {
+            self.evicting.push(k);
+        }
+        v
     }
 
     fn file(&mut self, k: K, v: V, e: E, r: R) {
@@ -50,26 +104,29 @@ impl<K: Key, V: Value, E: Eq + std::hash::Hash + Copy, R: Clone> Tier<K, V, E, R
     /// Files the entries in Meta's cache, the field `field` of `Meta.Cache`: the question's
     /// reference to it goes first, or each insertion would copy.
     fn flush(self, m: &mut MetaM<'_>, field: usize, room: &Cell<u64>) {
-        let Tier { meta, filed, .. } = self;
+        let Tier {
+            meta,
+            evicting,
+            filed,
+            ..
+        } = self;
         drop(meta);
-        if !filed.is_empty() {
-            let ops = Filing::<K>(room, std::marker::PhantomData);
-            crate::meta::imports::modify_meta_cache_field(
-                m,
-                field,
-                |c: PersistentHashMap<K, V>| {
-                    let mut c = c.into_obj();
-                    for (k, v, _) in filed {
-                        if room.get() == 0 {
-                            break;
-                        }
-                        let h = ops.hash(k.as_obj());
-                        c = raw::insert_aux(&ops, c, h, 1, k.into_obj(), v.into_obj());
-                    }
-                    PersistentHashMap::from_obj(c)
-                },
-            );
+        if filed.is_empty() && evicting.is_empty() {
+            return;
         }
+        let filing = Filing::<K>(room, std::marker::PhantomData);
+        crate::meta::imports::modify_meta_cache_field(m, field, |mut c: C| {
+            for k in &evicting {
+                c.find(k);
+            }
+            for (k, v, _) in filed {
+                if room.get() == 0 {
+                    break;
+                }
+                c = c.insert(&filing, k, v);
+            }
+            c
+        });
     }
 }
 
@@ -106,39 +163,26 @@ fn heartbeats_allowed(m: &MetaM<'_>) -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-/// The tier of a cache of terms: by the configuration and the term.
-type TermTier = Tier<ExprConfigCacheKey, Expr, (u64, ExprId), ExprId>;
+/// The tier of the cache of terms `C`: by the configuration and the term.
+type TermTier<C> = Tier<C, ExprConfigCacheKey, Expr, (u64, ExprId), ExprId>;
 
 /// Meta's caches at the question's start, and the entries the question adds.
 pub(crate) struct MetaTiers {
-<<<<<<< branch
-    infer: lean_types::lean::data::budgeted_cache::BudgetedCache<ExprConfigCacheKey, Expr>,
-    /// `modifyInferTypeCache` with each inference Meta's cache missed whose type has no
-    /// metavariables, in order.
-    pending_infer: Vec<(ExprConfigCacheKey, Expr)>,
-    fun_info: lean_types::lean::data::persistent_hash_map::PersistentHashMap<InfoCacheKey, FunInfo>,
-    /// `checkFunInfoCache`'s insertion of each function Meta's cache missed, in order.
-    pending_fun_info: Vec<(InfoCacheKey, FunInfo)>,
-||||||| base
-    infer: lean_types::lean::data::persistent_hash_map::PersistentHashMap<ExprConfigCacheKey, Expr>,
-    /// `modifyInferTypeCache` with each inference Meta's cache missed whose type has no
-    /// metavariables, in order.
-    pending_infer: Vec<(ExprConfigCacheKey, Expr)>,
-    fun_info: lean_types::lean::data::persistent_hash_map::PersistentHashMap<InfoCacheKey, FunInfo>,
-    /// `checkFunInfoCache`'s insertion of each function Meta's cache missed, in order.
-    pending_fun_info: Vec<(InfoCacheKey, FunInfo)>,
-=======
     /// `Meta.Cache.inferType`: each inference Meta's cache missed whose type has no metavariables.
-    infer: TermTier,
-    whnf: TermTier,
-    fun_info:
-        Tier<InfoCacheKey, FunInfo, (u64, ExprId, usize), Rc<slean_meta_arena::funinfo::FunInfo>>,
+    infer: TermTier<BudgetedCache<ExprConfigCacheKey, Expr>>,
+    whnf: TermTier<PersistentHashMap<ExprConfigCacheKey, Expr>>,
+    fun_info: Tier<
+        PersistentHashMap<InfoCacheKey, FunInfo>,
+        InfoCacheKey,
+        FunInfo,
+        (u64, ExprId, usize),
+        Rc<slean_meta_arena::funinfo::FunInfo>,
+    >,
     /// Whether the question follows the inference caches ([`ArenaCtx::follows_lean_caches`]):
     /// an inference question's telescopes take their names on those caches' misses.
     pub(crate) infer_follow: bool,
     /// Whether it follows the `funInfo` cache ([`ArenaCtx::follows_lean_fun_info`]).
     pub(crate) fun_info_follow: bool,
->>>>>>> main
     /// Lean's terms for the engine's ([`encode`]).
     memo: FxHashMap<ExprId, Expr>,
 }
@@ -215,33 +259,10 @@ fn lean_term(
 /// The entry for `e` in the current configuration of one of Meta's caches of terms, or the
 /// question's own, as the engine's term: `None` for a term with the checker's own variables, which
 /// is not there (Meta's telescopes make fresh ones), and for a result the decoder cannot express.
-fn cached(
+fn cached<C: MetaCache<ExprConfigCacheKey, Expr>>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-<<<<<<< branch
-) -> bool {
-    let Some(mut t) = chk.ctx.meta_tiers.take() else {
-        return false;
-    };
-    let found = lean_term(chk, e, &mut t.memo).is_some_and(|x| {
-        matches!(
-            crate::data::data::budgeted_cache::find(
-                &t.infer,
-                &ExprConfigCacheKey::mk(x, config_key(&chk.ctx)),
-                crate::data::data::budgeted_cache::DEFAULT_BUDGET,
-            ),
-            crate::data::data::budgeted_cache::Found::Hit(_)
-        )
-||||||| base
-) -> bool {
-    let Some(mut t) = chk.ctx.meta_tiers.take() else {
-        return false;
-    };
-    let found = lean_term(chk, e, &mut t.memo).is_some_and(|x| {
-        t.infer
-            .contains(&ExprConfigCacheKey::mk(x, config_key(&chk.ctx)))
-=======
-    tier: fn(&mut MetaTiers) -> &mut TermTier,
+    tier: fn(&mut MetaTiers) -> &mut TermTier<C>,
 ) -> Option<ExprId> {
     let mut t = chk.ctx.meta_tiers.take()?;
     let key = (config_key(&chk.ctx), e);
@@ -249,11 +270,10 @@ fn cached(
     let r = known.or_else(|| {
         let x = lean_term(chk, e, &mut t.memo)?;
         let k = ExprConfigCacheKey::mk(x, key.0);
-        let r = tier(&mut t).meta.find(&k)?.clone();
-        let r = chk.ctx.dec.expr(&mut chk.st, r.as_obj());
+        let r = tier(&mut t).find(k)?;
+        let r = chk.ctx.dec.expr(&mut chk.st, r.as_obj())?;
         tier(&mut t).known.insert(key, r);
         Some(r)
->>>>>>> main
     });
     chk.ctx.meta_tiers = Some(t);
     r
@@ -261,11 +281,11 @@ fn cached(
 
 /// Adds `e ↦ r` in the current configuration to one of Meta's caches of terms, with the question's
 /// answer.
-fn file(
+fn file<C: MetaCache<ExprConfigCacheKey, Expr>>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     r: ExprId,
-    tier: fn(&mut MetaTiers) -> &mut TermTier,
+    tier: fn(&mut MetaTiers) -> &mut TermTier<C>,
 ) {
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
         return;
@@ -334,7 +354,7 @@ pub(super) fn lean_mark(
             ]
         }),
         noted: [
-            chk.ctx.exponent_warnings.borrow().len() as u32,
+            chk.ctx.refused.borrow().len() as u32,
             chk.ctx.unfold_axioms.borrow().len() as u32,
         ],
         names: [names, misses],
@@ -353,7 +373,7 @@ pub(super) fn lean_forget_since(
         t.fun_info.truncate(mark.filed[2]);
     }
     let [warned, axioms] = mark.noted.map(|n| n as usize);
-    chk.ctx.exponent_warnings.borrow_mut().truncate(warned);
+    chk.ctx.refused.borrow_mut().truncate(warned);
     chk.ctx.unfold_axioms.borrow_mut().truncate(axioms);
     chk.ctx.defeq_stop.set(None);
     chk.ctx.arena.rewind_names(mark.names);
@@ -377,7 +397,7 @@ pub(super) fn lean_fun_info_cached(
     let r = known.or_else(|| {
         let x = lean_term(chk, f, &mut t.memo)?;
         let k = InfoCacheKey::mk(key.0, x, nargs(n));
-        let info = Rc::new(dec_fun_info(t.fun_info.meta.find(&k)?)?);
+        let info = Rc::new(dec_fun_info(&t.fun_info.find(k)?)?);
         t.fun_info.known.insert(key, info.clone());
         Some(info)
     });

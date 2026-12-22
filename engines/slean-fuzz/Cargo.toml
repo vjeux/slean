@@ -17,10 +17,5 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../../ports/lean-types" }
 
 [dev-dependencies]
-<<<<<<< branch
-slean-base = { path = "../slean-base" }
-||||||| base
-=======
 slean-test-env = { path = "../slean-test-env" }
->>>>>>> main
 slean-rt = { path = "../slean-rt", features = ["abi"] }

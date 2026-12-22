@@ -1460,31 +1460,10 @@ mod win_imp {
             return Ok(t.clone());
         }
         use windows_sys::Win32::System::Console::GetConsoleTitleW;
-<<<<<<< branch
         Ok(super::title_from_console(|buf| {
             // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
             unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) as usize }
         }))
-||||||| base
-        let mut buf = vec![0u16; 512];
-        // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
-        let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
-        if n == 0 {
-            return Ok(Vec::new());
-        }
-        buf.truncate(n);
-        Ok(String::from_utf16_lossy(&buf).into_bytes())
-=======
-        let mut buf = vec![0u16; 512];
-        // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
-        // fits: 512 characters
-        let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
-        if n == 0 {
-            return Ok(Vec::new());
-        }
-        buf.truncate(n);
-        Ok(String::from_utf16_lossy(&buf).into_bytes())
->>>>>>> main
     }
 
     pub fn set_process_title(title: &CStr) -> Result<(), c_int> {

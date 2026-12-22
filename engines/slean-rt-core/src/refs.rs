@@ -37,10 +37,9 @@ thread_local! {
     };
 }
 
-/// `(cell, its value before the first write, its mark then)`: a reference to the cell and one to the
-/// value (null when the value was out of the cell, taken), and whose form the value was in
-/// ([`crate::states`]).
-type Record = (*mut lean_object, *mut lean_object, u8);
+/// `(cell, its value before the first write)`: a reference to the cell and one to the value (null
+/// when the value was out of the cell, taken).
+type Record = (*mut lean_object, *mut lean_object);
 
 /// What puts back Rust state a closure changed ([`on_rollback`]): it swaps the state with what it
 /// saved, so that called twice it restores exactly what it had.
@@ -124,7 +123,7 @@ impl Journal {
     /// task was spawned meanwhile: what it wrote stays, and the enclosing journal is leaky too.
     pub fn rollback(self) -> Result<(), Leaky> {
         let (records, undo, leaky) = self.pop();
-        for (cell, old, mark) in records.into_iter().rev() {
+        for (cell, old) in records.into_iter().rev() {
             // SAFETY: O1, O2: `cell` is a live thread-local ref cell (the record holds a
             // reference to it; a shared one is never recorded) and `old` the record's own
             // reference, which moves into the slot; the value there now, the slot's reference, is
@@ -132,7 +131,6 @@ impl Journal {
             unsafe {
                 let now = (*lean_to_ref(cell)).m_value;
                 (*lean_to_ref(cell)).m_value = old;
-                crate::states::set_mark(cell, mark);
                 if !now.is_null() {
                     lean_dec(now);
                 }
@@ -206,11 +204,11 @@ fn hand_out(records: Vec<Record>, undo: Vec<Undo>, leaky: bool) {
         frame.leaky |= leaky;
         let mut kept = Vec::new();
         let mut out = Vec::new();
-        for r in records {
-            if frame.seen.insert(r.0 as usize) {
-                kept.push(r);
+        for (cell, old) in records {
+            if frame.seen.insert(cell as usize) {
+                kept.push((cell, old));
             } else {
-                out.push(r);
+                out.push((cell, old));
             }
         }
         r.log.extend(kept);
@@ -223,7 +221,7 @@ fn hand_out(records: Vec<Record>, undo: Vec<Undo>, leaky: bool) {
 
 /// Releases records' references.
 fn release(records: Vec<Record>) {
-    for (cell, old, _) in records {
+    for (cell, old) in records {
         // SAFETY: O2: the record's own references to the value (if any) and to the cell.
         unsafe {
             if !old.is_null() {
@@ -312,14 +310,14 @@ fn record(r: *mut lean_object) {
         }
         // SAFETY: O1, O3: `r` is a live thread-local ref cell (the writer's), counted for the
         // record, and its value (if any) counted for the record too.
-        let (old, mark) = unsafe {
+        let old = unsafe {
             lean_inc(r);
             let v = (*lean_to_ref(r)).m_value;
             if !v.is_null() {
                 lean_inc(v);
             }
-            (v, crate::states::mark_of(r))
+            v
         };
-        recs.log.push((r, old, mark));
+        recs.log.push((r, old));
     });
 }

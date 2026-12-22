@@ -510,20 +510,16 @@ pub fn compile_objects(
         .flat_map(|m| m.decls.iter().cloned())
         .collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
-<<<<<<< branch
-    let constants_of = if exe {
-        constants_by_module(&env, &decls)?
-    } else {
-        Vec::new()
-    };
-||||||| base
-=======
     if decls.is_empty() && initialized.is_empty() {
         return Err(format!(
             "{what}: imports {wanted:?}, none of them the toolchain's"
         ));
     }
->>>>>>> main
+    let constants_of = if exe {
+        constants_by_module(&env, &decls)?
+    } else {
+        Vec::new()
+    };
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
         name: name.clone(),
@@ -541,7 +537,6 @@ pub fn compile_objects(
     crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
-<<<<<<< branch
 /// The constants among a shim's declarations `decls` (those without parameters, closed terms
 /// aside: computed on first use), by the module declaring each and whether they are `meta` there,
 /// sorted (spec 035 FR10). The module's initializer in the process computes them: Lean's computes
@@ -573,22 +568,11 @@ fn constants_by_module(
         .collect())
 }
 
-/// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
-/// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
-/// tests run outside one), whose modules are files or held in its package pack (a release, spec 035
-/// FR8), which [`FileEnv`] reads module by module.
-||||||| base
-/// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
-/// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
-/// tests run outside one), whose modules are files or held in its package pack (a release, spec 035
-/// FR8), which [`FileEnv`] reads module by module.
-=======
 /// Where the IR of a shim comes from: the toolchain's `lib/lean` alone (`$LEAN_SYSROOT`'s, else that
 /// of the toolchain this binary runs from: `slean-ir aot` and its tests run outside one), whose
 /// modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
 /// module by module. Never `$LEAN_PATH`: Lean's binary has the functions of its own modules, not of
 /// the user's, and a library that lacks those does not load there.
->>>>>>> main
 pub(crate) fn search_path() -> Vec<PathBuf> {
     let root = crate::abi::toolchain_dir_known();
     root.map(|r| r.join("lib").join("lean"))

@@ -416,37 +416,6 @@ fn extracted(s: &LString, b: &Nat, e: &Nat) -> Option<(usize, usize)> {
 #[inline(always)]
 pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
     let b = s.as_bytes();
-<<<<<<< branch
-    if i >= b.len() || !is_utf8_first_byte(b[i]) {
-        return s;
-    }
-    if b[i] < 128 && c < 128 {
-        // in place when exclusive
-        return s.set_ascii_byte(i, c as u8);
-    }
-    if !s.as_obj().is_exclusive()
-        && s.is_marked_linear()
-        && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
-    {
-        slean_rt_core::object::nonlinear_panic(
-            b"string marked by `String.markLinear` was used non-linearly",
-        );
-||||||| base
-    if i >= b.len() || !is_utf8_first_byte(b[i]) {
-        return s;
-    }
-    if b[i] < 128 && c < 128 {
-        // in place when exclusive
-        return s.set_ascii_byte(i, c as u8);
-    }
-    if !s.as_obj().is_exclusive()
-        && s.is_marked_linear()
-        && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
-    {
-        slean_rt_core::object::internal_panic(
-            b"string marked by `String.markLinear` was used non-linearly",
-        );
-=======
     match small(i) {
         Some(i) if i < b.len() && b[i] < 128 && c < 128 => {
             // in place when exclusive (fits: under 128)
@@ -454,7 +423,6 @@ pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
         }
         Some(i) if i < b.len() && is_utf8_first_byte(b[i]) => set_wide(s, i, c),
         _ => s,
->>>>>>> main
     }
 }
 

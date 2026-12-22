@@ -51,7 +51,7 @@ macro_rules! when_undef {
 }
 
 /// `Meta.SavedState` but its caches and postponed constraints: what [`restore_state`] puts back.
-struct SavedState {
+pub(crate) struct SavedState {
     mctx: crate::Checkpoint,
     env: usize,
     zeta_delta: usize,
@@ -59,7 +59,7 @@ struct SavedState {
 }
 
 /// `saveState`
-fn save_state<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> SavedState {
+pub(crate) fn save_state<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> SavedState {
     SavedState {
         mctx: chk.ctx.mctx().checkpoint(),
         env: C::env_mark(chk),
@@ -70,7 +70,7 @@ fn save_state<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> SavedState {
 
 /// `s.restore`: the metavariables, the environment, the `let` variables noted unfolded
 /// (`zetaDeltaFVarIds`) and the messages logged (`checkExponent`'s warnings) as `s` has them.
-fn restore_state<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: SavedState) {
+pub(crate) fn restore_state<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: SavedState) {
     chk.ctx.mctx_mut().rollback(s.mctx);
     C::env_rollback(chk, s.env);
     C::log_rollback(chk, s.log);
@@ -841,7 +841,8 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
     if ctor_of(chk, af).is_some() {
         return Ok(false);
     }
-    if (cv.num_params + cv.num_fields) as usize != bargs.len() {
+    let args = (bargs.len(), (cv.num_params + cv.num_fields) as usize);
+    if !crate::rules::eta_struct_takes(args.0, args.1) {
         return Ok(false);
     }
     if !chk.is_non_rec_structure(cv.induct) {
@@ -854,19 +855,22 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
     }
     let np = cv.num_params as usize;
     check_point(chk, |chk| {
-        for i in np..bargs.len() {
-            let j = (i - np) as u32;
-            // `mkProjFn ctorVal us params j a`: the field's projection function applied.
-            let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j, a)?;
-            let pt = crate::infer::infer_type(chk, proj)?;
-            if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i]) {
-                continue;
+        crate::rules::with_all_ctor_args(chk, a, b, args, |chk, a, b| {
+            let (_, bargs) = spine(chk, b);
+            for i in np..bargs.len() {
+                let j = (i - np) as u32;
+                // `mkProjFn ctorVal us params j a`: the field's projection function applied.
+                let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j, a)?;
+                let pt = crate::infer::infer_type(chk, proj)?;
+                if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i]) {
+                    continue;
+                }
+                if !is_def_eq(chk, proj, bargs[i])? {
+                    return Ok(false);
+                }
             }
-            if !is_def_eq(chk, proj, bargs[i])? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+            Ok(true)
+        })
     })
 }
 
@@ -1032,11 +1036,11 @@ fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
     let is_of_list =
         |chk: &Checker<'_, C>, e: ExprId| const_head(chk, e).is_some_and(|(c, _)| c == of_list);
     if is_str(chk, t) && is_of_list(chk, s) {
-        let t2 = chk.string_lit_to_constructor(t);
+        let t2 = crate::rules::string_lit_ctor(chk, t)?;
         return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
     }
     if is_of_list(chk, t) && is_str(chk, s) {
-        let s2 = chk.string_lit_to_constructor(s);
+        let s2 = crate::rules::string_lit_ctor(chk, s)?;
         return Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?));
     }
     Ok(LB::Undef)

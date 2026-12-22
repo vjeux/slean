@@ -1,14 +1,6 @@
-<<<<<<< branch
-//! The dependency tests of Lean v4.37.0's `src/Lean/MetavarContext.lean` (`localDeclDependsOn`,
-//! `findLocalDeclDependsOn`, `findExprDependsOn`; Copyright Microsoft Corporation, Apache 2.0) at
-||||||| base
-//! The dependency tests of Lean v4.36.0's `src/Lean/MetavarContext.lean` (`localDeclDependsOn`,
-//! `findLocalDeclDependsOn`, `findExprDependsOn`; Copyright Microsoft Corporation, Apache 2.0) at
-=======
 //! The dependency tests of Lean v4.36.0's `src/Lean/MetavarContext.lean` (`localDeclDependsOn`,
 //! `findLocalDeclDependsOn`, `findExprDependsOn`, `exprDependsOn`; Copyright Microsoft
 //! Corporation, Apache 2.0) and `src/Lean/Util/OccursCheck.lean` (`occursCheck`) at
->>>>>>> main
 //! `MetaM`, directly on the state's metavariable context: slean-data's port of `DependsOn`
 //! (`mk_binding`'s `Dep`) run on the context moved out of the state and back, which the walk updates
 //! as Lean's `setMCtx` does. Rust callers use these instead of running the monad-generic

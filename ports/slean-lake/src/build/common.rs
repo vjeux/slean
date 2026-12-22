@@ -1258,17 +1258,11 @@ pub(crate) fn build_action_in(
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
-<<<<<<< branch
     // v4.37: the trace is deleted before the build, so that a failed build's new outputs are never
     // associated with the old trace (and its inputs reverted).
     m.log
         .io(crate::util::io::remove_file_if_exists(trace_file))?;
-    let start = lean_types::externs::init::system::io::mono_ms_now();
-||||||| base
-    let start = lean_types::externs::init::system::io::mono_ms_now();
-=======
     let start = slean_rt::io::mono_ms();
->>>>>>> main
     let r = (|| {
         let ini = m.log.pos();
         let a = m.run(build)?;

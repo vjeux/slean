@@ -829,10 +829,19 @@ impl Drop for Bound {
     }
 }
 
-/// Binds the session `s` to the calling thread until the result is dropped (a thread spawned to run
-/// a session's code, spec 044 FR4).
+/// Binds the session `s` to the calling thread until the result is dropped.
 pub fn bind(s: Arc<Session>) -> impl Drop {
     Bound::new(Some(s))
+}
+
+/// `f`, to run on a thread of its own in the calling thread's session (spec 044 FR4): what a thread that
+/// has none keeps, it keeps for the process.
+pub fn carry<T>(f: impl FnOnce() -> T) -> impl FnOnce() -> T {
+    let session = current();
+    move || {
+        let _bound = session.map(bind);
+        f()
+    }
 }
 
 /// Whether a session is bound to the calling thread.
@@ -1190,6 +1199,9 @@ pub(crate) fn task_enter(s: Option<&Arc<Session>>) -> Option<Bound> {
 fn switch_thread_to(id: u64) {
     let last = LAST_SESSION.with(|l| l.replace(id));
     if last != 0 && last != id {
+        // spec 044 FR7, FR9: what Lean code sets of its thread, and the heartbeats it counted there
+        crate::io::forget_streams();
+        crate::alloc::set_heartbeats(0);
         for f in SWITCH_HOOKS.get().into_iter().flatten() {
             f();
         }

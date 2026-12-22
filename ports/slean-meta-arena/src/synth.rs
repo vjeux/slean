@@ -68,48 +68,46 @@ pub struct Instance {
 pub enum InstanceVal {
     /// A local instance's free variable.
     Local(ExprId),
-    /// A global instance's constant at fresh universe metavariables. v4.36 makes them when
-    /// `getInstances` finds the candidate, and the names they take count; here their names are
-    /// taken then (the generator's `prefix`, indices `base..base + num_levels`, at `depth`) and
-    /// the metavariables made when the resolution tries the candidate: most candidates are never
-    /// tried, and nothing outside a try reads them.
+    /// A global instance's constant at fresh universe metavariables.
     Global {
         /// The instance.
         name: NameId,
-        /// The generator's prefix the names were taken under.
-        prefix: NameId,
-        /// The first name's index.
-        base: u64,
-        /// The instance's universe parameters, one metavariable (and name) each.
+        /// Its universe parameters, one metavariable each.
         num_levels: u32,
-        /// The metavariable context's depth then.
-        depth: u32,
+        /// The metavariables, when `getInstances` finds the candidate or when it is tried.
+        levels: crate::rules::InstanceLevels,
     },
 }
 
 impl Instance {
-    /// The candidate's term: a global one's universe metavariables made under the names
-    /// `getInstances` took for them.
+    /// The candidate's term, to try it.
     pub fn make<C: ArenaCtx>(&self, chk: &mut Checker<'_, C>) -> ExprId {
+        self.at(chk, |levels, chk, _, n| levels.tried(chk, n))
+    }
+
+    /// The candidate's term as the traces show it.
+    fn traced<C: ArenaCtx>(&self, chk: &mut Checker<'_, C>) -> ExprId {
+        self.at(chk, |levels, chk, name, n| levels.traced(chk, name, n))
+    }
+
+    fn at<C: ArenaCtx>(
+        &self,
+        chk: &mut Checker<'_, C>,
+        levels_of: impl FnOnce(
+            crate::rules::InstanceLevels,
+            &mut Checker<'_, C>,
+            NameId,
+            u32,
+        ) -> Vec<LevelId>,
+    ) -> ExprId {
         match self.val {
             InstanceVal::Local(e) => e,
             InstanceVal::Global {
                 name,
-                prefix,
-                base,
                 num_levels,
-                depth,
+                levels,
             } => {
-                let ls: Vec<LevelId> = (0..u64::from(num_levels))
-                    .map(|j| {
-                        chk.ctx.mctx_mut().mk_reserved_level_mvar_in(
-                            &mut chk.st,
-                            prefix,
-                            base + j,
-                            depth,
-                        )
-                    })
-                    .collect();
+                let ls = levels_of(levels, chk, name, num_levels);
                 let ls = chk.st.intern_levels(&ls);
                 chk.st.mk_const(name, ls)
             }
@@ -393,7 +391,7 @@ fn mk_fresh_expr_mvar<C: ArenaCtx>(
 }
 
 /// `mkFreshLevelMVar`
-fn mk_fresh_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
+pub(crate) fn mk_fresh_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
     chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st)
 }
 
@@ -551,7 +549,7 @@ pub fn forall_telescope<C: SynthHost, T>(
 
 /// `forallTelescopeReducingAuxAux reducing none type k (cleanupAnnotations := false)
 /// whnfTypeIfReducing`.
-fn telescope<C: ArenaCtx, T>(
+pub(crate) fn telescope<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     reducing: bool,
@@ -926,22 +924,17 @@ fn instances_of<C: SynthHost>(
                 j -= 1;
             }
         }
-        // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now:
-        // the names now, the metavariables when the candidate is tried ([`Instance::make`]).
         let mut out: Vec<Instance> = Vec::with_capacity(entries.len());
-        let (prefix, depth) = (chk.ctx.mctx().ngen.prefix, chk.ctx.mctx().depth);
         for e in entries {
             if C::instance_hidden(chk, e.name) {
                 continue;
             }
-            let base = chk.ctx.mctx_mut().reserve_names(e.num_levels);
+            let levels = crate::rules::InstanceLevels::found(chk, e.num_levels);
             out.push(Instance {
                 val: InstanceVal::Global {
                     name: e.name,
-                    prefix,
-                    base,
                     num_levels: e.num_levels,
-                    depth,
+                    levels,
                 },
                 synth_order: e.synth_order,
             });
@@ -969,7 +962,7 @@ fn instances_of<C: SynthHost>(
             });
         }
         if C::tracing(chk) {
-            let vals: Vec<ExprId> = out.iter().map(|i| i.make(chk)).collect();
+            let vals: Vec<ExprId> = out.iter().map(|i| i.traced(chk)).collect();
             C::trace_push(chk, SynthTraceEvent::Instances(vals));
         }
         Ok(out)
@@ -1716,7 +1709,7 @@ impl Synth {
         let g_mctx = self.generator_stack[top].mctx.clone();
         let tr_pos = if C::tracing(chk) {
             with_mctx(chk, &g_mctx, |chk| {
-                let inst_e = inst.make(chk);
+                let inst_e = inst.traced(chk);
                 let t = crate::infer::infer_type(chk, mvar)?;
                 let ty = crate::inst(chk, t);
                 Ok(Some(C::trace_push(

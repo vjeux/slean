@@ -2321,46 +2321,19 @@ fn walk_imports(
     }
 }
 
-<<<<<<< branch
-/// spec 016: every `lean_obj::import!` item of the workspace checked against its callee's
-/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
-/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
-/// one is no C argument): their number, and each one's ownership, so that no import borrows what
-/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
-/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not), the mismatches, and the
-/// `l_` symbols an `import!` item or a `global!` static names that no declaration of the IR has
-/// (its own, its `___boxed` or `___redArg` form, …): a `pap` left naming the boxed form an export
-/// dropped links only through the gate's trap (bug-log #43).
-pub(crate) fn check_imports(
-    root: &Path,
-    env: &slean_ir::fileenv::FileEnv,
-    search: &[PathBuf],
-) -> Result<(usize, Vec<String>, Vec<String>), String> {
-    use slean_ir::interp::Env as _;
-    use slean_ir::types::IrType;
-||||||| base
-/// spec 016: every `lean_obj::import!` item of the workspace checked against its callee's
-/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
-/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
-/// one is no C argument): their number, and each one's ownership, so that no import borrows what
-/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
-/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
-pub(crate) fn check_imports(
-    root: &Path,
-    env: &slean_ir::fileenv::FileEnv,
-    search: &[PathBuf],
-) -> Result<(usize, Vec<String>), String> {
-    use slean_ir::interp::Env as _;
-    use slean_ir::types::IrType;
-=======
-/// Every `import!` item of the workspace's crates, and the files that do not parse.
-fn import_sites(root: &Path) -> Result<(Vec<ImportSite>, Vec<String>), String> {
->>>>>>> main
-    let mut sites = Vec::new();
-    let mut globals = Vec::new();
-    let mut errors = Vec::new();
+/// What the workspace's crates import of Lean's.
+#[derive(Default)]
+struct Imported {
+    /// Every `import!` item.
+    sites: Vec<ImportSite>,
+    /// Every `global!` static: its file, line and symbol.
+    globals: Vec<(PathBuf, usize, String)>,
+    /// The files that do not parse.
+    errors: Vec<String>,
+}
+
+fn import_sites(root: &Path) -> Result<Imported, String> {
+    let mut out = Imported::default();
     let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
         .map_err(|e| e.to_string())?
         .flatten()
@@ -2376,21 +2349,24 @@ fn import_sites(root: &Path) -> Result<(Vec<ImportSite>, Vec<String>), String> {
                 continue;
             }
             match syn::parse_file(&text) {
-                Ok(parsed) => {
-                    walk_imports(&parsed.items, &f, &mut sites, &mut globals, &mut errors)
-                }
-                Err(e) => errors.push(format!("{}: {e}", f.display())),
+                Ok(parsed) => walk_imports(
+                    &parsed.items,
+                    &f,
+                    &mut out.sites,
+                    &mut out.globals,
+                    &mut out.errors,
+                ),
+                Err(e) => out.errors.push(format!("{}: {e}", f.display())),
             }
         }
     }
-    Ok((sites, errors))
+    Ok(out)
 }
 
 /// spec 016 FR8: each `#[slot]` import of a symbol a `#[lean_export]` defines names one with a
 /// slot entry (`slot`): without it the import would take the C entry, silently.
 pub(crate) fn check_slots(root: &Path) -> Result<Vec<String>, String> {
-    let (sites, _) = import_sites(root)?;
-    slot_errors(root, &sites)
+    slot_errors(root, &import_sites(root)?.sites)
 }
 
 fn slot_errors(root: &Path, sites: &[ImportSite]) -> Result<Vec<String>, String> {
@@ -2447,15 +2423,22 @@ fn slot_mismatches(
 /// one is no C argument): their number, and each one's ownership, so that no import borrows what
 /// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
 /// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
+/// no Lean module of `env` declares, a runtime C function, is not), the mismatches, and the
+/// `l_` symbols an `import!` item or a `global!` static names that no declaration of the IR has
+/// (its own, its `___boxed` or `___redArg` form, …): a `pap` left naming the boxed form an export
+/// dropped links only through the gate's trap (bug-log #43).
 pub(crate) fn check_imports(
     root: &Path,
     env: &slean_ir::fileenv::FileEnv,
     search: &[PathBuf],
-) -> Result<(usize, Vec<String>), String> {
+) -> Result<(usize, Vec<String>, Vec<String>), String> {
     use slean_ir::interp::Env as _;
     use slean_ir::types::IrType;
-    let (sites, mut errors) = import_sites(root)?;
+    let Imported {
+        sites,
+        globals,
+        mut errors,
+    } = import_sites(root)?;
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
     // Every symbol the IR declares a function or constant under.

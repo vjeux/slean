@@ -1549,13 +1549,7 @@ fn elab_nat_lit<C: ArenaCtx>(
     {
         return decline("elab_nat_lit: OfNat not yet declared");
     }
-    // `mkFreshTypeMVarFor expectedType?`: the literal's own synthetic type metavariable, unified
-    // with the expected type (`discard <| isDefEq expectedType typeMVar`, which assigns an expected
-    // `?α := ?t`).
-    let ty = mk_fresh_type_mvar_kind(chk, MVarKind::Synthetic);
-    if let Some(et) = expected_ty {
-        defeq::is_def_eq(chk, et, ty)?;
-    }
+    let ty = crate::rules::literal_type(chk, expected_ty)?;
     let u = get_dec_level(chk, ty)?;
     // `getDecLevel` reads the level through level unification, which normalizes a `max`
     // (`Level.normalize` sorts its arguments: parameters by name, metavariables by their numbers;
@@ -1594,7 +1588,10 @@ fn mk_fresh_type_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> ExprId {
 }
 
 /// `mkFreshTypeMVar kind`: `?t : Sort ?u`, the level metavariable made first.
-fn mk_fresh_type_mvar_kind<C: ArenaCtx>(chk: &mut Checker<'_, C>, kind: MVarKind) -> ExprId {
+pub(crate) fn mk_fresh_type_mvar_kind<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    kind: MVarKind,
+) -> ExprId {
     let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
     let sort_u = chk.st.mk_sort(u);
     let lctx = chk.ctx.mctx().current_lctx();
@@ -2165,6 +2162,7 @@ pub(crate) mod tests {
                 offset_cnstrs: true,
                 config_univ_approx: true,
                 can_unfold_at_matcher: false,
+                string_lit_to_ctor: true,
                 in_type_class_resolution: false,
                 univ_approx: true,
                 synth_pending_depth: 0,

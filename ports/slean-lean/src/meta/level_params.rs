@@ -197,41 +197,10 @@ pub mod exports {
     use super::*;
     use lean_obj::LArray;
 
-<<<<<<< branch
-    /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
-    /// The lists are borrowed (v4.37's IR); Rust callers pass them owned or borrowed.
-    #[lean_obj::lean_export(
-        "Lean.Expr.instantiateLevelParams",
-        boxed,
-        types(
-            x1 = "&lean_types::List<lean_types::init::prelude::Name>",
-            x2 = "&lean_types::List<lean_types::lean::level::Level>"
-        )
-    )]
-    pub fn instantiate_level_params(
-        e: &Expr,
-        ps: impl std::borrow::Borrow<List<Name>>,
-        us: impl std::borrow::Borrow<List<Level>>,
-    ) -> Expr {
-        let (ps, us) = (ps.borrow(), us.borrow());
-        if ps.iter().next().is_none() || us.iter().next().is_none() {
-            return e.clone();
-        }
-        instantiate(e, ps.clone(), us.clone())
-||||||| base
-    /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
-    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
-    pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
-        if ps.iter().next().is_none() || us.iter().next().is_none() {
-            return e.clone();
-        }
-        instantiate(e, ps, us)
-=======
     /// `e.instantiateLevelParams ps us`.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
     pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
         instantiate(e, ps, us)
->>>>>>> main
     }
 
     /// `e.instantiateLevelParamsNoCache ps us`: Lean's version only skips the cache of shared

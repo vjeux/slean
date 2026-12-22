@@ -385,15 +385,9 @@ fn nat_msg(n: &Nat) -> MessageData {
     crate::data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
 }
 
-<<<<<<< branch
-/// `elabNumLit`: `OfNat.ofNat (α := α) n ?inst`, `α` the expected type, else a fresh type
-/// metavariable (`mkLitTypeFor`).
-||||||| base
-/// `elabNumLit`: `OfNat.ofNat (α := ?α) n ?inst`, with `?α` a fresh type metavariable.
-=======
 /// `elabNumLit`'s `extraMsg`: what the failure to synthesize the instance of the numeral `val` at
-/// the type `type_mvar` says after the instance.
-pub(crate) fn numeral_extra_msg(val: &Nat, type_mvar: Expr) -> MessageData {
+/// the type `ty` says after the instance.
+pub(crate) fn numeral_extra_msg(val: &Nat, ty: Expr) -> MessageData {
     MessageData::compose(
         MessageData::compose(
             MessageData::compose(
@@ -403,14 +397,14 @@ pub(crate) fn numeral_extra_msg(val: &Nat, type_mvar: Expr) -> MessageData {
                 ),
                 text("` cannot be used in a context where the expected type is"),
             ),
-            crate::data::vocab::message_format::indent_expr_port(type_mvar),
+            crate::data::vocab::message_format::indent_expr_port(ty),
         ),
         text("\ndue to the absence of the instance above"),
     )
 }
 
-/// `elabNumLit`: `OfNat.ofNat (α := ?α) n ?inst`, with `?α` a fresh type metavariable.
->>>>>>> main
+/// `elabNumLit`: `OfNat.ofNat (α := α) n ?inst`, `α` the expected type, else a fresh type
+/// metavariable (`mkLitTypeFor`).
 #[lean_obj::builtin_term_elab(
     "num",
     decl = "Lean.Elab.Term.elabNumLit",
@@ -471,37 +465,7 @@ pub fn elab_num_lit(
             return throw_error(m, msg);
         }
     };
-<<<<<<< branch
-    let extra_msg = MessageData::compose(
-        MessageData::compose(
-            MessageData::compose(
-                MessageData::compose(
-                    text("numerals are polymorphic in Lean, but the numeral `"),
-                    nat_msg(&val),
-                ),
-                text("` cannot be used in a context where the expected type is"),
-            ),
-            crate::data::vocab::message_format::indent_expr_port(ty.clone()),
-        ),
-        text("\ndue to the absence of the instance above"),
-    );
-||||||| base
-    let extra_msg = MessageData::compose(
-        MessageData::compose(
-            MessageData::compose(
-                MessageData::compose(
-                    text("numerals are polymorphic in Lean, but the numeral `"),
-                    nat_msg(&val),
-                ),
-                text("` cannot be used in a context where the expected type is"),
-            ),
-            crate::data::vocab::message_format::indent_expr_port(type_mvar.clone()),
-        ),
-        text("\ndue to the absence of the instance above"),
-    );
-=======
-    let extra_msg = numeral_extra_msg(&val, type_mvar.clone());
->>>>>>> main
+    let extra_msg = numeral_extra_msg(&val, ty.clone());
     let us = lean_types::List::from_vec(vec![u]);
     let lit = crate::data::vocab::expr::mk_raw_nat_lit(val);
     let inst_type = Expr::app(

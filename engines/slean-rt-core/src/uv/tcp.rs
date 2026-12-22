@@ -98,17 +98,41 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TcpObj {
 }
 
 /// `nullptr` if `size` is a valid receive buffer size (libuv would report an empty buffer as
-/// `UV_ENOBUFS`, which reads as a resource shortage).
+/// `UV_ENOBUFS`, which reads as a resource shortage). A size of 4 GiB or more is refused too
+/// (uv/buffer.h): libuv takes the length as 32 bits on Windows.
 ///
 /// # Safety
 /// The runtime's allocator is set up.
 pub(crate) fn recv_size_error(size: u64) -> Option<lean_obj_res> {
-    (size == 0)
-        .then(|| Owned::io_invalid_argument("receive buffer size must be positive").into_raw())
+    let msg = if size == 0 {
+        "receive buffer size must be positive"
+    } else if size > u64::from(u32::MAX) {
+        "receive buffer size must be smaller than 4 GiB"
+    } else {
+        return None;
+    };
+    Some(Owned::io_invalid_argument(msg).into_raw())
 }
 
-pub(crate) unsafe fn send_bufs_error(_data: b_lean_obj_arg) -> Option<lean_obj_res> {
-    None
+/// uv/buffer.h's `uv_send_bufs`: libuv takes the lengths of the buffers to send and their count
+/// as `unsigned int`, so larger ones are refused rather than truncated.
+///
+/// # Safety
+/// `data` is a live `Array ByteArray` (borrowed).
+pub(crate) unsafe fn send_bufs_error(data: b_lean_obj_arg) -> Option<lean_obj_res> {
+    // SAFETY: caller guarantees `data` is a valid borrowed Lean `Array ByteArray` object.
+    unsafe {
+        let n = lean_array_size(data);
+        let msg = if n > u32::MAX as usize {
+            "too many buffers to send"
+        } else if (0..n).any(|i| lean_sarray_size(lean_array_get_core(data, i)) > u32::MAX as usize)
+        {
+            "buffer to send must be smaller than 4 GiB"
+        } else {
+            return None;
+        };
+        Some(Owned::io_invalid_argument(msg).into_raw())
+    }
 }
 
 /// Sets the size of a receive buffer to the `nread` bytes it received; a read filling less than
@@ -1184,6 +1208,7 @@ pub fn lean_uv_tcp_keepalive(socket: Borrowed<'_>, enable: u8, delay: u32) -> Ow
 /// `Std.Internal.UV.TCP.Socket.close (socket : @& Socket) : IO Unit` (v4.37, spec 036 FR3).
 #[abi(frame)]
 pub fn lean_uv_tcp_close(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     // SAFETY: `socket` is a valid borrowed TCP socket external object per the frame contract.
     unsafe { Owned::from_raw(close(socket.obj())) }
 }

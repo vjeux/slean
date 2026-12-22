@@ -3,18 +3,12 @@
 //! - `slean-tests`: slean's own dedicated Lean tests (`tests/lean/**/*.lean` of the slean
 //!   checkout, e.g. environment branching and realizations, restore rules, parser recovery),
 //!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
-<<<<<<< branch
 //!   on both sides; exit status, output and the .olean's bytes compared. A test's modules of its
 //!   own (`import M` where `M.lean` is in the test's directory, `M.N` in `M/N.lean`) are compiled
-//!   first, each after its own such imports, with the copy on `LEAN_PATH` (spec 040 FR88); they
-//!   are not items themselves.
-||||||| base
-//!   on both sides; exit status, output and the .olean's bytes compared.
-=======
-//!   on both sides; exit status, output and the .olean's bytes compared. Each file of
-//!   `tests/lean/adversarial/ir/` is also built with `lake build` as an executable on both sides
-//!   and run, its exit status and output compared (spec 040 FR92).
->>>>>>> main
+//!   first, each after its own such imports, with the copy on `LEAN_PATH` (spec 040 FR103); they
+//!   are not items themselves. Each file of `tests/lean/adversarial/ir/` is also built with
+//!   `lake build` as an executable on both sides and run, its exit status and output compared (spec
+//!   040 FR92).
 //! - `tc-unifier-traces`: the week-4 checkpoint of the port (Lean's type class and
 //!   unifier trace tests green): the tests of `lean-tests` whose file sets a type class or
 //!   unifier trace option (`trace.Meta.synthInstance…`, `trace.Meta.synthPending`,
@@ -109,7 +103,7 @@ fn executable_item(id: String, file: &Path, stem: &str, packages: &Path) -> Resu
 
 /// The modules `file` imports that are files of `dir` (`import M.N` with `dir/M/N.lean`), each
 /// after the ones it imports itself, every one once: what a test compiles before it runs
-/// (spec 040 FR88). Paths are relative to `dir`, as the test's copy of it runs them.
+/// (spec 040 FR103). Paths are relative to `dir`, as the test's copy of it runs them.
 pub fn local_imports(dir: &Path, file: &Path) -> Vec<PathBuf> {
     fn visit(dir: &Path, file: &Path, seen: &mut Vec<PathBuf>, out: &mut Vec<PathBuf>) {
         let Ok(text) = std::fs::read_to_string(file) else {
@@ -183,8 +177,6 @@ impl Corpus for SleanTests {
                 continue;
             }
             let file = f.file_name().unwrap().to_string_lossy().to_string();
-<<<<<<< branch
-            let stem = f.file_stem().unwrap().to_string_lossy().to_string();
             let dir = f.parent().unwrap().to_path_buf();
             let own = local_imports(&dir, &f);
             let setup = own
@@ -200,10 +192,6 @@ impl Corpus for SleanTests {
                 .collect();
             let mut inputs = vec![f.clone()];
             inputs.extend(own.iter().map(|m| dir.join(m)));
-||||||| base
-            let stem = f.file_stem().unwrap().to_string_lossy().to_string();
-=======
->>>>>>> main
             items.push(Item {
                 id,
                 task: Task::Cmd(CmdTask {
@@ -312,13 +300,12 @@ impl Corpus for TcUnifierTraces {
         Ok(p)
     }
 }
-<<<<<<< branch
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// spec 040 FR88: a test's own modules are found through its imports, each after the ones it
+    /// spec 040 FR103: a test's own modules are found through its imports, each after the ones it
     /// imports, once; imports of other modules (the toolchain's) are not.
     #[test]
     fn a_tests_own_modules_are_compiled_first_in_import_order() {
@@ -346,13 +333,6 @@ mod tests {
         assert!(local_imports(&dir, &dir.join("Own/Attr.lean")).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
-}
-||||||| base
-=======
-
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     /// spec 040 FR92: an executable item is a Lake package of the file alone, built, then run
     /// within its time limit; preparing it again leaves the package's files as they are.
@@ -408,4 +388,3 @@ mod tests {
         }
     }
 }
->>>>>>> main

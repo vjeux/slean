@@ -52,17 +52,9 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
-<<<<<<< branch
     // `env.constants.map₁.foldl (init := ← getDeclsInCurrModule) (fun r k _ => r.push k)`.
-    let consts = crate::env::environment::constants(env);
-    slean_rt::containers::const_trie::fold(consts.map1().as_obj(), init, |mut r, k, _| {
-||||||| base
-    let consts = crate::env::environment::constants(env);
-    consts.map1().fold(init, |mut r, k, _| {
-=======
     let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
-    consts.map1().fold(init, |mut r, k, _| {
->>>>>>> main
+    slean_rt::containers::const_trie::fold(consts.map1().as_obj(), init, |mut r, k, _| {
         r.push(k.clone());
         r
     })
@@ -74,14 +66,13 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
     let header = crate::env::environment::header(&env);
-<<<<<<< branch
     let modules: Vec<bool> =
         lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
             .clone()
             .iter()
             .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
             .collect();
-    let consts = crate::env::environment::constants(env);
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     // `env.constants.map₁.foldlEntriesM (init := decls) fun decls declName (_, modIdx) =>
     // if modules[modIdx]! then decls.push declName else decls`.
     slean_rt::containers::const_trie::fold_entries(
@@ -98,45 +89,6 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
             decls
         },
     )
-||||||| base
-    let modules: Vec<bool> = lean_types::compat::env_header_module_names(&header)
-        .iter()
-        .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
-        .collect();
-    let c2m = crate::env::environment::const2_mod_idx(env.clone());
-    let consts = crate::env::environment::constants(env);
-    consts.map1().fold(init, |mut decls, k, _| {
-        // `modules[env.const2ModIdx[declName]?.get!]!`.
-        let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
-        let inside = idx
-            .to_u64()
-            .and_then(|i| modules.get(i as usize).copied())
-            .unwrap_or(false);
-        if inside {
-            decls.push(k.clone());
-        }
-        decls
-    })
-=======
-    let modules: Vec<bool> = lean_types::compat::env_header_module_names(&header)
-        .iter()
-        .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
-        .collect();
-    let c2m = crate::env::environment::const2_mod_idx(env.clone());
-    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
-    consts.map1().fold(init, |mut decls, k, _| {
-        // `modules[env.const2ModIdx[declName]?.get!]!`.
-        let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
-        let inside = idx
-            .to_u64()
-            .and_then(|i| modules.get(i as usize).copied())
-            .unwrap_or(false);
-        if inside {
-            decls.push(k.clone());
-        }
-        decls
-    })
->>>>>>> main
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -191,8 +191,9 @@ unsafe fn tcp_keepalive_fd(fd: RawSock, on: bool, delay: u32) -> c_int {
         if !on {
             return 0;
         }
+        // libuv 1.53.0 (Lean v4.37.0's); 1.48.0 answered `UV_EPERM`
         if delay == 0 {
-            return -1;
+            return UV_EINVAL;
         }
         #[cfg(target_os = "linux")]
         let idle = libc::TCP_KEEPIDLE;
@@ -377,7 +378,7 @@ pub unsafe fn tcp_connect(
                 }
             }
         }
-        l.req_register();
+        l.req_register((*t).handle.of);
         (*t).connect_req = req;
         l.io_start(&mut (*t).io, super::ev::POLLOUT);
         if (*t).delayed_error != 0 {
@@ -626,7 +627,7 @@ pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize
         }
         let empty_queue = (*t).write_queue_size == 0;
         let l = lp();
-        l.req_register();
+        l.req_register((*t).handle.of);
         (*t).write_queue_size += bufs.iter().map(|b| b.1).sum::<usize>();
         (*req).bufs = bufs;
         (*req).index = 0;
@@ -769,7 +770,7 @@ unsafe fn write_callbacks(t: *mut Tcp) {
     unsafe {
         let done: Vec<*mut WriteReq> = (*t).write_completed.drain(..).collect();
         for req in done {
-            lp().req_unregister();
+            lp().req_unregister((*t).handle.of);
             if !(*req).done {
                 (*t).write_queue_size -= req_remaining(&*req);
             }
@@ -803,7 +804,7 @@ unsafe fn drain(t: *mut Tcp) {
         }
         if (*t).handle.flags & super::ev::CLOSING != 0 || (*t).flags & SHUT == 0 {
             (*t).shutdown_req = null_mut();
-            lp().req_unregister();
+            lp().req_unregister((*t).handle.of);
             let err = if (*t).handle.flags & super::ev::CLOSING != 0 {
                 UV_ECANCELED
             } else if shutdown_wr_raw((*t).io.fd) != 0 {
@@ -832,7 +833,7 @@ pub unsafe fn shutdown(req: *mut ShutdownReq, t: *mut Tcp) -> c_int {
             return UV_ENOTCONN;
         }
         let l = lp();
-        l.req_register();
+        l.req_register((*t).handle.of);
         (*t).shutdown_req = req;
         (*t).flags &= !WRITABLE;
         if (*t).write_queue.is_empty() {
@@ -859,7 +860,7 @@ unsafe fn stream_connect(t: *mut Tcp) {
         }
         (*t).connect_req = null_mut();
         let l = lp();
-        l.req_unregister();
+        l.req_unregister((*t).handle.of);
         if error < 0 || (*t).write_queue.is_empty() {
             l.io_stop(&mut (*t).io, super::ev::POLLOUT);
         }
@@ -950,7 +951,7 @@ pub unsafe fn destroy(t: *mut Tcp) {
         if !(*t).connect_req.is_null() {
             let req = (*t).connect_req;
             (*t).connect_req = null_mut();
-            lp().req_unregister();
+            lp().req_unregister((*t).handle.of);
             ((*req).cb)(req, UV_ECANCELED);
         }
         flush_write_queue(t, UV_ECANCELED);

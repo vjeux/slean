@@ -94,6 +94,10 @@ struct State {
     /// own run ([`TaskManager::leave_over`]).
     leftovers: VecDeque<*mut lean_task_object>,
     leftover_threads: u32,
+    /// spec 044 FR44: what each session, by its number, still has to run in place of the event loop's
+    /// thread, and what the process's own code has, by 0; a thread for each does
+    /// ([`TaskManager::run_beside_the_loop`]).
+    beside_the_loop: Vec<(u64, VecDeque<*mut lean_task_object>)>,
 }
 
 /// spec 010 FR37: an idle standard worker's own wait: the task that wakes it sets `woken` (under
@@ -273,9 +277,14 @@ impl TaskManager {
         // manager's.
         unsafe {
             let prio = (*imp_of(t)).m_prio;
-            let ended = crate::session::of_task(t as usize).is_some_and(|s| s.task_queued());
+            let session = crate::session::of_task(t as usize);
+            let ended = session.as_ref().is_some_and(|s| s.task_queued());
             if prio == LEAN_SYNC_PRIO {
-                self.run_task(lock, t);
+                if crate::session::enabled() && crate::uv::event_loop::here() {
+                    self.run_beside_the_loop(session.map_or(0, |s| s.id()), t);
+                } else {
+                    self.run_task(lock, t);
+                }
                 return;
             }
             if prio > LEAN_MAX_PRIO {
@@ -299,6 +308,40 @@ impl TaskManager {
                 Self::wake_one(st, &self.queue_cv);
             }
         }
+    }
+
+    /// spec 044 FR44: `t`, a `sync` task that the event loop's thread would run here and now, of the
+    /// session `id` or, for 0, of the process's own code (a lakefile's): that thread is every session's,
+    /// so another one runs what the loop has for `id`, one after the other.
+    unsafe fn run_beside_the_loop(&'static self, id: u64, t: *mut lean_task_object) {
+        // SAFETY: T1: called with the lock held.
+        let st = unsafe { self.st() };
+        if let Some((_, tasks)) = st.beside_the_loop.iter_mut().find(|(of, _)| *of == id) {
+            tasks.push_back(t);
+            return;
+        }
+        st.beside_the_loop.push((id, VecDeque::from([t])));
+        let run = move || {
+            let _guard = crate::stack_overflow::StackGuard::new();
+            crate::uv::event_loop::stands_for_the_loop();
+            let mut lock = Lock::new(&self.mutex);
+            loop {
+                let its = &mut self.locked(&mut lock).beside_the_loop;
+                let Some(i) = its.iter().position(|(of, _)| *of == id) else {
+                    break;
+                };
+                match its[i].1.pop_front() {
+                    // SAFETY: T1, T3: with the lock held, a task that can run, in no other queue.
+                    Some(t) => unsafe { self.run_task(&mut lock, t) },
+                    None => {
+                        its.swap_remove(i);
+                    }
+                }
+            }
+            lock.unlock();
+            crate::init::lean_finalize_thread();
+        };
+        crate::init::spawn_lean_thread_in(None, None, run).expect("failed to create thread");
     }
 
     unsafe fn deactivate_task_core(&self, lock: &mut Lock, t: *mut lean_task_object) {
@@ -1019,6 +1062,7 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             lent: 0,
             std_workers_limit: num_workers,
             leftovers: VecDeque::new(),
+            beside_the_loop: Vec::new(),
             leftover_threads: 0,
         }),
         shutting_down: AtomicBool::new(false),

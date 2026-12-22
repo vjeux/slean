@@ -3195,97 +3195,12 @@ pub fn elab_app_fn_resolutions(
             lvals2.extend(lvals.iter().cloned());
             let all_lvals = List::from_vec(lvals2);
             let (na, aa, et) = (named_args.clone(), args.clone(), expected_type_q.clone());
-<<<<<<< branch
-            let x =
-                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-                    (|| -> Result<Obj> {
-                        if is_dot_ident {
-                            check_deprecated_dot_ident(m, &f_ident, &f)?;
-                        } else {
-                            crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
-                        }
-                        let f = crate::elab::term::term_elab_m::add_term_info(
-                            m,
-                            f_ident.clone(),
-                            f.clone(),
-                            et.clone(),
-                            LOption::none(),
-                            Name::anonymous(),
-                            false,
-                            force_term_info,
-                            false,
-                        )?;
-                        let e = elab_app_lvals(
-                            m,
-                            f,
-                            all_lvals.clone(),
-                            na.clone(),
-                            aa.clone(),
-                            et.clone(),
-                            explicit,
-                            ellipsis,
-                        )?;
-                        if overloaded {
-                            Ok(crate::elab::term::term_elab_m::ensure_has_type(
-                                m,
-                                et.clone(),
-                                e,
-                                LOption::none(),
-                                LOption::none(),
-                            )?
-                            .into_obj())
-                        } else {
-                            Ok(e.into_obj())
-                        }
-                    })()
-                    .map_err(|e| e.into_obj())
-                });
-            let s = crate::elab::term::term_elab_m::observing(m, x.into_obj())?;
-||||||| base
-            let x =
-                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-                    (|| -> Result<Obj> {
-                        crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
-                        let f = crate::elab::term::term_elab_m::add_term_info(
-                            m,
-                            f_ident.clone(),
-                            f.clone(),
-                            et.clone(),
-                            LOption::none(),
-                            Name::anonymous(),
-                            false,
-                            force_term_info,
-                            false,
-                        )?;
-                        let e = elab_app_lvals(
-                            m,
-                            f,
-                            all_lvals.clone(),
-                            na.clone(),
-                            aa.clone(),
-                            et.clone(),
-                            explicit,
-                            ellipsis,
-                        )?;
-                        if overloaded {
-                            Ok(crate::elab::term::term_elab_m::ensure_has_type(
-                                m,
-                                et.clone(),
-                                e,
-                                LOption::none(),
-                                LOption::none(),
-                            )?
-                            .into_obj())
-                        } else {
-                            Ok(e.into_obj())
-                        }
-                    })()
-                    .map_err(|e| e.into_obj())
-                });
-            let s = crate::elab::term::term_elab_m::observing(m, x.into_obj())?;
-=======
             let s = crate::elab::term::term_elab_m::observing_r(m, move |m| {
-                crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                if is_dot_ident {
+                    check_deprecated_dot_ident(m, &f_ident, &f)?;
+                } else {
+                    crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                }
                 let f = crate::elab::term::term_elab_m::add_term_info(
                     m,
                     f_ident,
@@ -3311,7 +3226,6 @@ pub fn elab_app_fn_resolutions(
                 }
             })?
             .into_obj();
->>>>>>> main
             acc = acc.push(s);
         }
         Ok(acc)
@@ -6642,30 +6556,14 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
         use lean_types::init::prelude::NameView;
         use lean_types::lean::const_map::ConstMapApi as _;
         let field = field_name.as_str();
-<<<<<<< branch
-        let consts = crate::env::environment::constants(env);
+        let consts =
+            crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         let step = |mut acc: Vec<Name>, n: &Name| {
             if let NameView::Str { str, .. } = n.view()
                 && str.as_str() == field
                 && !name_is_internal(n)
             {
                 acc.push(n.clone());
-||||||| base
-        let consts = crate::env::environment::constants(env);
-        let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
-            if let NameView::Str { str, .. } = n.view() {
-                if str.as_str() == field && !name_is_internal(n) {
-                    acc.push(n.clone());
-                }
-=======
-        let consts =
-            crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
-        let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
-            if let NameView::Str { str, .. } = n.view() {
-                if str.as_str() == field && !name_is_internal(n) {
-                    acc.push(n.clone());
-                }
->>>>>>> main
             }
             acc
         };
@@ -7529,108 +7427,12 @@ pub(crate) fn field_suggestions(
     full_name: &Name,
 ) -> Vec<Name> {
     use slean_rt::containers::tree_set::TreeSetExt as _;
-<<<<<<< branch
-    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
-    type St = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, NameSet>;
-    type Entry = lean_types::Prod<Name, LArray<Name>>;
-    let cmp = |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b);
-    let pair = lean_types::Prod::<Obj, Obj>::cast_ref(
-        identifier_suggestion_imports::IDENTIFIER_SUGGESTIONS_IMPL.get(),
-    );
-    let ext = PersistentEnvExtension::<Entry, Entry, St>::cast_ref(pair.snd());
-    let mode = ext.to_env_extension().async_mode().clone();
-    let inst: lean_types::init::prelude::Inhabited<
-        lean_types::lean::environment::PersistentEnvExtensionState<Entry, St>,
-    > = lean_obj::retype(
-        crate::env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
-            lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
-        )),
-    );
-    let st = crate::env::typed::env_ext_get_state_unsafe(
-        &inst,
-        ext.to_env_extension(),
-        env.clone(),
-        &mode,
-        <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        false,
-    );
-    let local: NameSet = st
-        .state()
-        .get(cmp, incorrect)
-        .cloned()
-        .unwrap_or_else(NameSet::empty);
-    st.imported_entries()
-        .iter()
-        .fold(local, |results, entries| {
-            // `entries.binSearch (incorrectName, default) (Name.quickLt ·.1 ·.1)`
-            let (mut lo, mut hi) = (0usize, entries.len());
-            let mut found = None;
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match cmp(e.fst(), incorrect) {
-                    std::cmp::Ordering::Less => lo = mid + 1,
-                    std::cmp::Ordering::Greater => hi = mid,
-                    std::cmp::Ordering::Equal => {
-                        found = Some(e.clone());
-                        break;
-                    }
-                }
-||||||| base
-    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
-    type St = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, NameSet>;
-    type Entry = lean_types::Prod<Name, LArray<Name>>;
-    let cmp = |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b);
-    let pair = lean_types::Prod::<Obj, Obj>::cast_ref(
-        identifier_suggestion_imports::IDENTIFIER_SUGGESTIONS_IMPL.get(),
-    );
-    let ext = PersistentEnvExtension::<Entry, Entry, St>::cast_ref(pair.snd());
-    let mode = ext.to_env_extension().async_mode().clone();
-    let inst: lean_types::init::prelude::Inhabited<
-        lean_types::lean::environment::PersistentEnvExtensionState<Entry, St>,
-    > = lean_obj::retype(
-        crate::env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
-            lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
-        )),
-    );
-    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
-        &inst,
-        ext.to_env_extension(),
-        env.clone(),
-        &mode,
-        <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        false,
-    );
-    let local: NameSet = st
-        .state()
-        .get(cmp, incorrect)
-        .cloned()
-        .unwrap_or_else(NameSet::empty);
-    st.imported_entries()
-        .iter()
-        .fold(local, |results, entries| {
-            // `entries.binSearch (incorrectName, default) (Name.quickLt ·.1 ·.1)`
-            let (mut lo, mut hi) = (0usize, entries.len());
-            let mut found = None;
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match cmp(e.fst(), incorrect) {
-                    std::cmp::Ordering::Less => lo = mid + 1,
-                    std::cmp::Ordering::Greater => hi = mid,
-                    std::cmp::Ordering::Equal => {
-                        found = Some(e.clone());
-                        break;
-                    }
-                }
-=======
     let prefix = crate::data::data::name::get_prefix(full_name);
     crate::elab::identifier_suggestion::get_suggestions(env, full_name).foldl(
         Vec::new(),
         |mut v, n| {
             if name_beq(&crate::data::data::name::get_prefix(n), &prefix) {
                 v.push(n.clone());
->>>>>>> main
             }
             v
         },

@@ -107,6 +107,9 @@ struct Abstracter<'o> {
     /// Subterms whose visit met no candidate: their visit changes nothing and returns them, at any
     /// binder depth.
     clean: FxHashSet<ExprId>,
+    /// The subterms not to visit again (their [`crate::eqv_key`]s) until a match assigns
+    /// something ([`crate::rules::note_unmatched`]).
+    unmatched: FxHashSet<ExprId>,
 }
 
 impl Abstracter<'_> {
@@ -116,13 +119,17 @@ impl Abstracter<'_> {
         e: ExprId,
         offset: u32,
     ) -> R<ExprId> {
-        if self.clean.contains(&e) {
+        if self.clean.contains(&e)
+            || !self.unmatched.is_empty() && self.unmatched.contains(&crate::eqv_key_of(chk, e))
+        {
             return Ok(e);
         }
-        let before = self.candidates;
+        let (candidates, next) = (self.candidates, self.next);
         let r = self.visit_node(chk, e, offset)?;
-        if self.candidates == before {
+        if self.candidates == candidates {
             self.clean.insert(e);
+        } else if self.next == next {
+            crate::rules::note_unmatched(chk, &mut self.unmatched, e);
         }
         Ok(r)
     }
@@ -148,6 +155,7 @@ impl Abstracter<'_> {
             let i = self.next;
             self.next += 1;
             if self.occs.contains(i) {
+                self.unmatched.clear();
                 return Ok(chk.st.mk_bvar(offset));
             }
             chk.ctx.mctx_mut().rollback(cp);
@@ -218,6 +226,7 @@ pub fn kabstract<C: ArenaCtx>(
         next: 1,
         candidates: 0,
         clean: FxHashSet::default(),
+        unmatched: FxHashSet::default(),
     };
     a.visit(chk, e, 0)
 }
@@ -516,7 +525,7 @@ pub fn rewrite<C: SynthHost>(
         binder_names: names.clone(),
         outcome,
     };
-    if !crate::check::is_type_correct(chk, motive)? {
+    if !crate::rules::motive_is_type_correct(chk, alpha, e_abst, motive)? {
         return Ok(failed(Outcome::MotiveNotTypeCorrect { motive }));
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←

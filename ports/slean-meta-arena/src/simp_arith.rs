@@ -13,6 +13,7 @@ use num_bigint::{BigInt, BigUint};
 
 mod int;
 use crate::Checker;
+use crate::rules::{arith_theorem, relation_is_of};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::{
@@ -874,7 +875,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, "LE.le", 4, true) {
-        if !is_const_of(chk, a[0], "Nat", true) || !is_inst_nat(chk, "LE", a[1])? {
+        if !relation_is_of(chk, a[0], "Nat") || !is_inst_nat(chk, "LE", a[1])? {
             return Ok(None);
         }
         let (lhs, rhs) = both(chk, st, a[2], a[3])?;
@@ -885,7 +886,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, "LT.lt", 4, true) {
-        if !is_const_of(chk, a[0], "Nat", true) || !is_inst_nat(chk, "LT", a[1])? {
+        if !relation_is_of(chk, a[0], "Nat") || !is_inst_nat(chk, "LT", a[1])? {
             return Ok(None);
         }
         let (lhs, rhs) = both(chk, st, a[2], a[3])?;
@@ -896,7 +897,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, "GE.ge", 4, true) {
-        if !is_const_of(chk, a[0], "Nat", true) || !is_inst_nat(chk, "LE", a[1])? {
+        if !relation_is_of(chk, a[0], "Nat") || !is_inst_nat(chk, "LE", a[1])? {
             return Ok(None);
         }
         // `lhs := (← toLinearExpr b), rhs := (← toLinearExpr a)`: `b` first.
@@ -908,7 +909,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, "GT.gt", 4, true) {
-        if !is_const_of(chk, a[0], "Nat", true) || !is_inst_nat(chk, "LT", a[1])? {
+        if !relation_is_of(chk, a[0], "Nat") || !is_inst_nat(chk, "LT", a[1])? {
             return Ok(None);
         }
         // `lhs := (← toLinearExpr b).inc, rhs := (← toLinearExpr a)`: `b` first.
@@ -1472,12 +1473,12 @@ fn nat_simp_cnstr_pos<C: ArithHost>(
         let (r, thm) = if unsat {
             (
                 cnst(chk, "False", &[]),
-                "Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat_k",
+                arith_theorem!("Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat"),
             )
         } else {
             (
                 cnst(chk, "True", &[]),
-                "Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid_k",
+                arith_theorem!("Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid"),
             )
         };
         let f = cnst(chk, thm, &[]);
@@ -1500,7 +1501,7 @@ fn nat_simp_cnstr_pos<C: ArithHost>(
     }
     let f = cnst(
         chk,
-        "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq_k",
+        arith_theorem!("Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq"),
         &[],
     );
     let ctx = context_expr(chk, &atoms);
@@ -1589,7 +1590,11 @@ fn nat_simp_expr<C: ArithHost>(
     if e2 == e {
         return Ok(None);
     }
-    let f = cnst(chk, "Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq_k", &[]);
+    let f = cnst(
+        chk,
+        arith_theorem!("Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq"),
+        &[],
+    );
     let ctx = context_expr(chk, &atoms);
     let le = lexpr_to_expr(chk, &e);
     let le2 = lexpr_to_expr(chk, &e2);

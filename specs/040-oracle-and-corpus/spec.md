@@ -116,7 +116,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 - **FR101 — What an item costs, against the last run.** *(review)* On a machine where `perf stat` counts, the oracle MUST count the user-space instructions of each side's run of a Mathlib module and of one of Lean's own tests, whose number does not depend on what else the machine does, and keep them in the report; but for a test that speaks of signals, one of which `perf stat` blocks for the program it starts. A post-merge cycle MUST name each item whose slean side retired a quarter more than before and at least 6 G more (about two seconds), and fail for it: than the lowest count of the cycles since the item was last named, so that a fifth more each time is told too. (Dec 22: a kernel fix took one of Lean's tests from 23 to 57 G instructions, where stock Lean takes 34, and nothing said so: every output was right.)
 - **FR102 — A panic's stack is not compared.** The native stack a panic prints after its message names the addresses of one build on one machine. A comparison of two outputs MUST leave it out on both sides and keep the message, so that a test that panics is compared by what it says.
 
-- **FR91 — slean-tests with modules of their own.** A `slean-tests` file MAY import modules of its own: an `import M.N` whose `M/N.lean` is in the test's directory. Each such module MUST be compiled in the test's copy before the test runs (`lean -o M/N.olean M/N.lean`), after the modules it imports itself and once each, with the copy on `LEAN_PATH`; those files are not items of their own, and their contents key the test's cached result. Only the test's output, exit code and `.olean` are compared. *(frontend, Dec 18: the summary-extension naming bug, bug log row 91, shows only in a module that adds entries to a simp set an imported module registers.)*
+- **FR103 — slean-tests with modules of their own.** A `slean-tests` file MAY import modules of its own: an `import M.N` whose `M/N.lean` is in the test's directory. Each such module MUST be compiled in the test's copy before the test runs (`lean -o M/N.olean M/N.lean`), after the modules it imports itself and once each, with the copy on `LEAN_PATH`; those files are not items of their own, and their contents key the test's cached result. Only the test's output, exit code and `.olean` are compared. *(frontend, Dec 18: the summary-extension naming bug, bug log row 91, shows only in a module that adds entries to a simp set an imported module registers.)*
 
 ## Verification plan
 
@@ -193,10 +193,6 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR88 | `documented_differences_are_declined_with_their_section` | unit |
 | FR89 | `a_run_standing_still_stops_as_deadlocked`; `a_runs_session_servers_are_found_by_their_socket` | unit |
 | FR90 | `a_command_charging_more_than_twice_leans_heartbeats_fails` | unit |
-<<<<<<< branch
-| FR91 | `a_tests_own_modules_are_compiled_first_in_import_order`; `oracle slean-tests` (tests/lean/compat/v4_37/simp_attr_summary.lean over SimpAttrSummary/Attr.lean and Lemmas.lean) | unit, corpus |
-||||||| base
-=======
 | FR91 | `shards_cover_the_corpus_exactly_once` (slean-oracle corpora) | unit |
 | FR92 | `the_adversarial_suite_is_walked_directory_by_directory`; `an_adversarial_ir_file_is_also_an_executable`; `every_adversarial_ir_file_has_a_main`; `oracle slean-tests` (tests/lean/adversarial); `xtask oracle` (soundness-corpus: stock leanchecker replays each .olean slean writes) | unit, corpus |
 | FR93 | slean-oracle `a_scenario_is_its_files_and_the_texts_its_steps_leave`, `a_directory_behind_a_link_is_named_as_one_word`, `a_module_is_named_from_its_packages_directory`, `a_builds_messages_leave_its_jobs_out`, `an_editors_messages_leave_job_numbers_out`, `a_repls_messages_read_as_leans`, `a_refused_import_is_seen_behind_what_lake_says`, `a_stale_value_names_its_step_and_view`; `oracle slean-tests` (tests/lean/adversarial/modules_lake) | unit, corpus |
@@ -209,7 +205,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR100 | `answers_are_compared_case_by_case`, `every_family_has_its_file`, `output_longer_than_a_pipe_holds_is_read`; `xtask oracle` (kernel-fuzz) | unit, fuzz |
 | FR101 | `review: Usage::instructions of modules.rs's and corpus.rs's runs; post_merge.rs no_slower`; `an_item_is_slower_by_a_quarter_and_two_seconds`; `a_test_of_signals_is_not_counted` | unit |
 | FR102 | slean-oracle `a_panics_stack_is_not_compared` (two stacks and none are equal, another message or a missing panic is not); `oracle slean-tests` (tests/lean/runtime/numbers_past_64_bits.lean) | unit, integration |
->>>>>>> main
+| FR103 | `a_tests_own_modules_are_compiled_first_in_import_order`; `oracle slean-tests` (tests/lean/compat/v4_37/simp_attr_summary.lean over SimpAttrSummary/Attr.lean and Lemmas.lean) | unit, corpus |
 
 ## Decision log
 

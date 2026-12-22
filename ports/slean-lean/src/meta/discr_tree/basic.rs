@@ -709,25 +709,6 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 /// to `Obj`), for the generated exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
-<<<<<<< branch
-    /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
-    pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
-        Value::from_obj(
-            crate::meta::discr_tree::types::discr_trie_node::<Obj>(LArray::new(), LArray::new())
-                .into_obj(),
-        )
-    }
-||||||| base
-    /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
-    pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
-        Value::from_obj(
-            lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new()).into_obj(),
-        )
-    }
-=======
->>>>>>> main
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
