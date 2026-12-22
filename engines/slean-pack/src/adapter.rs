@@ -1600,68 +1600,76 @@ pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
-type DirListing = (
-    std::time::Instant,
-    Vec<(std::path::PathBuf, std::sync::Arc<Pack>)>,
-);
+/// The files [`package_pack`] opened, by path: each one's identity then, and the package pack it is.
+type OpenPacks =
+    FxHashMap<std::path::PathBuf, (slean_olean::archive::FileId, Option<std::sync::Arc<Pack>>)>;
 
-static DIR_PACKS_CACHE: slean_base::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
-    slean_base::sync::Mutex::new(None);
+static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
 
-/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called before and after
-/// compacting `<Pkg>.package.slean` so mapped handles are released before Windows rename and
-/// subsequent lookups see the new pack immediately). Compares normalized path components so mixed
-/// `/` and `\` separators on Windows still match.
+/// Drops the opened package packs of `dir` (spec 017 DEC-13: called before and after compacting
+/// `<Pkg>.package.slean`, so that mapped handles are released before a Windows rename). Compares
+/// normalized path components so mixed `/` and `\` separators on Windows still match.
 pub fn invalidate_dir(dir: &std::path::Path) {
-    if let Some(d) = DIR_PACKS_CACHE
+    if let Some(open) = OPEN_PACKS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_mut()
     {
-        d.retain(|k, _| k.components().ne(dir.components()));
+        open.retain(|k, _| {
+            k.parent()
+                .is_none_or(|d| d.components().ne(dir.components()))
+        });
     }
 }
 
 /// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
-/// package pack; a compact one through its raw copy), mapped, by path order: listed once a process
-/// for a while (a directory's listing is looked at again after a few seconds, a CDN install having
-/// added a pack since), each file mapped while its identity holds.
+/// package pack; a compact one through its raw copy), mapped, by path order. The directory is
+/// listed every time: a listing kept for some seconds, as it was, or for as long as the
+/// directory's time says nothing changed, answers for a build or an install made since.
 fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
-    const RECHECK: std::time::Duration = std::time::Duration::from_secs(5);
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<std::path::PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .filter_map(|p| package_pack(&p).map(|pack| (p, pack)))
+        .collect()
+}
+
+/// The package pack at `path`, mapped, the same one while the file is; `None` for any other file.
+fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
+    let id = slean_olean::archive::FileId::of_path(path.as_os_str().as_encoded_bytes())?;
+    if let Some((then, pack)) = OPEN_PACKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|open| open.get(path))
+        && *then == id
     {
-        let dirs = DIR_PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((at, v)) = dirs.as_ref().and_then(|d| d.get(dir))
-            && at.elapsed() < RECHECK
-        {
-            return v.clone();
-        }
+        return pack.clone();
     }
-    let mut out = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(dir) {
-        let mut files: Vec<std::path::PathBuf> = rd
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| x == "slean") && p.is_file())
-            .collect();
-        files.sort();
-        for p in files {
-            let mut head = [0u8; 16];
-            let package = std::fs::File::open(&p)
-                .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-                .is_ok()
-                && crate::raw::is_pack(&head)
-                && head[12] == Profile::Package as u8;
-            if package && let Some(pack) = open_mapped(&p) {
-                out.push((p, std::sync::Arc::new(pack)));
-            }
-        }
-    }
-    DIR_PACKS_CACHE
+    let mut head = [0u8; 16];
+    let package = std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && crate::raw::is_pack(&head)
+        && head[12] == Profile::Package as u8;
+    let pack = package
+        .then(|| open_mapped(path))
+        .flatten()
+        .map(std::sync::Arc::new);
+    OPEN_PACKS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(FxHashMap::default)
-        .insert(dir.to_path_buf(), (std::time::Instant::now(), out.clone()));
-    out
+        .insert(path.to_path_buf(), (id, pack.clone()));
+    pack
 }
 
 /// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
