@@ -4315,7 +4315,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 24] = [
+const FLAGS: [&str; 25] = [
     "tag",
     "profile",
     "pgo-profile",
@@ -4340,6 +4340,7 @@ const FLAGS: [&str; 24] = [
     "checks",
     "shard",
     "merge",
+    "published",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -4358,6 +4359,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     match sub.as_str() {
         "build" => known(&[]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
+        "user-check" => known(&[]).and_then(|_| crate::release_user::run(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
         "ship" => known(&["dry-run"]).and_then(|_| crate::release_cut::ship(&args)),
@@ -4371,9 +4373,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }),
         _ => Err(format!(
-            "usage:\n{USAGE}{}{}",
+            "usage:\n{USAGE}{}{}{}",
             crate::release_cut::USAGE,
-            crate::release_gate::USAGE
+            crate::release_gate::USAGE,
+            crate::release_user::USAGE
         )),
     }
 }
