@@ -42,7 +42,7 @@ pub mod simp_arith;
 pub mod synth;
 pub mod trace;
 
-pub use checker::{CRef, Caches, Checker, CheckerSeed, Session};
+pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
 pub use ctx::{Kernel, ReduceCtx};
 use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
@@ -1062,15 +1062,15 @@ pub(crate) fn lean_miss<C: ArenaCtx, T>(
 }
 
 /// Runs `f` for an answer Meta's caches already hold, or the engine's alone: it takes none of the
-/// generator's names and counts no unfolding under `diagnostics`.
+/// generator's names and counts nothing under `diagnostics`.
 pub(crate) fn silently<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
     chk.ctx.mctx_mut().silent += 1;
-    let unfolds = chk.unfolds.take();
+    let counts = chk.counts.take();
     let r = f(chk);
-    chk.unfolds = unfolds;
+    chk.counts = counts;
     chk.ctx.mctx_mut().silent -= 1;
     r
 }

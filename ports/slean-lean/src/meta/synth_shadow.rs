@@ -921,7 +921,7 @@ pub(crate) fn native_main(
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
     let mut diag_names: Vec<Name> = Vec::new();
-    let mut diag_unfolds: Vec<(Name, u64)> = Vec::new();
+    let mut diag_counts: Vec<(slean_meta_arena::Counted, Name, u64)> = Vec::new();
     let mut axiom_names: Vec<Name> = Vec::new();
     let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
     let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)> = Vec::new();
@@ -1046,21 +1046,15 @@ pub(crate) fn native_main(
                     s.tree = Some(tree);
                 }
                 state(chk).terms = chk.st.num_local_exprs();
-                let prev_unfolds = if diag_on {
-                    chk.unfolds.replace(Default::default())
+                let prev = if diag_on {
+                    chk.counts.replace(Default::default())
                 } else {
                     None
                 };
                 let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
                 if diag_on {
-                    let cur = chk.unfolds.take();
-                    chk.unfolds = prev_unfolds;
-                    if let Some(map) = cur {
-                        diag_unfolds = map
-                            .into_iter()
-                            .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                            .collect();
-                    }
+                    let counts = std::mem::replace(&mut chk.counts, prev);
+                    diag_counts = super::counts_of(chk, counts);
                 }
                 let r = match r {
                     Ok(r) => r,
@@ -1197,11 +1191,7 @@ pub(crate) fn native_main(
     for name in diag_names {
         crate::meta::imports::record_instance(m, name)?;
     }
-    for (name, count) in diag_unfolds {
-        for _ in 0..count {
-            crate::meta::basic_state::record_unfold(m, name.clone());
-        }
-    }
+    crate::meta::basic_state::record_counts(m, diag_counts);
     for name in axiom_names {
         crate::meta::basic_state::record_unfold_axiom(m, name);
     }

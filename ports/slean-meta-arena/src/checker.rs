@@ -25,6 +25,19 @@ use slean_kernel::level::LevelOps;
 use slean_kernel::limits::*;
 use slean_kernel::names::Names;
 
+/// What `diagnostics` counts by constant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Counted {
+    /// The unfoldings, as Lean's kernel counts them (`record_unfold`: a definition unfolded, a recursor or
+    /// the quotient package reduced).
+    Unfold,
+    /// `f a =?= f b` tried by the arguments (`recordDefEqHeuristic`).
+    DefEqHeuristic,
+}
+
+/// What `diagnostics` counted.
+pub type Counts = FxHashMap<(Counted, NameId), u64>;
+
 /// What a checker's session loaded that a later session on the same overlay and environment may
 /// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
 /// loader decoded into the overlay, and the constants' values at universe levels (closed terms,
@@ -414,9 +427,8 @@ pub struct Checker<'a, C = Kernel> {
     /// [`slean_kernel::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
     ticks: u64,
     max_ticks: u64,
-    /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
-    /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
-    pub unfolds: Option<FxHashMap<NameId, u64>>,
+    /// What is counted, under `diagnostics`.
+    pub counts: Option<Counts>,
     /// Whether the kept `whnf` results of closed terms answer while unfoldings are counted: those
     /// of the run a question repeats under `diagnostics`, which Meta's cache would hold (spec 027
     /// FR43).
@@ -599,7 +611,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             v4_36_rec_order: false,
             ticks: 0,
             max_ticks: 0,
-            unfolds: None,
+            counts: None,
             repeats_run: false,
             zeta_track,
             mvar_reads: 0,
@@ -1325,6 +1337,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `#0` (a context building `fun fvars => e`, Meta's `mkLambdaFVars`).
     pub fn abstract_fvars(&mut self, e: ExprId, fvars: &[ExprId]) -> ExprId {
         abstract_fvars(&mut self.st, e, fvars)
+    }
+
+    /// Counts `c`, under `diagnostics`.
+    #[inline]
+    pub fn count(&mut self, what: Counted, c: NameId) {
+        if let Some(counts) = &mut self.counts {
+            *counts.entry((what, c)).or_insert(0) += 1;
+        }
     }
 
     /// The value of the definition, theorem or opaque constant `c` (loaded when the store
@@ -2074,7 +2094,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
-        if self.unfolds.is_none()
+        if self.counts.is_none()
             && cacheable
             && !cheap_rec
             && !cheap_proj
@@ -2263,10 +2283,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     } else if !C::KERNEL_RECURSORS {
                         Ok((e, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
-                        if let Some(u) = self.unfolds.as_mut()
-                            && let Shape::Const(n, _) = self.st.expr(f0).shape()
-                        {
-                            *u.entry(n).or_insert(0) += 1;
+                        if let Shape::Const(n, _) = self.st.expr(f0).shape() {
+                            self.count(Counted::Unfold, n);
                         }
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
                     } else {
@@ -2320,7 +2338,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             _ => {}
         }
-        let diag = self.unfolds.is_some();
+        let diag = self.counts.is_some();
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
         if cacheable
             && (!diag || self.repeats_run)
@@ -2516,7 +2534,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// for what unfolds), so that a reduction that meets a term reduced before goes no deeper:
     /// [`Checker::whnf`] does both. It also counts the unfoldings `diagnostics` shows.
     fn asks_cache_again(&self, next: ExprId) -> bool {
-        self.unfolds.is_some()
+        self.counts.is_some()
             || !self.st.expr(next).has_fvar()
                 && self.cacheable(next)
                 && !self.ctx.custom_can_unfold()
@@ -2929,9 +2947,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         self.ensure_head(e).ok()?;
         let d = self.is_delta(e)?;
-        if let Some(u) = self.unfolds.as_mut() {
-            *u.entry(d.name()).or_insert(0) += 1;
-        }
+        self.count(Counted::Unfold, d.name());
         // A body the context unfolds the constant to instead (spec 027 FR22).
         if let Some(b) = C::unfold(self, e) {
             return Some(b);
@@ -2996,9 +3012,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return None;
         }
         let value = self.def_value(d.name(), d.value()?).ok()?;
-        if let Some(u) = self.unfolds.as_mut() {
-            *u.entry(d.name()).or_insert(0) += 1;
-        }
+        self.count(Counted::Unfold, d.name());
         let f = if ls.is_empty() {
             value
         } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
