@@ -6228,11 +6228,53 @@ pub fn run(args: &Args) -> Result<(), String> {
         kept_proofs.is_empty(),
         kept_proofs.join("\n"),
     );
+    // 96. A new package builds, and its program runs: see [`a_new_package`].
+    let new = a_new_package(&scratch.join("new"), &lake)?;
+    step(
+        96,
+        "a new package (`lake new`) builds, and its program runs",
+        new.is_empty(),
+        new,
+    );
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// Step 96: `lake new`, `lake build` and the program built, a library and a `main` that uses it,
+/// with no `LEAN_SYSROOT` (a shell's own may name stock Lean's library). What is wrong.
+///
+/// Red first (Dec 21): Lake wrote the library's object's record into the module's pack while the
+/// module that imports it was built, in the same process, which then found none of the
+/// declarations it had left in the pack ("compiler IR check failed").
+fn a_new_package(scratch: &Path, lake: &Path) -> Result<String, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    std::fs::create_dir_all(scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
+    let package = scratch.join("hello");
+    let program = package.join(".lake/build/bin/hello");
+    let mut log = String::new();
+    for (dir, exe, args) in [
+        (scratch, lake, &["new", "hello"][..]),
+        (&package, lake, &["build"]),
+        (scratch, &program, &[]),
+    ] {
+        let o = Command::new(exe)
+            .args(args)
+            .current_dir(dir)
+            .env("SLEAN_CDN", "0")
+            .env_remove("LEAN_SYSROOT")
+            .output()
+            .map_err(|e| format!("{}: {e}\n{log}", exe.display()))?;
+        let text = String::from_utf8_lossy(&o.stdout).into_owned();
+        if exe == program && o.status.success() && text == "Hello, world!\n" {
+            return Ok(String::new());
+        }
+        let err = String::from_utf8_lossy(&o.stderr);
+        log.push_str(&format!("{args:?}: {}\n{text}{err}", o.status));
+    }
+    Ok(log)
 }
 
 /// Step 85 (spec 031 FR105): with no artifact cache setting, `lake build` shares nothing between a

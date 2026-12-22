@@ -532,6 +532,51 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR59: a module's deferred entries are read from its pack as the import opened it. Lake
+/// writes a built module's records into its pack in place, after another module of the same `lake
+/// build` may have imported it: the directory then names a section past the end of that import's
+/// mapping. Read again from there it was refused, and the entries counted as none (Dec 21: `lake
+/// build` failed in every new package).
+#[test]
+fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read as pr;
+    let dir = std::env::temp_dir().join(format!("slean-pack-records-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(own) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    let olean = fp(&dir.join("Init/Coe.olean"));
+    let parts = slean_lean::env::native_slean::read_own_pack(&olean, false, usize::MAX)
+        .expect("the module's own pack")
+        .expect("its parts");
+    let markers: Vec<_> = parts
+        .iter()
+        .flat_map(|p| {
+            p.fst()
+                .entries()
+                .iter()
+                .map(|e| e.snd().clone())
+                .collect::<Vec<_>>()
+        })
+        .filter(pr::is_deferred_marker)
+        .collect();
+    assert!(!markers.is_empty(), "the module has deferred entries");
+    let record = slean_pack::lake_traces::Record {
+        data: vec![b' '; 1 << 16],
+        mtime: (0, 0),
+    };
+    let records = [("Coe.trace".to_string(), record)].into_iter().collect();
+    slean_pack::lake_traces::fill_pack(&own, &records).expect("Lake's records written");
+    for m in &markers {
+        let read = pr::deferred_entries(m).expect("read from the pack as it was opened");
+        assert!(!read.is_empty());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 015 FR64: the code the interpreter decodes from a pack-held module's pack, no `Decl` object
 /// built, is the code of the declaration built from it: every IR declaration of `Init.Prelude`
 /// decodes from its row of the pack (`pack_decl_code`: its name checked there, an imported
