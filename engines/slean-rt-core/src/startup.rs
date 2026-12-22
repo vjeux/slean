@@ -714,7 +714,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         };
         #[cfg(windows)]
         drop(win_rest_storage);
-        // spec 044 FR1: a session waits for its own tasks (`Session::wait_tasks`); the process's
+        // spec 044 FR39: a session's own end leaves its tasks (`Session::end`); the process's
         // task manager serves the other sessions
         if !crate::session::bound() {
             crate::task::lean_finalize_task_manager();

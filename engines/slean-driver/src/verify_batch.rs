@@ -969,7 +969,7 @@ impl Work {
                 let r = timeout_failure(&s.id, Some(timeout));
                 // Its tasks, interrupted with it, end before the worker goes on; one that does
                 // not stops the worker (a late task's writes are no other file's).
-                if !session.wait_tasks(grace(timeout)) {
+                if !session.wait_idle(Some(grace(timeout))) {
                     emit(&json!({"done": self.ids[i], "result": r}));
                     emit(&json!({"stop": true}));
                     std::process::exit(0);
@@ -986,6 +986,8 @@ impl Work {
             } else {
                 r
             };
+            // spec 044 FR39: what the file's tasks still do is no other file's
+            session.end();
             emit(&json!({"done": self.ids[i], "result": r}));
             self.results.lock().expect("results")[i] = Some(r);
         }

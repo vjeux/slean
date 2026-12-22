@@ -5,6 +5,8 @@ use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod left_tasks;
+
 /// `cargo xtask lake-slean-check [--slean BIN]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["slean"])?;
@@ -6018,6 +6020,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module's exit ends its session only (spec 044 FR10)",
         exit_wrong.is_empty(),
         exit_wrong.join("\n"),
+    );
+    // 100. What the tasks a module leaves at its end do (spec 044 FR39): see [`left_tasks`].
+    let left_wrong = left_tasks::wrong(&scratch.join("left-tasks"), &lake, native_env[0])?;
+    step(
+        100,
+        "a file ends as `lean`'s process does, whatever tasks it leaves (spec 044 FR39)",
+        left_wrong.is_empty(),
+        left_wrong.join("\n"),
     );
     // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
     // same trace (spec 031 FR120): the second workspace's `lakefile.olean` holds the bytes the

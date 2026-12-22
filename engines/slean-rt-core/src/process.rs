@@ -171,6 +171,9 @@ pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -
 /// `Bool` after its pid), `TerminateProcess` on Windows.
 #[abi(frame)]
 pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     #[cfg(unix)]
     let r = crate::os::signal_child(pid_of(child), libc::SIGKILL, child.ctor_u8(3 * 8 + 4) != 0);
     #[cfg(windows)]
@@ -778,6 +781,9 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
 /// `spawn (args : SpawnArgs) : IO (Child args.toStdioConfig)`
 #[abi(frame)]
 pub fn lean_io_process_spawn(args: Owned) -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     let a = SpawnArgs::read(args.borrow());
     // the command as a path (`io::c_path`'s: none when it holds a NUL byte)
     let cmd = args.borrow().field(1).c_str().map(|c| c.to_bytes());

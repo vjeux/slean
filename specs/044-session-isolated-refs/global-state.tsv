@@ -2696,6 +2696,7 @@ slean-rt-core	session	ENABLED	atomic	immutable	whether the process runs sessions
 slean-rt-core	session	END_HOOK	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	session	FRESH	lock	immutable	the global cells whose session cells start from a fresh value (spec 044 FR11: IO.stdGenRef), registered by their initializers before any session
 slean-rt-core	session	FREED	atomic	process	how many sessions were freed, a count
+slean-rt-core	session	LEFT_OVER	atomic	process	how many sessions ended with tasks that still run (spec 044 FR39), a count: the process's end does not wait for those
 slean-rt-core	session	NEXT_ID	atomic	process	a counter giving each session its id, which is never reused
 slean-rt-core	session	PRISTINE	lock	immutable	the global cells the pristine phase created (spec 044 FR2), fixed once it ends
 slean-rt-core	session	PRISTINE_TRACK_LOCK	lock	process	serializes the pristine phase's tracking

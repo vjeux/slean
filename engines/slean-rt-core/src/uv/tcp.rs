@@ -1061,12 +1061,18 @@ pub fn lean_uv_tcp_new() -> Owned {
 /// `Std.Internal.UV.TCP.Socket.connect (socket : @& Socket) (addr : @& SocketAddress) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_tcp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     SocketRef::of(socket).connect(addr)
 }
 
 /// `Std.Internal.UV.TCP.Socket.send (socket : @& Socket) (data : Array ByteArray) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_tcp_send(socket: Borrowed<'_>, data: Owned) -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     SocketRef::of(socket).send(data)
 }
 
@@ -1097,6 +1103,9 @@ pub fn lean_uv_tcp_bind(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.TCP.Socket.listen (socket : @& Socket) (backlog : Int32) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_tcp_listen(socket: Borrowed<'_>, backlog: i32) -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     SocketRef::of(socket).listen(backlog)
 }
 

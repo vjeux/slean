@@ -108,13 +108,13 @@ pub(crate) fn set_up() -> Result<usize, String> {
     Ok(global)
 }
 
-/// spec 044: runs `f` as the session `session` on a thread of its own, then waits for the
-/// session's tasks and flushes its streams, as the end of `lean` waits for its tasks
-/// (`lean_finalize_task_manager`); the session's `[init]` values go with it once no task of it is
-/// left (OQ2). A session whose Lean code exited (`IO.Process.exit`, `forceExit`:
-/// `session::end_by_exit`) or panicked ends its tasks as the process would (FR9, FR10): they are
-/// canceled and given a moment, not waited for (a language server's worker forces its exit on
-/// `exit` with its tasks still waiting for edits). `Err` when its thread could not run.
+/// spec 044: runs `f` as the session `session` on a thread of its own, then ends the session, as
+/// `lean` ends by its process's exit: nobody waits for its tasks (FR39, [`Session::end`]); the
+/// session's `[init]` values go with it once no task of it is left (OQ2). The tasks of a session
+/// whose Lean code exited (`IO.Process.exit`, `forceExit`: `session::end_by_exit`) or panicked are
+/// canceled (FR9, FR10). `Err` when its thread could not run.
+///
+/// [`Session::end`]: slean_rt::session::Session::end
 pub(crate) fn run_session<R: Send + 'static>(
     session: &std::sync::Arc<slean_rt::session::Session>,
     f: impl FnOnce() -> R + Send + 'static,
@@ -126,20 +126,10 @@ pub(crate) fn run_session<R: Send + 'static>(
             Some(code) => Err(slean_rt::session::Ended::Exit(code)),
             None => Ok(r),
         });
-        let wait = if ended.is_err() {
+        if ended.is_err() {
             s.interrupt();
-            std::time::Duration::from_secs(2)
-        } else {
-            std::time::Duration::from_secs(600)
-        };
-        if !s.wait_tasks(wait) {
-            slean_base::logln!(
-                "lake-worker",
-                "a session's tasks outlived it by {} s",
-                wait.as_secs()
-            );
         }
-        s.flush_streams();
+        s.end();
         ended
     })
     .map_err(|e| format!("the session's thread: {e}"))?
@@ -617,20 +607,10 @@ pub fn run_in_process(
             Some(code) => Err(slean_rt::session::Ended::Exit(code)),
             None => Ok(r),
         });
-    let wait = if ended.is_err() {
+    if ended.is_err() {
         session.interrupt();
-        std::time::Duration::from_secs(2)
-    } else {
-        std::time::Duration::from_secs(600)
-    };
-    if !session.wait_tasks(wait) {
-        slean_base::logln!(
-            "lake-worker",
-            "a session's tasks outlived it by {} s",
-            wait.as_secs()
-        );
     }
-    session.flush_streams();
+    session.end();
     drop(session);
     // spec 044 FR3: immediately flush session-scoped thread-local caches on this reused
     // `lake-lean-*` runner thread before returning to `lake_session` or picking up the next module.
