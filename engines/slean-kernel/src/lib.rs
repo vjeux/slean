@@ -192,30 +192,17 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
-    /// Told each declaration's index once its check is done (spec 014 FR26: its proof's pages
-    /// can leave memory).
-    pub checked: Option<CheckedHook>,
     /// The declarations name only constants before them, but an inductive block its own, as the
     /// export's reader found (spec 014 FR57): the check makes no pass of its own over the store's
-    /// expressions to find it (one that reads every proof, which a store keeping them in a file
-    /// faults back into memory) and keeps no table of every expression's constants.
+    /// expressions to find it and keeps no table of every expression's constants.
     pub names_only_earlier: bool,
 }
 
-/// [`CheckOptions::checked`].
-#[derive(Clone)]
-pub struct CheckedHook(pub std::sync::Arc<dyn Fn(usize) + Send + Sync>);
-
-impl std::fmt::Debug for CheckedHook {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("CheckedHook")
-    }
-}
-
-/// Theorem values kept outside the store the declarations' terms are in (`slean-kcheck --olean
-/// --cold-proofs` leaves them in the `.olean` files, spec 014 FR26): a theorem whose value is `ExprId::NONE` gets it from
-/// here, decoded into the overlay of the checker that needs it, which drops it with its
-/// session, so a check holds only the proofs of the declarations in flight (spec 014 FR12).
+/// Theorem values kept outside the store the declarations' terms are in (`leanchecker` and
+/// `slean-kcheck --olean` leave them in the `.olean` files, spec 014 FR26): a theorem whose value is
+/// `ExprId::NONE` gets it from here, decoded into the overlay of the checker that needs it, which
+/// drops it with its session, so a check holds only the proofs of the declarations in flight (spec
+/// 014 FR12).
 pub trait TheoremValues: Send + Sync {
     /// The value of theorem `name`, decoded into `local`.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String>;
@@ -262,7 +249,6 @@ impl Default for CheckOptions {
             keep_going: false,
             theorem_values: None,
             session_budget: None,
-            checked: None,
             names_only_earlier: false,
         }
     }

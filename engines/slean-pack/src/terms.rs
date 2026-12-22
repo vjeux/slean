@@ -293,7 +293,7 @@ pub const O_MDATA: usize = 6;
 pub const O_EXPR: usize = 7;
 
 impl RowOrder {
-    /// The new ids of the store's rows ([`slean_term::Renumber`]).
+    /// The new ids of the store's rows.
     pub fn renumbering(&self) -> slean_term::Renumbering<'_> {
         slean_term::Renumbering {
             strs: &self.new[O_STR],

@@ -33,27 +33,6 @@ pub(crate) fn shard_of(hash: u64) -> usize {
     ((hash >> 32) as usize) & (SHARDS - 1)
 }
 
-/// spec 014 FR26: a new file of `dir` that no name reaches (`O_TMPFILE`: gone with its last
-/// descriptor); `None` on another system than Linux, or when the directory refuses it.
-fn unnamed_file(dir: &std::path::Path) -> Option<std::fs::File> {
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .custom_flags(libc::O_TMPFILE | libc::O_CLOEXEC)
-            .mode(0o600)
-            .open(dir)
-            .ok()
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = dir;
-        None
-    }
-}
-
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub(crate) struct StrEntry {
@@ -274,17 +253,6 @@ pub(crate) struct Data {
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
     pub(crate) bulk_leaves: slean_base::sync::Mutex<Vec<u32>>,
-    /// spec 014 FR26: the expressions from this id on are kept in a file
-    /// ([`Store::reserve_exprs_backing_from`]; `u32::MAX`: none), and the deferred index of the
-    /// leaves ([`Store::freeze_deferring_expr_index`]) leaves theirs out: an overlay's equal leaf
-    /// gets an id of its own, as its compound terms do (spec 014 DEC-15), and building the index
-    /// reads no page of the file.
-    pub(crate) file_from: AtomicU32,
-    /// spec 014 FR26: the bulk load's ids from `file_from` below these are written and built
-    /// (the others' are `bulk_written` and `bulk_built`): the two parts are written and built
-    /// side by side, a chunk's part in the file once the held chunks up to it are built.
-    pub(crate) bulk_written_file: AtomicU32,
-    pub(crate) bulk_built_file: AtomicU32,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -313,9 +281,6 @@ impl Data {
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
             bulk_leaves: Default::default(),
-            file_from: AtomicU32::new(u32::MAX),
-            bulk_written_file: AtomicU32::new(0),
-            bulk_built_file: AtomicU32::new(0),
         }
     }
 
@@ -375,8 +340,6 @@ impl Data {
         }
         all.sort_unstable_by_key(|&(id, _)| id);
         let exprs = &self.exprs;
-        // Reading every cold field's node faulted back in the pages a file holds of them (spec
-        // 014 FR26: 0.7 GB of the arena Mathlib export's file, the peak of its read at -j 4).
         let binders = (had_binders || self.bulk_binders.load(Ordering::Relaxed))
             && all
                 .iter()
@@ -592,147 +555,6 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
-    /// spec 014 FR26: [`Store::reserve_exprs`] for `n` expressions, those from `from` to go to a
-    /// file of `dir` that no name reaches (gone with the store) once built
-    /// ([`Store::move_exprs_to_file`]), so that [`Frozen::evict_exprs`] can drop them from memory
-    /// once read. False if no file takes them (another system than Linux, a directory that
-    /// refuses the file): the block is then the usual one.
-    pub fn reserve_exprs_backing_from(&self, n: u32, from: u32, dir: &std::path::Path) -> bool {
-        let n = n.min(LOCAL_BIT);
-        self.data.exprs.reserve_contiguous(n);
-        self.data.file_from.store(from, Ordering::Relaxed);
-        self.data.bulk_written_file.store(from, Ordering::Relaxed);
-        self.data.bulk_built_file.store(from, Ordering::Relaxed);
-        match unnamed_file(dir) {
-            Some(file) => self.data.exprs.attach_file(from, n, file),
-            None => false,
-        }
-    }
-
-    /// spec 014 FR26: renumbers the bulk load's expressions `0..n` (all built, none indexed yet,
-    /// all in the block [`Store::reserve_exprs`] reserved) by `new_id`, which numbers `held` of
-    /// them first (`0..held`) and the others after them (`held..n`), and gives the latter to a
-    /// file of `dir` that no name reaches (gone with the store), whose pages
-    /// [`Frozen::evict_exprs`] drops from memory: the terms an expression holds, its cold fields
-    /// and the leaves the deferred index takes ([`Store::freeze_deferring_expr_index`], not those
-    /// in the file) follow. The old block's pages are freed as the renumbering passes them, and
-    /// the file's as it takes them. False, the store as it was, if no file takes them (another
-    /// system than Linux, a directory that refuses the file).
-    pub fn split_exprs_to_file(
-        &mut self,
-        n: u32,
-        held: u32,
-        new_id: &(impl Fn(u32) -> u32 + Sync),
-        dir: &std::path::Path,
-        threads: usize,
-    ) -> bool {
-        let d = &mut self.data;
-        if held > n || d.exprs.contiguous(n).is_none() {
-            return false;
-        }
-        let Some(file) = unnamed_file(dir) else {
-            return false;
-        };
-        let fresh = Chunked::new();
-        fresh.reserve_contiguous(n);
-        if fresh.contiguous(n).is_none() || !fresh.attach_file(held, n, file) {
-            return false;
-        }
-        let old = std::mem::replace(&mut d.exprs, fresh);
-        let colds = std::mem::take(d.bulk_colds.get_mut().unwrap_or_else(|p| p.into_inner()));
-        // Without binder names no binder has cold fields (spec 014 DEC-20).
-        let binders = d.bulk_binders.load(Ordering::Relaxed);
-        let Some(olds) = old.as_slice(n) else {
-            d.exprs = old;
-            return false;
-        };
-        let (fresh, old, colds) = (&d.exprs, &old, &colds);
-        // The ranges of old ids the threads take in turn, each renumbered in order: the old
-        // block's pages a range covers leave memory once it is done.
-        const RANGE: u32 = 1 << 18;
-        let next = std::sync::atomic::AtomicU32::new(0);
-        let renumbered: Vec<(u32, Cold)> = slean_base::sync::scope(|sc| {
-            let parts: Vec<_> = (0..threads.max(1))
-                .map(|_| {
-                    let next = &next;
-                    sc.spawn(move || {
-                        let mut out = Vec::new();
-                        loop {
-                            let lo = next.fetch_add(RANGE, Ordering::Relaxed);
-                            if lo >= n {
-                                break out;
-                            }
-                            let hi = lo.saturating_add(RANGE).min(n);
-                            // A range's held expressions take consecutive ids, and so do its
-                            // others: each part written as one run.
-                            let (mut keep, mut cold) = (Vec::new(), Vec::new());
-                            let (mut keep_at, mut cold_at) = (u32::MAX, u32::MAX);
-                            for (i, node) in (lo..hi).zip(&olds[lo as usize..hi as usize]) {
-                                let j = new_id(i);
-                                let kind = node.kind();
-                                if node.has_cold()
-                                    && (binders || !matches!(kind, ExprKind::Lam | ExprKind::Pi))
-                                    && let Some(&c) = colds.get(&i)
-                                {
-                                    out.push((j, c.renumbered(kind, new_id)));
-                                }
-                                let (run, at) = if j < held {
-                                    (&mut keep, &mut keep_at)
-                                } else {
-                                    (&mut cold, &mut cold_at)
-                                };
-                                if run.is_empty() {
-                                    *at = j;
-                                }
-                                run.push(node.renumbered(new_id));
-                            }
-                            if !keep.is_empty() {
-                                fresh.write_run(keep_at, keep.into_iter());
-                            }
-                            if !cold.is_empty() {
-                                fresh.write_run(cold_at, cold.into_iter());
-                            }
-                            old.discard(lo..hi);
-                        }
-                    })
-                })
-                .collect();
-            parts
-                .into_iter()
-                .flat_map(|p| p.join().expect("a renumbering thread"))
-                .collect()
-        });
-        if fresh.move_to_file(u32::MAX) {
-            fresh.evict(held..n);
-        }
-        *d.bulk_colds.get_mut().unwrap_or_else(|p| p.into_inner()) =
-            renumbered.into_iter().collect();
-        let leaves = d.bulk_leaves.get_mut().unwrap_or_else(|p| p.into_inner());
-        for id in leaves.iter_mut() {
-            *id = new_id(*id);
-        }
-        leaves.retain(|&id| id < held);
-        d.file_from.store(held, Ordering::Relaxed);
-        d.bulk_written_file.store(n, Ordering::Release);
-        d.bulk_built_file.store(n, Ordering::Release);
-        true
-    }
-
-    /// spec 014 FR26: drops from memory the expressions of `range` the file holds
-    /// ([`Store::move_exprs_to_file`]), whole pages of them: reading one later reads it again
-    /// from the file.
-    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
-        self.data.exprs.evict(range);
-    }
-
-    /// spec 014 FR26: hands the file ([`Store::reserve_exprs_backing_from`]) the whole pages of
-    /// expressions below `upto` (`u32::MAX`: all it takes) it does not hold yet: every one of
-    /// them built, nothing writes them any more. Their memory is freed, and a read of one finds
-    /// it in the file. False if the system refused: they stay in memory.
-    pub fn move_exprs_to_file(&self, upto: u32) -> bool {
-        self.data.exprs.move_to_file(upto)
-    }
-
     /// Makes room in the index for about `names` names, `strs` strings and `exprs` expressions,
     /// spread over the shards, so that interning that many grows no table (an export's reader
     /// knows roughly how many from its size, a package merge from its module packs' rows).
@@ -885,7 +707,7 @@ impl Store {
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
         // The bulk load's builders found the leaves when they built every expression.
-        let built = self.bulk_built_all() == n;
+        let built = self.bulk_built() == n;
         let mut ids = std::mem::take(
             &mut *self
                 .data
@@ -1347,11 +1169,6 @@ impl Frozen {
     /// for a store of this number and for no other.
     pub fn id(&self) -> u64 {
         self.data.id
-    }
-
-    /// spec 014 FR26: [`Store::evict_exprs`] once frozen: a checked declaration's proof.
-    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
-        self.data.exprs.evict(range);
     }
 
     /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more

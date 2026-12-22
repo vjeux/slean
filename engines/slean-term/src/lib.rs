@@ -80,7 +80,7 @@ pub use node::{
     RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
-pub use renumber::{Renumber, Renumbering};
+pub use renumber::Renumbering;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};

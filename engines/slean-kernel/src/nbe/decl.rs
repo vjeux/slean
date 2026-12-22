@@ -1431,9 +1431,6 @@ fn check_nbe_impl<
                                 }
                             }
                             checked.fetch_add(1, Ordering::Relaxed);
-                            if let Some(h) = &opts.checked {
-                                (h.0)(k);
-                            }
                             w.end_large_sessions();
                             if let Some(t) = t {
                                 mine.push((t.elapsed().as_secs_f64(), k));

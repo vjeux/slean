@@ -1,7 +1,6 @@
 //! Theorem values kept outside the store (spec 014 FR12): a theorem whose value is
 //! `ExprId::NONE` is checked with the value its `TheoremValues` source decodes into the
-//! checker's overlay, and an `.olean` closure's declarations are checked that way under
-//! `--cold-proofs` (spec 014 FR26).
+//! checker's overlay, and an `.olean` closure's declarations are checked that way (spec 014 FR26).
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure, TheoremSource, TheoremValues};
@@ -105,9 +104,9 @@ fn a_theorem_value_without_a_source_is_declined() {
     assert_eq!(given, 0);
 }
 
-/// spec 014 FR26: `slean-kcheck --olean --cold-proofs` accepts the toolchain's `Init.Core`
-/// closure with its theorems' proofs left out of the store, each decoded from its module's
-/// `.olean` file when its check needs it.
+/// spec 014 FR26: `slean-kcheck --olean` accepts the toolchain's `Init.Core` closure, whose theorems'
+/// proofs it leaves out of the store, each decoded from its module's `.olean` file when its check
+/// needs it.
 #[test]
 fn an_olean_closure_is_checked_with_its_proofs_left_out() {
     let Some(stock) = slean_test_env::stock_lean() else {
@@ -116,7 +115,6 @@ fn an_olean_closure_is_checked_with_its_proofs_left_out() {
     let lib = stock.join("lib").join("lean");
     let code = slean_kernel::kcheck::olean_check::main(&[
         "--olean".into(),
-        "--cold-proofs".into(),
         "--roots=Init.Core".into(),
         "-j".into(),
         "4".into(),

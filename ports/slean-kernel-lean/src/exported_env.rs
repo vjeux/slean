@@ -25,7 +25,6 @@ pub fn read(file: &std::path::Path) -> Result<ExportedEnv, String> {
     let mib = std::fs::metadata(file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
     let opts = slean_olean::ndjson::ReadOptions {
         defer_index: false,
-        cold_proofs: false,
         // Lean's objects carry the binders' names.
         skip_binder_names: false,
     };
