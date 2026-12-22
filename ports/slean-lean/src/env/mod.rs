@@ -10,6 +10,7 @@ pub mod attributes;
 pub mod attributes_startup;
 pub mod auto_decl;
 pub mod builtin_doc_attr;
+pub mod claims;
 pub mod class;
 pub mod collect_axioms;
 pub mod compacted_region;

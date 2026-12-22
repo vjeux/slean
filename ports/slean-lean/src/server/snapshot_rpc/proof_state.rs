@@ -854,7 +854,8 @@ pub fn run_candidate(
         candidate: candidate.to_string(),
         ..Default::default()
     };
-    let env = parent.core_state.get().env().clone();
+    // spec 032 FR3: no fact another candidate derived is seen, and none is left
+    let env = crate::env::environment::own_realizations(parent.core_state.get().env().clone());
     let parsed = match parse_tactic(&env, candidate) {
         Ok(s) => s,
         Err(e) => {
@@ -1010,7 +1011,7 @@ pub fn run_candidate(
     let r = crate::elab::term::term_elab_m::term_elab_m_to_io(
         x.into_obj(),
         run_ctx,
-        parent.core_state.get().clone(),
+        parent.core_state.get().clone().with_env(env),
         parent.meta_ctx.get(),
         parent.meta_state.get().clone(),
         parent.term_ctx.get().clone(),

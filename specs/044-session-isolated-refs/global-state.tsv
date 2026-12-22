@@ -170,17 +170,16 @@ slean-cadical	open_win_temp_stream	SEQ	atomic	process	a counter naming temporary
 slean-cli	main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-driver	lake_worker::forget_freed_session	FORGET	once	process	single background thread draining freed session ids for the interpreter (spec 044 OQ2), outside any session's state
 slean-driver	library_setup	ONCE	once	immutable	the library's setup, run once at start-up
-slean-driver	repl	CLIENT_DIR	thread-local	thread	the directory of the REPL client served on this thread, set from each client's first line when its session starts (begin_client, spec 034 FR6)
-slean-driver	repl	SERVE_PATH	once	subprocess-only	`slean repl --serve`'s socket, in the REPL server's own process (no session server runs there)
 slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's header imports, in the REPL's own process
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
-slean-driver	repl::serve::lineage_server	STARTING	lock	subprocess-only	serializes the REPL lineage server's start, in the REPL's own process
 slean-driver	verify_batch	FORBID_AXIOMS	atomic	subprocess-only	`slean verify-batch --forbid-axioms`, in verify-batch's own processes
 slean-driver	verify_batch	JOB	lock	subprocess-only	the job of a verify-batch worker process
 slean-driver	verify_batch	KERNEL_REPLAY	atomic	subprocess-only	`slean verify-batch --kernel-replay`, in verify-batch's own processes
 slean-driver	verify_batch	MEMORY_LIMIT_KB	atomic	subprocess-only	`slean verify-batch --memory-limit-mb`, in verify-batch's own processes
 slean-driver	verify_batch	NONCE	once	subprocess-only	the nonce of a verify-batch worker process, from its parent
+slean-driver	verify_batch	RUNNING	lock	subprocess-only	the files a verify-batch worker process runs, for its watch of their time limit
 slean-driver	verify_batch	WORKERS	atomic	subprocess-only	the worker processes verify-batch started
+slean-driver	verify_batch	WORKER_TIMEOUT_MS	atomic	subprocess-only	`slean verify-batch --timeout-ms`, in its worker processes
 slean-driver	verify_batch::emit	OUT	lock	subprocess-only	serializes a verify-batch worker's report lines
 slean-fuzz	targets::slean_pack	CASE	atomic	process	monotone counter giving each fuzz pack case a distinct content id and filename
 slean-frontend	leanchecker::driver	INST_TO_STRING_STRING	static	immutable	global! reader of l_instToStringString: a builtin global its module initializer stores once, in the pristine phase
@@ -1033,6 +1032,9 @@ slean-lean	env::attributes	ATTRIBUTE_TAGS	static	immutable	spec 011 FR32: the mo
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedMessageData_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedSynthNormMemoSlot_default: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::claims	OPEN	atomic	subprocess-only	how many recordings of declarations are open (spec 033 FR12): only verify-batch's workers and the REPL's processes open one
+slean-lean	env::claims	RECORDS	lock	subprocess-only	the open recordings of declarations (spec 033 FR12): only verify-batch's workers and the REPL's processes open one
+slean-lean	env::claims::Recording::open	NEXT	atomic	process	a counter naming each recording, which only needs to be unique
 slean-lean	env::collect_axioms::generic	EXPORTED_AXIOMS_EXT	static	immutable	global! reader of l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::collect_axioms::generic	INST_INHABITED_STATE	static	immutable	global! reader of l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	ASYNC_CONSTS_TYPE_NAME	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts: a builtin global its module initializer stores once, in the pristine phase
