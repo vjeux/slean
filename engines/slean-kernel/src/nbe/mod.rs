@@ -151,7 +151,7 @@ pub(crate) struct Stats {
     pub support_slow: u64,
     pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 13],
+    pub new_by_tag: [u64; 14],
 }
 
 impl Stats {
@@ -860,6 +860,8 @@ pub(crate) struct Vk<
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
     /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
     keys: HashTable<(u64, V)>,
+    /// The session's metadata that holds syntax, each with the first met of its content ([`Vk::metadata`]).
+    syntax_data: Vec<(MDataId, MDataId)>,
     term_hashes: MemoMap<(u32, u32), u64>,
     /// Where theorem values left out of the store come from, and those loaded into the
     /// overlay this session (spec 014 FR12).
@@ -1255,6 +1257,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             deq_fail: b.memos.deq_fail,
             term_hashes: b.memos.term_hashes,
             keys: HashTable::new(),
+            syntax_data: Vec::new(),
             theorem_values: None,
             loaded: FxHashMap::default(),
             const_ty: FxHashMap::default(),
@@ -1451,6 +1454,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.deq_fail.reset(self.keep / 4);
         self.term_hashes.reset(self.keep / 4);
         self.keys.clear();
+        self.syntax_data.clear();
         self.cheap_core.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
@@ -2410,6 +2414,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn mk_fvar(&mut self, i: u32) -> V {
         self.intern(Node::new(Tag::FVar, true, i, 0, 0, 0))
+    }
+
+    /// The value of a term with metadata `m` around it, whose value is `x`.
+    fn mk_mdata(&mut self, m: MDataId, x: V) -> V {
+        let n = self.node(x);
+        self.intern(Node::new(Tag::MData, n.open, m.0, 0, x.0, 0).with_binds(n.binds))
+    }
+
+    /// `v` without the metadata around it, as Lean's `whnf_core` and `whnf` start.
+    #[inline(always)]
+    fn bare(&self, mut v: V) -> V {
+        loop {
+            let n = self.node(v);
+            if n.tag != Tag::MData {
+                return v;
+            }
+            v = V::of_field(n.c);
+        }
     }
 
     /// `f a` for a neutral `f` (a constant, free variable, projection or application of one).
@@ -3401,6 +3423,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
             Tag::Proj => format!("{}.{}", self.pp(V::of_field(n.c), depth - 1), n.b + 1),
+            Tag::MData => format!("[{}]", self.pp(V::of_field(n.c), depth)),
             Tag::App => {
                 let (h, _) = self.head(v);
                 let mut s = format!("({}", self.pp(h, depth));

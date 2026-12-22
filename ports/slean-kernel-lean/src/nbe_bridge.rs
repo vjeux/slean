@@ -30,6 +30,7 @@ use crate::exception::R;
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView as LNameView};
+use lean_types::lean::data::kv_map::{DataValue as LDataValue, DataValueView, KVMap as LKVMap};
 use lean_types::lean::declaration::{
     ConstantInfo as LInfo, ConstantInfoView as LInfoView, ConstantVal as LConstantVal,
     Declaration as LDecl, DeclarationView as LDeclView, DefinitionSafety as LSafety,
@@ -46,8 +47,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
-    BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, MDataId,
-    NameId, NameView, Store, TermsMut,
+    BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, NameId,
+    NameView, Store, TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::time::Instant;
@@ -643,11 +644,11 @@ fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
     o.as_obj().unbox().and_then(|v| u32::try_from(v).ok())
 }
 
-/// The metadata objects of the store's and the loaded constants' terms (spec 014 FR15, FR29,
-/// FR31): each object gets a slot, one for all of equal content, and its terms a marker map
-/// `[(anonymous, slot)]` the kernel reads through like any other, which [`Enc`] gives back as the
-/// object. A check's own terms, decoded for a term they give back, have markers of their own
-/// ([`LOCAL_KV`]).
+/// The metadata objects of the store's and the loaded constants' terms (spec 014 FR15, FR29, FR31,
+/// FR84): each object gets a slot, one for all of equal content, and its terms a marker map
+/// `[(anonymous, slot)]`, by which the kernel tells metadata apart as Lean's does, and which [`Enc`]
+/// gives back as the object. What only a check's own terms hold is in a table of the check's
+/// ([`Dec::marker`], [`LOCAL_KV`]).
 #[derive(Default)]
 struct KvTable {
     objs: Vec<SharedObj>,
@@ -661,7 +662,7 @@ struct KvTable {
 /// A hash of the Lean `KVMap` object `kv`'s content: the same for the maps [`kvmap_eq`] finds equal.
 fn kvmap_hash(kv: &Obj) -> u64 {
     use lean_types::containers::ProdApi as _;
-    use lean_types::lean::data::kv_map::{DataValueView, KVMap as LKVMap, KVMapApi as _};
+    use lean_types::lean::data::kv_map::KVMapApi as _;
     use std::hash::Hasher as _;
     let mut h = rustc_hash::FxHasher::default();
     if kv.is_scalar() {
@@ -690,7 +691,7 @@ fn kvmap_hash(kv: &Obj) -> u64 {
 fn kvmap_eq(a: &Obj, b: &Obj) -> bool {
     use lean_types::containers::ProdApi as _;
     use lean_types::derive::BEq as _;
-    use lean_types::lean::data::kv_map::{DataValue, KVMap as LKVMap, KVMapApi as _};
+    use lean_types::lean::data::kv_map::KVMapApi as _;
     if a.ptr_eq(b) {
         return true;
     }
@@ -703,7 +704,7 @@ fn kvmap_eq(a: &Obj, b: &Obj) -> bool {
         match (ea.next(), eb.next()) {
             (None, None) => return true,
             (Some(pa), Some(pb)) => {
-                if pa.fst() != pb.fst() || !DataValue::beq(pa.snd(), pb.snd()) {
+                if pa.fst() != pb.fst() || !LDataValue::beq(pa.snd(), pb.snd()) {
                     return false;
                 }
             }
@@ -719,24 +720,30 @@ impl KvTable {
     /// by its content each time, never recorded by its address: once freed, another map could be
     /// there, and got its slot.
     fn slot(&mut self, kv: &Obj) -> u64 {
-        if let Some(&slot) = self.slots.get(&kv.addr()) {
-            return slot;
-        }
-        let same = self.by_content.entry(kvmap_hash(kv)).or_default();
-        let known = same
-            .iter()
-            .copied()
-            .find(|&slot| kvmap_eq(self.objs[slot as usize].get(), kv));
+        let known = self.find(kv);
         let slot = known.unwrap_or_else(|| {
             let slot = self.objs.len() as u64;
             self.objs.push(lean_obj::Shared::new(kv.clone()));
-            same.push(slot);
+            self.by_content
+                .entry(kvmap_hash(kv))
+                .or_default()
+                .push(slot);
             slot
         });
         if known.is_none() || kv.rc() == 0 {
             self.slots.insert(kv.addr(), slot);
         }
         slot
+    }
+
+    /// The slot of the metadata objects of `kv`'s content, if one is held.
+    fn find(&self, kv: &Obj) -> Option<u64> {
+        if let Some(&slot) = self.slots.get(&kv.addr()) {
+            return Some(slot);
+        }
+        let same = self.by_content.get(&kvmap_hash(kv))?;
+        let equal = |&&slot: &&u64| kvmap_eq(self.objs[slot as usize].get(), kv);
+        same.iter().find(equal).copied()
     }
 
     /// The metadata object stored at `slot`, if any.
@@ -753,8 +760,12 @@ impl KvTable {
 /// holding a mutable borrow on [`Known`].
 type SharedKvTable = std::sync::Arc<slean_base::sync::Mutex<KvTable>>;
 
-/// The bit of the markers of a check's own metadata objects ([`Dec::mdatas`]): the others are
-/// [`KvTable`]'s.
+/// A check's own metadata objects: those of its declaration's or question's terms that the store's
+/// table lacks, by the slots of their markers ([`LOCAL_KV`]); gone with the check.
+type OwnKvTable = std::cell::RefCell<KvTable>;
+
+/// The bit of the markers of a check's own metadata objects ([`OwnKvTable`]): the others are the
+/// store's.
 const LOCAL_KV: u64 = 1 << 63;
 
 /// The marker map of metadata slot `slot`.
@@ -773,7 +784,6 @@ struct Memo {
     levels: FxHashMap<usize, LevelId>,
     exprs: FxHashMap<usize, ExprId>,
     fvars: FxHashMap<NameId, u32>,
-    mdata: Option<MDataId>,
     /// Every object the tables key by address (a freed object's address is reused by the next
     /// allocation: a name made for a lookup and dropped gave its id to another name), marked
     /// multi-threaded: the stores are shared by the threads that check ([`KNOWNS`]).
@@ -849,7 +859,6 @@ impl Memo {
         self.levels.clear();
         self.exprs.clear();
         self.fvars.clear();
-        self.mdata = None;
         self.keep.clear();
         SCRATCH_MEMO.with(|m| *m.borrow_mut() = self);
     }
@@ -902,14 +911,10 @@ struct Dec<'s, B: TermsMut> {
     /// The free variables of a query's terms its context does not declare, by the checker's id
     /// ([`OUTSIDE_FVARS`] on).
     outside: Vec<(u32, Expr)>,
-    /// Metadata kept as Lean's objects, for terms the fast kernel gives back ([`Enc`]): each
-    /// metadata object (by address) as a marker the kernel reads through, `[(anonymous, n)]` for the
-    /// n-th; otherwise every metadata node holds one empty map, as its contents never matter to
-    /// the kernel.
-    mdatas: Option<(Vec<Obj>, FxHashMap<usize, u64>)>,
-    /// The store's and the loaded constants' metadata objects ([`KvTable`]): their terms' metadata
-    /// gets markers there, for the terms the fast kernel gives back.
-    kvt: Option<&'s SharedKvTable>,
+    /// The store's and the loaded constants' metadata objects ([`KvTable`]).
+    kvt: &'s SharedKvTable,
+    /// The check's own ([`OwnKvTable`]), and whether these are its terms or a constant's it loads.
+    own_kvs: Option<(&'s OwnKvTable, bool)>,
     /// [`ANON_CONST_MARKER`]'s id, once asked for ([`Dec::anon_const`]).
     anon_const: Option<NameId>,
     /// The memo of the store a scratch decoding's overlay is over ([`Known::memo`], read only):
@@ -917,13 +922,13 @@ struct Dec<'s, B: TermsMut> {
     /// over the store, `slean_term::Local`), so it is not decoded again (spec 014 FR15).
     base: Option<&'s Memo>,
     /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
-    /// ([`Dec::kvt`], a loaded constant's terms), whose terms the store's ids are then; not for a
-    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]).
+    /// (a loaded constant's terms), whose terms the store's ids are then; not for a declaration's own
+    /// terms, whose metadata may be its own ([`Dec::own_kvs`]).
     base_exprs: bool,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
-    fn new(b: &'s mut B, m: Memo, theorems: bool) -> Self {
+    fn new(b: &'s mut B, m: Memo, theorems: bool, kvt: &'s SharedKvTable) -> Self {
         Dec {
             b,
             m,
@@ -937,12 +942,30 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             by_id: None,
             query: false,
             outside: Vec::new(),
-            kvt: None,
-            mdatas: None,
+            kvt,
+            own_kvs: None,
             anon_const: None,
             base: None,
             base_exprs: false,
         }
+    }
+
+    /// spec 014 FR84: the number that stands for the metadata object `kv`: one for all of equal content,
+    /// as Lean's kernel compares metadata, whether the check's own terms hold it or a constant's.
+    fn marker(&self, kv: &Obj) -> u64 {
+        let mut held = self.kvt.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((own, mine)) = self.own_kvs else {
+            return held.slot(kv);
+        };
+        let mut own = own.borrow_mut();
+        // A constant's, too, that the check's own terms hold: the store's table lacked it then.
+        if let Some(slot) = own.find(kv) {
+            return LOCAL_KV | slot;
+        }
+        if !mine {
+            return held.slot(kv);
+        }
+        held.find(kv).unwrap_or_else(|| LOCAL_KV | own.slot(kv))
     }
 
     /// The id of the name object at `addr`, in this decoding's memo or the store's.
@@ -1247,38 +1270,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ExprView::Let(n, k[0], k[1], k[2], nondep)
             }
             LExprView::Mdata { data_0, .. } => {
-                let kv = data_0.obj();
-                if let Some(t) = self.kvt {
-                    let slot = t.lock().unwrap_or_else(|e| e.into_inner()).slot(kv);
-                    let m = self.b.intern_mdata(kv_marker(slot));
-                    ExprView::MData(m, k[0])
-                } else if let Some((objs, slots)) = &mut self.mdatas {
-                    let slot = if let Some(&s) = slots.get(&kv.addr()) {
-                        s
-                    } else if let Some(idx) = objs.iter().position(|o| kvmap_eq(o, kv)) {
-                        let s = idx as u64;
-                        slots.insert(kv.addr(), s);
-                        s
-                    } else {
-                        let s = objs.len() as u64;
-                        objs.push(kv.clone());
-                        slots.insert(kv.addr(), s);
-                        s
-                    };
-                    let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
-                    ExprView::MData(m, k[0])
-                } else {
-                    // The kernel reads through metadata: its contents never matter.
-                    let m = match self.m.mdata {
-                        Some(m) => m,
-                        None => {
-                            let m = self.b.intern_mdata(KVMap(Vec::new()));
-                            self.m.mdata = Some(m);
-                            m
-                        }
-                    };
-                    ExprView::MData(m, k[0])
-                }
+                let m = kv_marker(self.marker(data_0.obj()));
+                ExprView::MData(self.b.intern_mdata(m), k[0])
             }
             LExprView::Proj { type_name, idx, .. } => {
                 let s = self.const_name(type_name);
@@ -1582,6 +1575,8 @@ struct Loader<'e> {
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
     kvt: &'e SharedKvTable,
+    /// Those the check's own terms hold ([`Dec::own_kvs`]).
+    own_kvs: Option<&'e OwnKvTable>,
     /// The store's memo ([`Known::memo`], [`Dec::base`]).
     memo: &'e Memo,
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
@@ -1615,6 +1610,7 @@ impl<'e> Loader<'e> {
     ) -> Loader<'e> {
         Loader {
             kvt,
+            own_kvs: None,
             memo,
             env,
             theorems,
@@ -1778,10 +1774,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         // A memo of this load's own: the overlay's ids may not outlive the session. What the
         // store's memo holds has the store's ids, which every session's overlay has.
-        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems, self.kvt);
         dec.scratch = true;
         dec.values = false;
-        dec.kvt = Some(self.kvt);
+        dec.own_kvs = self.own_kvs.map(|t| (t, false));
         dec.base = Some(self.memo);
         dec.base_exprs = true;
         let c = dec.constant(&ci);
@@ -1830,9 +1826,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(value) = info_value(&ci) else {
             return Err("a value of a constant without one".into());
         };
-        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems, self.kvt);
         dec.scratch = true;
-        dec.kvt = Some(self.kvt);
+        dec.own_kvs = self.own_kvs.map(|t| (t, false));
         dec.base = Some(self.memo);
         dec.base_exprs = true;
         let e = dec.expr(value);
@@ -2353,7 +2349,8 @@ fn check_with<P: cache_access::CachePolicy>(
     let env_ref = &known.env;
     let theorems = known.theorems;
     // spec 014 FR15: the constants the check names beyond its own, loaded when it needs one.
-    let loading = slean_kernel::Loading::new(Loader::new(
+    let own_kvs = OwnKvTable::default();
+    let mut loader = Loader::new(
         env,
         theorems,
         &skip,
@@ -2363,7 +2360,9 @@ fn check_with<P: cache_access::CachePolicy>(
         &known.names,
         &known.kvt,
         &known.memo,
-    ));
+    );
+    loader.own_kvs = Some(&own_kvs);
+    let loading = slean_kernel::Loading::new(loader);
     let quot = kind == DeclKind::Quot;
     // Whether Lean's kernel's check goes past the recursion depth (spec 014 FR31).
     let too_deep = std::cell::Cell::new(false);
@@ -2398,7 +2397,7 @@ fn check_with<P: cache_access::CachePolicy>(
                             w.add_quot()
                         } else {
                             w.add_inductive_decoded(|local| {
-                                decode_own_into(d, theorems, &known.memo, local)
+                                decode_own_into(d, theorems, known, &own_kvs, local)
                                     .1
                                     .expect("an inductive block")
                             })
@@ -2424,21 +2423,17 @@ fn check_with<P: cache_access::CachePolicy>(
                     if count {
                         w.count_unfolds();
                     }
-                    // The declaration's metadata, by the markers its decoding gave them, for the
-                    // terms of its exception (spec 014 FR31).
-                    let mut kvs: Vec<Obj> = Vec::new();
                     let mut fvars: Vec<(u32, NameId)> = Vec::new();
                     let r = w.check_decoded(|local| {
-                        let mut dec = Dec::new(local, Memo::default(), theorems);
+                        let mut dec = Dec::new(local, Memo::default(), theorems, &known.kvt);
                         dec.scratch = true;
                         dec.base = Some(&known.memo);
-                        dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                        dec.own_kvs = Some((&own_kvs, true));
                         let (own, _) = decode_own(d, &mut dec);
                         too_deep.set(dec.past_the_depth_limit(&own));
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
                         }
-                        kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
                         fvars = dec.m.fvars.iter().map(|(&n, &i)| (i, n)).collect();
                         let mut decls = vec![own[0].clone()];
                         decls.extend(own);
@@ -2459,7 +2454,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         && e.failure == slean_kernel::Failure::Reject
                         && let Some(rej) = e.detail.as_deref()
                     {
-                        let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
+                        let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
                         let lean =
                             encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None, &fvars);
                         REJECTION.with(|r| *r.borrow_mut() = lean);
@@ -2529,9 +2524,13 @@ fn decode(
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
     let kvt = known.kvt.clone();
-    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    let mut dec = Dec::new(
+        &mut b,
+        std::mem::take(&mut known.memo),
+        known.theorems,
+        &kvt,
+    );
     dec.values = false;
-    dec.kvt = Some(&kvt);
     let r = decode_with(env, d, &mut dec, known);
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
@@ -2696,15 +2695,17 @@ impl<B: TermsMut> Dec<'_, B> {
 fn decode_own_into(
     d: &LDecl,
     theorems: bool,
-    base: &Memo,
+    known: &Known,
+    own_kvs: &OwnKvTable,
     local: &mut slean_term::Local<'_>,
 ) -> (
     Vec<ExportDecl>,
     Option<slean_kernel::nbe::inductive::IndDecl>,
 ) {
-    let mut dec = Dec::new(local, Memo::scratch(), theorems);
+    let mut dec = Dec::new(local, Memo::scratch(), theorems, &known.kvt);
     dec.scratch = true;
-    dec.base = Some(base);
+    dec.base = Some(&known.memo);
+    dec.own_kvs = Some((own_kvs, true));
     let r = decode_own(d, &mut dec);
     if let Some(why) = dec.unsupported {
         UNSUPPORTED.with(|c| c.set(Some(why)));
@@ -2983,10 +2984,8 @@ pub(crate) struct Enc<'t, T: Terms> {
     /// The objects of the free variables a query's answer may hold, by the checker's variable
     /// ([`kernel_query`]).
     fvars: FxHashMap<u32, Expr>,
-    /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
-    mdatas: Vec<Obj>,
-    /// The store's and the loaded constants' metadata objects ([`KvTable`]).
-    kvt: Option<&'t SharedKvTable>,
+    /// The metadata objects its terms may hold: the store's and the check's own ([`Dec::marker`]).
+    kvs: Option<(&'t SharedKvTable, &'t OwnKvTable)>,
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2997,8 +2996,7 @@ impl<'t, T: Terms> Enc<'t, T> {
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
-            mdatas: Vec::new(),
-            kvt: None,
+            kvs: None,
         }
     }
 
@@ -3156,16 +3154,16 @@ impl<'t, T: Terms> Enc<'t, T> {
                 }
                 ExprView::FVar(FVarId(i)) => self.fvars.get(&i)?.clone(),
                 ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
+                    // An export's.
+                    [] => Expr::mdata(LKVMap::mk(List::nil()), get(&self.exprs, x)?),
                     [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(k)))]
                         if *n == NameId::ANONYMOUS =>
                     {
+                        let (held, own) = self.kvs?;
                         let kv = if k & LOCAL_KV != 0 {
-                            self.mdatas.get((k & !LOCAL_KV) as usize)?.clone()
+                            own.borrow().get(k & !LOCAL_KV)?
                         } else {
-                            self.kvt?
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .get(*k)?
+                            held.lock().unwrap_or_else(|e| e.into_inner()).get(*k)?
                         };
                         Expr::mdata(lean_obj::Value::from_obj(kv), get(&self.exprs, x)?)
                     }
@@ -3555,7 +3553,8 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
         // the block's own terms decoded into the checker's overlay, gone with the check.
         let theorems = known.theorems;
         UNSUPPORTED.with(|c| c.set(None));
-        let loading = slean_kernel::Loading::new(Loader::new(
+        let own_kvs = OwnKvTable::default();
+        let mut loader = Loader::new(
             env,
             theorems,
             &skip,
@@ -3565,7 +3564,9 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             &known.names,
             &known.kvt,
             &known.memo,
-        ));
+        );
+        loader.own_kvs = Some(&own_kvs);
+        let loading = slean_kernel::Loading::new(loader);
         let (outcome, buffers) = {
             // spec 014 FR9: the worker's block checker builds what the block generates, on the
             // evaluation-based kernel.
@@ -3584,21 +3585,16 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             if unfolds {
                 w.count_unfolds();
             }
-            // The block's metadata, for the generated constants that hold it (a constructor's type
-            // with a `match`, its recursor's minor premise).
-            let mut kvs: Vec<Obj> = Vec::new();
             let mut fvars: Vec<(u32, NameId)> = Vec::new();
             let decode = |local: &mut slean_term::Local<'_>| {
-                let mut dec = Dec::new(local, Memo::scratch(), theorems);
+                let mut dec = Dec::new(local, Memo::scratch(), theorems, &known.kvt);
                 dec.scratch = true;
                 dec.base = Some(&known.memo);
-                dec.kvt = Some(&known.kvt);
-                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                dec.own_kvs = Some((&own_kvs, true));
                 let (_, ind) = decode_own(d, &mut dec);
                 if let Some(why) = dec.unsupported {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
-                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
                 fvars = dec.m.fvars.iter().map(|(&n, &i)| (i, n)).collect();
                 std::mem::take(&mut dec.m).give_back();
                 ind.expect("an inductive block")
@@ -3625,8 +3621,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             let outcome = match r {
                 Ok(generated) => {
                     let mut enc = Enc::new(st);
-                    enc.mdatas = std::mem::take(&mut kvs);
-                    enc.kvt = Some(&known.kvt);
+                    enc.kvs = Some((&known.kvt, &own_kvs));
                     let mut out = env.clone();
                     let mut all = true;
                     for c in &generated {
@@ -3654,7 +3649,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 // message.
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
                     let lean = e.detail.as_deref().and_then(|rej| {
-                        let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
+                        let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
                         encode_rejection(env, Some(d), st, &e.msg, rej, parts, None, &fvars)
                     });
                     IndOutcome::Rejected(
@@ -3766,7 +3761,8 @@ pub(crate) fn kernel_query(
             }
         };
         let skip = FxHashSet::default();
-        let loading = slean_kernel::Loading::new(Loader::new(
+        let own_kvs = OwnKvTable::default();
+        let mut loader = Loader::new(
             env,
             known.theorems,
             &skip,
@@ -3776,7 +3772,9 @@ pub(crate) fn kernel_query(
             &known.names,
             &known.kvt,
             &known.memo,
-        ));
+        );
+        loader.own_kvs = Some(&own_kvs);
+        let loading = slean_kernel::Loading::new(loader);
         let theorems = known.theorems;
         let kvt = &known.kvt;
         let room =
@@ -3796,7 +3794,6 @@ pub(crate) fn kernel_query(
             );
             let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Expr> = FxHashMap::default();
-            let mut kvs: Vec<Obj> = Vec::new();
             let mut unsupported: Option<&'static str> = None;
             let kind = match q {
                 Query::Whnf => slean_kernel::nbe::Query::Whnf,
@@ -3804,12 +3801,12 @@ pub(crate) fn kernel_query(
                 Query::IsDefEq => slean_kernel::nbe::Query::IsDefEq,
             };
             let answer = w.query(kind, |local| {
-                let mut dec = Dec::new(local, Memo::default(), theorems);
+                let mut dec = Dec::new(local, Memo::default(), theorems, kvt);
                 dec.scratch = true;
                 dec.base = Some(&known.memo);
                 dec.query = true;
                 dec.by_id = Some(FxHashMap::default());
-                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                dec.own_kvs = Some((&own_kvs, true));
                 let mut terms = slean_kernel::nbe::QueryTerms::default();
                 // The context's declarations as the query's locals, in the context's order: a
                 // local's term is the free variable of its index.
@@ -3830,7 +3827,6 @@ pub(crate) fn kernel_query(
                     terms.outside.push(dec.b.mk_fvar(slean_term::FVarId(i)));
                 }
                 by_id = dec.by_id.take().unwrap_or_default();
-                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
                 terms
             });
             let r = if let Some(why) = unsupported {
@@ -3841,8 +3837,7 @@ pub(crate) fn kernel_query(
                         let mut enc = Enc::new(w.terms());
                         enc.exprs = by_id;
                         enc.fvars = fvars;
-                        enc.mdatas = kvs;
-                        enc.kvt = Some(kvt);
+                        enc.kvs = Some((kvt, &own_kvs));
                         enc.expr(e)
                             .map(|e| Ok(e.into_obj()))
                             .ok_or_else(|| "a term not given back".into())
@@ -3854,7 +3849,7 @@ pub(crate) fn kernel_query(
                     Err(e) if e.failure == slean_kernel::Failure::Reject => match e.detail.as_deref() {
                         Some(rej) => {
                             let base = Some((lctx, fvars));
-                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvs, kvt), base, &[])
+                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvt, &own_kvs), base, &[])
                                 .map(Err)
                                 .ok_or_else(|| "a term not given back".into())
                         }
@@ -3955,9 +3950,13 @@ fn decode_query(
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
     let kvt = known.kvt.clone();
-    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    let mut dec = Dec::new(
+        &mut b,
+        std::mem::take(&mut known.memo),
+        known.theorems,
+        &kvt,
+    );
     dec.values = false;
-    dec.kvt = Some(&kvt);
     let r = bring_base(env, &mut dec, known, FxHashSet::default());
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
@@ -4044,7 +4043,7 @@ fn encode_rejection<T: Terms>(
     t: &T,
     msg: &str,
     rej: &slean_kernel::error::Rejection,
-    (by_id, kvs, kvt): (FxHashMap<ExprId, Expr>, Vec<Obj>, &SharedKvTable),
+    (by_id, kvt, own_kvs): (FxHashMap<ExprId, Expr>, &SharedKvTable, &OwnKvTable),
     base: Option<(&Obj, FxHashMap<u32, Expr>)>,
     decl_fvars: &[(u32, NameId)],
 ) -> Option<Box<crate::exception::KernelError>> {
@@ -4052,8 +4051,7 @@ fn encode_rejection<T: Terms>(
     use slean_kernel::error::Detail as D;
     let mut enc = Enc::new(t);
     enc.exprs = by_id;
-    enc.mdatas = kvs;
-    enc.kvt = Some(kvt);
+    enc.kvs = Some((kvt, own_kvs));
     // The declaration's own free variables (`declHasFVars`'s expression holds them: Lean's
     // tests/elab/issue14484.lean), as its decoding numbered them.
     for &(i, n) in decl_fvars {
@@ -4264,7 +4262,8 @@ mod tests {
     fn anonymous_stand_in_prefix_does_not_alias_root_constants() {
         let store = slean_term::Store::new();
         let mut b = store.builder();
-        let mut dec = Dec::new(&mut b, Memo::default(), false);
+        let kvt = SharedKvTable::default();
+        let mut dec = Dec::new(&mut b, Memo::default(), false, &kvt);
 
         let mk_str = |p: Name, s: &str| Name::str(p, LString::new(s));
         let cases: Vec<Name> = vec![
@@ -4462,7 +4461,8 @@ mod tests {
             None
         );
         assert!(dec_name_into(&mut b, &x0).is_some());
-        let mut dec = Dec::new(&mut b, Memo::default(), false);
+        let kvt = SharedKvTable::default();
+        let mut dec = Dec::new(&mut b, Memo::default(), false, &kvt);
         assert_eq!(dec.count(&lean_obj::Nat::small(3)), 3);
         assert!(dec.unsupported.is_none());
         dec.count(&two_64);

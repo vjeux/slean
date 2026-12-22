@@ -120,6 +120,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let x = self.term_of(V::of_field(n.c), rb)?;
                 self.st.mk_proj(NameId(n.a), n.b, x)
             }
+            Tag::MData => {
+                let x = self.term_of(V::of_field(n.c), rb)?;
+                self.st.mk_mdata(MDataId(n.a), x)
+            }
             Tag::App => {
                 let (h, _) = self.head(v);
                 let mut f = self.term_of(h, rb)?;

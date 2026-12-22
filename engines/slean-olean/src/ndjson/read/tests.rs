@@ -778,10 +778,10 @@ fn a_file_lean_s_reader_refuses_is_refused() {
     }
 }
 
-/// spec 014 FR22: the store drops `mdata`, and the export says which constants' types had one,
-/// directly or deeper in the type, on any number of threads; a file without one names none.
+/// spec 014 FR22: an `mdata` node is read as one of an empty map, whatever the file says is in it, as
+/// Lean's reader reads it, on any number of threads.
 #[test]
-fn constants_whose_types_had_mdata_are_named() {
+fn metadata_is_kept_as_one_empty_map() {
     let text = r#"{"in":1,"str":{"pre":0,"str":"Eq"}}
 {"in":2,"str":{"pre":0,"str":"P"}}
 {"in":3,"str":{"pre":0,"str":"x"}}
@@ -789,24 +789,29 @@ fn constants_whose_types_had_mdata_are_named() {
 {"ie":1,"mdata":{"data":{"k":{"bool":true}},"expr":0}}
 {"forallE":{"binderInfo":"default","body":1,"name":3,"type":0},"ie":2}
 {"forallE":{"binderInfo":"default","body":0,"name":3,"type":2},"ie":3}
+{"ie":4,"mdata":{"data":{},"expr":0}}
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}
-{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":4}}
 "#;
     for threads in [1, 3] {
         let e = read_bytes(format!("{META}{text}").as_bytes(), threads).expect("read");
-        let names: Vec<String> = e
-            .mdata_types
-            .iter()
-            .map(|&n| e.store.name_to_string(n))
-            .collect();
-        assert_eq!(names, vec!["Eq".to_string()], "{threads} threads");
+        let ty = |k: usize| match &e.decls[k] {
+            ExportDecl::Constant(c) => c.cval().ty,
+            _ => panic!("an axiom"),
+        };
+        let ExprView::Pi(_, inner, _, _) = e.store.expr_view(ty(0)) else {
+            panic!("`(P → Prop) → Prop`");
+        };
+        let ExprView::Pi(_, _, body, _) = e.store.expr_view(inner) else {
+            panic!("`P → Prop`");
+        };
+        assert_eq!(body, ty(1), "one map, {threads} threads");
+        let ExprView::MData(m, x) = e.store.expr_view(body) else {
+            panic!("the metadata");
+        };
+        assert!(e.store.mdata(m).0.is_empty());
+        assert!(matches!(e.store.expr_view(x), ExprView::Sort(_)));
     }
-    assert!(
-        read_bytes(SMALL.as_bytes(), 2)
-            .expect("read")
-            .mdata_types
-            .is_empty()
-    );
 }
 
 /// Lean 4.38's export of `inductive LFalse : Prop` (lean4export 3.2.0, as gruszka's

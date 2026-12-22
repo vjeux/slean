@@ -136,17 +136,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Pi => self.check_pi_v(v),
             Tag::Let => self.let_type(v, false),
             Tag::Proj => {
-                let (s, i, x) = (NameId(n.a), n.b, V::of_field(n.c));
-                self.ensure_const(s)?;
-                let xt = self.check_v(x)?;
-                match self.proj_type(s, i, x, xt) {
-                    Err(err) if self.plain(&err, "invalid projection") => self
-                        .query_reject("invalid projection", |k, rb| {
-                            Ok(crate::error::Detail::InvalidProj(k.term_of(v, rb)?))
-                        }),
-                    r => r,
-                }
+                self.ensure_const(NameId(n.a))?;
+                let xt = self.check_v(V::of_field(n.c))?;
+                self.proj_type(v, xt)
             }
+            Tag::MData => self.check_v(V::of_field(n.c)),
             // The types of a lambda and a `let` are made by the checker, never evaluated from a term.
             Tag::PiTyped | Tag::LetTyped => self.type_of(v),
         }
@@ -253,9 +247,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Lean's `is_eager_reduce`: whether `v`'s term is `eagerReduce _ _`, with no metadata around it
     /// or its constant (spec 014 FR84).
     fn is_eager_reduce_v(&self, v: V) -> bool {
-        let (h, k) = self.head(v);
-        let n = self.node(h);
-        k == 2 && n.tag == Tag::Const && n.a == self.names.eager_reduce.0 && n.c != HIDDEN
+        matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.eager_reduce)
     }
 
     /// The Pi value `v`: its domain a type, its body a type under a local of the domain.

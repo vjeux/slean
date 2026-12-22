@@ -40,8 +40,7 @@ pub(crate) enum Tag {
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
-    /// A constant: `a` = name, `b` = level list, `c` = [`HIDDEN`] for an `eagerReduce` its term
-    /// holds under metadata (0 for any other).
+    /// A constant: `a` = name, `b` = level list.
     Const,
     /// A free variable: `a` = its index in the local context.
     FVar,
@@ -61,10 +60,10 @@ pub(crate) enum Tag {
     /// `a` = the `Let` term (its variable's name), `b` = the free variable the body was checked
     /// under, bound here (its declaration holds its type and value), `c` = the body's type under it.
     LetTyped,
+    /// A term with metadata around it (spec 014 FR84): `a` = the metadata, `c` = the term's value.
+    /// Another term to Lean's kernel, which looks through metadata only at a head.
+    MData,
 }
-
-/// The mark of an `eagerReduce` under metadata ([`Tag::Const`], spec 014 FR84).
-pub(crate) const HIDDEN: u32 = 1;
 
 /// A value node (20 bytes).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
