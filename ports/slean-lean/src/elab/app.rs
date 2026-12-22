@@ -5515,7 +5515,6 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     full_name: Name,
     decl_hint: Name,
 ) -> Result<Obj> {
-    use slean_rt::containers::tree_set::TreeSetExt as _;
     let text =
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let field = crate::data::vocab::message_format::string_to_message_data_port(field_name);
@@ -5540,14 +5539,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         use lean_types::lean::core_m::StateApi as _;
         s.env().clone()
     });
-    let all = get_suggestions(&env, &full_name);
-    let prefix = crate::data::data::name::get_prefix(&full_name);
-    let suggestions: Vec<Name> = all.foldl(Vec::new(), |mut v, n| {
-        if name_beq(&crate::data::data::name::get_prefix(n), &prefix) {
-            v.push(n.clone());
-        }
-        v
-    });
+    let suggestions = field_suggestions(&env, &full_name);
     let n = suggestions.len();
     let hint = if n == 0 {
         crate::lean_globals::lean::message::NIL.get().clone()
@@ -7316,83 +7308,23 @@ fn deprecated_binder_name_loop(
     Ok(LOption::none())
 }
 
-mod identifier_suggestion_imports {
-    lean_obj::global! {
-        /// `identifierSuggestionsImpl` (Lean/IdentifierSuggestion.lean): the `suggest_for`
-        /// extensions, existing-to-incorrect and incorrect-to-existing.
-        pub static IDENTIFIER_SUGGESTIONS_IMPL: lean_obj::Obj = "l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl";
-    }
-}
-
-/// `getSuggestions incorrectName` (Lean/IdentifierSuggestion.lean): the identifiers `suggest_for`
-/// suggests for `incorrectName`, this module's then each imported module's (a binary search by
-/// `Name.quickLt` in its sorted entries).
-fn get_suggestions(
+/// `throwInvalidFieldAt`'s suggestions for the unknown field `full_name`: the names in the same
+/// namespace that `@[suggest_for]` gives for it.
+pub(crate) fn field_suggestions(
     env: &lean_types::lean::environment::LeanEnvironment,
-    incorrect: &Name,
-) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
-    use lean_types::ProdApi as _;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-        PersistentEnvExtensionStateApi as _,
-    };
-    use slean_rt::containers::tree_map::TreeMapExt as _;
+    full_name: &Name,
+) -> Vec<Name> {
     use slean_rt::containers::tree_set::TreeSetExt as _;
-    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
-    type St = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, NameSet>;
-    type Entry = lean_types::Prod<Name, LArray<Name>>;
-    let cmp = |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b);
-    let pair = lean_types::Prod::<Obj, Obj>::cast_ref(
-        identifier_suggestion_imports::IDENTIFIER_SUGGESTIONS_IMPL.get(),
-    );
-    let ext = PersistentEnvExtension::<Entry, Entry, St>::cast_ref(pair.snd());
-    let mode = ext.to_env_extension().async_mode().clone();
-    let inst: lean_types::init::prelude::Inhabited<
-        lean_types::lean::environment::PersistentEnvExtensionState<Entry, St>,
-    > = lean_obj::retype(
-        crate::env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
-            lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
-        )),
-    );
-    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
-        &inst,
-        ext.to_env_extension(),
-        env.clone(),
-        &mode,
-        <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        false,
-    );
-    let local: NameSet = st
-        .state()
-        .get(cmp, incorrect)
-        .cloned()
-        .unwrap_or_else(NameSet::empty);
-    st.imported_entries()
-        .iter()
-        .fold(local, |results, entries| {
-            // `entries.binSearch (incorrectName, default) (Name.quickLt ·.1 ·.1)`
-            let (mut lo, mut hi) = (0usize, entries.len());
-            let mut found = None;
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match cmp(e.fst(), incorrect) {
-                    std::cmp::Ordering::Less => lo = mid + 1,
-                    std::cmp::Ordering::Greater => hi = mid,
-                    std::cmp::Ordering::Equal => {
-                        found = Some(e.clone());
-                        break;
-                    }
-                }
+    let prefix = crate::data::data::name::get_prefix(full_name);
+    crate::elab::identifier_suggestion::get_suggestions(env, full_name).foldl(
+        Vec::new(),
+        |mut v, n| {
+            if name_beq(&crate::data::data::name::get_prefix(n), &prefix) {
+                v.push(n.clone());
             }
-            match found {
-                None => results,
-                Some(e) => e
-                    .snd()
-                    .iter()
-                    .fold(results, |acc, n| acc.insert(cmp, n.clone())),
-            }
-        })
+            v
+        },
+    )
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

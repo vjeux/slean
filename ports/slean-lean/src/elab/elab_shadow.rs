@@ -695,10 +695,11 @@ impl Snapshot {
                     instantiate_completions(tree, &mctx),
                     LOption::some(ctx.clone()),
                 ) {
+                    // As wide as it needs: the numbers of two runs' ids may have other widths.
                     Ok(f) => normalize_ids(
                         slean_init::core_data::init::data::format::basic::pretty(
                             f,
-                            &lean_obj::Nat::from_u64(120),
+                            &lean_obj::Nat::from_u64(1 << 30),
                             lean_obj::Nat::from_u64(0),
                             lean_obj::Nat::from_u64(0),
                         )

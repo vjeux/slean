@@ -86,6 +86,8 @@ pub enum ElabTerm {
         levels: Option<Vec<ElabLevel>>,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
+        /// Syntax slot of the identifier itself (`id`), for its `CompletionInfo.dotId`.
+        id_idx: u32,
     },
     /// Positional application `f a₁ … aₙ` (`explicit = true` for `@f a₁ … aₙ`).
     App {
@@ -299,21 +301,35 @@ pub struct ElabInfoRecord {
     /// The innermost of the session's binders in scope ([`ElabOut::locals`]; [`NO_SCOPE`]: none):
     /// the record's local context is the session's with those binders in it.
     pub scope: u32,
+    /// What the record is.
+    pub kind: InfoKind,
+}
+
+/// What an [`ElabInfoRecord`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InfoKind {
+    /// A term's node (`elabTermAux`'s `withTermInfoContext'`), or a resolved field's
+    /// (`addProjTermInfo`).
+    Term,
     /// A binder's own `TermInfo` (`addLocalVarInfo`, `isBinder := true`).
-    pub binder: bool,
+    Binder,
     /// An identifier's or an application head's own `TermInfo`, which `elabAppFnId` records with
-    /// `addTermInfo` and no elaborator (spec 027 FR37's shadow), inside the node of the term
-    /// elaborated around it, if any.
-    pub head: bool,
-    /// Part of `elabAnonymousCtor`'s expansion of `⟨args⟩` into `Ctor args` (`withMacroExpansion`
-    /// around `elabTerm`): with [`Self::head`], the constructor's own node; without, the
-    /// application's `elabApp` node. The slot is the `⟨…⟩` syntax's; the syntax after is made on
-    /// commit, as `elabAnonymousCtor` makes it.
-    pub expansion: bool,
-    /// A node Lean does not make (`binrel%` elaborated by `elabBinRelCore`'s default path, with
-    /// no operator tree node): its children belong to its parent. With [`Self::head`], an
-    /// operator's head: only its completion leaf (`resolveId?`).
-    pub transparent: bool,
+    /// `addTermInfo` and no elaborator, inside the node of the term elaborated around it, if any.
+    Head,
+    /// An operator (`binop% f …`), which `resolveId?` resolves: its `CompletionInfo.id` only.
+    Operator,
+    /// `elabAnonymousCtor`'s expansion of `⟨args⟩` into `Ctor args` (`withMacroExpansion` around
+    /// `elabTerm`): the application's `elabApp` node. The slot is the `⟨…⟩` syntax's; the syntax
+    /// after is made on commit, as `elabAnonymousCtor` makes it.
+    Expansion,
+    /// The constructor's own node inside an [`InfoKind::Expansion`].
+    ExpansionHead,
+    /// `addDotCompletionInfo`: the value `expr` accessed at the field whose syntax is the slot's
+    /// (`CompletionInfo.dot`).
+    DotCompletion,
+    /// `resolveDottedIdentFn`'s `CompletionInfo.dotId` for the `id` of `.id`, the slot's syntax.
+    /// `expr` is the expected type.
+    DotIdCompletion,
 }
 
 /// [`ElabInfoRecord::scope`] outside every binder of the session.
@@ -475,7 +491,7 @@ pub struct ElabOut {
 /// `elabHeader` to share one `Checker` session and one `inst_mvars` / `TermInfo` log).
 pub struct ElabState {
     names: ElabNames,
-    record_info: bool,
+    pub(crate) record_info: bool,
     /// The instances left pending for Lean's `synthesizeSyntheticMVars`
     /// (`registerSyntheticMVarWithCurrRef mvarId (.typeClass _)`, [`ElabErrInfo::PendingInst`])
     /// in the order Lean registers them: a literal's (`mkInstMVar`), dot notation's, and each
@@ -650,86 +666,70 @@ impl ElabState {
         });
     }
 
-    #[inline]
+    /// Records `kind` for the syntax slot `info_idx` in the open node: its place, when the info
+    /// tree is on.
+    fn push_info(
+        &mut self,
+        info_idx: u32,
+        expr: ExprId,
+        expected_ty: Option<ExprId>,
+        kind: InfoKind,
+    ) -> Option<usize> {
+        if !self.record_info || info_idx == NO_INFO {
+            return None;
+        }
+        self.infos.push(ElabInfoRecord {
+            info_idx,
+            parent: self.info_stack.last().copied().unwrap_or(u32::MAX),
+            expr,
+            expected_ty,
+            scope: self.scope,
+            kind,
+        });
+        Some(self.infos.len() - 1)
+    }
+
+    /// [`InfoKind::Term`], elaborated already.
     pub(crate) fn record(&mut self, info_idx: u32, expr: ExprId, expected_ty: Option<ExprId>) {
-        if self.record_info && info_idx != NO_INFO {
-            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
-            self.infos.push(ElabInfoRecord {
-                info_idx,
-                parent,
-                expr,
-                expected_ty,
-                scope: self.scope,
-                binder: false,
-                head: false,
-                expansion: false,
-                transparent: false,
-            });
-        }
+        self.push_info(info_idx, expr, expected_ty, InfoKind::Term);
     }
 
-    /// An operator's head identifier (`binop% f …`), which `resolveId?` resolves: its
-    /// `CompletionInfo.id` only, which goes with the tree's next leaf (a
-    /// [`ElabInfoRecord::head`] that is [`ElabInfoRecord::transparent`]).
-    pub(crate) fn record_op_head(&mut self, info_idx: u32, expr: ExprId) {
-        if self.record_info && info_idx != NO_INFO {
-            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
-            self.infos.push(ElabInfoRecord {
-                info_idx,
-                parent,
-                expr,
-                expected_ty: None,
-                scope: self.scope,
-                binder: false,
-                head: true,
-                expansion: false,
-                transparent: true,
-            });
-        }
+    /// [`InfoKind::Operator`].
+    pub(crate) fn record_operator(&mut self, info_idx: u32, expr: ExprId) {
+        self.push_info(info_idx, expr, None, InfoKind::Operator);
     }
 
-    /// An identifier's or an application head's own `TermInfo` ([`ElabInfoRecord::head`]): the
-    /// constant or variable `expr`, under the application's expected type.
-    #[inline]
+    /// [`InfoKind::Head`]: the constant or variable `expr`, under the application's expected type.
     pub(crate) fn record_head(&mut self, info_idx: u32, expr: ExprId, expected_ty: Option<ExprId>) {
-        if self.record_info && info_idx != NO_INFO {
-            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
-            self.infos.push(ElabInfoRecord {
-                info_idx,
-                parent,
-                expr,
-                expected_ty,
-                scope: self.scope,
-                binder: false,
-                head: true,
-                expansion: false,
-                transparent: false,
-            });
-        }
+        self.push_info(info_idx, expr, expected_ty, InfoKind::Head);
     }
 
-    #[inline]
+    /// [`InfoKind::DotCompletion`]: the value `expr` accessed, under the whole term's expected type.
+    pub(crate) fn record_dot_completion(
+        &mut self,
+        info_idx: u32,
+        expr: ExprId,
+        expected_ty: Option<ExprId>,
+    ) {
+        self.push_info(info_idx, expr, expected_ty, InfoKind::DotCompletion);
+    }
+
+    /// Opens a term's node, which [`ElabState::leave_info`] closes.
     pub(crate) fn enter_info(
         &mut self,
         info_idx: u32,
         expected_ty: Option<ExprId>,
     ) -> Option<usize> {
-        if !self.record_info || info_idx == NO_INFO {
-            return None;
-        }
-        let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
-        let idx = self.infos.len();
-        self.infos.push(ElabInfoRecord {
-            info_idx,
-            parent,
-            expr: ExprId(0),
-            expected_ty,
-            scope: self.scope,
-            binder: false,
-            head: false,
-            expansion: false,
-            transparent: false,
-        });
+        self.enter_node(info_idx, expected_ty, InfoKind::Term)
+    }
+
+    fn enter_node(
+        &mut self,
+        info_idx: u32,
+        expected_ty: Option<ExprId>,
+        kind: InfoKind,
+    ) -> Option<usize> {
+        let idx = self.push_info(info_idx, ExprId(0), expected_ty, kind)?;
         self.info_stack.push(idx as u32);
         Some(idx)
     }
@@ -765,24 +765,6 @@ impl ElabState {
         }));
     }
 
-    /// [`ElabInfoRecord::expansion`]'s application node, entered like [`Self::enter_info`].
-    fn enter_expansion(&mut self, info_idx: u32, expected_ty: Option<ExprId>) -> Option<usize> {
-        let slot = self.enter_info(info_idx, expected_ty);
-        if let Some(i) = slot {
-            self.infos[i].expansion = true;
-        }
-        slot
-    }
-
-    /// [`ElabInfoRecord::expansion`]'s constructor node.
-    fn record_expansion_head(&mut self, info_idx: u32, ctor: ExprId, expected_ty: Option<ExprId>) {
-        let at = self.infos.len();
-        self.record_head(info_idx, ctor, expected_ty);
-        if let Some(rec) = self.infos.get_mut(at) {
-            rec.expansion = true;
-        }
-    }
-
     #[inline]
     pub(crate) fn leave_info(&mut self, slot: Option<usize>, res: &R<ExprId>) {
         if let Some(idx) = slot {
@@ -793,22 +775,9 @@ impl ElabState {
         }
     }
 
-    /// A binder's `TermInfo` (`isBinder := true`), in the scope it opens.
+    /// [`InfoKind::Binder`], in the scope it opens.
     pub(crate) fn record_binder(&mut self, info_idx: u32, fvar: ExprId) {
-        if self.record_info && info_idx != NO_INFO {
-            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
-            self.infos.push(ElabInfoRecord {
-                info_idx,
-                parent,
-                expr: fvar,
-                expected_ty: None,
-                scope: self.scope,
-                binder: true,
-                head: false,
-                expansion: false,
-                transparent: false,
-            });
-        }
+        self.push_info(info_idx, fvar, None, InfoKind::Binder);
     }
 
     /// Opens the binder `fvar`, whose name took `name_idx` from the generator: what follows is
@@ -1084,18 +1053,12 @@ fn elab_term_inner<C: ArenaCtx>(
             es.leave_info(slot, &r);
             r
         }
-        ElabTerm::DotIdent {
-            field,
-            levels,
-            info_idx,
-        } => {
-            let f = elab_dot_ident_head(chk, es, *field, levels.as_deref(), expected_ty)?;
-            es.record(*info_idx, f, expected_ty);
-            let e = elab_app_args(chk, es, App::atom(f, *info_idx), expected_ty)?;
-            if e != f {
-                es.record(*info_idx, e, expected_ty);
-            }
-            Ok(e)
+        ElabTerm::DotIdent { info_idx, .. } => {
+            let slot = es.enter_info(*info_idx, expected_ty);
+            let f = elab_app_head(chk, es, term, expected_ty)?;
+            let r = elab_app_args(chk, es, App::atom(f, *info_idx), expected_ty);
+            es.leave_info(slot, &r);
+            r
         }
         ElabTerm::App {
             f,
@@ -1227,8 +1190,8 @@ fn elab_term_inner<C: ArenaCtx>(
             let ctor = elab_const_head(chk, ctor_name, None)?;
             // `withMacroExpansion stx (Ctor args) (elabTerm (Ctor args))`: the application's node
             // around the constructor's own.
-            let slot = es.enter_expansion(*info_idx, Some(et));
-            es.record_expansion_head(*info_idx, ctor, Some(et));
+            let slot = es.enter_node(*info_idx, Some(et), InfoKind::Expansion);
+            es.push_info(*info_idx, ctor, Some(et), InfoKind::ExpansionHead);
             let args: Vec<Arg<'_>> = args.iter().map(Arg::Stx).collect();
             let app = App {
                 args: &args,
@@ -1735,47 +1698,64 @@ pub(crate) fn is_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     Ok(matches!(chk.st.expr_view(head), ExprView::MVar(_)))
 }
 
-/// Resolves `.field` (`resolveDottedIdentFn`, `src/Lean/Elab/App.lean`) against `expected_ty`'s
-/// resulting head constant, unfolding definitions up to 16 steps when needed.
-fn elab_dot_ident_head<C: ArenaCtx>(
+/// `resolveDottedIdentFn` (Lean/Elab/App.lean): `.id` as a constant in the namespace of the
+/// expected type's head, once the type's parameters are taken (`withForallBody`), the head's
+/// definition unfolded while the namespace does not have it.
+fn resolve_dotted_ident_fn<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
-    es: &ElabState,
-    field: NameId,
+    es: &mut ElabState,
+    id: NameId,
+    id_idx: u32,
     levels: Option<&[ElabLevel]>,
     expected_ty: Option<ExprId>,
 ) -> R<ExprId> {
+    // `tryPostponeIfNoneOrMVar expectedType?`.
     let Some(et) = expected_ty else {
-        return decline("dotIdent: no expected type");
+        return decline("resolveDottedIdentFn: no expected type");
     };
-    let mut rt = inst(chk, et);
-    for _ in 0..16 {
-        // `whnfCoreUnfoldingAnnotations` + non-dependent `withForallBody`.
+    if is_mvar_app(chk, et)? {
+        return decline("resolveDottedIdentFn: the expected type is not known");
+    }
+    es.push_info(id_idx, et, Some(et), InfoKind::DotIdCompletion);
+    let mut ty = et;
+    loop {
+        // `withForallBody`: `whnfCoreUnfoldingAnnotations`, then `forallTelescope`.
         loop {
-            let unwrapped = consume_type_annotations(chk, &es.names, rt);
-            let w = chk.whnf_core(unwrapped, false, false)?;
-            rt = inst(chk, w);
-            match chk.st.expr_view(rt) {
-                ExprView::Pi(_, _, body, _) if !chk.has_loose_bvar(body, 0) => {
-                    rt = body;
-                }
-                ExprView::Pi(..) => {
-                    return decline("dotIdent: dependent forall expected type");
-                }
-                _ => break,
+            ty = chk.whnf_core(ty, false, false)?;
+            let inner = consume_type_annotations(chk, &es.names, ty);
+            if inner != ty {
+                ty = inner;
+                continue;
             }
-        }
-        let head = app_head(chk, rt);
-        if let ExprView::Const(type_name, _) = chk.st.expr_view(head) {
-            if let Some(resolved) = C::resolve_dot_ident(chk, type_name, field) {
-                return elab_const_head_elab(chk, resolved, levels);
+            let mut xs = Vec::new();
+            while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(ty) {
+                let d = chk.instantiate_rev(d, &xs);
+                xs.push(crate::fresh_local(chk, n, d, bi, None));
+                ty = b;
             }
+            if xs.is_empty() {
+                break;
+            }
+            ty = chk.instantiate_rev(ty, &xs);
         }
-        match defeq::unfold_definition(chk, rt)? {
-            Some(next) if next != rt => rt = inst(chk, next),
-            _ => return decline("dotIdent: unresolved against expected type"),
+        // `go`: where the namespace does not have it Lean throws, and unfolds the definition.
+        ty = inst(chk, ty);
+        match chk.st.expr_view(app_head(chk, ty)) {
+            ExprView::Const(type_name, _) => {
+                if let Some(c) = C::resolve_dot_ident(chk, type_name, id)? {
+                    return elab_const_head_elab(chk, c, levels);
+                }
+            }
+            ExprView::MVar(_) => {
+                return decline("resolveDottedIdentFn: the resulting type is not known");
+            }
+            _ => {}
+        }
+        match defeq::unfold_definition(chk, ty)? {
+            Some(unfolded) => ty = unfolded,
+            None => return decline("resolveDottedIdentFn: not found"),
         }
     }
-    decline("dotIdent: unfold limit exceeded")
 }
 
 /// Native `ElabAppArgs`: inserts implicit / instance-implicit / strict-implicit metavariables,
@@ -1805,12 +1785,15 @@ fn elab_app_head<C: ArenaCtx>(
             es.record_head(*f_info, c, expected_ty);
             Ok(c)
         }
+        // `elabDottedIdent`: its node (`elabAppFnResolutions`' `addTermInfo`) is at `.id`.
         ElabTerm::DotIdent {
             field,
             levels,
             info_idx: f_info,
+            id_idx,
         } => {
-            let c = elab_dot_ident_head(chk, es, *field, levels.as_deref(), expected_ty)?;
+            let levels = levels.as_deref();
+            let c = resolve_dotted_ident_fn(chk, es, *field, *id_idx, levels, expected_ty)?;
             es.record_head(*f_info, c, expected_ty);
             Ok(c)
         }
@@ -2427,14 +2410,14 @@ pub(crate) mod tests {
             let out = elab_term(chk, &term, Some(t_to_t), true).expect("standalone myId");
             assert_eq!(out.infos.len(), 2);
             assert_eq!(out.infos[0].info_idx, 7);
-            assert!(!out.infos[0].head);
+            assert_eq!(out.infos[0].kind, InfoKind::Term);
             assert_eq!(out.infos[0].expr, out.expr);
             assert!(matches!(
                 chk.st.expr_view(out.infos[0].expr),
                 ExprView::App(_, _)
             ));
             assert_eq!((out.infos[1].info_idx, out.infos[1].parent), (7, 0));
-            assert!(out.infos[1].head);
+            assert_eq!(out.infos[1].kind, InfoKind::Head);
             assert!(
                 matches!(chk.st.expr_view(out.infos[1].expr), ExprView::Const(c, _) if c == id_nm)
             );
@@ -2475,11 +2458,11 @@ pub(crate) mod tests {
             assert_eq!((out.infos[0].info_idx, out.infos[0].parent), (0, u32::MAX));
             assert_eq!((out.infos[1].info_idx, out.infos[1].parent), (1, 0));
             assert_eq!((out.infos[2].info_idx, out.infos[2].parent), (2, 1));
-            assert!(out.infos[2].head);
+            assert_eq!(out.infos[2].kind, InfoKind::Head);
             assert_eq!((out.infos[3].info_idx, out.infos[3].parent), (3, 1));
-            assert!(!out.infos[3].head);
+            assert_eq!(out.infos[3].kind, InfoKind::Term);
             assert_eq!((out.infos[4].info_idx, out.infos[4].parent), (3, 3));
-            assert!(out.infos[4].head);
+            assert_eq!(out.infos[4].kind, InfoKind::Head);
         });
     }
 
@@ -2851,6 +2834,7 @@ pub(crate) mod tests {
                 field: f_nm,
                 levels: None,
                 info_idx: NO_INFO,
+                id_idx: NO_INFO,
             };
             // Without an expected type, `.t` declines cleanly with 0 leaked mvars.
             let before = chk.ctx.mctx().created_mark();
