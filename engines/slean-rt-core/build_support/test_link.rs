@@ -24,6 +24,7 @@ const BINARY_ONLY: &[&str] = &[
     "lean_eval_const",
     "lean_run_init",
     "lean_run_mod_init_core",
+    "slean_init_order",
     "lean_dynlib_load",
     "lean_dynlib_get",
     "lean_dynlib_symbol_run_as_init",

@@ -230,6 +230,9 @@ lean_obj::import! {
     /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
     /// initializer named `sym` if the binary has it.
     fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
+    /// spec 015 FR82: `inits`, the initialized declarations of the precompiled module `module` (the first
+    /// `builtin` of them `[builtin_init]` ones), in the order its native code runs them (slean's).
+    fn slean_init_order(file: &LString, module: &Name, package: &LOption<LString>, inits: &LArray<lean_types::Prod<Name, Name>>, builtin: u32) -> core::result::Result<LArray<lean_types::Prod<Name, Name>>, lean_types::init::system::io_error::Error> = "slean_init_order";
 }
 
 /// `attr.getParam? env fn`.
@@ -967,9 +970,18 @@ fn run_init_attr_for_mod_inits(
     } else {
         Vec::new()
     };
+    let builtin = all.len();
     all.extend(module_entries(
         crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
     ));
+    // spec 015 FR82: it runs both kinds in turn, in the order they were compiled, which the attributes'
+    // lists do not say.
+    if native && all.len() > 1 {
+        let file = LString::new(&crate::elab::import::file_of_module(&env, mod_idx, &module));
+        let inits = LArray::from_vec(all);
+        let sorted = slean_init_order(&file, &module, &pkg, &inits, builtin as u32)?;
+        all = sorted.iter().cloned().collect();
+    }
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
