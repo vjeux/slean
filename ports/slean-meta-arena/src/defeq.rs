@@ -1358,7 +1358,8 @@ fn try_hint_candidate<C: ArenaCtx>(
             us.push(l);
         }
         let Some(value) = chk.constant_value(c) else {
-            return decline("tryUnificationHints: a hint without a value");
+            let failure = crate::InferFailure::NoValue(c);
+            return crate::infer::fail(chk, failure, "tryUnificationHints: a hint without a value");
         };
         let val = crate::level::instantiate_level_params(chk, value, &lparams, &us);
         // `lambdaMetaTelescope val`

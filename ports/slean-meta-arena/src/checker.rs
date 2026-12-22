@@ -1298,13 +1298,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// The value of the definition, theorem or opaque constant `c` (loaded when the store
-    /// deferred it).
+    /// `ConstantInfo.value?` of the constant `c`: a definition's value (loaded when the store deferred
+    /// it). An `opaque` constant's is not to be looked into, and a theorem's proof is no value (spec 027
+    /// FR65).
     pub fn constant_value(&mut self, c: NameId) -> Option<ExprId> {
         let d = self.find_or_load_const(c)?;
-        let v = d.value()?;
-        let n = d.name();
-        self.def_value(n, v).ok()
+        let ConstantInfo::Defn(v) = &*d else {
+            return None;
+        };
+        self.def_value(d.name(), v.value).ok()
     }
 
     /// `e.instantiateRev subst`: loose bound variable `i` becomes `subst[n - 1 - i]` (Meta's

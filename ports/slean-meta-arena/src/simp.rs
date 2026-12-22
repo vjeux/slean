@@ -3308,12 +3308,6 @@ fn is_match_def<C: SimpHost>(chk: &mut Checker<'_, C>, fname: NameId) -> bool {
     let Some(mut v) = chk.constant_value(fname) else {
         return false;
     };
-    if !matches!(
-        chk.find_or_load_const(fname).as_deref(),
-        Some(slean_term::decl::ConstantInfo::Defn(_))
-    ) {
-        return false;
-    }
     while let ExprView::Lam(_, _, b, _) = chk.st.expr_view(v) {
         v = b;
     }

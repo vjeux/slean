@@ -155,6 +155,7 @@ pub(crate) enum InferThrow {
     TypeExpected(Expr),
     LooseBVar(Expr),
     UnknownConstant(Name),
+    NoValue(Name),
     UnknownFVar(Expr),
     UnknownMVar(Expr),
     InvalidMotive(&'static str, Expr),
@@ -248,6 +249,10 @@ fn throw_infer<T>(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::Met
         InferThrow::UnknownConstant(n) => {
             return crate::core::rt::monad_env::throw_unknown_constant(m, n);
         }
+        InferThrow::NoValue(n) => crate::m!(
+            "Not a definition or theorem: ",
+            crate::data::vocab::message_format::of_const_name_port(n, false)
+        ),
         InferThrow::UnknownFVar(x) => match x.view() {
             ExprView::Fvar { fvar_id } => {
                 return crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone());
@@ -420,6 +425,7 @@ fn infer_failure(
         F::TypeExpected(x) => InferThrow::TypeExpected(enc(chk, x)?),
         F::LooseBVar(x) => InferThrow::LooseBVar(enc(chk, x)?),
         F::UnknownConstant(n) => InferThrow::UnknownConstant(chk.ctx.name_obj(&chk.st, n)),
+        F::NoValue(n) => InferThrow::NoValue(chk.ctx.name_obj(&chk.st, n)),
         F::UnknownFVar(x) => InferThrow::UnknownFVar(enc(chk, x)?),
         F::UnknownMVar(x) => InferThrow::UnknownMVar(enc(chk, x)?),
         F::InvalidMotive(op, x) => InferThrow::InvalidMotive(op, enc(chk, x)?),
@@ -4141,8 +4147,14 @@ fn reduce_matcher_core(
             if ps.len() != us.len() {
                 return Ok(Matched::Not);
             }
+            // `instantiateValueLevelParams constInfo declLevels`
             let Some(value) = chk.constant_value(c) else {
-                return Ok(Matched::Not);
+                let failure = slean_meta_arena::InferFailure::NoValue(c);
+                return slean_meta_arena::infer::fail(
+                    chk,
+                    failure,
+                    "reduceMatcher?: a matcher without a value",
+                );
             };
             let cty = chk.instantiate_level_params(ty, &ps, &us);
             let mut cval = chk.instantiate_level_params(value, &ps, &us);

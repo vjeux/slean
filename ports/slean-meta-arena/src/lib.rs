@@ -1187,6 +1187,8 @@ pub enum InferFailure {
     LooseBVar(ExprId),
     /// `throwUnknownConstant c`.
     UnknownConstant(NameId),
+    /// `instantiateValueLevelParams`' "Not a definition or theorem": a constant without a value.
+    NoValue(NameId),
     /// `FVarId.throwUnknown`: the free variable.
     UnknownFVar(ExprId),
     /// `throwUnknownMVar`: the metavariable.

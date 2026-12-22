@@ -576,16 +576,16 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                     {
                         return false;
                     }
+                    let matcher =
+                        || m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_some());
                     match head_const(m, decl_name) {
-                        HeadConst::Other => true,
+                        // `reduceMatcher?` throws at a matcher without a value (spec 027 FR65).
+                        HeadConst::Other => !matcher(),
                         // `whnf` (`!core`) on an application headed by a missing constant must
                         // reach `MetaCtx::delta` so `getUnfoldableConst?` throws `Unknown constant`
                         // when hidden by `is_exporting`.
                         HeadConst::Missing if core => true,
-                        HeadConst::Defn if core => {
-                            m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_none())
-                                && !is_aux_def(m, decl_name)
-                        }
+                        HeadConst::Defn if core => !matcher() && !is_aux_def(m, decl_name),
                         _ => false,
                     }
                 }
