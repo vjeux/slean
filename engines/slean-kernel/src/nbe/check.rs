@@ -25,10 +25,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if scoped {
                 self.scoped += 1;
             }
-            if m.ty.is_none() {
-                // Checked against a type it fits ([`Vk::check_against_v`]), its own not made then.
-                return self.type_of(v);
-            }
             return Ok(m.ty);
         }
         self.check_v_miss(v)
@@ -90,8 +86,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
-    /// Private helper for [`Vk::with_binder_var`] and [`Vk::check_against_in`]'s telescope loop.
-    fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
+    /// The variable of [`Vk::with_binder_var`] and of [`Vk::lambda_type`]'s binders.
+    pub(super) fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
         if !self.holes_off && !self.reads_binder(b, &bn) {
@@ -135,7 +131,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 Ok(t)
             }
             Tag::App => self.check_app_v(v),
-            Tag::Lam => self.check_lam_v(v),
+            Tag::Lam => self.lambda_type(v, false),
             Tag::Pi => self.check_pi_v(v),
             Tag::Let => self.let_type(v, false),
             Tag::Proj => {
@@ -150,8 +146,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     r => r,
                 }
             }
-            // The type of a lambda is made by the checker, never evaluated from a term.
-            Tag::PiTyped => self.type_of(v),
+            // The types of a lambda and a `let` are made by the checker, never evaluated from a term.
+            Tag::PiTyped | Tag::LetTyped => self.type_of(v),
         }
     }
 
@@ -175,14 +171,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             };
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
-                // The type of a lambda: its codomain is inferred, one argument at a time.
-                let a = args[i];
-                if let Err(err) = self.check_arg_v(a, V::of_field(pn.d)) {
-                    return self.app_mismatch_v(err, h, &args, i, FnType::Value(p));
+                // The type of a lambda: each argument in its variable's place.
+                let mut b = super::bind::Bound::default();
+                let mut p = p;
+                loop {
+                    let pn = self.node(p);
+                    let (a, d) = (args[i], self.replace(V::of_field(pn.d), &mut b)?);
+                    if let Err(err) = self.check_arg_v(a, d) {
+                        let p = self.replace(p, &mut b)?;
+                        return self.app_mismatch_v(err, h, &args, i, FnType::Value(p));
+                    }
+                    b.bind(V::of_field(pn.b), a);
+                    i += 1;
+                    let t = V::of_field(pn.c);
+                    if i < len && self.tag(t) == Tag::PiTyped {
+                        p = t;
+                        continue;
+                    }
+                    ft = self.replace(t, &mut b)?;
+                    break;
                 }
-                let x = if self.uses_arg(p) { a } else { self.w.dummy };
-                ft = self.inst(p, x)?;
-                i += 1;
                 continue;
             }
             let (mut tenv, s) = (EnvId::of_field(pn.b), Sub(pn.c));
@@ -220,12 +228,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Checks the argument value `a` against the domain `d` of its function's type.
     #[inline(always)]
     fn check_arg_v(&mut self, a: V, d: V) -> R<()> {
-        if self.tag(a) == Tag::Lam && self.tag(d) == Tag::Pi {
-            if !self.check_against_v(a, d)? {
-                return reject("application type mismatch");
-            }
-            return Ok(());
-        }
         let at = self.check_v(a)?;
         // Equal values need neither the comparison nor its mode.
         if at != d {
@@ -255,141 +257,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         k == 2 && n.tag == Tag::Const && n.a == self.names.eager_reduce.0 && n.c != HIDDEN
     }
 
-    /// Checks the lambda value `v` against the Pi value `want` (Lean's `check` of a lambda against
-    /// its expected type): each binder's type must be a type equal to the expected domain, and the body
-    /// is checked against the codomain under the same local. The lambda's own type is kept as its
-    /// checked type when it fits, so that the next meeting of the value answers from the memo.
-    pub(super) fn check_against_v(&mut self, v: V, want: V) -> R<bool> {
-        let m = *self.memo(v);
-        if let Some(scoped) = m.checked.answers(self.query, self.uparams) {
-            if scoped {
-                self.scoped += 1;
-            }
-            // The lambda's own type fits `want`: so does the lambda. A comparison that does not
-            // conclude so proves nothing (definitional equality as the kernel decides it need not
-            // be transitive): the lambda is then checked against `want` as if met the first time.
-            let ty = if m.ty.is_none() {
-                self.type_of(v)?
-            } else {
-                m.ty
-            };
-            if ty == want || self.def_eq(ty, want)? {
-                return Ok(true);
-            }
-        }
-        self.count_step()?;
-        self.guard()?;
-        let (mark, mode_mark) = (self.scoped, self.mode_uses);
-        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
-        let r = self.check_against_in(v, want, &mut opened);
-        for &x in opened.iter().rev() {
-            self.close(x);
-        }
-        let ok = r?;
-        if ok && self.mode_uses == mode_mark {
-            // The lambda is well-typed. Only a value's own type is kept for it, never a type it was
-            // checked against (the context gave that one, its universe parameters and locals, and a
-            // later comparison with another context's expected type need not find the two equal);
-            // its own type is made when a later meeting asks for it (most lambdas are met once).
-            // A query's check answers queries alone (spec 014 FR79).
-            let tag = self.checked_tag(mark);
-            let mm = self.memo_mut(v);
-            if tag.replaces(mm.checked) {
-                mm.checked = tag;
-            }
-        }
-        Ok(ok)
-    }
-
-    fn check_against_in(
-        &mut self,
-        mut v: V,
-        mut want: V,
-        opened: &mut smallvec::SmallVec<[V; 8]>,
-    ) -> R<bool> {
-        while self.tag(v) == Tag::Lam {
-            let wn = self.node(want);
-            if wn.tag != Tag::Pi {
-                break;
-            }
-            // Walk the expected type's chain of Pi terms as (term, environment) pairs beside the
-            // lambda's binders, making a value only for its domains and for what is left after the
-            // last binder.
-            let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId::of_field(wn.b), Sub(wn.c));
-            let mut wd = V::of_field(wn.d);
-            loop {
-                let n = self.node(v);
-                let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-                let Shape::Lam(t, b) = self.ex(e).shape() else {
-                    unreachable!("a lambda value holds a lambda term")
-                };
-                let d = self.eval(t, env, sub)?;
-                let s = self.check_v(d)?;
-                if let Err(err) = self.ensure_sort(s) {
-                    return self.type_expected_value(err, d);
-                }
-                if d != wd && !self.def_eq(d, wd)? {
-                    return Ok(false);
-                }
-                let wbody = self.ex(wt).binder_body();
-                let wbn = self.ex(wbody);
-                let w_reads = self.reads_binder(wbody, &wbn);
-                // A variable only where the lambda's body or the expected codomain reads it.
-                let x = if w_reads {
-                    let x = self.open_local(d, V::NONE);
-                    self.note_binder(x, e);
-                    x
-                } else {
-                    self.open_binder_var(e, d)
-                };
-                if x != self.w.dummy {
-                    opened.push(x);
-                }
-                let env2 = self.push(env, x);
-                v = self.eval(b, env2, sub)?;
-                let wx = if w_reads { x } else { self.w.dummy };
-                wenv = self.push(wenv, wx);
-                if wbn.kind() == ExprKind::Pi && self.tag(v) == Tag::Lam {
-                    wt = wbody;
-                    wd = self.eval(wbn.binder_type(), wenv, ws)?;
-                    continue;
-                }
-                want = self.eval_node(wbody, &wbn, wenv, ws)?;
-                break;
-            }
-        }
-        let bt = self.check_v(v)?;
-        Ok(bt == want || self.def_eq(bt, want)?)
-    }
-
-    /// The lambda value `v`: its binder's type a type, its body checked under a local of that
-    /// type. Its type is the lambda's type ([`Tag::PiTyped`]).
-    fn check_lam_v(&mut self, v: V) -> R<V> {
-        let n = self.node(v);
-        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-        let Shape::Lam(t, b) = self.ex(e).shape() else {
-            unreachable!("a lambda value holds a lambda term")
-        };
-        let d = self.eval(t, env, sub)?;
-        let s = self.check_v(d)?;
-        if let Err(err) = self.ensure_sort(s) {
-            return self.type_expected_value(err, d);
-        }
-        let bt = self.with_binder_var(e, d, |k, x| {
-            let env2 = k.push(env, x);
-            let body = k.eval(b, env2, sub)?;
-            k.check_v(body)
-        })?;
-        let open = self.open(d) || self.env_open(env);
-        let p = self.intern(Node::new(Tag::PiTyped, open, e.0, env.0, sub.0, d.0));
-        // A body type with no free variable is the type for every argument (as in `infer`).
-        if !self.open(bt) && !self.pi_typed_ty.contains_key(&p.0) {
-            self.pi_typed_ty.insert(p.0, bt);
-            self.log(super::region::Undo::PiTyped(p.0));
-        }
-        Ok(p)
-    }
-
     /// The Pi value `v`: its domain a type, its body a type under a local of the domain.
     fn check_pi_v(&mut self, v: V) -> R<V> {
         let n = self.node(v);
@@ -416,47 +283,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })?;
         let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
         Ok(self.mk_sort(l))
-    }
-
-    /// The type of the `let` value `v` (Lean's `infer_let`): its type a type and its value of that type,
-    /// unless `infer_only`; its body's type under a new variable bound to the value, which it may name.
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    pub(super) fn let_type(&mut self, v: V, infer_only: bool) -> R<V> {
-        let n = self.node(v);
-        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-        let Shape::Let(t, val) = self.ex(e).shape() else {
-            unreachable!("a let value holds a let term")
-        };
-        let (name, b) = (self.st.binder_name(e), self.st.let_body(e));
-        let tv = self.eval(t, env, sub)?;
-        let vv = self.eval(val, env, sub)?;
-        if !infer_only {
-            let s = self.check_v(tv)?;
-            if let Err(err) = self.ensure_sort(s) {
-                return self.type_expected_value(err, tv);
-            }
-            let vt = self.check_v(vv)?;
-            if vt != tv && !self.def_eq(vt, tv)? {
-                let msg = format!("let-declaration type mismatch '{}'", self.name_str(name));
-                return self.query_reject(&msg, |k, rb| {
-                    let given = k.term_of(vt, rb)?;
-                    let expected = k.term_of(tv, rb)?;
-                    Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
-                });
-            }
-        }
-        self.with_local(tv, vv, |k, x| {
-            let i = k.node(x).a as usize;
-            k.lctx[i].name = name;
-            k.lctx[i].bi = BinderInfo::Default;
-            let env2 = k.push(env, x);
-            let bv = k.eval(b, env2, sub)?;
-            if infer_only {
-                k.type_of(bv)
-            } else {
-                k.check_v(bv)
-            }
-        })
     }
 
     /// `err`, or, for argument `i` of the application of `h` to `args` that does not fit the

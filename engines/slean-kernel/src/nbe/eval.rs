@@ -260,7 +260,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(self.mk_apps(f, &args[i..]));
                 }
                 // spec 014 DEC-21: a `let` at the head reduces in weak head normal form.
-                Tag::Let => {
+                Tag::Let | Tag::LetTyped => {
                     f = self.zeta(f)?;
                 }
                 _ => return reject("function expected"),
@@ -270,8 +270,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The closure of a `Lam`, `Pi` or `PiTyped` value applied to `x`: its body's value (for
-    /// `PiTyped`, the type of the lambda's body). The cache lookup is inlined; a miss calls
-    /// [`Vk::inst_miss`].
+    /// `PiTyped`, the type under it with `x` in its variable's place). The cache lookup is inlined; a
+    /// miss calls [`Vk::inst_miss`].
     #[inline(always)]
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
@@ -289,25 +289,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn inst_miss(&mut self, clo: V, x: V, slot: usize) -> R<V> {
         let n = self.node(clo);
-        if n.tag == Tag::PiTyped
-            && let Some(&t) = self.pi_typed_ty.get(&clo.0)
-        {
-            // The lambda's body was checked under a free variable for its binder and its
-            // type mentions no free variable: the type for every argument.
-            self.inst_cache[slot] = (clo.0, x.0, t.0);
-            self.dirty[super::D_INST].mark(slot, INST_CACHE);
-            self.log(super::region::Undo::Inst(slot as u32));
-            return Ok(t);
-        }
-        let env = self.push(EnvId::of_field(n.b), x);
-        let body = self.ex(ExprId(n.a)).binder_body();
-        let r = match n.tag {
-            // spec 014 DEC-21: the type of the body's value.
-            Tag::PiTyped => {
-                let b = self.eval(body, env, Sub(n.c))?;
-                self.type_of(b)?
-            }
-            _ => self.eval(body, env, Sub(n.c))?,
+        let r = if n.tag == Tag::PiTyped {
+            let mut b = super::bind::Bound::default();
+            b.bind(V::of_field(n.b), x);
+            self.replace(V::of_field(n.c), &mut b)?
+        } else {
+            let env = self.push(EnvId::of_field(n.b), x);
+            let body = self.ex(ExprId(n.a)).binder_body();
+            self.eval(body, env, Sub(n.c))?
         };
         self.inst_cache[slot] = (clo.0, x.0, r.0);
         self.dirty[super::D_INST].mark(slot, INST_CACHE);
@@ -330,6 +319,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Whether the body of a closure reads its bound variable.
     pub(super) fn uses_arg(&mut self, clo: V) -> bool {
         let n = self.node(clo);
+        if n.tag == Tag::PiTyped {
+            return !V::of_field(n.b).is_none();
+        }
         let body = self.ex(ExprId(n.a)).binder_body();
         let bn = self.ex(body);
         self.reads_binder(body, &bn)
@@ -366,8 +358,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// spec 014 DEC-21: the body of the `let` value `v` with its variable bound to the value
     /// (zeta reduction).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn zeta(&mut self, v: V) -> R<V> {
         let n = self.node(v);
+        if n.tag == Tag::LetTyped {
+            let x = V::of_field(n.b);
+            let val = self.lctx[self.node(x).a as usize].val;
+            let mut b = super::bind::Bound::default();
+            b.bind(x, val);
+            return self.replace(V::of_field(n.c), &mut b);
+        }
         debug_assert_eq!(n.tag, Tag::Let);
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
         let Shape::Let(_, val) = self.ex(e).shape() else {

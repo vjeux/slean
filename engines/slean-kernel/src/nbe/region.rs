@@ -100,7 +100,6 @@ pub(super) enum Undo {
     EvalClosed(u32),
     Inst(u32),
     Trim(u32),
-    PiTyped(u32),
     ConstTy(NameId, LevelsId),
     Delta(NameId, LevelsId),
     Rule(NameId, u32, LevelsId),
@@ -424,10 +423,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let c = self.trim_cache[s as usize];
                 c.0 != u32::MAX && (c.0 >= be || c.2 >= be)
             }
-            Undo::PiTyped(k) => self
-                .pi_typed_ty
-                .get(&k)
-                .is_some_and(|&t| k >= bv || fresh(t)),
             Undo::ConstTy(c, ls) => self.const_ty.get(&(c, ls)).is_some_and(|&t| fresh(t)),
             Undo::Delta(c, ls) => self.delta.get(&(c, ls)).is_some_and(|&t| fresh(t)),
             Undo::Rule(c, i, ls) => self.rules.get(&(c, i, ls)).is_some_and(|&t| fresh(t)),
@@ -520,11 +515,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     c.0 = u32::MAX;
                 }
             }
-            Undo::PiTyped(k) => {
-                if k >= nv || self.pi_typed_ty.get(&k).is_some_and(|&t| fresh(t)) {
-                    self.pi_typed_ty.remove(&k);
-                }
-            }
             Undo::ConstTy(c, ls) => {
                 if self.const_ty.get(&(c, ls)).is_some_and(|&t| fresh(t)) {
                     self.const_ty.remove(&(c, ls));
@@ -575,12 +565,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     val(V::of_field(n.a), "an application's head");
                     assert!(n.b + n.c <= self.spine.len() as u32, "value {i}'s spine");
                 }
-                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let => {
+                Tag::Lam | Tag::Pi | Tag::Let => {
                     env(n.b, "a closure");
                     sub(n.c, "a closure");
-                    if n.tag != Tag::Lam && n.tag != Tag::Let {
+                    if n.tag == Tag::Pi {
                         val(V::of_field(n.d), "a Pi's domain");
                     }
+                }
+                Tag::PiTyped => {
+                    let x = V::of_field(n.b);
+                    if !x.is_none() {
+                        val(x, "a lambda's type's variable");
+                    }
+                    val(V::of_field(n.c), "a lambda's type's body");
+                    val(V::of_field(n.d), "a Pi's domain");
+                }
+                Tag::LetTyped => {
+                    val(V::of_field(n.b), "a let's type's variable");
+                    val(V::of_field(n.c), "a let's type's body");
                 }
                 Tag::Proj => val(V::of_field(n.c), "a projection"),
                 Tag::NatBig => assert!(n.a < nb, "value {i}'s big number"),
@@ -668,10 +670,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 env(e, "the trim cache");
                 env(out, "the trim cache");
             }
-        }
-        for (&k, &v) in &self.pi_typed_ty {
-            val(V::of_field(k), "the lambda types");
-            val(v, "the lambda types");
         }
         for v in self
             .const_ty

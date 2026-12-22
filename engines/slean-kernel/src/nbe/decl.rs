@@ -137,41 +137,24 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
         // spec 014 DEC-21: the value's value is checked against the type's.
         let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
-        let (ok, vt) = if self.tag(v) == Tag::Lam && self.tag(t) == Tag::Pi {
-            let ok = super::dbg_scope!(self, "check-value", self.check_against_v(v, t))?;
-            (ok, None)
-        } else {
-            let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
-            (
-                vt == t || super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
-                Some(vt),
-            )
-        };
-        if !ok {
-            return self.decl_type_mismatch(cv.name, value, vt);
+        // The value's whole type first, then the comparison, as Lean's kernel (spec 014 FR86).
+        let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
+        if vt != t && !super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))? {
+            return self.decl_type_mismatch(cv.name, vt);
         }
         Ok(())
     }
 
-    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type read back: the type its
-    /// check inferred, or, when it checked a function against its type, the one inferred now for
-    /// the report (the verdict stands; a failure there leaves the message alone).
+    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type `vt` read back (a failure there
+    /// leaves the message alone).
     #[cold]
     #[inline(never)]
-    fn decl_type_mismatch(&mut self, n: NameId, value: ExprId, vt: Option<V>) -> R<()> {
+    fn decl_type_mismatch(&mut self, n: NameId, vt: V) -> R<()> {
         let msg = format!("declaration type mismatch, '{}'", self.name_str(n));
-        let given = (|| {
-            let vt = match vt {
-                Some(vt) => vt,
-                None => {
-                    let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
-                    self.check_v(v)?
-                }
-            };
-            let mut rb = super::terms::ReadBack::new(Default::default());
-            let g = self.term_of(vt, &mut rb)?;
-            self.with_lets(g, &mut rb)
-        })();
+        let mut rb = super::terms::ReadBack::new(Default::default());
+        let given = self
+            .term_of(vt, &mut rb)
+            .and_then(|g| self.with_lets(g, &mut rb));
         match given {
             Ok(g) => reject_as(
                 msg,

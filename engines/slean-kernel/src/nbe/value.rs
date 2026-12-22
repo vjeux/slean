@@ -33,8 +33,10 @@ pub(crate) enum Tag {
     /// `(x : dom) → body`: `a` = the `Pi` term, `b` = environment, `c` = substitution,
     /// `d` = the domain's value.
     Pi,
-    /// The type of a lambda: a `Pi` whose codomain is the type of the lambda's body.
-    /// Fields as for [`Tag::Pi`], with `a` the lambda term.
+    /// The type of a lambda, as it was inferred ([`super::Vk::lambda_type`]): `a` = the lambda term
+    /// (its binder's name), `b` = the free variable its body was checked under, bound here
+    /// (`V::NONE` when the body's type does not name it), `c` = the body's type under it, `d` = the
+    /// domain's value.
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
@@ -55,6 +57,10 @@ pub(crate) enum Tag {
     /// spec 014 DEC-21 (lazy values only): `let x := v; b`, reduced in weak head normal form:
     /// `a` = the `Let` term, `b` = environment (trimmed to the term's support), `c` = substitution.
     Let,
+    /// The type of a `let` whose body's type names its variable ([`super::Vk::let_type`]), a `let` too:
+    /// `a` = the `Let` term (its variable's name), `b` = the free variable the body was checked
+    /// under, bound here (its declaration holds its type and value), `c` = the body's type under it.
+    LetTyped,
 }
 
 /// The mark of an `eagerReduce` under metadata ([`Tag::Const`], spec 014 FR84).

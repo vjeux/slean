@@ -167,23 +167,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Ok(u) => u,
                     Err(err) => return self.type_expected_value(err, d),
                 };
-                let w = self.with_binder_var(ExprId(n.a), d, |k, x| {
+                let sort_of = |k: &mut Self, x: V| {
                     let b = k.inst(v, x)?;
-                    // For a lambda's type, `b` is the type of the body: its sort is the codomain's.
                     let s2 = k.type_of(b)?;
                     match k.ensure_sort(s2) {
                         Ok(w) => Ok(w),
                         Err(err) => k.type_expected_value(err, b),
                     }
-                })?;
+                };
+                let w = if n.tag == Tag::Pi || !V::of_field(n.b).is_none() {
+                    self.with_binder_var(ExprId(n.a), d, sort_of)?
+                } else {
+                    sort_of(self, self.w.dummy)?
+                };
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
                 self.mk_sort(l)
             }
-            Tag::Lam => {
-                let d = self.dom(v)?;
-                let open = self.open(d) || self.env_open(EnvId::of_field(n.b));
-                self.intern(Node::new(Tag::PiTyped, open, n.a, n.b, n.c, d.0))
-            }
+            Tag::Lam => self.lambda_type(v, true)?,
+            Tag::Let => self.let_type(v, true)?,
+            Tag::LetTyped => self.let_typed_type(v)?,
             Tag::Const => self.const_type(NameId(n.a), LevelsId(n.b))?,
             Tag::FVar => {
                 let t = self.lctx[n.a as usize].ty;
@@ -198,7 +200,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let xt = self.type_of(x)?;
                 self.proj_type(NameId(n.a), n.b, x, xt)?
             }
-            Tag::Let => self.let_type(v, true)?,
             Tag::App => {
                 let t = self.type_of(V::of_field(n.a))?;
                 let args = self.args(v);
@@ -224,13 +225,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let p = self.ensure_pi(ft)?;
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
-                let x = if self.uses_arg(p) {
-                    xs[i]
-                } else {
-                    self.w.dummy
-                };
-                ft = self.inst(p, x)?;
-                i += 1;
+                // The type of a lambda: the arguments in its variables' places.
+                let mut b = super::bind::Bound::default();
+                let mut p = p;
+                loop {
+                    let pn = self.node(p);
+                    b.bind(V::of_field(pn.b), xs[i]);
+                    i += 1;
+                    let t = V::of_field(pn.c);
+                    if i < xs.len() && self.tag(t) == Tag::PiTyped {
+                        p = t;
+                        continue;
+                    }
+                    ft = self.replace(t, &mut b)?;
+                    break;
+                }
                 continue;
             }
             let (mut t, mut tenv, s) = (ExprId(pn.a), EnvId::of_field(pn.b), Sub(pn.c));
