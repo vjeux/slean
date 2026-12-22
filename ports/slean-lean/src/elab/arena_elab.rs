@@ -964,7 +964,6 @@ impl Lowered {
             let mut roots: Vec<InfoTree> = Vec::new();
             let attr =
                 crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
-            let completions = !crate::elab::info_tree::batch::elide_lsp_only_leaves();
             let completion = |info| {
                 let info = Info::of_completion_info(info);
                 let leaf = ::lean_obj::retype(crate::data::data::persistent_array::empty());
@@ -999,12 +998,11 @@ impl Lowered {
                 let is_head = matches!(info.kind, InfoKind::Head | InfoKind::ExpansionHead);
                 match info.kind {
                     InfoKind::Operator => {
-                        let stx = slot_stx.filter(|_| completions);
-                        siblings.extend(stx.map(|s| completion_id(s, info.scope, expected)));
+                        siblings.extend(slot_stx.map(|s| completion_id(s, info.scope, expected)));
                         continue;
                     }
                     InfoKind::DotCompletion => {
-                        siblings.extend(slot_stx.filter(|_| completions).map(|stx| {
+                        siblings.extend(slot_stx.map(|stx| {
                             let value = TermInfo::mk(
                                 ElabInfo::mk(Name::anonymous(), stx.clone()),
                                 lctx_of(info.scope),
@@ -1018,7 +1016,7 @@ impl Lowered {
                         continue;
                     }
                     InfoKind::DotIdCompletion => {
-                        siblings.extend(slot_stx.filter(|_| completions).map(|stx| {
+                        siblings.extend(slot_stx.map(|stx| {
                             completion(CompletionInfo::dot_id(
                                 stx.clone(),
                                 dot_ident_name(stx),
@@ -1157,10 +1155,8 @@ impl Lowered {
                     None
                 };
                 // `resolveName`'s `CompletionInfo.id` (of the identifier as elaborated) before an
-                // identifier's own node, where the info tree keeps LSP-only leaves.
-                let id = head_ident
-                    .filter(|_| completions)
-                    .map(|stx| completion_id(stx, info.scope, expected));
+                // identifier's own node.
+                let id = head_ident.map(|stx| completion_id(stx, info.scope, expected));
                 if let Some(tree) = tree_opt {
                     siblings.push(tree);
                     siblings.extend(id);
