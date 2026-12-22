@@ -471,6 +471,7 @@ fn synth_instance_search(
                     // spec 023 FR34: `getUnfoldableConst?`'s exception, or `getFunInfo`'s, where
                     // the search met the constant.
                     Native::Thrown(t) => t.throw(m),
+                    Native::InferFailed(t) => crate::meta::arena::throw_infer_failed(m, t),
                 }
             })
         };

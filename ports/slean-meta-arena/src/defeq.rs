@@ -1343,7 +1343,9 @@ fn try_hint_candidate<C: ArenaCtx>(
     }
     let res = check_point(chk, |chk| {
         let Some(ci) = chk.find_or_load_const(c) else {
-            return decline("tryUnificationHints: a hint the environment lacks");
+            // `getConstInfo candidate`
+            let unknown = crate::InferFailure::UnknownConstant(c);
+            return crate::infer::fail(chk, unknown, "tryUnificationHints: an unknown constant");
         };
         let lparams: Vec<NameId> = ci.cval().level_params.clone();
         let mut us: Vec<LevelId> = Vec::with_capacity(lparams.len());

@@ -156,7 +156,7 @@ enum Promotion {
 
 /// What Meta's `inferType` throws where a native one declined (spec 027 FR41), as Lean's terms
 /// ([`slean_meta_arena::InferFailure`]).
-enum InferThrow {
+pub(crate) enum InferThrow {
     FunctionExpected(Expr),
     IncorrectLevels(Expr),
     InvalidProjection(Expr, Expr),
@@ -201,7 +201,7 @@ fn take_thrown(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<T
 
 /// What Meta's `inferType` throws, and the local context it throws in: the question's, and the
 /// engine's binders the message mentions.
-type InferFailed = (InferThrow, lean_types::lean::local_context::LocalContext);
+pub(crate) type InferFailed = (InferThrow, lean_types::lean::local_context::LocalContext);
 
 /// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
 /// `throwFunctionExpected`, `throwIncorrectNumberOfLevels`, `inferProjType`'s, `throwTypeExpected`,
@@ -274,6 +274,14 @@ fn infer_failed<T>(
 ) -> crate::meta::imports::MetaResult<T> {
     settle(m, reads, eff)?;
     advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+    throw_infer_failed(m, (t, lctx))
+}
+
+/// Meta's `inferType` exception, its message's context the binders the engine was under.
+pub(crate) fn throw_infer_failed<T>(
+    m: &mut MetaM<'_>,
+    (t, lctx): InferFailed,
+) -> crate::meta::imports::MetaResult<T> {
     m.with_lctx(lctx, |m| throw_infer(m, t))
 }
 
@@ -1160,7 +1168,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
         // constant` for a constant the environment's current view lacks.
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
-            ConstVis::Absent => unknown_constant(chk, c).map(|()| false),
+            ConstVis::Absent => unknown_constant(chk, c),
             ConstVis::Defn | ConstVis::Thm => Ok(true),
             ConstVis::Axiom | ConstVis::Other => Ok(false),
         }
@@ -2414,6 +2422,32 @@ impl ReduceCtx for MetaCtx<'_> {
         dec.fvar_decls.get(k as usize).copied().flatten()
     }
 
+    fn const_in_view<'a>(
+        chk: &slean_meta_arena::Checker<'a, Self>,
+        n: NameId,
+        c: slean_meta_arena::CRef<'a>,
+    ) -> Option<slean_meta_arena::CRef<'a>> {
+        use slean_term::decl::{AxiomVal, ConstantInfo};
+        if !chk.ctx.env.is_exporting() {
+            return Some(c);
+        }
+        let vis = with_const_facts(chk, n, |f, env| f.vis(env));
+        match (vis, &*c) {
+            (ConstVis::Absent, _) => None,
+            (ConstVis::Axiom, held @ (ConstantInfo::Defn(_) | ConstantInfo::Thm(_))) => {
+                let axiom = || {
+                    std::rc::Rc::new(ConstantInfo::Axiom(AxiomVal {
+                        cval: held.cval().clone(),
+                        is_unsafe: held.is_unsafe(),
+                    }))
+                };
+                let c = with_const_facts(chk, n, |f, _| f.unexposed.get_or_init(axiom).clone());
+                Some(slean_meta_arena::CRef::Over(c))
+            }
+            _ => Some(c),
+        }
+    }
+
     fn foreign_is_let(&mut self, _st: &mut Local<'_>, fv: FVarId) -> bool {
         let k = fv.0 & !FOREIGN_FVAR;
         if k >= PLACEHOLDER_FVAR {
@@ -2630,7 +2664,7 @@ impl ReduceCtx for MetaCtx<'_> {
         match with_const_facts(chk, c, |f, env| f.vis(env)) {
             ConstVis::Absent => {
                 if has_args && !ignore {
-                    unknown_constant(chk, c)?;
+                    return unknown_constant(chk, c);
                 }
                 return Ok(Delta::Stop);
             }
@@ -3188,6 +3222,9 @@ pub(crate) struct ConstFacts {
     sunfold: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
     projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
     vis: std::cell::OnceCell<ConstVis>,
+    /// A definition or a theorem whose value the view does not show, as the axiom it shows
+    /// ([`slean_meta_arena::ctx::ReduceCtx::const_in_view`]).
+    unexposed: std::cell::OnceCell<std::rc::Rc<slean_term::decl::ConstantInfo>>,
 }
 
 impl ConstFacts {
@@ -3320,7 +3357,7 @@ const READS_UNKEYED_MAX: usize = 1 << 16;
 /// local-file table first when `c.is_local()`.
 #[inline]
 fn with_const_facts<R>(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     c: NameId,
     op: impl FnOnce(&ConstFacts, &lean_types::lean::environment::LeanEnvironment) -> R,
 ) -> R {
@@ -3347,7 +3384,7 @@ fn with_const_facts<R>(
 /// The constant `c`'s [`ConstFacts`], asked of the environment once for the session (for the
 /// arena, per `env.is_exporting()` visibility when imported).
 fn const_facts(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     c: NameId,
 ) -> std::rc::Rc<ConstFacts> {
     let exporting = chk.ctx.env.is_exporting();
@@ -3376,6 +3413,7 @@ fn const_facts(
         sunfold: Default::default(),
         projection: Default::default(),
         vis: Default::default(),
+        unexposed: Default::default(),
     });
     if imported {
         chk.ctx
@@ -3695,6 +3733,10 @@ fn reduce_matcher_core(
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(Matched::Not);
     };
+    // `getConstInfo declName`
+    if with_const_facts(chk, c, |f, env| f.vis(env)) == ConstVis::Absent {
+        return unknown_constant(chk, c);
+    }
     let t = chk.ctx.transparency;
     let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
         || matches!(t, T::Reducible | T::Instances | T::Implicit);
@@ -9903,29 +9945,14 @@ pub(crate) mod meta_tiers;
 #[path = "simp_native.rs"]
 pub(crate) mod simp_native;
 
-/// `getUnfoldableConst? c` for a constant the environment's current view lacks: Lean's `Unknown
-/// constant`. An imported `_private.` declaration only the private view has is let through: Lean's
-/// exporting view has it as it is (`backward.privateInPublic`, e.g. `IO.PromisePointed`), slean's
-/// omits it.
-fn unknown_constant(
+/// `getUnfoldableConst? c` or `getConstInfo c` for a constant the environment's current view lacks:
+/// Lean's `Unknown constant`.
+fn unknown_constant<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     c: NameId,
-) -> slean_kernel::R<()> {
-    use crate::core::private_name::{is_private_name, private_prefix_q};
-    use crate::env::environment as env;
-    let n = chk.ctx.name_obj(&chk.st, c);
-    let e = &chk.ctx.env;
-    if e.is_exporting() && is_private_name(&n) {
-        let anonymous = lean_types::init::prelude::Name::anonymous();
-        let own = crate::core::modifiers::mk_private_name(e, anonymous);
-        if private_prefix_q(&n).get() != Some(&own)
-            && env::find(&env::set_exporting(e.clone(), false), &n, false).is_some()
-        {
-            return Ok(());
-        }
-    }
-    chk.ctx.thrown = Some(Thrown::UnknownConstant(c));
-    slean_meta_arena::decline("getUnfoldableConst?: an unknown constant")
+) -> slean_kernel::R<T> {
+    let failure = slean_meta_arena::InferFailure::UnknownConstant(c);
+    slean_meta_arena::infer::fail(chk, failure, "an unknown constant")
 }
 
 /// The compiled entries of Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean` that answer natively.
