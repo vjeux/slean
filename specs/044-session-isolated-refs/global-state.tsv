@@ -320,6 +320,7 @@ slean-kernel	alloc::trim_system_heap	START	once	immutable	the process's start in
 slean-kernel	expr	MEMO_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (memo tables of the kernel's traversals)
 slean-kernel	kcheck::main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-kernel	limits::nat_max_size	N	once	immutable	a limit read once from the process environment or configuration, before any session
+slean-kernel	nbe	REVERSED	atomic	process	a count of the declarations whose two checks disagree, for the run's report
 slean-kernel	nbe	SESSIONS	atomic	process	a counter keying the evaluation workers' value sessions, which only needs to be unique
 slean-kernel	nbe::decl::debug_decl	S	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("decl""): read once from the process environment
 slean-kernel	nbe::decl::heavy_bytes	S	once	immutable	a tuning value read once from the process environment or configuration, before any session
