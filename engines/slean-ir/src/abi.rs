@@ -691,12 +691,7 @@ fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool
 /// calls that one, its own library, which has them all, coming first.
 pub fn lookup_library(name: &str) -> *mut c_void {
     let p = lookup_native(name);
-    let base = |p: *const c_void| object_of(p).map(|(_, base)| base);
-    if p.is_null()
-        || LIBM_NATIVES.contains(&name)
-        || in_executable(p as usize)
-        || base(p) == base(lookup_symbol as *const c_void)
-    {
+    if p.is_null() || LIBM_NATIVES.contains(&name) || in_executable(p as usize) || is_own(p) {
         return p;
     }
     std::ptr::null_mut()
@@ -718,37 +713,16 @@ pub fn lookup_native(name: &str) -> *mut c_void {
         || LIBM_NATIVES.contains(&name)
         || registered_symbols().read().unwrap().contains_key(name)
         || in_executable(p as usize)
+        || is_own(p)
     {
         return p;
     }
     // The object that defines it: from `/proc/self/maps` (the kernel's canonical paths), else
     // (no `/proc`: macOS) from `dladdr`, which scans the object's whole symbol table.
-    let file = match mapped_file(p as usize, false) {
-        Some(file) => file,
-        None => {
-            static EXE: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-            let exe =
-                *EXE.get_or_init(|| object_of(lookup_symbol as *const c_void).map_or(0, |o| o.1));
-            let Some((file, base)) = object_of(p) else {
-                return std::ptr::null_mut();
-            };
-            if base == exe {
-                return p;
-            }
-            std::fs::canonicalize(&file).unwrap_or(file)
-        }
+    let named = || object_of(p).map(|(file, _)| std::fs::canonicalize(&file).unwrap_or(file));
+    let Some(file) = mapped_file(p as usize, false).or_else(named) else {
+        return std::ptr::null_mut();
     };
-    // The object holding slean's own code is as trusted as the executable: under a thin launcher
-    // (`bin/lean` a small program over `lib/lean/libleanshared.so`, slean's shared library), the
-    // declarations' compiled code is that library's, not the executable's.
-    static OWN: slean_base::sync::OnceLock<Option<PathBuf>> = slean_base::sync::OnceLock::new();
-    if OWN
-        .get_or_init(|| mapped_file(lookup_symbol as *const () as usize, false))
-        .as_ref()
-        == Some(&file)
-    {
-        return p;
-    }
     if native_objects().read().unwrap().contains(&file) {
         return p;
     }
@@ -802,12 +776,23 @@ pub fn stock_defines(name: &str) -> bool {
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
 fn is_own(p: *const c_void) -> bool {
+    static OWN: slean_base::sync::OnceLock<Vec<(usize, usize)>> = slean_base::sync::OnceLock::new();
     let here = lookup_symbol as *const () as *const c_void;
-    let base = |p: *const c_void| object_of(p).map(|(_, base)| base);
-    match in_executable(here as usize) {
-        true => in_executable(p as usize),
-        false => base(p).is_some_and(|b| base(here) == Some(b)),
+    if in_executable(here as usize) {
+        return in_executable(p as usize);
     }
+    let own = OWN.get_or_init(|| segments_with(here));
+    match own.is_empty() {
+        true => object_of(p).is_some_and(|(_, base)| own_base() == Some(base)),
+        false => in_segments(own, p as usize),
+    }
+}
+
+/// Where the object with slean's own code is loaded.
+fn own_base() -> Option<usize> {
+    static BASE: slean_base::sync::OnceLock<Option<usize>> = slean_base::sync::OnceLock::new();
+    let here = lookup_symbol as *const () as *const c_void;
+    *BASE.get_or_init(|| object_of(here).map(|(_, base)| base))
 }
 
 /// Whether slean's own program defines `name`.
@@ -864,9 +849,10 @@ pub fn lookup_declared(name: &str) -> *mut c_void {
 /// Where the object that has the address `p` is loaded, 0 for the running executable; `None` for one of
 /// no object.
 fn base_of(p: *const c_void) -> Option<usize> {
-    match in_executable(p as usize) {
-        true => Some(0),
-        false => object_of(p).map(|(_, base)| base),
+    match p {
+        _ if in_executable(p as usize) => Some(0),
+        _ if is_own(p) => own_base(),
+        _ => object_of(p).map(|(_, base)| base),
     }
 }
 
@@ -1017,6 +1003,25 @@ fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
     out
 }
 
+/// The segments of the object that has the address `p`: the mappings of its file in `/proc/self/maps`, else
+/// (macOS) what the file says ([`file_segments`]). Empty where neither tells them.
+fn segments_with(p: *const c_void) -> Vec<(usize, usize)> {
+    match mapped_file(p as usize, false) {
+        Some(file) => {
+            let maps = MAPPINGS.read().unwrap();
+            let its = maps.iter().filter(|m| m.2 == file);
+            its.map(|m| (m.0, m.1)).collect()
+        }
+        None => object_of(p).map_or_else(Vec::new, |(file, base)| file_segments(&file, base)),
+    }
+}
+
+/// Whether `addr` is in one of `segments`.
+fn in_segments(segments: &[(usize, usize)], addr: usize) -> bool {
+    let has = |&(start, end): &(usize, usize)| start <= addr && addr < end;
+    segments.iter().any(has)
+}
+
 /// Whether `addr` is in the running executable's own segments (its file's, and the
 /// zero-initialized data that follows them), computed once: from its ELF program headers on
 /// Linux ([`auxv_executable_ranges`]), its Mach-O load commands on macOS. A fast test before
@@ -1026,14 +1031,12 @@ fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
 pub(crate) fn in_executable(addr: usize) -> bool {
     static RANGES: slean_base::sync::OnceLock<Vec<(usize, usize)>> =
         slean_base::sync::OnceLock::new();
-    RANGES
-        .get_or_init(|| {
-            auxv_executable_ranges()
-                .or_else(pe_executable_ranges)
-                .unwrap_or_else(mach_o_executable_ranges)
-        })
-        .iter()
-        .any(|&(start, end)| start <= addr && addr < end)
+    let ranges = RANGES.get_or_init(|| {
+        auxv_executable_ranges()
+            .or_else(pe_executable_ranges)
+            .unwrap_or_else(mach_o_executable_ranges)
+    });
+    in_segments(ranges, addr)
 }
 
 /// On Windows: the running executable's loaded PE image range via `GetModuleHandleW(NULL)` +
@@ -1069,48 +1072,49 @@ fn pe_executable_ranges() -> Option<Vec<(usize, usize)>> {
     None
 }
 
-/// Without `/proc` (macOS): the executable's segments from its Mach-O load commands (read through
-/// a cache: only the header's pages), slid to where its `__TEXT` landed (`dladdr` once, on a
-/// function of slean-ir's own); `__PAGEZERO`, which maps nothing, left out. Empty elsewhere, or
-/// when the file cannot be read, and `dladdr` decides.
+/// Without `/proc` (macOS): the executable's segments ([`file_segments`]). Empty elsewhere, and `dladdr`
+/// decides.
 fn mach_o_executable_ranges() -> Vec<(usize, usize)> {
     #[cfg(target_vendor = "apple")]
     {
-        use object::read::{Object, ObjectSegment};
-        let Some((_, base)) = object_of(lookup_symbol as *const c_void) else {
-            return Vec::new();
-        };
-        let Some(file) = std::env::current_exe()
-            .ok()
-            .and_then(|p| std::fs::File::open(p).ok())
-        else {
-            return Vec::new();
-        };
-        let cache = object::read::ReadCache::new(file);
-        let Ok(exe) = object::File::parse(&cache) else {
-            return Vec::new();
-        };
-        let segments: Vec<_> = exe
-            .segments()
-            .filter(|s| s.size() > 0 && s.name().ok().flatten() != Some("__PAGEZERO"))
-            .collect();
-        let Some(text) = segments
-            .iter()
-            .find(|s| s.file_range().0 == 0 && s.file_range().1 > 0)
-        else {
-            return Vec::new();
-        };
-        let slide = base.wrapping_sub(text.address() as usize);
-        return segments
-            .iter()
-            .map(|s| {
-                let start = (s.address() as usize).wrapping_add(slide);
-                (start, start + s.size() as usize)
-            })
-            .collect();
+        unsafe extern "C" {
+            /// The executable's Mach-O header, where it is loaded (`crt_externs.h`).
+            fn _NSGetMachExecuteHeader() -> *const c_void;
+        }
+        // SAFETY: it takes nothing and returns the address the executable is loaded at.
+        let base = unsafe { _NSGetMachExecuteHeader() } as usize;
+        return std::env::current_exe().map_or_else(|_| Vec::new(), |f| file_segments(&f, base));
     }
     #[allow(unreachable_code)]
     Vec::new()
+}
+
+/// The segments of the object file `file` loaded at `base`, from its load commands (read through a cache:
+/// only the header's pages), slid to where the one that holds them landed; `__PAGEZERO`, which maps nothing,
+/// left out. Empty when it is no file with such a segment.
+fn file_segments(file: &Path, base: usize) -> Vec<(usize, usize)> {
+    use object::read::{Object, ObjectSegment};
+    let Ok(file) = std::fs::File::open(file) else {
+        return Vec::new();
+    };
+    let cache = object::read::ReadCache::new(file);
+    let Ok(file) = object::File::parse(&cache) else {
+        return Vec::new();
+    };
+    let segments: Vec<_> = file
+        .segments()
+        .filter(|s| s.size() > 0 && s.name().ok().flatten() != Some("__PAGEZERO"))
+        .collect();
+    let first = |s: &&object::Segment<'_, '_, _>| s.file_range().0 == 0 && s.file_range().1 > 0;
+    let Some(first) = segments.iter().find(first) else {
+        return Vec::new();
+    };
+    let slide = base.wrapping_sub(first.address() as usize);
+    let slid = segments.iter().map(|s| {
+        let start = (s.address() as usize).wrapping_add(slide);
+        (start, start + s.size() as usize)
+    });
+    slid.collect()
 }
 
 /// The executable's loaded segments on Linux: its program headers, read from the file, slid by
@@ -1988,6 +1992,8 @@ mod native_tests {
 
 #[cfg(test)]
 mod executable_tests {
+    use std::ffi::c_void;
+
     /// spec 003 FR14 (gap 6): the executable's segments come from its program headers, slid by
     /// where its `PT_PHDR` was loaded; zero-initialized data (`p_memsz` past `p_filesz`) is
     /// included, and a file that is not a 64-bit little-endian ELF gives none.
@@ -2022,6 +2028,38 @@ mod executable_tests {
         let mut not_elf = header;
         not_elf[0] = 0;
         assert_eq!(super::elf_load_ranges(base + 64, &not_elf, &phdrs), None);
+    }
+
+    /// spec 015 FR74: an object's segments, by its mappings and by its file, say of an address what `dladdr`
+    /// does, which scans the whole symbol table: for the program, and for a library.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn an_object_s_segments_are_where_dladdr_finds_it() {
+        let base = |p: *const c_void| super::object_of(p).map(|(_, base)| base);
+        let own = super::lookup_native as *const () as *const c_void;
+        let on_the_heap = Box::new(1);
+        let mut addresses = vec![
+            own,
+            &raw const super::MAPPINGS as *const c_void,
+            &raw const *on_the_heap as *const c_void,
+            &raw const on_the_heap as *const c_void,
+        ];
+        let names = [
+            "memcpy", "malloc", "strlen", "environ", "stdout", "dladdr", "lgamma",
+        ];
+        addresses.extend(names.map(|name| super::lookup_symbol(name) as *const c_void));
+        for object in [own, super::lookup_symbol("strlen")] {
+            let (file, its) = super::object_of(object).expect("a loaded object");
+            for segments in [
+                super::segments_with(object),
+                super::file_segments(&file, its),
+            ] {
+                for &p in &addresses {
+                    let has = super::in_segments(&segments, p as usize);
+                    assert_eq!(has, base(p) == Some(its), "{p:?} in {}", file.display());
+                }
+            }
+        }
     }
 
     /// spec 003 FR14 (gap 6): this process's own code is in its executable, the C library's is
