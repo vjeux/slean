@@ -320,6 +320,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         println!(
             "{:<12} {}",
+            "ir-ownership",
+            "The unproved ownership checker on the IR slean lowers for Init, and on known bugs"
+        );
+        println!(
+            "{:<12} {}",
             "soundness-fuzz",
             "Continuous adversarial differential fuzz generators (speculation, codec, MData, univ)"
         );
@@ -332,6 +337,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.allow_other_reference,
             a.jobs,
             &a.filter,
+        );
+    }
+    if a.corpus == "ir-ownership" {
+        return crate::soundness_corpus::run_ir_ownership(
+            a.reference.as_deref(),
+            a.allow_other_reference,
         );
     }
     if a.corpus == "soundness-fuzz" {

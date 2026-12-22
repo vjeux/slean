@@ -1,0 +1,1 @@
+fn exe f 1 1 o obj obj notes 0 0 0 0 0 0 0 whole calls 0 body 3 inc 1 1 1 0 dec 1 1 1 0 let 2 u8 isshared 1 case 2 u8 2 alt Bool.false 0 0 0 0 1 set 1 0 _ ret 1 alt Bool.true 1 0 0 0 0 ret 1
