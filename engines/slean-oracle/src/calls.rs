@@ -309,10 +309,18 @@ fn call(
         *n += 1;
         (first, from) = match reader.open {
             Some(c) => {
-                if let Some(said) = reader.side.calls.get_mut(&(f, c)) {
+                if let Some(said) = reader.side.calls.get_mut(&(f.clone(), c)) {
                     said.1 = ended;
                 }
-                if *n < ENDS { (i, c + 1) } else { (i + 1, 0) }
+                if *n < ENDS {
+                    (i, c + 1)
+                } else {
+                    let why = format!(
+                        "given up after {ENDS} calls that ended the process or gave no answer"
+                    );
+                    reader.side.left_out.insert(f, why);
+                    (i + 1, 0)
+                }
             }
             // Between two calls: the arguments of the next, or the function itself, ended it.
             None => {
@@ -326,6 +334,9 @@ fn call(
         }
     }
 }
+
+/// The last line of a side kept as text: without it, the text was cut short.
+const WHOLE: &str = "whole";
 
 /// A side as text, for keeping stock Lean's.
 fn to_text(side: &Side) -> String {
@@ -342,12 +353,14 @@ fn to_text(side: &Side) -> String {
     for (f, why) in &side.left_out {
         out.push_str(&format!("out\t0\t{f}\t{why}\t\n"));
     }
-    out
+    out + WHOLE + "\n"
 }
 
+/// The side that [`to_text`] wrote; none if the text is not all of it.
 fn of_text(text: &str) -> Option<Side> {
     let mut side = Side::default();
-    for l in text.lines() {
+    let lines = text.strip_suffix(&format!("{WHOLE}\n"))?;
+    for l in lines.lines() {
         let mut parts = l.splitn(5, '\t');
         let (kind, c, f) = (parts.next()?, parts.next()?, parts.next()?.to_string());
         let (args, answer) = (parts.next()?.to_string(), parts.next()?);
@@ -367,33 +380,74 @@ fn of_text(text: &str) -> Option<Side> {
     Some(side)
 }
 
-/// Marks what `again`, the same side asked a second time, says otherwise than `side`; whether there is any.
+/// Marks the calls that `again`, the same side asked a second time, answers otherwise than `side` or makes with
+/// other arguments; whether there is any. A process that ended or gave no answer the second time says nothing
+/// against the first answer: the machine may have been busy.
 fn varying(side: &mut Side, again: &Side) -> bool {
     let mut any = false;
-    for (call, (_, said)) in &mut side.calls {
-        let second = again.calls.get(call).map(|(_, s)| s);
-        if matches!(said, Said::Answer(_)) && second.is_some_and(|s| s != said) {
-            *said = Said::Varies;
+    for (call, first) in &mut side.calls {
+        let second = again.calls.get(call);
+        let second = second.filter(|(_, said)| matches!(said, Said::Answer(_)));
+        if matches!(first.1, Said::Answer(_)) && second.is_some_and(|s| s != first) {
+            first.1 = Said::Varies;
             any = true;
         }
     }
     any
 }
 
-/// What slean said in two runs of the same calls: a wrong answer of the first counts, whatever the second says;
-/// a process that ended or gave no answer may have had too little of the machine.
+/// What slean said in two runs of the same calls: a wrong answer of the first, or one to other arguments, counts,
+/// whatever the second says; a process that ended or gave no answer may have had too little of the machine.
 fn first_wrong(stock: &Side, first: Side, mut second: Side) -> Side {
-    for (call, (args, said)) in first.calls {
-        let right = stock.calls.get(&call).map(|(_, s)| s) == Some(&said);
-        if matches!(said, Said::Answer(_)) && !right {
-            second.calls.insert(call, (args, said));
+    for (call, said) in first.calls {
+        if matches!(said.1, Said::Answer(_)) && stock.calls.get(&call) != Some(&said) {
+            second.calls.insert(call, said);
         }
     }
     second
 }
 
+/// What stock Lean's side says of the functions of a run.
+#[derive(Default)]
+struct Count {
+    /// Those it answers at least one call of.
+    called: BTreeSet<String>,
+    /// Why it answers none of the others' calls.
+    left_out: BTreeMap<String, String>,
+    /// How many calls it answers, and how many not or not twice the same.
+    answered: usize,
+    unanswered: usize,
+}
+
+impl Count {
+    /// Counts what `stock` says of `names` (again for each type: a function called for one is called).
+    fn add(&mut self, names: &[String], stock: &Side) {
+        let mut tried = BTreeSet::new();
+        for ((f, _), (_, said)) in &stock.calls {
+            tried.insert(f);
+            if matches!(said, Said::Answer(_)) {
+                self.answered += 1;
+                self.called.insert(f.clone());
+            } else {
+                self.unanswered += 1;
+            }
+        }
+        for f in names {
+            let why = match stock.left_out.get(f) {
+                Some(why) => why,
+                None if tried.contains(f) => {
+                    "stock Lean answers none of its calls, or not twice the same"
+                }
+                None => "the program says nothing of it",
+            };
+            self.left_out.insert(f.clone(), why.to_string());
+        }
+        self.left_out.retain(|f, _| !self.called.contains(f));
+    }
+}
+
 /// How the sides differ, by function: a text for each call that stock Lean answers and slean does not
-/// answer the same.
+/// answer the same, one it never made among them, whatever the reason.
 fn differences(stock: &Side, slean: &Side) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for ((f, c), (args, said)) in &stock.calls {
@@ -405,11 +459,13 @@ fn differences(stock: &Side, slean: &Side) -> BTreeMap<String, Vec<String>> {
             Some((_, Said::Ended)) => "slean: the process ended".to_string(),
             Some((_, Said::Silent)) => "slean: no answer".to_string(),
             Some((_, Said::Varies)) => "slean: another answer each time".to_string(),
-            None => match slean.left_out.get(f) {
-                Some(why) => format!("slean: not called: {why}"),
-                // Not made after [`ENDS`] others that ended the process: those are listed.
-                None => continue,
-            },
+            None => {
+                let why = slean.left_out.get(f).map(String::as_str);
+                format!(
+                    "slean: not called: {}",
+                    why.unwrap_or("it says nothing of it")
+                )
+            }
         };
         out.entry(f.clone())
             .or_default()
@@ -563,6 +619,13 @@ pub fn check(
     opts: &Options,
 ) -> Result<String, String> {
     let started = Instant::now();
+    // (stock Lean in slean's place agrees with itself; `Reference::locate` keeps slean out of stock's)
+    if !slean.traces {
+        return Err(format!(
+            "{} is not slean (it does not know --slean-version): nothing was compared",
+            slean.bin.display()
+        ));
+    }
     let known = parse_list(LIST)?;
     let allowed = &known.differ;
     let dir = work.join("calls");
@@ -615,7 +678,10 @@ pub fn check(
         // (its own names: another run may be in the same directory)
         let stem = |side: &str| format!("{ty}-{id}-{side}");
         let keep = |s: &Side| {
-            std::fs::write(&kept, to_text(s)).map_err(|e| format!("{}: {e}", kept.display()))
+            let part = kept.with_extension(std::process::id().to_string());
+            std::fs::write(&part, to_text(s))
+                .and_then(|()| std::fs::rename(&part, &kept))
+                .map_err(|e| format!("{}: {e}", kept.display()))
         };
         let index = |f: &str| names.iter().position(|n| n == f);
         let unanswered = |s: &Side| -> BTreeSet<(usize, usize)> {
@@ -677,28 +743,25 @@ pub fn check(
                 eprintln!("  calls: differs: {f} [{ty}]");
             }
         }
-        Ok::<_, String>((ty.to_string(), stock, ours))
+        Ok::<_, String>((ty.to_string(), names, stock, ours))
     });
 
-    let (mut called, mut answered, mut unanswered) = (BTreeSet::new(), 0, 0);
-    let mut left_out: BTreeMap<String, String> = BTreeMap::new();
+    let mut count = Count::default();
     let mut wrong: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for side in sides {
-        let (ty, stock, ours) = side?;
-        for ((f, _), (_, said)) in &stock.calls {
-            called.insert(f.clone());
-            match said {
-                Said::Answer(_) => answered += 1,
-                _ => unanswered += 1,
-            }
-        }
-        left_out.extend(stock.left_out.clone());
+        let (ty, names, stock, ours) = side?;
+        count.add(names, &stock);
         for (f, texts) in differences(&stock, &ours) {
             let texts = texts.into_iter().map(|t| format!("[{ty}] {t}"));
             wrong.entry(f).or_default().extend(texts);
         }
     }
-    left_out.retain(|f, _| !called.contains(f));
+    let Count {
+        called,
+        left_out,
+        answered,
+        unanswered,
+    } = count;
     let compared = format!(
         "calls: {} of {} definitions of {} called, {answered} answers compared, {unanswered} calls stock Lean does \
          not answer or not twice the same; {} functions differ, {} of them listed; {} s",
@@ -712,6 +775,9 @@ pub fn check(
             .count(),
         started.elapsed().as_secs(),
     );
+    if answered == 0 {
+        return Err(format!("{compared}: nothing was compared"));
+    }
     let mut text = Vec::new();
     let unlisted = wrong
         .iter()
@@ -768,6 +834,7 @@ pub fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     const STOCK: &str = "= 0\tA.f\n> 0\tA.f #0 (1)\n< 0\t2\n> 1\tA.f #1 (2)\n< 1\t3\n= 1\tA.g\n! 1\tno value: B\n= 2\tA.h\n> 0\tA.h #0 (9)\n";
 
@@ -830,12 +897,79 @@ mod tests {
         assert!(found(&out)[0].contains("not called: no code"));
     }
 
-    /// spec 040 FR103: what is kept of stock Lean's side is what it said.
+    /// spec 040 FR103: a call that stock Lean answers and slean never makes is a difference: one call, every call of
+    /// a function, or all there are.
+    #[test]
+    fn a_call_never_made_is_a_difference() {
+        let stock = side(STOCK);
+        let missing = |ours: &Side| -> Vec<(String, usize)> {
+            let of = |(f, texts): (String, Vec<String>)| {
+                assert!(
+                    texts
+                        .iter()
+                        .all(|t| t.contains("slean: not called: it says nothing"))
+                );
+                (f, texts.len())
+            };
+            differences(&stock, ours).into_iter().map(of).collect()
+        };
+        let one = "> 1\tA.f #1 (2)\n< 1\t3\n";
+        assert_eq!(
+            missing(&side(&STOCK.replace(one, ""))),
+            [("A.f".to_string(), 1)]
+        );
+        let both = STOCK.find("= 1\tA.g").unwrap();
+        assert_eq!(missing(&side(&STOCK[both..])), [("A.f".to_string(), 2)]);
+        assert_eq!(missing(&Side::default()), [("A.f".to_string(), 2)]);
+    }
+
+    /// spec 040 FR103: what is kept of stock Lean's side is what it said; a text cut short, or empty, is no side.
     #[test]
     fn a_kept_side_is_the_side() {
         let mut stock = side(STOCK);
         stock.calls.get_mut(&("A.f".to_string(), 1)).unwrap().1 = Said::Silent;
-        assert_eq!(of_text(&to_text(&stock)), Some(stock));
+        let kept = to_text(&stock);
+        assert_eq!(of_text(&kept), Some(stock));
+        for (at, _) in kept.char_indices() {
+            assert_eq!(of_text(&kept[..at]), None, "cut at {at}");
+        }
+        assert_eq!(of_text(&to_text(&Side::default())), Some(Side::default()));
+    }
+
+    /// spec 040 FR103: a function counts as called when stock Lean answers one of its calls; each other one has a
+    /// reason.
+    #[test]
+    fn a_function_without_an_answer_is_not_called() {
+        let mut stock = side(STOCK);
+        stock
+            .calls
+            .insert(("A.i".into(), 0), ("A.i #0".into(), Said::Ended));
+        stock
+            .left_out
+            .insert("A.i".into(), "no way to show: T".into());
+        let names = ["A.f", "A.g", "A.h", "A.i", "A.j"].map(str::to_string);
+        let mut count = Count::default();
+        count.add(&names, &stock);
+        assert_eq!(count.called, BTreeSet::from(["A.f".to_string()]));
+        assert_eq!((count.answered, count.unanswered), (2, 2));
+        let whys: Vec<(&str, &str)> = (count.left_out.iter())
+            .map(|(f, w)| (f.as_str(), w.as_str()))
+            .collect();
+        assert_eq!(
+            whys,
+            [
+                ("A.g", "no value: B"),
+                (
+                    "A.h",
+                    "stock Lean answers none of its calls, or not twice the same"
+                ),
+                ("A.i", "no way to show: T"),
+                ("A.j", "the program says nothing of it"),
+            ]
+        );
+        // For another type it is called.
+        count.add(&names[1..2], &side("= 0\tA.g\n> 0\tA.g #0\n< 0\t1\n"));
+        assert!(count.called.contains("A.g") && !count.left_out.contains_key("A.g"));
     }
 
     /// spec 040 FR103: what stock Lean itself says otherwise the next time is not compared.
@@ -850,6 +984,27 @@ mod tests {
         assert_eq!(stock.calls[&("A.f".to_string(), 1)].1, Said::Varies);
         assert!(differences(&stock, &side(&STOCK.replace("< 1\t3", "< 1\t5"))).is_empty());
         assert_eq!(of_text(&to_text(&stock)), Some(stock));
+        // Other arguments vary too.
+        let mut stock = side(STOCK);
+        assert!(varying(
+            &mut stock,
+            &side(&STOCK.replace("#1 (2)", "#1 (7)"))
+        ));
+    }
+
+    /// spec 040 FR103: stock Lean's answer stands when its process ends the second time or gives no answer in
+    /// time, so slean's wrong one counts.
+    #[test]
+    fn a_late_second_answer_does_not_excuse_a_wrong_one() {
+        let mut stock = side(STOCK);
+        let ended = side(&STOCK.replace("< 1\t3\n", ""));
+        let mut silent = ended.clone();
+        silent.calls.get_mut(&("A.f".to_string(), 1)).unwrap().1 = Said::Silent;
+        for again in [ended, silent, Side::default()] {
+            assert!(!varying(&mut stock, &again));
+        }
+        let wrong = side(&STOCK.replace("< 1\t3", "< 1\t4"));
+        assert_eq!(differences(&stock, &wrong).len(), 1);
     }
 
     /// spec 040 FR103: a wrong answer counts though the next one is right, and a process that ended does not when
@@ -867,6 +1022,8 @@ mod tests {
         assert_eq!(counted(ended.clone(), side(STOCK)), 0);
         assert_eq!(counted(ended.clone(), ended.clone()), 1);
         assert_eq!(counted(ended, wrong), 1);
+        let other_args = side(&STOCK.replace("#1 (2)", "#1 (7)"));
+        assert_eq!(counted(other_args, side(STOCK)), 1);
     }
 
     /// spec 040 FR103: a run says why functions were left out, the most frequent reason first, and how many
@@ -936,6 +1093,43 @@ mod tests {
         );
     }
 
+    /// spec 040 FR103: a `lean` that is not slean's is refused in slean's place, before anything runs: stock
+    /// Lean compared with itself finds no difference.
+    #[test]
+    fn stock_lean_in_sleans_place_is_refused() {
+        let key = || KeyBuilder::new("test").finish();
+        let slean = |traces| Slean {
+            bin: PathBuf::from("/no/such/bin/lean"),
+            id: key(),
+            bin_id: key(),
+            env: vec![],
+            lake: None,
+            traces,
+        };
+        let reference = Reference {
+            dir: PathBuf::from("/no/such"),
+            version: String::new(),
+            githash: String::new(),
+        };
+        let work = std::env::temp_dir().join(format!("slean-calls-itself-{}", std::process::id()));
+        let opts = Options {
+            modules: "Init".into(),
+            filter: String::new(),
+            types: vec!["Nat".into()],
+            calls: 1,
+            seed: 0,
+            jobs: 1,
+            rerun: false,
+            whole: false,
+        };
+        let said = |traces| check(&reference, &slean(traces), &work, &opts).unwrap_err();
+        assert!(said(false).contains("is not slean"), "{}", said(false));
+        assert!(!work.exists());
+        // (positive control: slean's own gets past it, to a program that is not there)
+        assert!(!said(true).contains("is not slean"), "{}", said(true));
+        let _ = std::fs::remove_dir_all(&work);
+    }
+
     /// spec 040 FR103: the program starts again after a call that ends it, at the next one; a function
     /// whose calls end it [`ENDS`] times is left, and the calls to skip are given to it.
     #[test]
@@ -985,6 +1179,8 @@ printf '= 2\th\n> 0\th\n< 0\tok\n.\n'"#;
             [(0, Said::Ended), (1, Said::Ended), (2, Said::Ended)]
         );
         assert_eq!(of("h"), [(0, answer("ok"))]);
+        assert_eq!(s.left_out.keys().collect::<Vec<_>>(), ["g"]);
+        assert!(s.left_out["g"].starts_with("given up after 3 calls"));
         assert_eq!(s.calls[&("f".to_string(), 0)].0, "f 0 0 7,2 1,");
     }
 }
