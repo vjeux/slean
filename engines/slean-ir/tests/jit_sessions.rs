@@ -67,6 +67,9 @@ impl Env for Decls {
                 .clone(),
         )
     }
+    fn stock_links(&self, _: &Name) -> bool {
+        true
+    }
     fn symbol_stem(&self, f: &Name) -> String {
         f.mangle("l_")
     }

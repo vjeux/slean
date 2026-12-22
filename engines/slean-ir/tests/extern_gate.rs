@@ -1,15 +1,14 @@
-//! spec 003 FR14 (gap 6): IR read from a file names its `@[extern]` C functions, and compiled code
-//! calls such a function directly only when slean's executable, a library slean-ir opened or the
-//! user named, or the math functions of Lean's own `Float` externs define it: never another
-//! function of the C library.
+//! spec 003 FR14 (gap 6), spec 015 FR79: IR read from a file names its `@[extern]` C functions, and
+//! compiled code calls such a function only for a declaration of Lean's own library.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 /// spec 003 FR14 (gap 6): an extern naming the C library's `getpid` (any of its functions would
 /// do: `system`, `execve`) is not called by the JIT, which ran it directly until Dec 12; its
-/// call fails as the interpreter's does, the declaration having no native implementation. An
-/// extern naming `sqrt`, as `Float.sqrt` does, is still called.
+/// call fails as the interpreter's does, the declaration having no native implementation. So does
+/// that of an extern naming `sqrt`, a function Lean's `Float.sqrt` names, as in stock Lean (spec 015
+/// FR79); `Float.sqrt` itself runs.
 #[test]
 fn an_extern_naming_a_c_library_function_is_refused() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -25,12 +24,17 @@ fn an_extern_naming_a_c_library_function_is_refused() {
          IO.println (Evil.pid args.length.toUInt32)\n",
     );
     write(
-        "Math.lean",
-        "@[extern \"sqrt\"] opaque Math.root : Float → Float\n\
+        "Root.lean",
+        "@[extern \"sqrt\"] opaque Root.of : Float → Float\n\
          def main (args : List String) : IO Unit :=\n  \
-         IO.println (Math.root (16.0 + args.length.toFloat))\n",
+         IO.println (Root.of (16.0 + args.length.toFloat))\n",
     );
-    for m in ["Evil", "Math"] {
+    write(
+        "Math.lean",
+        "def main (args : List String) : IO Unit :=\n  \
+         IO.println (Float.sqrt (16.0 + args.length.toFloat))\n",
+    );
+    for m in ["Evil", "Root", "Math"] {
         let out = Command::new(sysroot.join("bin").join("lean"))
             .arg("-o")
             .arg(dir.join(format!("{m}.olean")))
@@ -54,17 +58,17 @@ fn an_extern_naming_a_c_library_function_is_refused() {
             .output()
             .unwrap()
     };
-    let evil = run("Evil");
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&evil.stdout),
-        String::from_utf8_lossy(&evil.stderr)
-    );
-    assert!(!evil.status.success(), "getpid was called: {text}");
-    assert!(
-        text.contains("Could not find native implementation of external declaration 'Evil.pid'"),
-        "{text}"
-    );
+    for (m, f) in [("Evil", "Evil.pid"), ("Root", "Root.of")] {
+        let ran = run(m);
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        assert!(!ran.status.success(), "the C function was called: {text}");
+        let error = format!("Could not find native implementation of external declaration '{f}'");
+        assert!(text.contains(&error), "{text}");
+    }
     let math = run("Math");
     assert!(
         math.status.success(),
