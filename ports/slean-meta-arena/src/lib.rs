@@ -17,7 +17,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-mod assign;
+pub mod assign;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
