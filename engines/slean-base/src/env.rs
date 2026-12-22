@@ -150,6 +150,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "declared-here",
+        "Each name that the module being elaborated declares itself and the environment's index of modules gives an import too (spec 015 FR88).",
+    ),
+    e(
         "deferred-entries",
         "Each time a pack-held module's deferred entries of an extension (spec 017 FR59) are built whole, not one entry alone: how many, and their row of the pack.",
     ),

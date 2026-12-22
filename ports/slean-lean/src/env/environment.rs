@@ -2003,7 +2003,21 @@ pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     if slean_record::import_reads::on() {
         slean_record::import_reads::record_imported(keyed::name_fp(n), ConstPart::Exists);
     }
-    base_get(env).const2_mod_idx().get(n).cloned()
+    let idx = base_get(env).const2_mod_idx().get(n).cloned();
+    if idx.is_some() && slean_base::log("declared-here").is_some() {
+        let here = async_consts_find(async_consts(env), n).is_some()
+            || base_get(env)
+                .constants_unrecorded()
+                .local()
+                .find(n)
+                .is_some();
+        if here {
+            let main = main_module(env);
+            let text = |x: &Name| crate::env::module_data::name_string(x);
+            slean_base::logln!("declared-here", "{} {}", text(&main), text(n));
+        }
+    }
+    idx
 }
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]
