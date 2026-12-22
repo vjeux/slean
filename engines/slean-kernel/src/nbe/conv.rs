@@ -966,7 +966,10 @@ mod tests {
         // The inner domains differ: comparing them takes a step, and there is none.
         w.budget = 0;
         assert!(w.def_eq_binding(tv, sv).is_err());
-        assert!(w.scope.is_empty(), "the outer binder's local is closed");
+        assert!(
+            w.lctx.opened().is_empty(),
+            "the outer binder's local is closed"
+        );
     }
 
     /// spec 014 FR83: a closed `Nat.pow` or `Nat.shiftLeft` whose count Lean's kernel refuses is refused
