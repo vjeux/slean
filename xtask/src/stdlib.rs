@@ -673,12 +673,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !bad.is_empty() {
         return Err(bad.join("\n"));
     }
-    // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
-    link_tools(
-        &toolchain.join("bin"),
-        MULTICALL_TOOLS,
-        if cfg!(windows) { "lean.exe" } else { "lean" },
-    )?;
+    // Links to it: slean-rt's `IO.appPath` names the tool started. On Windows, copies of a program
+    // that starts it (spec 035 FR38).
+    let bin = toolchain.join("bin");
+    if cfg!(windows) {
+        place_starters(&bin, MULTICALL_TOOLS, &build_starter(&cargo, &root)?)?;
+    } else {
+        link_tools(&bin, MULTICALL_TOOLS, "lean")?;
+    }
     // spec 004 FR31: Lean's core. With --library-from-source, the library built again from its
     // sources by this toolchain, each module's `.slean` (a release's input); else the core as one
     // raw pack, from the user's cache, built once by this toolchain when the cache has none. With
@@ -1343,7 +1345,7 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
 }
 
 /// The toolchain's tools that the multi-call `lean` also is (spec 004 FR26), each a link to it in
-/// `bin` (slean-cli's `TOOLS`).
+/// `bin`, or on Windows a program that starts it (spec 035 FR38) (slean-cli's `TOOLS`).
 pub const MULTICALL_TOOLS: &[&str] = &[
     // CaDiCaL's command-line application, in place of the release's binary (spec 028 DEC-3).
     "cadical",
@@ -1363,18 +1365,49 @@ pub const MULTICALL_TOOLS: &[&str] = &[
 
 /// Makes each of `tools` in `bin` a link to `target` in the same directory (replacing whatever
 /// was there): a relative symbolic link, which keeps the executable's real path, where Lean finds
-/// its library, and which elan unpacks (only links that stay in their own directory), or with
-/// `hard` a hard link, whose own path `/proc/self/exe` gives.
+/// its library, and which elan unpacks (only links that stay in their own directory).
 pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String> {
     for tool in tools {
-        let name = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
-        let link = bin.join(&name);
-        if !cfg!(windows) && std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
+        let link = bin.join(tool);
+        if std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
             continue;
         }
         let _ = std::fs::remove_file(&link);
         crate::util::symlink_any(Path::new(target), &link)
             .map_err(|e| format!("{}: {e}", link.display()))?;
+    }
+    Ok(())
+}
+
+/// spec 035 FR38: the program a Windows toolchain's tools are copies of (slean-start), built for
+/// release whatever the toolchain's own profile.
+fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let target = root.join("target").join("slean-start");
+    let st = Command::new(cargo)
+        .current_dir(root)
+        .args(["build", "--release", "-p", "slean-start"])
+        .args(["--target", HOST_TARGET])
+        .env("CARGO_TARGET_DIR", &target)
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .status()
+        .map_err(|e| format!("{cargo}: {e}"))?;
+    if !st.success() {
+        return Err("cargo build -p slean-start failed".into());
+    }
+    Ok(target
+        .join(HOST_TARGET)
+        .join("release")
+        .join(format!("slean-start{}", std::env::consts::EXE_SUFFIX)))
+}
+
+/// spec 035 FR38: makes each of `tools` in `bin` a copy of `starter`. What was there goes first: an
+/// older build's link to `lean.exe` would be written through, over `lean.exe`.
+fn place_starters(bin: &Path, tools: &[&str], starter: &Path) -> Result<(), String> {
+    for tool in tools {
+        let to = bin.join(format!("{tool}{}", std::env::consts::EXE_SUFFIX));
+        let _ = std::fs::remove_file(&to);
+        std::fs::copy(starter, &to).map_err(|e| format!("{}: {e}", to.display()))?;
     }
     Ok(())
 }
@@ -2197,6 +2230,28 @@ mod tests {
             );
             assert_eq!(std::fs::read_to_string(&link).unwrap(), "binary");
         }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 035 FR38 (issue #29): a Windows toolchain's tools are files of their own, copies of the
+    /// starter, also where an older build left links to `lean.exe`, which stays as it was.
+    #[cfg(unix)]
+    #[test]
+    fn windows_tools_are_copies_of_the_starter() {
+        let tmp = std::env::temp_dir().join(format!("slean-starters-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("bin")).unwrap();
+        let (bin, starter) = (tmp.join("bin"), tmp.join("starter"));
+        std::fs::write(bin.join("lean"), "binary").unwrap();
+        std::fs::write(&starter, "starter").unwrap();
+        super::link_tools(&bin, super::MULTICALL_TOOLS, "lean").unwrap();
+        super::place_starters(&bin, super::MULTICALL_TOOLS, &starter).unwrap();
+        for tool in super::MULTICALL_TOOLS {
+            let p = bin.join(tool);
+            assert!(std::fs::symlink_metadata(&p).unwrap().is_file(), "{tool}");
+            assert_eq!(std::fs::read_to_string(&p).unwrap(), "starter", "{tool}");
+        }
+        assert_eq!(std::fs::read_to_string(bin.join("lean")).unwrap(), "binary");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

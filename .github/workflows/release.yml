@@ -156,6 +156,10 @@ jobs:
           llvm-objcopy --version
           llvm-strip --version
           zstd --version
+      # No other CI runs Windows programs (spec 035 FR38).
+      - if: runner.os == 'Windows'
+        name: Test the program behind the Windows tools
+        run: cargo test --release -p slean-start --target x86_64-pc-windows-gnullvm
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
       # version's tag (`target/lean4`).
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo'

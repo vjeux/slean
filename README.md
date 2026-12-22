@@ -32,6 +32,8 @@ Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.9.0 rele
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
 
+**Windows without administrator rights:** both ways fail for releases up to `1.9.0` (`os error 1314`). Turn on Developer Mode first (Settings → System → For developers), or use the workaround in [#29](https://github.com/vjeux/slean/issues/29).
+
 ### Supported platforms
 
 | Platform | elan target | Release build |

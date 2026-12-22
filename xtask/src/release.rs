@@ -1076,7 +1076,7 @@ fn build(args: &Args) -> Result<(), String> {
         "core_pack": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
-    check_tree(&stage, bundled_cc)?;
+    check_tree(&stage, platform, bundled_cc)?;
     let archive = out.join(tag.archive(platform));
     let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
         .parse()
@@ -1521,7 +1521,7 @@ fn walk_all(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String
 }
 
 /// spec 035 FR3, FR4: a toolchain directory as an archive carries it.
-fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
+fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), String> {
     let mut all = Vec::new();
     walk_all(dir, Path::new(""), &mut all)?;
     for rel in &all {
@@ -1529,14 +1529,22 @@ fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
             return Err(format!("{}: a name elan refuses", rel.display()));
         }
         let p = dir.join(rel);
-        if let Ok(t) = std::fs::read_link(&p)
-            && !symlink_is_contained(&t)
-        {
-            return Err(format!(
-                "{}: a symlink to {} leaves its directory (spec 035 FR3)",
-                rel.display(),
-                t.display()
-            ));
+        if let Ok(t) = std::fs::read_link(&p) {
+            if platform == Platform::Windows {
+                return Err(format!(
+                    "{}: a symlink to {} in a Windows archive, which a standard user can neither \
+                     install with elan nor unpack (os error 1314; spec 035 FR38)",
+                    rel.display(),
+                    t.display()
+                ));
+            }
+            if !symlink_is_contained(&t) {
+                return Err(format!(
+                    "{}: a symlink to {} leaves its directory (spec 035 FR3)",
+                    rel.display(),
+                    t.display()
+                ));
+            }
         }
     }
     let exe_ok = |m: &std::fs::Metadata| {
@@ -2192,6 +2200,7 @@ fn check_unpacked_with(
     // field: as its Lean version and platform did then).
     check_tree(
         dir,
+        platform,
         m["bundled_cc"]
             .as_bool()
             .unwrap_or_else(|| bundles_c_compiler(&tag.lean, platform)),
@@ -5454,29 +5463,53 @@ mod tests {
         ] {
             std::fs::write(stage.join(f), "x").unwrap();
         }
-        check_tree(&stage, true).unwrap();
+        check_tree(&stage, Platform::Linux, true).unwrap();
         // spec 035 FR4, DEC-9: a release that bundles no C compiler needs only leantar and leanmake.
-        check_tree(&stage, false).unwrap();
+        check_tree(&stage, Platform::Linux, false).unwrap();
         std::fs::remove_file(stage.join("bin/clang")).unwrap();
-        check_tree(&stage, false).unwrap();
-        assert!(check_tree(&stage, true).is_err(), "no bundled clang");
+        check_tree(&stage, Platform::Linux, false).unwrap();
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "no bundled clang"
+        );
         exec(stage.join("bin/clang"));
         let relink = |to: &str| {
             std::fs::remove_file(stage.join("bin/lake")).unwrap();
             std::os::unix::fs::symlink(to, stage.join("bin/lake")).unwrap();
         };
         relink("../lean");
-        assert!(check_tree(&stage, true).is_err(), "a link leaving bin");
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "a link leaving bin"
+        );
         relink("missing");
-        assert!(check_tree(&stage, true).is_err(), "a dangling link");
+        assert!(
+            check_tree(&stage, Platform::Linux, true).is_err(),
+            "a dangling link"
+        );
         std::fs::write(stage.join("bin/plain"), "x").unwrap();
         relink("plain");
         assert!(
-            check_tree(&stage, true).is_err(),
+            check_tree(&stage, Platform::Linux, true).is_err(),
             "a link to a file that is not executable"
         );
         relink("lean");
-        check_tree(&stage, true).unwrap();
+        check_tree(&stage, Platform::Linux, true).unwrap();
+        // spec 035 FR38 (issue #29): links are for Linux and macOS. A Windows archive's tools are
+        // files, and no other link passes either.
+        let refused = |what: &str| {
+            let e = check_tree(&stage, Platform::Windows, true).unwrap_err();
+            assert!(e.contains(what) && e.contains("os error 1314"), "{e}");
+        };
+        refused("a symlink to lean in a Windows archive");
+        for t in SLEAN_BINARIES.iter().filter(|t| **t != "lean") {
+            std::fs::remove_file(stage.join("bin").join(t)).unwrap();
+            exec(stage.join("bin").join(t));
+        }
+        check_tree(&stage, Platform::Windows, true).unwrap();
+        std::os::unix::fs::symlink("Init.olean", stage.join("lib/lean/Other.olean")).unwrap();
+        refused("lib/lean/Other.olean: a symlink to Init.olean");
+        check_tree(&stage, Platform::Linux, true).unwrap();
         let _ = std::fs::remove_dir_all(d);
     }
 
