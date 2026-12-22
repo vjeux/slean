@@ -234,7 +234,6 @@ pub fn run(
         &crate::deferred::parse(crate::differences::LIST),
         corpus.name(),
         &mut results,
-        &mut notes,
     );
     ctx.save_file_hashes()?;
     Ok(Report {
