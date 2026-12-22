@@ -274,7 +274,7 @@ impl RetKind {
                 let t = c.tokens();
                 quote!(r as #t)
             }
-            RetKind::Object => quote!(::lean_obj::ffi::into_raw(r)),
+            RetKind::Object => quote!(::lean_obj::ffi::into_raw(::lean_obj::states::result(r))),
             RetKind::Eio(v) => {
                 let map = match v {
                     EioValue::Unit => quote!(|_| ::lean_obj::Obj::boxed(0)),
@@ -284,7 +284,7 @@ impl RetKind {
                         let t = c.tokens();
                         quote!(|e| <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(e as #t))
                     }
-                    EioValue::Object => quote!(::lean_obj::Value::into_obj),
+                    EioValue::Object => quote!(::lean_obj::states::result),
                 };
                 quote!(::lean_obj::ffi::into_raw(::lean_obj::closure::est_out(
                     r.map(#map).map_err(::lean_obj::Value::into_obj)
@@ -907,7 +907,9 @@ fn call_body(
             let __slots = [#(#slots),*];
             let mut m = unsafe { <#h as ::lean_obj::monad::FromArgs>::from_args(&__slots) };
         });
-        quote!(#rust(&mut m, #(#rust_args),*))
+        // spec 003 FR27: in `grind`'s monads, what the function's own code passes around stays in
+        // slean's form.
+        quote!(::lean_obj::states::entered(&mut m, |m| #rust(m, #(#rust_args),*)))
     } else {
         if !slots.is_empty() {
             return Err(syn::Error::new_spanned(

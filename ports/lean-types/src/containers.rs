@@ -2,6 +2,7 @@
 //! lean-obj's checked core (no `unsafe`). The generated views refer to them as `crate::List<T>`,
 //! `crate::Option<T>`, `crate::Prod<A, B>` and `crate::Boxed<T>`.
 
+use lean_obj::states::{leave_fields, leaves};
 use lean_obj::{CtorMut, Kind, Lean, Obj, Value};
 use std::marker::PhantomData;
 
@@ -42,6 +43,12 @@ impl<T: Value> Kind for kinds::List<T> {
     }
     fn matches(o: &Obj) -> bool {
         o.unbox() == Some(0) || o.ctor().is_some_and(|c| c.tag() == 1 && c.has_shape(2, 0))
+    }
+    const CARRIES: bool = T::CARRIES;
+    fn for_lean(o: Obj) -> Obj {
+        let elements: Vec<T> = List::<T>::cast_ref(&o).iter().cloned().collect();
+        drop(o);
+        List::from_vec(elements.into_iter().map(T::for_lean).collect()).into_obj()
     }
 }
 
@@ -176,6 +183,13 @@ impl<T: Value> Kind for kinds::Option<T> {
     fn matches(o: &Obj) -> bool {
         o.unbox() == Some(0) || o.ctor().is_some_and(|c| c.tag() == 1 && c.has_shape(1, 0))
     }
+    const CARRIES: bool = T::CARRIES;
+    fn for_lean(o: Obj) -> Obj {
+        match o.unbox() {
+            Some(_) => o,
+            None => leave_fields(o, &[(0, leaves::<T>())]),
+        }
+    }
 }
 
 /// Constructors of [`Option`]; `view()` gives a Rust option of the borrowed value.
@@ -217,6 +231,10 @@ impl<A: Value, B: Value> Kind for kinds::Prod<A, B> {
     }
     fn matches(o: &Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+    }
+    const CARRIES: bool = A::CARRIES || B::CARRIES;
+    fn for_lean(o: Obj) -> Obj {
+        leave_fields(o, &[(0, leaves::<A>()), (1, leaves::<B>())])
     }
 }
 

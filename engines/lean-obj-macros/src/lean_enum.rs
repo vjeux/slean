@@ -471,6 +471,20 @@ fn inductive(
     let invalid_boxed = format!("{name}: invalid boxed constructor {{}}");
     let not_ctor = format!("{name}: not a constructor: {{:?}}");
     let bad_ctor = format!("{name}: constructor {{}} with {{}} fields");
+    let carries = opts.carries;
+    let leave = crate::lean_struct::leave_fn(carries || !gs.is_empty(), |o| {
+        let arms = ctors.iter().filter_map(|k| {
+            let (fields, _) = k.fields.as_ref()?;
+            let (tag, filled) = (k.tag, crate::lean_struct::leave_fields(o, fields));
+            Some(quote!(::core::option::Option::Some(#tag) => #filled,))
+        });
+        quote! {
+            match #o.ctor().map(|c| c.tag()) {
+                #(#arms)*
+                _ => #o,
+            }
+        }
+    });
     Ok(quote! {
         #[doc = #view_doc]
         #vis enum #view<'a, #(#gs),*> {
@@ -504,6 +518,8 @@ fn inductive(
                     }),
                 }
             }
+            const CARRIES: bool = #carries #(|| <#gs as ::lean_obj::Value>::CARRIES)*;
+            #leave
         }
 
         #alias_doc
