@@ -173,6 +173,24 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
 /// `libleanshared` (spec 035 FR10), whose generated `main` runs [`library_setup`] first.
 static SLEAN_BINARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The oracle's record of what ran (spec 040 FR3): with `SLEAN_INTERNAL_TRACE` naming a file, every
+/// invocation appends its arguments to it, whichever tool it is started as, before that tool runs.
+fn record_invocation() {
+    let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") else {
+        return;
+    };
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(trace);
+    if let Ok(mut f) = file {
+        let line: Vec<String> = std::env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let _ = writeln!(f, "{}", line.join(" "));
+    }
+}
+
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
     SLEAN_BINARY.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -220,6 +238,7 @@ pub fn main() {
     // spec 004 FR37: `bv_decide`'s in-process CaDiCaL search (spec 028 FR5), which slean-lean's
     // port calls through this registration rather than depending on CaDiCaL's C++ build.
     slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);
+    record_invocation();
     run_as_tool();
     slean_base::panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
@@ -232,19 +251,6 @@ pub fn main() {
     // spec 031 FR88: while recording, a task records into the frame of the query that spawned it.
     if slean_base::log("record").is_some() {
         carry_frames_to_tasks();
-    }
-    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(trace)
-        {
-            let line: Vec<String> = args
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            let _ = writeln!(f, "{}", line.join(" "));
-        }
     }
     if started_as_repl(&args) {
         let rest: Vec<String> = args[1..]
