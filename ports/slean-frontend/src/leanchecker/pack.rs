@@ -52,8 +52,10 @@ impl Package {
     pub(super) fn open(path: &Path) -> Result<Package, String> {
         let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
         let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let map = slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-        let pack = Pack::open(Arc::new(Mapped(map))).map_err(|x| e(&x))?;
+        let map = || Some(Arc::new(Mapped(slean_olean::archive::map_readonly(&raw)?)) as _);
+        let pack = slean_pack::raw::open_mapping(map)
+            .ok_or_else(|| e(&"cannot be mapped"))?
+            .map_err(|x| e(&x))?;
         let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
         let tt = TermTables::of(&pack).map_err(|x| e(&x))?;
         let modules = pack.modules().map_err(|x| e(&x))?;

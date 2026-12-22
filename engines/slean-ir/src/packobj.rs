@@ -54,10 +54,10 @@ impl PackSrc {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
         let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
         let open = || -> std::result::Result<PackSrc, String> {
-            let map =
-                slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
-            let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
-            let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+            let map = || Some(Arc::new(Mapped(slean_olean::archive::map_readonly(&raw)?)) as _);
+            let pack = slean_pack::raw::open_mapping(map)
+                .ok_or_else(|| e(&"cannot be mapped"))?
+                .map_err(|x| e(&x))?;
             let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
             Ok(PackSrc {
                 path: path.to_path_buf(),

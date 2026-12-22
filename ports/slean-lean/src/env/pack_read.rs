@@ -238,15 +238,16 @@ fn deferred_at(key: usize) -> Option<(DeferredPack, u32, Option<LArray<Obj>>)> {
 type DeferredPack = (Arc<Path>, Arc<Pack>);
 
 /// The pack for deferred builds, not the importing thread's (its build may be under way), opened
-/// once a thread (a compactor builds thousands of arrays).
-fn deferred_pack((path, pack): DeferredPack) -> Option<Rc<PackMat>> {
+/// once a thread (a compactor builds thousands of arrays). One that cannot be read ends the run:
+/// its entries taken for none, an imported module's declarations were unknown.
+fn deferred_pack((path, pack): DeferredPack) -> Rc<PackMat> {
     DEFERRED_OPEN.with(|o| {
         if let Some(p) = o.borrow().get(&pack.content_id) {
-            return Some(p.clone());
+            return p.clone();
         }
-        let p = Rc::new(PackMat::of(&path, pack, false).ok()?);
+        let p = Rc::new(PackMat::of(&path, pack, false).expect("an imported pack"));
         o.borrow_mut().insert(p.pack.content_id, p.clone());
-        Some(p)
+        p
     })
 }
 
@@ -266,8 +267,8 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
     if built.is_some() {
         return built;
     }
-    let held = deferred_pack(pack)?;
-    let built = outside_heartbeats(|| held.with(|b| b.value(row))).ok()?;
+    let held = deferred_pack(pack);
+    let built = outside_heartbeats(|| held.with(|b| b.value(row))).expect("an imported pack's row");
     built.mark_persistent();
     if !sharing {
         slean_base::logln!(
@@ -309,7 +310,7 @@ fn deferred_unbuilt(entries: &LArray<Obj>) -> Option<(Arc<Path>, Rc<PackMat>, u3
     if built.is_some() {
         return None;
     }
-    Some((pack.0.clone(), deferred_pack(pack)?, row))
+    Some((pack.0.clone(), deferred_pack(pack), row))
 }
 
 /// The value row of the entry named `name` among the deferred entries at row `row` of `b`'s pack (a
@@ -354,8 +355,8 @@ fn deferred_row(b: &mut Builder<'_>, row: u32, name: &Name) -> Result<Option<u32
 /// declarations), for a reader decoding it from the pack: the pack's path and content id, as the
 /// import found them (spec 015 FR64: a reader mapping the path again checks the id), and the
 /// entry's value row, found building no name ([`deferred_row`]). `None` when `entries` is not a
-/// deferred marker, its entries were built already (read them), or its pack cannot be read;
-/// `Some(None)` when no entry has the name.
+/// deferred marker or its entries were built already (read them); `Some(None)` when no entry has the
+/// name.
 pub fn find_deferred(
     entries: &LArray<Obj>,
     name: &Name,
@@ -796,10 +797,8 @@ impl PackMat {
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
         let pack = match Pack::open(mapping(path)?) {
             Ok(p) => p,
-            Err(slean_pack::raw::Error::Truncated(_)) => {
-                Pack::open(mapping_fresh(path)?).map_err(|e| fail(path, &e))?
-            }
-            Err(e) => return Err(fail(path, &e)),
+            // (Lake writes its records into a pack in place, its directory changing under a reader)
+            Err(_) => Pack::open(mapping_fresh(path)?).map_err(|e| fail(path, &e))?,
         };
         Self::of(path, Arc::new(pack), true)
     }

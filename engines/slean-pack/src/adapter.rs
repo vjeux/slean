@@ -1406,8 +1406,12 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
 /// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
 pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     let raw = crate::install::raw_path(path).ok()?;
-    let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::open(std::sync::Arc::new(map)).ok()
+    crate::raw::open_mapping(|| {
+        Some(std::sync::Arc::new(slean_olean::archive::map_readonly(
+            &raw,
+        )?))
+    })?
+    .ok()
 }
 
 /// Whether module row `row` of `pack` is the module with key `dotted`

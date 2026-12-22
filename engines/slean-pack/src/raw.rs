@@ -136,6 +136,21 @@ pub struct Pack {
     pub sections: Vec<SectionEntry>,
 }
 
+/// The pack in the file `map` maps, opened; `None` when it cannot be mapped. Lake writes its records
+/// into a module's pack in place ([`crate::lake_traces::fill_slot`]), the file growing and its
+/// directory changing under whoever reads it: a directory that does not fit the mapping made just
+/// before it was read is read again, from a new one (a pack has three such slots, each written a
+/// few times a build).
+pub fn open_mapping(mut map: impl FnMut() -> Option<Backing>) -> Option<Result<Pack, Error>> {
+    let mut tries = 0;
+    loop {
+        match Pack::open(map()?) {
+            Err(Error::Truncated(_) | Error::Directory(_)) if tries < 8 => tries += 1,
+            opened => return Some(opened),
+        }
+    }
+}
+
 impl Pack {
     /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
     #[inline]

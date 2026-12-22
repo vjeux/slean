@@ -976,6 +976,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// spec 017 FR60: a pack Lake fills while a reader opens it is opened: the reader's mapping ends
+    /// where the file did, and its directory, changed under it, names a section past that, so the
+    /// file is mapped again. A file that is no pack is not (positive control).
+    #[test]
+    fn a_pack_filled_while_it_is_opened_is_mapped_again() {
+        use crate::raw::{Backing, Error, Pack, open_mapping};
+        let d = std::env::temp_dir().join(format!("slean-pack-filled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("M.slean");
+        std::fs::write(&p, module_pack_bytes()).unwrap();
+        let map = || -> Backing {
+            std::sync::Arc::new(slean_olean::archive::map_readonly(&p).expect("mapped"))
+        };
+        let before = map();
+        let records = [("M.trace".to_string(), rec(&[b' '; 1 << 16], (5, 6)))];
+        fill_pack(&p, &records.into_iter().collect()).unwrap();
+        assert!(matches!(
+            Pack::open(before.clone()),
+            Err(Error::Truncated(_))
+        ));
+        let mut maps = vec![before];
+        let pack = open_mapping(|| Some(maps.pop().unwrap_or_else(map)))
+            .expect("mapped")
+            .expect("opened");
+        assert_eq!(pack.section(SectionKind::Str).unwrap().0, &[7u8; 100][..]);
+        let mut tries = 0;
+        let other = open_mapping(|| {
+            tries += 1;
+            Some(std::sync::Arc::new(vec![0u8; 200]))
+        });
+        assert!(matches!(other, Some(Err(Error::Header(_)))));
+        assert_eq!(tries, 1);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// spec 017 FR60, spec 031 FR117: a record is read from its module's own `.slean` when it has
     /// one, else from its package's CDN pack (under the package's name); written and cleared in
     /// the own `.slean` (removing a file Lake left); a module of no pack with a slot keeps Lake's
