@@ -7,6 +7,7 @@ use crate::abi;
 use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
+use slean_base::observe::{Event, Stamp};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -794,6 +795,48 @@ pub(crate) fn refused() -> Option<Owned> {
     crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
 }
 
+/// spec 031 FR106: what opening `name` in Lean's `mode` saw or did, `opened` being what came of it: a
+/// file read, by its stamp (the recorder judges whether that tells what the file holds); a path that
+/// names none; a file written. Of an open that failed otherwise nothing is known.
+fn saw_open(
+    seen: crate::observe::Outside,
+    name: &[u8],
+    mode: u8,
+    opened: &std::io::Result<std::fs::File>,
+) {
+    if !slean_base::observe::on() {
+        return seen.known();
+    }
+    match opened {
+        Ok(_) if mode != 0 => seen.is(|| Event::Mutate {
+            what: "write",
+            path: name,
+            changed: true,
+        }),
+        Ok(f) => {
+            // (the opened file's own metadata, `fstat`)
+            if let Ok(md) = f.metadata() {
+                seen.is(|| Event::Read {
+                    path: name,
+                    stamp: Some(Stamp::of(&md)),
+                });
+            }
+        }
+        Err(e) if mode == 0 && e.kind() == std::io::ErrorKind::NotFound => {
+            seen.is(|| Event::Read {
+                path: name,
+                stamp: None,
+            });
+        }
+        // (nothing where the file would be made)
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let path = std::str::from_utf8(name).ok();
+            saw_nothing_at(seen, path.and_then(parent_of));
+        }
+        Err(_) => {}
+    }
+}
+
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
 #[abi(frame)]
 pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
@@ -810,12 +853,14 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
     };
     let name = filename.str_bytes().unwrap_or_default();
     // spec 031 FR105: a file read by a lake worker's run.
-    if mode == 0 || mode == 3 {
-        crate::observe::open_read(name);
-    }
-    if mode != 0 {
-        crate::observe::outside();
-    }
+    let seen = if mode == 0 {
+        crate::observe::open_read(name)
+    } else {
+        if mode == 3 {
+            crate::observe::open_read(name).known();
+        }
+        crate::observe::outside()
+    };
     // `open` with `O_CLOEXEC` (std's), the flags of each mode: read; write, created or truncated;
     // write, created new; read and write; append, created
     let mut opts = std::fs::OpenOptions::new();
@@ -830,17 +875,19 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         crate::runs::effect_on(p.as_ref());
     }
     let opened = opts.open(p.as_ref());
-    #[cfg(unix)]
-    if slean_base::observe::on() {
-        // The opened file's own metadata (`fstat`).
-        let md = opened.as_ref().ok().and_then(|f| f.metadata().ok());
-        slean_base::observe::opened(name, mode, opened.is_ok(), md.as_ref());
-    }
     // spec 017 FR45: a file slean serves, the file system lacking it.
-    let opened = opened.or_else(|e| match e.kind() {
-        std::io::ErrorKind::NotFound if mode == 0 => virtual_open(name).unwrap_or(Err(e)),
-        _ => Err(e),
-    });
+    let served = match &opened {
+        Err(e) if mode == 0 && e.kind() == std::io::ErrorKind::NotFound => virtual_open(name),
+        _ => None,
+    };
+    let opened = match served {
+        // (`seen` says nothing: what it is served is no file's)
+        Some(file) => file,
+        None => {
+            saw_open(seen, name, mode, &opened);
+            opened
+        }
+    };
     let file = match opened {
         Ok(f) => f,
         Err(e) => return Owned::io_os_error(errno_of(&e), Some(&filename)),
@@ -884,6 +931,30 @@ impl<'a> Stream<'a> {
         let class = unsafe { IO_HANDLE_CLASS };
         let f = h.external_data(class).expect("an IO.FS.Handle");
         Stream(f as *mut libc::FILE, core::marker::PhantomData)
+    }
+
+    /// spec 031 FR106: what an operation on the handle reached, `seen`, is covered by the observation
+    /// of what made the handle: a file opened ([`saw_open`]), a process started. The process's
+    /// standard input was there before either.
+    fn covers(self, seen: crate::observe::Outside) {
+        // SAFETY: the process's standard input compared by address.
+        if self.0 != unsafe { stdio_in() } {
+            seen.known();
+        }
+    }
+
+    /// Which of the process's output streams it is: 1 standard output, 2 standard error.
+    fn output(self) -> Option<u8> {
+        // SAFETY: the process's standard streams compared by address.
+        unsafe {
+            if self.0 == stdio_out() {
+                Some(1)
+            } else if self.0 == stdio_err() {
+                Some(2)
+            } else {
+                None
+            }
+        }
     }
 
     /// Its file descriptor.
@@ -1087,21 +1158,17 @@ impl<'a> Stream<'a> {
         }
     }
 
+    /// spec 031 FR106: `seen` is `bytes` written: output of the process's, or into what an observation
+    /// covers.
+    fn saw_write(self, seen: crate::observe::Outside, bytes: &[u8]) {
+        match self.output() {
+            Some(fd) => seen.is(|| Event::Output { fd, bytes }),
+            None => self.covers(seen),
+        }
+    }
+
     /// `bytes` written, all of them.
     fn write(self, bytes: &[u8]) -> Result<(), c_int> {
-        if slean_base::observe::on() {
-            // SAFETY: the process's standard streams compared by address.
-            let fd = unsafe {
-                if self.0 == stdio_out() {
-                    1
-                } else if self.0 == stdio_err() {
-                    2
-                } else {
-                    0
-                }
-            };
-            slean_base::observe::output(fd, bytes);
-        }
         // SAFETY: IO2, IO3: the slice's bytes go to the handle's open stream.
         let m = unsafe { libc::fwrite(bytes.as_ptr() as *const c_void, 1, bytes.len(), self.0) };
         if m == bytes.len() {
@@ -1180,19 +1247,23 @@ pub fn lean_io_prim_handle_unlock(h: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_is_tty(h: Borrowed<'_>) -> u8 {
-    crate::observe::outside();
-    Stream::of(h).is_tty() as u8
+    let (stream, seen) = (Stream::of(h), crate::observe::outside());
+    // (whether the two output streams are terminals is part of what a plan is for)
+    if stream.output().is_some() {
+        seen.known();
+    }
+    stream.is_tty() as u8
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_flush(h: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    Stream::of(h).covers(crate::observe::outside());
     io_unit_of(Stream::of(h).flush())
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_rewind(h: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    Stream::of(h).covers(crate::observe::outside());
     io_unit_of(Stream::of(h).rewind())
 }
 
@@ -1201,7 +1272,7 @@ pub fn lean_io_prim_handle_truncate(h: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    Stream::of(h).covers(crate::observe::outside());
     io_unit_of(Stream::of(h).truncate())
 }
 
@@ -1211,7 +1282,7 @@ const READ_CHUNK: usize = 64 * 1024;
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
-    crate::observe::outside();
+    Stream::of(h).covers(crate::observe::outside());
     match Stream::of(h).read(nbytes) {
         Ok(bytes) => Owned::io_ok(bytes),
         Err(e) => Owned::io_os_error(e, None),
@@ -1223,13 +1294,14 @@ pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
-    io_unit_of(Stream::of(h).write(buf.byte_array_bytes().expect("a ByteArray")))
+    let bytes = buf.byte_array_bytes().expect("a ByteArray");
+    Stream::of(h).saw_write(crate::observe::outside(), bytes);
+    io_unit_of(Stream::of(h).write(bytes))
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    Stream::of(h).covers(crate::observe::outside());
     match Stream::of(h).get_line() {
         Ok(line) => Owned::io_ok(Owned::string(&line)),
         Err(e) => Owned::io_os_error(e, None),
@@ -1241,8 +1313,9 @@ pub fn lean_io_prim_handle_put_str(h: Borrowed<'_>, s: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
-    io_unit_of(Stream::of(h).write(s.str_bytes().expect("a String")))
+    let bytes = s.str_bytes().expect("a String");
+    Stream::of(h).saw_write(crate::observe::outside(), bytes);
+    io_unit_of(Stream::of(h).write(bytes))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1284,10 +1357,16 @@ fn steady_now() -> std::time::Duration {
     }
 }
 
+/// The clock [`lean_io_mono_ms_now`] reads, for slean's own code: how long a job took is no input of a
+/// build (spec 031 FR106), as the time a target's own code asks for is.
+pub fn mono_ms() -> u64 {
+    steady_now().as_millis() as u64
+}
+
 #[abi(frame)]
 pub fn lean_io_mono_ms_now() -> Owned {
     crate::observe::outside();
-    Owned::nat(steady_now().as_millis() as u64)
+    Owned::nat(mono_ms())
 }
 
 #[abi(frame)]
@@ -1314,12 +1393,11 @@ pub fn lean_get_current_time() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_random_bytes(nbytes: usize) -> Owned {
-    crate::observe::outside();
-    // spec 031 FR106: random bytes after initialization are an input no plan observes
-    // (`IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`, which
-    // reports itself).
-    if slean_base::observe::on() && !INITIALIZING.load(Ordering::Relaxed) {
-        slean_base::observe::emit(&slean_base::observe::Event::Volatile { what: "randomness" });
+    let seen = crate::observe::outside();
+    // spec 031 FR106: `IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`,
+    // which tells itself.
+    if INITIALIZING.load(Ordering::Relaxed) {
+        seen.known();
     }
     // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space is
     // an out-of-memory IO error, before anything is allocated (not an abort).
@@ -1342,10 +1420,11 @@ pub fn lean_io_set_heartbeats(count: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let name = var.str_bytes().expect("a String");
     // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
     if name.contains(&0) {
+        seen.known();
         return Owned::none();
     }
     // spec 044 FR8: check the bound session's environment overrides first so sessions never share
@@ -1356,24 +1435,17 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         Some(None) => None,
         None => std::env::var_os(key.as_ref()),
     };
+    seen.is(|| Event::Env {
+        name,
+        value: found.as_ref().map(|v| v.as_encoded_bytes()),
+    });
     match found {
         Some(v) => {
             // spec 031 FR105: a value a lake worker's run got.
             crate::observe::value(&String::from_utf8_lossy(name), v.as_encoded_bytes());
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::Env {
-                    name,
-                    value: Some(v.as_encoded_bytes()),
-                });
-            }
             Owned::some(Owned::string(v.as_encoded_bytes()))
         }
-        None => {
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::Env { name, value: None });
-            }
-            Owned::none()
-        }
+        None => Owned::none(),
     }
 }
 
@@ -1505,6 +1577,15 @@ pub(crate) fn fmt_g3(x: f64) -> String {
 /// that name, the path the tool's own executable has in Lean's toolchain (spec 004 FR26).
 static APP_NAME: slean_base::sync::OnceLock<std::ffi::OsString> = slean_base::sync::OnceLock::new();
 
+/// The path of this process's executable, `exe`, as the tool the process runs as ([`app_path_as`]).
+pub(crate) fn running_as(exe: Vec<u8>) -> Vec<u8> {
+    let named = |exe: String| app_path_as(exe.into(), APP_NAME.get().map(|n| n.as_os_str()));
+    match String::from_utf8(exe) {
+        Ok(exe) => named(exe).into_os_string().into_encoded_bytes(),
+        Err(e) => e.into_bytes(),
+    }
+}
+
 /// Sets the tool this process runs as, for `IO.appPath` (see [`APP_NAME`]); the first call wins.
 pub fn set_app_name(name: &std::ffi::OsStr) {
     let _ = APP_NAME.set(name.to_os_string());
@@ -1570,7 +1651,7 @@ pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'
 
 #[abi(frame)]
 pub fn lean_io_app_path() -> Owned {
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let exe = std::env::current_exe();
     // Darwin names the path the program was started through; Linux's is resolved
     #[cfg(target_vendor = "apple")]
@@ -1578,17 +1659,13 @@ pub fn lean_io_app_path() -> Owned {
     match exe {
         Ok(p) => {
             let p = program_path(p);
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::AppPath {
-                    path: Some(p.as_os_str().as_encoded_bytes()),
-                });
-            }
+            seen.is(|| Event::AppPath {
+                path: Some(p.as_os_str().as_encoded_bytes()),
+            });
             Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
         }
         Err(_) => {
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::AppPath { path: None });
-            }
+            seen.is(|| Event::AppPath { path: None });
             Owned::io_user_error("failed to locate application")
         }
     }
@@ -1596,23 +1673,19 @@ pub fn lean_io_app_path() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_current_dir() -> Owned {
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     // spec 031 FR105: a lake worker's run asked where it runs.
     crate::observe::current_dir();
     // spec 044 FR8: the bound session's own directory, once it set one
     match crate::session::getcwd() {
         Ok(p) => {
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::CurrentDir {
-                    dir: Some(p.as_os_str().as_encoded_bytes()),
-                });
-            }
+            seen.is(|| Event::CurrentDir {
+                dir: Some(p.as_os_str().as_encoded_bytes()),
+            });
             Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
         }
         Err(_) => {
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::CurrentDir { dir: None });
-            }
+            seen.is(|| Event::CurrentDir { dir: None });
             Owned::io_user_error("failed to retrieve current working directory")
         }
     }
@@ -1621,16 +1694,46 @@ pub fn lean_io_current_dir() -> Owned {
 // ---------------------------------------------------------------------------------------------
 // File system
 
-/// spec 031 FR106: a change to the file system at `path` (`changed`: it changed something), for a
-/// recorder.
-fn mutated(what: &'static str, path: &[u8], changed: bool) {
-    if slean_base::observe::on() {
-        slean_base::observe::emit(&slean_base::observe::Event::Mutate {
+/// spec 031 FR106: `seen` is a change to the file system at `path`, when it was made (`r`). One that failed
+/// because there is nothing at `needs` saw that; of any other failure nothing is known.
+fn saw_change<T>(
+    seen: crate::observe::Outside,
+    what: &'static str,
+    path: Borrowed<'_>,
+    needs: Option<&str>,
+    r: &std::io::Result<T>,
+) {
+    match r {
+        Ok(_) => seen.is(|| Event::Mutate {
             what,
-            path,
-            changed,
+            path: path.str_bytes().unwrap_or_default(),
+            changed: true,
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => saw_nothing_at(seen, needs),
+        Err(_) => {}
+    }
+}
+
+/// spec 031 FR106: `seen` is that there is nothing at `needs`, if that is so.
+fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&str>) {
+    let absent = |p: &str| {
+        std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    };
+    if let Some(path) = needs.filter(|p| !slean_base::observe::on() || absent(p)) {
+        seen.is(|| Event::Stat {
+            path: path.as_bytes(),
+            follow: false,
+            stamp: None,
         });
     }
+}
+
+/// The directory `path` lies in, as `path` names it (none for a name alone).
+fn parent_of(path: &str) -> Option<&str> {
+    std::path::Path::new(path)
+        .parent()
+        .and_then(std::path::Path::to_str)
+        .filter(|p| !p.is_empty())
 }
 
 /// spec 017 FR45: a file the file system lacks that slean serves (a store-only release's Lean core:
@@ -1677,7 +1780,6 @@ pub fn set_virtual_bytes_hook(hook: VirtualBytesHook) {
 fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
     use std::io::{Seek as _, Write as _};
     let bytes = VIRTUAL_BYTES_HOOK.get()?(path)?;
-    note_virtual();
     Some(unnamed_file().and_then(|mut file| {
         file.write_all(&bytes)?;
         file.rewind()?;
@@ -1688,12 +1790,7 @@ fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
 /// Tells a recorder that what a run saw of a file slean serves was no file's: no file's stamp or
 /// content says whether it is still so.
 fn note_virtual() {
-    crate::observe::outside();
-    if slean_base::observe::on() {
-        slean_base::observe::emit(&slean_base::observe::Event::Volatile {
-            what: "a file slean serves",
-        });
-    }
+    drop(crate::observe::outside());
 }
 
 /// `System.FilePath.pathExists`'s answer for `path`: whether its `IO.FS.metadata` (following
@@ -1723,20 +1820,19 @@ pub fn path_exists_on_disk(path: &[u8]) -> bool {
 
 /// Whether the file system gives metadata for `path`, following symbolic links (observed).
 fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     if path.contains(&0) {
+        seen.known();
         return Err(std::io::ErrorKind::InvalidInput.into());
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
     let md = std::fs::metadata(in_session_dir(path_str(path)).as_ref());
-    if slean_base::observe::on() {
-        slean_base::observe::emit(&slean_base::observe::Event::Stat {
-            path,
-            follow: true,
-            stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
-        });
-    }
+    seen.is(|| Event::Stat {
+        path,
+        follow: true,
+        stamp: md.as_ref().ok().map(Stamp::of),
+    });
     md.map(|_| ())
 }
 
@@ -1764,11 +1860,14 @@ fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
 
 #[abi(frame)]
 pub fn lean_io_realpath(filename: Owned) -> Owned {
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let name = filename.borrow();
     let path = match fs_path(name) {
         Ok(path) => path,
-        Err(e) => return e,
+        Err(e) => {
+            seen.known();
+            return e;
+        }
     };
     // `realpath` on Unix (std's `canonicalize`); any failure is the file's absence, as Lean's
     let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
@@ -1788,21 +1887,17 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
             };
             // spec 031 FR105: a value a lake worker's run got.
             crate::observe::value("realPath", real.as_os_str().as_encoded_bytes());
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::RealPath {
-                    path: name.str_bytes().unwrap_or_default(),
-                    real: Some(real.as_os_str().as_encoded_bytes()),
-                });
-            }
+            seen.is(|| Event::RealPath {
+                path: name.str_bytes().unwrap_or_default(),
+                real: Some(real.as_os_str().as_encoded_bytes()),
+            });
             Owned::io_ok(Owned::string(real.as_os_str().as_encoded_bytes()))
         }
         Err(_) => {
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::RealPath {
-                    path: name.str_bytes().unwrap_or_default(),
-                    real: None,
-                });
-            }
+            seen.is(|| Event::RealPath {
+                path: name.str_bytes().unwrap_or_default(),
+                real: None,
+            });
             Owned::io_file_not_found(name)
         }
     }
@@ -1816,13 +1911,25 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     // spec 031 FR105: a directory a lake worker's run listed reads its entries.
-    crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
+    let seen = crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
+    let observing = slean_base::observe::on();
+    if observing {
+        // Lean code gets the entries in the directory's order, which an entry removed and made again
+        // changes, and the names alone do not tell: the directory's stamp does.
+        let stamp = std::fs::metadata(path.as_ref()).ok();
+        let stamp = stamp.as_ref().map(Stamp::of);
+        slean_base::observe::emit(&Event::Stat {
+            path: dirname.str_bytes().unwrap_or_default(),
+            follow: true,
+            stamp,
+        });
+    }
     // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
     let rd = match std::fs::read_dir(path.as_ref()) {
         Ok(rd) => rd,
         Err(e) => {
-            if slean_base::observe::on() {
-                slean_base::observe::emit(&slean_base::observe::Event::List {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                seen.is(|| Event::List {
                     path: dirname.str_bytes().unwrap_or_default(),
                     names: None,
                 });
@@ -1830,26 +1937,23 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
             return Owned::io_os_error(errno_of(&e), Some(&dirname));
         }
     };
-    let mut seen: Vec<Vec<u8>> = Vec::new();
-    let observing = slean_base::observe::on();
+    let mut names: Vec<Vec<u8>> = Vec::new();
     let entries = rd
         // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
         .filter_map(Result::ok)
         .map(|entry| {
             if observing {
-                seen.push(entry.file_name().as_encoded_bytes().to_vec());
+                names.push(entry.file_name().as_encoded_bytes().to_vec());
             }
             // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
             let name = Owned::string(entry.file_name().as_encoded_bytes());
             Owned::ctor(0, vec![dirname.to_owned(), name], &[])
         })
         .collect();
-    if observing {
-        slean_base::observe::emit(&slean_base::observe::Event::List {
-            path: dirname.str_bytes().unwrap_or_default(),
-            names: Some(&seen),
-        });
-    }
+    seen.is(|| Event::List {
+        path: dirname.str_bytes().unwrap_or_default(),
+        names: Some(&names),
+    });
     Owned::io_ok(Owned::array(entries))
 }
 
@@ -1864,25 +1968,28 @@ fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
 
 /// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
 /// link (`stat`) or not (`lstat`), as std's `metadata` and `symlink_metadata`.
-fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
+fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outside) -> Owned {
     let path = match fs_path(filename) {
         Ok(path) => path,
-        Err(e) => return e,
+        Err(e) => {
+            seen.known();
+            return e;
+        }
     };
     let md = if follow {
         std::fs::metadata(path.as_ref())
     } else {
         std::fs::symlink_metadata(path.as_ref())
     };
-    if slean_base::observe::on() {
-        slean_base::observe::emit(&slean_base::observe::Event::Stat {
-            path: filename.str_bytes().unwrap_or_default(),
-            follow,
-            stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
-        });
-    }
+    let name = filename.str_bytes().unwrap_or_default();
+    let stat = |stamp| Event::Stat {
+        path: name,
+        follow,
+        stamp,
+    };
     let (accessed, modified, size, nlink, ty) = match md {
         Ok(md) => {
+            seen.is(|| stat(Some(Stamp::of(&md))));
             let ft = md.file_type();
             let ty: u8 = if ft.is_symlink() {
                 2
@@ -1911,20 +2018,25 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
                     1u64,
                 )
             };
+            crate::observe::accessed(name, follow, a);
             (a, m, md.len(), nlink, ty)
         }
         Err(e) => {
-            // spec 017 FR45: a file slean serves, the file system lacking it: a regular file.
-            let v = (e.kind() == std::io::ErrorKind::NotFound)
-                .then(|| virtual_file(filename.str_bytes().unwrap_or_default(), true))
-                .flatten();
+            // spec 017 FR45: a file slean serves, the file system lacking it: a regular file (of
+            // which no stamp of the file system's says anything).
+            let absent = e.kind() == std::io::ErrorKind::NotFound;
+            let v = absent.then(|| virtual_file(name, true)).flatten();
             match v {
                 Some(v) => {
-                    note_virtual();
                     let t = (v.mtime_sec, i64::from(v.mtime_nsec));
                     (t, t, v.size, 1, 1)
                 }
-                None => return Owned::io_uv_error(-errno_of(&e), Some(&filename)),
+                None => {
+                    if absent {
+                        seen.is(|| stat(None));
+                    }
+                    return Owned::io_uv_error(-errno_of(&e), Some(&filename));
+                }
             }
         }
     };
@@ -1945,14 +2057,12 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_metadata(filename: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
-    stat_common(filename, true)
+    stat_common(filename, true, crate::observe::outside())
 }
 
 #[abi(frame)]
 pub fn lean_io_symlink_metadata(filename: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
-    stat_common(filename, false)
+    stat_common(filename, false, crate::observe::outside())
 }
 
 #[abi(frame)]
@@ -1960,7 +2070,7 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let path = match fs_path(p) {
         Ok(path) => path,
         Err(e) => return e,
@@ -1968,7 +2078,15 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
     // `mkdir` with mode 0777 on Unix (std's `create_dir`)
     crate::runs::effect_on(path.as_ref());
     let r = std::fs::create_dir(path.as_ref());
-    mutated("create-dir", p.str_bytes().unwrap_or_default(), r.is_ok());
+    match &r {
+        // what stands there already: an observation of it
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => seen.is(|| Event::Mutate {
+            what: "create-dir",
+            path: p.str_bytes().unwrap_or_default(),
+            changed: false,
+        }),
+        r => saw_change(seen, "create-dir", p, parent_of(&path), r),
+    }
     match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
@@ -1980,14 +2098,14 @@ pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let path = match fs_path(p) {
         Ok(path) => path,
         Err(e) => return e,
     };
     crate::runs::effect_on(path.as_ref());
     let r = std::fs::remove_dir(path.as_ref());
-    mutated("remove", p.str_bytes().unwrap_or_default(), r.is_ok());
+    saw_change(seen, "remove", p, Some(&*path), &r);
     match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
@@ -1999,7 +2117,7 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let (f, t) = match (fs_path(from), fs_path(to)) {
         (Ok(f), Ok(t)) => (f, t),
         (Err(e), _) | (_, Err(e)) => return e,
@@ -2008,8 +2126,8 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     crate::runs::effect_on(f.as_ref());
     crate::runs::effect_on(t.as_ref());
     let r = std::fs::rename(f.as_ref(), t.as_ref());
-    mutated("rename", from.str_bytes().unwrap_or_default(), r.is_ok());
-    mutated("rename", to.str_bytes().unwrap_or_default(), r.is_ok());
+    saw_change(crate::observe::outside(), "rename", from, Some(&*f), &r);
+    saw_change(seen, "rename", to, Some(&*f), &r);
     match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => {
@@ -2045,12 +2163,11 @@ unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res
 /// `from` and `to` are live strings (borrowed).
 pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
+        crate::observe::outside();
         if let Some(e) = refused() {
             return e.into_raw();
         }
         crate::runs::effect();
-        mutated("rename", lean_string_bytes(from), true);
-        mutated("rename", lean_string_bytes(to), true);
         let Some(f) = c_path(from) else {
             return Owned::io_embedded_nul(Borrowed::from_c(from)).into_raw();
         };
@@ -2099,7 +2216,7 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let (o, l) = match (fs_path(orig), fs_path(link)) {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
@@ -2118,7 +2235,7 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
             _ => Err(std::io::Error::last_os_error()),
         }
     };
-    mutated("link", link.str_bytes().unwrap_or_default(), r.is_ok());
+    saw_change(seen, "link", link, Some(&*o), &r);
     match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&orig)),
@@ -2193,7 +2310,6 @@ pub fn lean_io_create_tempfile() -> Owned {
         return e;
     }
     crate::observe::outside();
-    mutated("temp", b"", true);
     #[cfg(unix)]
     {
         let mut path = match temp_template() {
@@ -2250,7 +2366,6 @@ pub fn lean_io_create_tempdir() -> Owned {
         return e;
     }
     crate::observe::outside();
-    mutated("temp", b"", true);
     #[cfg(unix)]
     {
         let mut path = match temp_template() {
@@ -2284,18 +2399,14 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
     };
     crate::runs::effect_on(p.as_ref());
     let r = std::fs::remove_file(p.as_ref());
-    mutated(
-        "remove",
-        filename.str_bytes().unwrap_or_default(),
-        r.is_ok(),
-    );
+    saw_change(seen, "remove", filename, Some(&*p), &r);
     match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&filename)),
@@ -2308,7 +2419,7 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
@@ -2327,7 +2438,7 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
         perms.set_readonly(mode & 0o200 == 0);
         std::fs::set_permissions(p.as_ref(), perms)
     });
-    mutated("chmod", filename.str_bytes().unwrap_or_default(), r.is_ok());
+    saw_change(seen, "chmod", filename, Some(&*p), &r);
     match r {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&filename)),
@@ -2339,11 +2450,15 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_process_get_current_dir() -> Owned {
-    crate::observe::outside();
+    let seen = crate::observe::outside();
     // `getcwd` on Unix (std's `current_dir`); spec 044 FR8: the bound session's own directory, once
     // it set one
     match crate::session::getcwd() {
-        Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
+        Ok(p) => {
+            let dir = p.as_os_str().as_encoded_bytes();
+            seen.is(|| Event::CurrentDir { dir: Some(dir) });
+            Owned::io_ok(Owned::string(dir))
+        }
         Err(e) => Owned::io_os_error(errno_of(&e), None),
     }
 }
@@ -2354,7 +2469,6 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
     // an embedded NUL ends the path, as `chdir` of the string's C string in Lean's runtime
     let bytes = path.str_bytes().expect("a String");
     let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
-    mutated("chdir", bytes, true);
     // spec 044 FR8: a session moves its own directory, never the process's (every session's)
     if let Some(r) = crate::session::change_dir(bytes) {
         return match r {

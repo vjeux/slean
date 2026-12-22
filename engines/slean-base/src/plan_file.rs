@@ -50,6 +50,9 @@ pub struct Plan {
     pub lists: Vec<(Vec<u8>, Option<Vec<Vec<u8>>>)>,
     /// `realPath` answers, by path.
     pub realpaths: Vec<(Vec<u8>, Option<Vec<u8>>)>,
+    /// When the paths whose metadata Lean code asked for were last read (seconds and nanoseconds),
+    /// through links or not: the one time of a file its stamp leaves out.
+    pub accessed: Vec<(Vec<u8>, bool, (i64, i64))>,
     /// What it printed, in order: standard output (1) or error (2), and the bytes.
     pub output: Vec<(u8, Vec<u8>)>,
     /// Whether the run can be replayed (its output, exit code and ahead-of-time update): it
@@ -114,7 +117,7 @@ pub fn racy(s: &Stamp, start: (i64, u32)) -> bool {
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
 /// every `lake build`): a plan whose bytes do not match is not read.
@@ -293,6 +296,13 @@ impl Writer {
             self.bytes(path);
             self.opt_bytes(real.as_deref());
         }
+        self.len(p.accessed.len());
+        for (path, follow, (sec, nsec)) in &p.accessed {
+            self.bytes(path);
+            self.u8(u8::from(*follow));
+            self.i64(*sec);
+            self.i64(*nsec);
+        }
         self.len(p.output.len());
         for (fd, bytes) in &p.output {
             self.u8(*fd);
@@ -435,6 +445,15 @@ impl<'a> Reader<'a> {
             p.realpaths.push((path, self.opt_bytes()?));
         }
         for _ in 0..self.len()? {
+            let path = self.bytes()?.to_vec();
+            let follow = match self.u8()? {
+                0 => false,
+                1 => true,
+                _ => return None,
+            };
+            p.accessed.push((path, follow, (self.i64()?, self.i64()?)));
+        }
+        for _ in 0..self.len()? {
             let fd = self.u8()?;
             p.output.push((fd, self.bytes()?.to_vec()));
         }
@@ -488,6 +507,7 @@ mod tests {
             paths: Vec::new(),
             lists: vec![(b"/ws".to_vec(), Some(vec![b"A.lean".to_vec()]))],
             realpaths: vec![(b".".to_vec(), Some(b"/ws".to_vec()))],
+            accessed: vec![(b"A.lean".to_vec(), true, (1_797_000_000, 5))],
             output: vec![
                 (1, b"Build completed successfully.\n".to_vec()),
                 (2, b"x".to_vec()),

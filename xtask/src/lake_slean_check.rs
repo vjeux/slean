@@ -10,6 +10,8 @@ mod left_tasks;
 mod one_ends;
 mod one_limit;
 mod own_process;
+#[cfg(target_os = "linux")]
+mod reads_of_the_world;
 
 /// `cargo xtask lake-slean-check [--slean BIN]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -6425,6 +6427,18 @@ pub fn run(args: &Args) -> Result<(), String> {
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
     );
+    // 108. A target that runs at every build sees the world as it is at each (spec 031 FR129): see
+    // [`reads_of_the_world`].
+    #[cfg(target_os = "linux")]
+    {
+        let world = reads_of_the_world::wrong(&scratch.join("world"), &lake, native_env[0])?;
+        step(
+            108,
+            "a target sees the world as it is at each build, whatever it reads, as stock Lake's (FR129)",
+            world.is_empty(),
+            world.join("\n"),
+        );
+    }
     // 106. A module runs once, whatever C or object of it a build asks for (spec 017 FR69): see
     // [`modules_run_once`].
     let once_wrong = modules_run_once(&scratch.join("once"), &lake, native_env[0])?;
