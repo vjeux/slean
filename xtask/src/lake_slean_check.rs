@@ -6162,6 +6162,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         sa_wrong.is_empty(),
         sa_wrong.join("\n"),
     );
+    #[cfg(target_os = "linux")]
+    {
+        let wrong = another_slean(&scratch.join("another-slean"), Path::new(&sysroot))?;
+        step(
+            103,
+            "objects another build of slean compiled are compiled again, and what links them linked again (spec 017 FR64)",
+            wrong.is_empty(),
+            wrong.join("\n"),
+        );
+    }
     // 93. A project built by turns by stock Lake and by slean, an edit before each build, runs the
     // text as it is (spec 017 FR64). Red first: slean compiled the edited module's object, and
     // believed the hash stock Lake had left beside it, of its own object: the program was never
@@ -6761,6 +6771,153 @@ fn copy_over(from: &Path, to: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Step 103 (spec 017 FR64), in `dir`: a package's objects replaced by those of another source under
+/// their own traces, as a slean with a compiler bug leaves them, and a program, a shared library and
+/// an archive linked from them. The slean that left them so keeps it all (the control: nothing but
+/// the compiler differs); another build of it compiles the objects again, links each again, and
+/// then has nothing to build; stock Lake after it makes each of the three again, and slean after stock
+/// Lake. What went wrong.
+#[cfg(target_os = "linux")]
+fn another_slean(dir: &Path, sysroot: &Path) -> Result<Vec<String>, String> {
+    /// A build's output, what the program then prints, and the shared and the static library.
+    type Built = (Outcome, String, [Vec<u8>; 2]);
+    let _ = std::fs::remove_dir_all(dir);
+    let theirs = dir.join("toolchain");
+    another_build(sysroot, &theirs)?;
+    let package = |name: &str, plus: u32| -> Result<PathBuf, String> {
+        let d = dir.join(name);
+        let files = [
+            (
+                "lakefile.toml",
+                "name = \"kp\"\n[[lean_lib]]\nname = \"Kp\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n"
+                    .to_string(),
+            ),
+            ("lean-toolchain", "leanprover/lean4:v4.36.0\n".to_string()),
+            (
+                "Kp.lean",
+                format!("@[noinline] def kp (n : Nat) : Nat := n + {plus}\n"),
+            ),
+            (
+                "Main.lean",
+                "import Kp\ndef main : IO Unit := IO.println (kp 1)\n".to_string(),
+            ),
+        ];
+        for (f, text) in files {
+            self::write(&d.join(f), &text)?;
+        }
+        Ok(d)
+    };
+    let cache = dir.join("cache").to_string_lossy().into_owned();
+    // One build of a package by a toolchain's slean, or by stock Lake.
+    let build = |d: &Path, toolchain: Option<&Path>| -> Result<Built, String> {
+        let toolchain = toolchain.unwrap_or(Path::new(""));
+        let sys = toolchain.to_string_lossy().into_owned();
+        let by = if sys.is_empty() {
+            REFERENCE
+        } else {
+            ("LEAN_SYSROOT", &*sys)
+        };
+        let env = [by, ("XDG_CACHE_HOME", &*cache)];
+        let args = ["build", "main", "Kp:shared", "Kp:static"];
+        let o = run_in(d, &toolchain.join("bin").join("lake"), &args, &env)?;
+        let out = d.join(".lake").join("build");
+        let ran = run_in(d, &out.join("bin").join("main"), &[], &[])?;
+        let read = |f: &str| {
+            let f = out.join("lib").join(f);
+            std::fs::read(&f).map_err(|e| format!("{}: {e}\n{}{}", f.display(), o.out, o.err))
+        };
+        let libs = [read("libkp_Kp.so")?, read("libkp_Kp.a")?];
+        Ok((o, ran.out.trim().to_string(), libs))
+    };
+    let (right, wrong) = (package("right", 10)?, package("wrong", 90)?);
+    let (one, other) = (Some(sysroot), Some(&*theirs));
+    let first = [build(&right, one)?.1, build(&wrong, one)?.1];
+    let of = |d: &Path, f: &str| d.join(".lake").join("build").join(f);
+    // (Their hashes stay as recorded, in the pack holding the module: Lake believes them.)
+    for m in ["Kp", "Main"] {
+        let f = format!("ir/{m}.c.o.export");
+        std::fs::copy(of(&wrong, &f), of(&right, &f)).map_err(|e| format!("{f}: {e}"))?;
+    }
+    for f in ["bin/main", "lib/libkp_Kp.so", "lib/libkp_Kp.a"] {
+        for ext in ["", ".hash", ".trace"] {
+            let _ = std::fs::remove_file(of(&right, &format!("{f}{ext}")));
+        }
+    }
+    let left = build(&right, one)?;
+    let kept = build(&right, one)?;
+    let again = build(&right, other)?;
+    let done = build(&right, other)?;
+    let stock = build(&right, None)?;
+    let after = build(&right, other)?;
+    let mut bad = Vec::new();
+    let mut check = |ok: bool, what: &str, b: &Built| {
+        if !ok {
+            bad.push(format!(
+                "{what}: the program prints {}\n{}{}",
+                b.1, b.0.out, b.0.err
+            ));
+        }
+    };
+    let nothing = |b: &(Outcome, _, _)| b.0.code == 0 && count(&b.0, "Built") == 0;
+    check(
+        first == ["11", "91"] && left.1 == "91",
+        "the control",
+        &left,
+    );
+    check(
+        nothing(&kept) && kept.1 == "91" && kept.2 == left.2,
+        "the slean that compiled them, again",
+        &kept,
+    );
+    let relinked = (0..2).all(|i| again.2[i] != left.2[i]);
+    check(
+        again.1 == "11" && relinked,
+        "another build of slean",
+        &again,
+    );
+    check(nothing(&done) && done.1 == "11", "and again", &done);
+    let made =
+        |b: &Built, before: &[Vec<u8>; 2]| b.1 == "11" && (0..2).all(|i| b.2[i] != before[i]);
+    check(made(&stock, &done.2), "stock Lake, after slean", &stock);
+    check(made(&after, &stock.2), "slean, after stock Lake", &after);
+    Ok(bad)
+}
+
+/// A toolchain at `dir` that is `sysroot`'s but for its slean, the same program with another build
+/// id: as another build of the same sources, with another compiler or a bug fixed, would have.
+#[cfg(target_os = "linux")]
+fn another_build(sysroot: &Path, dir: &Path) -> Result<(), String> {
+    use object::Object as _;
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    let io = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).map_err(io)?;
+    for e in std::fs::read_dir(sysroot).map_err(io)? {
+        let e = e.map_err(io)?;
+        if e.file_name() != "bin" {
+            symlink(e.path(), dir.join(e.file_name())).map_err(io)?;
+        }
+    }
+    for e in std::fs::read_dir(sysroot.join("bin")).map_err(io)? {
+        let e = e.map_err(io)?;
+        if e.file_name() != "lean" {
+            // (`lake`, `leanc`: links to `lean` beside them)
+            let to = std::fs::read_link(e.path()).unwrap_or(e.path());
+            symlink(to, bin.join(e.file_name())).map_err(io)?;
+        }
+    }
+    let mut program = std::fs::read(sysroot.join("bin").join("lean")).map_err(io)?;
+    let at = {
+        let file = object::File::parse(&*program).map_err(|e| format!("bin/lean: {e}"))?;
+        let id = file.build_id().ok().flatten().ok_or("bin/lean: no id")?;
+        id.as_ptr() as usize - program.as_ptr() as usize
+    };
+    program[at] ^= 1;
+    let lean = bin.join("lean");
+    std::fs::write(&lean, program).map_err(io)?;
+    std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).map_err(io)
 }
 
 /// Step 91 (spec 031 FR60): what a build gives of a module `Rp.B` edited to and fro, its public part

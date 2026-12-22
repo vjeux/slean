@@ -173,6 +173,14 @@ pub fn platform_trace() -> Obj {
     trace::of_hash(trace::of_string(&t), t)
 }
 
+/// spec 017 FR64: the build of slean that makes a native file, in the trace of every one it makes (an
+/// object, a static or shared library, a program). One that stock Lake made, or another build of
+/// slean, is made again; and stock Lake, whose traces have no such part, makes slean's again.
+pub(crate) fn maker_trace() -> Obj {
+    let id = LString::new(&format!("slean: {}", slean_ir::jit::aot::compiler_key()));
+    trace::of_hash(slean_rt::string::hash(&id), id)
+}
+
 /// `Lake.addPlatformTrace`.
 #[lean_obj::lean_export("Lake.addPlatformTrace", world, boxed)]
 pub fn add_platform_trace(
@@ -2441,6 +2449,7 @@ pub fn build_o(
     let extra = lean_obj::Shared::new(extra_dep_trace);
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
     let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         add_pure_strings_trace(m, &tr, "traceArgs");
         let t = m.run(extra.get())?;
@@ -2496,6 +2505,7 @@ pub fn internal_build_lean_o(
             m.add_trace(field(pair, 1).clone());
         }
         add_pure_strings_trace(m, &tr, "traceArgs");
+        m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         let src = lean_obj::Shared::new(FilePath::from_obj(src));
         let (o2, include2) = (o.clone(), include.clone());
@@ -2578,6 +2588,7 @@ pub fn build_static_lib(
     let objs = crate::build::job_monad::collect_array(o_file_jobs, LString::new("objs"));
     let lib = lean_obj::Shared::new(lib_file);
     let body = move |m: &mut JobM<'_>, o_files: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        m.add_trace(maker_trace());
         let lib2 = lib.clone();
         let o_files = lean_obj::Shared::new(o_files);
         let build = job_action(move |m| {
@@ -2685,6 +2696,7 @@ fn build_shared_lib_sync_in(
     link_deps: bool,
     ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
+    m.add_trace(maker_trace());
     m.add_trace(platform_trace());
     let ver = deployment_target_in(m, ver);
     let (lf, objs, libs, v) = (
@@ -2780,6 +2792,7 @@ fn build_lean_shared_lib_sync_in(
 ) -> Result<Obj, Failed> {
     let lt = m.lean_trace();
     m.add_trace(lt);
+    m.add_trace(maker_trace());
     m.add_trace(platform_trace());
     let (lf, objs, libs, v) = (
         lean_obj::Shared::new(lib_file.clone()),
@@ -2889,6 +2902,7 @@ pub(crate) fn build_lean_exe_sync_in(
 ) -> Result<Obj, Failed> {
     let lt = m.lean_trace();
     m.add_trace(lt);
+    m.add_trace(maker_trace());
     m.add_trace(platform_trace());
     let ver = deployment_target_in(m, ver);
     let (ef, objs, libs, v) = (

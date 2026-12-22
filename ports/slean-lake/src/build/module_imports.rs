@@ -4846,7 +4846,7 @@ fn rec_build_ir_to_o(
                     tmix(nil_t(&format!("{} (o)", mod_name_str(m))), iat),
                     field(&presetup, 1).clone(),
                 ),
-                jm.lean_trace(),
+                tmix(jm.lean_trace(), crate::build::common::maker_trace()),
             ),
             tmix(
                 crate::build::trace::of_hash(
