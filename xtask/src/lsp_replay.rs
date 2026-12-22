@@ -427,6 +427,28 @@ impl Lsp {
     }
 }
 
+/// Whether two answers to a hover or a definition request are the same. A definition's `targetRange` is the
+/// whole declaration, or its name alone once the server has read the module's `.ilean`, which it does while
+/// it answers already (Lean's too): a link differs by it only when neither side's is the name.
+fn same_answer(a: &Value, b: &Value) -> bool {
+    let named = |l: &Value| l["targetRange"] == l["targetSelectionRange"];
+    let same_link = |(a, b): (&Value, &Value)| {
+        let but_the_range = |l: &Value| {
+            let mut l = l.clone();
+            l["targetRange"].take();
+            l
+        };
+        a == b || (named(a) || named(b)) && but_the_range(a) == but_the_range(b)
+    };
+    match (a.as_array(), b.as_array()) {
+        (Some(x), Some(y)) if a != b => {
+            let links = x.iter().chain(y).all(|l| l["targetRange"].is_object());
+            links && x.len() == y.len() && x.iter().zip(y).all(same_link)
+        }
+        _ => a == b,
+    }
+}
+
 /// Diagnostics in a canonical order (the server publishes them in processing order).
 fn sorted(d: &Value) -> Vec<String> {
     let mut v: Vec<String> = d
@@ -894,7 +916,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .iter()
                     .zip(&cold_hovers)
                     .enumerate()
-                    .find(|(_, (a, b))| a != b)
+                    .find(|(_, (a, b))| !same_answer(a, b))
                     .map(|(k, (a, b))| {
                         let (l, c) = positions[k / 2];
                         let what = if k % 2 == 0 { "hover" } else { "definition" };
@@ -1102,6 +1124,28 @@ mod tests {
             Ok((Some(("M", "m\n")), "a\n"))
         );
         assert!(split_module("-- lsp-edits: module M\nm\n").is_err());
+    }
+
+    /// spec 031 FR98, spec 043 FR12: a definition is the same place whether the server had read its module's
+    /// `.ilean` already or not; another range of the declaration, another place and none are not.
+    #[test]
+    fn lsp_replay_definitions_compare_but_for_what_the_server_has_read() {
+        let link = |line: u64, range: u64, name: u64| {
+            let r = |c: u64| json!({"start": {"line": line, "character": 0}, "end": {"line": line, "character": c}});
+            json!([{"targetUri": "a", "targetRange": r(range), "targetSelectionRange": r(name)}])
+        };
+        assert!(same_answer(&link(1, 40, 4), &link(1, 4, 4)));
+        assert!(same_answer(&link(1, 4, 4), &link(1, 40, 4)));
+        assert!(
+            !same_answer(&link(1, 40, 4), &link(1, 50, 4)),
+            "two declarations"
+        );
+        assert!(!same_answer(&link(1, 4, 4), &link(2, 4, 4)), "two places");
+        assert!(!same_answer(&link(1, 4, 4), &json!([])), "none");
+        assert!(
+            !same_answer(&json!({"contents": "x"}), &json!({"contents": "y"})),
+            "a hover"
+        );
     }
 
     /// spec 031 FR98: diagnostics compare in any order.
