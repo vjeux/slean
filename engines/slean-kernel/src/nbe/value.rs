@@ -40,6 +40,10 @@ pub(crate) enum Tag {
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
+    /// `fun x => s x`, which Lean's kernel makes of a value `s` to compare a lambda with it
+    /// ([`super::Vk::eta`]), and only there: `a` = the binder term its variable is named after, `b` = a
+    /// variable bound here, `c` = `s` applied to it, `d` = the domain's value.
+    Expansion,
     /// A constant: `a` = name, `b` = level list.
     Const,
     /// A free variable: `a` = its index in the local context.
@@ -65,6 +69,9 @@ pub(crate) enum Tag {
     MData,
 }
 
+/// How many kinds of values there are.
+pub(crate) const TAGS: usize = Tag::MData as usize + 1;
+
 /// A value node (20 bytes).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(C)]
@@ -89,7 +96,7 @@ impl Node {
             open,
             binds: matches!(
                 tag,
-                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let | Tag::LetTyped
+                Tag::Lam | Tag::Expansion | Tag::Pi | Tag::PiTyped | Tag::Let | Tag::LetTyped
             ),
             a,
             b,
@@ -129,13 +136,16 @@ pub(crate) struct Memo {
     pub whnf_core: V,
     /// `whnf`.
     pub whnf: V,
-    /// The value's type.
+    /// The value's type as it was inferred: Lean's `m_infer_type[infer_only]`, which only another
+    /// inference asks (spec 014 FR85).
     pub ty: V,
     /// Delta: the unfolded value, `V::NONE` if not computed, [`NO_UNFOLD`] if the head
     /// does not unfold.
     pub unfold: V,
-    /// spec 014 DEC-21, FR79: whether `ty` is the type of a check of the value (lazy values,
-    /// [`super::Vk::check_v`]), in which mode, and for which declarations.
+    /// The value's type as a check found it (lazy values, [`super::Vk::check_v`]): Lean's
+    /// `m_infer_type[0]`, which only another check asks.
+    pub checked_ty: V,
+    /// spec 014 DEC-21, FR79: the mode of that check, and for which declarations it holds.
     pub checked: CheckedTag,
     /// The value of the same term everything found about it is kept under ([`super::Vk::key`]),
     /// `V::NONE` if not looked for.
@@ -153,7 +163,7 @@ pub(crate) struct Memo {
 pub(crate) struct CheckedTag(u32);
 
 impl CheckedTag {
-    /// No check typed the value (`ty` unset, or computed for conversion alone).
+    /// No check typed the value.
     pub(crate) const UNCHECKED: CheckedTag = CheckedTag(u32::MAX);
     /// A query's check. Were a declaration's universe list to have this id, its checks would be
     /// read as a query's: answering queries alone, never a declaration's check wrongly.
@@ -199,6 +209,7 @@ impl Memo {
         whnf: V::NONE,
         ty: V::NONE,
         unfold: V::NONE,
+        checked_ty: V::NONE,
         checked: CheckedTag::UNCHECKED,
         key: V::NONE,
     };

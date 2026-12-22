@@ -148,7 +148,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     self.name_vars(x, named)?;
                 }
             }
-            Tag::PiTyped => {
+            Tag::PiTyped | Tag::Expansion => {
                 self.guard()?;
                 self.name_vars(V::of_field(n.d), named)?;
                 self.name_vars_under(V::of_field(n.b), V::of_field(n.c), named)?;
@@ -265,7 +265,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     self.eval(e, env, Sub(n.c))?
                 }
             }
-            Tag::PiTyped => {
+            Tag::PiTyped | Tag::Expansion => {
                 let (x, d0) = (V::of_field(n.b), V::of_field(n.d));
                 let d = self.replace(d0, b)?;
                 let (x, t) = if x.is_none() || d == d0 {
@@ -274,7 +274,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     self.replace_under(x, (d, V::NONE), V::of_field(n.c), b)?
                 };
                 let open = self.open(d) || self.names_other(t, x)?;
-                self.intern(Node::new(Tag::PiTyped, open, n.a, x.0, t.0, d.0))
+                self.intern(Node::new(n.tag, open, n.a, x.0, t.0, d.0))
             }
             Tag::LetTyped => {
                 let x = V::of_field(n.b);
@@ -332,6 +332,39 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Some(f) => self.mk_apps(f, args.get(i..).unwrap_or_default()),
             None => v,
         })
+    }
+
+    /// The type of a function's expansion `fun x => s x` ([`Tag::Expansion`]), as the lambda it is.
+    /// A comparison opens its binder itself and does not ask for this type, but the kernel does not
+    /// depend on that to stay whole: another path that reaches the value gets Lean's answer.
+    pub(super) fn expansion_type(&mut self, v: V, infer_only: bool) -> R<V> {
+        let n = self.node(v);
+        let (e, x, body, d) = (
+            ExprId(n.a),
+            V::of_field(n.b),
+            V::of_field(n.c),
+            V::of_field(n.d),
+        );
+        if !infer_only {
+            let s = self.check_v(d)?;
+            if let Err(err) = self.ensure_sort(s) {
+                return self.type_expected_value(err, d);
+            }
+        }
+        let y = self.open_local(d, V::NONE);
+        self.note_binder(y, e);
+        let mut b = Bound::default();
+        b.bind(x, y);
+        let r = self.replace(body, &mut b).and_then(|body| {
+            if infer_only {
+                self.type_of(body)
+            } else {
+                self.check_v(body)
+            }
+        });
+        self.close(y);
+        let t = self.cheap_beta(r?)?;
+        self.bind_pi(&[(e, y, d)], t)
     }
 
     /// The type of the lambda `v` (Lean's `infer_lambda`): its binders' types checked to be types

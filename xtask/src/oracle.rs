@@ -401,6 +401,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.jobs,
             a.seed,
             a.cases,
+            &a.filter,
         );
     }
     if a.corpus == "export-fuzz" {

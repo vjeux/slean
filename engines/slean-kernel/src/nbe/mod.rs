@@ -173,8 +173,8 @@ pub(crate) struct Stats {
     /// Support queries past the node's mask, and the masks computed for them.
     pub support_slow: u64,
     pub support_computed: u64,
-    /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 14],
+    /// New values by tag ([`tag_name`]).
+    pub new_by_tag: [u64; TAGS],
 }
 
 impl Stats {
@@ -590,16 +590,6 @@ pub(crate) struct Vk<
     /// The pairs found equal, which Lean's kernel never forgets in a check (`m_success`), the smaller key
     /// first.
     deq_memo: MemoMap<(u32, u32), ()>,
-    /// The lambdas found equal to the eta-expansion of another value, with that value and the domain
-    /// it was expanded over: a pair found equal like any other ([`Vk::eta`]).
-    eta_equal: rustc_hash::FxHashSet<(V, V, V)>,
-    /// Whether a projection stopped the [`Vk::whnf_core_cheap`] under way.
-    cheap_left: bool,
-    /// The `whnf_core` that just ended is a K-like recursor's application left as it was because its
-    /// major premise's type was not found equal to the constructor's: not kept (Lean keeps the form
-    /// of no recursor's application, type_checker.cpp, v4.36.0, lines 520 to 532), as the two may be
-    /// found equal later in the declaration, under `eagerReduce`.
-    k_refused: bool,
     /// The values made before the question under way of an inductive block's checker
     /// ([`Vk::forget_answers`]), 0 for any other check, and those of them it found something about.
     asked_vals: u32,
@@ -1010,7 +1000,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep: b.keep,
             session: b.session,
             deq_memo: b.memos.deq,
-            eta_equal: Default::default(),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
             wide_sets: Vec::new(),
@@ -1089,8 +1078,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep_levels: false,
             heavy: None,
             heavy_put_off: None,
-            cheap_left: false,
-            k_refused: false,
             asked_vals: 0,
             asked: Vec::new(),
         };
@@ -1170,14 +1157,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.asked_vals = self.vals.len() as u32;
         self.deq_memo.reset(self.keep / 2);
-        self.eta_equal.clear();
         self.deq_fail.reset(self.keep / 4);
     }
 
     fn start_session(&mut self) {
         self.used = false;
-        self.cheap_left = false;
-        self.k_refused = false;
         self.asked_vals = 0;
         self.asked.clear();
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -1231,7 +1215,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.env_index.reset(keep);
         self.eval_memo.reset(keep / 2);
         self.deq_memo.reset(keep / 2);
-        self.eta_equal.clear();
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }
@@ -3377,7 +3360,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::NatBig => format!("{}", self.big(n.a)),
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V::of_field(n.d), depth - 1)),
-            Tag::Lam => "(fun …)".into(),
+            Tag::Lam | Tag::Expansion => "(fun …)".into(),
             Tag::Let | Tag::LetTyped => "(let …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
@@ -4040,9 +4023,22 @@ mod buffers_tests {
 
 /// A tag's name, by its number ([`Vk::value_kinds`]).
 fn tag_name(t: u8) -> &'static str {
-    const NAMES: [&str; 13] = [
-        "Sort", "Nat", "NatBig", "Str", "Pi", "PiTyped", "Lam", "Const", "FVar", "Proj", "App",
-        "Let", "LetTyped",
+    const NAMES: [&str; TAGS] = [
+        "Sort",
+        "Nat",
+        "NatBig",
+        "Str",
+        "Pi",
+        "PiTyped",
+        "Lam",
+        "Expansion",
+        "Const",
+        "FVar",
+        "Proj",
+        "App",
+        "Let",
+        "LetTyped",
+        "MData",
     ];
     NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }

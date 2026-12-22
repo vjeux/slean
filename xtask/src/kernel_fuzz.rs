@@ -89,6 +89,11 @@ const FAMILIES: &[Family] = &[
         file: "variables.lean",
         options: &[],
     },
+    Family {
+        name: "histories of one check",
+        file: "history.lean",
+        options: &[],
+    },
 ];
 
 /// How many cases of each family a run makes when it is not told.
@@ -165,8 +170,21 @@ pub fn run(
     jobs: Option<usize>,
     seed: Option<u64>,
     cases: Option<usize>,
+    filter: &[String],
 ) -> Result<(), String> {
     let t0 = Instant::now();
+    let families: Vec<&Family> = FAMILIES
+        .iter()
+        .filter(|f| filter.is_empty() || filter.iter().any(|w| f.name.contains(w.as_str())))
+        .collect();
+    if families.is_empty() {
+        let names: Vec<&str> = FAMILIES.iter().map(|f| f.name).collect();
+        return Err(format!(
+            "kernel-fuzz: no family is named like {}; there are: {}",
+            filter.join(", "),
+            names.join(", ")
+        ));
+    }
     let (slean, stock, _) =
         crate::soundness_corpus::resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
     let dir = crate::util::repo_root().join("tests/kernel-fuzz");
@@ -180,7 +198,7 @@ pub fn run(
         .num_threads(jobs.unwrap_or(cpus.min(32)))
         .build()
         .map_err(|e| format!("rayon pool: {e}"))?;
-    let chunks: Vec<(usize, u64)> = (0..FAMILIES.len())
+    let chunks: Vec<(usize, u64)> = (0..families.len())
         .flat_map(|f| (0..count.div_ceil(CHUNK)).map(move |k| (f, first + k * CHUNK)))
         .collect();
     let found: Vec<Result<_, String>> = pool.install(|| {
@@ -188,7 +206,7 @@ pub fn run(
             .par_iter()
             .enumerate()
             .map(|(i, &(f, at))| {
-                let family = &FAMILIES[f];
+                let family = families[f];
                 let n = CHUNK.min(first + count - at);
                 let file = dir.join(family.file);
                 let ask = |lean: &Path, side: &str| {
@@ -211,15 +229,15 @@ pub fn run(
     });
     let _ = std::fs::remove_dir_all(&caches);
 
-    let mut accepted = vec![0usize; FAMILIES.len()];
-    let mut differ: Vec<Vec<(u64, String, String)>> = vec![Vec::new(); FAMILIES.len()];
+    let mut accepted = vec![0usize; families.len()];
+    let mut differ: Vec<Vec<(u64, String, String)>> = vec![Vec::new(); families.len()];
     for r in found {
         let (f, n, d) = r?;
         accepted[f] += n;
         differ[f].extend(d);
     }
     let mut bad = 0;
-    for (family, (accepted, differ)) in FAMILIES.iter().zip(accepted.iter().zip(&differ)) {
+    for (family, (accepted, differ)) in families.iter().zip(accepted.iter().zip(&differ)) {
         println!(
             "{}: {count} cases, {accepted} accepted by stock Lean, {} answered otherwise",
             family.name,
@@ -253,7 +271,7 @@ pub fn run(
         println!(
             "kernel-fuzz: OK, cases {first} to {} of {} families in {s:.1} s",
             first + count - 1,
-            FAMILIES.len()
+            families.len()
         );
         return Ok(());
     }

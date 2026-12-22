@@ -35,7 +35,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if scoped {
             self.scoped += 1;
         }
-        Some(m.ty)
+        Some(m.checked_ty)
     }
 
     #[inline(never)]
@@ -62,11 +62,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.mode_uses == mode_mark {
             let tag = self.checked_tag(mark);
             let mm = self.memo_mut(k);
-            if mm.ty.is_none() {
-                mm.ty = t;
-            }
             if tag.replaces(mm.checked) {
-                mm.checked = tag;
+                (mm.checked_ty, mm.checked) = (t, tag);
             }
         }
     }
@@ -132,6 +129,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::MData => self.check_v(V::of_field(n.c)),
             // The types of a lambda and a `let` are made by the checker, never evaluated from a term.
             Tag::PiTyped | Tag::LetTyped => self.type_of(v),
+            Tag::Expansion => self.expansion_type(v, false),
         }
     }
 

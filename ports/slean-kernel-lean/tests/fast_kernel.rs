@@ -1233,8 +1233,9 @@ fn numbers_are_computed_around_a_metavariable() {
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
-const CONVERSIONS: [&str; 6] = [
+const CONVERSIONS: [&str; 7] = [
     "recursors",
+    "remembered",
     "projections",
     "closed",
     "lazy_delta",
@@ -1274,7 +1275,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 288);
+    assert_eq!(seen, 352);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"

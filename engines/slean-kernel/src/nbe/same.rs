@@ -281,10 +281,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.hash_term(ExprId(n.a), 0, &mut w, b)?
             }
-            Tag::PiTyped => {
+            Tag::PiTyped | Tag::Expansion => {
                 let d = self.hash_value(V::of_field(n.d), b, depth)?;
                 let t = self.hash_under(V::of_field(n.b), V::of_field(n.c), b, depth)?;
-                mix(PI, d, t)
+                mix(if n.tag == Tag::PiTyped { PI } else { LAM }, d, t)
             }
             _ => {
                 let x = V::of_field(n.b);
@@ -714,8 +714,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Tag::Str => return Ok(View::Leaf(Leaf::Str(n.a))),
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
                     Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
-                    Tag::PiTyped => {
-                        return Ok(View::Binder(PI, part(n.d), part(n.c), V::of_field(n.b)));
+                    Tag::PiTyped | Tag::Expansion => {
+                        let kind = if n.tag == Tag::PiTyped { PI } else { LAM };
+                        return Ok(View::Binder(kind, part(n.d), part(n.c), V::of_field(n.b)));
                     }
                     Tag::LetTyped => {
                         let x = V::of_field(n.b);
