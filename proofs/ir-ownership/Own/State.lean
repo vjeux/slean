@@ -27,8 +27,8 @@ inductive Expr where
   is a tagged scalar. -/
   | reuse (x : Nat) (tag : Kind) (ys : List Arg)
   | proj (i x : Nat)
-  /-- Some field of `x`, not said which: an array's element. -/
-  | elem (x : Nat)
+  /-- The element of the array `x` whose index is `i`. -/
+  | elem (x : Nat) (i : Arg)
   /-- The number at place `k` of `x` (`uproj`, `sproj`); of a boxed number, or of a small one, itself (`unbox`,
   `k = 0`). -/
   | scalar (k x : Nat)
@@ -180,9 +180,14 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | projNone {H e i x a c} : e x = .ptr a → H a = some c → c.fields[i]? = none →
       Eval P H e (.proj i x) .confused
   | projImm {H e i x n} : e x = .imm n → Eval P H e (.proj i x) .confused
-  | elem {H e x a c v} : e x = .ptr a → H a = some c → v ∈ c.fields → Eval P H e (.elem x) (.ok H v)
-  | elemDead {H e x a} : e x = .ptr a → H a = none → Eval P H e (.elem x) .bad
-  | elemImm {H e x n} : e x = .imm n → Eval P H e (.elem x) .confused
+  | elem {H e x i a c n v} : e x = .ptr a → H a = some c → e.arg i = .imm n → c.fields[n]? = some v →
+      Eval P H e (.elem x i) (.ok H v)
+  | elemDead {H e x i a} : e x = .ptr a → H a = none → Eval P H e (.elem x i) .bad
+  | elemNone {H e x i a c n} : e x = .ptr a → H a = some c → e.arg i = .imm n → c.fields[n]? = none →
+      Eval P H e (.elem x i) .confused
+  /-- An index too big for a tagged number, which no array has. -/
+  | elemBig {H e x i a c b} : e x = .ptr a → H a = some c → e.arg i = .ptr b → Eval P H e (.elem x i) .confused
+  | elemImm {H e x i n} : e x = .imm n → Eval P H e (.elem x i) .confused
   | scalar {H e k x a c} : e x = .ptr a → H a = some c → Eval P H e (.scalar k x) (.ok H (.imm (c.nums k)))
   | scalarImm {H e x n} : e x = .imm n → Eval P H e (.scalar 0 x) (.ok H (.imm n))
   | scalarNone {H e k x n} : e x = .imm n → Eval P H e (.scalar (k + 1) x) .confused

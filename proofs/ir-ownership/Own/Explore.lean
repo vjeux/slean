@@ -17,7 +17,8 @@ partial def fvI (known : List (Nat × List Nat)) (is : List Instr) (t : Term) (b
       | .ctor _ _ ys | .call _ ys | .pap _ ys => ys.foldl useA acc
       | .reuse y _ ys => ys.foldl useA (use acc y)
       | .ap y ys => ys.foldl useA (use acc y)
-      | .proj _ y | .elem y | .scalar _ y | .small y | .isShared y => use acc y
+      | .proj _ y | .scalar _ y | .small y | .isShared y => use acc y
+      | .elem y i => useA (use acc y) i
       | .const _ | .leaf _ | .boxed _ | .num _ => acc
     fvI known is t (x :: bound) acc
   | .jdecl j ps b :: is =>

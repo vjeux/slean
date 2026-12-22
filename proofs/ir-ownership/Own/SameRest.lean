@@ -239,7 +239,7 @@ theorem sameDec (hr : RelX P s H H' e e') {c : Both} {x k v k' s2 r'}
     obtain ⟨q, h5, h⟩ := bind_ok h
     rw [settled_p] at h5
     obtain ⟨hHv, _⟩ := noDue_ok hr h3
-    have hdue : s.settled.due = [] := by unfold Two.settled; rw [ite_eq_left h3]
+    have hdue : s.settled.due = [] := by unfold Two.settled; rw [if_pos h3]
     subst hHv
     obtain ⟨e1, ho⟩ := after_ok' h
     subst e1

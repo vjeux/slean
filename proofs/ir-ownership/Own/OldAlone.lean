@@ -325,7 +325,7 @@ theorem oldLet (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x o ex is t s
         obtain ⟨a, d, ha, hd, h1, _⟩ := hr.sat.opened_one hc.1
         have hz := apart_ok hr hc.1 ha hc.2
         have e1 : Eval P Hv e (.isShared y) (.ok Hv (.imm 0)) := by
-          have := Eval.isShared (P := P) (e := e) (x := y) (by rw [hy, ha]) hd; rw [ite_eq_left h1] at this; exact this
+          have := Eval.isShared (P := P) (e := e) (x := y) (by rw [hy, ha]) hd; rw [if_pos h1] at this; exact this
         refine go rfl h (v := .imm 0) e1 ?_ (by simp [isPtr])
         have h2 : H a = some { d with count := 1 } := by rw [hr.due, raise_some hd, hz]; simp [h1]
         have := Eval.isShared (P := P) (e := e) (x := y) (by rw [hy, ha]) h2; exact this

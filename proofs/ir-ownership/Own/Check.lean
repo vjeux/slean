@@ -257,7 +257,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
             else if o.outer then .ok ((p.setObj s o').push { outer := true }, .ref n)
             else .ok ((p.setObj s o').push { lenders := [s] }, .ref n)
     | _ => .error s!"field {i} of x_{x}, not an object, is read"
-  | .elem x => do
+  | .elem x _ => do
     match ← p.var x with
     | .ref s => do
       let p ← close (fuel p) p s

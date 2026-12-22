@@ -26,7 +26,7 @@ theorem Made.waits {Hv Hv1 H' H1' : Heap} {wait} (h : Made Hv Hv1 H' H1') (hw : 
 
 theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {ex ex' r'}
     (h : sameExpr c s ex ex' = true) (hcall : ∀ f ys, ex ≠ .call f ys)
-    (hel : ∀ x a, ex = .elem x → e x = .ptr a → ∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a)
+    (hel : ∀ x i a, ex = .elem x i → e x = .ptr a → ∀ r j, (r, j) ∈ s.wait → α r ≠ .ptr a)
     (hpr : ∀ i x a, ex = .proj i x → e x = .ptr a → ∀ r, (r, i) ∈ s.wait → α r ≠ .ptr a)
     (hx : Eval Q H' e' ex' r') :
     (r' = .bad → Eval P Hv e ex .bad) ∧ (r' = .confused → Eval P H e ex .confused) ∧
@@ -90,17 +90,28 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
         rw [List.getElem?_eq_none_iff] at hv ⊢; omega
       exact ⟨(by simp), fun _ => .projNone hx h2 h5, (by simp)⟩
     | projImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .projImm hx, (by simp)⟩
-  | elem x =>
-    cases ex' <;> simp only [sameExpr, Bool.false_eq_true] at h
-    have hu := it h
-    cases hx with
-    | @elem _ a c' v hx hc hv =>
-      rw [hu] at hx
-      have h1 := hr.waits.same (hel x a rfl hx)
+  | elem x i =>
+    cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h
+    have hu := it h.1
+    have hi := argIs_ok hr.sat hr.names h.2
+    -- the array is as it was: no store into it waits
+    have cell : ∀ {a c'}, e x = .ptr a → H' a = some c' → Hv a = some c' ∧
+        H a = some { c' with count := if c'.count = 0 then 0 else c'.count + dueAt α s.due a } := fun {a c'} hx hc => by
+      have h1 := hr.waits.same (hel x i a rfl hx)
       rw [hc] at h1
-      exact ⟨(by simp), (by simp), same (.elem hx h1.symm hv) (.elem (c := { c' with count := if c'.count = 0 then 0 else c'.count + dueAt α s.due a }) hx
-        (by rw [hH]; exact raise_some h1.symm) hv)⟩
+      exact ⟨h1.symm, by rw [hH]; exact raise_some h1.symm⟩
+    cases hx with
+    | elem hx hc hn hv =>
+      rw [hu] at hx; rw [hi] at hn
+      obtain ⟨h1, h2⟩ := cell hx hc
+      exact ⟨(by simp), (by simp), same (.elem hx h1 hn hv) (.elem hx h2 hn hv)⟩
     | elemDead hx hc => rw [hu] at hx; exact ⟨fun _ => .elemDead hx (hnone hc).1, (by simp), (by simp)⟩
+    | elemNone hx hc hn hv =>
+      rw [hu] at hx; rw [hi] at hn
+      exact ⟨(by simp), fun _ => .elemNone hx (cell hx hc).2 hn hv, (by simp)⟩
+    | elemBig hx hc hn =>
+      rw [hu] at hx; rw [hi] at hn
+      exact ⟨(by simp), fun _ => .elemBig hx (cell hx hc).2 hn, (by simp)⟩
     | elemImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .elemImm hx, (by simp)⟩
   | scalar k x =>
     cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
@@ -288,8 +299,8 @@ theorem sameStep_let {c : Both} {x o ex u o' ex' s2} (h : sameStep c s (.vdecl x
     · cases h
 
 /-- What an array's element is read of, no store into waits. -/
-theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o y q s1}
-    (h1 : step c.sigs findSig s.p (.vdecl x o (.elem y)) = .ok q) (h2 : s.settled.after (nameNumber q x) = .ok s1)
+theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o y i0 q s1}
+    (h1 : step c.sigs findSig s.p (.vdecl x o (.elem y i0)) = .ok q) (h2 : s.settled.after (nameNumber q x) = .ok s1)
     {a} (ha : e y = .ptr a) : ∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a := by
   intro r i hm hra
   obtain ⟨_, ho⟩ := after_ok' h2
@@ -331,7 +342,7 @@ theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o y q s1
         rcases h6 with h6 | ⟨o', h6⟩
         · rw [← h6]; exact h7
         · rw [h6, St.get_push] at h7
-          rw [ite_eq_right (by omega)] at h7; exact h7
+          rw [if_neg (by omega)] at h7; exact h7
       have hopr : ((tidy p1).get r).opened = true := by
         split at h3
         · cases h3; exact hget _ (.inl rfl) hop
@@ -389,7 +400,7 @@ theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} {x o e
   obtain ⟨q, w, s1, h1, h2, h3, h4, h5, h6⟩ := sameStep_let h
   have hr2 := settled_ok hr
   obtain ⟨k1, k2, k3⟩ := eval_same hw hr2 (settled_expr h1) hcall
-    (fun y a he ha => by subst he; rw [settled_wait]; exact elem_apart hr h3 h5 ha)
+    (fun y i a he ha => by subst he; rw [settled_wait]; exact elem_apart hr h3 h5 ha)
     (fun i y a he ha => by
       subst he
       cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h1

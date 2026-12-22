@@ -256,7 +256,8 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     · cases hq
   | projNone => exact ⟨by simp, fun _ _ he => by cases he⟩
   | projImm => exact ⟨by simp, fun _ _ he => by cases he⟩
-  | @elem x a c v hx hc hv =>
+  | @elem x i a c n v hx hc _ hv =>
+    have hv := List.mem_of_getElem? hv
     refine ⟨by simp, fun H' v' he hobj => ?_⟩
     cases he
     simp only [expr] at hq
@@ -294,7 +295,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
             · cases hq
               exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inr ⟨hno, rfl⟩)), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
     · cases hq
-  | @elemDead x a hx hc =>
+  | @elemDead x i a hx hc =>
     exfalso
     simp only [expr] at hq
     obtain ⟨w0, h1, hq⟩ := bind_ok hq
@@ -310,6 +311,8 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
         obtain ⟨c, hc'⟩ := (tidy_ok s1).1.live (alive_sound (by simpa using hal)) hw0.2.symm
         rw [hc] at hc'; cases hc'
     · cases hq
+  | elemNone => exact ⟨by simp, fun _ _ he => by cases he⟩
+  | elemBig => exact ⟨by simp, fun _ _ he => by cases he⟩
   | elemImm => exact ⟨by simp, fun _ _ he => by cases he⟩
   | scalar hx hc =>
     refine ⟨by simp, fun H' v he _ => ?_⟩

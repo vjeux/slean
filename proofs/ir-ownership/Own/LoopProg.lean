@@ -25,8 +25,10 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   | projDead a b => exact .projDead a b
   | projNone a b c => exact .projNone a b c
   | projImm a => exact .projImm a
-  | elem a b c => exact .elem a b c
+  | elem a b c d => exact .elem a b c d
   | elemDead a b => exact .elemDead a b
+  | elemNone a b c d => exact .elemNone a b c d
+  | elemBig a b c => exact .elemBig a b c
   | elemImm a => exact .elemImm a
   | scalar a b => exact .scalar a b
   | scalarImm a => exact .scalarImm a

@@ -166,7 +166,7 @@ theorem lend_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a c i v} (hop
     (fun b hb hm => by
       obtain ⟨h1, _, _, h4, _⟩ := h.priv b hb
       rcases List.mem_cons.1 hm with e | hm
-      · have := hcons b; rw [ite_eq_left e.symm] at this
+      · have := hcons b; rw [if_pos e.symm] at this
         have : 0 < cnt b (F a) := by rw [hF]; omega
         have := refs_pos (h.inv.lt hc) (cnt_pos.1 this); omega
       · exact h4 hm)

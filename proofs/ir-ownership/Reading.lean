@@ -33,7 +33,7 @@ def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   -- a read of an array's element, which it does not count: Lean's, a C function, and none of the user's of
   -- that name
   | .fap f [a, .var x, i, h] =>
-    some (if c f && (f == "Array.getInternalBorrowed" || f == "Array.ugetBorrowed") then .elem x
+    some (if c f && (f == "Array.getInternalBorrowed" || f == "Array.ugetBorrowed") then .elem x (arg i)
       else .call f ([a, .var x, i, h].map arg))
   | .fap f ys => some (.call f (ys.map arg))
   | .pap f ys => some (.pap f (ys.map arg))

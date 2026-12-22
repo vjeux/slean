@@ -163,7 +163,7 @@ def sameExpr (c : Both) (s : Two) : Expr → Expr → Bool
   | .proj i x, .proj i' u => i == i' && s.isIt x u && (match lookup x s.p.env with
     | some (.ref r) => !s.wait.contains (r, i)
     | _ => false)
-  | .elem x, .elem u => s.isIt x u
+  | .elem x i, .elem u j => s.isIt x u && s.argIs i j
   | .scalar k x, .scalar k' u => k == k' && s.isIt x u
   | .const f, .const f' => f == f'
   | .call f ys, .call f' ys' => f == f' && s.argsAre ys ys' && c.cs.contains f && s.noDue

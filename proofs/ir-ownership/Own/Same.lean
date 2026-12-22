@@ -466,11 +466,19 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
     · exact ⟨_, .projDead hx h1, .inl rfl⟩
     · exact ⟨_, .projNone hx (h1.trans hc) hv, conf⟩
   | projImm hx => exact ⟨_, .projImm hx, conf⟩
-  | @elem x a c v hx hc hv =>
+  | @elem x i a c n v hx hc hi hv =>
     rcases h a with h1 | h1
     · exact ⟨_, .elemDead hx h1, .inl rfl⟩
-    · exact ⟨_, .elem hx (h1.trans hc) hv, ok h .refl⟩
+    · exact ⟨_, .elem hx (h1.trans hc) hi hv, ok h .refl⟩
   | elemDead => exact absurd rfl hb
+  | @elemNone x i a c n hx hc hi hv =>
+    rcases h a with h1 | h1
+    · exact ⟨_, .elemDead hx h1, .inl rfl⟩
+    · exact ⟨_, .elemNone hx (h1.trans hc) hi hv, conf⟩
+  | @elemBig x i a c b hx hc hi =>
+    rcases h a with h1 | h1
+    · exact ⟨_, .elemDead hx h1, .inl rfl⟩
+    · exact ⟨_, .elemBig hx (h1.trans hc) hi, conf⟩
   | elemImm hx => exact ⟨_, .elemImm hx, conf⟩
   | @scalar k x a c hx hc =>
     rcases h a with h1 | h1
