@@ -1580,7 +1580,7 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn stock_links(&self, f: &Name) -> bool {
-        let Some((_, m)) = self.imported_module(f) else {
+        let Some(m) = self.imported_module(f) else {
             return false;
         };
         // (by the module's place: a package may have a `Std.Extra`)
