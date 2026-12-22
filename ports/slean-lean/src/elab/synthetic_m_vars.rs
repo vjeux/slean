@@ -1551,7 +1551,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
         m.inner_mut(),
         first.clone(),
     )?;
-    crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, first.r#ref(), msg)?;
+    crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, first.r#ref(), msg)?;
     unreachable!("throwErrorAt returns no value")
 }
 

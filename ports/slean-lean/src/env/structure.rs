@@ -738,13 +738,12 @@ pub mod set_parents {
 
     /// `setStructureParents structName parentInfo` run directly on a `CoreM`-based handle: the
     /// structure's entry in `structureExt` re-added with the new parents (the declaration change
-    /// logged first when the extension logs writes), or "cannot set structure parents" through
-    /// `add` when the structure is not in the current module.
+    /// logged first when the extension logs writes), or "cannot set structure parents" when the
+    /// structure is not in the current module.
     pub fn set_structure_parents_direct<'a, H: crate::core::rt::trace::TraceM<'a>>(
         h: &mut H,
         n: &Name,
         parents: LArray<StructureParentInfo>,
-        add: crate::core::rt::monad_env::AddErrorContext<'_, H>,
     ) -> crate::core::rt::core_m::CoreResult<()> {
         use lean_types::lean::core_m::StateApi as _;
         let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(super::ext().as_obj());
@@ -769,7 +768,7 @@ pub mod set_parents {
                 crate::data::vocab::message::message_of_name(n.clone()),
             );
             let m = MessageData::compose(m, MSG_POST.get().clone());
-            return crate::core::rt::monad_env::throw_error_with(h, m, add);
+            return crate::core::rt::monad_env::throw_error(h, m);
         };
         let info = info.clone().with_parent_info(parents);
         let f = register_lam_0_closure(add_entry, info.into_obj());

@@ -288,7 +288,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
             .iter()
             .find(|msg| msg.severity() == lean_types::lean::message::MessageSeverity::Error)
         {
-            return crate::elab::throw::throw_error(core, err.data().clone());
+            return crate::elab::log::throw_error(core, err.data().clone());
         }
     }
     core.state().update(|s| {

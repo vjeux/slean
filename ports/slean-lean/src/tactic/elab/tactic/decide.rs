@@ -489,7 +489,7 @@ fn diagnose(
                 });
                 let mut insts = Vec::new();
                 for n in unfolded {
-                    let e = crate::tactic::meta::tactic::util::mk_const_with_level_params(m, &n)?;
+                    let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &n)?;
                     let ty = m.infer_type(e.clone())?;
                     let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
                     if class

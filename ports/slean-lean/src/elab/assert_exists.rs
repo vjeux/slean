@@ -121,13 +121,6 @@ fn log_warning(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
     crate::elab::log::log_warning(m, msg)
 }
 
-fn mk_const_with_level_params(
-    m: &mut CommandM<'_>,
-    n: Name,
-) -> CommandResult<lean_types::lean::expr::Expr> {
-    crate::elab::log::mk_const_with_level_params(m, &n)
-}
-
 fn env_of(m: &mut CommandM<'_>) -> LeanEnvironment {
     use lean_types::lean::elab::command::StateApi;
     m.with_state(|s| s.env().clone())
@@ -240,7 +233,7 @@ pub fn elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         log_info_at(m, n, msg)?;
         return Ok(());
     };
-    let c = mk_const_with_level_params(m, decl.clone())?;
+    let c = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl)?;
     let msg = match crate::env::environment::get_module_idx_for_q(&env, &decl).get() {
         Some(idx) => MessageData::compose(
             MessageData::compose(declaration(c), text(" is imported via\n")),
@@ -264,7 +257,7 @@ pub fn elab_assert_not_exists(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResu
             add_assert_exists_entry(m, true, id, module)?;
             continue;
         };
-        let c = mk_const_with_level_params(m, decl.clone())?;
+        let c = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl)?;
         let msg = match crate::env::environment::get_module_idx_for_q(&env, &decl).get() {
             Some(idx) => MessageData::compose(
                 MessageData::compose(

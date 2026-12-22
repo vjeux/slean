@@ -214,10 +214,8 @@ fn const_unfold_act(
             Ok(m.instantiate_mvars(main))
         } else {
             m.forall_telescope(info_ty.clone(), false, |m, xs, _| {
-                let mut proof = crate::elab::info_tree::main::mk_const_with_level_params(
-                    m.inner_mut(),
-                    &unfold,
-                )?;
+                let mut proof =
+                    crate::core::rt::monad_env::mk_const_with_level_params(m.inner_mut(), &unfold)?;
                 proof = crate::data::vocab::expr::mk_app_n(
                     proof,
                     &lean_obj::LArray::from_vec(xs.to_vec()),

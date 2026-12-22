@@ -5,16 +5,15 @@
 //! - the state (goals, grind's and Sym's states, the caches) through the state guard;
 //! - context rebuilds seen from `GrindTacticM` (`withReader`, `withTheReader`, `withRef`,
 //!   `mvarId.withContext`), each `f` run on a reborrowed handle;
-//! - the info tree (`MonadInfoTree` lifted from `CoreM`): slean-elab's `withInfoContext` over the
-//!   handle.
+//! - the info tree (`MonadInfoTree` lifted from `CoreM`): slean-elab's `withInfoContext`.
 //!
 //! Safe code over lean-types handles.
 
-use crate::elab::info_tree::main::InfoTreeM;
+pub use crate::core::rt::monad_env::{throw_error, throw_error_at};
+pub use crate::elab::info_tree::main::{with_info_context, with_macro_expansion_info};
 use crate::meta::basic::MetaOps;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::core_m::{Context as CoreContext, ContextApi as CoreContextApi};
-use lean_types::lean::elab::info_tree::types::{Info, InfoState};
 use lean_types::lean::elab::tactic::grind::basic::{Context, State, StateApi};
 use lean_types::lean::elab::term::term_elab_m::Context as TermContext;
 use lean_types::lean::exception::Exception;
@@ -136,100 +135,9 @@ pub fn with_mvar_context<R>(
     with_meta_ctx(t, &ctx, f)
 }
 
-/// A `GrindTacticM` handle seen as a `MonadInfoTree` (the instance lifted from `CoreM`'s
-/// `Core.State.infoState`).
-pub struct InfoHandle<'b, 'a>(pub &'b mut GrindTacticM<'a>);
-
-impl InfoTreeM for InfoHandle<'_, '_> {
-    fn get_info_state(&self) -> InfoState {
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .with_state(|s| s.info_state().clone())
-    }
-    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        core(self.0).state().update(|s| {
-            let i = s.info_state().clone();
-            s.with_info_state(f(i))
-        })
-    }
-}
-
-/// `GrindTacticM`'s `MonadRef`, `MonadOptions`, `MonadError` and `MonadLog` (lifted from
-/// `TermElabM`) for `SetOption.lean`'s functions.
-impl crate::elab::set_option::SetOptionM for InfoHandle<'_, '_> {
-    fn get_ref(&mut self) -> Syntax {
-        core_ctx(self.0).r#ref().clone()
-    }
-    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        core_ctx(self.0).to_cold().options().clone()
-    }
-    fn throw_error<T>(&mut self, msg: lean_types::lean::message::MessageData) -> Res<T> {
-        throw_error(self.0, msg)
-    }
-    fn log_warning(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
-        crate::core::rt::log::log_warning(self.0, msg)
-    }
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
-        crate::core::rt::core_m::CoreOps::env(core(self.0))
-    }
-}
-
-/// `withInfoContext x mkInfo` at `GrindTacticM`: `x` run as a new child node with header
-/// `mkInfo`.
-pub fn with_info_context<R>(
-    t: &mut GrindTacticM<'_>,
-    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
-    mk_info: impl FnOnce(&mut GrindTacticM<'_>) -> Res<Info>,
-) -> Res<R> {
-    crate::elab::info_tree::main::with_info_context(
-        &mut InfoHandle(t),
-        |h| x(&mut *h.0),
-        |h| mk_info(&mut *h.0),
-    )
-}
-
-/// `withMacroExpansionInfo stx output x` at `GrindTacticM`.
-pub fn with_macro_expansion_info<R>(
-    t: &mut GrindTacticM<'_>,
-    stx: &Syntax,
-    output: &Syntax,
-    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
-) -> Res<R> {
-    use lean_types::lean::elab::info_tree::types::{
-        InfoApi, MacroExpansionInfo, MacroExpansionInfoApi,
-    };
-    let lctx = meta(t).ctx().lctx().clone();
-    let (stx, output) = (stx.clone(), output.clone());
-    with_info_context(t, x, move |_| {
-        Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-            lctx, stx, output,
-        )))
-    })
-}
-
 /// `logException ex`.
 pub fn log_exception(t: &mut GrindTacticM<'_>, ex: Exception) -> Res<()> {
     crate::core::rt::log::log_exception(term(t), &ex)
-}
-
-/// `throwError msg`: an error at the current reference with the full message context.
-pub fn throw_error<T>(
-    t: &mut GrindTacticM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Res<T> {
-    crate::tactic::meta::tactic::util::throw_error(meta(t), msg)
-}
-
-/// `throwErrorAt ref msg`.
-pub fn throw_error_at<T>(
-    t: &mut GrindTacticM<'_>,
-    r: &Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Res<T> {
-    crate::tactic::calls::throw_error_at(meta(t), r, msg)
 }
 
 /// `throwAbortTactic`.

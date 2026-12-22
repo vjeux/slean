@@ -153,7 +153,7 @@ fn first_success<H: MonadHandle>(
 
 /// `throwError "All parallel tasks failed"`.
 fn all_failed<'a, H: TraceM<'a>, T>(m: &mut H) -> R<T> {
-    crate::elab::throw::throw_error(
+    crate::elab::log::throw_error(
         m,
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
             "All parallel tasks failed",

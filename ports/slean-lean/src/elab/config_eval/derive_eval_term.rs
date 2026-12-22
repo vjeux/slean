@@ -25,19 +25,6 @@ fn add_const_info(
         .map(|()| Obj::boxed(0))
 }
 
-/// `mkConstWithLevelParams c` at `TermElabM`.
-fn mk_const_with_level_params(m: &mut TermM<'_>, c: Name) -> Result<Expr, Exception> {
-    crate::elab::log::term_mk_const_with_level_params(m, &c)
-}
-
-/// `throwError msg` at `TermElabM`.
-fn throw_error(
-    m: &mut TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<Obj, Exception> {
-    crate::elab::log::term_throw_error(m, msg)
-}
-
 lean_obj::import! {
     /// `realizeGlobalConstNoOverloadWithInfo id expectedType?` (CoreM).
     fn realize_global_const_no_overload_with_info(m: &mut lean_types::monad::CoreM<'_>, id: Syntax, expected: Obj) -> Result<Name, Exception> =
@@ -122,7 +109,7 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
         return unsupported();
     }
     let s = s.clone();
-    let ty = mk_const_with_level_params(m, c.clone())?;
+    let ty = crate::core::rt::monad_env::mk_const_with_level_params(m, &c)?;
     crate::elab::info_tree::main::add_completion_info(
         m,
         CompletionInfo::dot_id(
@@ -240,8 +227,7 @@ pub fn check_expected_number_of_arguments(
     .into_iter()
     .reduce(lean_types::lean::message::MessageData::compose)
     .unwrap();
-    throw_error(m, msg)?;
-    unreachable!("throwError returned")
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// Port entries of the derived `EvalTerm` helpers.

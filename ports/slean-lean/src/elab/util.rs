@@ -1316,6 +1316,18 @@ pub fn add_macro_stack_msg(
     MessageData::from_obj(m)
 }
 
+/// What `AddErrorMessageContext.add` does at `TermElabM` and `CommandElabM` after their
+/// `addMessageContext`: the macro stack's better reference, and the stack added to the message.
+pub fn add_macro_stack_to_error(
+    opts: &lean_types::lean::data::options::Options,
+    r: Syntax,
+    msg: lean_types::lean::message::MessageData,
+    stack: &List<MacroStackElem>,
+) -> (Syntax, lean_types::lean::message::MessageData) {
+    let msg = add_macro_stack_msg(opts, msg, stack);
+    (get_better_ref(&r, stack), msg)
+}
+
 /// `addMacroStack msgData macroStack` without its erased monad (its `_redArg`).
 #[lean_obj::lean_export("Lean.Elab.addMacroStack._redArg")]
 pub fn add_macro_stack_red_arg(

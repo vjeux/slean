@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::core::rt::names::name;
 use lean_obj::{LString, Value};
 use lean_types::List;
@@ -25,32 +26,6 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
         .into_iter()
         .reduce(MessageData::compose)
         .unwrap_or_else(|| s(""))
-}
-
-pub(crate) mod imports {
-    /// `throwErrorAt ref msg` at `TermElabM` (the compiled `ConfigItem.checkNotBool`'s
-    /// specialization): `withRef ref (throwError msg)`.
-    pub fn throw_error_at(
-        m: &mut lean_types::monad::TermM<'_>,
-        r#ref: lean_types::init::prelude::Syntax,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        crate::core::rt::monad_env::throw_error_at(m, &r#ref, msg)
-    }
-
-    /// `throwError msg` at `MetaM` (the compiled `EvalExpr.withWHNF`'s specialization).
-    pub fn throw_error_meta(
-        m: &mut lean_types::monad::MetaM<'_>,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        crate::core::rt::monad_env::throw_error(m, msg)
-    }
-}
-
-/// `throwErrorAt ref msg` at `TermElabM`.
-pub(crate) fn throw_error_at<T>(m: &mut TermM<'_>, r#ref: Syntax, msg: MessageData) -> R<T> {
-    imports::throw_error_at(m, r#ref, msg)?;
-    unreachable!("throwErrorAt returned")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -124,7 +99,7 @@ pub fn check_not_bool(m: &mut TermM<'_>, item: &ConfigItem) -> R<()> {
             crate::data::vocab::message::message_of_name(item.orig_option_name().clone()),
             s(" := ...)` syntax must be used"),
         ]);
-        return throw_error_at(m, item.option().raw().clone(), msg);
+        return throw_error_at(m, item.option().raw(), msg);
     }
     Ok(())
 }
@@ -165,7 +140,7 @@ pub fn throw_invalid_option<T>(
         struct_msg,
         s(""),
     ]);
-    throw_error_at(m, item.option().raw().clone(), msg)
+    throw_error_at(m, item.option().raw(), msg)
 }
 
 /// `ConfigItem.throwCannotSetOption item structName?`.
@@ -181,7 +156,7 @@ pub fn throw_cannot_set_option<T>(
         struct_msg,
         s(" using configuration syntax."),
     ]);
-    throw_error_at(m, item.option().raw().clone(), msg)
+    throw_error_at(m, item.option().raw(), msg)
 }
 
 fn info_enabled(m: &TermM<'_>) -> bool {
@@ -313,7 +288,7 @@ pub fn with_whnf<T>(
                         crate::data::vocab::message_format::indent_expr_port(e.clone()),
                         err_msg,
                     ]);
-                    imports::throw_error_meta(m, msg)?;
+                    throw_error::<_, lean_obj::Obj>(m, msg)?;
                     unreachable!("throwError returned")
                 },
             )
@@ -1035,7 +1010,7 @@ pub fn eval_expr_with_elab(
                 s("Expression contains `sorry`:"),
                 crate::data::vocab::message_format::indent_expr_port(e.clone()),
             ]);
-            return throw_error_term(m, msg);
+            return throw_error(m, msg);
         }
         let mvars = crate::meta::collect_mvars::exports::get_mvars(m.inner_mut(), e.clone())?;
         if crate::elab::term::term_elab_m::log_unassigned_using_error_infos(
@@ -1070,7 +1045,7 @@ pub fn eval_expr_with_elab(
                     crate::data::vocab::message_format::indent_expr_port(e2),
                     extra,
                 ]);
-                throw_error_term(m, msg)
+                throw_error(m, msg)
             },
         )
     })
@@ -1096,11 +1071,6 @@ pub fn eval_term_or_expr_with_elab(
             |m, _| eval_expr_with_elab(m, inst_expr, stx),
         )
     })
-}
-
-/// `throwError msg` at `TermElabM`.
-fn throw_error_term<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    crate::elab::term::term_elab_m::throw_error(m, msg)
 }
 
 /// Port entries of the value evaluators.

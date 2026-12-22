@@ -763,13 +763,7 @@ pub fn mk_context(
                                     let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                                         &slean_init::core_data::init::prelude::syntax_get_id(&id),
                                     );
-                                    return with_ref_term(m, &id, |m| {
-                                        crate::core::rt::monad_env::throw_unknown_constant_with(
-                                            m,
-                                            n,
-                                            &mut crate::elab::builtin_notation::term_add_error_message_context,
-                                        )
-                                    });
+                                    return crate::core::rt::monad_env::throw_unknown_constant_at(m, &id, n);
                                 }
                             }
                         }
@@ -1252,8 +1246,8 @@ pub fn parse_args(
             let (ctx, scope) = mk_context(m, &crate::tactic_do::util::arg(stx, 2), goal, false)?;
             let goal_ty = crate::tactic::meta::tactic::util::get_type(m.inner_mut(), goal)?;
             let Some(prog_ty) = infer_prog_type_q(m.inner_mut(), &goal_ty)? else {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    m.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    m,
                     m!("vcgen: could not determine the program type of the goal"),
                 );
             };

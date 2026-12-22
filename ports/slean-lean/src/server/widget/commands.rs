@@ -240,7 +240,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             ),
             crate::data::vocab::message_format::indent_expr_port(wi_expr.clone()),
         );
-        return crate::elab::log::term_throw_error(m, msg);
+        return crate::elab::log::throw_error(m, msg);
     }
     {
         use lean_types::lean::declaration::{

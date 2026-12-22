@@ -194,7 +194,7 @@ pub fn derive_structure_instance(
     let mut dec_inits: Vec<Syntax> = Vec::new();
     for field_name in fields.iter() {
         if name_beq(field_name, &name(&["__rpcref"])) {
-            return crate::elab::log::term_throw_error(
+            return crate::elab::log::throw_error(
                 m,
                 text(
                     "'__rpcref' is reserved and cannot be used as a field name. See the `RpcEncodable` docstring.",
@@ -621,7 +621,7 @@ fn get_const_info_ctor(
                 ),
                 text("` is not a constructor"),
             );
-            crate::elab::log::term_throw_error(m, msg)
+            crate::elab::log::throw_error(m, msg)
         }
     }
 }
@@ -711,7 +711,7 @@ fn derive_inductive_ctor(
                 text("constructor name not a string: "),
                 crate::data::vocab::message::message_of_name(ctor_name.clone()),
             );
-            return crate::elab::log::term_throw_error(m, msg);
+            return crate::elab::log::throw_error(m, msg);
         }
     };
     let ctor_id = mk_ident(Name::str(Name::anonymous(), ctor));
@@ -720,7 +720,7 @@ fn derive_inductive_ctor(
         let d = crate::meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), arg)?;
         let n = crate::data::vocab::local_context::user_name(&d);
         if name_beq(&n, &name(&["__rpcref"])) {
-            return crate::elab::log::term_throw_error(
+            return crate::elab::log::throw_error(
                 m,
                 text(
                     "'__rpcref' is reserved and cannot be used as an argument name. See the `RpcEncodable` docstring.",
@@ -1278,8 +1278,7 @@ pub fn derive_instance(
         return Ok(false);
     };
     let throw = |m: &mut lean_types::monad::CommandM<'_>, msg: MessageData| -> Result<bool> {
-        crate::elab::command::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"))
+        crate::core::rt::monad_env::throw_error(m, msg)
     };
     // `getConstInfoInduct typeName`; deriving handlers get existing declarations.
     let env = m.with_state(|s| s.env().clone());

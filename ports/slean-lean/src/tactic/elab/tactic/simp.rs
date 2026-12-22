@@ -1017,23 +1017,7 @@ fn elab_simp_arg(
                 if crate::simp::simproc::exports::is_builtin_simproc(meta(t).inner_mut(), &name)? {
                     return Ok(ElabSimpArgResult::erase_simproc(name));
                 }
-                // `throwUnknownConstantAt id name`: `withRef id (throwUnknownConstant name)`.
-                return crate::tactic::elab::tactic::basic::with_ref(t, &id, |t| {
-                    // TermElabM's `AddErrorMessageContext`: `getBetterRef` over the macro stack, the
-                    // message in its context, `addMacroStack`.
-                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-                    use crate::core::rt::trace::TraceM as _;
-                    let stack = t.inner().ctx().macro_stack().clone();
-                    let opts = crate::env::core_m_ops::checked_options(meta(t).inner().ctx());
-                    let mut add = |m: &mut MetaM<'_>,
-                                   r: lean_types::init::prelude::Syntax,
-                                   msg: lean_types::lean::message::MessageData| {
-                        let r = crate::elab::util::get_better_ref(&r, &stack);
-                        let msg = m.add_message_context(msg)?;
-                        Ok((r, crate::tactic::elab::tactic::basic::add_macro_stack(&opts, msg, &stack)))
-                    };
-                    crate::core::rt::monad_env::throw_unknown_constant_with(meta(t), name, &mut add)
-                });
+                return crate::core::rt::monad_env::throw_unknown_constant_at(t, &id, name);
             }
             if k == *K_SIMP_LEMMA.get() {
                 let post = if syntax::is_none(&syntax::arg(&arg, 0)) {

@@ -30,8 +30,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 }
 
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 static TERM_PAREN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "paren"]));
@@ -362,27 +361,6 @@ pub fn elab_type_ascription(
     }
 }
 
-/// `AddErrorMessageContext.add ref msg` of `TermElabM` (Lean/Elab/Term/TermElabM.lean): the
-/// reference improved by the macro stack (`getBetterRef`), the message in its context with the
-/// macro stack (`addMacroStack`).
-pub fn term_add_error_message_context(
-    m: &mut TermM<'_>,
-    r: Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> TermResult<(Syntax, lean_types::lean::message::MessageData)> {
-    use crate::core::rt::trace::TraceM as _;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    let stack = m.ctx().macro_stack().clone();
-    let r = crate::elab::util::get_better_ref(&r, &stack);
-    let msg = m.inner_mut().add_message_context(msg)?;
-    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    Ok((
-        r,
-        crate::elab::util::add_macro_stack_msg(&opts, msg, &stack),
-    ))
-}
-
-/// `withLocalDeclD n type k` in `TermElabM`: MetaM's `withLocalDecl` steps (a fresh free
 /// variable in the local context, a local instance when `type` is a class) over the term handle.
 fn with_local_decl_d_term(
     m: &mut TermM<'_>,
@@ -528,8 +506,7 @@ pub fn elab_anonymous_ctor(
         "This notation can only be used when the expected type is an inductive type with a single constructor",
     ));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let unknown =
         "Invalid `⟨...⟩` notation: The expected type of this term could not be determined";
@@ -1128,11 +1105,7 @@ pub fn elab_unsafe(
         ExprView::Const { decl_name, us } => (decl_name.clone(), us.clone()),
         _ => return panic_at(m, 563, 54),
     };
-    let info = crate::core::rt::monad_env::get_const_info_with(
-        m,
-        unsafe_fn.clone(),
-        &mut term_add_error_message_context,
-    )?;
+    let info = crate::core::rt::monad_env::get_const_info(m, unsafe_fn.clone())?;
     let unsafe_defn = match info.view() {
         ConstantInfoView::DefnInfo { val } => val.clone(),
         _ => return panic_at(m, 564, 55),
@@ -1336,8 +1309,7 @@ pub fn elab_subst(
             .expect("nonempty")
     };
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let expected_type_q =
         crate::elab::term::term_elab_m::try_postpone_if_has_mvars_q(m, expected_type_q)?;
@@ -1636,8 +1608,7 @@ pub fn elab_t_parser_macro_aux(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "invalid `trailing_parser` macro, it must be used in definitions",
         ));
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     use lean_types::init::meta::defs::QuoteApi as _;
     let quote = slean_init::lean_globals::init::meta::defs::INST_QUOTE_NAME_MK_STR1

@@ -338,7 +338,7 @@ pub fn init_fn_add(
             lean_types::Option::none(),
         );
         if lift_io(m, own)?.get().is_some() {
-            let e = crate::elab::info_tree::main::mk_const_with_level_params(m, &decl)?;
+            let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl)?;
             let msg = MessageData::compose(
                 crate::data::vocab::message_format::of_expr_port(e),
                 text(" already has a doc string"),
@@ -363,7 +363,7 @@ pub fn init_fn_add(
                 true,
             );
             if lift_io(m, target_doc)?.get().is_none() {
-                let e = crate::elab::info_tree::main::mk_const_with_level_params(m, &decl_name)?;
+                let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &decl_name)?;
                 let msg = MessageData::compose(
                     crate::data::vocab::message_format::of_expr_port(e),
                     text(" does not have a doc string"),

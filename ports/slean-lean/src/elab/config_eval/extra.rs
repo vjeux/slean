@@ -6,7 +6,7 @@
 
 use super::basic::{check_not_bool, eval_term_or_expr_with_elab, get_curr_option_name, prev_root};
 use lean_obj::{LArray, Obj};
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::{OptionDeclApi as _, Options};
 use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
@@ -19,17 +19,6 @@ type R<T> = Result<T, Exception>;
 lean_obj::import! {
     /// `Options.set` (its type argument erased): `o.insert k (toDataValue v)`.
     fn options_set(inst: Obj, o: Options, k: Name, v: Obj) -> Options = "l_Lean_Options_set___redArg";
-}
-
-/// `throwErrorAt ref msg` at `TermElabM` (`evalSetOptions`'s specialization).
-fn throw_error_at(
-    m: &mut TermM<'_>,
-    r#ref: Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<Obj, Exception> {
-    crate::elab::term::term_elab_m::with_ref(m, &r#ref, |m| {
-        crate::elab::term::term_elab_m::throw_error(m, msg)
-    })
 }
 
 lean_obj::global! {
@@ -143,8 +132,7 @@ pub fn eval_set_options(
             .into_iter()
             .reduce(lean_types::lean::message::MessageData::compose)
             .unwrap();
-            throw_error_at(m, item.option().raw().clone(), msg)?;
-            unreachable!("throwErrorAt returned")
+            crate::core::rt::monad_env::throw_error_at(m, item.option().raw(), msg)
         }
     }
 }

@@ -686,7 +686,7 @@ pub fn to_inductive(
                     )?),
                 }
             }
-            let c = crate::meta::diagnostics::mk_const_with_level_params(m, constr_name)?;
+            let c = crate::core::rt::monad_env::mk_const_with_level_params(m, constr_name)?;
             let e = app_n(c, &args);
             let t = m.infer_type(e.clone())?;
             let mt = crate::meta::tactic_util::exports::get_type(m, mvar2.clone())?;

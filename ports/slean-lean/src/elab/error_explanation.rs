@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{arg, get_id, is_of_kind, matches_null, name, quote_name};
 use lean_types::init::prelude::{
@@ -397,7 +398,7 @@ pub fn elab_register_error_explanation(
         let metadata_name = name(&["Lean", "ErrorExplanation", "Metadata"]);
         let env = m.with_state(|s| s.env().clone());
         if !crate::env::environment::contains(env, metadata_name.clone(), true) {
-            return crate::elab::syntax::throw_error_cmd::<()>(
+            return crate::elab::log::throw_error::<_, ()>(
                 m,
                 msg_text("To use this command, add `import Lean.ErrorExplanation` to the header of this file"),
             ).map(|_| ());
@@ -413,7 +414,7 @@ pub fn elab_register_error_explanation(
                 crate::data::vocab::message_format::of_syntax(id.clone()),
                 msg_text("`"),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
             let msg = compose_all(vec![
@@ -423,7 +424,7 @@ pub fn elab_register_error_explanation(
                     "`: Error explanations cannot have inaccessible names. This error often occurs when an error explanation is generated using a macro.",
                 ),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         if crate::data::data::name::get_num_parts(&n).to_u64() != Some(2) {
             let msg = compose_all(vec![
@@ -434,7 +435,7 @@ pub fn elab_register_error_explanation(
                     "The first component of an error explanation name identifies the package from which the error originates, and the second identifies the error itself.",
                 )),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         let ext = crate::lean_globals::lean::error_explanation::ERROR_EXPLANATION_EXT
             .get()
@@ -456,7 +457,7 @@ pub fn elab_register_error_explanation(
                 crate::data::vocab::message::message_of_name(n.clone()),
                 msg_text("`"),
             ]);
-            return crate::elab::syntax::throw_error_at_cmd::<()>(m, &id, msg);
+            return crate::elab::log::throw_error_at::<_, ()>(m, &id, msg);
         }
         let file_map = m.ctx().file_map().clone();
         let start = slean_init::core_data::init::prelude::syntax_get_pos_q(&id, false)
@@ -539,14 +540,6 @@ pub fn elab_register_error_explanation_lam_1(
         lean_types::lean::declaration::DefinitionSafety::from_repr(1),
         b,
     )
-}
-
-/// `throwError msg` at `TermElabM`.
-fn throw_error<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<T, lean_types::lean::exception::Exception> {
-    crate::elab::throw::throw_error(m, msg)
 }
 
 /// `recordExtraModUseFromDecl n isMeta` in CommandElabM (slean-env's, on the command handle).

@@ -19,7 +19,7 @@ use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
-use slean_lean::elab::syntax::throw_error_at_cmd;
+use slean_lean::core::rt::monad_env::throw_error_at;
 
 lean_obj::global! {
     pub static NAME_EXT: Obj = "l_Lake_nameExt";
@@ -207,7 +207,7 @@ pub(crate) fn abbrev(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> S
 #[lean_obj::lean_export("_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand", boxed)]
 pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
-        throw_error_at_cmd::<()>(m, &stx, msg("ill-formed package declaration"))
+        throw_error_at::<_, ()>(m, &stx, msg("ill-formed package declaration"))
     };
     if !quote::is_of_kind(&stx, &name("Lake.DSL.packageCommand")) {
         return bad(m);

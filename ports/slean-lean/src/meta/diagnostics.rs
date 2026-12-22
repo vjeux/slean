@@ -125,22 +125,6 @@ fn empty_summary() -> DiagSummary {
         .clone()
 }
 
-/// `mkConstWithLevelParams declName`.
-pub(crate) fn mk_const_with_level_params(m: &mut MetaM<'_>, decl_name: &Name) -> R<Expr> {
-    use lean_types::lean::declaration::ConstantValApi as _;
-    let Some(cval) =
-        m.with_env_ref(|env| crate::env::environment::find_const_val_info(env, decl_name, false))
-    else {
-        return crate::meta::imports::throw_unknown_constant::<Expr>(m, decl_name.clone());
-    };
-    let ps: Vec<Name> = cval.level_params().iter().cloned().collect();
-    let us = ps
-        .into_iter()
-        .rev()
-        .fold(List::nil(), |l, n| List::cons(Level::param(n), l));
-    Ok(Expr::r#const(decl_name.clone(), us))
-}
-
 /// `mkDiagSummary cls counters p`.
 pub fn mk_diag_summary(
     m: &mut MetaM<'_>,
@@ -156,7 +140,7 @@ pub fn mk_diag_summary(
     }
     let mut data = Vec::new();
     for (decl_name, counter) in &entries {
-        let c = mk_const_with_level_params(m, decl_name)?;
+        let c = crate::core::rt::monad_env::mk_const_with_level_params(m, decl_name)?;
         let msg = m!(
             crate::pp::pretty_printer::entries5::of_const(c),
             " ↦ ",

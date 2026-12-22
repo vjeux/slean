@@ -181,8 +181,7 @@ pub fn expand_decl_id(
             {
                 let msg = crate::elab::exception::already_declared_universe_level_msg(id);
                 return crate::elab::term::term_elab_m::with_ref(m, id_stx, |m| {
-                    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                        .map(|_| unreachable!("throwError returns no value"))
+                    crate::core::rt::monad_env::throw_error(m, msg)
                 });
             }
             level_names = lean_types::List::cons(id, level_names);
@@ -386,148 +385,17 @@ pub fn inst_to_format_modifiers() -> lean_obj::Obj {
 }
 
 // ---------------------------------------------------------------------------------------------
-// `mkDeclName` at `TermElabM` (as `expandDeclId` specializes it), with `checkIfShadowingStructureField`,
-// `applyVisibility` and `checkNotAlreadyDeclared` at `TermElabM`.
+// `mkDeclName` at `TermElabM` (as `expandDeclId` specializes it), with `checkIfShadowingStructureField`.
 
 type TermR<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
-
-/// `throwError msg` at `TermElabM`.
-fn term_throw<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> TermR<T> {
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-    unreachable!("throwError returned")
-}
 
 fn term_env(m: &lean_types::monad::TermM<'_>) -> LeanEnvironment {
     use crate::core::rt::core_m::CoreOps as _;
     m.inner().inner().env().clone()
 }
 
-/// `setEnv env` at `TermElabM` (`MetaM`'s `modifyEnv`: the caches reset).
-fn term_set_env(m: &mut lean_types::monad::TermM<'_>, env: LeanEnvironment) {
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| env);
-}
-
 fn root_name() -> Name {
     slean_init::core_data::init::prelude::name_mk_simple(lean_obj::LString::new("_root_"))
-}
-
-/// `checkNotAlreadyDeclared declName` at `TermElabM`: no declaration, private or not, already has
-/// the name (the environment read and set with exporting off for the check, as `withEnv`).
-pub fn check_not_already_declared_term(
-    m: &mut lean_types::monad::TermM<'_>,
-    decl_name: &Name,
-) -> TermR<()> {
-    let env = crate::env::environment::set_exporting(term_env(m), false);
-    // `withEnv env do …`.
-    let saved = term_env(m);
-    term_set_env(m, env.clone());
-    let r = check_not_already_declared_body(m, &env, decl_name);
-    term_set_env(m, saved);
-    r
-}
-
-fn check_not_already_declared_body(
-    m: &mut lean_types::monad::TermM<'_>,
-    env: &LeanEnvironment,
-    decl_name: &Name,
-) -> TermR<()> {
-    // `addInfo declName`: a term info leaf for the constant at the current reference.
-    let add_info = |m: &mut lean_types::monad::TermM<'_>, n: &Name| -> TermR<()> {
-        use lean_types::lean::core_m::ContextApi as _;
-        let stx = m.inner().inner().ctx().r#ref().clone();
-        crate::elab::info_tree::main::add_const_info(m.inner_mut().inner_mut(), &stx, n, None)
-    };
-    if crate::env::environment::contains(env.clone(), decl_name.clone(), true) {
-        add_info(m, decl_name)?;
-        return match crate::core::private_name::private_to_user_name_q(decl_name.clone()).get() {
-            None => term_throw(
-                m,
-                m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), true),
-                    "` has already been declared"
-                ),
-            ),
-            Some(user) => term_throw(
-                m,
-                m!(
-                    "private declaration `",
-                    crate::data::vocab::message_format::of_const_name_port(user.clone(), true),
-                    "` has already been declared"
-                ),
-            ),
-        };
-    }
-    let reserved_user = crate::env::resolve_name::is_reserved_name(
-        env.clone(),
-        crate::core::private_name::private_to_user_name(decl_name.clone()),
-    );
-    if reserved_user || {
-        let cur = term_env(m);
-        crate::env::resolve_name::is_reserved_name(
-            env.clone(),
-            crate::core::modifiers::mk_private_name(&cur, decl_name.clone()),
-        )
-    } {
-        return term_throw(
-            m,
-            m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-                "` is a reserved name"
-            ),
-        );
-    }
-    let private = crate::core::modifiers::mk_private_name(env, decl_name.clone());
-    if crate::env::environment::contains(env.clone(), private.clone(), true) {
-        add_info(m, &private)?;
-        return term_throw(
-            m,
-            m!(
-                "a private declaration `",
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), true),
-                "` has already been declared"
-            ),
-        );
-    }
-    if let Some(user) = crate::core::private_name::private_to_user_name_q(decl_name.clone()).get()
-        && crate::env::environment::contains(env.clone(), user.clone(), true)
-    {
-        add_info(m, user)?;
-        return term_throw(
-            m,
-            m!(
-                "a non-private declaration `",
-                crate::data::vocab::message_format::of_const_name_port(user.clone(), true),
-                "` has already been declared"
-            ),
-        );
-    }
-    Ok(())
-}
-
-/// `applyVisibility modifiers declName` at `TermElabM`: the private name unless the visibility is
-/// public here, checked not to be declared, registered as protected if so.
-pub fn apply_visibility_term(
-    m: &mut lean_types::monad::TermM<'_>,
-    modifiers: &Modifiers,
-    decl_name: Name,
-) -> TermR<Name> {
-    let mut decl_name = decl_name;
-    if !visibility_is_inferred_public(&term_env(m), modifiers.visibility()) {
-        decl_name = crate::core::modifiers::mk_private_name(&term_env(m), decl_name);
-    }
-    check_not_already_declared_term(m, &decl_name)?;
-    if modifiers.is_protected() {
-        let n = decl_name.clone();
-        crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {
-            crate::core::modifiers::add_protected(env, n)
-        });
-    }
-    Ok(decl_name)
 }
 
 /// `checkIfShadowingStructureField declName` at `TermElabM`: a name `S.f` is refused when `S` is a
@@ -547,7 +415,7 @@ pub fn check_if_shadowing_structure_field_term(
                 &slean_init::core_data::init::prelude::name_append(pre.clone(), field.clone()),
                 decl_name,
             ) {
-                return term_throw(
+                return crate::core::rt::monad_env::throw_error(
                     m,
                     m!(
                         "invalid declaration name `",
@@ -585,7 +453,7 @@ pub fn mk_decl_name_term(
     let root = root_name();
     let is_root_name = crate::data::data::name::is_prefix_of(&root, &name);
     if lean_types::externs::init::prelude::name_beq(&name, &root) {
-        return term_throw(
+        return crate::core::rt::monad_env::throw_error(
             m,
             m!(
                 "invalid declaration name `_root_`, `_root_` is a prefix used to refer to the 'root' namespace"
@@ -607,7 +475,7 @@ pub fn mk_decl_name_term(
     };
     if is_root_name {
         let NameView::Str { pre: p, str: s } = name.view() else {
-            return term_throw(
+            return crate::core::rt::monad_env::throw_error(
                 m,
                 m!(
                     "invalid declaration name `",
@@ -624,7 +492,7 @@ pub fn mk_decl_name_term(
         );
     }
     check_if_shadowing_structure_field_term(m, &decl_name)?;
-    let decl_name = apply_visibility_term(m, modifiers, decl_name)?;
+    let decl_name = crate::elab::decl_checks::apply_visibility(m, modifiers, decl_name)?;
     if modifiers.is_protected() {
         match curr_namespace.view() {
             NameView::Str { str: s, .. } => {
@@ -636,7 +504,10 @@ pub fn mk_decl_name_term(
             }
             _ => {
                 if crate::data::data::name::is_atomic(&short_name) {
-                    return term_throw(m, m!("protected declarations must be in a namespace"));
+                    return crate::core::rt::monad_env::throw_error(
+                        m,
+                        m!("protected declarations must be in a namespace"),
+                    );
                 }
                 Ok((decl_name, short_name))
             }

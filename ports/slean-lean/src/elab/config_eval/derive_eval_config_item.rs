@@ -817,9 +817,9 @@ fn visit_struct_body(
                 let note = crate::data::vocab::message::message_note(text(
                     "The scoped `ensure_eval_term_instance` and `ensure_eval_expr_instance` commands in `Lean.Elab.ConfigEval` were not able to derive instances.",
                 ));
-                return super::basic::throw_error_at(
-                    m,
-                    struct_id.clone(),
+                return crate::core::rt::monad_env::throw_error_at(
+                    m.inner_mut(),
+                    struct_id,
                     MessageData::compose(mm, note),
                 );
             }
@@ -842,9 +842,9 @@ fn mk_trie(
     let mut trie = handler_trie_insert_struct(empty_trie(), Name::anonymous(), sn.clone());
     for h in view.handlers().iter() {
         if matches!(h.key().view(), NameView::Anonymous) && h.kind() == Kind::Exact {
-            return super::basic::throw_error_at(
-                m,
-                h.r#ref().clone(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m.inner_mut(),
+                h.r#ref(),
                 text("Unexpected empty key for handler"),
             );
         }
@@ -853,9 +853,9 @@ fn mk_trie(
                 text("Duplicate handler for key `"),
                 crate::data::vocab::message::message_of_name(key),
             );
-            return super::basic::throw_error_at(
-                m,
-                h.r#ref().clone(),
+            return crate::core::rt::monad_env::throw_error_at(
+                m.inner_mut(),
+                h.r#ref(),
                 MessageData::compose(mm, text("`")),
             );
         }

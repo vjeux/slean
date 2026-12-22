@@ -5,12 +5,13 @@
 //!
 //! Lean's functions are generic over the monad (`[MonadOptions m] [MonadError m]
 //! [MonadLiftT (EIO Exception) m] [MonadInfoTree m]`, and `[MonadLog m] [AddMessageContext m]`
-//! for the warning). Here each is written once over the Rust trait [`SetOptionM`] (static
-//! dispatch, as [`crate::elab::info_tree::main`]'s `InfoTreeM`, spec 023 DEC-1), which the callers'
-//! monad handles implement. The `register_builtin_option linter.deprecated.options` initializer
-//! stays Lean's. Safe code over lean-types handles.
+//! for the warning). Here each is written once over [`LogM`] and [`InfoTreeM`] (static dispatch,
+//! spec 023 DEC-1). The `register_builtin_option linter.deprecated.options` initializer stays
+//! Lean's. Safe code over lean-types handles.
 
+use crate::core::rt::log::{LogM, log_warning};
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_format};
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::info_tree::main::{InfoTreeM, add_completion_info, push_info_leaf};
 use crate::elab::quot::{args, name};
 use crate::m;
@@ -31,29 +32,16 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-/// The operations of the monad `SetOption.lean`'s functions run in, beyond `MonadInfoTree`:
-/// `MonadRef.getRef`, `MonadOptions.getOptions`, `MonadError`'s `throwError`, and `MonadLog`'s
-/// `logWarning` (with the monad's `AddMessageContext`).
-pub trait SetOptionM: InfoTreeM {
-    /// `getRef`.
-    fn get_ref(&mut self) -> Syntax;
-    /// `getOptions`.
-    fn get_options(&mut self) -> Options;
-    /// `throwError msg`: an error at the current reference with the monad's message context.
-    fn throw_error<T>(&mut self, msg: MessageData) -> Res<T>;
-    /// `logWarning msg`.
-    fn log_warning(&mut self, msg: MessageData) -> Res<()>;
-    /// `getEnv`: whose imports' options `set_option` knows (spec 011 FR32).
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment;
-}
-
 /// `throwUnconfigurable optionName` (private).
-fn throw_unconfigurable<M: SetOptionM, T>(m: &mut M, option_name: &Name) -> Res<T> {
-    m.throw_error(m!(
-        "Invalid `set_option` command: The option `",
-        option_name,
-        "` cannot be configured using `set_option`"
-    ))
+fn throw_unconfigurable<'a, M: LogM<'a> + InfoTreeM, T>(m: &mut M, option_name: &Name) -> Res<T> {
+    throw_error(
+        m,
+        m!(
+            "Invalid `set_option` command: The option `",
+            option_name,
+            "` cannot be configured using `set_option`"
+        ),
+    )
 }
 
 /// `ctorType? v` (private): the type of `v`'s constructor, `None` when `set_option` notation
@@ -80,7 +68,7 @@ pub fn entry_ctor_type_q(v: &DataValue) -> lean_types::Option<Expr> {
 
 /// `validateOptionValue optionName decl val`: an error unless `val` has the constructor of the
 /// option's default value.
-pub fn validate_option_value<M: SetOptionM>(
+pub fn validate_option_value<'a, M: LogM<'a> + InfoTreeM>(
     m: &mut M,
     option_name: &Name,
     decl: &OptionDecl,
@@ -105,7 +93,7 @@ fn data_value_to_message_data(v: &DataValue) -> MessageData {
 }
 
 /// `validateOptionValue.throwMistypedOptionValue found defVal`.
-fn validate_option_value_throw_mistyped_option_value<M: SetOptionM, T>(
+fn validate_option_value_throw_mistyped_option_value<'a, M: LogM<'a> + InfoTreeM, T>(
     m: &mut M,
     option_name: &Name,
     found: &DataValue,
@@ -126,16 +114,19 @@ fn validate_option_value_throw_mistyped_option_value<M: SetOptionM, T>(
                     &lean_obj::LString::new("value is none"),
                 ))
             });
-            m.throw_error(m!(
-                "set_option value type mismatch: The value",
-                indent_d(data_value_to_message_data(found)),
-                "\nhas type",
-                indent_d(of_expr(&found_type)),
-                "\nbut the option `",
-                option_name,
-                "` expects a value of type",
-                indent_expr(&def_val_type)
-            ))
+            throw_error(
+                m,
+                m!(
+                    "set_option value type mismatch: The value",
+                    indent_d(data_value_to_message_data(found)),
+                    "\nhas type",
+                    indent_d(of_expr(&found_type)),
+                    "\nbut the option `",
+                    option_name,
+                    "` expects a value of type",
+                    indent_expr(&def_val_type)
+                ),
+            )
         }
         None => throw_unconfigurable(m, option_name),
     }
@@ -145,12 +136,12 @@ fn validate_option_value_throw_mistyped_option_value<M: SetOptionM, T>(
 /// completion and option info in the info trees; the value checked against the option's type.
 /// Returns the updated `Options` (the monad's own options are not updated) and the option's
 /// declaration.
-pub fn elab_set_option<M: SetOptionM>(
+pub fn elab_set_option<'a, M: LogM<'a> + InfoTreeM>(
     m: &mut M,
     id: &Syntax,
     val: &Syntax,
 ) -> Res<(Options, OptionDecl)> {
-    let r = m.get_ref();
+    let r = m.log_ref();
     // For completion purposes, we discard `val` and any later arguments. We include the first
     // argument (the keyword) for position information in case `id` is `missing`.
     let first3: Vec<Syntax> = args(&r).into_iter().take(3).collect();
@@ -165,7 +156,7 @@ pub fn elab_set_option<M: SetOptionM>(
         &slean_init::core_data::init::prelude::syntax_get_id(id),
     );
     // `IO.toEIO (fun ex => Exception.error ref ex.toString) (getOptionDecl optionName)`
-    let env = m.get_env();
+    let env = m.log_env();
     let decl =
         crate::data::data::options::option_decl(Some(&env), option_name.clone()).map_err(|ex| {
             Exception::error(
@@ -211,38 +202,41 @@ pub fn elab_set_option<M: SetOptionM>(
         }
     }
     match ctor_type_q(decl.def_value()) {
-        Some(ctor_type) => m.throw_error(m!(
-            "Unexpected set_option value `",
-            val,
-            "`; expected a literal of type `",
-            ctor_type,
-            "`"
-        )),
+        Some(ctor_type) => throw_error(
+            m,
+            m!(
+                "Unexpected set_option value `",
+                val,
+                "`; expected a literal of type `",
+                ctor_type,
+                "`"
+            ),
+        ),
         None => throw_unconfigurable(m, &option_name),
     }
 }
 
 /// `elabSetOption.setOption val`: `val` validated and set in the current options.
-fn elab_set_option_set_option<M: SetOptionM>(
+fn elab_set_option_set_option<'a, M: LogM<'a> + InfoTreeM>(
     m: &mut M,
     option_name: &Name,
     decl: &OptionDecl,
     val: DataValue,
 ) -> Res<(Options, OptionDecl)> {
     validate_option_value(m, option_name, decl, &val)?;
-    let opts = crate::data::data::options::insert(m.get_options(), option_name.clone(), val);
+    let opts = crate::data::data::options::insert(m.log_options(), option_name.clone(), val);
     Ok((opts, decl.clone()))
 }
 
 /// `checkDeprecatedOption optionName decl`: a warning when the option is deprecated (and
 /// `linter.deprecated.options`, default `true`, is set).
-pub fn check_deprecated_option<M: SetOptionM>(
+pub fn check_deprecated_option<'a, M: LogM<'a> + InfoTreeM>(
     m: &mut M,
     option_name: &Name,
     decl: &OptionDecl,
 ) -> Res<()> {
     // `linter.deprecated.options.get (← getOptions)`: the registered option's name and default.
-    let opts = m.get_options();
+    let opts = m.log_options();
     if !crate::data::data::options::get_bool(
         &opts,
         &name(&["linter", "deprecated", "options"]),
@@ -262,5 +256,5 @@ pub fn check_deprecated_option<M: SetOptionM>(
         (None, Some(new_name)) => m!(": Use `", new_name, "` instead"),
         (None, None) => m!(""),
     };
-    m.log_warning(m!("`", option_name, "` has been deprecated", extra_msg))
+    log_warning(m, m!("`", option_name, "` has been deprecated", extra_msg))
 }

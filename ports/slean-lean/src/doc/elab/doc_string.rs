@@ -1308,12 +1308,8 @@ pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
             let resolved = try_catch(
                 t,
                 |t| {
-                    crate::env::resolve_name::direct::resolve_global_const_no_overload(
-                        t,
-                        id.raw(),
-                        &mut crate::elab::log::term_add_error_message_context,
-                    )
-                    .map(Some)
+                    crate::env::resolve_name::direct::resolve_global_const_no_overload(t, id.raw())
+                        .map(Some)
                 },
                 |_, _| Ok(None),
             )?;
@@ -1443,7 +1439,7 @@ pub fn throw_unknown_doc_elem<T>(
     )?;
     match resolved {
         Some(resolved) => {
-            let info = crate::doc::log::get_const_info(m, &resolved)?;
+            let info = crate::doc::log::get_const_info(m, resolved.clone())?;
             let ty = crate::data::vocab::declaration::ci_type(&info);
             let msg = m!(
                 "`",
@@ -4168,7 +4164,7 @@ pub fn mk_md_renderer_wrapper(
         .clone(),
         List::nil(),
     );
-    let info = crate::doc::log::get_const_info(m, &decl)?;
+    let info = crate::doc::log::get_const_info(m, decl.clone())?;
     let t = crate::data::vocab::declaration::ci_type(&info);
     if !crate::data::vocab::expr::is_app_of_arity(&t, &of_name, Nat::small(1)) {
         let msg = m!(
@@ -4704,7 +4700,7 @@ pub(crate) fn add_completion_info(
 
 /// `addConstInfo stx n expectedType?` at a `TermElabM`-based monad: a term info leaf for the
 /// constant (`mkConstWithLevelParams n`, the empty local context, no elaborator).
-pub(crate) fn add_const_info<'a, H: crate::doc::log::ErrorContext<'a>>(
+pub(crate) fn add_const_info<'a, H: crate::core::rt::trace::TraceM<'a>>(
     h: &mut H,
     term: impl FnOnce(&mut H) -> &mut TermM<'a>,
     stx: Syntax,
@@ -4714,22 +4710,7 @@ pub(crate) fn add_const_info<'a, H: crate::doc::log::ErrorContext<'a>>(
     use lean_types::lean::elab::info_tree::types::{
         ElabInfo, ElabInfoApi as _, InfoApi as _, TermInfo, TermInfoApi as _,
     };
-    // `mkConstWithLevelParams n`: `getConstVal n` (`findConstVal?`, else `throwUnknownConstant`),
-    // then `mkConst n (info.levelParams.map mkLevelParam)`.
-    let env = {
-        use crate::core::rt::core_m::CoreOps as _;
-        h.trace_core().env().clone()
-    };
-    let val = crate::env::environment::find_const_val_q(env, n.clone(), false);
-    let Some(val) = val.get().cloned() else {
-        return crate::doc::log::throw_unknown_constant(h, &n);
-    };
-    let levels: Vec<lean_types::lean::level::Level> = val
-        .level_params()
-        .iter()
-        .map(|p| lean_types::lean::level::Level::param(p.clone()))
-        .collect();
-    let e = lean_types::lean::expr::Expr::r#const(n, lean_types::List::from_vec(levels));
+    let e = crate::core::rt::monad_env::mk_const_with_level_params(h, &n)?;
     let ti = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx),
         crate::lean_globals::lean::local_context::EMPTY

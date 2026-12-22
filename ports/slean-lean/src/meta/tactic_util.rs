@@ -483,19 +483,6 @@ pub mod exports {
     }
 }
 
-/// `mkConstWithLevelParams c` at `MetaM`: `c` at its own universe parameters.
-pub fn mk_const_with_level_params(m: &mut MetaM<'_>, c: &Name) -> MetaResult<Expr> {
-    use lean_types::lean::declaration::ConstantValApi;
-    let info = crate::core::rt::monad_env::get_const_info(m, c.clone())?;
-    let cv = calls::constant_info_val(&info);
-    let lvls: Vec<_> = cv
-        .level_params()
-        .iter()
-        .map(|n| lean_types::lean::level::Level::param(n.clone()))
-        .collect();
-    Ok(Expr::r#const(c.clone(), List::from_vec(lvls)))
-}
-
 /// The calls of this module into the rest of Lean (they were slean-tactic's `calls`), each the
 /// port of its declaration, called directly.
 mod calls {
@@ -631,23 +618,5 @@ mod calls {
     /// `mkAppM constName args`.
     pub fn mk_app_m(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> MetaResult<Expr> {
         crate::meta::app_builder::exports::mk_app_m(m, c.clone(), larray(args))
-    }
-
-    /// `info.toConstantVal`.
-    pub fn constant_info_val(
-        info: &lean_types::lean::declaration::ConstantInfo,
-    ) -> lean_types::lean::declaration::ConstantVal {
-        use lean_types::lean::declaration::ConstantInfoView;
-        match info.view() {
-            ConstantInfoView::AxiomInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::DefnInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::ThmInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::OpaqueInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::QuotInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::InductInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::CtorInfo { val } => val.view().to_constant_val.clone(),
-            ConstantInfoView::RecInfo { val } => val.view().to_constant_val.clone(),
-            _ => unreachable!(),
-        }
     }
 }
