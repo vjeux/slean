@@ -4,7 +4,7 @@
 use super::{Command, Plan, Stamp};
 use rustc_hash::FxHashMap;
 use slean_base::observe::{self, Event};
-use slean_base::plan_file::{RACY_SECS, racy};
+use slean_base::plan_file::racy;
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -370,8 +370,7 @@ impl Recorder {
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|_| "the clock is before 1970".to_string())?;
         let start = (start.as_secs() as i64, start.subsec_nanos());
-        // Each shard sorted on its own, in parallel; FR108: no stamp from the two seconds before
-        // the run.
+        // Each shard sorted on its own, in parallel; FR108: no stamp from just before the run.
         let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = slean_base::sync::scope(|s| {
             let handles: Vec<_> = self
                 .files
@@ -387,7 +386,7 @@ impl Recorder {
                             for s in [*follow, *nofollow].into_iter().flatten().flatten() {
                                 if racy(&s, start) {
                                     return Err(format!(
-                                        "{} changed within {RACY_SECS} seconds of the build",
+                                        "{} changed too shortly before the build",
                                         String::from_utf8_lossy(path)
                                     ));
                                 }
