@@ -243,7 +243,7 @@ fn consume_implicits<C: ArenaCtx>(
                 m
             }
             BinderInfo::InstImplicit => {
-                let m = mk_inst_mvar(chk, es, d, cur_ref)?;
+                let m = mk_inst_mvar(chk, es, d, cur_ref, None)?;
                 // `registerMVarErrorImplicitArgInfo`, with the application it makes.
                 let app = chk.st.mk_app(e, m);
                 es.push_err(ElabErrInfo::ImplicitArg {
