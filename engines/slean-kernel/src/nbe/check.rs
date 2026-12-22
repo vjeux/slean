@@ -21,14 +21,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn check_v(&mut self, v: V) -> R<V> {
         stat!(self.infers);
         let k = self.key(v)?;
-        let m = *self.memo(k);
-        if let Some(scoped) = m.checked.answers(self.query, self.uparams) {
-            if scoped {
-                self.scoped += 1;
-            }
-            return Ok(m.ty);
+        match self.checked_before(k) {
+            Some(t) => Ok(t),
+            None => self.check_v_miss(v, k),
         }
-        self.check_v_miss(v, k)
+    }
+
+    /// The type an earlier check found for the term of the key `k`, where that check answers this one.
+    #[inline(always)]
+    fn checked_before(&mut self, k: V) -> Option<V> {
+        let m = *self.memo(k);
+        let scoped = m.checked.answers(self.query, self.uparams)?;
+        if scoped {
+            self.scoped += 1;
+        }
+        Some(m.ty)
     }
 
     #[inline(never)]
@@ -37,8 +44,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.count_step()?;
         self.guard()?;
         self.refuse_loose(v)?;
-        let (mark, mode_mark) = (self.scoped, self.mode_uses);
+        let marks = (self.scoped, self.mode_uses);
         let t = self.check_node(v)?;
+        self.keep_check(k, t, marks);
+        Ok(t)
+    }
+
+    /// Keeps `t`, the type a check found for the term of the key `k`, begun when [`Vk::scoped`] and
+    /// [`Vk::mode_uses`] were `mark` and `mode_mark`.
+    #[inline(always)]
+    fn keep_check(&mut self, k: V, t: V, (mark, mode_mark): (u64, u64)) {
         // A check that used a constant only the declaration's safety mode or block allows holds
         // for that declaration alone. A query skips universe-parameter scope checks (`check_level`
         // returns early when `self.query` is true): its check is tagged as a query's, which
@@ -54,7 +69,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 mm.checked = tag;
             }
         }
-        Ok(t)
     }
 
     /// The tag of a check that ends now, begun when [`Vk::scoped`] was `mark` (spec 014 FR79).
@@ -127,6 +141,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// type after the last argument.
     #[allow(clippy::indexing_slicing)] // `i` runs below the spine's length
     fn check_app_v(&mut self, v: V) -> R<V> {
+        if self.shown() {
+            return self.check_app_shown(v);
+        }
         let (h, k) = self.head(v);
         let args = self.args(v);
         let len = k as usize;
@@ -191,6 +208,51 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 ft = self.eval_node(body, &bn, tenv, s)?;
                 break;
+            }
+        }
+        Ok(ft)
+    }
+
+    /// [`Vk::check_app_v`] where the terms the check finds are shown: argument by argument, as Lean's
+    /// `infer_app`, whose cache keeps the type of each part of an application and gives it to a part that
+    /// differs in the names of bound variables alone (spec 014 FR31).
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // `parts[i]` is the head applied to the arguments before `i`
+    fn check_app_shown(&mut self, v: V) -> R<V> {
+        let (h, _) = self.head(v);
+        let args = self.args(v);
+        let marks = (self.scoped, self.mode_uses);
+        let mut parts = vec![h];
+        for &a in &args {
+            let f = self.mk_app(parts[parts.len() - 1], a);
+            parts.push(f);
+        }
+        // The longest part checked before.
+        let (mut i, mut ft) = (args.len(), None);
+        while i > 1 && ft.is_none() {
+            i -= 1;
+            let k = self.key(parts[i])?;
+            ft = self.checked_before(k);
+        }
+        let (mut i, mut ft) = match ft {
+            Some(t) => (i, t),
+            None => (0, self.check_v(h)?),
+        };
+        while i < args.len() {
+            let p = match self.ensure_pi(ft) {
+                Ok(p) => p,
+                Err(err) => return self.fun_expected_value(err, parts[i + 1]),
+            };
+            let d = self.dom(p)?;
+            if let Err(err) = self.check_arg_v(args[i], d) {
+                return self.app_mismatch_v(err, h, &args, i, FnType::Value(p));
+            }
+            ft = self.inst(p, args[i])?;
+            i += 1;
+            if i < args.len() {
+                let k = self.key(parts[i])?;
+                self.keep_check(k, ft, marks);
             }
         }
         Ok(ft)
