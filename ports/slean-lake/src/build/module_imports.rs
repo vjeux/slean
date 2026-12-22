@@ -3788,7 +3788,7 @@ fn module_trace(
     m: &Obj,
 ) -> Result<(Obj, By), crate::util::elog::Failed> {
     let file = crate::config::module::trace_file(m.clone());
-    let (r, made) = crate::build::common::read_trace(file, jm.log.take());
+    let (r, made) = crate::build::common::read_trace(file, jm.log.take(), true);
     Ok((crate::build::common::adopt_log(jm, r)?, made))
 }
 

@@ -55,9 +55,22 @@ pub fn trace_start() -> &'static str {
 /// How [`trace_start`] begins, of whichever slean.
 const ANY_START: &str = "{\"slean\": \"";
 
-/// What a slean from before there was a number left in the trace of a module it kept as `.olean` files: Lake
-/// logs there the command that built the module, which set variables of slean's own.
-const UNNUMBERED: &str = " SLEAN_INTERNAL_";
+/// Whether a slean from before there was a number wrote `text`, the trace of a module it kept as `.olean`
+/// files, or of code compiled apart from its module: Lake logs there the command that ran. It set variables of
+/// slean's own, or its program was one of a toolchain with slean in its name, as elan has them.
+fn unnumbered(text: &str) -> bool {
+    let ran = |separator: &str, program: &str| {
+        let toolchain = text
+            .find(program)
+            .and_then(|at| text[..at].rsplit(separator).next());
+        toolchain.is_some_and(|name| name.contains("slean"))
+    };
+    text.contains(" SLEAN_INTERNAL_")
+        || ran("/", "/bin/lean ")
+        || ran("/", "/bin/leanir ")
+        || ran(r"\\", r"\\bin\\lean.exe ")
+        || ran(r"\\", r"\\bin\\leanir.exe ")
+}
 
 /// Who wrote the module that a trace is of ([`by`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,10 +85,17 @@ pub enum By {
 
 /// Who wrote the module that the trace `text` is of.
 pub fn by(text: &str) -> By {
+    match numbered(text) {
+        By::Stock if unnumbered(text) => By::Another,
+        by => by,
+    }
+}
+
+/// [`by`], of a trace that may be of something else than a module: by its number alone.
+pub fn numbered(text: &str) -> By {
     match (text.starts_with(trace_start()), text.starts_with(ANY_START)) {
         (true, _) => By::Us,
         (_, true) => By::Another,
-        _ if text.contains(UNNUMBERED) => By::Another,
         _ => By::Stock,
     }
 }
@@ -127,6 +147,25 @@ mod tests {
         };
         assert_eq!(by(&logged("")), By::Stock);
         assert_eq!(by(&logged(" SLEAN_INTERNAL_OBSERVE=/w")), By::Another);
+        let ran = |lean: &str| {
+            format!(
+                "{{\"log\":\n [{{\"message\": \".> LEAN_PATH=/slean/lib {lean} /slean/A.lean\"}}]}}"
+            )
+        };
+        for (stock, slean) in [
+            (
+                "/h/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean",
+                "/h/.elan/toolchains/vjeux--slean---v4.36.0-slean.1.5.0/bin/lean",
+            ),
+            (
+                r"C:\\slean\\leanprover--lean4---v4.36.0\\bin\\lean.exe",
+                r"C:\\h\\vjeux--slean---v4.36.0-slean.1.5.0\\bin\\lean.exe",
+            ),
+        ] {
+            assert_eq!(by(&ran(stock)), By::Stock);
+            assert_eq!(by(&ran(slean)), By::Another);
+            assert_eq!(numbered(&ran(slean)), By::Stock);
+        }
         let ours = format!(
             "{}{}",
             trace_start(),

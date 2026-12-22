@@ -574,13 +574,13 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 #[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
-    read_trace(p, log).0
+    read_trace(p, log, false).0
 }
 
-/// [`read_trace_file`], and who wrote the module when it is a module's trace: one that a slean with another
-/// number wrote has none (spec 017 FR73).
-pub(crate) fn read_trace(p: FilePath, log: Obj) -> (Obj, slean_base::made::By) {
-    use slean_base::made::{By, by, trace_start};
+/// [`read_trace_file`], and who wrote the module when it is a module's trace (`module`): one that a slean with
+/// another number wrote has none (spec 017 FR73).
+pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_base::made::By) {
+    use slean_base::made::{By, by, numbered, trace_start};
     let mut log = Log::of(log);
     if slean_pack::lake_traces::another_s(std::path::Path::new(p.to_string().as_str())) {
         return (log.finish(Ok(Obj::boxed(0))), By::Another);
@@ -588,11 +588,19 @@ pub(crate) fn read_trace(p: FilePath, log: Obj) -> (Obj, slean_base::made::By) {
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
     let kept = slean_pack::lake_traces::get(std::path::Path::new(p.to_string().as_str()))
         .map(|r| String::from_utf8_lossy(&r.data).into_owned());
+    let held = kept.is_some();
     let read = match kept {
         Some(text) => Ok(LString::new(&text)),
         None => crate::util::io::read_file(&p),
     };
-    let made = read.as_ref().map_or(By::Stock, |t| by(t.as_str()));
+    let made = match &read {
+        // (a pack that is read has this slean's number)
+        _ if held => By::Us,
+        Ok(text) if module => by(text.as_str()),
+        // (another target may run a slean's `lean` too, and its trace has no number)
+        Ok(text) => numbered(text.as_str()),
+        Err(_) => By::Stock,
+    };
     let r = match read {
         Ok(_) if made == By::Another => Ok(Obj::boxed(0)),
         Ok(contents) => match parse_metadata(match contents.as_str().strip_prefix(trace_start()) {
@@ -1332,7 +1340,7 @@ pub(crate) fn build_unless_in(
     made: bool,
 ) -> Result<bool, Failed> {
     let (saved, by) = {
-        let (r, by) = read_trace(trace_file.clone(), m.log.take());
+        let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
         let c = r.ctor().expect("an EResult");
         m.log = Log::of(c.field(1).clone());
         if c.tag() != 0 {

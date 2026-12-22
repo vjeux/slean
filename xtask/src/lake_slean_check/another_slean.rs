@@ -247,6 +247,13 @@ fn modules(
         put_module(&side, &kept, By::Stock)?;
         must("stock Lean's", built(&[])?, "");
     }
+    // This slean's module, whose trace has what those of the first sleans had: it prints it.
+    write(
+        &side.ws.join("W/A.lean"),
+        "def u : Nat := 3\n#eval \"\\n SLEAN_INTERNAL_X=1 /slean/bin/lean \"\n",
+    )?;
+    built(&[])?;
+    must("one that prints a command, again", built(&[])?, "");
     Ok(wrong)
 }
 
@@ -383,13 +390,14 @@ fn code_apart(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<
             copy(f, &kept.join(i.to_string()))?;
         }
         let right = build(3)?;
-        for by in [By::Us, By::Another] {
+        for by in [By::Us, By::Another, By::Older] {
             for (i, f) in files.iter().enumerate() {
                 copy(&kept.join(i.to_string()), f)?;
             }
             // (a `.slean` holds the trace of its module's code too)
             match (pack, by) {
                 (true, By::Another) => as_another_s(&side.module("A"))?,
+                (true, By::Older) => continue,
                 (true, _) => {}
                 (false, _) => trace_says(&lib.join("A.ir.trace"), by)?,
             }
