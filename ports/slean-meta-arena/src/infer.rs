@@ -573,7 +573,7 @@ fn check_cache<C: ArenaCtx>(
     // it, on a miss of Meta's cache (`checkInferTypeCache`): a hit there takes none, the type
     // worked out from the engine's own caches or again without names.
     if chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && takes_names(chk, e) {
-        let key = (chk.ctx.lean_config_key(), e);
+        let key = (chk.ctx.config().lean_key(), e);
         if !chk.ctx.mctx().lean_infer_seen.contains(&key) && !C::lean_infer_cached(chk, e) {
             let r = crate::lean_miss(chk, k)?;
             if !chk.st.expr(r).has_mvar() {

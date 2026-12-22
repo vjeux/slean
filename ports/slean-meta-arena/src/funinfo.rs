@@ -108,7 +108,7 @@ fn fun_info_here<C: ArenaCtx>(
         // the names a question takes must not depend on what the memo kept (spec 001 DEC-9).
         return silently(chk, |chk| engine_fun_info(chk, f, n));
     }
-    let lkey = (chk.ctx.lean_config_key(), f, n as u32);
+    let lkey = (chk.ctx.config().lean_key(), f, n as u32);
     if !realized(chk, f)
         && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
         && !C::lean_fun_info_cached(chk, f, n)
@@ -175,7 +175,7 @@ fn full_fun_info_here<C: ArenaCtx>(
     let mut cfg = chk.ctx.config();
     let key = (cfg.transparency, f, n as u32);
     let names = chk.ctx.follows_lean_fun_info() && chk.ctx.mctx().silent == 0 && {
-        let lkey = (chk.ctx.lean_config_key(), f, n as u32);
+        let lkey = (chk.ctx.config().lean_key(), f, n as u32);
         !realized(chk, f)
             && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
             && !C::lean_fun_info_cached(chk, f, n)
@@ -187,7 +187,7 @@ fn full_fun_info_here<C: ArenaCtx>(
         cfg.transparency = Transparency::Default;
     }
     if names {
-        let lkey = (chk.ctx.lean_config_key(), f, n as u32);
+        let lkey = (chk.ctx.config().lean_key(), f, n as u32);
         let full = crate::lean_miss(chk, |chk| {
             C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))
         })?;

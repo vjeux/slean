@@ -320,18 +320,20 @@ pub(crate) fn matches_instance<C: ArenaCtx>(
             m.thaw(frozen);
             m.depth = depth;
             m.level_assign_depth = la;
-            m.def_eq_trans.clear();
         }
         return r;
     }
     // The same check again in the question: the answer is the same (no metavariable, the same
     // environment), and so are the names Meta's would take, those of its binders and telescopes;
     // the computations it made on misses of Meta's caches hit there now, taking none. Its
-    // `isDefEq` empties `defEqPerm` (`resetDefEqPermCaches`) and leaves there what its run cached,
-    // the same pairs again: the replay leaves them too.
+    // `isDefEq` empties `defEqTrans` and `defEqPerm` (`checkpointDefEq`, `resetDefEqPermCaches`) and
+    // leaves in the second what its run cached, the same pairs again: the replay does too.
     let key = (i, inst_e, cfg.lean_key());
-    if let Some((r, names, perm)) = chk.ctx.mctx().match_memo.get(&key).cloned() {
+    // Under a custom `canUnfold?` predicate they are in the first.
+    let kept = !chk.ctx.custom_can_unfold();
+    if kept && let Some((r, names, perm)) = chk.ctx.mctx().match_memo.get(&key).cloned() {
         let m = chk.ctx.mctx_mut();
+        m.def_eq_trans.clear();
         m.def_eq_perm = (*perm).clone();
         for _ in 0..names {
             m.skip_name();
@@ -343,7 +345,7 @@ pub(crate) fn matches_instance<C: ArenaCtx>(
     let m = chk.ctx.mctx_mut();
     // Recorded where its names are counted: not inside a computation that takes none, nor inside
     // a miss of Meta's caches (whose names the replay would count twice).
-    if m.miss_depth == 0 && m.silent == 0 {
+    if kept && m.miss_depth == 0 && m.silent == 0 {
         let names = (m.ngen.idx - idx) - (m.miss_names - miss);
         let perm = std::rc::Rc::new(m.def_eq_perm.clone());
         m.match_memo.insert(key, (r, names, perm));
