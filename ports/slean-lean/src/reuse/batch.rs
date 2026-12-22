@@ -82,7 +82,7 @@ pub fn begin_recording() {
 
 /// spec 043 FR3: a file or directory the command being elaborated read through I/O, a process it
 /// spawned or anything else it reached outside Lean: a read of the command's recording that its
-/// text and imports do not determine ([`external_read`]).
+/// text and imports do not determine, so that it is elaborated again when it stands after the edit.
 fn record_effect(e: Effect<'_>) {
     if !slean_record::recording_enabled() && !slean_record::import_reads::on() {
         return;
@@ -297,33 +297,6 @@ fn load() -> Option<(String, Recordings)> {
         .unwrap_or_else(|e| e.into_inner())
         .take()?;
     parse(&bytes)
-}
-
-/// spec 043 FR3: what one of the loaded snapshot's commands read that its text and imports do not
-/// determine, if any: a file or directory read through I/O (`include_str`, a `#eval`'s
-/// `IO.FS.readFile`), a process spawned or another volatile read. A run takes no command from such
-/// a snapshot, neither through Lean's reuse of the commands before the edit nor through the cut-off
-/// after it: Lake rebuilds a module whose `input_file` changed though its text did not, and the
-/// command must read the file as it is now. None without recordings (a snapshot slean did not
-/// save: stock's `--incr-load`).
-pub fn external_read() -> Option<&'static str> {
-    let g_cell = LOADED.get();
-    let g = g_cell.lock().unwrap_or_else(|e| e.into_inner());
-    let (_, recs) = parse(g.as_ref()?)?;
-    recs.values().find_map(|r| {
-        r.reads.iter().find_map(|(read, _)| match read {
-            Read::IoFile { .. } => Some("a command read a file through I/O"),
-            Read::Volatile => {
-                Some("a command reached outside Lean (a process, the clock, a file written)")
-            }
-            _ => None,
-        })
-    })
-}
-
-/// Forgets the loaded snapshot's recordings: the run does not use the snapshot.
-pub fn forget_loaded() {
-    *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// The text and the recordings of a snapshot's recordings section ([`encode`]).
