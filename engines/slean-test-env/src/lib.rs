@@ -22,6 +22,7 @@ pub const SKIPPED: &str = "target/skipped-tests.txt";
 
 /// The version of stock Lean the tests compare with, and its name as a project's `lean-toolchain` and elan
 /// have it.
+use slean_base::lean_release::GITHASH;
 pub use slean_base::lean_release::{TOOLCHAIN, VERSION as LEAN_VERSION};
 
 /// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
@@ -105,14 +106,36 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
 /// An error where the toolchain at `dir` is not stock Lean's of the version slean targets: what another one
 /// says is no reference, and a check that takes it for one compares with it and says nothing of it.
 pub fn is_stock(dir: &Path) -> Result<(), String> {
+    is_stock_of(dir, LEAN_VERSION)
+}
+
+/// [`is_stock`] for the release `wanted`. Its `lean` is asked three things: its version (with the release's
+/// commit, where that is slean's own: one built from changed sources says the same number), whether it is slean
+/// ([`refuse_slean`]), and where its toolchain is: elan's `bin/lean` answers all for the toolchain of
+/// the directory it runs in, which need not be that of the check.
+pub fn is_stock_of(dir: &Path, wanted: &str) -> Result<(), String> {
+    let lean = lean_of(dir);
     let (_, version) = ask(dir, "--version").map_err(|e| format!("{e} (set LEAN_SYSROOT)"))?;
-    if !version.contains(&format!("version {LEAN_VERSION},")) {
+    let commit = wanted != LEAN_VERSION || version.contains(&format!("commit {GITHASH},"));
+    if !version.contains(&format!("version {wanted},")) || !commit {
         return Err(format!(
-            "{} says {version}: stock Lean {LEAN_VERSION}'s is wanted",
-            lean_of(dir).display()
+            "{} says {version}: stock Lean {wanted}'s is wanted",
+            lean.display()
         ));
     }
-    refuse_slean(dir)
+    refuse_slean(dir)?;
+    let (_, prefix) = ask(dir, "--print-prefix")?;
+    let whole = |p: &Path| {
+        p.canonicalize()
+            .map_err(|e| format!("{}: {e}", p.display()))
+    };
+    if whole(Path::new(&prefix))? != whole(dir)? {
+        return Err(format!(
+            "{} is of the toolchain at {prefix}: give that one",
+            lean.display()
+        ));
+    }
+    Ok(())
 }
 
 /// The stock toolchain that a program of it given by hand is of (`--reference DIR/bin/lake`), as
@@ -138,16 +161,25 @@ fn elans(name: &str) -> Result<PathBuf, String> {
 }
 
 /// An error where the toolchain at `dir` is slean's and stock Lean's is wanted: both say the same version, and a
-/// check that compares slean with itself finds everything equal. Its `lean` is asked: stock Lean's does
-/// not know `--slean-version`.
+/// check that compares slean with itself finds everything equal. Its `lean` is asked: stock Lean's, of any
+/// version, says that it has no option `--slean-version`; one that says nothing of the kind, or crashes, is not
+/// known to be stock Lean's.
 pub fn refuse_slean(dir: &Path) -> Result<(), String> {
-    match ask(dir, "--slean-version")? {
-        (true, slean) => Err(format!(
-            "{} is slean's ({slean}): stock Lean's is wanted",
-            lean_of(dir).display()
-        )),
-        (false, _) => Ok(()),
+    let (known, said) = ask(dir, "--slean-version")?;
+    let lean = lean_of(dir);
+    if known {
+        return Err(format!(
+            "{} is slean's ({said}): stock Lean's is wanted",
+            lean.display()
+        ));
     }
+    if !said.contains("unrecognized option '--slean-version'") {
+        return Err(format!(
+            "{} does not say, as stock Lean's does, that it has no --slean-version: {said:?}",
+            lean.display()
+        ));
+    }
+    Ok(())
 }
 
 /// The `lean` of the toolchain at `dir`.
@@ -156,13 +188,18 @@ fn lean_of(dir: &Path) -> PathBuf {
     dir.join("bin").join(lean)
 }
 
-/// Whether the `lean` of the toolchain at `dir` knows `option`, and what it prints.
+/// Whether the `lean` of the toolchain at `dir` knows `option`, and what it prints (where it doesn't, its error
+/// too).
 fn ask(dir: &Path, option: &str) -> Result<(bool, String), String> {
     let lean = lean_of(dir);
     let out = Command::new(&lean).arg(option).output();
     let out = out.map_err(|e| format!("{}: {e}", lean.display()))?;
-    let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Ok((out.status.success(), said))
+    let known = out.status.success();
+    let mut said = out.stdout;
+    if !known {
+        said.extend(out.stderr);
+    }
+    Ok((known, String::from_utf8_lossy(&said).trim().to_string()))
 }
 
 /// Fails the calling test where `got` isn't what stock Lean prints for the program at `program` (from the
@@ -363,14 +400,13 @@ mod tests {
     /// check given one says which is wanted, and compares nothing.
     #[test]
     fn what_is_not_stock_lean_is_refused() {
-        let dir = scratch("stock");
-        // (a `lean` that answers `--version` with `version`, and knows `--slean-version` or not)
-        let toolchain = |name: &str, version: &str, slean: bool| {
+        let dir = scratch("stock").canonicalize().unwrap();
+        // (a `lean` that answers `--version`, `--slean-version` and `--print-prefix` as said)
+        let toolchain = |name: &str, version: &str, slean: &str, prefix: &str| {
             let bin = dir.join(name).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
-            let known = if slean { "echo slean 1.0" } else { "exit 1" };
             let lean = format!(
-                "#!/bin/sh\ncase $1 in --version) echo \"Lean (version {version}, Release)\";; *) {known};; esac\n"
+                "#!/bin/sh\ncase $1 in --version) echo \"Lean ({version}, Release)\";; --print-prefix) echo {prefix};; *) {slean};; esac\n"
             );
             for program in ["lean", "lake"] {
                 record(&bin.join(program), &lean).unwrap();
@@ -380,20 +416,51 @@ mod tests {
             bin.join("lake")
         };
         let wanted = super::LEAN_VERSION;
+        let version = format!("version {wanted}, x, commit {}", super::GITHASH);
+        let unknown = "echo \"$0: unrecognized option '$1'\" >&2; exit 1";
+        let own = |name: &str| dir.join(name).display().to_string();
         let refused = |lake: &Path| super::stock_program(lake).unwrap_err();
-        let other = refused(&toolchain("other", "4.1.0", false));
+        let stock = toolchain("stock", &version, unknown, &own("stock"));
+        assert_eq!(super::stock_program(&stock), Ok(stock.clone()));
+        // through a link from elsewhere too
+        std::os::unix::fs::symlink(&stock, dir.join("a-lake")).unwrap();
+        assert_eq!(super::stock_program(&dir.join("a-lake")), Ok(stock));
+        let another = version.replace(wanted, "4.1.0");
+        let other = refused(&toolchain("other", &another, unknown, &own("other")));
         assert!(
             other.contains("4.1.0") && other.contains(&format!("{wanted}'s is wanted")),
             "{other}"
         );
-        let slean = refused(&toolchain("slean", wanted, true));
-        assert!(slean.contains("is slean's (slean 1.0)"), "{slean}");
-        assert!(refused(&dir.join("none/bin/lake")).contains("none/bin/lake"));
-        let stock = toolchain("stock", wanted, false);
-        assert_eq!(
-            super::stock_program(&stock),
-            stock.canonicalize().map_err(|e| e.to_string())
+        let changed = version.replace(super::GITHASH, "abc");
+        let changed = refused(&toolchain("changed", &changed, unknown, &own("changed")));
+        assert!(
+            changed.contains("commit abc") && changed.contains("is wanted"),
+            "{changed}"
         );
+        let slean = refused(&toolchain(
+            "slean",
+            &version,
+            "echo slean 1.0",
+            &own("slean"),
+        ));
+        assert!(slean.contains("is slean's (slean 1.0)"), "{slean}");
+        let crashes = refused(&toolchain(
+            "crashes",
+            &version,
+            "kill -SEGV $$",
+            &own("crashes"),
+        ));
+        assert!(
+            crashes.contains("does not say, as stock Lean's does"),
+            "{crashes}"
+        );
+        // (elan's, whose toolchain is another directory)
+        let elans = refused(&toolchain("elan", &version, unknown, &own("stock")));
+        assert!(
+            elans.contains(&format!("is of the toolchain at {}", own("stock"))),
+            "{elans}"
+        );
+        assert!(refused(&dir.join("none/bin/lake")).contains("none/bin/lake"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

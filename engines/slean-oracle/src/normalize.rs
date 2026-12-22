@@ -183,9 +183,12 @@ pub use slean_olean::equiv::same_up_to_ids as same_messages;
 /// each frame, ending in its address): no two builds have the same.
 fn without_backtraces(text: &str) -> String {
     // (a frame in code of no file, as compiled at run time, is its address alone)
-    let address = |l: &str| l.starts_with("[0x") || l.contains(" [0x");
-    let frame =
-        |l: &&str| *l == "(stack trace unavailable)" || (address(l) && l.trim_end().ends_with(']'));
+    let address = |l: &str| {
+        let last = l.trim_end().rsplit(' ').next().unwrap_or("");
+        let digits = last.strip_prefix("[0x").and_then(|d| d.strip_suffix(']'));
+        digits.is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    let frame = |l: &&str| *l == "(stack trace unavailable)" || address(l);
     let mut lines = text.split('\n').peekable();
     let mut out = Vec::new();
     while let Some(l) = lines.next() {

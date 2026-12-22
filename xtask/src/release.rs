@@ -892,7 +892,7 @@ fn build(args: &Args) -> Result<(), String> {
     let stamp = check_toolchain(&toolchain)?;
     let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
     // `--stock` only names a release the core is compared with byte for byte.
-    let stock: Option<PathBuf> = args.value("stock").map(PathBuf::from);
+    let stock = crate::util::stock_option(&args, &tag.lean)?;
     let stock_version = match &stock {
         Some(s) => Some(check_stock(s, &tag.lean)?),
         None => None,

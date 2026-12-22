@@ -5871,8 +5871,14 @@ fn step_78(check: &Check) -> Result<(), String> {
             .unwrap_or_default();
         // (slean's says which slean wrote it, spec 017 FR73.)
         let made = slean_base::made::trace_start();
+        let own = trace(&ppn);
+        if !own.starts_with(&*made) {
+            pp_wrong.push(format!(
+                "A.ir.trace doesn't start with slean's number {made}: {own}"
+            ));
+        }
         let (tn, to) = (
-            trace(&ppn).replacen(&made, "{", 1),
+            own.replacen(&*made, "{", 1),
             as_slean_toolchain(&trace(&ppo), &stock_root, Path::new(native_env[0].1)),
         );
         let (fnat, fref) = (ir_files(&ppn), ir_files(&ppo));

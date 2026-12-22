@@ -627,12 +627,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let timeout = Duration::from_secs(num("timeout", 600)?);
     let kinds = kinds_arg(args.value("kinds"))?;
     // The fresh servers --compare starts: the binary under test, or --reference (stock Lean).
-    let reference = match args.value("reference") {
-        Some(r) => crate::util::stock_program(Some(r), "lean")?,
-        None => bin.clone(),
+    let reference = match args.has("reference") {
+        true => crate::util::stock_program(args.value("reference"), "lean")?,
+        false => bin.clone(),
     };
     let hovers = args.has("hovers");
-    let compare = hovers || args.has("compare") || args.value("reference").is_some();
+    let compare = hovers || args.has("compare") || args.has("reference");
     let maps = args.has("maps");
     let rapid: Option<Duration> = match args.value("rapid") {
         Some(v) => Some(Duration::from_millis(
