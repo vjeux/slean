@@ -69,14 +69,19 @@ pub fn lean_uv_uptime() -> Owned {
 #[abi(frame)]
 pub fn lean_uv_os_getpid() -> Owned {
     crate::observe::outside();
-    ok_u64(u64::from(std::process::id()))
+    ok_u64(u64::from(crate::own_pid::id()))
 }
 
 /// `Std.Internal.UV.System.osGetPpid : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_os_getppid() -> Owned {
     crate::observe::outside();
-    ok_u64(sys::getppid())
+    // spec 044 FR49: a run that shares a process is one that process would have started
+    let shared = crate::session::shares_process();
+    ok_u64(match shared {
+        true => u64::from(std::process::id()),
+        false => sys::getppid(),
+    })
 }
 
 /// `Std.Internal.UV.System.cpuInfo : IO (Array CPUInfo)`
@@ -301,7 +306,7 @@ pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
 /// What `pid` names of this process, if anything: the process, by its id, and with 0 the calling thread on
 /// Linux (where a priority is a thread's, and the process's its main thread's), elsewhere the process too.
 fn of_this_process(pid: u64) -> Option<u64> {
-    let process = u64::from(std::process::id());
+    let process = u64::from(crate::own_pid::told());
     match pid {
         0 if cfg!(target_os = "linux") => Some(crate::io::thread_id()),
         0 => Some(process),

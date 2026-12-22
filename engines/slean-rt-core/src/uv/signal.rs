@@ -395,6 +395,13 @@ pub fn lean_uv_signal_mk(signum: u32, repeating: u8) -> Owned {
 #[abi(frame)]
 pub fn lean_uv_signal_next(obj: Borrowed<'_>) -> Owned {
     crate::observe::outside();
+    // spec 044 FR49: a signal's handler is its process's
+    if let Some(e) = crate::io::leaves("a signal it waits for") {
+        return e;
+    }
+    if crate::session::shares_process() {
+        return Owned::io_user_error(&crate::runs::too_late("waits for a signal"));
+    }
     io_of(SignalRef::of(obj).next())
 }
 

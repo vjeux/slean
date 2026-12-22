@@ -114,6 +114,15 @@ impl State {
         }
     }
 
+    /// The process that stands for the session's ended of `signal`: so does the session, unless it had
+    /// ended.
+    pub(crate) fn killed(&self, signal: u8) {
+        self.end(257 + u32::from(signal));
+        if let Some(runner) = self.runner.get() {
+            runner.unpark();
+        }
+    }
+
     /// Whether the session's run starts over in another process.
     pub(crate) fn left(&self) -> bool {
         self.how.load(Ordering::Acquire) == LEFT
