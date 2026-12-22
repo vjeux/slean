@@ -585,11 +585,21 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
 }
 
 /// spec 044 FR48: what the text of the module `file` names that needs a process of its own: a function
-/// that loads a native library (FR43). The module then has one from the start. One that uses such a
-/// thing without naming it (a function of its imports does) leaves when it does
-/// ([`slean_rt::session::leave`]).
+/// that loads a native library (FR43), tells the process's id or waits for a signal, or its files in
+/// `/proc` (FR49). The module then has one from the start. One that uses such a thing without naming it
+/// (a function of its imports does) leaves when it does ([`slean_rt::session::leave`]).
 fn names_what_needs_a_process(file: &str) -> Option<&'static str> {
-    const NAMES: &[&str] = &["Dynlib", "dynlib", "loadPlugin", "load_plugin"];
+    const NAMES: &[&str] = &[
+        "Dynlib",
+        "dynlib",
+        "loadPlugin",
+        "load_plugin",
+        "getPID",
+        "osGetPid",
+        "/proc/self",
+        "Signal.Waiter",
+        "UV.Signal",
+    ];
     let text = std::fs::read_to_string(file).ok()?;
     NAMES.iter().find(|name| text.contains(*name)).copied()
 }
